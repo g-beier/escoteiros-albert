@@ -22,7 +22,7 @@ export default async function QuickEntry() {
         <PageHeader
           title="Lançamento financeiro"
           crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Lançamento financeiro" }]}
-          description={`Receita ou despesa, valor e histórico${ATTACHMENTS_ENABLED ? ", com a foto do comprovante" : ""}. A conta é a padrão da forma de pagamento; rubrica, documento e rateio quem revisa completa.`}
+          description={`Receita ou despesa, valor e histórico${ATTACHMENTS_ENABLED ? ", com a foto do comprovante" : ""}. A conta é a padrão da forma de pagamento; quem revisa completa rubrica, documento e rateio.`}
         />
         <SectionCard>
           <div className="p-4">

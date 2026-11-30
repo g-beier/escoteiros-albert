@@ -19,7 +19,7 @@ export default async function ImportPage() {
         <PageHeader
           title="Importar dados"
           crumbs={[{ label: "Administração" }, { label: "Importar dados" }]}
-          description="Povoe o app com planilhas convertidas para CSV no formato do contrato. Envie um ou vários arquivos, confira o que muda e importe; reenviar não duplica."
+          description="Carregue planilhas convertidas para CSV no formato do contrato. Envie um ou mais arquivos, confira o que muda e importe; enviar de novo não duplica nada."
         />
         <ImportBatch
           state={state}

@@ -113,7 +113,8 @@ function build(kind: QuickKind, data: FormData, groupId: string): quick.QuickAct
     }
     case "ajustar": {
       const target = item(data);
-      if (target.kind !== "lot") throw new InputError("Peças não têm contagem: use retirar ou mudar condição.");
+      if (target.kind !== "lot")
+        throw new InputError("Peças não têm contagem: use “Retirar / consumir” ou “Mudar condição”.");
       if (!notes) throw new InputError("Explique o ajuste na observação.");
       return { action: "adjust_lot", lot_id: target.id, quantity: quantity(data, "quantity", 0), notes };
     }
@@ -204,7 +205,7 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
   return result.error ? { error: result.error } : { id };
 }
 
-/** Associados: o cadastro do formulário normal, para a Diretoria revisar. */
+/** Associados: o cadastro do formulário normal, para quem revisa. */
 export async function quickAssociate(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   let savedId = "";
   const result = await runAction(associatesWriterOrError, async ({ db, groupId }) => {
@@ -214,11 +215,11 @@ export async function quickAssociate(_previous: ActionResult, formData: FormData
     if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
     const optionalId = (key: string) => {
       const value = optional(formData, key);
-      if (value && !UUID.test(value)) throw new InputError("Registro inválido. Recarregue a página.");
+      if (value && !UUID.test(value)) throw new InputError("Seção ou patrulha inválida. Recarregue a página.");
       return value;
     };
     const notes = optional(formData, "notes");
-    if (notes && notes.length > 500) throw new InputError("Use no máximo 500 caracteres.");
+    if (notes && notes.length > 500) throw new InputError("Observações: no máximo 500 caracteres.");
     savedId = await associates.createQuick(db, groupId, {
       name,
       branch,

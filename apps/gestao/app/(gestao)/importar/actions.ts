@@ -35,7 +35,8 @@ export async function importFiles(input: unknown): Promise<ActionResult> {
     const files: ReadFile[] = [];
     for (const { name, text } of parsed.data) {
       const read = readImportFile(name, text);
-      if (read.error || !read.file) throw new InputError(read.error ?? `${name}: não foi possível ler.`);
+      if (read.error || !read.file)
+        throw new InputError(read.error ?? `${name}: não foi possível ler. Confira se é um CSV do contrato.`);
       const spec = fileSpec(read.file.kind);
       if (!canImport(member, spec.module))
         throw new InputError(

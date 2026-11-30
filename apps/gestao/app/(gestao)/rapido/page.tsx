@@ -74,7 +74,7 @@ export default async function QuickHome({
         <PageHeader
           title="Registro rápido"
           crumbs={[{ label: "Registro rápido" }]}
-          description="Para usar no celular, na hora. Tudo o que for registrado aqui entra já e fica para revisar na lista do módulo."
+          description="Para usar no celular, na hora. O que você registra aqui já vale e fica marcado para revisão no módulo."
         />
         {done && (
           <p role="status" className="m-0 flex flex-wrap items-center gap-2 surface px-4 py-3 text-sm">
@@ -122,14 +122,15 @@ export default async function QuickHome({
               <SectionCard>
                 {rows.length === 0 && people.length === 0 ? (
                   <p className="m-0 px-4 py-6 text-center text-xs text-muted-foreground">
-                    Nada encontrado. Confira o nome{find.materiais ? " ou cadastre um material novo" : ""}.
+                    Nada encontrado para “{search}”. Tente outra palavra
+                    {find.materiais ? " ou cadastre um material novo abaixo" : ""}.
                   </p>
                 ) : (
                   <>
                     {find.materiais && rows.length > 0 && (
                       <ResultGroup
                         title="Materiais"
-                        more={rows.length > SHOWN ? `Mostrando ${SHOWN} de ${rows.length}: refine a busca.` : undefined}
+                        more={rows.length > SHOWN ? `Mais de ${SHOWN}: refine a busca.` : undefined}
                       >
                         {rows.slice(0, SHOWN).map((row) => (
                           <li key={row.id} className="border-t first:border-t-0">
@@ -188,14 +189,14 @@ export default async function QuickHome({
               <RegisterLink
                 href="/rapido/lancamento"
                 title="Lançamento financeiro"
-                text={`Uma despesa ou receita${ATTACHMENTS_ENABLED ? ", com foto do comprovante" : ""}.`}
+                text={`Receita ou despesa${ATTACHMENTS_ENABLED ? ", com foto do comprovante" : ""}.`}
               />
             )}
             {can.associados && (
               <RegisterLink
                 href="/rapido/associado"
                 title="Associado novo"
-                text="Nome, ramo e datas; a Diretoria completa."
+                text="Nome, ramo e datas; quem revisa completa."
               />
             )}
             {can.inventario && (

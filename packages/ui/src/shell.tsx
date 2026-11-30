@@ -121,13 +121,13 @@ export function AppLogin({
   );
 }
 
-/** Acesso com a conta Google do e-mail cadastrado pelo administrador do grupo, comum aos apps. */
+/** Acesso com a conta Google do e-mail cadastrado por um administrador, comum aos apps. */
 export function AppLoginForm({ error, googleHref }: { error?: string; googleHref: string }) {
   return (
     <>
       <span className="geas-login__card-eyebrow">Área restrita</span>
       <h2>Boas-vindas</h2>
-      <p>Entre com a conta Google do e-mail que o administrador do grupo cadastrou para você.</p>
+      <p>Entre com a conta Google do e-mail que um administrador do Gestão cadastrou para você.</p>
       <div className="geas-login__form">
         {error && (
           <div className="geas-login__message geas-login__message--error" role="alert">
@@ -138,7 +138,7 @@ export function AppLoginForm({ error, googleHref }: { error?: string; googleHref
           Entrar com Google
         </a>
         <p className="geas-login__help">
-          Ainda não possui acesso? Peça ao administrador do grupo para cadastrar seu e-mail.
+          Ainda não possui acesso? Peça a um administrador do Gestão para cadastrar seu e-mail.
         </p>
       </div>
     </>

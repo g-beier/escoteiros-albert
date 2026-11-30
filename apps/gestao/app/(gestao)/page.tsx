@@ -22,7 +22,7 @@ import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { dateBR, formatCents } from "@/lib/format";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
-import { relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
+import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
 import { ageYearsMonthsLabel } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
@@ -129,7 +129,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       {
         module: "inventario",
         count: inventory.pendingReview ?? 0,
-        label: plural(inventory.pendingReview ?? 0, "movimento para revisar", "movimentos para revisar"),
+        label: plural(inventory.pendingReview ?? 0, "movimentação para revisar", "movimentações para revisar"),
         href: "/inventario/movimentacoes?revisao=para_revisar",
       },
       {
@@ -147,11 +147,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       {
         module: "associados",
         count: associatesReview,
-        label: plural(
-          associatesReview,
-          "cadastro do registro rápido para revisar",
-          "cadastros do registro rápido para revisar",
-        ),
+        label: plural(associatesReview, "cadastro para revisar", "cadastros para revisar"),
         href: REVIEW_HREF.associados,
       },
       {
@@ -201,8 +197,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         count: expiring,
         label: plural(
           expiring,
-          `registro vencendo em ${VALIDITY_WARNING_DAYS} dias`,
-          `registros vencendo em ${VALIDITY_WARNING_DAYS} dias`,
+          `registro vence nos próximos ${VALIDITY_WARNING_DAYS} dias`,
+          `registros vencem nos próximos ${VALIDITY_WARNING_DAYS} dias`,
         ),
         href: "/#expiries-title",
       },
@@ -211,8 +207,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         count: inventory.expiringSoon,
         label: plural(
           inventory.expiringSoon,
-          `lote vencendo em ${EXPIRY_WARNING_DAYS} dias`,
-          `lotes vencendo em ${EXPIRY_WARNING_DAYS} dias`,
+          `lote vence nos próximos ${EXPIRY_WARNING_DAYS} dias`,
+          `lotes vencem nos próximos ${EXPIRY_WARNING_DAYS} dias`,
         ),
         href: "/inventario/materiais?validade=valido&ordem=validade",
       },
@@ -222,13 +218,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   // Listas vazias viram uma linha em "Sem novidades", em vez de uma caixa vazia cada.
   const quiet = [
     ...(associatesFull && associates.expiries.length === 0
-      ? [{ title: "Vencimentos de registro", text: `nenhum vencimento de registro próximo` }]
+      ? [{ title: "Vencimentos de registro", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
       : []),
     ...(associates.stars.length === 0
       ? [
           {
             title: "Estrelas de atividade",
-            text: `nenhuma estrela de atividade`,
+            text: `nenhuma a entregar${scopeNote}`,
           },
         ]
       : []),
@@ -236,7 +232,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       ? [
           {
             title: "Aniversários e promessas",
-            text: `nenhum aniversário ou aniversário de promessa`,
+            text: `nenhum nos próximos ${DATES_AFTER_DAYS} dias${scopeNote}`,
           },
         ]
       : []),
@@ -359,7 +355,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                         </span>
                       </span>
                       <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                        {s.star.dueOn <= today ? `desde ${dateBR(s.star.dueOn)}` : `em ${dateBR(s.star.dueOn)}`}
+                        {s.star.dueOn <= today
+                          ? `a entregar desde ${dayMonth(s.star.dueOn)}`
+                          : `em ${dateBR(s.star.dueOn)}`}
                       </Badge>
                     </PersonLink>
                   </li>
@@ -474,7 +472,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                 tone={inAccounts < 0 ? "destructive" : "neutral"}
               />
               <StatCard
-                label={`Saldo de ${year}`}
+                label={`Resultado de ${year}`}
                 value={formatCents(income - expense)}
                 tone={income - expense < 0 ? "destructive" : "neutral"}
               />

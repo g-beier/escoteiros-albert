@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       associadosHref="/associados"
       eyebrow="Clareza para servir melhor"
       headline="Grupo em ordem. Energia no escotismo."
-      description="Finanças, mensalidades e materiais do grupo num só lugar: cada movimentação registrada, conferida e fácil de achar."
+      description="Finanças, materiais e associados do grupo num só lugar: cada registro conferido e fácil de achar."
     >
       <AppLoginForm error={params.erro} googleHref={`/auth/google?next=${encodeURIComponent(next)}`} />
       {e2eLoginEnabled() && (

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 /** Atualize junto com o texto: aparece no topo da página. */
-const UPDATED_ON = "23 de novembro de 2026";
+const UPDATED_ON = "29 de novembro de 2026";
 const CONTACT = "diretoria@escoteirosalbert.com.br";
 
 /** Política de privacidade do app (pública: link da tela de consentimento do Google e do login). */
@@ -24,7 +24,7 @@ export default function PrivacyPage() {
           <p>
             O Gestão é o sistema interno do Grupo Escoteiro Albert Schweitzer (CNPJ 17.582.094/0001-57), usado pela
             diretoria e pela equipe do grupo para cuidar das finanças, do inventário de materiais e do cadastro de
-            associados. Só entra quem o administrador do grupo cadastrou. O grupo é o controlador dos dados tratados
+            associados. Só entra quem um administrador do Gestão cadastrou. O grupo é o controlador dos dados tratados
             aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018).
           </p>
         </Section>
@@ -78,8 +78,8 @@ export default function PrivacyPage() {
         <Section title="Cookies">
           <ul className="list-disc space-y-1 pl-6">
             <li>
-              <strong>Sessão</strong> (essencial): mantém você conectado por até 30 dias sem uso. Sai ao clicar em
-              “Sair”.
+              <strong>Sessão</strong> (essencial): mantém você conectado por até 30 dias sem uso. É apagado quando você
+              clica em “Sair”.
             </li>
             <li>
               <strong>Preferências de tela</strong>, como as colunas escolhidas na lista de materiais e nas listas de
@@ -111,9 +111,9 @@ export default function PrivacyPage() {
 
         <Section title="Por quanto tempo">
           <p>
-            O acesso vale enquanto o administrador mantiver seu cadastro. Ao ser removido, suas sessões são encerradas e
-            a conta Google deixa de estar ligada ao cadastro. O e-mail e o histórico de alterações continuam guardados
-            para preservar a autoria dos registros e a prestação de contas do grupo.
+            O acesso vale enquanto um administrador do Gestão mantiver seu cadastro. Ao ser removido, suas sessões são
+            encerradas e a conta Google deixa de estar ligada ao cadastro. O e-mail e o histórico de alterações
+            continuam guardados para preservar a autoria dos registros e a prestação de contas do grupo.
           </p>
         </Section>
 
