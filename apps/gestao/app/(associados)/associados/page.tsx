@@ -100,11 +100,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
                 </Link>
               ) : (
                 toReview > 0 && (
-                  <Link
-                    href={reviewToggle(params, true)}
-                    className={PILL}
-                    title="Cadastros do registro rápido ainda não conferidos"
-                  >
+                  <Link href={reviewToggle(params, true)} className={PILL} title="Cadastros ainda não revisados">
                     <IconBolt className="size-4" aria-hidden /> {toReview} para revisar
                   </Link>
                 )

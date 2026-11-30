@@ -34,7 +34,7 @@ export async function createSection(_previous: ActionResult, formData: FormData)
     const branch = valid(
       z.enum(SCOUT_BRANCHES, { message: "Escolha o ramo da seção." }).safeParse(formData.get("branch")),
     );
-    if (!hasSections(branch)) throw new InputError("Adultos não têm seção: são só o ramo.");
+    if (!hasSections(branch)) throw new InputError("O ramo Adulto não tem seções.");
     const name = valid(sectionName.safeParse(formData.get("name") ?? ""));
     await sections.createSection(db, groupId, branch, name);
     revalidate();
@@ -47,7 +47,10 @@ export async function updateSectionOrPatrol(_previous: ActionResult, formData: F
   return runAction(editor, async ({ db }) => {
     const kind = formData.get("kind") === "patrol" ? "patrol" : "section";
     const name = valid(sectionName.safeParse(formData.get("name") ?? ""));
-    const id = valid(z.uuid().safeParse(formData.get("id")), "Cadastro inválido.");
+    const id = valid(
+      z.uuid().safeParse(formData.get("id")),
+      `${kind === "patrol" ? "Equipe inválida" : "Seção inválida"}. Recarregue a página.`,
+    );
     const active = formData.has("active") ? formData.get("active") === "true" : null;
     await (kind === "patrol" ? sections.updatePatrol : sections.updateSection)(db, id, name, active);
     revalidate();

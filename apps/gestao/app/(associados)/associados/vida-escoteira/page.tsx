@@ -239,7 +239,7 @@ function StarsCell({ summary }: { summary: LifeSummary }) {
         <Badge
           variant="caution"
           size="md"
-          title={`${summary.pending.n}ª completou em ${dateBR(summary.pending.dueOn)}`}
+          title={`${summary.pending.n}ª estrela completada em ${dateBR(summary.pending.dueOn)}`}
         >
           a entregar
         </Badge>

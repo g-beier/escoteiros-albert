@@ -45,7 +45,7 @@ export async function saveAssociate(_previous: ActionResult, formData: FormData)
     if (editing) {
       const registration = text(formData, "registration");
       if (!isRegistration(registration)) throw new InputError("Escolha o registro (provisório ou definitivo).");
-      const nickname = notes(formData, "nickname", NICKNAME_MAX);
+      const nickname = notes(formData, "nickname", NICKNAME_MAX, "Apelido");
       await associates.update(db, {
         id: editing,
         name: name(formData),
@@ -116,7 +116,7 @@ export async function leaveAssociate(_previous: ActionResult, formData: FormData
       db,
       associateId,
       date(formData, "date", "a data do desligamento", true),
-      notes(formData, "reason", 120),
+      notes(formData, "reason", 120, "Motivo"),
     );
     revalidate();
     return { success: "Associado desligado.", tone: "neutral" };
@@ -130,7 +130,7 @@ export async function rejoinAssociate(_previous: ActionResult, formData: FormDat
       db,
       associateId,
       date(formData, "date", "a data do reingresso", true),
-      notes(formData, "reason", 120),
+      notes(formData, "reason", 120, "Motivo"),
     );
     revalidate();
     return "Reingresso registrado.";

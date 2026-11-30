@@ -88,7 +88,7 @@ describe("transitions", () => {
     });
     expect(at("lobinho", "2015-11-19", "2026-11-19")).toMatchObject({
       level: "critico",
-      text: "Já devia estar no Escoteiro",
+      text: "Passagem de Lobinho → Escoteiro atrasada",
     });
   });
 
@@ -108,7 +108,7 @@ describe("transitions", () => {
     expect(at("senior", "2008-11-19", "2026-11-19")?.level).toBe("aviso"); // o próprio aniversário é o dia da passagem
     expect(at("senior", "2008-11-18", "2026-11-19")).toMatchObject({
       level: "critico",
-      text: "Passou do aniversário de 18 anos",
+      text: "Passagem de Sênior → Pioneiro atrasada",
     });
   });
 
@@ -143,7 +143,7 @@ describe("transitions", () => {
       label: "Filhote → Lobinho",
       criticalOn: "2027-05-19",
     });
-    expect(filhote("2019-11-19")).toMatchObject({ level: "critico", text: "Já devia estar no Lobinho" });
+    expect(filhote("2019-11-19")).toMatchObject({ level: "critico", text: "Passagem de Filhote → Lobinho atrasada" });
     expect(
       transitionOf(person({ branch: "filhote", birth_date: "2019-11-19" }), "2026-11-19", transitionRules(false)),
     ).toBeNull();

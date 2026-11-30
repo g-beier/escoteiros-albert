@@ -117,7 +117,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       eventId,
       date: date(formData, "date", "a data", true),
       title,
-      description: notes(formData, "description", 1000),
+      description: notes(formData, "description", 1000, "Descrição"),
     });
     revalidate();
     return eventId ? "Evento corrigido." : "Evento incluído.";
@@ -134,7 +134,7 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
 
 export async function saveNotes(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesEditorOrError, async ({ db }) => {
-    await life.setNotes(db, id(formData, "associateId"), notes(formData, "notes", 4000));
+    await life.setNotes(db, id(formData, "associateId"), notes(formData, "notes", 4000, "Anotações"));
     revalidate();
     return "Anotações salvas.";
   });
@@ -150,7 +150,7 @@ export async function saveExclusion(_previous: ActionResult, formData: FormData)
       associateId: id(formData, "associateId"),
       exclusionId,
       reason: reason as ExclusionReason,
-      note: notes(formData, "note", 500),
+      note: notes(formData, "note", 500, "Observação"),
       startedOn: date(formData, "startedOn", "o início", true),
       endedOn: date(formData, "endedOn", "o fim", true),
     });

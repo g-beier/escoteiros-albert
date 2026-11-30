@@ -219,7 +219,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         />
 
         <SectionCard>
-          <SectionHeader title="Passagens" description="Mudanças de ramo, seção ou equipe.">
+          <SectionHeader title="Passagens" description="Passagens de um ramo para o seguinte.">
             <SectionCount>
               {moves.length} {moves.length === 1 ? "passagem" : "passagens"}
             </SectionCount>

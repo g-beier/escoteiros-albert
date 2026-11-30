@@ -35,7 +35,7 @@ export async function setControlStatus(_previous: ActionResult, formData: FormDa
       statusDate: date(formData, "statusDate", "a data da situação"),
       validUntil: date(formData, "validUntil", "a validade"),
       valueYear,
-      note: notes(formData, "note", 200),
+      note: notes(formData, "note", 200, "Observação"),
     });
     revalidatePath("/associados", "layout");
     return `Situação salva: ${statusLabels[status ?? "ok"]}.`;

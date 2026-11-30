@@ -36,7 +36,7 @@ const FILHOTE_RULE: TransitionRule = {
   warnMonths: 6 * 12 + 6,
   criticalMonths: 7 * 12,
   warn: "Pensar na transição",
-  critical: "Já devia estar no Lobinho",
+  critical: "Passagem de Filhote → Lobinho atrasada",
   started: "Em transição",
   startAction: "Começamos a transição",
 };
@@ -48,7 +48,7 @@ const BASE_RULES: TransitionRule[] = [
     warnMonths: 10 * 12,
     criticalMonths: 11 * 12,
     warn: "Pensar na transição",
-    critical: "Já devia estar no Escoteiro",
+    critical: "Passagem de Lobinho → Escoteiro atrasada",
     started: "Em transição",
     startAction: "Começamos a transição",
   },
@@ -58,7 +58,7 @@ const BASE_RULES: TransitionRule[] = [
     warnMonths: 14 * 12,
     criticalMonths: 15 * 12,
     warn: "Pensar na transição",
-    critical: "Já devia estar no Sênior",
+    critical: "Passagem de Escoteiro → Sênior atrasada",
     started: "Em transição",
     startAction: "Começamos a transição",
   },
@@ -69,7 +69,7 @@ const BASE_RULES: TransitionRule[] = [
     criticalMonths: 18 * 12,
     afterBirthday: true,
     warn: "Preparar a passagem no aniversário de 18 anos",
-    critical: "Passou do aniversário de 18 anos",
+    critical: "Passagem de Sênior → Pioneiro atrasada",
     started: "Em transição",
     startAction: "Começamos a transição",
   },
@@ -78,8 +78,8 @@ const BASE_RULES: TransitionRule[] = [
     label: "Partida do Pioneiro",
     warnMonths: 21 * 12 + 6,
     criticalMonths: 22 * 12,
-    warn: "Programar a partida (desligar ou passar a adulto)",
-    critical: "Passou dos 22 anos: falta a partida",
+    warn: "Programar a partida",
+    critical: "Partida atrasada",
     started: "Partida programada",
     startAction: "Partida programada",
   },
@@ -109,7 +109,7 @@ export type Transition = {
   level: TransitionLevel;
   /** Idade hoje, em anos e meses completos. */
   age: { years: number; months: number };
-  /** Texto do alerta ("Pensar na transição", "Já devia estar no Escoteiro"…). */
+  /** Texto do alerta ("Pensar na transição", "Passagem atrasada"…). */
   text: string;
   /** Desde quando vale o aviso e quando começa o crítico (`AAAA-MM-DD`). */
   warnOn: string;

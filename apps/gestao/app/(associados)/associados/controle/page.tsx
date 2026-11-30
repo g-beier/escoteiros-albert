@@ -154,7 +154,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           description={
             <>
               Acompanhamento dos registros individuais (Paxtu, fichas, canais):{" "}
-              {canEdit ? "clique numa célula para registrar a situação." : "só a secretaria altera."}{" "}
+              {canEdit ? "clique numa célula para registrar a situação." : "seu acesso é de Consulta: só vê."}{" "}
               <strong className="num">{pendingCells}</strong> {pendingCells === 1 ? "pendência" : "pendências"} de{" "}
               {audienceText}
               {audience === "jovem" && " e responsáveis"} ativos{hidden.length ? " nas diretorias mostradas" : ""}.

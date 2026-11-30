@@ -12,7 +12,7 @@ export default function AssociatesError({ error, reset }: { error: Error & { dig
         crumbs={[{ label: "Associados", href: "/associados" }, { label: "Erro" }]}
         description={
           process.env.NODE_ENV === "production"
-            ? "Tente de novo em instantes. Se continuar, avise a administração."
+            ? "Tente de novo em instantes. Se continuar, avise um administrador do Gestão."
             : error.message
         }
         actions={<Button onClick={reset}>Tentar de novo</Button>}
