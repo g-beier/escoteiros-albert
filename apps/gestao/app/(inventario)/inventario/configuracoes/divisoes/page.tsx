@@ -22,7 +22,7 @@ export default async function LocationsPage() {
           description={
             member.inventory.canReview
               ? "Onde os materiais do grupo ficam guardados. Arraste pela alça para reordenar ou pôr dentro de outra; clique numa divisão para ver o que há nela."
-              : "Onde os materiais do grupo ficam guardados. Só o gestor do inventário altera as divisões."
+              : "Onde os materiais do grupo ficam guardados. Só Editores do Inventário alteram as divisões."
           }
         />
         <LocationsManager locations={items} canManage={member.inventory.canReview} />

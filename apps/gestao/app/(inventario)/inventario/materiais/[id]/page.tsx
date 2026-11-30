@@ -75,6 +75,7 @@ export default async function MaterialDetail({
       .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
   const lots = withPath(lotData);
   const units = withPath(unitData);
+  const activeUnits = units.filter((row) => !row.written_off_at).length;
   const unitLabel = new Map(units.map((row) => [row.id, row.tag ?? row.legacy_code ?? "peça"]));
   const locations = locationOptions(paths);
   const pending = movements.filter((row) => row.review_status === "para_revisar").length;
@@ -167,7 +168,7 @@ export default async function MaterialDetail({
             <SectionCount>
               {isLot
                 ? `${lots.length} ${lots.length === 1 ? "lote" : "lotes"}`
-                : `${units.filter((row) => !row.written_off_at).length} ${units.length === 1 ? "peça" : "peças"}`}
+                : `${activeUnits} ${activeUnits === 1 ? "peça" : "peças"}`}
             </SectionCount>
             {member.inventory.canWrite &&
               material.active &&
@@ -208,21 +209,21 @@ export default async function MaterialDetail({
           <SectionHeader title="Histórico">
             <SectionCount>
               {movements.length === 100
-                ? "últimos 100"
-                : `${movements.length} ${movements.length === 1 ? "movimento" : "movimentos"}`}
+                ? "últimas 100"
+                : `${movements.length} ${movements.length === 1 ? "movimentação" : "movimentações"}`}
               {pending > 0 && ` · ${pending} para revisar`}
             </SectionCount>
           </SectionHeader>
           {movements.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum movimento registrado.</p>
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma movimentação registrada.</p>
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[760px]">
-                <TableCaption className="sr-only">Histórico de movimentos do material</TableCaption>
+                <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
                 <TableHeader className="bg-muted">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className={cn(HEAD_CLASS, "w-24")}>Data</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-28")}>Movimento</TableHead>
+                    <TableHead className={cn(HEAD_CLASS, "w-28")}>Tipo</TableHead>
                     <TableHead className={cn(HEAD_CLASS, "w-20 text-right")}>Qtd.</TableHead>
                     <TableHead className={HEAD_CLASS}>Detalhe</TableHead>
                     <TableHead className={cn(HEAD_CLASS, "w-48")}>Revisão</TableHead>

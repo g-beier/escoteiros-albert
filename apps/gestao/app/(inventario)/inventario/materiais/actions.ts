@@ -190,7 +190,7 @@ export async function setLotSale(_previous: ActionResult, formData: FormData) {
       salePriceCents,
       integer(formData, "quantity", "a quantidade"),
     );
-    return forSale ? "Lote à venda na Lojinha." : "Lote fora da venda.";
+    return forSale ? "Lote à venda na Lojinha." : "Lote retirado da venda.";
   });
 }
 
@@ -350,7 +350,7 @@ const BULK_DONE: Record<BulkAction, string> = {
   condicao: "Condição registrada",
   baixa: "Baixa registrada",
   familia: "Família alterada",
-  consumivel: "Cadastro alterado",
+  consumivel: "Consumível alterado",
   venda: "Lojinha atualizada",
 };
 
@@ -427,7 +427,7 @@ export async function updateUnit(_previous: ActionResult, formData: FormData) {
 /** Ordem dos materiais de uma divisão (tela Ordenar): a lista inteira, na ordem da tela. Só Editor. */
 export async function orderMaterials(locationId: string, materialIds: string[]): Promise<ActionResult> {
   return runAction(
-    () => inventoryEditorOrError("Apenas editores do Inventário ordenam os materiais."),
+    () => inventoryEditorOrError("Só Editores do Inventário ordenam os materiais."),
     async ({ db }) => {
       const uuid = /^[0-9a-f-]{36}$/i;
       if (!uuid.test(locationId) || !materialIds.every((value) => uuid.test(value)))

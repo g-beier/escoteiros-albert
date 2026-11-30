@@ -198,7 +198,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     ...roots.map((row) => ({ href: hrefFor(row.id), label: row.name, active: root?.id === row.id })),
   ];
   const heading = showAll
-    ? "Todos os locais"
+    ? "Todas as divisões"
     : selected && selected.depth > 0
       ? selected.path
       : (root?.name ?? "Materiais");
@@ -260,7 +260,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
         <PageHeader
           title="Materiais"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Materiais" }]}
-          description="Tudo o que o grupo tem, por local: um material em várias divisões aparece em cada uma, com a quantidade de lá."
+          description="Tudo o que o grupo tem, por divisão: um material em várias divisões aparece em cada uma, com a quantidade de lá."
           actions={
             <>
               {toReview > 0 && (
@@ -294,7 +294,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             </>
           }
         >
-          <SectionTabs label="Locais" tabs={tabs} />
+          <SectionTabs label="Divisões" tabs={tabs} />
           <MaterialFilters families={familyOptions} columns={available} hidden={[...hidden]} />
         </PageHeader>
         <SectionCard>
@@ -472,7 +472,7 @@ const COLUMN_FILTERS: Partial<Record<ColumnId, ColumnFilter>> = {
 const SORT_LABELS: Partial<Record<ColumnId, [string, string]>> = {
   estado: ["Do melhor ao pior", "Do pior ao melhor"],
   quantidade: ["Do menor ao maior", "Do maior ao menor"],
-  validade: ["Vence antes primeiro", "Vence depois primeiro"],
+  validade: ["Vence primeiro", "Vence por último"],
   unitario: ["Do menor ao maior valor", "Do maior ao menor valor"],
 };
 

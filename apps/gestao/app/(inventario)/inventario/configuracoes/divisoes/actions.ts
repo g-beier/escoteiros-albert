@@ -8,7 +8,7 @@ import * as locations from "@/lib/server/inventory/locations";
 import { inventoryEditorOrError } from "@/lib/server/session";
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
-const managerOnly = () => inventoryEditorOrError("Apenas editores do Inventário alteram divisões.");
+const managerOnly = () => inventoryEditorOrError("Só Editores do Inventário alteram divisões.");
 
 /** Cria (sem `id`) ou edita uma divisão: nome, descrição e divisão superior (vazio = raiz). */
 export async function saveLocation(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

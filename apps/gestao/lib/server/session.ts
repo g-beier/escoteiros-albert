@@ -142,7 +142,7 @@ export const associatesReaderOrError = (denied = "Sem acesso ao Associados.") =>
 export const financeWriterOrError = (denied = "Sem permissão para esta alteração.") =>
   allowed((m) => m.finance.canWrite, denied);
 /** Financeiro, Editor ou mais: revisão, cadastros, extrato, conciliação e mensalidades. */
-export const financeEditorOrError = (denied = "Apenas editores do Financeiro podem fazer esta alteração.") =>
+export const financeEditorOrError = (denied = "Só Editores do Financeiro podem fazer esta alteração.") =>
   allowed((m) => m.finance.canReview, denied);
 /** Ações em lote e importação de lançamentos (015): só o Administrador do Financeiro. */
 export const financeAdminOrError = (denied = "Ações em lote são do administrador do Financeiro.") =>
@@ -154,13 +154,13 @@ export const inventoryReaderOrError = (denied = "Sem acesso ao Inventário.") =>
 export const inventoryWriterOrError = (denied = "Sem permissão para esta alteração.") =>
   allowed((m) => m.inventory.canWrite, denied);
 /** Inventário, Editor ou mais: revisão, divisões, famílias e contagens. */
-export const inventoryEditorOrError = (denied = "Apenas editores do Inventário podem fazer esta alteração.") =>
+export const inventoryEditorOrError = (denied = "Só Editores do Inventário podem fazer esta alteração.") =>
   allowed((m) => m.inventory.canReview, denied);
 /** Associados, Colaborador ou mais: cadastro, funções, passagens, controle e responsáveis. */
 export const associatesWriterOrError = (denied = "Sem permissão para esta alteração.") =>
   allowed((m) => m.associates.canWrite, denied);
 /** Associados, Editor ou mais: revisão, seções, itens de controle e importação. */
-export const associatesEditorOrError = (denied = "Apenas editores do Associados podem fazer esta alteração.") =>
+export const associatesEditorOrError = (denied = "Só Editores do Associados podem fazer esta alteração.") =>
   allowed((m) => m.associates.canReview, denied);
 /** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
 export const usersAdminOrError = (denied = "Apenas administradores gerenciam usuários.") =>

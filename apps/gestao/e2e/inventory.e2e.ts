@@ -131,17 +131,17 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await writeOff.getByRole("button", { name: "Dar baixa" }).click();
   await expect(page.getByText("Baixa registrada.")).toBeVisible();
   await expect(lotRow(page, sub)).toHaveCount(0);
-  const history = page.getByRole("table", { name: "Histórico de movimentos do material" });
+  const history = page.getByRole("table", { name: "Histórico de movimentações do material" });
   await expect(history).toContainText("Transferência");
   await expect(history).toContainText("Consumo");
   await expect(page.getByLabel("Abaixo do mínimo")).toBeVisible();
 
   // lista por local: sem divisão escolhida, a aba é "Todos" (a primeira); a divisão filtra
   await page.goto("/inventario/materiais");
-  const tabs = page.getByRole("navigation", { name: "Locais" });
+  const tabs = page.getByRole("navigation", { name: "Divisões" });
   await expect(tabs.getByRole("link").first()).toHaveText("Todos");
   await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Todos os locais" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Todas as divisões" })).toBeVisible();
   await tabs.getByRole("link", { name: root }).click();
   await expect(page).toHaveURL(/divisao=[0-9a-f-]{36}/);
   await expect(page.getByRole("link", { name: lotMaterial })).toBeVisible();
@@ -280,7 +280,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await add.getByLabel("Quantidade").fill("2");
   await add.getByRole("button", { name: "Adicionar" }).click();
   await expect(chief.getByText(/^(Lote adicionado|Somado ao lote igual que já existia)\.$/)).toBeVisible();
-  const history = chief.getByRole("table", { name: "Histórico de movimentos do material" });
+  const history = chief.getByRole("table", { name: "Histórico de movimentações do material" });
   const mine = history.getByRole("row").nth(1); // mais novo primeiro
   await expect(mine).toContainText("Para revisar");
   await mine.getByRole("button", { name: "Detalhes da revisão" }).click();
@@ -289,7 +289,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
 
   // o chefe não altera divisões
   await chief.goto("/inventario/configuracoes/divisoes");
-  await expect(chief.getByText("Só o gestor do inventário altera as divisões.")).toBeVisible();
+  await expect(chief.getByText("Só Editores do Inventário alteram as divisões.")).toBeVisible();
   await expect(chief.getByRole("button", { name: "Nova divisão" })).toHaveCount(0);
   await chief.context().close();
 
@@ -303,7 +303,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await row.getByRole("checkbox").click();
   await page.getByLabel("Nota da revisão (opcional)").fill("conferido com o chefe");
   await page.getByRole("button", { name: "Marcar como revisado (1)" }).click();
-  await expect(page.getByText("Movimento revisado.")).toBeVisible();
+  await expect(page.getByText("Movimentação revisada.")).toBeVisible();
   await expect(list.getByRole("row").filter({ hasText: lotMaterial })).toHaveCount(0);
   await page.goto(`/inventario/movimentacoes?revisao=revisado`);
   const reviewed = page

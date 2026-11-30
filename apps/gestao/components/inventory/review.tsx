@@ -111,7 +111,7 @@ export function ReviewCheckAll() {
   const all = selected.size === ids.length;
   return (
     <Checkbox
-      aria-label="Selecionar todos os movimentos para revisar"
+      aria-label="Selecionar todas as movimentações para revisar"
       checked={all}
       indeterminate={selected.size > 0 && !all}
       onCheckedChange={(on) => setAll(Boolean(on))}

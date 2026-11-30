@@ -71,7 +71,7 @@ export default async function Movements({
         <PageHeader
           title="Movimentações"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Movimentações" }]}
-          description="Toda mudança no inventário: entradas, transferências, condição, ajustes, baixas e edições. O que os chefes registram e tudo o que vem do registro rápido fica para revisar pelo gestor; se algo estiver errado, corrija no material e marque como revisado com uma nota."
+          description="Toda mudança no inventário: entradas, transferências, condição, ajustes, baixas e edições. O que um Colaborador registra e tudo o que vem do registro rápido fica para revisar. Se algo estiver errado, corrija no material e marque como revisado com uma nota."
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <SectionTabs
