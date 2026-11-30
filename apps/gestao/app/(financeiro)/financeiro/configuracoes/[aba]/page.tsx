@@ -20,10 +20,11 @@ const TABS = {
   contas:
     "Onde o dinheiro está (conta corrente, poupança, caixa), com saldo inicial e conta contábil de contrapartida.",
   rubricas:
-    "Classificação dos rateios, em árvore pelo código, com a conta contábil usada na exportação para a contabilidade. Para recategorizar alguns rateios, clique no número de uso; para juntar todos na rubrica de cima, exclua a rubrica.",
-  formas: "Como o dinheiro se moveu; a conta padrão é sugerida nos novos lançamentos.",
+    "Classificação dos rateios, em árvore pelo código, com a conta contábil usada na exportação para a contabilidade. Para mover alguns rateios para outra rubrica, clique no número da coluna Uso; ao excluir uma rubrica, os rateios dela vão para a rubrica pai.",
+  formas:
+    "Como o dinheiro foi pago ou recebido (Pix, dinheiro, cartão…); a conta padrão é sugerida nos novos lançamentos.",
   perfis:
-    "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado sozinho na próxima importação da conta.",
+    "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Regra de vencimento das mensalidades e rubrica usada para sugerir pagamentos.",
 } as const;
 type Tab = keyof typeof TABS;
@@ -93,7 +94,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
           description={
             tab === "perfis" || tab === "mensalidades"
               ? TABS[tab]
-              : `${TABS[tab]} Inativos saem dos novos lançamentos e continuam nos antigos.`
+              : `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos.`
           }
         />
         {tab === "contas" && <AccountsManager accounts={accounts} canEdit={canEdit} />}

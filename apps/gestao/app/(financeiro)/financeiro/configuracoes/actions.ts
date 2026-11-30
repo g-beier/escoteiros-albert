@@ -170,7 +170,7 @@ export async function renameImportProfile(_previous: CatalogFormState, formData:
         .string()
         .trim()
         .min(2, "Informe um nome de perfil com ao menos 2 caracteres.")
-        .max(80, "Use até 80 caracteres.")
+        .max(80, "Nome do perfil: no máximo 80 caracteres.")
         .safeParse(formData.get("name") ?? ""),
     );
     await registry.renameImportProfile(db, id, name);

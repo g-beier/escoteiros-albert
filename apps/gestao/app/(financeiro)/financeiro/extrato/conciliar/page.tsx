@@ -16,6 +16,7 @@ import {
 } from "@/lib/finance/reconciliation";
 import { pageSession } from "@/lib/server/session";
 import { extratoCrumbs, ExtratoTabs, PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
+import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
 import type { LinkRow } from "@/lib/server/finance/reconciliation";
@@ -57,9 +58,17 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             crumbs={extratoCrumbs("conciliar")}
             tabs={<ExtratoTabs current="conciliar" />}
             description={
-              accountError
-                ? `Não foi possível carregar as contas: ${accountError}`
-                : "Cadastre uma conta em Configurações › Contas para começar."
+              accountError ? (
+                `Não foi possível carregar as contas: ${accountError}`
+              ) : (
+                <>
+                  Cadastre uma conta em{" "}
+                  <Link href="/financeiro/configuracoes/contas" className="underline">
+                    Configurações › Contas
+                  </Link>{" "}
+                  para começar.
+                </>
+              )
             }
           />
         </main>

@@ -25,7 +25,7 @@ import { cookies } from "next/headers";
 
 type CatalogItem = { id: string; name: string; active: boolean };
 const toOptions = (items: CatalogItem[] | null) =>
-  (items ?? []).map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (inativo)` }));
+  (items ?? []).map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (inativa)` }));
 
 /**
  * Lista de lançamentos, compartilhada pelas visões Movimentações (um lançamento por linha) e Detalhamento
@@ -154,7 +154,7 @@ export async function EntriesScreen({
                         className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
                         title="Mostrar todos os lançamentos"
                       >
-                        <IconBolt className="size-4" aria-hidden /> Só os para revisar{" "}
+                        <IconBolt className="size-4" aria-hidden /> Só para revisar{" "}
                         <IconX className="size-3.5" aria-label="tirar o filtro" />
                       </Link>
                     ) : (
@@ -164,8 +164,8 @@ export async function EntriesScreen({
                           className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
                           title={
                             canBulk
-                              ? "Lançamentos do registro rápido ainda não conferidos; marque-os e use “Marcar revisados”"
-                              : "Lançamentos do registro rápido ainda não conferidos; abra cada um e marque como revisado"
+                              ? "Lançamentos ainda não revisados; marque-os e use “Marcar revisados”"
+                              : "Lançamentos ainda não revisados; abra cada um e marque como revisado"
                           }
                         >
                           <IconBolt className="size-4" aria-hidden /> {toReview} para revisar

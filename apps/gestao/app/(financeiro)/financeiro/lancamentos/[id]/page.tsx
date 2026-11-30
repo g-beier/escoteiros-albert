@@ -30,7 +30,7 @@ function StatementLines({ lines }: { lines: LinkedLine[] }) {
       <SectionHeader
         title="Extrato"
         titleId="statement-lines-title"
-        description="Movimentação do banco conciliada com este lançamento. O ID OFX junta os rateios à movimentação."
+        description="Movimentação do banco conciliada com este lançamento. Clique no ID OFX para ver todos os lançamentos desta movimentação."
       />
       <Table>
         <TableCaption className="sr-only">Linhas do extrato vinculadas</TableCaption>
@@ -108,12 +108,10 @@ function History({ items }: { items: HistoryItem[] }) {
       <SectionHeader
         title="Histórico de alterações"
         titleId="history-title"
-        description="Registro de auditoria deste lançamento, dos rateios e da conciliação."
+        description="Quem mudou o quê neste lançamento, nos rateios e na conciliação."
       />
       {items.length === 0 ? (
-        <p className="m-0 px-5 py-4 text-sm text-muted-foreground">
-          Nenhum registro de auditoria para este lançamento.
-        </p>
+        <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhuma alteração registrada.</p>
       ) : (
         <ol className="m-0 list-none divide-y p-0">
           {items.map((item) => (

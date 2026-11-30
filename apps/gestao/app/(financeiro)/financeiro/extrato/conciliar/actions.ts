@@ -67,7 +67,7 @@ export async function acceptSuggestions(pairs: unknown): Promise<ReconciliationR
   if (firstError)
     return {
       error: accepted
-        ? `${accepted} conciliadas; ${parsed.data.length - accepted} falharam: ${firstError}`
+        ? `${accepted} ${accepted === 1 ? "sugestão aceita" : "sugestões aceitas"}; ${parsed.data.length - accepted} falharam: ${firstError}`
         : firstError,
     };
   return { success: accepted === 1 ? "Sugestão aceita." : `${accepted} sugestões aceitas.` };

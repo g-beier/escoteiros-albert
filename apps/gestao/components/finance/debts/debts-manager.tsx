@@ -140,7 +140,7 @@ export function DebtsManager({
           titleId="debts-title"
           description={
             canEdit
-              ? "A consulta vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
+              ? "Quem tem acesso de Consulta vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
               : undefined
           }
         >
@@ -569,7 +569,8 @@ function NewDebtForm({
         <DialogTitle>Nova dívida</DialogTitle>
         <DialogDescription>
           Entra na conta do associado; nada entra no caixa agora. Cada linha é numa rubrica de receita: quando for paga,
-          o valor entra nela. A consulta vê as dívidas sem o associado: não escreva o nome na descrição.
+          o valor entra nela. Quem tem acesso de Consulta vê as dívidas sem o associado: não escreva o nome na
+          descrição.
         </DialogDescription>
       </DialogHeader>
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -797,7 +798,9 @@ function AgreementForm({
     <form className="grid gap-3" onSubmit={submit}>
       <DialogHeader>
         <DialogTitle>Acordo de pagamento</DialogTitle>
-        <DialogDescription>Da conta de {label}. A consulta vê o acordo: não escreva o nome.</DialogDescription>
+        <DialogDescription>
+          Da conta de {label}. Quem tem acesso de Consulta vê o acordo: não escreva o nome.
+        </DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
         <Label htmlFor="debt-agreement">Acordo (opcional)</Label>

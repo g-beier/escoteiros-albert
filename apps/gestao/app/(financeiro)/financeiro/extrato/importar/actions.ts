@@ -68,7 +68,7 @@ export async function importStatementLines(payload: unknown): Promise<ActionResu
     const result = fromRpcImportResult(
       await statements.importLines(db, { ...parsed.data, lines: toRpcLines(lines.lines) }),
     );
-    if (!result) return { error: "Resposta inesperada do banco ao importar." };
+    if (!result) return { error: "Erro inesperado ao importar. Tente de novo." };
     revalidatePath("/", "layout");
     return { success: importSummary(result), data: result };
   });
@@ -97,7 +97,7 @@ export async function previewStatementImport(payload: unknown): Promise<ActionRe
         toRpcLines(lines.lines),
       ),
     );
-    return preview ? { data: preview } : { error: "Resposta inesperada do banco na conferência." };
+    return preview ? { data: preview } : { error: "Erro inesperado ao conferir. Tente de novo." };
   });
 }
 
@@ -128,6 +128,6 @@ export async function accountBalanceBefore(payload: unknown): Promise<ActionResu
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   return withDb(null, async (db) => {
     const balance = fromRpcAccountBalance(await statements.balanceBefore(db, parsed.data.accountId, parsed.data.date));
-    return balance ? { data: balance } : { error: "Resposta inesperada do banco ao calcular o saldo." };
+    return balance ? { data: balance } : { error: "Erro inesperado ao calcular o saldo. Tente de novo." };
   });
 }

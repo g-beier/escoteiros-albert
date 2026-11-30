@@ -86,7 +86,7 @@ export default async function FinanceSummary() {
             href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
           />
           <Stat
-            label={`Saldo de ${year}`}
+            label={`Resultado de ${year}`}
             value={formatCents(income - expense)}
             tone={income - expense < 0 ? "destructive" : "neutral"}
           />

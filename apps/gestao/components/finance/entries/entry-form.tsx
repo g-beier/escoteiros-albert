@@ -193,10 +193,10 @@ const kindFor = (direction: Direction | null) =>
 const directionSign = (direction: Direction | null) => (direction === "saida" ? -1 : 1);
 
 /** Opções ativas, mais as inativas já usadas no lançamento. */
-function visibleOptions(items: CatalogItem[], used: string[]): Option[] {
+function visibleOptions(items: CatalogItem[], used: string[], inactive = "inativa"): Option[] {
   return items
     .filter((item) => item.active || used.includes(item.id))
-    .map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (inativo)` }));
+    .map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (${inactive})` }));
 }
 
 export function EntryForm({
@@ -266,10 +266,11 @@ export function EntryForm({
     () => ({
       paymentMethods: visibleOptions(catalogs.paymentMethods, [draft.paymentMethodId]),
       accounts: visibleOptions(catalogs.accounts, [saved.accountId]),
-      associates: visibleOptions(catalogs.associates, [
-        ...draft.splits.map((s) => s.associateId),
-        ...draft.debtLines.map((l) => l.associateId),
-      ]),
+      associates: visibleOptions(
+        catalogs.associates,
+        [...draft.splits.map((s) => s.associateId), ...draft.debtLines.map((l) => l.associateId)],
+        "inativo",
+      ),
     }),
     [catalogs, draft.splits, draft.debtLines, draft.paymentMethodId, saved.accountId],
   );

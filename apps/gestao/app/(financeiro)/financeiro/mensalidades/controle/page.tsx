@@ -70,8 +70,9 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           }
           description={
             <>
-              Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, sem registro, fica atrasado.
-              Pagamentos lançados na rubrica de mensalidade com o associado aparecem como sugestão.
+              Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, o mês sem pagamento
+              registrado fica atrasado. Pagamentos lançados na rubrica de mensalidade com o associado aparecem como
+              sugestão.
               {member.finance.canReview && " Regra e rubrica em Configurações › Mensalidades."}
             </>
           }
