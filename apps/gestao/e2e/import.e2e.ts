@@ -175,7 +175,7 @@ test("Importar e Usuários ficam no menu da conta (Administração), não nas Co
 }) => {
   await page.goto("/associados/configuracoes/secoes");
   await expect(page.getByRole("link", { name: "Importar", exact: true })).toHaveCount(0);
-  await page.getByLabel(/^Conta de /).click();
+  await page.getByLabel(/: conta de /).click();
   const admin = page.getByRole("group", { name: "Administração" });
   await expect(admin.getByRole("link", { name: "Usuários" })).toBeVisible();
   await admin.getByRole("link", { name: "Importar dados" }).click();

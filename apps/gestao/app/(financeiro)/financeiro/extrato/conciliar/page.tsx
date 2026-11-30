@@ -52,7 +52,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     return (
       <div className="shell">
         {header}
-        <main className={PAGE_BODY}>
+        <main id="conteudo" tabIndex={-1} className={PAGE_BODY}>
           <PageHeader
             title="Extrato"
             crumbs={extratoCrumbs("conciliar")}
@@ -185,7 +185,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   return (
     <div className="shell">
       {header}
-      <main className={cn(PAGE_BODY, "pb-28")}>
+      <main id="conteudo" tabIndex={-1} className={cn(PAGE_BODY, "pb-28")}>
         <PageHeader
           title="Extrato"
           crumbs={extratoCrumbs("conciliar")}

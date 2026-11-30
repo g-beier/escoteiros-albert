@@ -33,7 +33,7 @@ export function StarsByBranch({ byBranch }: { byBranch: LifeSummary["byBranch"] 
       {entries.map(([branch, count]) => (
         <li
           key={branch}
-          className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-semibold text-neutral-900"
+          className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-semibold text-foreground"
           style={{ background: lifeBranchColor(branch) }}
         >
           {lifeBranchShort(branch)} <span className="num">{count}</span>

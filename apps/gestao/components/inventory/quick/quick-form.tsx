@@ -37,7 +37,10 @@ export type QuickItem = {
 };
 export type QuickMaterial = { id: string; name: string; tracking: Tracking; consumable: boolean };
 
-const BIG = "h-11 text-sm";
+const BIG = "h-11 text-base";
+/** Enviar fica preso ao pé da tela no celular (o formulário é longo e o teclado cobre o fim). */
+const STICKY_SUBMIT =
+  "sticky bottom-0 z-10 -mx-4 -mb-4 grid gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0";
 
 export function QuickForm({
   kind,
@@ -224,10 +227,12 @@ export function QuickForm({
         required={kind === "ajustar"}
       />
 
-      <Button type="submit" size="lg" className={BIG} disabled={pending || (needsItem && !selected)}>
-        {pending ? "Salvando…" : "Registrar"}
-      </Button>
-      <p className="m-0 text-center text-[11px] text-muted-foreground">Vale na hora e fica para revisar pelo gestor.</p>
+      <div className={STICKY_SUBMIT}>
+        <Button type="submit" size="lg" className={BIG} disabled={pending || (needsItem && !selected)}>
+          {pending ? "Salvando…" : "Registrar"}
+        </Button>
+        <p className="m-0 text-center text-xs text-muted-foreground">Vale na hora e fica para revisar.</p>
+      </div>
     </ActionForm>
   );
 }

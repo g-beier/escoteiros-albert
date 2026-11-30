@@ -1,10 +1,11 @@
 import { Link } from "@geas/ui/components/link";
 import logo from "./assets/logo.svg";
 import logoDark from "./assets/logo-dark.svg";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "./lib/utils";
 import { AppNavMenu } from "./components/app-nav-menu";
 import { SectionTabsMenu } from "./components/section-tabs-menu";
+import { ModuleSwitcher } from "./components/module-switcher";
 import { displayCase } from "@geas/ui/lib/text";
 
 /** Módulo atual; "gestao" = telas comuns (Início, Usuários), sem módulo. */
@@ -36,7 +37,10 @@ const MODULES: GeasModule[] = ["financeiro", "inventario", "associados"];
 /** Distância vertical entre as opções do seletor, em px. */
 const OPTION_STEP = 18;
 
-/** Identidade comum e seletor de módulo. Ao passar o mouse, mostra os módulos empilhados (o atual em cima). */
+/**
+ * Identidade comum e seletor de módulo. Ao passar o mouse, mostra os módulos empilhados (o atual em cima); pelo
+ * teclado ou no toque, o rótulo é um botão que abre a mesma lista (ModuleSwitcher).
+ */
 export function AppBrand({
   current,
   currentHref = "/",
@@ -61,24 +65,24 @@ export function AppBrand({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={(light ? logoDark : logo).src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
       </Link>
-      <div className="geas-brand__apps" aria-label="Trocar de módulo">
-        <Link href={currentHref} className={cn("geas-brand__static", `geas-app--${current}`)}>
-          {APPS[current].label}
-        </Link>
-        <div className="geas-brand__options">
-          {options.map((app, index) => (
-            <a
-              key={app}
-              href={hrefs[app] ?? currentHref}
-              aria-current={app === current ? "page" : undefined}
-              style={{ "--geas-brand-shift": `${(index - middle) * OPTION_STEP}px` } as CSSProperties}
-              className={cn("geas-brand__option", `geas-app--${app}`)}
-            >
-              {APPS[app].label}
-            </a>
-          ))}
+      {options.length > 0 ? (
+        <ModuleSwitcher
+          label={APPS[current].label}
+          options={options.map((app, index) => ({
+            app,
+            label: APPS[app].label,
+            href: hrefs[app] ?? currentHref,
+            current: app === current,
+            shift: (index - middle) * OPTION_STEP,
+          }))}
+        />
+      ) : (
+        <div className="geas-brand__apps">
+          <Link href={currentHref} className="geas-brand__static">
+            {APPS[current].label}
+          </Link>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -166,6 +170,9 @@ export function AppHeader({
 }) {
   return (
     <header className="geas-header">
+      <a href="#conteudo" className="geas-skip-link">
+        Pular para o conteúdo
+      </a>
       {brand}
       <nav className="geas-header__nav" aria-label="Navegação principal">
         {navigation.map((item) => (
@@ -222,7 +229,7 @@ export function UserMenu({
 }) {
   return (
     <details className="geas-user-menu" data-active={adminLinks.some((link) => link.active) || undefined}>
-      <summary aria-label={`Conta de ${email}`} title={email}>
+      <summary aria-label={`${userInitials(email)}: conta de ${email}`} title={email}>
         <span>{userInitials(email)}</span>
       </summary>
       <div className="geas-user-menu__content">
@@ -302,13 +309,18 @@ export function PageHeader({
   );
 }
 
+/**
+ * Larguras do corpo (iguais em todas as abas de uma área, para não haver saltos):
+ * `full` para listas, tabelas e matrizes (Lançamentos, Materiais, Associados, Mensalidades, Controle);
+ * `narrow` (até 72rem) para formulários, perfis, configurações e o registro rápido.
+ */
 export type PageWidth = "full" | "narrow";
 export function PageBody({
   width = "full",
   className,
   ...props
 }: React.ComponentProps<"main"> & { width?: PageWidth }) {
-  return <main className={cn("geas-page", `geas-page--${width}`, className)} {...props} />;
+  return <main id="conteudo" tabIndex={-1} className={cn("geas-page", `geas-page--${width}`, className)} {...props} />;
 }
 
 export type Tab = { href: string; label: string; active: boolean };

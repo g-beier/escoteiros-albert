@@ -32,7 +32,7 @@ export default async function DebtsPage() {
   return (
     <div className="shell">
       <AppHeader member={member} current="/financeiro/mensalidades/devedores" />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Mensalidades"
           tabs={<FeeTabs current="devedores" />}

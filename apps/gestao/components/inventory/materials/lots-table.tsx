@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
 import { IconDots, IconMinus, IconPlus, IconShoppingBag } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
@@ -108,8 +109,7 @@ export function LotsTable({
   const lot = active?.lot;
   const hidden: Record<string, string> = lot ? { materialId, lotId: lot.id } : {};
 
-  if (lots.length === 0)
-    return <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum lote com unidades.</p>;
+  if (lots.length === 0) return <EmptyState title="Nenhum lote com unidades." />;
   return (
     <>
       <div className="overflow-x-auto">

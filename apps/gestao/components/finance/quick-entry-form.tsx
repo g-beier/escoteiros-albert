@@ -14,6 +14,7 @@ import {
 } from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
+import { FilePicker } from "@geas/ui/components/file-picker";
 import { Label } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
@@ -30,7 +31,11 @@ import { quickDoneHref } from "@/lib/quick";
 // rubrica, documento, rateio e conciliação quem revisa completa.
 
 type Direction = "saida" | "entrada";
-const BIG = "h-11 text-sm";
+const BIG = "h-11 text-base";
+/** Enviar fica preso ao pé da tela no celular (o formulário é longo e o teclado cobre o fim). */
+const STICKY_SUBMIT =
+  "sticky bottom-0 z-10 -mx-4 -mb-4 grid gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0";
+
 const Field = ({ id, label, children }: { id: string; label: string; children: React.ReactNode }) => (
   <div className="grid gap-1.5">
     <Label htmlFor={id}>{label}</Label>
@@ -179,29 +184,26 @@ export function QuickEntryForm({
       {ATTACHMENTS_ENABLED && (
         <div className="grid gap-1.5">
           <Label htmlFor="quick-receipt">Comprovante (opcional)</Label>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-dashed border-input bg-card px-3 text-sm focus-within:ring-2 focus-within:ring-ring/30 hover:bg-muted/50">
-            <IconCamera className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0 truncate">
-              {files.length ? files.map((f) => f.name).join(", ") : "Foto ou PDF da nota ou recibo…"}
-            </span>
-            <input
-              id="quick-receipt"
-              type="file"
-              multiple
-              accept={ATTACHMENT_ACCEPT}
-              className="sr-only"
-              onChange={onFiles}
-              disabled={pending}
-            />
-          </label>
+          <FilePicker
+            id="quick-receipt"
+            size="lg"
+            icon={<IconCamera className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
+            text={files.length ? files.map((f) => f.name).join(", ") : "Foto ou PDF da nota ou recibo…"}
+            multiple
+            accept={ATTACHMENT_ACCEPT}
+            onChange={onFiles}
+            disabled={pending}
+          />
         </div>
       )}
       <Field id="quick-notes" label="Observações (opcional)">
         <Textarea id="quick-notes" name="notes" maxLength={2000} rows={2} />
       </Field>
-      <Button type="submit" size="lg" className={BIG} disabled={pending}>
-        {step ?? "Registrar"}
-      </Button>
+      <div className={STICKY_SUBMIT}>
+        <Button type="submit" size="lg" className={BIG} disabled={pending}>
+          {step ?? "Registrar"}
+        </Button>
+      </div>
     </form>
   );
 }

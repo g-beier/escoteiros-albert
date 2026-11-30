@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { dateBR } from "@/lib/format";
@@ -32,9 +33,7 @@ export function RecentImports({
       {error && (
         <p className="m-0 px-5 py-3 text-xs text-destructive">Não foi possível carregar as importações: {error}</p>
       )}
-      {!error && rows.length === 0 && (
-        <p className="m-0 px-5 py-6 text-center text-xs text-muted-foreground">Nenhum extrato importado nesta conta.</p>
-      )}
+      {!error && rows.length === 0 && <EmptyState title="Nenhum extrato importado nesta conta." />}
       {rows.length > 0 && (
         <Table>
           <TableCaption className="sr-only">Importações recentes de {accountName}</TableCaption>

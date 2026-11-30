@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useState } from "react";
 import { IconLink, IconPencil, IconPlus } from "@tabler/icons-react";
@@ -81,7 +82,7 @@ export function AssociateRelatives({
         )}
       </SectionHeader>
       {ordered.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhum responsável cadastrado.</p>
+        <EmptyState title="Nenhum responsável cadastrado." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[620px]">

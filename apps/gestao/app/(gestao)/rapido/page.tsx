@@ -1,13 +1,13 @@
 import { Link } from "@geas/ui/components/link";
 import { redirect } from "next/navigation";
-import { IconChevronRight, IconCircleCheck, IconSearch } from "@tabler/icons-react";
+import { IconChevronRight, IconCircleCheck } from "@tabler/icons-react";
 import { SaleMark } from "@/components/inventory/sale-mark";
 import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
-import { Input } from "@geas/ui/components/input";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { cn } from "@geas/ui/lib/utils";
 import { GestaoHeader } from "@/components/shell/gestao-header";
+import { QuickSearch } from "@/components/shell/quick-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { QUICK_DONE, isQuickDone, type QuickDone } from "@/lib/quick";
@@ -93,31 +93,17 @@ export default async function QuickHome({
             <h2 id="quick-search" className="m-0 text-sm font-semibold">
               Buscar
             </h2>
-            <form action="/rapido" className="flex gap-2" role="search">
-              <div className="relative flex-1">
-                <IconSearch
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden
-                />
-                <Input
-                  name="q"
-                  type="search"
-                  defaultValue={search}
-                  aria-label={
-                    find.materiais && find.associados
-                      ? "Buscar material ou associado"
-                      : find.materiais
-                        ? "Buscar material"
-                        : "Buscar associado"
-                  }
-                  placeholder={placeholder}
-                  className="h-11 pl-9 text-sm"
-                />
-              </div>
-              <button type="submit" className={cn(buttonVariants({ size: "lg" }), "h-11 text-sm")}>
-                Buscar
-              </button>
-            </form>
+            <QuickSearch
+              defaultValue={search}
+              label={
+                find.materiais && find.associados
+                  ? "Buscar material ou associado"
+                  : find.materiais
+                    ? "Buscar material"
+                    : "Buscar associado"
+              }
+              placeholder={placeholder}
+            />
             {search && (
               <SectionCard>
                 {rows.length === 0 && people.length === 0 ? (
@@ -133,8 +119,8 @@ export default async function QuickHome({
                         more={rows.length > SHOWN ? `Mais de ${SHOWN}: refine a busca.` : undefined}
                       >
                         {rows.slice(0, SHOWN).map((row) => (
-                          <li key={row.id} className="border-t first:border-t-0">
-                            <Link href={`/rapido/inventario/${row.id}`} className={BIG_LINK}>
+                          <li key={row.id} className="flex items-center border-t first:border-t-0">
+                            <Link href={`/rapido/inventario/${row.id}`} className={cn(BIG_LINK, "min-w-0 flex-1")}>
                               <span className="min-w-0 flex-1">
                                 <span className="flex items-center gap-1.5 text-sm">
                                   <span className="truncate">{row.name}</span>
@@ -151,6 +137,15 @@ export default async function QuickHome({
                               </span>
                               <IconChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                             </Link>
+                            {row.quantity > 0 && (
+                              <Link
+                                href={`/rapido/inventario/${row.id}?acao=retirar`}
+                                aria-label={`Retirar ${row.name}`}
+                                className={cn(buttonVariants({ variant: "outline" }), "mr-3 h-11 px-3 text-sm")}
+                              >
+                                Retirar
+                              </Link>
+                            )}
                           </li>
                         ))}
                       </ResultGroup>
@@ -198,6 +193,19 @@ export default async function QuickHome({
                 title="Associado novo"
                 text="Nome, ramo e datas; quem revisa completa."
               />
+            )}
+            {can.inventario && find.materiais && (
+              <li className="border-t first:border-t-0">
+                <label htmlFor="q" className={cn(BIG_LINK, "cursor-pointer")}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">Retirada ou consumo de material</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Busque o material acima e toque em Retirar.
+                    </span>
+                  </span>
+                  <IconChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </label>
+              </li>
             )}
             {can.inventario && (
               <RegisterLink

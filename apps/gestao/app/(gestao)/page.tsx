@@ -1,4 +1,5 @@
 import { Link } from "@geas/ui/components/link";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
 import {
   IconArrowRight,
@@ -77,6 +78,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
+  // Nada no ano e nenhum saldo: em vez de quatro R$ 0,00, o primeiro passo.
+  const financeEmpty = accounts.length === 0 || (income === 0 && expense === 0 && inAccounts === 0);
 
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const lateTransitions = associates.transitions.filter((t) => t.level === "critico").length;
@@ -291,7 +294,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                       <span
                         className={cn(
                           "shrink-0 text-[11px] font-bold tracking-wider uppercase",
-                          `geas-app--${alert.module}`,
+                          "text-muted-foreground",
                         )}
                       >
                         {MODULE_LABEL[alert.module]}
@@ -466,35 +469,66 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
           )}
           {finance && (
             <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo do financeiro">
-              <StatCard
-                label="Saldo nas contas hoje"
-                value={formatCents(inAccounts)}
-                tone={inAccounts < 0 ? "destructive" : "neutral"}
-              />
-              <StatCard
-                label={`Resultado de ${year}`}
-                value={formatCents(income - expense)}
-                tone={income - expense < 0 ? "destructive" : "neutral"}
-              />
-              <StatCard label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
-              <StatCard label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+              {financeEmpty ? (
+                <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+              ) : (
+                <>
+                  <StatCard
+                    label="Saldo nas contas hoje"
+                    value={formatCents(inAccounts)}
+                    tone={inAccounts < 0 ? "destructive" : "neutral"}
+                  />
+                  <StatCard
+                    label={`Resultado de ${year}`}
+                    value={formatCents(income - expense)}
+                    tone={income - expense < 0 ? "destructive" : "neutral"}
+                  />
+                  <StatCard label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
+                  <StatCard label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+                </>
+              )}
             </ModuleCard>
           )}
           {member.inventory.canRead && (
             <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais do inventário">
-              <StatCard label="Materiais" value={inventory.materials} href="/inventario/materiais" />
-              <StatCard label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-              <StatCard
-                label="Abaixo do mínimo"
-                value={inventory.belowMinimum}
-                tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
-              />
-              <StatCard
-                label="Lotes vencidos"
-                value={inventory.expired}
-                tone={inventory.expired > 0 ? "destructive" : "neutral"}
-                href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
-              />
+              {inventory.materials === 0 ? (
+                <EmptyState
+                  className="col-span-2 py-4"
+                  title="Nenhum material cadastrado ainda."
+                  description={
+                    member.inventory.canWrite
+                      ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
+                      : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+                  }
+                  action={
+                    member.inventory.canWrite && (
+                      <>
+                        {member.inventory.canReview && (
+                          <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                            Importar planilha
+                          </Link>
+                        )}
+                      </>
+                    )
+                  }
+                />
+              ) : (
+                <>
+                  <StatCard label="Materiais" value={inventory.materials} href="/inventario/materiais" />
+                  <StatCard label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+                  <StatCard
+                    label="Abaixo do mínimo"
+                    value={inventory.belowMinimum}
+                    tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
+                  />
+                  <StatCard
+                    label="Lotes vencidos"
+                    value={inventory.expired}
+                    tone={inventory.expired > 0 ? "destructive" : "neutral"}
+                    href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
+                  />
+                </>
+              )}
             </ModuleCard>
           )}
           <section aria-labelledby="links-title" className="overflow-hidden surface">
@@ -554,7 +588,7 @@ function ModuleCard({
   return (
     <section aria-labelledby={titleId} className="grid gap-3 surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className={cn("m-0 text-sm font-bold tracking-[.16em] uppercase", `geas-app--${module}`)}>
+        <h2 id={titleId} className={"m-0 text-sm font-bold tracking-[.16em] text-muted-foreground uppercase"}>
           {MODULE_LABEL[module]}
         </h2>
         <Link href={href} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
@@ -563,5 +597,35 @@ function ModuleCard({
       </div>
       <div className="grid grid-cols-2 gap-2.5">{children}</div>
     </section>
+  );
+}
+
+/** Financeiro sem movimento: o que fazer primeiro (conta, depois lançamentos). */
+function FinanceFirstStep({ hasAccounts, canWrite }: { hasAccounts: boolean; canWrite: boolean }) {
+  if (!canWrite)
+    return (
+      <EmptyState
+        className="col-span-2 py-4"
+        title="Ainda não há lançamentos."
+        description="Quando houver, o saldo e o resultado do ano aparecem aqui."
+      />
+    );
+  return hasAccounts ? (
+    <EmptyState
+      className="col-span-2 py-4"
+      title="Ainda não há lançamentos neste ano."
+      description="Registre a primeira receita ou despesa em Novo lançamento; o saldo e o resultado aparecem aqui."
+    />
+  ) : (
+    <EmptyState
+      className="col-span-2 py-4"
+      title="Nenhuma conta cadastrada."
+      description="Comece pelas contas do grupo (banco, caixa); depois os lançamentos entram nelas."
+      action={
+        <Link href="/financeiro/configuracoes/contas" className={buttonVariants()}>
+          Cadastrar conta
+        </Link>
+      }
+    />
   );
 }

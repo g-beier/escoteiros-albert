@@ -2,7 +2,7 @@ import { cn } from "@geas/ui/lib/utils";
 
 /** Cartão de seção (cadastros, listas, importação): superfície com borda suave, cabeçalho com título e ações. */
 export function SectionCard({ className, ...props }: React.ComponentProps<"section">) {
-  return <section className={cn("overflow-hidden surface", className)} {...props} />;
+  return <section className={cn("overflow-clip surface", className)} {...props} />;
 }
 
 export function SectionHeader({

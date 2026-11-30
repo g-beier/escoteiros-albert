@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -58,14 +59,14 @@ export function AssociateControls({
       <SectionHeader
         title="Controle de dados"
         titleId="controls-title"
-        description="Onde estão os dados e documentos desta pessoa (Doc 22). Os itens dependem do público: jovens ou adultos."
+        description="Onde estão os dados e documentos desta pessoa (as colunas da planilha Doc 22). Os itens dependem do público: jovens ou adultos."
       >
         <SectionCount>
           {pending} {pending === 1 ? "pendência" : "pendências"}
         </SectionCount>
       </SectionHeader>
       {shown.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhum item de controle se aplica.</p>
+        <EmptyState title="Nenhum item de controle se aplica." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[680px]">

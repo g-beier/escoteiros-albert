@@ -28,10 +28,10 @@ const STICKY = "sticky left-0 z-10 w-44 min-w-44 max-w-44 border-0";
 const ITEM_COL = "w-24 min-w-24 max-w-24";
 /** Faixa de cada diretoria, como as cores do Doc 22. */
 const BAND: Record<Directorate, string> = {
-  metodos_educativos: "bg-[var(--purple-soft)]",
+  metodos_educativos: "bg-brand-purple-soft",
   administrativa: "bg-destructive-soft",
   financeira: "bg-success-soft",
-  comunicacao: "bg-[var(--orange-soft)]",
+  comunicacao: "bg-brand-orange-soft",
 };
 /**
  * Grade desenhada com sombras internas (box-shadow inset), não com bordas: bordas de cores ou larguras diferentes se
@@ -60,13 +60,13 @@ const BODY = [
   "[&_td[data-e=S]]:shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]",
   "[&_td[data-na]]:bg-[var(--grid)] [&_tr:hover_td:not([data-na])]:bg-muted/40",
   "[&_td_button]:inline-flex [&_td_button]:min-h-7 [&_td_button]:w-full [&_td_button]:items-center [&_td_button]:justify-center [&_td_button]:gap-0.5",
-  "[&_td_button]:rounded-md [&_td_button]:px-0.5 [&_td_button:hover]:bg-muted [&_td_button:focus-visible]:ring-2 [&_td_button:focus-visible]:ring-ring/40 [&_td_button:focus-visible]:outline-none",
+  "[&_td_button]:rounded-md [&_td_button]:px-0.5 [&_td_button:hover]:bg-muted [&_td_button:focus-visible]:ring-2 [&_td_button:focus-visible]:ring-ring [&_td_button:focus-visible]:outline-none",
   "[&_[data-v]]:inline-flex [&_[data-v]]:min-h-7 [&_[data-v]]:items-center [&_[data-note]]:text-muted-foreground",
   "[&_[data-t]]:inline-flex [&_[data-t]]:h-5 [&_[data-t]]:items-center [&_[data-t]]:justify-center [&_[data-t]]:rounded-full [&_[data-t]]:border [&_[data-t]]:px-2 [&_[data-t]]:text-[11px] [&_[data-t]]:font-semibold [&_[data-t]]:whitespace-nowrap",
   "[&_[data-t=ok]]:border-success/30 [&_[data-t=ok]]:bg-success-soft [&_[data-t=ok]]:text-success",
-  "[&_[data-t=warn]]:border-[var(--orange)]/30 [&_[data-t=warn]]:bg-[var(--orange-soft)] [&_[data-t=warn]]:text-[var(--orange-dark)]",
+  "[&_[data-t=warn]]:border-brand-orange/60 [&_[data-t=warn]]:bg-brand-orange-soft [&_[data-t=warn]]:text-foreground",
   "[&_[data-t=danger]]:border-destructive/30 [&_[data-t=danger]]:bg-destructive-soft [&_[data-t=danger]]:text-destructive",
-  "[&_[data-t=info]]:border-primary/20 [&_[data-t=info]]:bg-[var(--purple-soft)] [&_[data-t=info]]:text-[var(--purple-dark)]",
+  "[&_[data-t=info]]:border-brand-purple/50 [&_[data-t=info]]:bg-brand-purple-soft [&_[data-t=info]]:text-foreground",
   "[&_[data-t=muted]]:border-border [&_[data-t=muted]]:bg-muted [&_[data-t=muted]]:text-muted-foreground",
   "[&_[data-t=empty]]:border-dashed [&_[data-t=empty]]:border-border [&_[data-t=empty]]:bg-transparent [&_[data-t=empty]]:text-muted-foreground",
 ].join(" ");

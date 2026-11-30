@@ -16,7 +16,9 @@ import { FilterOptionsProvider, type FilterOption } from "@/components/finance/e
 import { MultiFilter } from "@/components/finance/entries/multi-filter";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { FeeCell, FeeMark, STATE_LABELS, type CellChange } from "@/components/finance/fees/fee-cell";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
+import { EmptyState } from "@geas/ui/components/empty-state";
+import { Link } from "@geas/ui/components/link";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import {
   Dialog,
@@ -233,24 +235,26 @@ export function FeeGrid({
 
   return (
     <div className="grid gap-3 md:flex md:min-h-0 md:flex-1 md:flex-col">
-      <dl className="m-0 flex flex-wrap items-stretch surface py-2 [&>div+div]:border-l">
-        <Figure
-          label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
-          value={money(amounts.total / 100)}
-          className="text-success"
-        />
-        <Figure label="Pagamentos" value={String(amounts.count)} />
-        {price && (
-          <Figure label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
-        )}
-        {price && (
+      <div className="flex flex-wrap items-stretch surface py-2">
+        <dl className="m-0 flex flex-1 flex-wrap items-stretch [&>div+div]:border-l">
           <Figure
-            label="Em aberto"
-            value={money(openTotal / 100)}
-            className={openTotal > 0 ? "text-destructive" : undefined}
+            label={`Recebido em ${year}${filtered ? " (na seleção)" : ""}`}
+            value={money(amounts.total / 100)}
+            className="text-success"
           />
-        )}
-        {amounts.outsideGrid > 0 && <Figure label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
+          <Figure label="Pagamentos" value={String(amounts.count)} />
+          {price && (
+            <Figure label={`Previsto (${money(price.monthlyCents / 100)}/mês)`} value={money(expectedTotal / 100)} />
+          )}
+          {price && (
+            <Figure
+              label="Em aberto"
+              value={money(openTotal / 100)}
+              className={openTotal > 0 ? "text-destructive" : undefined}
+            />
+          )}
+          {amounts.outsideGrid > 0 && <Figure label="Recebido em jan/fev" value={money(amounts.outsideGrid / 100)} />}
+        </dl>
         {!price && (
           <Tooltip>
             <TooltipTrigger
@@ -269,7 +273,7 @@ export function FeeGrid({
             </TooltipContent>
           </Tooltip>
         )}
-      </dl>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="relative w-64">
@@ -321,11 +325,21 @@ export function FeeGrid({
       </div>
 
       {visible.length === 0 ? (
-        <p className="m-0 surface px-4 py-8 text-center text-muted-foreground">
-          {rows.length
-            ? "Ninguém corresponde à busca."
-            : "Nenhum associado ativo. Cadastre em Configurações › Associados."}
-        </p>
+        <div className="surface">
+          {rows.length ? (
+            <EmptyState title="Ninguém corresponde à busca." description="Tente outro nome ou apelido." />
+          ) : (
+            <EmptyState
+              title="Nenhum associado ativo."
+              description="As mensalidades aparecem aqui para quem está ativo no módulo Associados."
+              action={
+                <Link href="/associados" className={buttonVariants({ variant: "outline" })}>
+                  Abrir Associados
+                </Link>
+              }
+            />
+          )}
+        </div>
       ) : (
         <div ref={scroller} className="overflow-auto surface md:min-h-0" data-slot="fees-scroller">
           <table

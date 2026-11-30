@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useEffect, useState } from "react";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
@@ -48,7 +49,7 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
         )}
       </SectionHeader>
       {families.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma família cadastrada ainda.</p>
+        <EmptyState title="Nenhuma família cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">

@@ -272,7 +272,7 @@ test("lotes à venda em lote, ícone na linha e filtro Só à venda", async ({ p
     await page.getByRole("option", { name: /^Não/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Lojinha atualizada: 2 lotes.")).toBeVisible();
-    await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+    await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   });
 });
 

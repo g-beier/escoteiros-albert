@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { IconPencil } from "@tabler/icons-react";
@@ -225,7 +226,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             </SectionCount>
           </SectionHeader>
           {moves.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma passagem registrada.</p>
+            <EmptyState title="Nenhuma passagem registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[560px]">
@@ -265,7 +266,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             </SectionCount>
           </SectionHeader>
           {periods.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma entrada registrada.</p>
+            <EmptyState title="Nenhuma entrada registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[560px]">

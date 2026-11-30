@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { IconAlertTriangle, IconPencil } from "@tabler/icons-react";
@@ -215,7 +216,7 @@ export default async function MaterialDetail({
             </SectionCount>
           </SectionHeader>
           {movements.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma movimentação registrada.</p>
+            <EmptyState title="Nenhuma movimentação registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[760px]">

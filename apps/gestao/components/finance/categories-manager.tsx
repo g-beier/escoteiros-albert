@@ -58,7 +58,14 @@ import {
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
-import { DragHandle, DragHandleSpacer, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
+import {
+  DragHandle,
+  DragHandleSpacer,
+  DROP_CLASS,
+  useTreeDrag,
+  type DropPlace,
+  type HandleProps,
+} from "@geas/ui/components/tree-drag";
 import { cn } from "@geas/ui/lib/utils";
 
 /**
@@ -119,6 +126,9 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
   };
 
   const drag = useTreeDrag({
+    order: visible.map((row) => row.node.key),
+    parentOf: (key) => draft.nodes[key]?.parentKey ?? null,
+    labelOf: (key) => draft.nodes[key]?.name ?? "",
     dropError: (key, target, place) => dropError(draft, key, target, place),
     onDrop: (key, target, place) => setDraft(moveNode(draft, key, target, place)),
   });
@@ -131,7 +141,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
         <SectionHeader
           title="Rubricas"
           titleId="categories-title"
-          description="Arraste pela alça para reordenar ou pôr dentro de outra; renomeie, crie e exclua à vontade. Nada é gravado até salvar, e os códigos se recalculam na hora. Excluir leva os rateios para a rubrica de cima."
+          description="Arraste pela alça (ou use as setas com ela em foco) para reordenar ou pôr dentro de outra; renomeie, crie e exclua à vontade. Nada é gravado até salvar, e os códigos se recalculam na hora. Excluir leva os rateios para a rubrica de cima."
         >
           {missing > 0 && (
             <Label className="text-xs font-normal">
@@ -318,7 +328,7 @@ type RowProps = {
   drop: DropPlace | null;
   autoFocus: boolean;
   rowProps: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
-  handleProps: { onDragStart: () => void; onDragEnd: () => void };
+  handleProps: HandleProps;
   onChange: (patch: { name?: string; ledgerCode?: string | null; active?: boolean; sellsItems?: boolean }) => void;
   onAdd: () => void;
   onMove: () => void;

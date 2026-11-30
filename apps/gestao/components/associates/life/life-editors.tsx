@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { startTransition, useActionState, useState } from "react";
 import { IconPencil, IconPlus, IconWand } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
@@ -290,7 +291,7 @@ export function PeriodsEditor({
         )}
       </SectionHeader>
       {periods.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhum período registrado.</p>
+        <EmptyState title="Nenhum período registrado." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">
@@ -557,7 +558,7 @@ export function ExclusionsEditor({
         )}
       </SectionHeader>
       {exclusions.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Todo o tempo nos períodos conta.</p>
+        <EmptyState title="Todo o tempo nos períodos conta." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[520px]">
@@ -705,7 +706,7 @@ export function StarsEditor({
         <SectionCount>{stars.filter((s) => s.dueOn <= today).length}</SectionCount>
       </SectionHeader>
       {stars.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma estrela ainda.</p>
+        <EmptyState title="Nenhuma estrela ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[480px]">

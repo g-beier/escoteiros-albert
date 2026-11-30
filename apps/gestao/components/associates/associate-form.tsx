@@ -56,7 +56,8 @@ export function Field({
  * Cadastro e edição do associado, com a divisão (ramo, seção, equipe). Na edição ela é corrigida sem histórico (055):
  * a passagem de ramo, cerimônia registrada, fica no detalhe. Datas opcionais; sem data de entrada, a entrada fica
  * registrada na data do cadastro.
- * `quick`: cadastro pelo registro rápido (/rapido/associado), que fica para a Diretoria revisar.
+ * `quick`: cadastro pelo registro rápido (/rapido/associado), que fica para revisar; no celular, os botões
+ * ficam presos ao pé da tela.
  * Registro e apelido (054) só na edição: o cadastro novo começa com registro provisório.
  */
 
@@ -203,7 +204,13 @@ export function AssociateForm({
       <Field id="associate-notes" label="Observações">
         <Textarea id="associate-notes" name="notes" maxLength={500} rows={3} defaultValue={associate?.notes ?? ""} />
       </Field>
-      <div className="flex flex-wrap gap-2">
+      <div
+        className={cn(
+          "flex flex-wrap gap-2",
+          quick &&
+            "sticky bottom-0 z-10 -mx-4 -mb-4 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0",
+        )}
+      >
         <Button type="submit" size="lg" disabled={pending || !place.branch}>
           {pending ? "Salvando…" : creating ? "Cadastrar associado" : "Salvar"}
         </Button>

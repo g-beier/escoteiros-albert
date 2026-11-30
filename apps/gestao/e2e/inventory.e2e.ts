@@ -188,7 +188,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "Ruim" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/estado=ruim/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}&estado=bom,ruim`);
   await expect(line).toBeVisible();
 
@@ -198,7 +198,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "No mínimo ou acima" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/minimo=ok/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Quantidade").click();
   await page.getByRole("checkbox", { name: "Abaixo do mínimo" }).click();
   await page.getByRole("checkbox", { name: "No mínimo ou acima" }).click();
@@ -211,7 +211,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "Sem validade" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/validade=vencido%2Cvalido/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Validade").click();
   await page.getByRole("button", { name: "Remover filtro" }).click();
   await expect(line).toBeVisible();
@@ -220,7 +220,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await columnMenu("Valor unitário").click();
   await page.getByLabel("De", { exact: true }).fill("2.000");
   await page.getByRole("button", { name: "Aplicar" }).click();
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Valor unitário").click();
   await expect(page.getByLabel("De", { exact: true })).toHaveValue("2.000,00");
   await page.getByLabel("De", { exact: true }).fill("1.000");
@@ -320,7 +320,7 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
   await page.goto("/rapido");
   await page.getByLabel("Buscar material").fill(lotMaterial);
   await page.getByRole("button", { name: "Buscar" }).click();
-  await page.getByRole("link", { name: new RegExp(lotMaterial) }).click();
+  await page.getByRole("link", { name: new RegExp(`^${lotMaterial}`) }).click();
   await page.getByRole("link", { name: /Retirar \/ consumir/ }).click();
   await page.getByRole("radio").first().click();
   await expect(page.getByLabel(/Quantidade retirada/)).toHaveValue("1");

@@ -191,7 +191,7 @@ test("editor do Financeiro: sem ações em lote nem importação de lançamentos
   await page.goto("/financeiro/lancamentos/detalhamento?de=tudo");
   await expect(page.getByRole("region", { name: "Detalhamento" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Selecionar/ })).toHaveCount(0);
-  await page.getByLabel(/^Conta de /).click();
+  await page.getByLabel(/: conta de /).click();
   await expect(page.getByRole("link", { name: "Importar dados" })).toHaveCount(0);
   const response = await page.goto("/importar");
   expect(response?.status()).toBe(404);

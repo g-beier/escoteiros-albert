@@ -57,7 +57,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip md:h-dvh md:min-h-0 md:overflow-hidden">
       <AppHeader member={member} current="/financeiro/mensalidades/controle" />
-      <PageBody width="narrow" className="md:flex md:min-h-0 md:flex-1 md:flex-col">
+      <PageBody className="md:flex md:min-h-0 md:flex-1 md:flex-col">
         <PageHeader
           title="Mensalidades"
           tabs={<FeeTabs current="controle" />}

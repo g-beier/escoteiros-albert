@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useActionState } from "react";
 import { IconRestore } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -26,7 +27,7 @@ export function QuarantineList({ items, today }: { items: QuarantinedAssociate[]
         </SectionCount>
       </SectionHeader>
       {items.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum cadastro em quarentena.</p>
+        <EmptyState title="Nenhum cadastro em quarentena." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">

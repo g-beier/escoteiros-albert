@@ -12,6 +12,7 @@ import {
   IconShoppingBag,
 } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -209,6 +210,9 @@ export default async function Materials({ searchParams }: { searchParams: Promis
       ? withBack(`/inventario/materiais/ordenar?divisao=${locationId}`, here)
       : undefined;
   const span = columns.length + 1 + (canEdit ? 2 : 0);
+  // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
+  const clearHref = materialsHref({ divisao: params.divisao });
+  const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
   // Edição em massa: divisões ativas (na ordem da árvore) e famílias para os diálogos da barra de ações.
   const locationOptions = paths.filter((row) => row.active).map((row) => ({ value: row.id, label: row.path }));
   // Botão ± das linhas (material por quantidade): os lotes vêm do servidor ao clicar (StockEditor), não no HTML.
@@ -256,7 +260,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   return (
     <div className="shell">
       <AppHeader current="/inventario/materiais" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Materiais"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Materiais" }]}
@@ -417,17 +421,36 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                     )}
                   </TableBody>
                 ))}
-                {rows.length === 0 && (
-                  <TableBody>
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={span} className="px-4 py-8 text-center text-xs text-muted-foreground">
-                        Nenhum material encontrado.
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                )}
               </Table>
             </div>
+            {rows.length === 0 &&
+              (filtered ? (
+                <EmptyState
+                  title="Nenhum material com estes filtros."
+                  description="Mude a busca ou os filtros das colunas, ou limpe tudo para ver a lista inteira."
+                  action={
+                    <Link href={clearHref} className={buttonVariants({ variant: "outline" })}>
+                      Limpar filtros
+                    </Link>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title={showAll ? "Nenhum material cadastrado ainda." : "Nenhum material nesta divisão."}
+                  description={
+                    canEdit
+                      ? "Cadastre um material com a primeira entrada, ou carregue a planilha do inventário em Importar."
+                      : undefined
+                  }
+                  action={
+                    canEdit && (
+                      <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants()}>
+                        Novo material
+                      </Link>
+                    )
+                  }
+                />
+              ))}
           </EditorFrame>
         </SectionCard>
       </PageBody>
@@ -616,7 +639,7 @@ const MAT_BODY = [
   "[&_[data-cond=ruim]]:bg-destructive-soft [&_[data-cond=ruim]]:text-destructive [&_[data-cond=inservivel]]:bg-destructive [&_[data-cond=inservivel]]:text-white",
   "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
   "[&_button[data-stock]]:inline-flex [&_button[data-stock]]:size-6 [&_button[data-stock]]:items-center [&_button[data-stock]]:justify-center [&_button[data-stock]]:rounded-full [&_button[data-stock]]:border [&_button[data-stock]]:border-transparent [&_button[data-stock]]:outline-none",
-  "[&_button[data-stock]:hover]:bg-muted [&_button[data-stock]:hover]:text-foreground [&_button[data-stock]:focus-visible]:border-ring [&_button[data-stock]:focus-visible]:ring-2 [&_button[data-stock]:focus-visible]:ring-ring/30 [&_button[data-stock][aria-busy=true]]:animate-pulse",
+  "[&_button[data-stock]:hover]:bg-muted [&_button[data-stock]:hover]:text-foreground [&_button[data-stock]:focus-visible]:border-ring [&_button[data-stock]:focus-visible]:ring-2 [&_button[data-stock]:focus-visible]:ring-ring [&_button[data-stock][aria-busy=true]]:animate-pulse",
 ].join(" ");
 
 /** Faixa do valor unitário: um valor quando todos os lotes/peças têm o mesmo. */

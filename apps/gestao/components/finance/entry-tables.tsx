@@ -112,6 +112,7 @@ const Head = memo(function Head({
           return (
             <TableHead
               key={column.label}
+              title={HEAD_HELP[column.label]}
               className={cn(headCell, column.className)}
               style={"style" in column ? (column as SizedColumn).style : undefined}
               aria-sort={
@@ -143,6 +144,12 @@ const Head = memo(function Head({
     </TableHeader>
   );
 });
+
+/** O que os rótulos curtos querem dizer (dica ao passar o mouse no cabeçalho). */
+const HEAD_HELP: Record<string, string> = {
+  "Forma pgto": "Forma de pagamento (Pix, dinheiro, cartão…)",
+  "ID OFX": "Código da transação no extrato do banco (arquivo OFX): aparece quando o lançamento foi conciliado",
+};
 
 const LEDGER_COLUMNS: Column[] = [
   { label: "Data", width: 96 },

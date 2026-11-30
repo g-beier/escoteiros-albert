@@ -127,7 +127,7 @@ export async function EntriesScreen({
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip before:hidden after:hidden md:h-dvh md:min-h-0 md:overflow-hidden">
       <AppHeader member={membership} current={`/financeiro/lancamentos/${view}`} />
-      <main className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-3 md:min-h-0">
+      <main id="conteudo" tabIndex={-1} className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-3 md:min-h-0">
         <FilterOptionsProvider dimensions={dimensions} associates={associates}>
           <EntryColumnsProvider view={view} hidden={hiddenColumns}>
             <EntryListProvider canEdit={canEdit} canBulk={canBulk} returnHref={returnHref}>

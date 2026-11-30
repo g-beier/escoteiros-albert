@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { Fragment } from "react";
 import { IconBolt, IconPlus, IconX } from "@tabler/icons-react";
@@ -79,7 +80,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Associados"
           crumbs={[{ label: "Associados" }]}
@@ -139,7 +140,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             </SectionCount>
           </SectionHeader>
           {groups.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum associado encontrado.</p>
+            <EmptyState title="Nenhum associado encontrado." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[520px]">

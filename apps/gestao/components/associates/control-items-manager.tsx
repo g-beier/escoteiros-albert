@@ -18,7 +18,14 @@ import { Label } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
-import { DragHandle, DragHandleSpacer, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
+import {
+  DragHandle,
+  DragHandleSpacer,
+  DROP_CLASS,
+  useTreeDrag,
+  type DropPlace,
+  type HandleProps,
+} from "@geas/ui/components/tree-drag";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
@@ -77,6 +84,10 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
   const [placing, startPlacing] = useTransition();
   const byId = new Map(items.map((i) => [i.id, i]));
   const drag = useTreeDrag({
+    order: DIRECTORATES.flatMap((directorate) =>
+      orderedItems(items.filter((i) => i.directorate === directorate)).map((i) => i.id),
+    ),
+    labelOf: (id) => byId.get(id)?.name ?? "",
     dropError: (id, target, place) => {
       if (place === "inside" || id === target) return "";
       return byId.get(id)?.directorate === byId.get(target)?.directorate
@@ -155,7 +166,8 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                       key={item.id}
                       item={item}
                       canEdit={canEdit}
-                      draggable={canEdit && !placing && group.length > 1}
+                      draggable={canEdit && group.length > 1}
+                      placing={placing}
                       dragging={drag.dragKey === item.id}
                       drop={drag.dropFor(item.id)}
                       rowProps={drag.rowProps(item.id)}
@@ -205,14 +217,15 @@ type RowProps = {
   item: ControlItem;
   canEdit: boolean;
   draggable: boolean;
+  placing: boolean;
   dragging: boolean;
   drop: DropPlace | null;
   rowProps: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
-  handleProps: { onDragStart: () => void; onDragEnd: () => void };
+  handleProps: HandleProps;
   onEdit: () => void;
 };
 
-function ItemRow({ item, canEdit, draggable, dragging, drop, rowProps, handleProps, onEdit }: RowProps) {
+function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, handleProps, onEdit }: RowProps) {
   const [toggling, startToggle] = useTransition();
   const toggle = () =>
     startToggle(async () => {
@@ -227,7 +240,8 @@ function ItemRow({ item, canEdit, draggable, dragging, drop, rowProps, handlePro
     >
       <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
         <div className="flex items-center gap-2">
-          {canEdit && (draggable ? <DragHandle id={item.id} {...handleProps} /> : <DragHandleSpacer />)}
+          {canEdit &&
+            (draggable ? <DragHandle id={item.id} disabled={placing} {...handleProps} /> : <DragHandleSpacer />)}
           <span className="font-medium">{item.name}</span>
         </div>
       </TableCell>

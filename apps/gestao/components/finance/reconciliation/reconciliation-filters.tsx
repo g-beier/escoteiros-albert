@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
-import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { reconciliationHref } from "@/lib/finance/reconciliation";
 
-/** Conta e período da conciliação, guardados na URL (`conta`, `de`, `ate`). */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Conta e período da conciliação, guardados na URL (`conta`, `de`, `ate`). Valem na hora: a conta ao escolher, as
+ * datas quando ficam completas e em ordem (com uma pausa curta, para não recarregar a cada dígito digitado).
+ */
 export function ReconciliationFilters({
   accounts,
   accountId,
@@ -23,7 +27,17 @@ export function ReconciliationFilters({
   const router = useRouter();
   const [period, setPeriod] = useState({ from, to });
   const go = (conta: string, de: string, ate: string) => router.push(reconciliationHref({ conta, de, ate }));
-  const changed = period.from !== from || period.to !== to;
+
+  useEffect(() => {
+    if (period.from === from && period.to === to) return;
+    if (!DATE.test(period.from) || !DATE.test(period.to) || period.from > period.to) return;
+    const timer = setTimeout(
+      () => router.replace(reconciliationHref({ conta: accountId, de: period.from, ate: period.to })),
+      500,
+    );
+    return () => clearTimeout(timer);
+  }, [period, from, to, accountId, router]);
+  const reversed = DATE.test(period.from) && DATE.test(period.to) && period.from > period.to;
 
   return (
     <form
@@ -70,9 +84,11 @@ export function ReconciliationFilters({
           required
         />
       </div>
-      <Button type="submit" variant={changed ? "default" : "outline"} size="lg">
-        Aplicar
-      </Button>
+      {reversed && (
+        <p role="alert" className="m-0 basis-full text-xs text-destructive">
+          A data inicial é depois da final.
+        </p>
+      )}
     </form>
   );
 }

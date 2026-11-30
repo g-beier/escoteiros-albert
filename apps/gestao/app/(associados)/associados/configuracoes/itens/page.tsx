@@ -22,7 +22,7 @@ export default async function ControlItemsPage() {
           crumbs={settingsCrumbs("itens")}
           description={
             canEdit
-              ? "Itens do controle de dados pessoais (Doc 22), por diretoria: a quem se aplicam, validade e se saem no desligamento. Arraste pela alça para mudar a ordem das colunas da matriz."
+              ? "Itens do controle de dados pessoais (as colunas da planilha Doc 22), por diretoria: a quem se aplicam, validade e se saem no desligamento. Arraste pela alça para mudar a ordem das colunas da matriz."
               : "Itens do controle de dados pessoais, por diretoria. Só Editores do Associados alteram."
           }
         />

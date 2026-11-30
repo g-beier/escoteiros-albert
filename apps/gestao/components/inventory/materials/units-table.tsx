@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
 import { IconDots, IconPlus } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
@@ -170,7 +171,7 @@ export function UnitsTable({
   return (
     <>
       {current.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma peça cadastrada.</p>
+        <EmptyState title="Nenhuma peça cadastrada." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[860px]">

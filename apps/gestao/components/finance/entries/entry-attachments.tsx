@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { IconDownload, IconFileText, IconFileUpload, IconPhoto, IconTrash } from "@tabler/icons-react";
+import { IconDownload, IconFileText, IconPhoto, IconTrash } from "@tabler/icons-react";
 import {
   prepareAttachmentUpload,
   registerAttachment,
@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@geas/ui/components/dialog";
+import { FilePicker } from "@geas/ui/components/file-picker";
 import { Label } from "@geas/ui/components/label";
 import { ATTACHMENT_ACCEPT, attachmentProblem, fileSize, type Attachment } from "@/lib/finance/attachments";
 
@@ -156,21 +157,15 @@ export function EntryAttachments({
         {canEdit && (
           <div className="grid max-w-md gap-1.5">
             <Label htmlFor="attachment-file">Anexar comprovante</Label>
-            <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md border border-dashed border-input bg-card px-2 text-xs focus-within:ring-2 focus-within:ring-ring/30 hover:bg-muted/50 has-disabled:cursor-wait has-disabled:opacity-60">
-              <IconFileUpload className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="truncate" aria-live="polite">
-                {uploading ? `Enviando “${uploading}”…` : "Escolher arquivos…"}
-              </span>
-              <input
-                id="attachment-file"
-                type="file"
-                multiple
-                accept={ATTACHMENT_ACCEPT}
-                className="sr-only"
-                onChange={onFiles}
-                disabled={uploading !== null}
-              />
-            </label>
+            <FilePicker
+              id="attachment-file"
+              live
+              text={uploading ? `Enviando “${uploading}”…` : "Escolher arquivos…"}
+              multiple
+              accept={ATTACHMENT_ACCEPT}
+              onChange={onFiles}
+              disabled={uploading !== null}
+            />
           </div>
         )}
       </div>
