@@ -34,14 +34,19 @@ import { countToReview as entriesToReview } from "@/lib/server/finance/entries";
 import * as financeHome from "@/lib/server/finance/home";
 import { overview as inventoryOverview } from "@/lib/server/inventory/overview";
 import { pageSession } from "@/lib/server/session";
+import { overview as tasksOverview } from "@/lib/server/tasks/home";
+import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
+import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
+import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 
-type Module = "financeiro" | "inventario" | "associados";
+type Module = "financeiro" | "inventario" | "associados" | "acoes";
 type Alert = { module: Module; count: number; label: string; href: string };
 
 const MODULE_LABEL: Record<Module, string> = {
   financeiro: "Financeiro",
   inventario: "Inventário",
   associados: "Associados",
+  acoes: "Ações",
 };
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -61,20 +66,31 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   // Sem acesso a um módulo: nada dele. Sem acesso ao Associados (chefes): só os avisos dos jovens da própria seção.
   const finance = member.finance.canRead;
   const associatesFull = member.associates.canRead;
-  const [months, pendingDocs, accounts, overdue, openLines, inventory, associates, entriesReview, associatesReview] =
-    await Promise.all([
-      finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
-      finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
-      finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
-      finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
-      member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
-      inventoryOverview(db, groupId, today, member.inventory.canReview),
-      associatesFull
-        ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup: avisos === "grupo" })
-        : sectionOverview(db, groupId, today),
-      member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
-      member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
-    ]);
+  const [
+    months,
+    pendingDocs,
+    accounts,
+    overdue,
+    openLines,
+    inventory,
+    associates,
+    entriesReview,
+    associatesReview,
+    tasks,
+  ] = await Promise.all([
+    finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
+    finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
+    finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
+    finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
+    member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
+    inventoryOverview(db, groupId, today, member.inventory.canReview),
+    associatesFull
+      ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup: avisos === "grupo" })
+      : sectionOverview(db, groupId, today),
+    member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
+    member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
+    tasksOverview(member),
+  ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
@@ -214,6 +230,42 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         ),
         href: "/inventario/materiais?validade=valido&ordem=validade",
       },
+      ...(tasks
+        ? [
+            {
+              module: "acoes" as const,
+              count: tasks.overview.late.length,
+              label: plural(tasks.overview.late.length, "ação atrasada", "ações atrasadas"),
+              href: "/acoes/lista",
+            },
+            {
+              module: "acoes" as const,
+              count: tasks.overview.unmarked.length,
+              label: plural(
+                tasks.overview.unmarked.length,
+                "ação sem marca no mês passado",
+                "ações sem marca no mês passado",
+              ),
+              href: "/acoes/mes",
+            },
+            {
+              module: "acoes" as const,
+              count: tasks.overview.registrations.length,
+              label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
+              href: "/acoes/eventos?aba=inscricoes",
+            },
+            {
+              module: "acoes" as const,
+              count: tasks.overview.attendance.length,
+              label: plural(
+                tasks.overview.attendance.length,
+                "evento esperando sua previsão de presença",
+                "eventos esperando sua previsão de presença",
+              ),
+              href: "/acoes/presenca",
+            },
+          ]
+        : []),
     ] satisfies Alert[]
   ).filter((alert) => alert.count > 0);
 
@@ -320,6 +372,57 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
               </ul>
             )}
           </ListCard>
+
+          {tasks && (
+            <ListCard title="Ações: próximos prazos" titleId="tasks-title" href="/acoes/mes" linkLabel="Mês">
+              <div className="flex items-center justify-between gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground">
+                <span>
+                  {ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos {tasks.prefs.windowDays} dias
+                </span>
+                <AlertPrefsButton prefs={tasks.prefs} />
+              </div>
+              {tasks.overview.upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
+                <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
+              ) : (
+                <ul className="m-0 list-none p-0">
+                  {tasks.overview.registrations.map(({ event, days }) => (
+                    <li key={`r-${event.id}`} className="border-t first:border-t-0">
+                      <Link
+                        href="/acoes/eventos?aba=inscricoes"
+                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">Inscrições: {shortTitle(event)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>
+                        </span>
+                        <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
+                          fecham {relativeDay(days)}
+                        </Badge>
+                      </Link>
+                    </li>
+                  ))}
+                  {tasks.overview.upcoming.slice(0, 8).map(({ task, days }) => (
+                    <li key={task.id} className="border-t first:border-t-0">
+                      <Link
+                        href={`/acoes/${task.id}`}
+                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{task.title}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
+                          </span>
+                        </span>
+                        <Badge variant={(days ?? 0) <= 7 ? "caution" : "info"} className="shrink-0">
+                          {relativeDay(days ?? 0)}
+                        </Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ListCard>
+          )}
 
           {associatesFull && associates.expiries.length > 0 && (
             <ListCard
