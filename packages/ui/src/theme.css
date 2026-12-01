@@ -1,7 +1,7 @@
 /*
  * Tema dos apps internos do GEAS (Tailwind v4 + shadcn/ui).
  * Cada app importa este arquivo no topo do seu globals.css, no lugar de `@import "tailwindcss"`,
- * e marca o <html> com `data-app="gestao" | "financeiro" | "inventario" | "associados"` (no Gestão, um layout raiz
+ * e marca o <html> com `data-app="gestao" | "financeiro" | "inventario" | "associados" | "acoes"` (no Gestão, um layout raiz
  * por módulo). As cores são as do site (Manual de Identidade Visual), iguais em todos os módulos.
  * Estilos anteriores ao shadcn ficam em `@layer legacy`, abaixo de components/utilities.
  */

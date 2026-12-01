@@ -1,6 +1,6 @@
 // Papéis dos apps internos (sem dependências: usado na tela e no servidor).
-// Os três módulos usam os mesmos cinco níveis (`memberships.finance_role`, `inventory_role`, `associates_role`, tipo
-// `module_role`, migration 003). Não há administrador do grupo: cada módulo tem os seus.
+// Os módulos usam os mesmos cinco níveis (`memberships.finance_role`, `inventory_role`, `associates_role`, `tasks_role`,
+// tipo `module_role`, migrations 003 e 031). Não há administrador do grupo: cada módulo tem os seus.
 
 /** E-mail com formato válido (qualquer domínio: o acesso é pela conta Google desse e-mail, cadastrado pelo administrador). */
 export function isValidEmail(value: string) {
@@ -37,12 +37,20 @@ export function isModuleRole(value: unknown): value is ModuleRole {
 }
 
 /** Módulos com papel próprio, como o banco os nomeia (`admin_set_module_role`). */
-export const ROLE_MODULES = ["finance", "inventory", "associates"] as const;
+export const ROLE_MODULES = ["finance", "inventory", "associates", "tasks"] as const;
 export type RoleModule = (typeof ROLE_MODULES)[number];
 export const ROLE_MODULE_LABELS: Record<RoleModule, string> = {
   finance: "Financeiro",
   inventory: "Inventário",
   associates: "Associados",
+  tasks: "Ações",
+};
+/** "Papel no Financeiro", "Papel nas Ações". */
+export const ROLE_MODULE_IN: Record<RoleModule, string> = {
+  finance: "no Financeiro",
+  inventory: "no Inventário",
+  associates: "no Associados",
+  tasks: "nas Ações",
 };
 
 export type ModuleRoles = Record<RoleModule, ModuleRole>;

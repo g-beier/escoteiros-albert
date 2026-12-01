@@ -6,6 +6,7 @@ const MODULE_HOME: Record<GeasApp, string> = {
   financeiro: "/financeiro",
   inventario: "/inventario",
   associados: "/associados",
+  acoes: "/acoes",
 };
 
 /**
@@ -22,6 +23,7 @@ export async function Brand({ module = "gestao", light = false }: { module?: Gea
       financeiroHref={access.financeiro ? MODULE_HOME.financeiro : undefined}
       inventarioHref={access.inventario ? MODULE_HOME.inventario : undefined}
       associadosHref={access.associados ? MODULE_HOME.associados : undefined}
+      acoesHref={access.acoes ? MODULE_HOME.acoes : undefined}
       light={light}
     />
   );

@@ -43,6 +43,8 @@ export type Member = {
   finance: ModulePermissions;
   inventory: ModulePermissions;
   associates: ModulePermissions;
+  /** Ações (Programa de Grupo, `/acoes`). */
+  tasks: ModulePermissions;
   /** Administra algum módulo: abre /usuarios. */
   managesUsers: boolean;
 };
@@ -63,17 +65,19 @@ export const getSession = cache(async (): Promise<Session> => {
     finance_role: string;
     inventory_role: string;
     associates_role: string;
+    tasks_role: string;
     associate_id: string | null;
   }>(
     db,
     (sql) => sql`
-    select group_id, finance_role, inventory_role, associates_role, associate_id
+    select group_id, finance_role, inventory_role, associates_role, tasks_role, associate_id
     from public.memberships where user_id = ${user.id} order by created_at limit 1`,
   );
   if (!data) return { user, member: null };
   const finance = permissionsOf(toRole(data.finance_role));
   const inventory = permissionsOf(toRole(data.inventory_role));
   const associates = permissionsOf(toRole(data.associates_role));
+  const tasks = permissionsOf(toRole(data.tasks_role));
   return {
     user,
     member: {
@@ -84,7 +88,8 @@ export const getSession = cache(async (): Promise<Session> => {
       finance,
       inventory,
       associates,
-      managesUsers: finance.canAdmin || inventory.canAdmin || associates.canAdmin,
+      tasks,
+      managesUsers: finance.canAdmin || inventory.canAdmin || associates.canAdmin || tasks.canAdmin,
     },
   };
 });
@@ -104,11 +109,12 @@ export async function pageMember(): Promise<Member> {
 }
 
 /** Módulos que o membro vê (menu, seletor de módulo, layouts). */
-export type ModuleAccess = { financeiro: boolean; inventario: boolean; associados: boolean };
+export type ModuleAccess = { financeiro: boolean; inventario: boolean; associados: boolean; acoes: boolean };
 export const moduleAccess = (member: Member | null): ModuleAccess => ({
   financeiro: member?.finance.canRead ?? false,
   inventario: member?.inventory.canRead ?? false,
   associados: member?.associates.canRead ?? false,
+  acoes: member?.tasks.canRead ?? false,
 });
 
 /** Layout de um módulo: quem não tem acesso a ele volta para o Início (o banco já não deixaria ler os dados). */
@@ -162,6 +168,15 @@ export const associatesWriterOrError = (denied = "Sem permissão para esta alter
 /** Associados, Editor ou mais: revisão, seções, itens de controle e importação. */
 export const associatesEditorOrError = (denied = "Só Editores do Associados podem fazer esta alteração.") =>
   allowed((m) => m.associates.canReview, denied);
+/** Ações: quem vê o módulo (relatórios em PDF). */
+export const tasksReaderOrError = (denied = "Sem acesso às Ações.") => allowed((m) => m.tasks.canRead, denied);
+/** Ações, Colaborador ou mais: cria ações e eventos, marca o acompanhamento das suas, presença e reservas (o banco
+ * confere se a ação é dele ou da área dele). */
+export const tasksWriterOrError = (denied = "Sem permissão para esta alteração.") =>
+  allowed((m) => m.tasks.canWrite, denied);
+/** Ações, Editor ou mais: edita tudo, confirma reservas, configurações e importação. */
+export const tasksEditorOrError = (denied = "Só Editores das Ações podem fazer esta alteração.") =>
+  allowed((m) => m.tasks.canReview, denied);
 /** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
 export const usersAdminOrError = (denied = "Apenas administradores gerenciam usuários.") =>
   allowed((m) => m.managesUsers, denied);

@@ -10,7 +10,7 @@ import { ModuleSwitcher } from "./components/module-switcher";
 import { displayCase } from "@geas/ui/lib/text";
 
 /** Módulo atual; "gestao" = telas comuns (Início, Usuários), sem módulo. */
-export type GeasApp = "gestao" | "financeiro" | "inventario" | "associados";
+export type GeasApp = "gestao" | "financeiro" | "inventario" | "associados" | "acoes";
 type GeasModule = Exclude<GeasApp, "gestao">;
 
 type AppBrandProps = {
@@ -23,6 +23,7 @@ type AppBrandProps = {
   financeiroHref?: string;
   inventarioHref?: string;
   associadosHref?: string;
+  acoesHref?: string;
   light?: boolean;
 };
 
@@ -31,10 +32,11 @@ const APPS: Record<GeasApp, { label: string }> = {
   financeiro: { label: "Financeiro" },
   inventario: { label: "Inventário" },
   associados: { label: "Associados" },
+  acoes: { label: "Ações" },
 };
 
 /** Ordem dos módulos no seletor (sempre a mesma, para a mão aprender onde fica cada um). */
-const MODULES: GeasModule[] = ["financeiro", "inventario", "associados"];
+const MODULES: GeasModule[] = ["financeiro", "inventario", "associados", "acoes"];
 
 /**
  * Identidade comum e seletor de módulo: o logo leva ao Início; o nome do módulo é um botão com menu (Início e os
@@ -47,12 +49,14 @@ export function AppBrand({
   financeiroHref,
   inventarioHref,
   associadosHref,
+  acoesHref,
   light = false,
 }: AppBrandProps) {
   const hrefs: Record<GeasModule, string | undefined> = {
     financeiro: financeiroHref,
     inventario: inventarioHref,
     associados: associadosHref,
+    acoes: acoesHref,
   };
   const available = MODULES.filter((app) => hrefs[app] !== undefined);
 
