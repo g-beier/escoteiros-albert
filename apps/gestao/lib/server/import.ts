@@ -164,6 +164,11 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       remindDays: t.remindDays,
       notes: t.notes,
       responsibles: t.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)),
+      unit: t.unit,
+      groupLine: t.groupLine,
+      semesters: t.semesters,
+      people: t.people.map((p) => p.associateId),
+      dueKind: t.dueKind,
       origins: originsInput(t.origins),
     })),
   };

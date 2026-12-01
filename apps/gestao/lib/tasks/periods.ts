@@ -1,15 +1,21 @@
-// Acompanhamento das ações: que linhas cada ação tem, em que meses aparece e em que pé está. É o "carregar o
-// acompanhamento para os próximos meses" da planilha mensal: a página do mês M mostra, de cada ação ativa em M, as
-// marcas dos meses anteriores (só leitura) e a do mês M (editável), sem copiar nada.
+// Acompanhamento das ações (035): cada ação combina PERÍODOS (as colunas da grade) com UNIDADES (as linhas), e cada
+// célula é um campo só (data feita, OK, NÃO ou "-----"). É o "carregar o acompanhamento para os próximos meses" da
+// planilha mensal: a página do mês M mostra, de cada ação ativa em M, as colunas até M, sem copiar nada.
+//
+//   cadência  mensal     uma coluna por mês, do início ao mês da data
+//             continua   uma coluna por mês do ano; os meses fora de `months` não se aplicam ("-----", sem marca)
+//             semestral  uma coluna por semestre de `semesters` (1 = jan–jul, 2 = ago–dez)
+//             unica      uma coluna (até um prazo, num mês ou sem data)
+//   unidade   grupo (uma linha), secao (uma por seção, + a do grupo com `groupLine`), pessoa (uma por pessoa)
 
 import { addMonths, monthOf, monthRange } from "@/lib/tasks/dates";
 import type { TaskCheck, TaskPlan, TaskRow } from "@/lib/tasks/model";
 
-type Task = Pick<
+export type Task = Pick<
   TaskRow,
   "id" | "cadence" | "startsOn" | "dueOn" | "months" | "sectionIds" | "eventStartsOn" | "eventEndsOn" | "planYear"
 > &
-  Partial<Pick<TaskRow, "kind" | "eventRegistrationUntil">>;
+  Partial<Pick<TaskRow, "kind" | "eventRegistrationUntil" | "unit" | "groupLine" | "semesters" | "dueKind" | "people">>;
 type Plan = Pick<TaskPlan, "startsOn" | "year">;
 
 /** Último mês do plano (dezembro do ano). */
@@ -31,109 +37,193 @@ export const taskDate = (
 
 /** Mês em que a ação começa a ser acompanhada. */
 export function startMonth(task: Task, plan: Plan): string {
+  if (task.dueKind === "mes" && task.dueOn) return monthOf(task.dueOn);
   const start = task.startsOn ? monthOf(task.startsOn) : monthOf(plan.startsOn);
   return start < monthOf(plan.startsOn) ? monthOf(plan.startsOn) : start;
 }
 
-/** Meses acompanhados (mensal e contínua), em ordem. */
-export function trackedMonths(task: Task, plan: Plan): string[] {
+// Períodos (colunas) ---------------------------------------------------------------------------------------------------
+
+export type Period = {
+  /** Valor gravado em `task_checks.period`: 1º dia do mês ou do semestre; nulo na única. */
+  key: string | null;
+  kind: "mes" | "semestre" | "unico";
+  /** Meses que o período cobre (inclusive). */
+  start: string;
+  end: string;
+  /** Mês fora dos meses da contínua: "-----", não se aplica. */
+  na: boolean;
+};
+
+export const semesterKey = (year: number, semester: 1 | 2) => `${year}-${semester === 1 ? "01" : "08"}-01`;
+export const semesterOf = (key: string): 1 | 2 => (key.slice(5, 7) === "01" ? 1 : 2);
+
+/** Colunas da ação no ano todo, em ordem. */
+export function taskPeriods(task: Task, plan: Plan): Period[] {
+  const y = plan.year;
   if (task.cadence === "mensal") {
     const date = taskDate(task);
+    const first = startMonth(task, plan);
     const end = date ? monthOf(date) : planEndMonth(plan);
-    return monthRange(startMonth(task, plan), end < startMonth(task, plan) ? startMonth(task, plan) : end);
+    return monthRange(first, end < first ? first : end).map((m) => ({
+      key: m,
+      kind: "mes",
+      start: m,
+      end: m,
+      na: false,
+    }));
   }
   if (task.cadence === "continua") {
-    return [...task.months].sort((a, b) => a - b).map((m) => `${plan.year}-${String(m).padStart(2, "0")}-01`);
+    return monthRange(`${y}-01-01`, `${y}-12-01`).map((m) => ({
+      key: m,
+      kind: "mes",
+      start: m,
+      end: m,
+      na: !task.months.includes(Number(m.slice(5, 7))),
+    }));
   }
-  return [];
+  if (task.cadence === "semestral") {
+    return [...(task.semesters ?? [])].sort().map((s) => ({
+      key: semesterKey(y, s),
+      kind: "semestre" as const,
+      start: s === 1 ? `${y}-01-01` : `${y}-08-01`,
+      end: s === 1 ? `${y}-07-01` : `${y}-12-01`,
+      na: false,
+    }));
+  }
+  const date = taskDate(task);
+  const start = startMonth(task, plan);
+  const end = date ? monthOf(date) : planEndMonth(plan);
+  return [{ key: null, kind: "unico", start, end: end < start ? start : end, na: false }];
 }
 
-export type CheckKey = { period: string | null; sectionId: string | null };
-export const checkKey = (taskId: string, key: CheckKey) => `${taskId}|${key.period ?? ""}|${key.sectionId ?? ""}`;
+/** Meses acompanhados (mensal; contínua sem os que não se aplicam), em ordem. Mantido para os avisos. */
+export function trackedMonths(task: Task, plan: Plan): string[] {
+  if (task.cadence !== "mensal" && task.cadence !== "continua") return [];
+  return taskPeriods(task, plan)
+    .filter((p) => !p.na)
+    .map((p) => p.key!);
+}
+
+// Unidades (linhas) ----------------------------------------------------------------------------------------------------
+
+export type Unit = { kind: "grupo" | "secao" | "pessoa"; sectionId: string | null; associateId: string | null };
+
+export function taskUnits(task: Task): Unit[] {
+  const unit = task.unit ?? "grupo";
+  if (unit === "secao")
+    return [
+      ...task.sectionIds.map((sectionId) => ({ kind: "secao" as const, sectionId, associateId: null })),
+      ...(task.groupLine ? [{ kind: "grupo" as const, sectionId: null, associateId: null }] : []),
+    ];
+  if (unit === "pessoa")
+    return (task.people ?? []).map((p) => ({ kind: "pessoa" as const, sectionId: null, associateId: p.associateId }));
+  return [{ kind: "grupo", sectionId: null, associateId: null }];
+}
+
+// Marcas ---------------------------------------------------------------------------------------------------------------
+
+export type CheckKey = { period: string | null; sectionId: string | null; associateId?: string | null };
+export const checkKey = (taskId: string, key: CheckKey) =>
+  `${taskId}|${key.period ?? ""}|${key.sectionId ?? ""}|${key.associateId ?? ""}`;
 
 /** Marcas por chave (`checkKey`). */
 export function indexChecks(checks: TaskCheck[]): Map<string, TaskCheck> {
   return new Map(checks.map((c) => [checkKey(c.taskId, c), c]));
 }
 
-/** Marca conta como feita: OK, "não se aplica" ou data feita. */
+/** Marca conta como feita: OK, "-----" (não se aplica) ou data feita. */
 export const isDone = (check: TaskCheck | undefined) =>
   !!check && (check.value === "ok" || check.value === "na" || check.doneOn !== null);
 
-export type TrackRow = CheckKey & {
-  /** Mês ou seção (rótulo resolvido pela tela). */
-  check: TaskCheck | undefined;
-  /** Linha do mês da página (as anteriores são histórico). */
-  current: boolean;
-};
+const cellCheck = (task: Task, period: Period, unit: Unit, index: Map<string, TaskCheck>) =>
+  index.get(checkKey(task.id, { period: period.key, sectionId: unit.sectionId, associateId: unit.associateId }));
 
-/** Mês em que a ação ficou feita (a última marca feita; OK sem data conta no mês de início), ou nulo. A tela grava a
- * data de hoje junto com o OK das ações únicas e por seção (`setCheck`). */
-function doneMonth(task: Task, index: Map<string, TaskCheck>, plan: Plan): string | null {
-  if (task.cadence === "unica") {
-    const c = index.get(checkKey(task.id, { period: null, sectionId: null }));
-    if (!isDone(c)) return null;
-    return c?.doneOn ? monthOf(c.doneOn) : startMonth(task, plan);
+/** O período está feito: todas as linhas marcadas (os meses que não se aplicam contam como feitos). */
+function periodDone(task: Task, period: Period, units: Unit[], index: Map<string, TaskCheck>) {
+  return period.na || units.every((u) => isDone(cellCheck(task, period, u, index)));
+}
+
+/** Mês em que o período ficou feito: a data feita mais recente das linhas (sem data, o início do período). */
+function periodDoneMonth(task: Task, period: Period, units: Unit[], index: Map<string, TaskCheck>) {
+  let last = period.start;
+  for (const u of units) {
+    const done = cellCheck(task, period, u, index)?.doneOn;
+    if (done && monthOf(done) > last) last = monthOf(done);
   }
-  if (task.cadence === "por_secao") {
-    if (task.sectionIds.length === 0) return null;
-    let last: string | null = null;
-    for (const sectionId of task.sectionIds) {
-      const c = index.get(checkKey(task.id, { period: null, sectionId }));
-      if (!isDone(c)) return null;
-      const m = c?.doneOn ? monthOf(c.doneOn) : startMonth(task, plan);
-      if (!last || m > last) last = m;
-    }
-    return last;
-  }
-  return null;
+  return last;
+}
+
+/**
+ * O período aparece na página do mês `month`?
+ * - mês (mensal, contínua): só no próprio mês e nos seguintes como histórico (`visibleIn` decide pela ação);
+ * - semestre e única: do início do período até o mês em que ficou feito; sem marca, continua aparecendo (atrasado).
+ */
+function spanVisible(task: Task, period: Period, units: Unit[], index: Map<string, TaskCheck>, month: string) {
+  if (month < period.start) return false;
+  if (periodDone(task, period, units, index)) return month <= periodDoneMonth(task, period, units, index);
+  return true;
 }
 
 /**
  * A ação aparece na página do mês `month`?
  * - mensal: do mês de início ao mês da data;
- * - contínua: a partir do primeiro mês marcado (as linhas são os meses marcados até `month`);
- * - por seção e única: do início até o mês em que ficou feita; sem marca, continua aparecendo (atrasada).
+ * - contínua: no ano do plano, a partir do primeiro mês que se aplica;
+ * - semestral e única: enquanto algum período começou e não ficou feito (feito, até o mês em que ficou).
  */
 export function visibleIn(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan): boolean {
   if (month < monthOf(plan.startsOn) || month > planEndMonth(plan)) return false;
-  if (task.cadence === "mensal") {
-    const months = trackedMonths(task, plan);
-    return months.length > 0 && month >= months[0] && month <= months[months.length - 1];
-  }
+  const periods = taskPeriods(task, plan);
+  if (task.cadence === "mensal") return periods.length > 0 && month >= periods[0].start && month <= periods.at(-1)!.end;
   if (task.cadence === "continua") {
-    const months = trackedMonths(task, plan);
-    return months.length > 0 && month >= months[0];
+    const first = periods.find((p) => !p.na);
+    return !!first && month >= first.start;
   }
-  if (month < startMonth(task, plan)) return false;
-  const done = doneMonth(task, checks, plan);
-  if (done) return month <= done;
-  return true;
+  const units = taskUnits(task);
+  return periods.some((p) => spanVisible(task, p, units, checks, month));
 }
 
-/** Linhas do cartão da ação na página de `month`: meses até `month` (mensal, contínua), seções ou a marca única. */
-export function rowsFor(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan): TrackRow[] {
-  const get = (key: CheckKey) => checks.get(checkKey(task.id, key));
-  if (task.cadence === "mensal" || task.cadence === "continua") {
-    return trackedMonths(task, plan)
-      .filter((m) => m <= month)
-      .map((period) => ({
-        period,
-        sectionId: null,
-        check: get({ period, sectionId: null }),
-        current: period === month,
-      }));
-  }
-  if (task.cadence === "por_secao") {
-    return task.sectionIds.map((sectionId) => ({
-      period: null,
-      sectionId,
-      check: get({ period: null, sectionId }),
-      current: true,
-    }));
-  }
-  return [{ period: null, sectionId: null, check: get({ period: null, sectionId: null }), current: true }];
+// Grade ----------------------------------------------------------------------------------------------------------------
+
+export type GridCell = {
+  check: TaskCheck | null;
+  /** Não se aplica (mês fora da contínua). */
+  na: boolean;
+  done: boolean;
+  /** Passou do período (ou do prazo) sem marca. */
+  late: boolean;
+};
+
+export type Grid = {
+  columns: (Period & { current: boolean })[];
+  rows: Unit[];
+  /** cells[linha][coluna] */
+  cells: GridCell[][];
+};
+
+/**
+ * Grade da ação na página de `month` (`month` = fim do plano mostra o ano todo): colunas = períodos que já começaram
+ * até `month`; linhas = unidades. Atrasada = período encerrado (ou prazo vencido, na única) sem marca.
+ */
+export function taskGrid(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan, today: string): Grid {
+  const current = monthOf(today);
+  const units = taskUnits(task);
+  const columns = taskPeriods(task, plan)
+    .filter((p) => p.start <= month)
+    .map((p) => ({ ...p, current: p.start <= month && month <= p.end }));
+  const date = taskDate(task);
+  const cells = units.map((u) =>
+    columns.map((p) => {
+      const check = cellCheck(task, p, u, checks) ?? null;
+      const done = p.na || isDone(check ?? undefined);
+      const overdue = p.kind === "unico" ? !!date && date < today : p.end < current;
+      return { check, na: p.na, done, late: !done && overdue };
+    }),
+  );
+  return { columns, rows: units, cells };
 }
+
+// Situação -------------------------------------------------------------------------------------------------------------
 
 export type TaskState = "feita" | "atrasada" | "sem_marca" | "em_dia";
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
@@ -145,33 +235,34 @@ export const TASK_STATE_LABELS: Record<TaskState, string> = {
 
 /**
  * Situação da ação hoje:
- * - feita: única/por seção com todas as marcas feitas; mensal com a marca do mês da data OK;
- * - atrasada: única/por seção com o prazo vencido e sem marca feita;
+ * - feita: todas as células de todos os períodos feitas (mensal: o mês da data com OK em todas as linhas);
+ * - atrasada: única ou semestral com algum período encerrado (ou o prazo vencido) sem marca;
  * - sem_marca: mensal/contínua com algum mês anterior ao atual sem marca;
  * - em_dia: o resto.
  */
 export function taskState(task: Task, checks: Map<string, TaskCheck>, plan: Plan, today: string): TaskState {
-  const current = monthOf(today);
-  if (task.cadence === "unica" || task.cadence === "por_secao") {
-    if (doneMonth(task, checks, plan) !== null) return "feita";
-    const date = taskDate(task);
-    return date && date < today ? "atrasada" : "em_dia";
+  const units = taskUnits(task);
+  const periods = taskPeriods(task, plan);
+  if (task.cadence === "mensal" && periods.length > 0) {
+    const last = periods.at(-1)!;
+    if (units.every((u) => cellCheck(task, last, u, checks)?.value === "ok")) return "feita";
   }
-  const months = trackedMonths(task, plan);
-  if (task.cadence === "mensal" && months.length > 0) {
-    const last = checks.get(checkKey(task.id, { period: months[months.length - 1], sectionId: null }));
-    if (last?.value === "ok") return "feita";
+  if (task.cadence === "unica" || task.cadence === "semestral") {
+    if (periods.every((p) => periodDone(task, p, units, checks))) return "feita";
+    const grid = taskGrid(task, planEndMonth(plan), checks, plan, today);
+    return grid.cells.some((row) => row.some((c) => c.late)) ? "atrasada" : "em_dia";
   }
-  const missing = months.some((m) => m < current && !checks.get(checkKey(task.id, { period: m, sectionId: null })));
-  return missing ? "sem_marca" : "em_dia";
+  return missingMonths(task, checks, plan, today).length ? "sem_marca" : "em_dia";
 }
 
-/** Meses anteriores ao atual sem marca (mensal e contínua). */
+/** Meses anteriores ao atual com alguma linha sem marca (mensal e contínua; os que não se aplicam não contam). */
 export function missingMonths(task: Task, checks: Map<string, TaskCheck>, plan: Plan, today: string): string[] {
+  if (task.cadence !== "mensal" && task.cadence !== "continua") return [];
   const current = monthOf(today);
-  return trackedMonths(task, plan).filter(
-    (m) => m < current && !checks.get(checkKey(task.id, { period: m, sectionId: null })),
-  );
+  const units = taskUnits(task);
+  return taskPeriods(task, plan)
+    .filter((p) => !p.na && p.start < current && units.some((u) => !cellCheck(task, p, u, checks)))
+    .map((p) => p.key!);
 }
 
 /** Mês anterior e seguinte (navegação da página do mês), dentro do plano. */

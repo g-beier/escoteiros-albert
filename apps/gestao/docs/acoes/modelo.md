@@ -16,13 +16,14 @@ Banco: `db/migrations/031_acoes_papel.sql` (papel), `032_acoes.sql` (modelo e fu
 |---|---|---|
 | **Programa de Grupo** (plano) | O ano: título, situação (rascunho, em execução, encerrado) e o mês em que o acompanhamento começa, que pode ser no ano anterior (**transição**: novembro/26 para o plano de 2027). | `task_plans` |
 | **Temas do mês** | Seção de serviço e tema de cada mês (aba Temas). | `task_plan_months` |
-| **Órgão** | Linha da linha do tempo: GEAS, Diretoria, comunidade e entorno, Distrito, Região, Cursos, Nacional, Mundial, Datas especiais. "De fora" = eventos de outros órgãos, com inscrição. | `task_organizers` |
+| **Órgão** | Linha da linha do tempo: GEAS, Diretoria, comunidade e entorno, Distrito, Região, Cursos, Nacional, Mundial, Datas especiais. "De fora" = eventos de outros órgãos, com inscrição (só se acompanha quando há inscritos). **Antecedência** da preparação: 2 meses nos do grupo, 4 nos de fora, ajustável. **Datas comemorativas**: nunca tachadas. | `task_organizers` (`lead_months`, `commemorative`) |
 | **Área** | Quem responde além das pessoas: diretorias, Presidente, Diretoria, chefias e uma área por seção (os escotistas ativos da seção são membros dela). A **sigla** é o nome curto da planilha (DME, DF). | `task_areas`, `task_area_members` |
 | **Evento** | Atividade com data (ou período): do grupo ou de outro órgão; nome curto para a linha do tempo, seções (cor), supersábado, prazo de inscrição, se pede previsão de presença. | `task_events` |
 | **Ação** | O que fazer: tipo, o que é, responsáveis, data, origem e como é acompanhada. | `tasks` |
 | **Tipo** | Bloco da página do mês: evento, preparação, inscrição (os três ligados a um evento), contínua, sem data fixa, pontual. | `task_kind` |
-| **Acompanhamento** (cadência) | **mensal** (uma linha por mês do início até a data), **nos meses** (contínua: os meses marcados), **por seção** (sem data fixa: a data em que cada seção fez), **uma vez** (pontual). O tipo sugere; o cadastro troca. | `task_cadence` |
-| **Marca** | OK, NÃO ou "—" (não se aplica), data feita e observação de um mês, de uma seção ou única. | `task_checks` |
+| **Acompanhamento** | Cada ação combina **quando** (as colunas: **mensal** = cada mês do início até a data; **todo mês do ano** = contínua, os meses que não se aplicam ficam "-----"; **por semestre** = 1º (até julho) e/ou 2º (a partir de agosto), seja "a cada ciclo de programa", "semestralmente" ou "primeiro semestre"; **uma vez**) com **por** (as linhas: **grupo**, **seção** (+ a linha do grupo/Diretoria) ou **pessoa** = nominal, as pessoas acompanhadas, que não precisam ser os responsáveis: na inscrição num curso responde a DME e as linhas são os voluntários). O texto da coluna DATA é só rótulo. | `tasks.cadence`, `unit`, `group_line`, `semesters`, `task_sections`, `task_people` |
+| **Prazo** | na data, **até** a data ("Até ABRIL") ou **no mês** (ação do mês: qualquer dia daquele mês). | `tasks.due_kind` |
+| **Marca** | Uma célula da grade: OK, NÃO, "-----" (não se aplica) ou a data feita, com observação. A tela mostra só o que foi preenchido ("04.4", "OK"); clicar abre o editor. | `task_checks` (período × seção/pessoa) |
 | **Responsáveis** | Adultos (pelo apelido) e áreas, vários por ação: "Presidente, DME e chefias". | `task_responsibles` |
 | **Origem** | De onde vem a ação: indicadores do *Façamos um Plano de Grupo* ("(069-070-071)"), "(calendário)" ou outro documento ("Doc01"). | `task_origins`, `planning_indicators` |
 | **Previsão de presença** | SIM, NÃO, PARCIAL ou um código curto (curso, "SÁB") de cada adulto num evento. | `task_attendance` |
@@ -32,10 +33,16 @@ Banco: `db/migrations/031_acoes_papel.sql` (papel), `032_acoes.sql` (modelo e fu
 **Minhas ações** = as em que o adulto ligado ao acesso (`memberships.associate_id`, ligado em `/usuarios`) responde,
 diretamente ou por uma área dele (`task_is_mine`).
 
-**Página do mês** (`lib/tasks/monthly.ts`, `lib/tasks/periods.ts`): a ação aparece no mês M se M está entre o início e o
-mês da data (mensal); a partir do primeiro mês marcado (contínua); do início até o mês em que ficou feita (por seção e
-única; sem marca depois do prazo, continua aparecendo, **atrasada**). As linhas dos meses anteriores ficam em tom claro.
-OK numa ação única ou por seção grava a data de hoje se ninguém informou outra.
+**Página do mês** (`lib/tasks/monthly.ts`, `lib/tasks/periods.ts`): cada ação é um cartão com a **grade** (colunas =
+períodos já começados até o mês; linhas = grupo, seções na cor do ramo, ou pessoas; uma linha só vira a lista mês ×
+marca × observação da planilha). A ação aparece no mês M entre o início e o mês da data (mensal); a partir do primeiro
+mês que se aplica (contínua); do início de cada período até o mês em que todas as linhas ficaram feitas (semestre e
+única; sem marca depois do período/prazo, a célula fica **atrasada** e a ação continua aparecendo). OK numa ação
+única ou semestral grava a data de hoje se ninguém informou outra.
+
+**Linha do tempo**: o que já passou fica tachado (menos datas comemorativas), e o nome do mês também quando ele
+terminou. Eventos com ações ligadas que têm indicador ganham `*`, `**`… e a faixa **Ações do mês**, no rodapé, lista
+essas referências e as ações do mês.
 
 **Indicadores**: o catálogo do gepack unificou alguns códigos (070 e 071 entraram no 069); os antigos ficam como
 apelidos (`merged_into`), para a origem guardar o código como a planilha escreve.

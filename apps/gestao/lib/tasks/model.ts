@@ -32,31 +32,61 @@ export const MONTH_BLOCKS: { label: string; kinds: TaskKind[] }[] = [
   { label: "Ações sem data fixa", kinds: ["sem_data"] },
 ];
 
-/** Como a ação é acompanhada. */
-export const TASK_CADENCES = ["mensal", "continua", "por_secao", "unica"] as const;
+/** Quando a ação é acompanhada (as colunas da grade). */
+export const TASK_CADENCES = ["mensal", "continua", "semestral", "unica"] as const;
 export type TaskCadence = (typeof TASK_CADENCES)[number];
 
 export const TASK_CADENCE_LABELS: Record<TaskCadence, string> = {
   mensal: "Todo mês até a data",
-  continua: "Nos meses marcados",
-  por_secao: "Uma vez por seção",
+  continua: "Todo mês do ano",
+  semestral: "Por semestre (ciclo)",
   unica: "Uma vez",
 };
 
 export const TASK_CADENCE_HELP: Record<TaskCadence, string> = {
-  mensal: "Uma linha por mês, do início até o mês da data: OK, NÃO e observação.",
-  continua: "Uma linha em cada mês marcado: OK, NÃO e observação.",
-  por_secao: "Uma linha por seção, com a data em que foi feita.",
-  unica: "Uma só marca: OK ou a data em que foi feita.",
+  mensal: "Uma coluna por mês, do início até o mês da data.",
+  continua: "Uma coluna por mês do ano; os meses não marcados ficam como “-----” (não se aplica).",
+  semestral:
+    "Uma coluna por semestre (1º até julho, 2º a partir de agosto): a cada ciclo de programa ou num semestre só.",
+  unica: "Uma coluna só: até um prazo, num mês ou sem data.",
 };
+
+/** Por quem a ação é acompanhada (as linhas da grade). */
+export const TASK_UNITS = ["grupo", "secao", "pessoa"] as const;
+export type TaskUnit = (typeof TASK_UNITS)[number];
+export const TASK_UNIT_LABELS: Record<TaskUnit, string> = {
+  grupo: "Grupo (uma linha)",
+  secao: "Por seção",
+  pessoa: "Por pessoa (nominal)",
+};
+export const TASK_UNIT_HELP: Record<TaskUnit, string> = {
+  grupo: "Uma linha só.",
+  secao: "Uma linha por seção; pode ter também a linha do grupo/Diretoria.",
+  pessoa: "Uma linha por pessoa acompanhada (ex.: quem vai se inscrever no curso), que não precisa ser o responsável.",
+};
+
+/** Prazo: na data, até a data ou dentro do mês (ação do mês). */
+export const DUE_KINDS = ["dia", "ate", "mes"] as const;
+export type DueKind = (typeof DUE_KINDS)[number];
+export const DUE_KIND_LABELS: Record<DueKind, string> = { dia: "Na data", ate: "Até a data", mes: "No mês" };
+
+export const SEMESTER_LABELS: Record<1 | 2, string> = { 1: "1º semestre", 2: "2º semestre" };
 
 export const DEFAULT_CADENCE: Record<TaskKind, TaskCadence> = {
   evento: "mensal",
   preparacao: "mensal",
   inscricao: "mensal",
   continua: "continua",
-  sem_data: "por_secao",
+  sem_data: "semestral",
   pontual: "unica",
+};
+export const DEFAULT_UNIT: Record<TaskKind, TaskUnit> = {
+  evento: "grupo",
+  preparacao: "grupo",
+  inscricao: "pessoa",
+  continua: "grupo",
+  sem_data: "secao",
+  pontual: "grupo",
 };
 
 /** Aviso no Início, em dias antes da data, quando a ação não diz outro. */
@@ -71,7 +101,7 @@ export const DEFAULT_REMIND_DAYS: Record<TaskKind, number> = {
 
 export const CHECK_VALUES = ["ok", "nao", "na"] as const;
 export type CheckValue = (typeof CHECK_VALUES)[number];
-export const CHECK_LABELS: Record<CheckValue, string> = { ok: "OK", nao: "NÃO", na: "—" };
+export const CHECK_LABELS: Record<CheckValue, string> = { ok: "OK", nao: "NÃO", na: "-----" };
 export const CHECK_HELP: Record<CheckValue, string> = { ok: "Feito", nao: "Não feito", na: "Não se aplica" };
 
 export const PLAN_STATUSES = ["rascunho", "em_execucao", "encerrado"] as const;
@@ -162,14 +192,22 @@ export type TaskRow = {
   responsibles: Responsible[];
   origins: TaskOrigin[];
   sectionIds: string[];
+  unit: TaskUnit;
+  /** Por seção, com a linha do grupo/Diretoria também. */
+  groupLine: boolean;
+  semesters: (1 | 2)[];
+  dueKind: DueKind;
+  /** Pessoas acompanhadas (nominal). */
+  people: { associateId: string; name: string; nickname: string | null }[];
   mine: boolean;
 };
 
 export type TaskCheck = {
   taskId: string;
-  /** 1º dia do mês (mensal, contínua); nulo nas outras cadências. */
+  /** 1º dia do mês (mensal, contínua) ou do semestre (AAAA-01-01 / AAAA-08-01); nulo na única. */
   period: string | null;
   sectionId: string | null;
+  associateId: string | null;
   value: CheckValue | null;
   doneOn: string | null;
   note: string | null;
@@ -186,7 +224,17 @@ export type TaskPlan = {
 
 export type PlanMonth = { month: string; serviceSectionId: string | null; theme: string | null; notes: string | null };
 
-export type Organizer = { id: string; name: string; short: string | null; external: boolean; position: number };
+export type Organizer = {
+  id: string;
+  name: string;
+  short: string | null;
+  external: boolean;
+  position: number;
+  /** Antecedência padrão da preparação (meses). */
+  leadMonths: number;
+  /** Datas comemorativas: nunca tachadas. */
+  commemorative: boolean;
+};
 
 export type Area = {
   id: string;
@@ -268,3 +316,8 @@ export const isCheckValue = (value: unknown): value is CheckValue =>
   typeof value === "string" && (CHECK_VALUES as readonly string[]).includes(value);
 export const isAreaColor = (value: unknown): value is AreaColor =>
   typeof value === "string" && (AREA_COLORS as readonly string[]).includes(value);
+
+export const isTaskUnit = (value: unknown): value is TaskUnit =>
+  typeof value === "string" && (TASK_UNITS as readonly string[]).includes(value);
+export const isDueKind = (value: unknown): value is DueKind =>
+  typeof value === "string" && (DUE_KINDS as readonly string[]).includes(value);

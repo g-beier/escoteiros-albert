@@ -92,6 +92,10 @@ export type TimelineItem = {
   blockStart: number;
   /** Evento de outro órgão (a aba "Outros órgãos" em Eventos). */
   external: boolean;
+  /** Já passou (tachado), exceto datas comemorativas. */
+  struck: boolean;
+  /** Asteriscos que levam às ações do mês ligadas ao evento ("*", "**"…), ou vazio. */
+  mark: string;
   /** Coluna do fim das inscrições, se cair no período. */
   registration: number | null;
   sectionIds: string[];
@@ -127,8 +131,13 @@ export function timelineRows(input: {
   organizers: Organizer[];
   events: EventRow[];
   tasks: TaskRow[];
+  /** Hoje (tachar o que passou); sem hoje, nada é tachado. */
+  today?: string;
+  /** Asteriscos por evento (`monthNotes`). */
+  marks?: Map<string, string>;
 }): TimelineRow[] {
-  const { columns, organizers, events, tasks } = input;
+  const { columns, organizers, events, tasks, today } = input;
+  const commemorative = new Set(organizers.filter((o) => o.commemorative).map((o) => o.id));
   if (columns.length === 0) return [];
   const { first: firstDay, last: lastDay } = columnsRange(columns);
   const preps = new Map<string, TaskRow>();
@@ -165,6 +174,8 @@ export function timelineRows(input: {
       end,
       blockStart: Math.min(start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
       external: e.external,
+      struck: !!today && endDate < today && !commemorative.has(e.organizerId),
+      mark: input.marks?.get(e.id) ?? "",
       registration: e.registrationUntil ? columnOf(columns, e.registrationUntil) : null,
       sectionIds: e.sectionIds,
       highlight: e.highlight,
@@ -182,4 +193,77 @@ export function timelineRows(input: {
 export function monthBands(columns: TimelineColumn[], months: PlanMonth[]) {
   const byMonth = new Map(months.map((m) => [m.month, m]));
   return monthSpans(columns).map((span) => ({ ...span, value: byMonth.get(span.month) ?? null }));
+}
+
+/** O mês já passou inteiro: o nome dele fica tachado (nada mais dele está por vir). */
+export const monthStruck = (month: string, today: string) => month < monthOf(today);
+
+export type MonthNote = {
+  /** "*", "**"… quando a nota é de um evento do calendário; vazio nas ações do mês. */
+  mark: string;
+  title: string;
+  /** "Resp.: DME e chefias". */
+  responsible: string;
+  /** Indicadores: "(127-128-129)". */
+  origin: string;
+  struck: boolean;
+};
+
+/**
+ * Faixa "Ações do mês" (rodapé de cada mês, como a planilha): as ações a fazer dentro do mês (prazo "no mês") e, para
+ * os eventos do mês com ações ligadas que têm indicador, a referência com asteriscos ("*", "**"…). Devolve as notas
+ * por mês (1º dia) e o asterisco de cada evento.
+ */
+export function monthNotes(input: {
+  months: string[];
+  events: EventRow[];
+  tasks: TaskRow[];
+  today: string;
+  label: (task: TaskRow) => { responsible: string; origin: string };
+  done?: (task: TaskRow) => boolean;
+}): { notes: Map<string, MonthNote[]>; marks: Map<string, string> } {
+  const notes = new Map<string, MonthNote[]>();
+  const marks = new Map<string, string>();
+  const inMonths = new Set(input.months);
+  for (const month of input.months) notes.set(month, []);
+  // eventos do mês com ações ligadas que têm indicador
+  const byEvent = new Map<string, TaskRow[]>();
+  for (const t of input.tasks)
+    if (t.eventId && t.origins.some((o) => o.kind === "indicador"))
+      byEvent.set(t.eventId, [...(byEvent.get(t.eventId) ?? []), t]);
+  const counter = new Map<string, number>();
+  for (const e of [...input.events].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
+    const month = monthOf(e.startsOn);
+    const linked = byEvent.get(e.id);
+    if (!linked || !inMonths.has(month)) continue;
+    const n = (counter.get(month) ?? 0) + 1;
+    counter.set(month, n);
+    const mark = "*".repeat(n);
+    marks.set(e.id, mark);
+    for (const t of linked) {
+      const { responsible, origin } = input.label(t);
+      notes.get(month)!.push({
+        mark,
+        title: t.title,
+        responsible,
+        origin,
+        struck: (e.endsOn ?? e.startsOn) < input.today,
+      });
+    }
+  }
+  // ações do mês (sem data fixa, dentro do mês)
+  for (const t of input.tasks) {
+    if (t.dueKind !== "mes" || !t.dueOn) continue;
+    const month = monthOf(t.dueOn);
+    if (!inMonths.has(month)) continue;
+    const { responsible, origin } = input.label(t);
+    notes.get(month)!.push({
+      mark: "",
+      title: t.title,
+      responsible,
+      origin,
+      struck: t.dueOn < input.today || !!input.done?.(t),
+    });
+  }
+  return { notes, marks };
 }

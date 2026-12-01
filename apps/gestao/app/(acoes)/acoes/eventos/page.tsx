@@ -75,6 +75,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       counts.set(t.eventId, (counts.get(t.eventId) ?? 0) + 1);
       if (t.mine) mineByEvent.add(t.eventId);
     }
+  const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
   const rows: EventLine[] = ctx.events
     .filter((e) => (tab === "inscricoes" ? e.registrationUntil !== null : tab === "outros" ? e.external : !e.external))
     .sort((a, b) =>
@@ -85,6 +86,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     .map((e) => ({
       ...e,
       taskCount: counts.get(e.id) ?? 0,
+      past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
       canEdit:
         member.tasks.canReview || (member.tasks.canWrite && (e.createdBy === member.user.id || mineByEvent.has(e.id))),
     }));

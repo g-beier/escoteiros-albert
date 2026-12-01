@@ -146,6 +146,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
             <TableHead>Órgão</TableHead>
             <TableHead className="w-32">Nome curto</TableHead>
             <TableHead className="w-32">Tipo</TableHead>
+            <TableHead className="w-32">Antecedência</TableHead>
             {canManage && (
               <TableHead className="w-24">
                 <span className="sr-only">Opções</span>
@@ -170,7 +171,16 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
                 </TableCell>
                 <TableCell>{o.short ?? "—"}</TableCell>
                 <TableCell>
-                  {o.external ? <Badge variant="muted">De fora</Badge> : <Badge variant="info">Do grupo</Badge>}
+                  {o.commemorative ? (
+                    <Badge variant="caution">Comemorativas</Badge>
+                  ) : o.external ? (
+                    <Badge variant="muted">De fora</Badge>
+                  ) : (
+                    <Badge variant="info">Do grupo</Badge>
+                  )}
+                </TableCell>
+                <TableCell className="num">
+                  {o.leadMonths} {o.leadMonths === 1 ? "mês" : "meses"}
                 </TableCell>
                 {canManage && (
                   <TableCell>
@@ -204,6 +214,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
 
 function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; onClose: () => void }) {
   const [external, setExternal] = useState(organizer?.external ?? true);
+  const [commemorative, setCommemorative] = useState(organizer?.commemorative ?? false);
   return (
     <ActionDialog
       open
@@ -211,7 +222,11 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
       title={organizer ? "Editar órgão" : "Novo órgão"}
       action={saveOrganizer}
       submitLabel="Salvar"
-      hidden={{ organizerId: organizer?.id ?? "", external: external ? "on" : "" }}
+      hidden={{
+        organizerId: organizer?.id ?? "",
+        external: external ? "on" : "",
+        commemorative: commemorative ? "on" : "",
+      }}
     >
       <Field id="organizer-name" name="name" label="Nome">
         <Input id="organizer-name" name="name" defaultValue={organizer?.name} maxLength={60} required />
@@ -219,11 +234,39 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
       <Field id="organizer-short" name="short" label="Nome curto">
         <Input id="organizer-short" name="short" defaultValue={organizer?.short ?? ""} maxLength={12} />
       </Field>
-      <div className="flex items-center gap-1.5 sm:col-span-2">
-        <Checkbox id="organizer-external" checked={external} onCheckedChange={(v) => setExternal(v === true)} />
-        <Label htmlFor="organizer-external" className="font-normal">
-          Órgão de fora do grupo (eventos com inscrição)
-        </Label>
+      <Field
+        id="organizer-lead"
+        name="leadMonths"
+        label="Antecedência da preparação (meses)"
+        hint="Padrão: 2 nos eventos do grupo, 4 nos de outros níveis."
+      >
+        <Input
+          id="organizer-lead"
+          name="leadMonths"
+          type="number"
+          min={0}
+          max={24}
+          defaultValue={organizer?.leadMonths ?? (external ? 4 : 2)}
+          className="num"
+        />
+      </Field>
+      <div className="grid content-end gap-2">
+        <div className="flex items-center gap-1.5">
+          <Checkbox id="organizer-external" checked={external} onCheckedChange={(v) => setExternal(v === true)} />
+          <Label htmlFor="organizer-external" className="font-normal">
+            De fora do grupo (eventos com inscrição)
+          </Label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Checkbox
+            id="organizer-commemorative"
+            checked={commemorative}
+            onCheckedChange={(v) => setCommemorative(v === true)}
+          />
+          <Label htmlFor="organizer-commemorative" className="font-normal">
+            Datas comemorativas (nunca tachadas)
+          </Label>
+        </div>
       </div>
     </ActionDialog>
   );

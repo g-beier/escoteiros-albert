@@ -160,6 +160,12 @@ export type StateTask = {
   notes: string | null;
   /** `r:<área>` ou `a:<adulto>`, na ordem. */
   responsibles: string[];
+  unit: string;
+  groupLine: boolean;
+  semesters: number[];
+  /** Ids das pessoas acompanhadas (nominal). */
+  people: string[];
+  dueKind: string;
   /** Como no CSV: `069; calendário; Doc01`. */
   origins: string;
 };

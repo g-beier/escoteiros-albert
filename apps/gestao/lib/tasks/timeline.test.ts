@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { EventRow, Organizer, TaskRow } from "@/lib/tasks/model";
-import { columnOf, monthSpans, packLanes, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { columnOf, monthNotes, monthSpans, packLanes, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
 
-const organizer = (id: string, position: number): Organizer => ({
+const organizer = (id: string, position: number, commemorative = false): Organizer => ({
   id,
   name: id,
   short: null,
   external: false,
   position,
+  leadMonths: 2,
+  commemorative,
 });
 const event = (id: string, startsOn: string, endsOn: string | null = null, organizerId = "geas"): EventRow => ({
   id,
@@ -110,5 +112,53 @@ describe("bloco do evento", () => {
     expect(item.end - item.blockStart + 1).toBe(3); // 26 caracteres = 3 colunas
     expect(item.from).toBe(item.blockStart);
     expect(item.start).toBe(item.end);
+  });
+});
+
+describe("tachado e ações do mês", () => {
+  const columns = timelineColumns(plan);
+  it("passado tachado, menos datas comemorativas", () => {
+    const rows = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0), organizer("datas", 1, true)],
+      events: [event("cde", "2027-01-25"), event("natal", "2026-12-25", null, "datas"), event("agg", "2027-05-01")],
+      tasks: [],
+      today: "2027-02-10",
+    });
+    const items = rows.flatMap((r) => r.lanes.flat());
+    expect(Object.fromEntries(items.map((i) => [i.id, i.struck]))).toEqual({ cde: true, natal: false, agg: false });
+  });
+
+  it("asteriscos por mês para eventos com ações ligadas a indicadores; ações do mês sem asterisco", () => {
+    const linked = (id: string, eventId: string) =>
+      ({
+        id,
+        title: `Ação ${id}`,
+        eventId,
+        origins: [{ kind: "indicador", code: "127" }],
+        dueKind: "dia",
+        dueOn: null,
+      }) as unknown as TaskRow;
+    const monthTask = {
+      id: "m",
+      title: "Fichas médicas",
+      eventId: null,
+      origins: [],
+      dueKind: "mes",
+      dueOn: "2027-05-31",
+    } as unknown as TaskRow;
+    const { notes, marks } = monthNotes({
+      months: ["2027-05-01"],
+      events: [event("a", "2027-05-09"), event("b", "2027-05-16")],
+      tasks: [linked("x", "a"), linked("y", "b"), monthTask],
+      today: "2027-05-12",
+      label: () => ({ responsible: "DME", origin: "(127)" }),
+    });
+    expect(Object.fromEntries(marks)).toEqual({ a: "*", b: "**" });
+    expect(notes.get("2027-05-01")!.map((n) => [n.mark, n.title, n.struck])).toEqual([
+      ["*", "Ação x", true],
+      ["**", "Ação y", false],
+      ["", "Fichas médicas", false],
+    ]);
   });
 });

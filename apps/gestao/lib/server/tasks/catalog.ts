@@ -110,12 +110,29 @@ export async function savePlanMonth(
 }
 
 export async function organizers(db: Db, groupId: string): Promise<Organizer[]> {
-  const list = await rows<{ id: string; name: string; short: string | null; external: boolean; position: number }>(
+  const list = await rows<{
+    id: string;
+    name: string;
+    short: string | null;
+    external: boolean;
+    position: number;
+    lead_months: number;
+    commemorative: boolean;
+  }>(
     db,
     (sql) =>
-      sql`select id, name, short, external, position from public.task_organizers where group_id = ${groupId} order by position, name`,
+      sql`select id, name, short, external, position, lead_months, commemorative from public.task_organizers
+          where group_id = ${groupId} order by position, name`,
   );
-  return list.map((o) => ({ ...o, position: Number(o.position) }));
+  return list.map((o) => ({
+    id: o.id,
+    name: o.name,
+    short: o.short,
+    external: o.external,
+    position: Number(o.position),
+    leadMonths: Number(o.lead_months),
+    commemorative: o.commemorative,
+  }));
 }
 
 export async function areas(db: Db, groupId: string): Promise<Area[]> {
@@ -187,7 +204,7 @@ export async function indicators(db: Db): Promise<Indicator[]> {
 export async function saveOrganizer(
   db: Db,
   groupId: string,
-  o: { id: string | null; name: string; short: string; external: boolean },
+  o: { id: string | null; name: string; short: string; external: boolean; leadMonths: number; commemorative: boolean },
 ) {
   return rpc(db, "task_organizer_save", {
     p_group_id: groupId,
@@ -195,6 +212,8 @@ export async function saveOrganizer(
     p_name: o.name,
     p_short: o.short,
     p_external: o.external,
+    p_lead_months: o.leadMonths,
+    p_commemorative: o.commemorative,
   });
 }
 export const deleteOrganizer = (db: Db, id: string) => rpc(db, "task_organizer_delete", { p_id: id });

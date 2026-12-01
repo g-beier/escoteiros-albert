@@ -11,8 +11,9 @@ import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import { sectionFill } from "@/lib/tasks/labels";
-import { columnOf, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { columnOf, monthNotes, monthSpans, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
+import { indexChecks, taskState } from "@/lib/tasks/periods";
 
 type Period = "ano" | "1s" | "2s";
 
@@ -86,14 +87,27 @@ export default async function TimelinePage({
     );
   }
   const plan = ctx.plan;
-  const [tasks, months] = await Promise.all([
+  const [tasks, months, checks] = await Promise.all([
     tasksData.list(member.db, member.groupId, { planId: plan.id }),
     catalog.planMonths(member.db, plan.id),
+    tasksData.checks(member.db, member.groupId, { planId: plan.id }),
   ]);
   const mineEvents = new Set(tasks.filter((t) => t.mine && t.eventId).map((t) => t.eventId!));
   const events = search.minhas === "1" ? ctx.events.filter((e) => mineEvents.has(e.id)) : ctx.events;
   const columns = timelineColumns(plan, period === "1s" ? 1 : period === "2s" ? 2 : null);
-  const rows = timelineRows({ columns, organizers: ctx.organizers, events, tasks });
+  const index = indexChecks(checks);
+  const { notes, marks } = monthNotes({
+    months: monthSpans(columns).map((m) => m.month),
+    events,
+    tasks,
+    today: ctx.today,
+    label: (t) => ({
+      responsible: responsiblesLabel(t.responsibles),
+      origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
+    }),
+    done: (t) => taskState(t, index, plan, ctx.today) === "feita",
+  });
+  const rows = timelineRows({ columns, organizers: ctx.organizers, events, tasks, today: ctx.today, marks });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const todayColumn = columnOf(columns, ctx.today);
   return (
@@ -112,6 +126,8 @@ export default async function TimelinePage({
             sectionName={(id) => sectionName.get(id) ?? ""}
             todayColumn={todayColumn}
             year={plan.year}
+            today={ctx.today}
+            notes={notes}
           />
         )}
       </PageBody>

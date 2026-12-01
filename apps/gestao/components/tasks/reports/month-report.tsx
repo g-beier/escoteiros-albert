@@ -2,7 +2,6 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
 import type { MonthBlock, MonthCard } from "@/lib/tasks/monthly";
-import { CHECK_LABELS } from "@/lib/tasks/model";
 
 // Documento do mês (planilha "Programa de Grupo 2027 – Maio"): blocos por tipo, um cartão por ação com RESPONSÁVEL
 // (colorido), título, DATA e INDICADOR; embaixo, uma linha por mês acompanhado, os anteriores em cinza, com a marca e
@@ -12,6 +11,7 @@ const GRAY = "#8C8C8C";
 const LIGHT = "#E8EEF8";
 const BLUE = "#1A1AB8";
 const GRID = "#000";
+const RED = "#E00000";
 
 const styles = StyleSheet.create({
   blockTitle: { fontSize: 12, fontWeight: 700, textTransform: "uppercase", marginTop: 3 * MM, marginBottom: 2 * MM },
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   markText: { fontSize: 9.5, fontWeight: 700 },
+  matrixHead: { justifyContent: "center", alignItems: "center", paddingVertical: 0.5 * MM },
   note: {
     flex: 1,
     borderBottomWidth: LINE,
@@ -122,34 +123,87 @@ function Card({ card }: { card: MonthCard }) {
           <Text style={[styles.valueText, { fontWeight: 400 }]}>{card.origin || "—"}</Text>
         </View>
       </View>
-      {card.rows.map((row, index) => {
-        const shade = row.current ? undefined : LIGHT;
-        const done = row.check?.value === "ok" || row.check?.doneOn;
-        const markText = row.check?.value
-          ? CHECK_LABELS[row.check.value]
-          : row.check?.doneOn
-            ? `${row.check.doneOn.slice(8, 10)}/${row.check.doneOn.slice(5, 7)}`
-            : "";
-        return (
-          <View key={row.key} style={styles.line}>
-            <View style={{ width: W.indent }} />
-            <View style={[styles.monthLabel, { width: W.month, borderTopWidth: index === 0 ? LINE : 0 }]}>
-              <Text style={styles.monthText}>{row.label}</Text>
+      {card.rows.length === 1 && !card.rows[0].label ? (
+        // uma linha só: um período por linha, com a marca e a observação (como a página mensal da planilha)
+        card.columns.map((col, index) => {
+          const cell = card.cells[0][index];
+          const shade = col.current ? undefined : LIGHT;
+          return (
+            <View key={col.key} style={styles.line}>
+              <View style={{ width: W.indent }} />
+              <View style={[styles.monthLabel, { width: W.month, borderTopWidth: index === 0 ? LINE : 0 }]}>
+                <Text style={styles.monthText}>{col.label}</Text>
+              </View>
+              <View
+                style={[
+                  styles.mark,
+                  {
+                    width: W.mark,
+                    borderTopWidth: index === 0 ? LINE : 0,
+                    backgroundColor: cell.done && !cell.na ? card.fill : shade,
+                  },
+                ]}
+              >
+                <Text style={[styles.markText, cell.check?.value === "nao" ? { color: RED } : {}]}>{cell.text}</Text>
+              </View>
+              <View style={[styles.note, { borderTopWidth: index === 0 ? LINE : 0, backgroundColor: shade }]}>
+                <Text style={styles.noteText}>{cell.check?.note ?? ""}</Text>
+              </View>
             </View>
-            <View
-              style={[
-                styles.mark,
-                { width: W.mark, borderTopWidth: index === 0 ? LINE : 0, backgroundColor: done ? card.fill : shade },
-              ]}
-            >
-              <Text style={styles.markText}>{markText}</Text>
+          );
+        })
+      ) : (
+        // seções ou pessoas: matriz linha × período, na cor da seção
+        <View style={{ marginLeft: W.indent / 2 }}>
+          {card.columns.some((c) => c.label) && (
+            <View style={styles.line}>
+              <View style={{ width: W.month + 8 * MM }} />
+              {card.columns.map((col) => (
+                <View key={col.key} style={[styles.matrixHead, { flex: 1 }]}>
+                  <Text style={styles.monthText}>{col.label}</Text>
+                </View>
+              ))}
             </View>
-            <View style={[styles.note, { borderTopWidth: index === 0 ? LINE : 0, backgroundColor: shade }]}>
-              <Text style={styles.noteText}>{row.check?.note ?? ""}</Text>
+          )}
+          {card.rows.map((row, r) => (
+            <View key={row.key} style={styles.line}>
+              <View
+                style={[
+                  styles.monthLabel,
+                  {
+                    width: W.month + 8 * MM,
+                    borderTopWidth: r === 0 ? LINE : 0,
+                    alignItems: "flex-end",
+                    paddingRight: 1.5 * MM,
+                  },
+                ]}
+              >
+                <Text style={[styles.monthText, { fontWeight: 700 }]}>{row.label}</Text>
+              </View>
+              {card.columns.map((col, i) => {
+                const cell = card.cells[r][i];
+                return (
+                  <View
+                    key={col.key}
+                    style={[
+                      styles.mark,
+                      {
+                        flex: 1,
+                        borderTopWidth: r === 0 ? LINE : 0,
+                        backgroundColor: row.fill ?? (cell.done && !cell.na ? card.fill : undefined),
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.markText, cell.check?.value === "nao" ? { color: RED } : {}]}>
+                      {cell.text}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
-          </View>
-        );
-      })}
+          ))}
+        </View>
+      )}
     </View>
   );
 }

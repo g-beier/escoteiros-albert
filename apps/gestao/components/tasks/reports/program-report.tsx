@@ -1,9 +1,16 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
-import { ColorLegend, LINE } from "@/components/reports/blocks";
+import { ColorLegend, LINE, THICK } from "@/components/reports/blocks";
 import { contentWidth, MM, ReportDocument } from "@/components/reports/report-document";
 import { monthName } from "@/lib/tasks/dates";
 import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
-import { monthBands, monthSpans, type TimelineColumn, type TimelineRow } from "@/lib/tasks/timeline";
+import {
+  monthBands,
+  monthSpans,
+  monthStruck,
+  type MonthNote,
+  type TimelineColumn,
+  type TimelineRow,
+} from "@/lib/tasks/timeline";
 
 // Linha do tempo do Programa de Grupo em PDF (aba Datas): A3 paisagem, uma página por semestre; colunas = sábados,
 // faixa de seção de serviço/tema, um bloco por órgão com os eventos em faixas e a preparação antes deles (tracejada).
@@ -43,10 +50,16 @@ const styles = StyleSheet.create({
   },
   barText: { fontSize: 6.8, fontWeight: 700 },
   prepText: { fontSize: 6.3 },
+  noteText: { fontSize: 6.5, marginBottom: 0.6 * MM },
   mark: { position: "absolute", fontSize: 8, fontWeight: 700, color: "#E00000" },
 });
 
-export type ProgramPage = { label: string; columns: TimelineColumn[]; rows: TimelineRow[] };
+export type ProgramPage = {
+  label: string;
+  columns: TimelineColumn[];
+  rows: TimelineRow[];
+  notes: Map<string, MonthNote[]>;
+};
 
 function Page({
   page,
@@ -54,10 +67,12 @@ function Page({
   width,
   sectionFill,
   sectionName,
+  today,
 }: {
   page: ProgramPage;
   months: PlanMonth[];
   width: number;
+  today: string;
   sectionFill: (id: string) => string;
   sectionName: (id: string) => string;
 }) {
@@ -72,7 +87,9 @@ function Page({
         </View>
         {spans.map((s) => (
           <View key={s.month} style={[styles.cell, { width: colW * s.span, backgroundColor: "#BFBFBF" }]}>
-            <Text style={styles.headText}>{monthName(s.month)}</Text>
+            <Text style={[styles.headText, monthStruck(s.month, today) ? { textDecoration: "line-through" } : {}]}>
+              {monthName(s.month)}
+            </Text>
           </View>
         ))}
       </View>
@@ -180,7 +197,12 @@ function Page({
                         },
                       ]}
                     >
-                      <Text style={styles.barText}>{item.label}</Text>
+                      <Text
+                        style={[styles.barText, item.struck ? { textDecoration: "line-through", opacity: 0.6 } : {}]}
+                      >
+                        {item.label}
+                        {item.mark ? ` ${item.mark}` : ""}
+                      </Text>
                     </View>,
                   );
                   if (item.registration !== null)
@@ -199,6 +221,34 @@ function Page({
           </View>
         );
       })}
+      {[...page.notes.values()].some((n) => n.length) && (
+        <View style={styles.row} wrap={false}>
+          <View style={[styles.label, { borderTopWidth: THICK }]}>
+            <Text style={styles.labelText}>Ações do mês</Text>
+          </View>
+          {spans.map((s) => (
+            <View
+              key={s.month}
+              style={[
+                styles.cell,
+                { width: colW * s.span, borderTopWidth: THICK, alignItems: "flex-start", padding: 1 * MM },
+              ]}
+            >
+              {(page.notes.get(s.month) ?? []).map((n, i) => (
+                <Text
+                  key={i}
+                  style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}
+                >
+                  {n.mark ? `${n.mark} ` : ""}
+                  {n.title}
+                  {n.origin ? ` ${n.origin}` : ""}
+                  {n.responsible ? ` Resp.: ${n.responsible}` : ""}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -212,7 +262,9 @@ export function ProgramReport({
   sectionFill,
   sectionName,
   legend,
+  today,
 }: {
+  today: string;
   title: string;
   footerName: string;
   issuedOn: string;
@@ -233,7 +285,14 @@ export function ProgramReport({
       parts={pages.map((page) => (
         <View key={page.label}>
           <ColorLegend items={legend} />
-          <Page page={page} months={months} width={width} sectionFill={sectionFill} sectionName={sectionName} />
+          <Page
+            page={page}
+            months={months}
+            width={width}
+            sectionFill={sectionFill}
+            sectionName={sectionName}
+            today={today}
+          />
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
             Barra clara = preparação (quem prepara), com o evento no fim · ! = fim das inscrições · contorno =
             supersábado · uma coluna por semana (sábado no topo)

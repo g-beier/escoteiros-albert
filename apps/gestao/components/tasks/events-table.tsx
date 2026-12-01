@@ -6,13 +6,15 @@ import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { cn } from "@geas/ui/lib/utils";
 import { deleteEvent } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
 import type { EventRow, Organizer, TaskKind } from "@/lib/tasks/model";
 
-export type EventLine = EventRow & { taskCount: number; canEdit: boolean };
+/** `past`: já passou (tachado; datas comemorativas nunca). */
+export type EventLine = EventRow & { taskCount: number; canEdit: boolean; past: boolean };
 
 /** Eventos do plano com órgão, local, prazo de inscrição e quantas ações os acompanham; editar, apagar e acompanhar. */
 export function EventsTable({
@@ -77,7 +79,10 @@ export function EventsTable({
                   <TableRow
                     key={e.id}
                     id={`evento-${e.id}`}
-                    className="scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary"
+                    className={cn(
+                      "scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary",
+                      e.past && "text-muted-foreground [&_td:not(:last-child)]:line-through",
+                    )}
                   >
                     <TableCell className="num font-medium">{shortRange(e.startsOn, e.endsOn, plan.year)}</TableCell>
                     <TableCell>

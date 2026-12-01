@@ -1,27 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
-import { Input } from "@geas/ui/components/input";
-import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
-import { cn } from "@geas/ui/lib/utils";
-import { setCheck } from "@/app/(acoes)/acoes/actions";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
-import type { MonthCard, MonthRow } from "@/lib/tasks/monthly";
+import type { MonthCard } from "@/lib/tasks/monthly";
+import { CheckGrid } from "@/components/tasks/check-grid";
 import type { TaskState } from "@/lib/tasks/periods";
-import {
-  CHECK_HELP,
-  CHECK_LABELS,
-  CHECK_VALUES,
-  type CheckValue,
-  type TaskKind,
-  type TaskRow,
-} from "@/lib/tasks/model";
-
-export type CardRow = MonthRow;
+import type { TaskKind, TaskRow } from "@/lib/tasks/model";
 
 /** Cartão da página do mês, com o que quem está logado pode fazer nele. */
 export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
@@ -131,107 +118,7 @@ function Card({ card, onEdit }: { card: TaskCard; onEdit: () => void }) {
           {card.origin || "—"}
         </div>
       </div>
-      <div className="grid">
-        {card.rows.map((row) => (
-          <CheckLine key={row.key} row={row} card={card} />
-        ))}
-      </div>
+      <CheckGrid card={card} canMark={card.canMark} />
     </article>
-  );
-}
-
-function CheckLine({ row, card }: { row: CardRow; card: TaskCard }) {
-  const [pending, start] = useTransition();
-  const [value, setValue] = useState<CheckValue | null>(row.check?.value ?? null);
-  const [note, setNote] = useState(row.check?.note ?? "");
-  const [doneOn, setDoneOn] = useState(row.check?.doneOn ?? "");
-  const byDate = card.task.cadence === "por_secao" || card.task.cadence === "unica";
-
-  function save(next: { value?: CheckValue | null; note?: string; doneOn?: string }) {
-    const data = new FormData();
-    data.set("taskId", card.task.id);
-    data.set("cadence", card.task.cadence);
-    if (row.period) data.set("period", row.period);
-    if (row.sectionId) data.set("sectionId", row.sectionId);
-    const v = next.value !== undefined ? next.value : value;
-    data.set("value", v ?? "");
-    data.set("note", next.note ?? note);
-    data.set("doneOn", next.doneOn ?? doneOn);
-    start(async () => {
-      const result = await setCheck({}, data);
-      if (result.error) {
-        toast.error(result.error);
-        setValue(row.check?.value ?? null);
-        setNote(row.check?.note ?? "");
-        setDoneOn(row.check?.doneOn ?? "");
-      }
-    });
-  }
-
-  const label = `${card.task.title}, ${row.label}`;
-  return (
-    <div
-      className={cn(
-        "grid grid-cols-[7rem_minmax(0,1fr)] items-stretch border-b last:border-b-0 sm:grid-cols-[8rem_auto_minmax(0,1fr)]",
-        !row.current && "bg-muted/50",
-      )}
-      aria-busy={pending || undefined}
-    >
-      <div className="flex items-center border-r px-3 py-1.5 text-xs font-medium uppercase">{row.label}</div>
-      <div
-        className="flex flex-wrap items-center gap-2 border-r px-2 py-1"
-        style={value === "ok" ? { background: card.fill } : undefined}
-      >
-        {card.canMark ? (
-          <ToggleGroup
-            value={value ? [value] : []}
-            onValueChange={(next) => {
-              const v = (next[0] as CheckValue | undefined) ?? null;
-              setValue(v);
-              save({ value: v });
-            }}
-            aria-label={`Marca: ${label}`}
-            size="sm"
-          >
-            {CHECK_VALUES.map((v) => (
-              <ToggleGroupItem key={v} value={v} title={CHECK_HELP[v]} className="min-w-10 font-semibold">
-                {CHECK_LABELS[v]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : (
-          <span className="min-w-10 text-center text-sm font-semibold">{value ? CHECK_LABELS[value] : ""}</span>
-        )}
-        {byDate &&
-          (card.canMark ? (
-            <Input
-              type="date"
-              value={doneOn}
-              onChange={(e) => setDoneOn(e.target.value)}
-              onBlur={() => doneOn !== (row.check?.doneOn ?? "") && save({ doneOn })}
-              aria-label={`Feita em: ${label}`}
-              className="h-7 w-36 num"
-            />
-          ) : (
-            doneOn && <span className="num text-xs">{doneOn.split("-").reverse().join("/")}</span>
-          ))}
-      </div>
-      <div className="col-span-2 flex items-center px-2 py-1 sm:col-span-1">
-        {card.canMark ? (
-          <Input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onBlur={() => note !== (row.check?.note ?? "") && save({ note })}
-            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-            aria-label={`Observação: ${label}`}
-            placeholder={row.current ? "Observação" : ""}
-            maxLength={500}
-            className="h-7 border-transparent bg-transparent shadow-none focus-visible:border-input"
-          />
-        ) : (
-          <span className="px-2 text-sm">{note}</span>
-        )}
-      </div>
-    </div>
   );
 }

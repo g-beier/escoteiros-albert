@@ -142,7 +142,7 @@ export default async function MonthPage({
           }
           description={
             member.tasks.canWrite
-              ? "Marque OK ou NÃO no mês e escreva a observação; os meses anteriores ficam acima, em tom claro."
+              ? "Clique numa célula para marcar (OK, NÃO, -----, data feita) e anotar a observação. Linhas = grupo, seções ou pessoas; colunas = meses, semestres ou uma só."
               : "Seu acesso é de Consulta: só vê."
           }
         >

@@ -422,8 +422,8 @@ const TASK_KIND_TEXT: Record<string, string> = {
 };
 const TASK_CADENCE_TEXT: Record<string, string> = {
   mensal: "mensal",
-  continua: "nos meses",
-  por_secao: "por seção",
+  continua: "todo mês do ano",
+  semestral: "por semestre",
   unica: "uma vez",
 };
 
@@ -486,6 +486,11 @@ export function tasksCsv(tasks: StateTasks, sections: { id: string; name: string
         t.origins,
         t.remindDays === null ? "" : String(t.remindDays),
         t.notes,
+        t.unit === "secao" ? "seção" : t.unit,
+        t.unit === "secao" ? yesNo(t.groupLine) : "",
+        t.semesters.join(";"),
+        t.people.map((id) => adult.get(id) ?? "").join("; "),
+        t.dueKind === "ate" ? "até" : t.dueKind === "mes" ? "no mês" : "na data",
       ];
     }),
   );

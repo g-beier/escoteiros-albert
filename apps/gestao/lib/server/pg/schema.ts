@@ -26,7 +26,7 @@ export type Enums = {
   relative_kinship: "mae" | "pai" | "outro";
   scout_branch: "filhote" | "lobinho" | "escoteiro" | "senior" | "pioneiro" | "adulto";
   statement_line_status: "aberta" | "conciliada" | "ignorada";
-  task_cadence: "mensal" | "continua" | "por_secao" | "unica";
+  task_cadence: "mensal" | "continua" | "semestral" | "unica";
   task_kind: "evento" | "preparacao" | "inscricao" | "continua" | "sem_data" | "pontual";
 };
 
@@ -855,6 +855,7 @@ export type Tables = {
     note: string | null;
     updated_by: string | null;
     updated_at: string;
+    associate_id: string | null;
   };
   task_event_rows: {
     id: string | null;
@@ -914,6 +915,8 @@ export type Tables = {
     short: string | null;
     external: boolean;
     position: number;
+    lead_months: number;
+    commemorative: boolean;
   };
   task_origins: {
     id: string;
@@ -922,6 +925,12 @@ export type Tables = {
     kind: string;
     indicator_code: string | null;
     label: string | null;
+    position: number;
+  };
+  task_people: {
+    task_id: string;
+    associate_id: string;
+    group_id: string;
     position: number;
   };
   task_plan_months: {
@@ -978,6 +987,11 @@ export type Tables = {
     created_at: string | null;
     updated_at: string | null;
     responsibles: Json | null;
+    unit: string | null;
+    group_line: boolean | null;
+    semesters: number[] | null;
+    due_kind: string | null;
+    people: Json | null;
     origins: Json | null;
     section_ids: string[] | null;
     mine: boolean | null;
@@ -1029,6 +1043,10 @@ export type Tables = {
     created_by: string | null;
     created_at: string;
     updated_at: string;
+    unit: string;
+    group_line: boolean;
+    semesters: number[];
+    due_kind: string;
   };
 };
 
@@ -1303,7 +1321,7 @@ export type Functions = {
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
   task_booking_save: { Args: { p_group_id: string; p_booking_id: string; p_space_id: string; p_booked_on: string; p_starts_at: string; p_ends_at: string; p_event_id: string; p_section_id: string; p_area_id: string; p_notes: string }; Returns: string };
   task_booking_set_status: { Args: { p_booking_id: string; p_status: string }; Returns: undefined };
-  task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string }; Returns: undefined };
+  task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_event_delete: { Args: { p_event_id: string }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
@@ -1312,11 +1330,12 @@ export type Functions = {
   task_for_edit: { Args: { p_task_id: string }; Returns: Tables["tasks"] };
   task_is_mine: { Args: { p_task_id: string }; Returns: boolean };
   task_organizer_delete: { Args: { p_id: string }; Returns: undefined };
-  task_organizer_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_external: boolean }; Returns: string };
+  task_organizer_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_external: boolean; p_lead_months: number; p_commemorative: boolean }; Returns: string };
+  task_people_json: { Args: { p_task_id: string }; Returns: Json };
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_theme: string; p_notes: string }; Returns: undefined };
   task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };
   task_responsibles_json: { Args: { p_task_id: string }; Returns: Json };
-  task_save: { Args: { p_group_id: string; p_task_id: string; p_plan_id: string; p_kind: Enums["task_kind"]; p_cadence: Enums["task_cadence"]; p_title: string; p_short: string; p_event_id: string; p_starts_on: string; p_due_on: string; p_date_text: string; p_months: number[]; p_section_ids: string[]; p_remind_days: number; p_notes: string; p_responsibles: Json; p_origins: Json }; Returns: string };
+  task_save: { Args: { p_group_id: string; p_task_id: string; p_plan_id: string; p_kind: Enums["task_kind"]; p_cadence: Enums["task_cadence"]; p_title: string; p_short: string; p_event_id: string; p_starts_on: string; p_due_on: string; p_date_text: string; p_months: number[]; p_section_ids: string[]; p_remind_days: number; p_notes: string; p_responsibles: Json; p_origins: Json; p_unit?: string; p_group_line?: boolean; p_semesters?: number[]; p_people?: string[]; p_due_kind?: string }; Returns: string };
   task_snapshot: { Args: { p_task_id: string }; Returns: Json };
   task_space_delete: { Args: { p_id: string }; Returns: undefined };
   task_space_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_needs_request: boolean }; Returns: string };

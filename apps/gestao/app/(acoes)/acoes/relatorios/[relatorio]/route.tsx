@@ -12,9 +12,9 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { monthSlug, parseMonthSlug, shortRange } from "@/lib/tasks/dates";
-import { sectionFill, shortTitle } from "@/lib/tasks/labels";
+import { originsLabel, responsiblesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
 import { monthBlocks } from "@/lib/tasks/monthly";
-import { defaultMonth } from "@/lib/tasks/periods";
+import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
   attendanceText,
   continuousMatrix,
@@ -25,7 +25,7 @@ import {
   reportFooter,
   type TaskReportSlug,
 } from "@/lib/tasks/reports";
-import { timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { monthNotes, monthSpans, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
 
 type Built = { document: ReactElement<DocumentProps>; file: string };
 type Input = { member: Member; ctx: TasksContext; params: URLSearchParams; issuedOn: string };
@@ -70,16 +70,30 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
   programa: async ({ member, ctx, params, issuedOn }, plan) => {
     const period = params.get("periodo");
     const halves = period === "1s" ? [1 as const] : period === "2s" ? [2 as const] : [1 as const, 2 as const];
-    const [tasks, months] = await Promise.all([
+    const [tasks, months, checks] = await Promise.all([
       tasksData.list(member.db, member.groupId, { planId: plan.id }),
       catalog.planMonths(member.db, plan.id),
+      tasksData.checks(member.db, member.groupId, { planId: plan.id }),
     ]);
+    const index = indexChecks(checks);
     const pages = halves.map((half) => {
       const columns = timelineColumns(plan, half);
+      const { notes, marks } = monthNotes({
+        months: monthSpans(columns).map((m) => m.month),
+        events: ctx.events,
+        tasks,
+        today: ctx.today,
+        label: (t) => ({
+          responsible: responsiblesLabel(t.responsibles),
+          origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
+        }),
+        done: (t) => taskState(t, index, plan, ctx.today) === "feita",
+      });
       return {
         label: `${half}º semestre`,
         columns,
-        rows: timelineRows({ columns, organizers: ctx.organizers, events: ctx.events, tasks }),
+        notes,
+        rows: timelineRows({ columns, organizers: ctx.organizers, events: ctx.events, tasks, today: ctx.today, marks }),
       };
     });
     const legend = ctx.sections
@@ -93,6 +107,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           footerName={reportFooter(plan.title, "Linha do tempo")}
           issuedOn={issuedOn}
           pages={pages}
+          today={ctx.today}
           months={months}
           sectionFill={(id) => sectionFill(ctx.branchOf(id))}
           sectionName={sectionNames(ctx)}

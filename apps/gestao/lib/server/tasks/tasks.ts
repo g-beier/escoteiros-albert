@@ -3,6 +3,8 @@ import { rows, rpc, where } from "@/lib/server/pg/db";
 import {
   isAreaColor,
   type CheckValue,
+  type DueKind,
+  type TaskUnit,
   type Responsible,
   type TaskCadence,
   type TaskCheck,
@@ -47,6 +49,11 @@ type Raw = {
   }[];
   origins: { kind: string; code: string | null; label: string | null }[];
   section_ids: string[];
+  unit: TaskUnit;
+  group_line: boolean;
+  semesters: number[];
+  due_kind: DueKind;
+  people: { associate_id: string; name: string; nickname: string | null }[];
   mine: boolean;
 };
 
@@ -91,6 +98,11 @@ const toTask = (r: Raw): TaskRow => ({
   responsibles: (r.responsibles ?? []).map(toResponsible),
   origins: (r.origins ?? []).map(toOrigin),
   sectionIds: r.section_ids ?? [],
+  unit: r.unit,
+  groupLine: r.group_line,
+  semesters: (r.semesters ?? []).map(Number).filter((n): n is 1 | 2 => n === 1 || n === 2),
+  dueKind: r.due_kind,
+  people: (r.people ?? []).map((p) => ({ associateId: p.associate_id, name: p.name, nickname: p.nickname })),
   mine: r.mine,
 });
 
@@ -111,7 +123,7 @@ export async function list(
     (sql) => sql`
     select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
-      notes, position, created_by, responsibles, origins, section_ids, mine
+      notes, position, created_by, responsibles, origins, section_ids, unit, group_line, semesters, due_kind, people, mine
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -135,13 +147,14 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     task_id: string;
     period: string | null;
     section_id: string | null;
+    associate_id: string | null;
     value: CheckValue | null;
     done_on: string | null;
     note: string | null;
   }>(
     db,
     (sql) => sql`
-    select c.task_id, c.period, c.section_id, c.value, c.done_on, c.note from public.task_checks c
+    select c.task_id, c.period, c.section_id, c.associate_id, c.value, c.done_on, c.note from public.task_checks c
     ${where(sql, [
       sql`c.group_id = ${groupId}`,
       filter.planId ? sql`c.task_id in (select id from public.tasks where plan_id = ${filter.planId})` : null,
@@ -152,6 +165,7 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     taskId: c.task_id,
     period: c.period,
     sectionId: c.section_id,
+    associateId: c.associate_id,
     value: c.value,
     doneOn: c.done_on,
     note: c.note,
@@ -171,6 +185,11 @@ export type TaskInput = {
   dateText: string;
   months: number[];
   sectionIds: string[];
+  unit: TaskUnit;
+  groupLine: boolean;
+  semesters: (1 | 2)[];
+  people: string[];
+  dueKind: DueKind;
   remindDays: number | null;
   notes: string;
   responsibles: ({ associateId: string } | { areaId: string })[];
@@ -198,6 +217,11 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
       "associateId" in r ? { associate_id: r.associateId } : { area_id: r.areaId },
     ),
     p_origins: task.origins,
+    p_unit: task.unit,
+    p_group_line: task.groupLine,
+    p_semesters: task.semesters,
+    p_people: task.people,
+    p_due_kind: task.dueKind,
   });
 }
 
@@ -209,6 +233,7 @@ export async function setCheck(
     taskId: string;
     period: string | null;
     sectionId: string | null;
+    associateId: string | null;
     value: CheckValue | null;
     doneOn: string | null;
     note: string | null;
@@ -221,5 +246,6 @@ export async function setCheck(
     p_value: check.value,
     p_done_on: check.doneOn,
     p_note: check.note,
+    p_associate_id: check.associateId,
   });
 }

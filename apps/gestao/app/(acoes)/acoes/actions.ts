@@ -14,11 +14,14 @@ import {
   ALERT_SCOPES,
   ATTENDANCE_ANSWERS,
   DEFAULT_CADENCE,
+  DEFAULT_UNIT,
   PLAN_STATUSES,
   isAreaColor,
   isCheckValue,
   isTaskCadence,
   isTaskKind,
+  isTaskUnit,
+  isDueKind,
   type AlertScope,
   type AttendanceAnswer,
   type PlanStatus,
@@ -73,8 +76,8 @@ function readTask(data: FormData): tasks.TaskInput {
   const cadenceText = text(data, "cadence");
   const cadence = cadenceText ? cadenceText : DEFAULT_CADENCE[kind];
   if (!isTaskCadence(cadence)) throw new InputError("Escolha como a ação é acompanhada.", "cadence");
-  const people = responsibles(data);
-  if (people.length === 0) throw new InputError("Escolha pelo menos um responsável.", "responsible");
+  const owners = responsibles(data);
+  if (owners.length === 0) throw new InputError("Escolha pelo menos um responsável.", "responsible");
   const months = data
     .getAll("month")
     .map(Number)
@@ -85,6 +88,27 @@ function readTask(data: FormData): tasks.TaskInput {
     throw new InputError("Avisar: de 0 a 120 dias antes.", "remindDays");
   const dateText = text(data, "dateText");
   if (dateText.length > 40) throw new InputError("Data em texto: no máximo 40 caracteres.", "dateText");
+  const unitText = text(data, "unit") || DEFAULT_UNIT[kind];
+  if (!isTaskUnit(unitText)) throw new InputError("Escolha por onde a ação é acompanhada.", "unit");
+  const dueKind = text(data, "dueKind") || "dia";
+  if (!isDueKind(dueKind)) throw new InputError("Prazo inválido.", "dueKind");
+  const semesters = data
+    .getAll("semester")
+    .map(Number)
+    .filter((n): n is 1 | 2 => n === 1 || n === 2);
+  if (cadence === "semestral" && semesters.length === 0) throw new InputError("Marque os semestres.", "semester");
+  const people = ids(data, "person");
+  if (unitText === "pessoa" && people.length === 0) throw new InputError("Escolha as pessoas acompanhadas.", "person");
+  // "no mês": o campo é AAAA-MM; o banco guarda o último dia
+  const dueMonth = text(data, "dueMonth");
+  const dueOn =
+    dueKind === "mes"
+      ? /^\d{4}-\d{2}$/.test(dueMonth)
+        ? `${dueMonth}-01`
+        : (() => {
+            throw new InputError("Escolha o mês da ação.", "dueMonth");
+          })()
+      : date(data, "dueOn", "a data");
   return {
     id: optionalId(data, "taskId"),
     planId: id(data, "planId"),
@@ -94,13 +118,18 @@ function readTask(data: FormData): tasks.TaskInput {
     short: short(data),
     eventId: optionalId(data, "eventId"),
     startsOn: date(data, "startsOn", "o início"),
-    dueOn: date(data, "dueOn", "a data"),
+    dueOn,
     dateText,
     months,
-    sectionIds: ids(data, "section"),
+    sectionIds: unitText === "secao" ? ids(data, "section") : [],
+    unit: unitText,
+    groupLine: unitText === "secao" && flag(data, "groupLine"),
+    semesters,
+    people: unitText === "pessoa" ? people : [],
+    dueKind,
     remindDays,
     notes: notes(data, "notes", 2000) ?? "",
-    responsibles: people,
+    responsibles: owners,
     origins: parseOrigins(text(data, "origins")),
   };
 }
@@ -134,12 +163,13 @@ export async function setCheck(_previous: ActionResult, formData: FormData): Pro
     const value = valueText && isCheckValue(valueText) ? valueText : null;
     const cadence = text(formData, "cadence");
     let doneOn = date(formData, "doneOn", "a data feita");
-    if (!doneOn && value === "ok" && (cadence === "unica" || cadence === "por_secao")) doneOn = todayInSaoPaulo();
+    if (!doneOn && value === "ok" && (cadence === "unica" || cadence === "semestral")) doneOn = todayInSaoPaulo();
     const note = notes(formData, "note", 500, "Observação");
     await tasks.setCheck(db, {
       taskId: id(formData, "taskId"),
       period: date(formData, "period", "o mês"),
       sectionId: optionalId(formData, "sectionId"),
+      associateId: optionalId(formData, "associateId"),
       value,
       doneOn,
       note,
@@ -205,6 +235,11 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         dateText: "",
         months: [],
         sectionIds: [],
+        unit: follow === "inscricao" && ids(formData, "person").length ? "pessoa" : "grupo",
+        groupLine: false,
+        semesters: [],
+        people: follow === "inscricao" ? ids(formData, "person") : [],
+        dueKind: follow === "inscricao" ? "ate" : "dia",
         remindDays: null,
         notes: "",
         responsibles: people,
@@ -334,6 +369,13 @@ export async function saveOrganizer(_previous: ActionResult, formData: FormData)
       name: required(formData, "name", "o nome", 60),
       short: short(formData, "short", 12),
       external: flag(formData, "external"),
+      leadMonths: (() => {
+        const lead = Number(text(formData, "leadMonths") || (flag(formData, "external") ? 4 : 2));
+        if (!Number.isInteger(lead) || lead < 0 || lead > 24)
+          throw new InputError("Antecedência: de 0 a 24 meses.", "leadMonths");
+        return lead;
+      })(),
+      commemorative: flag(formData, "commemorative"),
     });
     revalidate();
     return "Órgão salvo.";

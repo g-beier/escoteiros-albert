@@ -6,7 +6,7 @@ import {
   defaultMonth,
   indexChecks,
   missingMonths,
-  rowsFor,
+  taskGrid,
   taskState,
   trackedMonths,
   visibleIn,
@@ -27,6 +27,7 @@ const check = (c: Partial<TaskCheck>): TaskCheck => ({
   taskId: "t1",
   period: null,
   sectionId: null,
+  associateId: null,
   value: null,
   doneOn: null,
   note: null,
@@ -71,6 +72,8 @@ describe("rótulos", () => {
   });
 });
 
+const today = "2027-05-15";
+
 describe("acompanhamento mensal", () => {
   const agg = {
     ...base,
@@ -84,17 +87,23 @@ describe("acompanhamento mensal", () => {
     expect(trackedMonths(agg, plan)).toEqual(["2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01"]);
   });
 
-  it("em maio mostra fevereiro a abril como histórico e maio como atual", () => {
+  it("em maio: colunas de fevereiro a maio, maio é a atual", () => {
     const index = indexChecks([check({ period: "2027-02-01", value: "ok", note: "local visitado" })]);
     expect(visibleIn(agg, "2027-05-01", index, plan)).toBe(true);
     expect(visibleIn(agg, "2027-06-01", index, plan)).toBe(false);
     expect(visibleIn(agg, "2027-01-01", index, plan)).toBe(false);
-    const rows = rowsFor(agg, "2027-05-01", index, plan);
-    expect(rows.map((r) => [r.period, r.current, r.check?.value ?? null])).toEqual([
-      ["2027-02-01", false, "ok"],
-      ["2027-03-01", false, null],
-      ["2027-04-01", false, null],
-      ["2027-05-01", true, null],
+    const grid = taskGrid(agg, "2027-05-01", index, plan, today);
+    expect(grid.columns.map((c) => [c.key, c.current])).toEqual([
+      ["2027-02-01", false],
+      ["2027-03-01", false],
+      ["2027-04-01", false],
+      ["2027-05-01", true],
+    ]);
+    expect(grid.cells[0].map((c) => [c.check?.value ?? null, c.late])).toEqual([
+      ["ok", false],
+      [null, true],
+      [null, true],
+      [null, false],
     ]);
   });
 
@@ -111,36 +120,109 @@ describe("acompanhamento mensal", () => {
   });
 });
 
-describe("contínua, por seção e única", () => {
-  it("contínua: só os meses marcados, até o mês da página", () => {
-    const task = { ...base, cadence: "continua" as const, months: [5, 3, 4] };
-    const rows = rowsFor(task, "2027-04-01", indexChecks([]), plan);
-    expect(rows.map((r) => r.period)).toEqual(["2027-03-01", "2027-04-01"]);
-    expect(visibleIn(task, "2027-02-01", indexChecks([]), plan)).toBe(false);
+describe("contínua", () => {
+  const task = { ...base, cadence: "continua" as const, months: [2, 3, 4, 5] };
+  it("todos os meses do ano; os não marcados são N/A e não ficam pendentes", () => {
+    const grid = taskGrid(task, "2027-03-01", indexChecks([]), plan, "2027-03-15");
+    expect(grid.columns.map((c) => [c.key, c.na])).toEqual([
+      ["2027-01-01", true],
+      ["2027-02-01", false],
+      ["2027-03-01", false],
+    ]);
+    expect(missingMonths(task, indexChecks([]), plan, "2027-03-15")).toEqual(["2027-02-01"]);
+    expect(visibleIn(task, "2027-01-01", indexChecks([]), plan)).toBe(false);
     expect(visibleIn(task, "2027-09-01", indexChecks([]), plan)).toBe(true);
   });
+  it("por seção com a linha do grupo: uma linha por seção e a do grupo", () => {
+    const bySection = { ...task, unit: "secao" as const, sectionIds: ["a", "b"], groupLine: true };
+    const grid = taskGrid(
+      bySection,
+      "2027-02-01",
+      indexChecks([check({ period: "2027-02-01", sectionId: "a", value: "ok" })]),
+      plan,
+      "2027-02-15",
+    );
+    expect(grid.rows.map((r) => r.sectionId)).toEqual(["a", "b", null]);
+    expect(grid.cells.map((row) => row[1].done)).toEqual([true, false, false]);
+  });
+});
 
-  it("por seção: aparece até todas as seções terem data", () => {
-    const task = { ...base, cadence: "por_secao" as const, sectionIds: ["a", "b"] };
-    const half = indexChecks([check({ sectionId: "a", doneOn: "2027-04-04" })]);
-    expect(visibleIn(task, "2027-08-01", half, plan)).toBe(true);
-    expect(rowsFor(task, "2027-08-01", half, plan)).toHaveLength(2);
+describe("semestral, única por seção e nominal", () => {
+  it("a cada semestre por seção: duas colunas, cada uma um campo", () => {
+    const task = {
+      ...base,
+      cadence: "semestral" as const,
+      semesters: [1, 2] as (1 | 2)[],
+      unit: "secao" as const,
+      sectionIds: ["a", "b"],
+    };
+    const index = indexChecks([check({ period: "2027-01-01", sectionId: "a", doneOn: "2027-04-04" })]);
+    const grid = taskGrid(task, "2027-12-01", index, plan, "2027-09-01");
+    expect(grid.columns.map((c) => c.key)).toEqual(["2027-01-01", "2027-08-01"]);
+    // 1º semestre encerrado: a seção b sem data está atrasada; a seção a, feita
+    expect(grid.cells.map((row) => [row[0].done, row[0].late])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(taskState(task, index, plan, "2027-09-01")).toBe("atrasada");
+  });
+
+  it("primeiro semestre: some depois que todas as seções marcaram", () => {
+    const task = {
+      ...base,
+      cadence: "semestral" as const,
+      semesters: [1] as (1 | 2)[],
+      unit: "secao" as const,
+      sectionIds: ["a", "b"],
+    };
     const all = indexChecks([
-      check({ sectionId: "a", doneOn: "2027-04-04" }),
-      check({ sectionId: "b", doneOn: "2027-06-11" }),
+      check({ period: "2027-01-01", sectionId: "a", doneOn: "2027-04-04" }),
+      check({ period: "2027-01-01", sectionId: "b", doneOn: "2027-06-11" }),
     ]);
     expect(visibleIn(task, "2027-06-01", all, plan)).toBe(true);
     expect(visibleIn(task, "2027-07-01", all, plan)).toBe(false);
     expect(taskState(task, all, plan, "2027-07-01")).toBe("feita");
   });
 
-  it("única: atrasada depois do prazo, some depois de feita", () => {
-    const task = { ...base, cadence: "unica" as const, startsOn: "2027-04-01", dueOn: "2027-05-10" };
-    expect(taskState(task, indexChecks([]), plan, "2027-05-11")).toBe("atrasada");
-    expect(visibleIn(task, "2027-07-01", indexChecks([]), plan)).toBe(true);
-    const done = indexChecks([check({ value: "ok", doneOn: "2027-05-08" })]);
-    expect(visibleIn(task, "2027-05-01", done, plan)).toBe(true);
-    expect(visibleIn(task, "2027-06-01", done, plan)).toBe(false);
+  it("até abril, uma vez por seção: atrasa só a seção sem data", () => {
+    const task = {
+      ...base,
+      cadence: "unica" as const,
+      dueOn: "2027-04-30",
+      unit: "secao" as const,
+      sectionIds: ["a", "b"],
+    };
+    const index = indexChecks([check({ sectionId: "a", doneOn: "2027-02-21" })]);
+    const grid = taskGrid(task, "2027-05-01", index, plan, "2027-05-02");
+    expect(grid.columns).toHaveLength(1);
+    expect(grid.cells.map((row) => row[0].late)).toEqual([false, true]);
+    expect(visibleIn(task, "2027-08-01", index, plan)).toBe(true);
+  });
+
+  it("nominal: uma linha por pessoa acompanhada", () => {
+    const task = {
+      ...base,
+      cadence: "unica" as const,
+      dueOn: "2027-05-20",
+      unit: "pessoa" as const,
+      people: [
+        { associateId: "p1", name: "Pessoa Um", nickname: null },
+        { associateId: "p2", name: "Pessoa Dois", nickname: "Dois" },
+      ],
+    };
+    const index = indexChecks([check({ associateId: "p1", value: "ok", doneOn: "2027-05-01" })]);
+    const grid = taskGrid(task, "2027-05-01", index, plan, "2027-05-10");
+    expect(grid.rows.map((r) => r.associateId)).toEqual(["p1", "p2"]);
+    expect(grid.cells.map((row) => row[0].done)).toEqual([true, false]);
+  });
+
+  it("ação do mês: só no mês dela, atrasada depois se não feita", () => {
+    const task = { ...base, cadence: "unica" as const, dueOn: "2027-04-30", dueKind: "mes" as const };
+    expect(visibleIn(task, "2027-03-01", indexChecks([]), plan)).toBe(false);
+    expect(visibleIn(task, "2027-04-01", indexChecks([]), plan)).toBe(true);
+    expect(taskState(task, indexChecks([]), plan, "2027-05-02")).toBe("atrasada");
+    const done = indexChecks([check({ value: "ok", doneOn: "2027-04-10" })]);
+    expect(visibleIn(task, "2027-05-01", done, plan)).toBe(false);
   });
 });
 

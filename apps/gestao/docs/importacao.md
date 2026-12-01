@@ -414,23 +414,28 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
 | `evento` | se preparação, inscrição | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação prepara ou acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
 | `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. | Presidente; DME; chefias |
-| `acompanhamento` |  | `mensal`, `nos meses`, `por seção`, `uma vez` | Vazio = o padrão do tipo (mensal para evento, preparação e inscrição; nos meses para contínua; por seção para sem data fixa; uma vez para pontual). |  |
+| `acompanhamento` |  | `mensal`, `todo mês do ano`, `por semestre`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento, preparação e inscrição; todo mês do ano para contínua; por semestre para sem data fixa; uma vez para pontual). |  |
 | `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). | 01/02/2027 |
-| `data` (ou `prazo`) |  | data dd/mm/aaaa | Prazo; vazio = a data do evento (ou o fim das inscrições). |  |
+| `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). |  |
 | `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 40) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
 | `meses` | se contínua | texto (até 60) | Meses acompanhados (contínua): `3;4;5` ou `mar;abr;mai`. |  |
 | `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`. |  |
 | `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
 | `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
+| `por` (ou `unidade`, `linhas`) |  | `grupo`, `seção`, `pessoa` | Linhas da grade: grupo (uma), seção (uma por seção de `seções`) ou pessoa (uma por pessoa de `pessoas`). Vazio = o padrão do tipo. |  |
+| `linha do grupo` |  | sim/não | Por seção: também uma linha para o grupo/Diretoria. Padrão: não. |  |
+| `semestres` | se por semestre | texto (até 10) | Por semestre: `1;2` (a cada semestre ou ciclo), `1` (primeiro semestre) ou `2`. |  |
+| `pessoas` (ou `nominal`, `inscritos`) | se por pessoa | texto (até 1000) | Pessoas acompanhadas (não precisam ser os responsáveis), por apelido ou nome, separadas por `;`. |  |
+| `prazo` |  | `na data`, `até`, `no mês` | Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação
-;2027;preparação;Preparação do Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;
-;2027;pontual;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;semestres;pessoas;prazo
+;2027;preparação;Preparação do Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;
+;2027;pontual;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;
 ```
 
 Situações aceitas nas células de `controle.csv` (e como valor inicial em `itens-controle.csv`):

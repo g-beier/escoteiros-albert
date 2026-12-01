@@ -7,7 +7,14 @@ import type { StateTask, StateTaskEvent, StateTasks } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
 import type { Change, PlannedFile, PlannedRow, RowAction } from "@/lib/import/plan";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
-import { DEFAULT_CADENCE, TASK_CADENCE_LABELS, TASK_KIND_LABELS, isTaskKind, type TaskKind } from "@/lib/tasks/model";
+import {
+  DEFAULT_CADENCE,
+  DEFAULT_UNIT,
+  TASK_CADENCE_LABELS,
+  TASK_KIND_LABELS,
+  isTaskKind,
+  type TaskKind,
+} from "@/lib/tasks/model";
 
 /** Evento conhecido durante o plano: do app ou de uma linha anterior de acoes-eventos.csv do mesmo envio. */
 export type PlannedTaskEvent = { id?: string; year: number; title: string; short: string | null; startsOn: string };
@@ -212,6 +219,31 @@ const TASK_LABELS: Record<string, string> = {
   origins: "origem",
   remindDays: "avisar",
   notes: "observação",
+  unit: "por",
+  groupLine: "linha do grupo",
+  semesters: "semestres",
+  people: "pessoas",
+  dueKind: "prazo",
+};
+
+/** Pessoas do CSV (apelido ou nome, separados por `;`) → ids dos adultos. */
+function adultIds(state: StateTasks, text: string, errors: string[]): string[] {
+  return list(text).flatMap((part) => {
+    const key = nameKey(part);
+    const found = state.adults.filter((a) => (a.nickname && nameKey(a.nickname) === key) || nameKey(a.name) === key);
+    if (found.length === 1) return [found[0].id];
+    errors.push(
+      found.length > 1
+        ? `há ${found.length} pessoas "${part}": use o nome completo`
+        : `pessoa "${part}" não encontrada`,
+    );
+    return [];
+  });
+}
+
+const personLabel = (state: StateTasks, id: string) => {
+  const a = state.adults.find((x) => x.id === id);
+  return a?.nickname ?? a?.name ?? "?";
 };
 
 const MONTH_ABBR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -337,7 +369,27 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     if (cadence === "continua" && months && months.length === 0) errors.push("contínua precisa dos meses");
     const secText = str(v, "sections");
     const secIds = secText !== undefined ? sectionIds(ctx, list(secText), errors) : (current?.sectionIds ?? []);
-    if (cadence === "por_secao" && secIds.length === 0) errors.push("sem data fixa precisa das seções");
+    const unit = str(v, "unit") ?? current?.unit ?? (finalKind ? DEFAULT_UNIT[finalKind] : "grupo");
+    if (unit === "secao" && secIds.length === 0) errors.push("por seção precisa das seções");
+    const groupLine = unit === "secao" && (bool(v, "groupLine") ?? current?.groupLine ?? false);
+    const semText = str(v, "semesters");
+    const semesters =
+      semText !== undefined
+        ? (() => {
+            const parts = list(semText.replace(/,/g, ";"));
+            if (parts.some((p) => p !== "1" && p !== "2")) {
+              errors.push(`semestres "${semText}" não reconhecidos (use 1;2, 1 ou 2)`);
+              return [];
+            }
+            return [...new Set(parts.map(Number))].sort();
+          })()
+        : (current?.semesters ?? []);
+    if (cadence === "semestral" && semesters.length === 0)
+      errors.push("por semestre precisa dos semestres (1;2, 1 ou 2)");
+    const peopleText = str(v, "people");
+    const people = peopleText !== undefined ? adultIds(state, peopleText, errors) : (current?.people ?? []);
+    if (unit === "pessoa" && people.length === 0) errors.push("por pessoa precisa das pessoas");
+    const dueKind = str(v, "dueKind") ?? current?.dueKind ?? "dia";
     const originsText = str(v, "origins") ?? current?.origins ?? "";
     const origins = parseOrigins(originsText);
     for (const o of origins)
@@ -365,6 +417,11 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       origins: originsInput(origins),
       remindDays: pick(num(v, "remindDays"), current?.remindDays),
       notes: pick(str(v, "notes"), current?.notes),
+      unit,
+      groupLine,
+      semesters: cadence === "semestral" ? semesters : [],
+      people: unit === "pessoa" ? people.map((id) => personLabel(state, id)) : [],
+      dueKind,
     };
     const before = current
       ? {
@@ -382,6 +439,11 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           origins: originsInput(parseOrigins(current.origins)),
           remindDays: current.remindDays,
           notes: current.notes,
+          unit: current.unit,
+          groupLine: current.groupLine,
+          semesters: current.semesters,
+          people: current.people.map((id) => personLabel(state, id)),
+          dueKind: current.dueKind,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
@@ -403,7 +465,12 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         due_on: merged.dueOn,
         date_text: merged.dateText,
         months,
-        section_ids: secIds,
+        section_ids: unit === "secao" ? secIds : [],
+        unit,
+        group_line: groupLine,
+        semesters: cadence === "semestral" ? semesters : [],
+        people: unit === "pessoa" ? people : [],
+        due_kind: dueKind,
         remind_days: merged.remindDays,
         notes: merged.notes,
         responsibles: refs.map((r) => (r.startsWith("r:") ? { area_id: r.slice(2) } : { associate_id: r.slice(2) })),

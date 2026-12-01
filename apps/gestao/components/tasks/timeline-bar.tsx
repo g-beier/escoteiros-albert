@@ -37,7 +37,10 @@ export function TimelineBar({
   return (
     <Popover>
       <div
-        className="group/bar relative z-10 m-0.5 min-h-8 focus-within:z-30 hover:z-30"
+        className={cn(
+          "group/bar relative z-10 m-0.5 min-h-8 focus-within:z-30 hover:z-30",
+          item.struck && "opacity-60",
+        )}
         style={{ gridColumn, gridRow }}
       >
         {/* barra clara: da preparação ao fim do evento */}
@@ -59,7 +62,7 @@ export function TimelineBar({
             className="pointer-events-none absolute inset-y-0 left-0 flex items-center overflow-hidden px-2 text-[10px] font-medium whitespace-nowrap text-foreground/80"
             style={{ width: pct(prepWidth) }}
           >
-            {item.prepLabel}
+            <span className={cn(item.struck && "line-through")}>{item.prepLabel}</span>
           </span>
         )}
         {/* bloco do evento: só nas semanas do evento */}
@@ -81,11 +84,13 @@ export function TimelineBar({
           aria-hidden
           className={cn(
             "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 font-semibold whitespace-nowrap",
+            item.struck && "line-through",
             hasPrep ? "right-[3px]" : "right-0",
           )}
           style={{ left: pct(item.blockStart - item.from) }}
         >
           {item.label}
+          {item.mark && <sup className="ml-0.5 font-bold">{item.mark}</sup>}
         </span>
         <PopoverTrigger
           openOnHover

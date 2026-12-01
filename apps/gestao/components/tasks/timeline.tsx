@@ -2,7 +2,14 @@ import { Fragment } from "react";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName } from "@/lib/tasks/dates";
 import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
-import { monthBands, monthSpans, type TimelineColumn, type TimelineRow } from "@/lib/tasks/timeline";
+import {
+  monthBands,
+  monthSpans,
+  monthStruck,
+  type MonthNote,
+  type TimelineColumn,
+  type TimelineRow,
+} from "@/lib/tasks/timeline";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
 
 const LABEL = 1;
@@ -22,8 +29,13 @@ export function Timeline({
   sectionName,
   todayColumn,
   year,
+  today,
+  notes,
 }: {
   year: number;
+  today: string;
+  /** Faixa "Ações do mês" por mês (1º dia). */
+  notes: Map<string, MonthNote[]>;
   columns: TimelineColumn[];
   rows: TimelineRow[];
   months: PlanMonth[];
@@ -36,14 +48,16 @@ export function Timeline({
   // linhas da grade: 1 meses, 2 sábados, 3 seção/tema; cada órgão ocupa uma linha por faixa
   const heights = rows.map((row) => Math.max(1, row.lanes.length));
   const placed = rows.map((row, i) => ({ row, first: 4 + heights.slice(0, i).reduce((a, b) => a + b, 0) }));
-  const lastLine = 4 + heights.reduce((a, b) => a + b, 0);
+  const notesLine = 4 + heights.reduce((a, b) => a + b, 0);
+  const hasNotes = [...notes.values()].some((n) => n.length > 0);
+  const lastLine = notesLine + (hasNotes ? 1 : 0);
   return (
     <div className="scroll-x-reserved surface">
       <div
         className="grid text-[11px]"
         style={{
           gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(4.75rem, 1fr))`,
-          gridTemplateRows: `auto auto auto repeat(${Math.max(1, lastLine - 4)}, minmax(2.35rem, auto))`,
+          gridTemplateRows: `auto auto auto repeat(${Math.max(1, notesLine - 4)}, minmax(2.35rem, auto))${hasNotes ? " auto" : ""}`,
         }}
         role="table"
         aria-label="Linha do tempo"
@@ -66,7 +80,10 @@ export function Timeline({
         {spans.map((s) => (
           <div
             key={s.month}
-            className="border-b border-l bg-muted px-1 py-1 text-center font-semibold uppercase"
+            className={cn(
+              "border-b border-l bg-muted px-1 py-1 text-center font-semibold uppercase",
+              monthStruck(s.month, today) && "text-muted-foreground line-through",
+            )}
             style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: 1 }}
             role="columnheader"
           >
@@ -155,6 +172,35 @@ export function Timeline({
             <div aria-hidden className="border-t" style={{ gridColumn: `2 / ${columns.length + 2}`, gridRow: first }} />
           </Fragment>
         ))}
+        {/* ações do mês: as feitas dentro do mês e as referências dos asteriscos dos eventos */}
+        {hasNotes && (
+          <>
+            <div
+              className="sticky left-0 z-20 border-t-2 bg-card px-2 py-1 font-semibold"
+              style={{ gridColumn: LABEL, gridRow: notesLine }}
+              role="rowheader"
+            >
+              Ações do mês
+            </div>
+            {spans.map((s) => (
+              <div
+                key={s.month}
+                className="grid content-start gap-1 border-t-2 border-l px-2 py-1.5"
+                style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: notesLine }}
+              >
+                {(notes.get(s.month) ?? []).map((n, i) => (
+                  <p key={i} className={cn("m-0 leading-snug", n.struck && "text-muted-foreground line-through")}>
+                    {n.mark && <strong>{n.mark}</strong>}
+                    {n.mark ? " " : ""}
+                    {n.title}
+                    {n.origin ? ` ${n.origin}` : ""}
+                    {n.responsible ? <span className="text-muted-foreground"> Resp.: {n.responsible}</span> : null}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </div>
   );

@@ -12,12 +12,13 @@ import { saveEvent } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { CheckList, Field, MultiPicker, responsibleOptions } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { addMonths, monthOf } from "@/lib/tasks/dates";
 import type { EventRow, Organizer } from "@/lib/tasks/model";
 
 type Follow = "" | "preparacao" | "inscricao" | "evento";
 const FOLLOW_OPTIONS: { value: Follow; label: string }[] = [
   { value: "preparacao", label: "Preparação (barra até o evento)" },
-  { value: "inscricao", label: "Acompanhar as inscrições" },
+  { value: "inscricao", label: "Inscrições (teremos inscritos)" },
   { value: "evento", label: "O próprio evento, mês a mês" },
 ];
 
@@ -40,10 +41,16 @@ export function EventDialog({
 }) {
   const { plan, areas, adults, sections } = context;
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
-  const external = organizers.find((o) => o.id === organizerId)?.external ?? false;
+  const organizer = organizers.find((o) => o.id === organizerId);
+  const external = organizer?.external ?? false;
+  const [startsOn, setStartsOn] = useState(event?.startsOn ?? "");
+  // antecedência do órgão (2 meses nos do grupo, 4 nos de fora): sugestão para o início do acompanhamento
+  const [followStart, setFollowStart] = useState<string | null>(null);
+  const suggestedStart = startsOn ? `${addMonths(monthOf(startsOn), -(organizer?.leadMonths ?? 2))}` : "";
   const [follow, setFollow] = useState<Follow>(event ? "" : "preparacao");
   const [followTouched, setFollowTouched] = useState(false);
-  const shownFollow: Follow = event ? "" : followTouched ? follow : external ? "inscricao" : "preparacao";
+  // de fora (regionais, cursos): só acompanha quando há inscritos, por isso o padrão é nenhuma ação
+  const shownFollow: Follow = event ? "" : followTouched ? follow : external ? "" : "preparacao";
   const [more, setMore] = useState(false);
   const [highlight, setHighlight] = useState(event?.highlight ?? false);
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
@@ -92,7 +99,15 @@ export function EventDialog({
         />
       </Field>
       <Field id={id("starts")} name="startsOn" label="Data (ou início)">
-        <Input id={id("starts")} name="startsOn" type="date" defaultValue={event?.startsOn} className="num" required />
+        <Input
+          id={id("starts")}
+          name="startsOn"
+          type="date"
+          value={startsOn}
+          onChange={(e) => setStartsOn(e.target.value)}
+          className="num"
+          required
+        />
       </Field>
       <Field id={id("ends")} name="endsOn" label="Fim (se mais de um dia)">
         <Input id={id("ends")} name="endsOn" type="date" defaultValue={event?.endsOn ?? ""} className="num" />
@@ -125,7 +140,7 @@ export function EventDialog({
                 setFollowTouched(true);
               }}
               options={FOLLOW_OPTIONS}
-              emptyLabel="Nenhuma ação"
+              emptyLabel={external ? "Nenhuma (sem inscritos)" : "Nenhuma ação"}
             />
           </Field>
           {shownFollow && (
@@ -142,10 +157,39 @@ export function EventDialog({
                 id={id("followStarts")}
                 name="followStartsOn"
                 label="Acompanhar a partir de"
-                hint="Vazio = este mês."
+                hint={`Sugestão: ${organizer?.leadMonths ?? 2} meses antes (antecedência do órgão).`}
               >
-                <Input id={id("followStarts")} name="followStartsOn" type="date" className="num" />
+                <Input
+                  id={id("followStarts")}
+                  name="followStartsOn"
+                  type="date"
+                  value={followStart ?? suggestedStart}
+                  onChange={(e) => setFollowStart(e.target.value)}
+                  className="num"
+                />
               </Field>
+              {shownFollow === "inscricao" && (
+                <Field
+                  id={id("person")}
+                  name="person"
+                  label="Quem vai se inscrever"
+                  hint="Uma linha por pessoa no acompanhamento; pode completar depois."
+                  className="sm:col-span-2"
+                >
+                  <MultiPicker
+                    id={id("person")}
+                    name="person"
+                    options={adults
+                      .filter((a) => a.active)
+                      .map((a) => ({
+                        value: a.id,
+                        label: a.nickname ?? a.name,
+                        detail: a.nickname ? a.name : undefined,
+                      }))}
+                    placeholder="Buscar pessoa…"
+                  />
+                </Field>
+              )}
               <Field
                 id={id("origins")}
                 name="origins"
