@@ -151,3 +151,29 @@ describe("mês padrão", () => {
     expect(defaultMonth(plan, "2028-01-05")).toBe("2027-12-01");
   });
 });
+
+describe("reservas", async () => {
+  const { bookingDays, overlaps } = await import("@/lib/tasks/bookings");
+  it("mostra sábados, dias de evento e dias reservados", () => {
+    const days = bookingDays(
+      "2027-05-01",
+      [{ startsOn: "2027-05-13", endsOn: "2027-05-14" }],
+      [{ bookedOn: "2027-05-20" }],
+    );
+    expect(days).toEqual([
+      "2027-05-01",
+      "2027-05-08",
+      "2027-05-13",
+      "2027-05-14",
+      "2027-05-15",
+      "2027-05-20",
+      "2027-05-22",
+      "2027-05-29",
+    ]);
+  });
+  it("horário encostado não sobrepõe; dia todo sobrepõe tudo", () => {
+    expect(overlaps({ startsAt: "14:30", endsAt: "15:45" }, { startsAt: "15:45", endsAt: "16:30" })).toBe(false);
+    expect(overlaps({ startsAt: "14:30", endsAt: "15:45" }, { startsAt: "15:00", endsAt: "16:30" })).toBe(true);
+    expect(overlaps({ startsAt: null, endsAt: null }, { startsAt: "15:00", endsAt: "16:30" })).toBe(true);
+  });
+});

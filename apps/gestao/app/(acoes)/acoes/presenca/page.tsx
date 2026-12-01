@@ -1,0 +1,120 @@
+import { PageBody, PageHeader } from "@geas/ui";
+import { SetupNeeded } from "@/components/shell/setup-needed";
+import { AppHeader } from "@/components/tasks/app-header";
+import { AttendanceMatrix, type AttendanceCell, type AttendanceGroup } from "@/components/tasks/attendance-matrix";
+import { NoPlan } from "@/components/tasks/no-plan";
+import { pageSession } from "@/lib/server/session";
+import { tasksContext } from "@/lib/server/tasks/context";
+import * as eventsData from "@/lib/server/tasks/events";
+import { shortRange } from "@/lib/tasks/dates";
+import { sectionFill, shortTitle } from "@/lib/tasks/labels";
+import { AREA_COLOR_FILL } from "@/lib/tasks/model";
+
+/**
+ * Previsão de presença dos adultos nos eventos que pedem presença: escotistas por seção (cor do ramo), depois a
+ * Diretoria (dirigentes). Por padrão só os eventos de hoje em diante (`?todos=1` mostra o ano todo).
+ */
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ano?: string; todos?: string }>;
+}) {
+  const search = await searchParams;
+  const { user, member } = await pageSession();
+  if (!member) return <SetupNeeded email={user.email} />;
+  const ctx = await tasksContext(member, search.ano);
+  const all = search.todos === "1";
+  const header = (
+    <PageHeader
+      title="Previsão de presença"
+      crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Presença" }]}
+      description={
+        <>
+          Quem pretende ir a cada evento.{" "}
+          {member.tasks.canReview ? "Clique numa célula para anotar." : "Clique na sua coluna para responder."}{" "}
+          <a
+            href={all ? "/acoes/presenca" : "/acoes/presenca?todos=1"}
+            className="font-medium text-primary hover:underline"
+          >
+            {all ? "Só os próximos" : "Ver o ano todo"}
+          </a>
+        </>
+      }
+    />
+  );
+  if (!ctx.plan) {
+    return (
+      <div className="shell">
+        <AppHeader current="/acoes/presenca" member={member} />
+        <PageBody>
+          {header}
+          <NoPlan canManage={member.tasks.canReview} year={Number(ctx.today.slice(0, 4)) + 1} />
+        </PageBody>
+      </div>
+    );
+  }
+  const events = ctx.events.filter((e) => e.attendance && (all || (e.endsOn ?? e.startsOn) >= ctx.today));
+  const answers = await eventsData.attendance(
+    member.db,
+    member.groupId,
+    events.map((e) => e.id),
+  );
+  const cells: Record<string, AttendanceCell> = {};
+  for (const a of answers) cells[`${a.eventId}|${a.associateId}`] = { answer: a.answer, code: a.code };
+  const me = member.associateId;
+  const canAll = member.tasks.canReview;
+  const canMine = member.tasks.canWrite;
+  const column = (a: (typeof ctx.adults)[number]) => ({
+    id: a.id,
+    label: a.nickname ?? a.name.split(" ")[0],
+    name: a.name,
+    editable: canAll || (canMine && a.id === me),
+  });
+  const active = ctx.adults.filter((a) => a.active);
+  const placed = new Set<string>();
+  const groups: AttendanceGroup[] = ctx.sections
+    .filter((s) => s.active && s.branch !== "adulto")
+    .map((s) => {
+      const people = active.filter((a) => a.scouterSectionIds.includes(s.id) && !placed.has(a.id));
+      people.forEach((a) => placed.add(a.id));
+      return { label: s.name, fill: sectionFill(s.branch), columns: people.map(column) };
+    })
+    .filter((g) => g.columns.length > 0);
+  const board = active.filter((a) => a.dirigente && !placed.has(a.id));
+  if (board.length) groups.push({ label: "Diretoria", fill: AREA_COLOR_FILL.azul, columns: board.map(column) });
+  board.forEach((a) => placed.add(a.id));
+  // quem respondeu sem ser escotista nem dirigente (ex.: colaborador) aparece no fim
+  const answered = new Set(answers.map((a) => a.associateId));
+  const others = active.filter((a) => !placed.has(a.id) && (answered.has(a.id) || a.id === me));
+  if (others.length) groups.push({ label: "Outros", fill: AREA_COLOR_FILL.laranja, columns: others.map(column) });
+
+  return (
+    <div className="shell">
+      <AppHeader current="/acoes/presenca" member={member} />
+      <PageBody>
+        {header}
+        {events.length === 0 ? (
+          <p className="py-8 text-center text-xs text-muted-foreground">
+            Nenhum evento pede previsão de presença {all ? "neste plano" : "daqui para frente"}. Marque “Pedir previsão
+            de presença” no evento.
+          </p>
+        ) : groups.length === 0 ? (
+          <p className="py-8 text-center text-xs text-muted-foreground">
+            Nenhum escotista ou dirigente ativo no Associados.
+          </p>
+        ) : (
+          <AttendanceMatrix
+            groups={groups}
+            events={events.map((e) => ({
+              id: e.id,
+              date: shortRange(e.startsOn, e.endsOn, ctx.plan!.year),
+              label: shortTitle(e),
+              title: e.title,
+            }))}
+            cells={cells}
+          />
+        )}
+      </PageBody>
+    </div>
+  );
+}

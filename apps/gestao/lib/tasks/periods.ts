@@ -8,7 +8,8 @@ import type { TaskCheck, TaskPlan, TaskRow } from "@/lib/tasks/model";
 type Task = Pick<
   TaskRow,
   "id" | "cadence" | "startsOn" | "dueOn" | "months" | "sectionIds" | "eventStartsOn" | "eventEndsOn" | "planYear"
->;
+> &
+  Partial<Pick<TaskRow, "kind" | "eventRegistrationUntil">>;
 type Plan = Pick<TaskPlan, "startsOn" | "year">;
 
 /** Último mês do plano (dezembro do ano). */
@@ -17,9 +18,16 @@ export const planEndMonth = (plan: Pick<TaskPlan, "year">) => `${plan.year}-12-0
 /** Meses do plano: do início do acompanhamento (pode ser no ano anterior, a "transição") a dezembro. */
 export const planMonths = (plan: Plan) => monthRange(plan.startsOn, planEndMonth(plan));
 
-/** Data da ação: o prazo, senão o fim (ou início) do evento. */
-export const taskDate = (task: Pick<Task, "dueOn" | "eventEndsOn" | "eventStartsOn">) =>
-  task.dueOn ?? task.eventEndsOn ?? task.eventStartsOn ?? null;
+/** Data da ação: o prazo; senão, numa inscrição, o fim das inscrições do evento; senão o fim (ou início) do evento. */
+export const taskDate = (
+  task: Pick<Task, "dueOn" | "eventEndsOn" | "eventStartsOn"> &
+    Partial<Pick<TaskRow, "kind" | "eventRegistrationUntil">>,
+) =>
+  task.dueOn ??
+  (task.kind === "inscricao" ? task.eventRegistrationUntil : null) ??
+  task.eventEndsOn ??
+  task.eventStartsOn ??
+  null;
 
 /** Mês em que a ação começa a ser acompanhada. */
 export function startMonth(task: Task, plan: Plan): string {

@@ -82,10 +82,12 @@ export function taskFill(
  * ("16–17.01"), senão "Até 10.05" (pontual) ou a data.
  */
 export function taskDateLabel(
-  task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn">,
+  task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn" | "eventRegistrationUntil">,
   year?: number,
 ): string {
   if (task.dateText) return task.dateText;
+  if (task.kind === "inscricao" && !task.dueOn && task.eventRegistrationUntil)
+    return `Até ${shortRange(task.eventRegistrationUntil, null, year)}`;
   if (task.dueOn)
     return task.kind === "pontual" ? `Até ${shortRange(task.dueOn, null, year)}` : shortRange(task.dueOn, null, year);
   if (task.eventStartsOn) return shortRange(task.eventStartsOn, task.eventEndsOn, year);

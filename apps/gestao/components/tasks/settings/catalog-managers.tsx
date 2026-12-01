@@ -1,0 +1,467 @@
+"use client";
+
+import { useActionState, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { toast } from "sonner";
+import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { Badge } from "@geas/ui/components/badge";
+import { Button } from "@geas/ui/components/button";
+import { Checkbox } from "@geas/ui/components/checkbox";
+import { Input } from "@geas/ui/components/input";
+import { Label } from "@geas/ui/components/label";
+import { OptionSelect } from "@geas/ui/components/option-controls";
+import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
+import { DragHandle, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
+import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { cn } from "@geas/ui/lib/utils";
+import {
+  deleteArea,
+  deleteOrganizer,
+  deleteSpace,
+  reorder,
+  saveArea,
+  saveOrganizer,
+  saveSpace,
+} from "@/app/(acoes)/acoes/actions";
+import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
+import { Field, MultiPicker } from "@/components/tasks/fields";
+import { areaFill } from "@/lib/tasks/labels";
+import {
+  AREA_COLORS,
+  AREA_COLOR_LABELS,
+  type Adult,
+  type Area,
+  type AreaColor,
+  type Organizer,
+  type SectionInfo,
+  type Space,
+} from "@/lib/tasks/model";
+
+type Kind = "orgaos" | "areas" | "espacos";
+
+/** Ordem por arrasto numa lista sem níveis (salva a lista inteira). */
+function useFlatOrder<T extends { id: string }>(kind: Kind, items: T[], labelOf: (item: T) => string) {
+  const [ordered, apply] = useOptimistic(items, (current: T[], next: T[]) => next);
+  const [placing, start] = useTransition();
+  const byId = new Map(ordered.map((i) => [i.id, i]));
+  const drag = useTreeDrag({
+    order: ordered.map((i) => i.id),
+    labelOf: (id) => (byId.get(id) ? labelOf(byId.get(id)!) : ""),
+    dropError: (_id, _target, place) => (place === "inside" ? "" : null),
+    onDrop: (id, target, place: DropPlace) =>
+      start(async () => {
+        const moving = byId.get(id);
+        if (!moving || id === target) return;
+        const rest = ordered.filter((i) => i.id !== id);
+        const at = rest.findIndex((i) => i.id === target) + (place === "after" ? 1 : 0);
+        const next = [...rest.slice(0, at), moving, ...rest.slice(at)];
+        apply(next);
+        const result = await reorder(
+          kind,
+          next.map((i) => i.id),
+        );
+        if (result.error) toast.error(result.error);
+      }),
+  });
+  return { ordered, drag, placing };
+}
+
+function DeleteButton({
+  action,
+  name,
+  value,
+  label,
+}: {
+  action: FormAction;
+  name: string;
+  value: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  useActionToast(state);
+  return (
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (!confirm(`Apagar ${label}?`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name={name} value={value} />
+      <Button type="submit" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Apagar ${label}`}>
+        <IconTrash aria-hidden />
+      </Button>
+    </form>
+  );
+}
+
+function ListCard({
+  title,
+  description,
+  count,
+  canManage,
+  onNew,
+  newLabel,
+  children,
+}: {
+  title: string;
+  description: string;
+  count: string;
+  canManage: boolean;
+  onNew: () => void;
+  newLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <SectionCard>
+      <SectionHeader title={title} description={description}>
+        <SectionCount>{count}</SectionCount>
+        {canManage && (
+          <Button onClick={onNew}>
+            <IconPlus aria-hidden /> {newLabel}
+          </Button>
+        )}
+      </SectionHeader>
+      <div className="overflow-x-auto">{children}</div>
+    </SectionCard>
+  );
+}
+
+// Órgãos ------------------------------------------------------------------------------------------------------------
+
+export function OrganizersManager({ organizers, canManage }: { organizers: Organizer[]; canManage: boolean }) {
+  const { ordered, drag, placing } = useFlatOrder("orgaos", organizers, (o) => o.name);
+  const [editing, setEditing] = useState<Organizer | null | "new">(null);
+  return (
+    <ListCard
+      title="Órgãos"
+      description="As linhas da linha do tempo, na ordem da planilha: o grupo, a Diretoria, a comunidade e os órgãos de fora (Distrito, Região, Nacional, cursos)."
+      count={`${organizers.length}`}
+      canManage={canManage}
+      onNew={() => setEditing("new")}
+      newLabel="Novo órgão"
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Órgão</TableHead>
+            <TableHead className="w-32">Nome curto</TableHead>
+            <TableHead className="w-32">Tipo</TableHead>
+            {canManage && (
+              <TableHead className="w-24">
+                <span className="sr-only">Opções</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ordered.map((o) => {
+            const drop = drag.dropFor(o.id);
+            return (
+              <TableRow
+                key={o.id}
+                {...(canManage ? drag.rowProps(o.id) : {})}
+                className={cn(drop && DROP_CLASS[drop], drag.dragKey === o.id && "opacity-50")}
+              >
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    {canManage && <DragHandle id={o.id} disabled={placing} {...drag.handleProps(o.id)} />}
+                    <span className="font-medium">{o.name}</span>
+                  </div>
+                </TableCell>
+                <TableCell>{o.short ?? "—"}</TableCell>
+                <TableCell>
+                  {o.external ? <Badge variant="muted">De fora</Badge> : <Badge variant="info">Do grupo</Badge>}
+                </TableCell>
+                {canManage && (
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setEditing(o)}
+                        aria-label={`Editar ${o.name}`}
+                      >
+                        <IconPencil aria-hidden />
+                      </Button>
+                      <DeleteButton
+                        action={deleteOrganizer}
+                        name="organizerId"
+                        value={o.id}
+                        label={`o órgão ${o.name}`}
+                      />
+                    </div>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      {editing && <OrganizerDialog organizer={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </ListCard>
+  );
+}
+
+function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; onClose: () => void }) {
+  const [external, setExternal] = useState(organizer?.external ?? true);
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={organizer ? "Editar órgão" : "Novo órgão"}
+      action={saveOrganizer}
+      submitLabel="Salvar"
+      hidden={{ organizerId: organizer?.id ?? "", external: external ? "on" : "" }}
+    >
+      <Field id="organizer-name" name="name" label="Nome">
+        <Input id="organizer-name" name="name" defaultValue={organizer?.name} maxLength={60} required />
+      </Field>
+      <Field id="organizer-short" name="short" label="Nome curto">
+        <Input id="organizer-short" name="short" defaultValue={organizer?.short ?? ""} maxLength={12} />
+      </Field>
+      <div className="flex items-center gap-1.5 sm:col-span-2">
+        <Checkbox id="organizer-external" checked={external} onCheckedChange={(v) => setExternal(v === true)} />
+        <Label htmlFor="organizer-external" className="font-normal">
+          Órgão de fora do grupo (eventos com inscrição)
+        </Label>
+      </div>
+    </ActionDialog>
+  );
+}
+
+// Áreas -------------------------------------------------------------------------------------------------------------
+
+export function AreasManager({
+  areas,
+  adults,
+  sections,
+  canManage,
+}: {
+  areas: Area[];
+  adults: Adult[];
+  sections: SectionInfo[];
+  canManage: boolean;
+}) {
+  const { ordered, drag, placing } = useFlatOrder("areas", areas, (a) => a.name);
+  const [editing, setEditing] = useState<Area | null | "new">(null);
+  const adultName = new Map(adults.map((a) => [a.id, a.nickname ?? a.name]));
+  const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
+  return (
+    <ListCard
+      title="Áreas"
+      description="Quem responde pelas ações além das pessoas: diretorias, Diretoria, chefias e as seções (os escotistas da seção já fazem parte dela). A sigla é o nome curto na planilha."
+      count={`${areas.length}`}
+      canManage={canManage}
+      onNew={() => setEditing("new")}
+      newLabel="Nova área"
+    >
+      <Table className="min-w-[720px]">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-44">Sigla</TableHead>
+            <TableHead>Área</TableHead>
+            <TableHead>Membros</TableHead>
+            {canManage && (
+              <TableHead className="w-24">
+                <span className="sr-only">Opções</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ordered.map((a) => {
+            const drop = drag.dropFor(a.id);
+            const fill = areaFill(a.color, a.sectionId ? branchOf.get(a.sectionId) : null);
+            return (
+              <TableRow
+                key={a.id}
+                {...(canManage ? drag.rowProps(a.id) : {})}
+                className={cn(drop && DROP_CLASS[drop], drag.dragKey === a.id && "opacity-50")}
+              >
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    {canManage && <DragHandle id={a.id} disabled={placing} {...drag.handleProps(a.id)} />}
+                    <span className="rounded-sm px-1.5 py-0.5 text-sm font-bold" style={{ background: fill }}>
+                      {a.short}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell>{a.name}</TableCell>
+                <TableCell className="text-xs">
+                  {a.sectionId ? (
+                    <span className="text-muted-foreground">Escotistas da seção</span>
+                  ) : a.memberIds.length ? (
+                    a.memberIds.map((id) => adultName.get(id) ?? "?").join(", ")
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                {canManage && (
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setEditing(a)}
+                        aria-label={`Editar ${a.name}`}
+                      >
+                        <IconPencil aria-hidden />
+                      </Button>
+                      {!a.sectionId && (
+                        <DeleteButton action={deleteArea} name="areaId" value={a.id} label={`a área ${a.name}`} />
+                      )}
+                    </div>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      {editing && (
+        <AreaDialog area={editing === "new" ? null : editing} adults={adults} onClose={() => setEditing(null)} />
+      )}
+    </ListCard>
+  );
+}
+
+function AreaDialog({ area, adults, onClose }: { area: Area | null; adults: Adult[]; onClose: () => void }) {
+  const [color, setColor] = useState<string>(area?.color ?? (area?.sectionId ? "" : "azul"));
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={area ? "Editar área" : "Nova área"}
+      description={area?.sectionId ? "Área de uma seção: os escotistas ativos dela já são membros." : undefined}
+      action={saveArea}
+      submitLabel="Salvar"
+      hidden={{ areaId: area?.id ?? "", color }}
+    >
+      <Field id="area-short" name="short" label="Sigla" hint="Como aparece: DME, DF, Presidente, chefias.">
+        <Input id="area-short" name="short" defaultValue={area?.short} maxLength={16} required />
+      </Field>
+      <Field id="area-color" name="color" label="Cor">
+        <OptionSelect
+          id="area-color"
+          value={color}
+          onValueChange={setColor}
+          options={AREA_COLORS.map((c: AreaColor) => ({ value: c, label: AREA_COLOR_LABELS[c] }))}
+          emptyLabel={area?.sectionId ? "A do ramo" : undefined}
+        />
+      </Field>
+      <Field id="area-name" name="name" label="Nome" className="sm:col-span-2">
+        <Input id="area-name" name="name" defaultValue={area?.name} maxLength={60} required />
+      </Field>
+      {!area?.sectionId && (
+        <Field
+          id="area-members"
+          name="member"
+          label="Membros"
+          className="sm:col-span-2"
+          hint="Quem vê as ações da área como suas."
+        >
+          <MultiPicker
+            id="area-members"
+            name="member"
+            options={adults
+              .filter((a) => a.active)
+              .map((a) => ({ value: a.id, label: a.nickname ?? a.name, detail: a.nickname ? a.name : undefined }))}
+            defaultValue={area?.memberIds ?? []}
+            placeholder="Buscar adulto…"
+          />
+        </Field>
+      )}
+    </ActionDialog>
+  );
+}
+
+// Espaços -----------------------------------------------------------------------------------------------------------
+
+export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManage: boolean }) {
+  const { ordered, drag, placing } = useFlatOrder("espacos", spaces, (s) => s.name);
+  const [editing, setEditing] = useState<Space | null | "new">(null);
+  return (
+    <ListCard
+      title="Espaços"
+      description="Espaços da sede e do entorno para reservar; os marcados como “pedir” dependem de pedido a quem cede."
+      count={`${spaces.length}`}
+      canManage={canManage}
+      onNew={() => setEditing("new")}
+      newLabel="Novo espaço"
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Espaço</TableHead>
+            <TableHead className="w-32">Pedir</TableHead>
+            {canManage && (
+              <TableHead className="w-24">
+                <span className="sr-only">Opções</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ordered.map((s) => {
+            const drop = drag.dropFor(s.id);
+            return (
+              <TableRow
+                key={s.id}
+                {...(canManage ? drag.rowProps(s.id) : {})}
+                className={cn(drop && DROP_CLASS[drop], drag.dragKey === s.id && "opacity-50")}
+              >
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    {canManage && <DragHandle id={s.id} disabled={placing} {...drag.handleProps(s.id)} />}
+                    <span className="font-medium">{s.name}</span>
+                  </div>
+                </TableCell>
+                <TableCell>{s.needsRequest ? <Badge variant="caution">Pedir</Badge> : "—"}</TableCell>
+                {canManage && (
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setEditing(s)}
+                        aria-label={`Editar ${s.name}`}
+                      >
+                        <IconPencil aria-hidden />
+                      </Button>
+                      <DeleteButton action={deleteSpace} name="spaceId" value={s.id} label={`o espaço ${s.name}`} />
+                    </div>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      {editing && <SpaceDialog space={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </ListCard>
+  );
+}
+
+function SpaceDialog({ space, onClose }: { space: Space | null; onClose: () => void }) {
+  const [needs, setNeeds] = useState(space?.needsRequest ?? false);
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={space ? "Editar espaço" : "Novo espaço"}
+      action={saveSpace}
+      submitLabel="Salvar"
+      hidden={{ spaceId: space?.id ?? "", needsRequest: needs ? "on" : "" }}
+    >
+      <Field id="space-name" name="name" label="Nome" className="sm:col-span-2">
+        <Input id="space-name" name="name" defaultValue={space?.name} maxLength={60} required />
+      </Field>
+      <div className="flex items-center gap-1.5 sm:col-span-2">
+        <Checkbox id="space-needs" checked={needs} onCheckedChange={(v) => setNeeds(v === true)} />
+        <Label htmlFor="space-needs" className="font-normal">
+          Precisa pedir (ex.: salão da comunidade, quadras do colégio)
+        </Label>
+      </div>
+    </ActionDialog>
+  );
+}
