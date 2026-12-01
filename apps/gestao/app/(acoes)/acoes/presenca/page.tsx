@@ -3,7 +3,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { AttendanceMatrix, type AttendanceCell, type AttendanceGroup } from "@/components/tasks/attendance-matrix";
 import { NoPlan } from "@/components/tasks/no-plan";
-import { PlanTabs } from "@/components/tasks/plan-tabs";
+import { PlanSelect } from "@/components/tasks/plan-select";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as eventsData from "@/lib/server/tasks/events";
@@ -41,14 +41,14 @@ export default async function AttendancePage({
           </a>
         </>
       }
-    >
-      <PlanTabs
-        plans={ctx.plans}
-        current={ctx.plan?.year ?? null}
-        href={(year) => `/acoes/presenca?ano=${year}${all ? "&todos=1" : ""}`}
-        canManage={member.tasks.canReview}
-      />
-    </PageHeader>
+      actions={
+        <PlanSelect
+          plans={ctx.plans}
+          current={ctx.plan?.year ?? null}
+          href={(year) => `/acoes/presenca?ano=${year}${all ? "&todos=1" : ""}`}
+        />
+      }
+    />
   );
   if (!ctx.plan) {
     return (

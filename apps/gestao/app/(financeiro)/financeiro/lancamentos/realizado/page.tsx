@@ -1,7 +1,7 @@
 import { IconDownload, IconWorldUpload } from "@tabler/icons-react";
 import { AppHeader } from "@/components/finance/app-header";
 import { EntryViewTabs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
-import { YearSelect } from "@/components/finance/nav/year-select";
+import { YearSelect } from "@/components/shell/year-select";
 import { RealizedTable } from "@/components/finance/realized/realized-table";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { Button } from "@geas/ui/components/button";

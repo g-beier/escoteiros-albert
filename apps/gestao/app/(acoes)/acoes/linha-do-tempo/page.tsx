@@ -5,7 +5,7 @@ import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { NoPlan } from "@/components/tasks/no-plan";
-import { PlanTabs } from "@/components/tasks/plan-tabs";
+import { PlanSelect } from "@/components/tasks/plan-select";
 import { Timeline } from "@/components/tasks/timeline";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
@@ -49,23 +49,20 @@ export default async function TimelinePage({
       }
       actions={
         ctx.plan ? (
-          <Link
-            href={`/acoes/relatorios/programa?ano=${ctx.plan.year}${period === "ano" ? "" : `&periodo=${period}`}`}
-            className={buttonVariants({ variant: "outline" })}
-            target="_blank"
-          >
-            <IconFileTypePdf aria-hidden /> PDF
-          </Link>
+          <>
+            <PlanSelect plans={ctx.plans} current={ctx.plan.year} href={(year) => query({ ano: String(year) })} />
+            <Link
+              href={`/acoes/relatorios/programa?ano=${ctx.plan.year}${period === "ano" ? "" : `&periodo=${period}`}`}
+              className={buttonVariants({ variant: "outline" })}
+              target="_blank"
+            >
+              <IconFileTypePdf aria-hidden /> PDF
+            </Link>
+          </>
         ) : undefined
       }
       description="Uma coluna por semana (o sábado no topo), desde novembro do ano anterior. Barra clara = preparação, com quem prepara; ! = fim das inscrições; contorno = supersábado. Passe o mouse ou toque num evento para ver tudo."
     >
-      <PlanTabs
-        plans={ctx.plans}
-        current={ctx.plan?.year ?? null}
-        href={(year) => query({ ano: String(year) })}
-        canManage={member.tasks.canReview}
-      />
       <div className="flex">
         <Link
           href={query({ minhas: search.minhas === "1" ? undefined : "1" })}

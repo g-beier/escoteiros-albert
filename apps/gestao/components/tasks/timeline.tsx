@@ -42,8 +42,8 @@ export function Timeline({
       <div
         className="grid text-[11px]"
         style={{
-          gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(2.75rem, 1fr))`,
-          gridTemplateRows: `auto auto auto repeat(${Math.max(1, lastLine - 4)}, minmax(2.1rem, auto))`,
+          gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(4.75rem, 1fr))`,
+          gridTemplateRows: `auto auto auto repeat(${Math.max(1, lastLine - 4)}, minmax(2.35rem, auto))`,
         }}
         role="table"
         aria-label="Linha do tempo"
@@ -135,7 +135,7 @@ export function Timeline({
                       item={item}
                       fill={fill}
                       year={year}
-                      gridColumn={`${col(item.from)} / ${col(Math.max(item.end, item.labelEnd)) + 1}`}
+                      gridColumn={`${col(item.from)} / ${col(item.end) + 1}`}
                       gridRow={gridRow}
                     />
                     {item.registration !== null && (

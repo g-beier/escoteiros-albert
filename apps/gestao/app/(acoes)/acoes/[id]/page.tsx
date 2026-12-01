@@ -72,7 +72,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               {event && (
                 <>
                   {" · evento "}
-                  <Link href="/acoes/eventos" className="font-medium text-primary hover:underline">
+                  <Link
+                    href={`/acoes/eventos?aba=${event.external ? "outros" : "grupo"}&ano=${plan.year}#evento-${event.id}`}
+                    className="font-medium text-primary hover:underline"
+                  >
                     {event.title} ({shortRange(event.startsOn, event.endsOn, plan.year)})
                   </Link>
                 </>

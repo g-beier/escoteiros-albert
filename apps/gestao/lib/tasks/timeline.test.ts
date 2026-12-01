@@ -41,6 +41,9 @@ describe("colunas", () => {
   it("começa na semana de 1º de novembro do ano anterior e vai até dezembro", () => {
     expect(columns[0].saturday).toBe("2026-10-31");
     expect(columns[columns.length - 1]).toEqual({ saturday: "2028-01-01", month: "2027-12-01" });
+    // cada sábado no seu mês, como na planilha: 02/01 em janeiro, 01/05 em maio
+    expect(columns.find((c) => c.saturday === "2027-01-02")?.month).toBe("2027-01-01");
+    expect(columns.find((c) => c.saturday === "2027-05-01")?.month).toBe("2027-05-01");
     expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 5 });
     expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0].saturday).toBe("2026-09-05");
     expect(timelineColumns(plan, 2)[0].saturday).toBe("2027-07-03");
@@ -60,7 +63,7 @@ describe("faixas", () => {
     const lanes = packLanes([
       { id: "a", from: 0, end: 2 },
       { id: "b", from: 2, end: 4 },
-      { id: "c", from: 4, end: 5 },
+      { id: "c", from: 3, end: 5 },
     ]);
     expect(lanes.map((l) => l.map((i) => i.id))).toEqual([["a", "c"], ["b"]]);
   });
@@ -85,6 +88,27 @@ describe("faixas", () => {
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
     // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna
     expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
-    expect([cde.start, cde.end, cde.prepLabel, cde.prepStartsOn]).toEqual([jan + 4, jan + 4, "DME", "2026-12-01"]);
+    expect([cde.start, cde.end, cde.blockStart, cde.prepLabel, cde.prepStartsOn]).toEqual([
+      jan + 4,
+      jan + 4,
+      jan + 4,
+      "DME",
+      "2026-12-01",
+    ]);
+    // nome longo sem preparação: o bloco cresce para a esquerda e o item começa antes
+    const fax = rows.find((r) => r.organizer.id === "dir")!.lanes[0][0];
+    expect(fax.blockStart).toBe(fax.end);
+  });
+});
+
+describe("bloco do evento", () => {
+  it("nome maior que o evento: o bloco cresce para a esquerda, alinhado na data", () => {
+    const columns = timelineColumns(plan);
+    const long = { ...event("agg", "2027-05-01", "2027-05-02"), short: null, title: "Acampamento Geral de Grupo" };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [long], tasks: [] });
+    const item = row.lanes[0][0];
+    expect(item.end - item.blockStart + 1).toBe(3); // 26 caracteres = 3 colunas
+    expect(item.from).toBe(item.blockStart);
+    expect(item.start).toBe(item.end);
   });
 });

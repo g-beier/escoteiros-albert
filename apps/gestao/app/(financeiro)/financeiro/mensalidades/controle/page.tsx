@@ -1,7 +1,7 @@
 import { AppHeader } from "@/components/finance/app-header";
 import { FeeGrid } from "@/components/finance/fees/fee-grid";
 import { FeeTabs, feeCrumbs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
-import { YearSelect } from "@/components/finance/nav/year-select";
+import { YearSelect } from "@/components/shell/year-select";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesSections, NO_SECTION, NO_SECTION_PARAM, sectionsOf } from "@/lib/finance/associates";
 import { fetchFeeYear, fetchFeeYears } from "@/lib/server/finance/fees";

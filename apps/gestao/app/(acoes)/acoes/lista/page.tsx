@@ -9,7 +9,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
-import { PlanTabs } from "@/components/tasks/plan-tabs";
+import { PlanSelect } from "@/components/tasks/plan-select";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
@@ -62,14 +62,13 @@ export default async function TasksListPage({
           }))}
         />
       }
-      actions={actions}
+      actions={
+        <>
+          <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(year) => keep({ ano: String(year) })} />
+          {actions}
+        </>
+      }
     >
-      <PlanTabs
-        plans={ctx.plans}
-        current={ctx.plan?.year ?? null}
-        href={(year) => keep({ ano: String(year) })}
-        canManage={member.tasks.canReview}
-      />
       <form action="/acoes/lista" className="relative w-full max-w-sm" role="search">
         {search.ano && <input type="hidden" name="ano" value={search.ano} />}
         {view !== "mes" && <input type="hidden" name="ver" value={view} />}

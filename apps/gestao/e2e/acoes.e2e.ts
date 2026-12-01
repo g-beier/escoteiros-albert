@@ -81,16 +81,14 @@ test("Editor cria o plano, o evento com a preparação e marca o mês", async ({
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
   await expect(page.getByRole("table", { name: "Linha do tempo" })).toContainText("E2E Acamp");
-  // troca de ano disponível; o cartão do evento abre no hover, com quem prepara
-  await expect(
-    page
-      .getByRole("navigation", { name: "Ano do Programa de Grupo" })
-      .first()
-      .getByRole("link", { name: String(year) }),
-  ).toHaveAttribute("aria-current", "page");
+  // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, e "Ver evento" leva à linha dele
+  await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
   await page.getByRole("button", { name: /E2E Acampamento de teste/ }).hover();
   await expect(page.getByText("Preparação:")).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver preparação" })).toBeVisible();
+  await page.getByRole("link", { name: "Ver evento" }).click();
+  await expect(page).toHaveURL(/\/acoes\/eventos\?aba=grupo&ano=\d{4}#evento-/);
+  await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "Preparação do E2E Acampamento de teste" })).toBeVisible();
   const response = await request.get(`/acoes/relatorios/mes?mes=${month}`);

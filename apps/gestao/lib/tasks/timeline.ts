@@ -27,13 +27,13 @@ export function timelineColumns(plan: { year: number; startsOn: string }, half?:
   const { year } = plan;
   const first = saturdayOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
   const last = saturdayOf(half === 1 ? `${year}-06-30` : `${year}-12-31`);
-  // mês da coluna = o da quinta-feira (onde fica a maior parte da semana), sem sair do período mostrado
+  // mês da coluna = o do sábado (como na planilha), sem sair do período mostrado
   const minMonth = monthOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
   const maxMonth = half === 1 ? `${year}-06-01` : `${year}-12-01`;
   const columns: TimelineColumn[] = [];
   for (let d = first; d <= last; d = addDays(d, 7)) {
-    const thursday = monthOf(addDays(d, -2));
-    columns.push({ saturday: d, month: thursday < minMonth ? minMonth : thursday > maxMonth ? maxMonth : thursday });
+    const month = monthOf(d);
+    columns.push({ saturday: d, month: month < minMonth ? minMonth : month > maxMonth ? maxMonth : month });
   }
   return columns;
 }
@@ -85,8 +85,13 @@ export type TimelineItem = {
   from: number;
   start: number;
   end: number;
-  /** Até onde vai o nome do evento (pode passar do fim, como o texto que transborda na planilha). */
-  labelEnd: number;
+  /**
+   * Onde começa o bloco do evento: o início dele ou, se o nome não cabe, antes, crescendo por cima da preparação (o nome
+   * fica alinhado à direita, na data do evento).
+   */
+  blockStart: number;
+  /** Evento de outro órgão (a aba "Outros órgãos" em Eventos). */
+  external: boolean;
   /** Coluna do fim das inscrições, se cair no período. */
   registration: number | null;
   sectionIds: string[];
@@ -98,16 +103,15 @@ export type TimelineItem = {
 
 export type TimelineRow = { organizer: Organizer; lanes: TimelineItem[][] };
 
-/** Colunas que um nome ocupa (uma coluna de semana cabe uns 6 caracteres). */
-export const labelColumns = (label: string) => Math.max(1, Math.ceil(label.length / 6));
+/** Colunas que um nome ocupa (uma coluna de semana cabe uns 10 caracteres, como no Doc 04). */
+export const labelColumns = (label: string) => Math.max(1, Math.ceil(label.length / 10));
 
-/** Empacota em faixas: cada item entra na primeira faixa em que não encosta em outro (até onde vai o nome). */
-export function packLanes<T extends { from: number; end: number; labelEnd?: number }>(items: T[]): T[][] {
+/** Empacota em faixas: cada item entra na primeira faixa em que não encosta em outro. */
+export function packLanes<T extends { from: number; end: number }>(items: T[]): T[][] {
   const lanes: T[][] = [];
-  const reach = (i: T) => Math.max(i.end, i.labelEnd ?? i.end);
   const sorted = [...items].sort((a, b) => a.from - b.from || a.end - b.end);
   for (const item of sorted) {
-    const lane = lanes.find((l) => reach(l[l.length - 1]) < item.from);
+    const lane = lanes.find((l) => l[l.length - 1].end < item.from);
     if (lane) lane.push(item);
     else lanes.push([item]);
   }
@@ -156,10 +160,11 @@ export function timelineRows(input: {
       registrationUntil: e.registrationUntil,
       link: e.link,
       prepTaskId: prep?.id ?? null,
-      from: Math.min(from, start),
+      from: Math.min(from, start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
       start,
       end,
-      labelEnd: Math.min(columns.length - 1, Math.max(end, start + labelColumns(shortTitle(e)) - 1)),
+      blockStart: Math.min(start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
+      external: e.external,
       registration: e.registrationUntil ? columnOf(columns, e.registrationUntil) : null,
       sectionIds: e.sectionIds,
       highlight: e.highlight,

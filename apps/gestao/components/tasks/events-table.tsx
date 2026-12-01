@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { IconExternalLink, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
@@ -32,6 +32,16 @@ export function EventsTable({
   const [creating, setCreating] = useState(false);
   const [follow, setFollow] = useState<{ event: EventRow; kind: TaskKind } | null>(null);
   const [state, action, pending] = useActionState(deleteEvent, {});
+  // "Ver evento" (linha do tempo, detalhe da ação) chega com #evento-<id>: destaca e leva até a linha. :target sozinho
+  // não basta, porque a navegação do Next não o atualiza.
+  useEffect(() => {
+    const row = window.location.hash.startsWith("#evento-")
+      ? document.getElementById(window.location.hash.slice(1))
+      : null;
+    if (!row) return;
+    row.dataset.focused = "true";
+    row.scrollIntoView({ block: "center" });
+  }, []);
   useActionToast(state);
   const { plan, today } = context;
   return (
@@ -64,7 +74,11 @@ export function EventsTable({
               {events.map((e) => {
                 const days = e.registrationUntil ? daysBetween(today, e.registrationUntil) : null;
                 return (
-                  <TableRow key={e.id}>
+                  <TableRow
+                    key={e.id}
+                    id={`evento-${e.id}`}
+                    className="scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary"
+                  >
                     <TableCell className="num font-medium">{shortRange(e.startsOn, e.endsOn, plan.year)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">

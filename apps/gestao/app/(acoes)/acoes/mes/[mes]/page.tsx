@@ -12,7 +12,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as catalog from "@/lib/server/tasks/catalog";
 import { monthInPlan, planForMonth } from "@/lib/server/tasks/catalog";
 import { tasksContext } from "@/lib/server/tasks/context";
-import { PlanTabs } from "@/components/tasks/plan-tabs";
+import { PlanSelect } from "@/components/tasks/plan-select";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pageSession } from "@/lib/server/session";
 import { monthName, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
@@ -128,6 +128,7 @@ export default async function MonthPage({
           }
           actions={
             <>
+              <PlanSelect plans={ctx.plans} current={plan.year} href={(year) => `/acoes/mes?ano=${year}`} />
               <ReportsMenu
                 query={{
                   mes: `ano=${plan.year}&mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}${byResponsible ? "&agrupar=responsavel" : ""}`,
@@ -145,12 +146,6 @@ export default async function MonthPage({
               : "Seu acesso é de Consulta: só vê."
           }
         >
-          <PlanTabs
-            plans={ctx.plans}
-            current={plan.year}
-            href={(year) => `/acoes/mes?ano=${year}`}
-            canManage={member.tasks.canReview}
-          />
           <nav className="flex flex-wrap items-center gap-2" aria-label="Meses">
             {previous ? (
               <Link

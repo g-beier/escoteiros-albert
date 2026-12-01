@@ -123,8 +123,10 @@ function Page({
                   const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
                   const top = li * LANE_H + 0.6 * MM;
                   const parts = [];
-                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim
-                  if (item.from < item.start)
+                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim; o bloco cresce
+                  // para a esquerda quando o nome não cabe, com o nome alinhado à direita (na data)
+                  const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
+                  if (hasPrep)
                     parts.push(
                       <View
                         key={`${item.id}-p`}
@@ -139,10 +141,12 @@ function Page({
                           },
                         ]}
                       >
-                        <Text style={styles.prepText}>{item.prepLabel ?? ""}</Text>
+                        {item.blockStart > item.from ? (
+                          <Text style={styles.prepText}>{item.prepLabel ?? ""}</Text>
+                        ) : null}
                       </View>,
                     );
-                  const inset = item.from < item.start ? 0.6 : 0;
+                  const inset = hasPrep ? 0.6 : 0;
                   parts.push(
                     <View
                       key={`${item.id}-e`}
@@ -151,24 +155,16 @@ function Page({
                         {
                           top: top + inset,
                           height: LANE_H - 1.2 * MM - 2 * inset,
-                          left: item.start * colW + 0.4,
-                          width: Math.max(item.end + 1, item.labelEnd + 1) * colW - item.start * colW - 0.8 - inset,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{
-                          position: "absolute",
-                          left: 0,
-                          top: 0,
-                          bottom: 0,
-                          width: (item.end - item.start + 1) * colW - 0.8 - inset,
+                          left: item.blockStart * colW + 0.4,
+                          width: (item.end - item.blockStart + 1) * colW - 0.8 - inset,
                           backgroundColor: fill,
                           borderRadius: 1.6,
                           borderWidth: item.highlight ? 1.2 : 0,
                           borderColor: "#000",
-                        }}
-                      />
+                          alignItems: "flex-end",
+                        },
+                      ]}
+                    >
                       <Text style={styles.barText}>{item.label}</Text>
                     </View>,
                   );

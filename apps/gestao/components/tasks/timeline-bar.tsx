@@ -26,63 +26,57 @@ export function TimelineBar({
   gridColumn: string;
   gridRow: number;
 }) {
-  // posição dentro da peça, em fração das colunas ocupadas
-  const reach = Math.max(item.end, item.labelEnd);
-  const span = reach - item.from + 1;
+  // posição dentro da peça (da preparação ao fim do evento), em fração das colunas ocupadas
+  const span = item.end - item.from + 1;
   const pct = (cols: number) => `${(cols / span) * 100}%`;
-  const hasPrep = item.from < item.start;
+  const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
+  const prepWidth = item.blockStart - item.from;
   const dates = shortRange(item.startsOn, item.endsOn, year);
+  const eventHref = `/acoes/eventos?aba=${item.external ? "outros" : "grupo"}&ano=${year}#evento-${item.eventId}`;
   return (
     <Popover>
       <div
-        className="group/bar relative z-10 m-0.5 min-h-7 focus-within:z-30 hover:z-30"
+        className="group/bar relative z-10 m-0.5 min-h-8 focus-within:z-30 hover:z-30"
         style={{ gridColumn, gridRow }}
       >
         {/* barra clara: da preparação ao fim do evento */}
+        {hasPrep && (
+          <div
+            aria-hidden
+            className={cn(
+              "absolute inset-0 rounded-lg transition-shadow duration-150 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
+              item.clippedStart && "rounded-l-none",
+              item.clippedEnd && "rounded-r-none",
+            )}
+            style={{ background: `${fill}59` }}
+          />
+        )}
+        {/* quem prepara, na parte clara que sobra à esquerda do bloco */}
+        {hasPrep && prepWidth > 0 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-0 flex items-center overflow-hidden px-2 text-[10px] font-medium whitespace-nowrap text-foreground/80"
+            style={{ width: pct(prepWidth) }}
+          >
+            {item.prepLabel}
+          </span>
+        )}
+        {/* bloco do evento: na data, crescendo para a esquerda (por cima da preparação) se o nome não couber */}
         <div
           aria-hidden
           className={cn(
-            "absolute inset-y-0 left-0 rounded-lg transition-shadow duration-150 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
-            item.clippedStart && "rounded-l-none",
-            item.clippedEnd && "rounded-r-none",
-          )}
-          style={{ width: pct(item.end - item.from + 1), background: hasPrep ? `${fill}59` : "transparent" }}
-        />
-        {/* bloco do evento, sobreposto no fim da barra */}
-        <div
-          aria-hidden
-          className={cn(
-            "absolute inset-y-[3px] rounded-md transition-[filter] duration-150 group-hover/bar:brightness-95",
+            "absolute flex items-center justify-end overflow-hidden rounded-md px-2 font-semibold whitespace-nowrap transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
+            hasPrep
+              ? "inset-y-[3px] right-[3px]"
+              : "inset-y-0 right-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
             item.highlight && "ring-2 ring-foreground/70",
             item.clippedStart && !hasPrep && "rounded-l-none",
             item.clippedEnd && "rounded-r-none",
           )}
-          style={{
-            left: pct(item.start - item.from),
-            width: `calc(${pct(item.end - item.start + 1)} - ${hasPrep ? 3 : 0}px)`,
-            background: fill,
-          }}
-        />
-        {hasPrep && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 flex items-center overflow-hidden px-1 text-[10px] font-medium whitespace-nowrap text-foreground/80 group-focus-within/bar:overflow-visible group-hover/bar:overflow-visible"
-            style={{ width: pct(item.start - item.from) }}
-          >
-            <span className="rounded-sm px-0.5 transition-colors duration-150 group-focus-within/bar:bg-background/90 group-hover/bar:bg-background/90">
-              {item.prepLabel}
-            </span>
-          </span>
-        )}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 flex items-center whitespace-nowrap"
-          style={{ left: pct(item.start - item.from) }}
+          style={{ left: pct(prepWidth), background: fill }}
         >
-          <span className="rounded-sm px-1.5 font-semibold transition-colors duration-150 group-focus-within/bar:bg-background/90 group-hover/bar:bg-background/90 group-hover/bar:shadow-sm">
-            {item.label}
-          </span>
-        </span>
+          {item.label}
+        </div>
         <PopoverTrigger
           openOnHover
           delay={150}
@@ -126,8 +120,8 @@ export function TimelineBar({
               Ver preparação
             </Link>
           )}
-          <Link href={`/acoes/eventos?ano=${year}`} className="font-semibold text-primary hover:underline">
-            Ver eventos
+          <Link href={eventHref} className="font-semibold text-primary hover:underline">
+            Ver evento
           </Link>
           {item.link && (
             <a
