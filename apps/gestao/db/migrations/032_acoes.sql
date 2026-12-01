@@ -156,7 +156,7 @@ create table public.tasks (
   cadence public.task_cadence not null,
   title text not null,
   short text,
-  event_id uuid references public.task_events(id) on delete restrict,
+  event_id uuid references public.task_events(id),
   starts_on date,
   due_on date,
   date_text text,

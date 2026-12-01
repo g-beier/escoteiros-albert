@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(41);
+select plan(42);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -111,6 +111,9 @@ select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
 select lives_ok(format($$select public.task_event_delete(%L)$$, :'agg'), 'apaga o evento');
 select is((select count(*)::int from public.tasks where id = :'prep'), 0, 'e a preparação dele');
+
+select tests.logout();
+select lives_ok(format($$delete from public.task_plans where id = %L$$, :'plano'), 'apagar o plano leva eventos e ações em cascata');
 
 select * from finish();
 rollback;
