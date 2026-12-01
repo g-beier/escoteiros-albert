@@ -52,28 +52,29 @@ export function useFieldError(name?: string) {
 export function ActionForm({ action, result, onChange, ...props }: Props) {
   const ref = useRef<HTMLFormElement>(null);
   const previous = useRef(result);
-  const [invalid, setInvalid] = useState<Invalid>(null);
+  // Erro de campo derivado do resultado (sem estado espelhado); só guarda qual erro a pessoa já tirou ao editar.
+  const fromResult: Invalid = result?.error && result.field ? { field: result.field, message: result.error } : null;
+  const [dismissed, setDismissed] = useState<{ result: Props["result"]; field: string } | null>(null);
+  const invalid =
+    fromResult && !(dismissed?.result === result && dismissed?.field === fromResult.field) ? fromResult : null;
   useEffect(() => {
     if (result === previous.current) return;
     previous.current = result;
     if (result && !result.error) ref.current?.reset();
     const next = result?.error && result.field ? { field: result.field, message: result.error } : null;
     if (!next) {
-      setInvalid(null);
       clearFieldErrors(ref.current);
       return;
     }
     // Campo que mostra o próprio erro (useFieldError, contêiner `data-field`): só o foco.
     const box = ref.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(next.field)}"][data-field-managed]`);
     if (box) {
-      setInvalid(next);
       (
         box.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select") ??
         box.querySelector<HTMLElement>("button, [tabindex]")
       )?.focus();
       return;
     }
-    setInvalid(null);
     // Qualquer outro campo: marcado pelo name; sem o campo na tela, o erro vira toast (nunca some calado).
     if (!markFieldError(ref.current, next.field, next.message)) toast.error(next.message);
   }, [result]);
@@ -86,7 +87,9 @@ export function ActionForm({ action, result, onChange, ...props }: Props) {
     );
     startTransition(() => action(data));
   };
-  const clear = (field: string) => setInvalid((current) => (current?.field === field ? null : current));
+  const clear = (field: string) => {
+    if (invalid?.field === field) setDismissed({ result, field });
+  };
   return (
     <FieldErrorContext.Provider value={{ invalid, clear }}>
       <form
