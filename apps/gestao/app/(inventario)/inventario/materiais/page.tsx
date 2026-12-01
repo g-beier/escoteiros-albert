@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import {
   IconAlertTriangle,
   IconArrowsSort,
-  IconBolt,
   IconClipboardCheck,
   IconPlus,
   IconPlusMinus,
@@ -12,6 +11,8 @@ import {
   IconShoppingBag,
 } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -49,7 +50,6 @@ import { StockEditor } from "@/components/inventory/materials/stock-editor";
 import { BulkSelection } from "@/components/inventory/materials/bulk";
 import { IconSprite, SpriteIcon } from "@/components/shell/icon-sprite";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
 import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, daysUntil, type Condition } from "@/lib/inventory/vocabulary";
 import { dateBR } from "@/lib/format";
@@ -198,7 +198,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     ...roots.map((row) => ({ href: hrefFor(row.id), label: row.name, active: root?.id === row.id })),
   ];
   const heading = showAll
-    ? "Todos os locais"
+    ? "Todas as divisões"
     : selected && selected.depth > 0
       ? selected.path
       : (root?.name ?? "Materiais");
@@ -209,6 +209,9 @@ export default async function Materials({ searchParams }: { searchParams: Promis
       ? withBack(`/inventario/materiais/ordenar?divisao=${locationId}`, here)
       : undefined;
   const span = columns.length + 1 + (canEdit ? 2 : 0);
+  // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
+  const clearHref = materialsHref({ divisao: params.divisao });
+  const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
   // Edição em massa: divisões ativas (na ordem da árvore) e famílias para os diálogos da barra de ações.
   const locationOptions = paths.filter((row) => row.active).map((row) => ({ value: row.id, label: row.path }));
   // Botão ± das linhas (material por quantidade): os lotes vêm do servidor ao clicar (StockEditor), não no HTML.
@@ -256,21 +259,24 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   return (
     <div className="shell">
       <AppHeader current="/inventario/materiais" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Materiais"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Materiais" }]}
-          description="Tudo o que o grupo tem, por local: um material em várias divisões aparece em cada uma, com a quantidade de lá."
+          description="Tudo o que o grupo tem, por divisão: um material em várias divisões aparece em cada uma, com a quantidade de lá."
+          notices={
+            toReview > 0 && (
+              <AttentionLink
+                href="/inventario/movimentacoes?revisao=para_revisar"
+                icon={<IconClipboardCheck />}
+                title="Movimentações ainda não revisadas"
+              >
+                {toReview} para revisar
+              </AttentionLink>
+            )
+          }
           actions={
             <>
-              {toReview > 0 && (
-                <Link
-                  href="/inventario/movimentacoes?revisao=para_revisar"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
-                >
-                  <IconClipboardCheck className="size-4" aria-hidden /> {toReview} para revisar
-                </Link>
-              )}
               {/* PDF de conferência da aba atual (Todos ou a divisão), com a ordem escolhida e colunas para contar à mão. */}
               <a
                 href={`/inventario/relatorios/conferencia${selected ? `?divisao=${selected.id}` : ""}`}
@@ -282,11 +288,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 <IconPrinter data-icon="inline-start" /> Imprimir
               </a>
               {member.inventory.canWrite && (
-                <Link href="/rapido" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                  <IconBolt data-icon="inline-start" /> Registro rápido
-                </Link>
-              )}
-              {member.inventory.canWrite && (
                 <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo material
                 </Link>
@@ -294,7 +295,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             </>
           }
         >
-          <SectionTabs label="Locais" tabs={tabs} />
+          <SectionTabs label="Divisões" tabs={tabs} />
           <MaterialFilters families={familyOptions} columns={available} hidden={[...hidden]} />
         </PageHeader>
         <SectionCard>
@@ -344,10 +345,10 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 <TableCaption className="sr-only">
                   Materiais por divisão; a ordem escolhida vale dentro de cada divisão
                 </TableCaption>
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {canEdit && (
-                      <TableHead className={cn(HEAD_CLASS, "w-9 px-1! text-center")}>
+                      <TableHead className={cn("w-9 px-1! text-center")}>
                         <input
                           type="checkbox"
                           data-sel-all=""
@@ -362,7 +363,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                       COLUMN_FILTERS[id] ? (
                         <TableHead
                           key={id}
-                          className={cn(HEAD_CLASS, HEADS[id].className)}
+                          className={cn(HEADS[id].className)}
                           aria-sort={state.sort === id ? (state.dir === "asc" ? "ascending" : "descending") : undefined}
                         >
                           <ColumnMenu
@@ -384,7 +385,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                       ),
                     )}
                     {canEdit && (
-                      <TableHead className={cn(HEAD_CLASS, "w-10")}>
+                      <TableHead className={cn("w-10")}>
                         <span className="sr-only">Incluir ou remover</span>
                       </TableHead>
                     )}
@@ -417,17 +418,36 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                     )}
                   </TableBody>
                 ))}
-                {rows.length === 0 && (
-                  <TableBody>
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={span} className="px-4 py-8 text-center text-xs text-muted-foreground">
-                        Nenhum material encontrado.
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                )}
               </Table>
             </div>
+            {rows.length === 0 &&
+              (filtered ? (
+                <EmptyState
+                  title="Nenhum material com estes filtros."
+                  description="Mude a busca ou os filtros das colunas, ou limpe tudo para ver a lista inteira."
+                  action={
+                    <Link href={clearHref} className={buttonVariants({ variant: "outline" })}>
+                      Limpar filtros
+                    </Link>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title={showAll ? "Nenhum material cadastrado ainda." : "Nenhum material nesta divisão."}
+                  description={
+                    canEdit
+                      ? "Cadastre um material com a primeira entrada, ou carregue a planilha do inventário em Importar."
+                      : undefined
+                  }
+                  action={
+                    canEdit && (
+                      <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants()}>
+                        Novo material
+                      </Link>
+                    )
+                  }
+                />
+              ))}
           </EditorFrame>
         </SectionCard>
       </PageBody>
@@ -472,7 +492,7 @@ const COLUMN_FILTERS: Partial<Record<ColumnId, ColumnFilter>> = {
 const SORT_LABELS: Partial<Record<ColumnId, [string, string]>> = {
   estado: ["Do melhor ao pior", "Do pior ao melhor"],
   quantidade: ["Do menor ao maior", "Do maior ao menor"],
-  validade: ["Vence antes primeiro", "Vence depois primeiro"],
+  validade: ["Vence primeiro", "Vence por último"],
   unitario: ["Do menor ao maior valor", "Do maior ao menor valor"],
 };
 
@@ -493,10 +513,7 @@ function SortHead({
   href: string;
 }) {
   return (
-    <TableHead
-      className={cn(HEAD_CLASS, className)}
-      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
-    >
+    <TableHead className={cn(className)} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
       <Link href={href} scroll={false} title={title} className={cn(HEAD_TRIGGER, active && "text-foreground")}>
         {label}
         {active ? (
@@ -541,7 +558,6 @@ function GroupRow({
         colSpan={columns}
         style={level === "sub" ? indent(depth - 1) : undefined}
         className={cn(
-          CELL_CLASS,
           level === "root"
             ? "bg-secondary pt-3 text-sm font-bold"
             : "bg-muted/60 text-xs font-semibold text-muted-foreground",
@@ -616,7 +632,7 @@ const MAT_BODY = [
   "[&_[data-cond=ruim]]:bg-destructive-soft [&_[data-cond=ruim]]:text-destructive [&_[data-cond=inservivel]]:bg-destructive [&_[data-cond=inservivel]]:text-white",
   "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
   "[&_button[data-stock]]:inline-flex [&_button[data-stock]]:size-6 [&_button[data-stock]]:items-center [&_button[data-stock]]:justify-center [&_button[data-stock]]:rounded-full [&_button[data-stock]]:border [&_button[data-stock]]:border-transparent [&_button[data-stock]]:outline-none",
-  "[&_button[data-stock]:hover]:bg-muted [&_button[data-stock]:hover]:text-foreground [&_button[data-stock]:focus-visible]:border-ring [&_button[data-stock]:focus-visible]:ring-2 [&_button[data-stock]:focus-visible]:ring-ring/30 [&_button[data-stock][aria-busy=true]]:animate-pulse",
+  "[&_button[data-stock]:hover]:bg-muted [&_button[data-stock]:hover]:text-foreground [&_button[data-stock]:focus-visible]:border-ring [&_button[data-stock]:focus-visible]:ring-2 [&_button[data-stock]:focus-visible]:ring-ring [&_button[data-stock][aria-busy=true]]:animate-pulse",
 ].join(" ");
 
 /** Faixa do valor unitário: um valor quando todos os lotes/peças têm o mesmo. */

@@ -12,7 +12,7 @@ export default function InventoryError({ error, reset }: { error: Error & { dige
         crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Erro" }]}
         description={
           process.env.NODE_ENV === "production"
-            ? "Tente de novo em instantes. Se continuar, avise a administração."
+            ? "Tente de novo em instantes. Se continuar, avise um administrador do Gestão."
             : error.message
         }
         actions={<Button onClick={reset}>Tentar de novo</Button>}

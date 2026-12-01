@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
-import { InputError, runAction } from "@/lib/action";
+import { InputError, runAction, zodInputError } from "@/lib/action";
 import { todayISO } from "@/lib/associates/model";
 import { FILHOTES_ENABLED } from "@/lib/features";
 import { MODULE_NAMES, fileSpec, type Module } from "@/lib/import/contract";
@@ -31,11 +31,12 @@ const canImport = (member: Member, module: Module) =>
 export async function importFiles(input: unknown): Promise<ActionResult> {
   return runAction(memberOrError, async (member) => {
     const parsed = filesSchema.safeParse(input);
-    if (!parsed.success) throw new InputError(parsed.error.issues[0]?.message ?? "Arquivos inválidos.");
+    if (!parsed.success) throw zodInputError(parsed.error, "Arquivos inválidos.");
     const files: ReadFile[] = [];
     for (const { name, text } of parsed.data) {
       const read = readImportFile(name, text);
-      if (read.error || !read.file) throw new InputError(read.error ?? `${name}: não foi possível ler.`);
+      if (read.error || !read.file)
+        throw new InputError(read.error ?? `${name}: não foi possível ler. Confira se é um CSV do contrato.`);
       const spec = fileSpec(read.file.kind);
       if (!canImport(member, spec.module))
         throw new InputError(

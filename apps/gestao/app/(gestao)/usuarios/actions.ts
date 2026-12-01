@@ -9,7 +9,8 @@ import * as users from "@/lib/server/users";
 // Usuários do grupo (comum aos módulos): quem administra algum módulo; as regras ficam em lib/server/users.ts e no banco.
 
 function read<T>(value: T | string): T {
-  if (typeof value === "string") throw new InputError(value);
+  // O e-mail inválido aparece no próprio campo do convite; os demais erros, em toast.
+  if (typeof value === "string") throw new InputError(value, value.includes("e-mail") ? "email" : undefined);
   return value;
 }
 

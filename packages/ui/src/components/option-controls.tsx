@@ -26,6 +26,7 @@ type SelectProps = {
   invalid?: boolean;
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-describedby"?: string;
 };
 
 /** Select acessível (Base UI) que trabalha com strings; "" representa nenhuma opção. */
@@ -63,6 +64,7 @@ export function OptionSelect({
         className={cn("w-full", className)}
         aria-invalid={invalid || undefined}
         aria-label={aria["aria-label"]}
+        aria-describedby={aria["aria-describedby"]}
       >
         <SelectValue className="block min-w-0 truncate" placeholder={emptyLabel ?? placeholder} />
       </SelectTrigger>

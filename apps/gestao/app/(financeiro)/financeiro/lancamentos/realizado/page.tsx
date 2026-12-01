@@ -66,7 +66,7 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
                 variant="outline"
                 size="lg"
                 nativeButton={false}
-                title="JSON para a página Transparência do site (apps/institucional/src/data/prestacao-contas/)"
+                title="Arquivo JSON para a página Transparência do site."
                 render={<a href={`/financeiro/exportar/transparencia?ano=${year}`} download />}
               >
                 <IconWorldUpload /> Exportar para o site

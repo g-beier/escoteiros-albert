@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { InputError } from "@/lib/action";
+import { InputError, zodFailure, zodInputError } from "@/lib/action";
 import { entrySchema } from "@/lib/finance/entry-schema";
 import type { EntryPage } from "@/lib/finance/entry-rows";
 import { parseEntrySort, parseFilters } from "@/lib/finance/filters";
@@ -14,26 +14,28 @@ import { financeAdminOrError, financeEditorOrError, memberOrError, type Member }
 // Lançamentos (formulário, lista e ações em lote). As regras de quem pode o quê ficam nas funções SQL:
 // aqui qualquer membro chama; o banco recusa quem não é Colaborador ou mais (Editor para conta e revisão).
 
-type Result = { error?: string; success?: boolean; id?: string };
+type Result = { error?: string; field?: string; success?: boolean; id?: string };
 
 /** Executa com o membro da sessão; `InputError`/`DataError` viram `{ error }`. */
 async function withMember<T extends object>(
   guard: () => Promise<Member | { error: string }>,
   work: (member: Member) => Promise<T>,
-): Promise<T | { error: string }> {
+): Promise<T | { error: string; field?: string }> {
   const member = await guard();
   if ("error" in member) return member;
   try {
     return await work(member);
   } catch (error) {
-    if (error instanceof InputError || error instanceof DataError) return { error: error.message };
+    if (error instanceof InputError)
+      return error.field ? { error: error.message, field: error.field } : { error: error.message };
+    if (error instanceof DataError) return { error: error.message };
     throw error;
   }
 }
 
 function readEntry(payload: unknown) {
   const parsed = entrySchema.safeParse(payload);
-  if (!parsed.success) throw new InputError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+  if (!parsed.success) throw zodInputError(parsed.error);
   return parsed.data;
 }
 
@@ -81,7 +83,7 @@ const debtLinesSchema = z.object({
 export async function createDebtLines(payload: unknown): Promise<Result> {
   return withMember(memberOrError, async ({ db, groupId }) => {
     const parsed = debtLinesSchema.safeParse(payload);
-    if (!parsed.success) throw new InputError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+    if (!parsed.success) throw zodInputError(parsed.error);
     await debts.createLines(db, groupId, parsed.data);
     revalidatePath("/", "layout");
     return { success: true };
@@ -250,7 +252,7 @@ export async function mergeSplitEntries(
   const ids = bulkIds(splitIds, "rateio");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   const entry = mergeSchema.safeParse(data);
-  if (!entry.success) return { error: entry.error.issues[0]?.message ?? "Dados do lançamento inválidos." };
+  if (!entry.success) return zodFailure(entry.error, "Dados do lançamento inválidos.");
   return withMember(
     () => financeAdminOrError(),
     async ({ db, groupId }) => {

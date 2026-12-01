@@ -1,12 +1,12 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   cellStatus,
   cellStatusLabel,
@@ -58,27 +58,27 @@ export function AssociateControls({
       <SectionHeader
         title="Controle de dados"
         titleId="controls-title"
-        description="Onde estão os dados e documentos desta pessoa (Doc 22). Os itens dependem do público: jovens ou adultos."
+        description="Onde estão os dados e documentos desta pessoa (as colunas da planilha Doc 22). Os itens dependem do público: jovens ou adultos."
       >
         <SectionCount>
           {pending} {pending === 1 ? "pendência" : "pendências"}
         </SectionCount>
       </SectionHeader>
       {shown.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhum item de controle se aplica.</p>
+        <EmptyState title="Nenhum item de controle se aplica." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[680px]">
             <TableCaption className="sr-only">Controle de dados do associado</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Item</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-32")}>Situação</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-24")}>Data</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-24")}>Validade</TableHead>
-                <TableHead className={HEAD_CLASS}>Observação</TableHead>
+                <TableHead>Item</TableHead>
+                <TableHead className={cn("w-32")}>Situação</TableHead>
+                <TableHead className={cn("w-24")}>Data</TableHead>
+                <TableHead className={cn("w-24")}>Validade</TableHead>
+                <TableHead>Observação</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-12")}>
+                  <TableHead className={cn("w-12")}>
                     <span className="sr-only">Editar</span>
                   </TableHead>
                 )}
@@ -103,24 +103,20 @@ export function AssociateControls({
                     const status = cellStatus(row);
                     return (
                       <TableRow key={item.id} className={cn(!item.active && "text-muted-foreground")}>
-                        <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                        <TableCell className={cn("whitespace-normal")}>
                           {item.name}
                           {!item.active && " (item desativado)"}
                         </TableCell>
-                        <TableCell className={CELL_CLASS}>
+                        <TableCell>
                           <ControlBadge status={status} value={cellValue(item, row)} />
                         </TableCell>
-                        <TableCell className={cn(CELL_CLASS, "num")}>
-                          {row?.status_date ? dateBR(row.status_date) : "—"}
-                        </TableCell>
-                        <TableCell className={cn(CELL_CLASS, "num")}>
-                          {row?.valid_until ? dateBR(row.valid_until) : "—"}
-                        </TableCell>
-                        <TableCell className={cn(CELL_CLASS, "whitespace-normal text-muted-foreground")}>
+                        <TableCell className={cn("num")}>{row?.status_date ? dateBR(row.status_date) : "—"}</TableCell>
+                        <TableCell className={cn("num")}>{row?.valid_until ? dateBR(row.valid_until) : "—"}</TableCell>
+                        <TableCell className={cn("whitespace-normal text-muted-foreground")}>
                           {row?.note ?? ""}
                         </TableCell>
                         {canEdit && (
-                          <TableCell className={CELL_CLASS}>
+                          <TableCell>
                             {item.active && (
                               <Button
                                 variant="ghost"

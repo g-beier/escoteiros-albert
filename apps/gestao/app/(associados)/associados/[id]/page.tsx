@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { IconPencil } from "@tabler/icons-react";
@@ -19,7 +20,6 @@ import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
 import { transitionOf, transitionWindow } from "@/lib/associates/alerts";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { associateAudiences, scouterSections } from "@/lib/associates/controls";
 import {
   activityPeriods,
@@ -219,32 +219,32 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         />
 
         <SectionCard>
-          <SectionHeader title="Passagens" description="Mudanças de ramo, seção ou equipe.">
+          <SectionHeader title="Passagens" description="Passagens de um ramo para o seguinte.">
             <SectionCount>
               {moves.length} {moves.length === 1 ? "passagem" : "passagens"}
             </SectionCount>
           </SectionHeader>
           {moves.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma passagem registrada.</p>
+            <EmptyState title="Nenhuma passagem registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[560px]">
                 <TableCaption className="sr-only">Passagens do associado</TableCaption>
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={cn(HEAD_CLASS, "w-28")}>Data</TableHead>
-                    <TableHead className={HEAD_CLASS}>De</TableHead>
-                    <TableHead className={HEAD_CLASS}>Para</TableHead>
+                    <TableHead className={cn("w-28")}>Data</TableHead>
+                    <TableHead>De</TableHead>
+                    <TableHead>Para</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {moves.map((move) => (
                     <TableRow key={move.id}>
-                      <TableCell className={cn(CELL_CLASS, "num")}>{dateBR(move.move_date)}</TableCell>
-                      <TableCell className={cn(CELL_CLASS, "whitespace-normal text-muted-foreground")}>
+                      <TableCell className={cn("num")}>{dateBR(move.move_date)}</TableCell>
+                      <TableCell className={cn("whitespace-normal text-muted-foreground")}>
                         {where(move.from_branch, move.from_section_id)}
                       </TableCell>
-                      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                      <TableCell className={cn("whitespace-normal")}>
                         {where(move.to_branch, move.to_section_id, move.to_patrol_id)}
                       </TableCell>
                     </TableRow>
@@ -265,24 +265,24 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             </SectionCount>
           </SectionHeader>
           {periods.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma entrada registrada.</p>
+            <EmptyState title="Nenhuma entrada registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[560px]">
                 <TableCaption className="sr-only">Períodos de atividade do associado</TableCaption>
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={HEAD_CLASS}>Entrada</TableHead>
-                    <TableHead className={HEAD_CLASS}>Desligamento</TableHead>
+                    <TableHead>Entrada</TableHead>
+                    <TableHead>Desligamento</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {periods.map((period, index) => (
                     <TableRow key={period.start?.id ?? period.end?.id ?? index}>
-                      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                      <TableCell className={cn("whitespace-normal")}>
                         <Movement movement={period.start} empty="sem registro" />
                       </TableCell>
-                      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                      <TableCell className={cn("whitespace-normal")}>
                         <Movement movement={period.end} empty="em atividade" />
                       </TableCell>
                     </TableRow>

@@ -131,17 +131,17 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await writeOff.getByRole("button", { name: "Dar baixa" }).click();
   await expect(page.getByText("Baixa registrada.")).toBeVisible();
   await expect(lotRow(page, sub)).toHaveCount(0);
-  const history = page.getByRole("table", { name: "Histórico de movimentos do material" });
+  const history = page.getByRole("table", { name: "Histórico de movimentações do material" });
   await expect(history).toContainText("Transferência");
   await expect(history).toContainText("Consumo");
   await expect(page.getByLabel("Abaixo do mínimo")).toBeVisible();
 
   // lista por local: sem divisão escolhida, a aba é "Todos" (a primeira); a divisão filtra
   await page.goto("/inventario/materiais");
-  const tabs = page.getByRole("navigation", { name: "Locais" });
+  const tabs = page.getByRole("navigation", { name: "Divisões" });
   await expect(tabs.getByRole("link").first()).toHaveText("Todos");
   await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Todos os locais" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Todas as divisões" })).toBeVisible();
   await tabs.getByRole("link", { name: root }).click();
   await expect(page).toHaveURL(/divisao=[0-9a-f-]{36}/);
   await expect(page.getByRole("link", { name: lotMaterial })).toBeVisible();
@@ -188,7 +188,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "Ruim" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/estado=ruim/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}&estado=bom,ruim`);
   await expect(line).toBeVisible();
 
@@ -198,7 +198,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "No mínimo ou acima" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/minimo=ok/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Quantidade").click();
   await page.getByRole("checkbox", { name: "Abaixo do mínimo" }).click();
   await page.getByRole("checkbox", { name: "No mínimo ou acima" }).click();
@@ -211,20 +211,20 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.getByRole("checkbox", { name: "Sem validade" }).click();
   await page.getByRole("button", { name: "Aplicar" }).click();
   await expect(page).toHaveURL(/validade=vencido%2Cvalido/);
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Validade").click();
   await page.getByRole("button", { name: "Remover filtro" }).click();
   await expect(line).toBeVisible();
 
   // menu do Valor unitário: faixa acima do valor do lote some; abaixo aparece
   await columnMenu("Valor unitário").click();
-  await page.getByLabel("De (R$)").fill("2.000");
+  await page.getByLabel("De", { exact: true }).fill("2.000");
   await page.getByRole("button", { name: "Aplicar" }).click();
-  await expect(page.getByText("Nenhum material encontrado.")).toBeVisible();
+  await expect(page.getByText("Nenhum material com estes filtros.")).toBeVisible();
   await columnMenu("Valor unitário").click();
-  await expect(page.getByLabel("De (R$)")).toHaveValue("2.000");
-  await page.getByLabel("De (R$)").fill("1.000");
-  await page.getByLabel("De (R$)").press("Enter");
+  await expect(page.getByLabel("De", { exact: true })).toHaveValue("2.000,00");
+  await page.getByLabel("De", { exact: true }).fill("1.000");
+  await page.getByLabel("De", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/unitario_de=1\.000/);
   await expect(line).toBeVisible();
 
@@ -280,7 +280,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await add.getByLabel("Quantidade").fill("2");
   await add.getByRole("button", { name: "Adicionar" }).click();
   await expect(chief.getByText(/^(Lote adicionado|Somado ao lote igual que já existia)\.$/)).toBeVisible();
-  const history = chief.getByRole("table", { name: "Histórico de movimentos do material" });
+  const history = chief.getByRole("table", { name: "Histórico de movimentações do material" });
   const mine = history.getByRole("row").nth(1); // mais novo primeiro
   await expect(mine).toContainText("Para revisar");
   await mine.getByRole("button", { name: "Detalhes da revisão" }).click();
@@ -289,7 +289,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
 
   // o chefe não altera divisões
   await chief.goto("/inventario/configuracoes/divisoes");
-  await expect(chief.getByText("Só o gestor do inventário altera as divisões.")).toBeVisible();
+  await expect(chief.getByText("Só Editores do Inventário alteram as divisões.")).toBeVisible();
   await expect(chief.getByRole("button", { name: "Nova divisão" })).toHaveCount(0);
   await chief.context().close();
 
@@ -303,7 +303,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await row.getByRole("checkbox").click();
   await page.getByLabel("Nota da revisão (opcional)").fill("conferido com o chefe");
   await page.getByRole("button", { name: "Marcar como revisado (1)" }).click();
-  await expect(page.getByText("Movimento revisado.")).toBeVisible();
+  await expect(page.getByText("Movimentação revisada.")).toBeVisible();
   await expect(list.getByRole("row").filter({ hasText: lotMaterial })).toHaveCount(0);
   await page.goto(`/inventario/movimentacoes?revisao=revisado`);
   const reviewed = page
@@ -320,7 +320,7 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
   await page.goto("/rapido");
   await page.getByLabel("Buscar material").fill(lotMaterial);
   await page.getByRole("button", { name: "Buscar" }).click();
-  await page.getByRole("link", { name: new RegExp(lotMaterial) }).click();
+  await page.getByRole("link", { name: new RegExp(`^${lotMaterial}`) }).click();
   await page.getByRole("link", { name: /Retirar \/ consumir/ }).click();
   await page.getByRole("radio").first().click();
   await expect(page.getByLabel(/Quantidade retirada/)).toHaveValue("1");
@@ -390,6 +390,7 @@ test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   await expect(viewer).toHaveURL(/\/inventario\/materiais$/);
   await viewer.goto("/rapido/inventario/novo");
   await expect(viewer).toHaveURL(/\/rapido$|\/$/);
-  await expect(viewer.getByLabel("Buscar material")).toHaveCount(0);
+  // volta ao Início, que tem a busca geral (para consultar), mas sem o Registro rápido
+  await expect(viewer.getByRole("link", { name: "Registro rápido" })).toHaveCount(0);
   await viewer.context().close();
 });

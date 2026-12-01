@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
@@ -17,7 +18,7 @@ import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
-import { DragHandle, DragHandleSpacer, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
+import { DragHandle, DROP_CLASS, useTreeDrag, type DropPlace, type HandleProps } from "@geas/ui/components/tree-drag";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { Textarea } from "@geas/ui/components/textarea";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
@@ -28,7 +29,6 @@ import {
   saveLocation,
   setLocationActive,
 } from "@/app/(inventario)/inventario/configuracoes/divisoes/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { placeError, placeLocal } from "@/lib/inventory/locations";
 
 import type { LocationItem } from "@/lib/inventory/model";
@@ -51,7 +51,11 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
       placeLocal(items, move.id, move.target, move.place),
   );
   const [placing, startPlacing] = useTransition();
+  const byId = new Map(locations.map((location) => [location.id, location]));
   const drag = useTreeDrag({
+    order: locations.map((location) => location.id),
+    parentOf: (id) => byId.get(id)?.parentId ?? null,
+    labelOf: (id) => byId.get(id)?.name ?? "",
     dropError: (id, target, place) => placeError(locations, id, target, place),
     onDrop: (id, target, place) =>
       startPlacing(async () => {
@@ -78,21 +82,21 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
         )}
       </SectionHeader>
       {locations.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma divisão cadastrada ainda.</p>
+        <EmptyState title="Nenhuma divisão cadastrada ainda." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">
             <TableCaption className="sr-only">Divisões do inventário</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Divisão</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28 text-right")} title="Lotes com saldo e peças nesta divisão">
+                <TableHead>Divisão</TableHead>
+                <TableHead className={cn("w-28 text-right")} title="Lotes com saldo e peças nesta divisão">
                   Aqui
                 </TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-36 text-right")} title="Somando as subdivisões">
+                <TableHead className={cn("w-36 text-right")} title="Somando as subdivisões">
                   Com subdivisões
                 </TableHead>
-                <TableHead className={cn(HEAD_CLASS, canManage ? "w-64" : "w-24")}>Status</TableHead>
+                <TableHead className={cn(canManage ? "w-64" : "w-24")}>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -101,7 +105,7 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
                   key={location.id}
                   location={location}
                   canManage={canManage}
-                  draggable={canManage && !placing}
+                  placing={placing}
                   dragging={drag.dragKey === location.id}
                   drop={drag.dropFor(location.id)}
                   rowProps={drag.rowProps(location.id)}
@@ -151,11 +155,11 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
 type RowProps = {
   location: LocationItem;
   canManage: boolean;
-  draggable: boolean;
+  placing: boolean;
   dragging: boolean;
   drop: DropPlace | null;
   rowProps: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
-  handleProps: { onDragStart: () => void; onDragEnd: () => void };
+  handleProps: HandleProps;
   onEdit: () => void;
   onAddChild: () => void;
 };
@@ -163,7 +167,7 @@ type RowProps = {
 function LocationRow({
   location,
   canManage,
-  draggable,
+  placing,
   dragging,
   drop,
   rowProps,
@@ -178,9 +182,9 @@ function LocationRow({
       className={cn(!location.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
       {...rowProps}
     >
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         <div className="flex items-center gap-1.5">
-          {canManage && (draggable ? <DragHandle id={location.id} {...handleProps} /> : <DragHandleSpacer />)}
+          {canManage && <DragHandle id={location.id} disabled={placing} {...handleProps} />}
           <div
             style={{ marginLeft: `${location.depth * 1.25}rem` }}
             className={cn("min-w-0 flex-1", location.depth > 0 && "border-l border-dashed")}
@@ -197,11 +201,11 @@ function LocationRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num")}>
+      <TableCell className={cn("text-right num")}>
         {location.own || <span className="text-muted-foreground">—</span>}
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num text-muted-foreground")}>{location.total}</TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("text-right num text-muted-foreground")}>{location.total}</TableCell>
+      <TableCell>
         <div className="flex items-center gap-2">
           <Badge size="md" variant={location.active ? "success" : "muted"}>
             {location.active ? "Ativa" : "Inativa"}

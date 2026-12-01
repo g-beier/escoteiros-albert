@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useState } from "react";
 import { IconLink, IconPencil, IconPlus } from "@tabler/icons-react";
@@ -13,7 +14,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from "@geas/ui/lib/utils";
 import { addRelative, unlinkRelative, updateRelative } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   KINSHIPS,
   kinshipLabels,
@@ -81,18 +81,18 @@ export function AssociateRelatives({
         )}
       </SectionHeader>
       {ordered.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhum responsável cadastrado.</p>
+        <EmptyState title="Nenhum responsável cadastrado." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[620px]">
             <TableCaption className="sr-only">Responsáveis do jovem</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Nome</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Parentesco</TableHead>
-                <TableHead className={HEAD_CLASS}>Papel</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead className={cn("w-28")}>Parentesco</TableHead>
+                <TableHead>Papel</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-48")}>
+                  <TableHead className={cn("w-48")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -101,7 +101,7 @@ export function AssociateRelatives({
             <TableBody>
               {ordered.map((link) => (
                 <TableRow key={link.id}>
-                  <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                  <TableCell className={cn("whitespace-normal")}>
                     <span className="font-medium">{link.relative_name}</span>
                     {(link.relative_associate_id || link.sibling_count > 0) && (
                       <span className="block text-[11px] text-muted-foreground">
@@ -118,12 +118,12 @@ export function AssociateRelatives({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className={CELL_CLASS}>{kinshipText(link)}</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "whitespace-normal text-muted-foreground")}>
+                  <TableCell>{kinshipText(link)}</TableCell>
+                  <TableCell className={cn("whitespace-normal text-muted-foreground")}>
                     {roleText(link) || "—"}
                   </TableCell>
                   {canEdit && (
-                    <TableCell className={CELL_CLASS}>
+                    <TableCell>
                       <div className="flex items-center gap-1.5">
                         <Button
                           variant="ghost"

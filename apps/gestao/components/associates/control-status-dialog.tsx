@@ -84,7 +84,7 @@ function useDialogAction(
 ) {
   return useActionState(async (previous: ActionResult, data: FormData) => {
     const result = await action(previous, data);
-    if (result.error) toast.error(result.error);
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) {
       toast.success(result.success);
       onClose();
@@ -108,7 +108,7 @@ function StatusForm({
   const [statusDate, setStatusDate] = useState(row?.status_date ?? today);
   // validade gravada vale para a data gravada: mudou a data, volta a ser calculada (ou digitada de novo)
   const [validUntil, setValidUntil] = useState(row?.valid_until ?? "");
-  const [, save, saving] = useDialogAction(setControlStatus, onClose);
+  const [saveState, save, saving] = useDialogAction(setControlStatus, onClose);
   const [, clear, clearing] = useDialogAction(clearControlStatus, onClose);
   const suggested = status === "ok" ? suggestedValidUntil(statusDate || null, item.validity_months, today) : null;
   const statusField = (
@@ -150,7 +150,11 @@ function StatusForm({
           )}
         </DialogDescription>
       </DialogHeader>
-      <ActionForm action={(data) => (data.get("acao") === "apagar" ? clear : save)(data)} className="grid gap-3">
+      <ActionForm
+        action={(data) => (data.get("acao") === "apagar" ? clear : save)(data)}
+        result={saveState}
+        className="grid gap-3"
+      >
         <input type="hidden" name={person.relative ? "relativeId" : "associateId"} value={person.id} />
         <input type="hidden" name="itemId" value={item.id} />
         <input type="hidden" name="status" value={status} />

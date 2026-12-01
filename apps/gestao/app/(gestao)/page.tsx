@@ -1,9 +1,9 @@
 import { Link } from "@geas/ui/components/link";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
 import {
   IconArrowRight,
   IconAward,
-  IconBolt,
   IconExternalLink,
   IconCake,
   IconCircleCheck,
@@ -17,14 +17,15 @@ import { ListCard, StatCard } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { dateBR, formatCents } from "@/lib/format";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
-import { DATES_AFTER_DAYS, DATES_BEFORE_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
+import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
 import { ageYearsMonthsLabel } from "@/lib/associates/model";
-import { lifeBranchShort, STAR_NOTICE_DAYS } from "@/lib/associates/scout-life";
+import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
@@ -77,6 +78,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
+  // Nada no ano e nenhum saldo: em vez de quatro R$ 0,00, o primeiro passo.
+  const financeEmpty = accounts.length === 0 || (income === 0 && expense === 0 && inAccounts === 0);
 
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const lateTransitions = associates.transitions.filter((t) => t.level === "critico").length;
@@ -99,7 +102,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
-  const canQuick = member.finance.canWrite || member.inventory.canWrite || member.associates.canWrite;
   const alerts: Alert[] = (
     [
       {
@@ -129,7 +131,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       {
         module: "inventario",
         count: inventory.pendingReview ?? 0,
-        label: plural(inventory.pendingReview ?? 0, "movimento para revisar", "movimentos para revisar"),
+        label: plural(inventory.pendingReview ?? 0, "movimentação para revisar", "movimentações para revisar"),
         href: "/inventario/movimentacoes?revisao=para_revisar",
       },
       {
@@ -147,11 +149,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       {
         module: "associados",
         count: associatesReview,
-        label: plural(
-          associatesReview,
-          "cadastro do registro rápido para revisar",
-          "cadastros do registro rápido para revisar",
-        ),
+        label: plural(associatesReview, "cadastro para revisar", "cadastros para revisar"),
         href: REVIEW_HREF.associados,
       },
       {
@@ -201,8 +199,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         count: expiring,
         label: plural(
           expiring,
-          `registro vencendo em ${VALIDITY_WARNING_DAYS} dias`,
-          `registros vencendo em ${VALIDITY_WARNING_DAYS} dias`,
+          `registro vence nos próximos ${VALIDITY_WARNING_DAYS} dias`,
+          `registros vencem nos próximos ${VALIDITY_WARNING_DAYS} dias`,
         ),
         href: "/#expiries-title",
       },
@@ -211,8 +209,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         count: inventory.expiringSoon,
         label: plural(
           inventory.expiringSoon,
-          `lote vencendo em ${EXPIRY_WARNING_DAYS} dias`,
-          `lotes vencendo em ${EXPIRY_WARNING_DAYS} dias`,
+          `lote vence nos próximos ${EXPIRY_WARNING_DAYS} dias`,
+          `lotes vencem nos próximos ${EXPIRY_WARNING_DAYS} dias`,
         ),
         href: "/inventario/materiais?validade=valido&ordem=validade",
       },
@@ -222,13 +220,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   // Listas vazias viram uma linha em "Sem novidades", em vez de uma caixa vazia cada.
   const quiet = [
     ...(associatesFull && associates.expiries.length === 0
-      ? [{ title: "Vencimentos de registro", text: `nenhum vencido nem vencendo em ${VALIDITY_WARNING_DAYS} dias` }]
+      ? [{ title: "Vencimentos de registro", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
       : []),
     ...(associates.stars.length === 0
       ? [
           {
             title: "Estrelas de atividade",
-            text: `nenhuma a entregar nem completando em ${STAR_NOTICE_DAYS} dias${scopeNote}`,
+            text: `nenhuma a entregar${scopeNote}`,
           },
         ]
       : []),
@@ -236,7 +234,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       ? [
           {
             title: "Aniversários e promessas",
-            text: `nenhum entre ${DATES_BEFORE_DAYS} dias atrás e ${DATES_AFTER_DAYS} à frente${scopeNote}`,
+            text: `nenhum nos próximos ${DATES_AFTER_DAYS} dias${scopeNote}`,
           },
         ]
       : []),
@@ -245,16 +243,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       : []),
   ];
 
+  // Busca geral: cada lado só para quem vê o módulo.
+  const searchScope = { materials: member.inventory.canRead, associates: member.associates.canRead };
+  const searchLabel =
+    searchScope.materials && searchScope.associates
+      ? "Buscar material ou associado"
+      : searchScope.materials
+        ? "Buscar material"
+        : searchScope.associates
+          ? "Buscar associado"
+          : null;
+
   return (
     <div className="shell">
-      <GestaoHeader current="/" member={member} quick={canQuick} />
+      <GestaoHeader current="/" member={member} />
       <PageBody>
-        {/* Registro rápido é a ação principal do Início (primário, à direita); as demais, conforme as permissões, são
-          secundárias e ficam à esquerda dele. */}
+        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro, conforme as permissões,
+          à direita, todos secundários (o Registro rápido fica no cabeçalho). */}
         <PageHeader
           title="Início"
           hideTitle
-          tabs={scopeTabs}
+          tabs={
+            <>
+              {scopeTabs}
+              {searchLabel && <GlobalSearch label={searchLabel} className="min-w-60 flex-1 sm:max-w-xl" />}
+            </>
+          }
           actions={
             <>
               {member.finance.canWrite && <NewEntryButton returnHref="" variant="outline" />}
@@ -263,9 +277,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                   <IconPlus data-icon="inline-start" /> Novo material
                 </Link>
               )}
-              {canQuick && (
-                <Link href="/rapido" className={buttonVariants({ size: "lg" })}>
-                  <IconBolt data-icon="inline-start" /> Registro rápido
+              {member.associates.canWrite && (
+                <Link href="/associados/novo" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                  <IconPlus data-icon="inline-start" /> Novo associado
                 </Link>
               )}
             </>
@@ -295,7 +309,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                       <span
                         className={cn(
                           "shrink-0 text-[11px] font-bold tracking-wider uppercase",
-                          `geas-app--${alert.module}`,
+                          "text-muted-foreground",
                         )}
                       >
                         {MODULE_LABEL[alert.module]}
@@ -359,7 +373,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                         </span>
                       </span>
                       <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                        {s.star.dueOn <= today ? `desde ${dateBR(s.star.dueOn)}` : `em ${dateBR(s.star.dueOn)}`}
+                        {s.star.dueOn <= today
+                          ? `a entregar desde ${dayMonth(s.star.dueOn)}`
+                          : `em ${dateBR(s.star.dueOn)}`}
                       </Badge>
                     </PersonLink>
                   </li>
@@ -468,35 +484,66 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
           )}
           {finance && (
             <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo do financeiro">
-              <StatCard
-                label="Saldo nas contas hoje"
-                value={formatCents(inAccounts)}
-                tone={inAccounts < 0 ? "destructive" : "neutral"}
-              />
-              <StatCard
-                label={`Saldo de ${year}`}
-                value={formatCents(income - expense)}
-                tone={income - expense < 0 ? "destructive" : "neutral"}
-              />
-              <StatCard label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
-              <StatCard label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+              {financeEmpty ? (
+                <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+              ) : (
+                <>
+                  <StatCard
+                    label="Saldo nas contas hoje"
+                    value={formatCents(inAccounts)}
+                    tone={inAccounts < 0 ? "destructive" : "neutral"}
+                  />
+                  <StatCard
+                    label={`Resultado de ${year}`}
+                    value={formatCents(income - expense)}
+                    tone={income - expense < 0 ? "destructive" : "neutral"}
+                  />
+                  <StatCard label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
+                  <StatCard label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+                </>
+              )}
             </ModuleCard>
           )}
           {member.inventory.canRead && (
             <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais do inventário">
-              <StatCard label="Materiais" value={inventory.materials} href="/inventario/materiais" />
-              <StatCard label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-              <StatCard
-                label="Abaixo do mínimo"
-                value={inventory.belowMinimum}
-                tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
-              />
-              <StatCard
-                label="Lotes vencidos"
-                value={inventory.expired}
-                tone={inventory.expired > 0 ? "destructive" : "neutral"}
-                href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
-              />
+              {inventory.materials === 0 ? (
+                <EmptyState
+                  className="col-span-2 py-4"
+                  title="Nenhum material cadastrado ainda."
+                  description={
+                    member.inventory.canWrite
+                      ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
+                      : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+                  }
+                  action={
+                    member.inventory.canWrite && (
+                      <>
+                        {member.inventory.canReview && (
+                          <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                            Importar planilha
+                          </Link>
+                        )}
+                      </>
+                    )
+                  }
+                />
+              ) : (
+                <>
+                  <StatCard label="Materiais" value={inventory.materials} href="/inventario/materiais" />
+                  <StatCard label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+                  <StatCard
+                    label="Abaixo do mínimo"
+                    value={inventory.belowMinimum}
+                    tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
+                  />
+                  <StatCard
+                    label="Lotes vencidos"
+                    value={inventory.expired}
+                    tone={inventory.expired > 0 ? "destructive" : "neutral"}
+                    href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
+                  />
+                </>
+              )}
             </ModuleCard>
           )}
           <section aria-labelledby="links-title" className="overflow-hidden surface">
@@ -556,7 +603,7 @@ function ModuleCard({
   return (
     <section aria-labelledby={titleId} className="grid gap-3 surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className={cn("m-0 text-sm font-bold tracking-[.16em] uppercase", `geas-app--${module}`)}>
+        <h2 id={titleId} className={"m-0 text-sm font-bold tracking-[.16em] text-muted-foreground uppercase"}>
           {MODULE_LABEL[module]}
         </h2>
         <Link href={href} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
@@ -565,5 +612,35 @@ function ModuleCard({
       </div>
       <div className="grid grid-cols-2 gap-2.5">{children}</div>
     </section>
+  );
+}
+
+/** Financeiro sem movimento: o que fazer primeiro (conta, depois lançamentos). */
+function FinanceFirstStep({ hasAccounts, canWrite }: { hasAccounts: boolean; canWrite: boolean }) {
+  if (!canWrite)
+    return (
+      <EmptyState
+        className="col-span-2 py-4"
+        title="Ainda não há lançamentos."
+        description="Quando houver, o saldo e o resultado do ano aparecem aqui."
+      />
+    );
+  return hasAccounts ? (
+    <EmptyState
+      className="col-span-2 py-4"
+      title="Ainda não há lançamentos neste ano."
+      description="Registre a primeira receita ou despesa em Novo lançamento; o saldo e o resultado aparecem aqui."
+    />
+  ) : (
+    <EmptyState
+      className="col-span-2 py-4"
+      title="Nenhuma conta cadastrada."
+      description="Comece pelas contas do grupo (banco, caixa); depois os lançamentos entram nelas."
+      action={
+        <Link href="/financeiro/configuracoes/contas" className={buttonVariants()}>
+          Cadastrar conta
+        </Link>
+      }
+    />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
 import { IconDots, IconPlus } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
@@ -24,7 +25,6 @@ import {
   updateUnit,
   writeOffUnit,
 } from "@/app/(inventario)/inventario/materiais/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   CONDITION_LABELS,
   ORIGIN_LABELS,
@@ -170,21 +170,21 @@ export function UnitsTable({
   return (
     <>
       {current.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma peça cadastrada.</p>
+        <EmptyState title="Nenhuma peça cadastrada." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[860px]">
             <TableCaption className="sr-only">Peças do material</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(HEAD_CLASS, "w-36")}>Etiqueta</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-24")}>Cód. antigo</TableHead>
-                <TableHead className={HEAD_CLASS}>Divisão</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-32")}>Condição</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28 text-right")}>Valor</TableHead>
-                <TableHead className={HEAD_CLASS}>Descrição</TableHead>
+                <TableHead className={cn("w-36")}>Etiqueta</TableHead>
+                <TableHead className={cn("w-24")}>Cód. antigo</TableHead>
+                <TableHead>Divisão</TableHead>
+                <TableHead className={cn("w-32")}>Condição</TableHead>
+                <TableHead className={cn("w-28 text-right")}>Valor</TableHead>
+                <TableHead>Descrição</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-12")}>
+                  <TableHead className={cn("w-12")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -193,24 +193,24 @@ export function UnitsTable({
             <TableBody>
               {current.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className={cn(CELL_CLASS, "num font-semibold")}>
+                  <TableCell className={cn("num font-semibold")}>
                     {row.tag ?? <span className="font-normal text-muted-foreground">sem etiqueta</span>}
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>
+                  <TableCell className={cn("num")}>
                     {row.legacy_code ?? <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>{row.path}</TableCell>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell className={cn("whitespace-normal")}>{row.path}</TableCell>
+                  <TableCell>
                     <ConditionPill condition={row.condition} />
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "text-right num")}>
+                  <TableCell className={cn("text-right num")}>
                     {row.unit_value_cents != null ? (
                       formatCents(row.unit_value_cents)
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "max-w-80 whitespace-normal text-muted-foreground")}>
+                  <TableCell className={cn("max-w-80 whitespace-normal text-muted-foreground")}>
                     {[
                       row.description,
                       row.notes,
@@ -221,7 +221,7 @@ export function UnitsTable({
                       .join(" · ") || "—"}
                   </TableCell>
                   {canEdit && (
-                    <TableCell className={CELL_CLASS}>
+                    <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           render={

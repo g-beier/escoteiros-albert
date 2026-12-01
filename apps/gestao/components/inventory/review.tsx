@@ -29,7 +29,7 @@ const withToast =
   (action: ReviewAction): ReviewAction =>
   async (previous, formData) => {
     const result = await action(previous, formData);
-    if (result.error) toast.error(result.error);
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) (result.tone === "neutral" ? toast.info : toast.success)(result.success);
     return result;
   };
@@ -111,7 +111,7 @@ export function ReviewCheckAll() {
   const all = selected.size === ids.length;
   return (
     <Checkbox
-      aria-label="Selecionar todos os movimentos para revisar"
+      aria-label="Selecionar todas as movimentações para revisar"
       checked={all}
       indeterminate={selected.size > 0 && !all}
       onCheckedChange={(on) => setAll(Boolean(on))}

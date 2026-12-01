@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function GlobalNotFound() {
   return (
     <RootHtml module="gestao">
-      <main className="geas-page geas-page--narrow">
+      <main id="conteudo" tabIndex={-1} className="geas-page geas-page--narrow">
         <div className="geas-page-header">
           <div className="geas-page-header__row">
             <h1>Página não encontrada</h1>

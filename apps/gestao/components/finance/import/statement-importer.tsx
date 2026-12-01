@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { IconFileUpload } from "@tabler/icons-react";
 import {
   importStatementLines,
   previewStatementImport,
@@ -20,6 +19,7 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
+import { FilePicker } from "@geas/ui/components/file-picker";
 import { Label } from "@geas/ui/components/label";
 import {
   dropZeroLines,
@@ -273,17 +273,12 @@ export function StatementImporter({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="import-file">Arquivo do extrato</Label>
-            <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md border border-dashed border-input bg-card px-2 text-xs focus-within:ring-2 focus-within:ring-ring/30 hover:bg-muted/50">
-              <IconFileUpload className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{file ? file.name : "Escolher arquivo OFX…"}</span>
-              <input
-                id="import-file"
-                type="file"
-                accept=".ofx,application/x-ofx"
-                className="sr-only"
-                onChange={onFile}
-              />
-            </label>
+            <FilePicker
+              id="import-file"
+              text={file ? file.name : "Escolher arquivo OFX…"}
+              accept=".ofx,application/x-ofx"
+              onChange={onFile}
+            />
           </div>
           {file && !account && (
             <p role="alert" className="m-0 text-xs text-destructive sm:col-span-2">

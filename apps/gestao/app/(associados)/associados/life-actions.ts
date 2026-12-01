@@ -14,7 +14,7 @@ import { date, id, notes, optional, optionalId, text } from "./form-data";
 
 function branch(data: FormData, key = "branch"): ScoutBranch {
   const value = text(data, key);
-  if (!(ALL_SCOUT_BRANCHES as readonly string[]).includes(value)) throw new InputError("Escolha o ramo.");
+  if (!(ALL_SCOUT_BRANCHES as readonly string[]).includes(value)) throw new InputError("Escolha o ramo.", key);
   return value as ScoutBranch;
 }
 const optionalBranch = (data: FormData, key = "branch") => (text(data, key) ? branch(data, key) : null);
@@ -35,7 +35,7 @@ export async function savePeriod(_previous: ActionResult, formData: FormData): P
   return runAction(associatesEditorOrError, async ({ db }) => {
     const periodId = optionalId(formData, "periodId");
     const place = optional(formData, "place");
-    if (place && place.length > 80) throw new InputError("Outro grupo: no máximo 80 caracteres.");
+    if (place && place.length > 80) throw new InputError("Outro grupo: no máximo 80 caracteres.", "place");
     await life.savePeriod(db, {
       associateId: id(formData, "associateId"),
       periodId,
@@ -111,13 +111,13 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
   return runAction(associatesEditorOrError, async ({ db }) => {
     const eventId = optionalId(formData, "eventId");
     const title = text(formData, "title");
-    if (!title || title.length > 80) throw new InputError("Informe o título (até 80 caracteres).");
+    if (!title || title.length > 80) throw new InputError("Informe o título (até 80 caracteres).", "title");
     await life.saveEvent(db, {
       associateId: id(formData, "associateId"),
       eventId,
       date: date(formData, "date", "a data", true),
       title,
-      description: notes(formData, "description", 1000),
+      description: notes(formData, "description", 1000, "Descrição"),
     });
     revalidate();
     return eventId ? "Evento corrigido." : "Evento incluído.";
@@ -134,7 +134,7 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
 
 export async function saveNotes(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesEditorOrError, async ({ db }) => {
-    await life.setNotes(db, id(formData, "associateId"), notes(formData, "notes", 4000));
+    await life.setNotes(db, id(formData, "associateId"), notes(formData, "notes", 4000, "Anotações"));
     revalidate();
     return "Anotações salvas.";
   });
@@ -145,12 +145,12 @@ export async function saveExclusion(_previous: ActionResult, formData: FormData)
   return runAction(associatesEditorOrError, async ({ db }) => {
     const exclusionId = optionalId(formData, "exclusionId");
     const reason = text(formData, "reason");
-    if (!(EXCLUSION_REASONS as readonly string[]).includes(reason)) throw new InputError("Escolha o motivo.");
+    if (!(EXCLUSION_REASONS as readonly string[]).includes(reason)) throw new InputError("Escolha o motivo.", "reason");
     await life.saveExclusion(db, {
       associateId: id(formData, "associateId"),
       exclusionId,
       reason: reason as ExclusionReason,
-      note: notes(formData, "note", 500),
+      note: notes(formData, "note", 500, "Observação"),
       startedOn: date(formData, "startedOn", "o início", true),
       endedOn: date(formData, "endedOn", "o fim", true),
     });

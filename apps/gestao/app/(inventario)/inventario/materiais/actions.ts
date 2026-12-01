@@ -32,35 +32,35 @@ function integer(data: FormData, key: string, label: string, required: false): n
 function integer(data: FormData, key: string, label: string, required = true) {
   const value = text(data, key);
   if (!value) {
-    if (required) throw new InputError(`Informe ${label}.`);
+    if (required) throw new InputError(`Informe ${label}.`, key);
     return null;
   }
   if (!/^\d+$/.test(value))
-    throw new InputError(`${label[0].toUpperCase()}${label.slice(1)} deve ser um número inteiro.`);
+    throw new InputError(`${label[0].toUpperCase()}${label.slice(1)} deve ser um número inteiro.`, key);
   return Number(value);
 }
 function cents(data: FormData, key: string) {
   const value = text(data, key);
   if (!value) return null;
   const parsed = parseMoneyToCents(value, { allowNegative: false });
-  if (parsed === null) throw new InputError("Valor inválido. Use o formato 12,50.");
+  if (parsed === null) throw new InputError("Valor inválido. Use o formato 12,50.", key);
   return parsed;
 }
 function date(data: FormData, key: string) {
   const value = text(data, key);
   if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new InputError("Data inválida.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new InputError("Data inválida.", key);
   return value;
 }
 function oneOf<T extends string>(data: FormData, key: string, values: T[], fallback: T | null = null): T | null {
   const value = text(data, key);
   if (!value) return fallback;
-  if (!values.includes(value as T)) throw new InputError("Opção inválida.");
+  if (!values.includes(value as T)) throw new InputError("Opção inválida.", key);
   return value as T;
 }
 function reason(data: FormData) {
   const value = oneOf(data, "reason", REASONS);
-  if (!value) throw new InputError("Escolha o motivo da baixa.");
+  if (!value) throw new InputError("Escolha o motivo da baixa.", "reason");
   return value;
 }
 
@@ -91,9 +91,9 @@ const MAX_UNITS_ON_CREATE = 50;
 /** Primeira entrada pedida no cadastro, já validada (antes de gravar o material). */
 function firstEntry(formData: FormData, tracking: Tracking) {
   const locationId = optionalId(formData, "locationId");
-  if (!locationId) throw new InputError("Escolha a divisão da primeira entrada.");
+  if (!locationId) throw new InputError("Escolha a divisão da primeira entrada.", "locationId");
   const quantity = integer(formData, "quantity", "a quantidade");
-  if (quantity < 1) throw new InputError("A quantidade deve ser pelo menos 1.");
+  if (quantity < 1) throw new InputError("A quantidade deve ser pelo menos 1.", "quantity");
   if (tracking === "unit" && quantity > MAX_UNITS_ON_CREATE)
     throw new InputError(`No cadastro, registre até ${MAX_UNITS_ON_CREATE} peças; as demais, no detalhe do material.`);
   return {
@@ -113,7 +113,7 @@ export async function saveMaterial(_previous: ActionResult, formData: FormData):
   let savedId = "";
   const result = await runAction(inventoryWriterOrError, async ({ db, groupId }) => {
     const tracking = oneOf<Tracking>(formData, "tracking", ["unit", "lot"]);
-    if (!tracking) throw new InputError("Escolha se o material é controlado por peça ou por quantidade.");
+    if (!tracking) throw new InputError("Escolha se o material é controlado por peça ou por quantidade.", "tracking");
     const id = optionalId(formData, "id");
     const stock = !id && formData.get("withStock") === "on" ? firstEntry(formData, tracking) : null;
     savedId = await materials.save(db, groupId, {
@@ -190,7 +190,7 @@ export async function setLotSale(_previous: ActionResult, formData: FormData) {
       salePriceCents,
       integer(formData, "quantity", "a quantidade"),
     );
-    return forSale ? "Lote à venda na Lojinha." : "Lote fora da venda.";
+    return forSale ? "Lote à venda na Lojinha." : "Lote retirado da venda.";
   });
 }
 
@@ -350,7 +350,7 @@ const BULK_DONE: Record<BulkAction, string> = {
   condicao: "Condição registrada",
   baixa: "Baixa registrada",
   familia: "Família alterada",
-  consumivel: "Cadastro alterado",
+  consumivel: "Consumível alterado",
   venda: "Lojinha atualizada",
 };
 
@@ -427,7 +427,7 @@ export async function updateUnit(_previous: ActionResult, formData: FormData) {
 /** Ordem dos materiais de uma divisão (tela Ordenar): a lista inteira, na ordem da tela. Só Editor. */
 export async function orderMaterials(locationId: string, materialIds: string[]): Promise<ActionResult> {
   return runAction(
-    () => inventoryEditorOrError("Apenas editores do Inventário ordenam os materiais."),
+    () => inventoryEditorOrError("Só Editores do Inventário ordenam os materiais."),
     async ({ db }) => {
       const uuid = /^[0-9a-f-]{36}$/i;
       if (!uuid.test(locationId) || !materialIds.every((value) => uuid.test(value)))

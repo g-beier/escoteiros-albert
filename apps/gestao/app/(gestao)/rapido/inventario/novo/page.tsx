@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
+import { QUICK_FIELDS } from "@/components/shell/quick-fields";
+import { cn } from "@geas/ui/lib/utils";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { QuickForm } from "@/components/inventory/quick/quick-form";
@@ -9,7 +11,7 @@ import * as families from "@/lib/server/inventory/families";
 import * as locations from "@/lib/server/inventory/locations";
 import { pageSession } from "@/lib/server/session";
 
-/** Cadastro rápido: o material e a primeira entrada de uma vez; o gestor completa valor e detalhes na revisão. */
+/** Cadastro rápido: o material e a primeira entrada de uma vez; quem revisa completa valor e detalhes. */
 export default async function QuickNewMaterial() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -20,16 +22,21 @@ export default async function QuickNewMaterial() {
   ]);
   return (
     <div className="shell">
-      <GestaoHeader current="/rapido/inventario/novo" member={member} quick />
-      <PageBody width="narrow">
+      <GestaoHeader current="/rapido/inventario/novo" member={member} />
+      <PageBody width="compact">
         <PageHeader
-          title="Cadastrar material"
-          crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Cadastrar material" }]}
-          description="Só o essencial: nome, controle, onde está e quanto tem. Valor, origem e os demais dados ficam para o gestor completar."
+          title="Material novo"
+          crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Material novo" }]}
+          description="Só o essencial: nome, controle, onde está e quanto tem. Valor, origem e os demais dados ficam para quem revisa completar."
         />
         <SectionCard>
-          <div className="p-4">
-            <QuickForm kind="novo" locations={locationOptions(paths)} families={familyOptions} />
+          <div className={cn("p-4", QUICK_FIELDS)}>
+            <QuickForm
+              kind="novo"
+              locations={locationOptions(paths)}
+              families={familyOptions}
+              userId={member.user.id}
+            />
           </div>
         </SectionCard>
       </PageBody>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { FieldIds } from "@geas/ui/lib/field-error";
+import { showActionError } from "@geas/ui/lib/use-action-toast";
 import { IconArrowDownLeft, IconArrowUpRight, IconCash, IconPlus, IconReceipt2, IconTrash } from "@tabler/icons-react";
 import { createDebtLines, createEntry, deleteEntry, updateEntry } from "@/app/actions";
 import { createEntryFromStatementLine } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
@@ -18,6 +20,7 @@ import {
   DialogTitle,
 } from "@geas/ui/components/dialog";
 import { Input } from "@geas/ui/components/input";
+import { MoneyInput } from "@geas/ui/components/money-input";
 import { Textarea } from "@geas/ui/components/textarea";
 import { NOTES_MAX } from "@/lib/finance/entry-schema";
 import { Label } from "@geas/ui/components/label";
@@ -192,12 +195,42 @@ const kindFor = (direction: Direction | null) =>
 const directionSign = (direction: Direction | null) => (direction === "saida" ? -1 : 1);
 
 /** Opções ativas, mais as inativas já usadas no lançamento. */
-function visibleOptions(items: CatalogItem[], used: string[]): Option[] {
+function visibleOptions(items: CatalogItem[], used: string[], inactive = "inativa"): Option[] {
   return items
     .filter((item) => item.active || used.includes(item.id))
-    .map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (inativo)` }));
+    .map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (${inactive})` }));
 }
 
+/** Campo da action (entrySchema) → id do controle no formulário, para o erro aparecer no campo certo. */
+const ENTRY_FIELD_IDS: FieldIds = (field) => {
+  const top: Record<string, string> = {
+    date: "entry-date",
+    name: "entry-name",
+    totalCents: "entry-total",
+    paymentMethodId: "entry-payment",
+    accountId: "entry-account",
+    document: "entry-document",
+    notes: "entry-notes",
+  };
+  if (top[field]) return top[field];
+  const split = field.match(/^splits\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  if (split) return `split-${SPLIT_ID[split[2]]}-${split[1]}`;
+  const debt = field.match(/^debtLines\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  if (debt) return `debt-${SPLIT_ID[debt[2]]}-${debt[1]}`;
+  return undefined;
+};
+const SPLIT_ID: Record<string, string> = {
+  categoryId: "category",
+  description: "description",
+  associateId: "associate",
+  amountCents: "amount",
+};
+/** "Lançar dívida" (só linhas de dívida): `lines.N.*` são as linhas de dívida do formulário. */
+const DEBT_ONLY_FIELD_IDS: FieldIds = (field) => {
+  if (field === "date") return "entry-date";
+  const line = field.match(/^lines\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  return line ? `debt-${SPLIT_ID[line[2]]}-${line[1]}` : undefined;
+};
 export function EntryForm({
   entry,
   catalogs,
@@ -215,6 +248,7 @@ export function EntryForm({
   receive?: DebtReceivePrefill;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive));
   const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive));
   const [receiving, setReceiving] = useState(false);
@@ -265,10 +299,11 @@ export function EntryForm({
     () => ({
       paymentMethods: visibleOptions(catalogs.paymentMethods, [draft.paymentMethodId]),
       accounts: visibleOptions(catalogs.accounts, [saved.accountId]),
-      associates: visibleOptions(catalogs.associates, [
-        ...draft.splits.map((s) => s.associateId),
-        ...draft.debtLines.map((l) => l.associateId),
-      ]),
+      associates: visibleOptions(
+        catalogs.associates,
+        [...draft.splits.map((s) => s.associateId), ...draft.debtLines.map((l) => l.associateId)],
+        "inativo",
+      ),
     }),
     [catalogs, draft.splits, draft.debtLines, draft.paymentMethodId, saved.accountId],
   );
@@ -471,10 +506,8 @@ export function EntryForm({
     };
     startTransition(async () => {
       const result = await createDebtLines(payload);
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(formRef.current, result, DEBT_ONLY_FIELD_IDS);
+      if (result.error) return;
       toast.success("Dívida lançada em Devedores (nada entrou no caixa).");
       router.push(backHref);
     });
@@ -522,10 +555,8 @@ export function EntryForm({
         : fromLine
           ? await createEntryFromStatementLine(fromLine.id, payload)
           : await createEntry(payload);
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(formRef.current, result, ENTRY_FIELD_IDS);
+      if (result.error) return;
       if (!entry) {
         toast.success(
           fromLine
@@ -579,7 +610,7 @@ export function EntryForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form ref={formRef} onSubmit={submit} className="grid gap-5">
       <fieldset disabled={readOnly} className="grid gap-3">
         <legend className="mb-2 text-sm font-semibold">Linha do extrato</legend>
         <div role="radiogroup" aria-label="Tipo do lançamento" className="flex flex-wrap items-center gap-2">
@@ -625,22 +656,19 @@ export function EntryForm({
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="entry-total">
-              Valor total (R$)
+              Valor total
               {draft.direction && (
                 <span className={cn("ml-1", draft.direction === "saida" ? "text-destructive" : "text-success")}>
                   · {draft.direction === "saida" ? "saída" : "entrada"}
                 </span>
               )}
             </Label>
-            <Input
+            <MoneyInput
               id="entry-total"
-              inputMode="decimal"
-              placeholder="0,00"
               value={draft.total}
-              onChange={(e) => update({ total: e.target.value })}
+              onValueChange={(total) => update({ total })}
               readOnly={locked}
               title={locked ? "Valor da linha do extrato" : undefined}
-              className="text-right num"
               required={!onlyDebt && draft.debtLines.length === 0}
             />
           </div>
@@ -772,25 +800,22 @@ export function EntryForm({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`split-amount-${index}`}>
-                Valor (R$)
+                Valor
                 {split.categoryId && (
                   <span className={cn("ml-1", splitSign(split) < 0 ? "text-destructive" : "text-success")}>
                     {splitSign(split) < 0 ? "−" : "+"}
                   </span>
                 )}
               </Label>
-              <Input
+              <MoneyInput
                 id={`split-amount-${index}`}
-                inputMode="decimal"
-                placeholder="0,00"
                 value={split.amount}
-                onChange={(e) => updateSplit(split.key, { amount: e.target.value, auto: false })}
+                onValueChange={(amount) => updateSplit(split.key, { amount, auto: false })}
                 title={
                   itemsOf(split).length
                     ? "Sugerido: itens vendidos − linhas de dívida − outros rateios da rubrica"
                     : undefined
                 }
-                className="text-right num"
                 required={!onlyDebt}
               />
             </div>
@@ -924,14 +949,11 @@ export function EntryForm({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`debt-amount-${index}`}>Valor (R$)</Label>
-              <Input
+              <Label htmlFor={`debt-amount-${index}`}>Valor</Label>
+              <MoneyInput
                 id={`debt-amount-${index}`}
-                inputMode="decimal"
-                placeholder="0,00"
                 value={line.amount}
-                onChange={(e) => updateLine(line.key, { amount: e.target.value })}
-                className="text-right num"
+                onValueChange={(amount) => updateLine(line.key, { amount })}
                 required
               />
             </div>
@@ -1168,16 +1190,14 @@ function ReceiveDialog({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="receive-amount">Valor recebido (R$)</Label>
-            <Input
+            <Label htmlFor="receive-amount">Valor recebido</Label>
+            <MoneyInput
               id="receive-amount"
-              inputMode="decimal"
               value={received}
               disabled={!associateId}
-              className="text-right num"
-              onChange={(e) => {
-                setReceived(e.target.value);
-                distribute(Math.abs(parseMoneyToCents(e.target.value) ?? 0));
+              onValueChange={(text, cents) => {
+                setReceived(text);
+                distribute(Math.abs(cents ?? 0));
               }}
             />
           </div>
@@ -1194,7 +1214,7 @@ function ReceiveDialog({
                     Falta
                   </th>
                   <th scope="col" className="w-32 px-2 py-1 text-right font-medium">
-                    Recebe (R$)
+                    Recebe
                   </th>
                 </tr>
               </thead>
@@ -1209,13 +1229,10 @@ function ReceiveDialog({
                       <Label htmlFor={`receive-${debt.id}`} className="sr-only">
                         Quanto vai para {debt.description}
                       </Label>
-                      <Input
+                      <MoneyInput
                         id={`receive-${debt.id}`}
-                        inputMode="decimal"
-                        placeholder="0,00"
                         value={amounts[debt.id] ?? ""}
-                        className="h-7 text-right num"
-                        onChange={(e) => setAmounts((current) => ({ ...current, [debt.id]: e.target.value }))}
+                        onValueChange={(text) => setAmounts((current) => ({ ...current, [debt.id]: text }))}
                       />
                     </td>
                   </tr>

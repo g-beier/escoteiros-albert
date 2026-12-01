@@ -1,6 +1,7 @@
 import { Link } from "@geas/ui/components/link";
-import { IconArrowRight, IconFolderExclamation } from "@tabler/icons-react";
+import { IconFolderExclamation } from "@tabler/icons-react";
 import { buttonVariants } from "@geas/ui/components/button";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { StatCard as Stat } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/finance/app-header";
@@ -16,7 +17,7 @@ import { pageSession } from "@/lib/server/session";
 
 const OVERDUE_SHOWN = 12;
 
-/** Resumo do Financeiro: o ano em números, saldo das contas, mês a mês, últimos lançamentos e mensalidades atrasadas. */
+/** Resumo do Financeiro: o ano em números, saldo das contas, valores em aberto (Devedores), mês a mês, últimos lançamentos e mensalidades atrasadas. */
 export default async function FinanceSummary() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -25,16 +26,19 @@ export default async function FinanceSummary() {
   const year = currentYear();
   const today = todayInSaoPaulo();
 
-  const [months, pendingDocs, accounts, recentRows, overdue] = await Promise.all([
+  const [months, pendingDocs, accounts, recentRows, overdue, openDebts] = await Promise.all([
     home.yearMonths(db, groupId, year),
     home.pendingDocuments(db, groupId),
     home.accountBalances(db, groupId, today),
     home.recentEntries(db, groupId, today),
     home.overdueFees(db, groupId, year),
+    home.openDebtTotals(db, groupId),
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
+  // Grupo começando: em vez de seis R$ 0,00, o primeiro passo.
+  const empty = recentRows.length === 0 && income === 0 && expense === 0 && inAccounts === 0;
   // meses até o atual, ou meses com movimento (se houver lançamentos futuros)
   const thisMonth = Number(today.slice(5, 7));
   const lastMonth = Math.max(thisMonth, ...months.map((m, i) => (m.income || m.expense ? i + 1 : 0)));
@@ -49,54 +53,84 @@ export default async function FinanceSummary() {
   return (
     <div className="shell">
       <AppHeader member={member} current="/financeiro" />
-      <main className={PAGE_BODY}>
+      <main id="conteudo" tabIndex={-1} className={PAGE_BODY}>
         <PageHeader
           title={`Resumo de ${year}`}
           crumbs={[{ label: `Resumo de ${year}` }]}
-          actions={
-            <>
-              <Link
-                href="/financeiro/lancamentos/movimentacoes"
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-              >
-                Ver lançamentos <IconArrowRight data-icon="inline-end" />
-              </Link>
-              {canEdit && <NewEntryButton returnHref="" />}
-            </>
-          }
+          actions={<>{canEdit && <NewEntryButton returnHref="" />}</>}
         />
 
-        <section aria-label="Totais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Stat
-            label="Saldo nas contas hoje"
-            value={formatCents(inAccounts)}
-            tone={inAccounts < 0 ? "destructive" : "neutral"}
-          />
-          <Stat
-            label={`Receitas em ${year}`}
-            value={formatCents(income)}
-            tone="success"
-            href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
-          />
-          <Stat
-            label={`Despesas em ${year}`}
-            value={formatCents(expense)}
-            tone="destructive"
-            href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
-          />
-          <Stat
-            label={`Saldo de ${year}`}
-            value={formatCents(income - expense)}
-            tone={income - expense < 0 ? "destructive" : "neutral"}
-          />
-          <Stat
-            label="Documentos pendentes"
-            value={String(pendingDocs)}
-            tone={pendingDocs > 0 ? "warning" : "neutral"}
-            href={pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined}
-            icon={pendingDocs > 0 && <IconFolderExclamation className="size-5" aria-hidden />}
-          />
-        </section>
+        {empty ? (
+          <section aria-label="Primeiros passos" className="surface">
+            <EmptyState
+              className="py-10"
+              title={accounts.length ? `Nenhum lançamento em ${year} ainda.` : "Nenhuma conta cadastrada."}
+              description={
+                accounts.length
+                  ? "Registre as receitas e despesas em Novo lançamento, ou importe o extrato do banco (OFX) e crie os lançamentos pela conciliação. Os totais do ano aparecem aqui."
+                  : "Comece pelas contas do grupo (banco, caixa). Depois os lançamentos entram nelas e os totais do ano aparecem aqui."
+              }
+              action={
+                canEdit &&
+                (accounts.length ? (
+                  member.finance.canReview && (
+                    <Link href="/financeiro/extrato/importar" className={buttonVariants({ variant: "outline" })}>
+                      Importar extrato
+                    </Link>
+                  )
+                ) : (
+                  <Link href="/financeiro/configuracoes/contas" className={buttonVariants()}>
+                    Cadastrar conta
+                  </Link>
+                ))
+              }
+            />
+          </section>
+        ) : (
+          <section aria-label="Totais" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Stat
+              label="Saldo nas contas hoje"
+              value={formatCents(inAccounts)}
+              tone={inAccounts < 0 ? "destructive" : "neutral"}
+            />
+            <Stat
+              label={`Receitas em ${year}`}
+              value={formatCents(income)}
+              tone="success"
+              href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+            />
+            <Stat
+              label={`Despesas em ${year}`}
+              value={formatCents(expense)}
+              tone="destructive"
+              href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+            />
+            <Stat
+              label={`Resultado de ${year}`}
+              value={formatCents(income - expense)}
+              tone={income - expense < 0 ? "destructive" : "neutral"}
+            />
+            <Stat
+              label={
+                openDebts.debtors > 0
+                  ? `Valores em aberto (${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"})`
+                  : "Valores em aberto"
+              }
+              value={formatCents(openDebts.openCents)}
+              tone={openDebts.openCents > 0 ? "warning" : "neutral"}
+              href="/financeiro/mensalidades/devedores"
+            />
+            <Stat
+              label="Documentos pendentes"
+              value={String(pendingDocs)}
+              tone={pendingDocs > 0 ? "warning" : "neutral"}
+              href={
+                pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined
+              }
+              icon={pendingDocs > 0 && <IconFolderExclamation className="size-5" aria-hidden />}
+            />
+          </section>
+        )}
 
         <div className="grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)]">
           <div className="grid content-start gap-5">
@@ -105,7 +139,16 @@ export default async function FinanceSummary() {
                 Contas
               </h2>
               {accounts.length === 0 ? (
-                <p className="px-4 py-6 text-center text-xs text-muted-foreground">Nenhuma conta ativa.</p>
+                <EmptyState
+                  title="Nenhuma conta ativa."
+                  action={
+                    canEdit && (
+                      <Link href="/financeiro/configuracoes/contas" className={buttonVariants({ variant: "outline" })}>
+                        Cadastrar conta
+                      </Link>
+                    )
+                  }
+                />
               ) : (
                 <ul className="m-0 list-none p-0">
                   {accounts.map((account) => (
@@ -195,7 +238,7 @@ export default async function FinanceSummary() {
               </Link>
             </div>
             {recentRows.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum lançamento ainda.</p>
+              <EmptyState title="Nenhum lançamento ainda." />
             ) : (
               <ul className="m-0 max-h-96 list-none overflow-auto overscroll-contain p-0 lg:max-h-none lg:min-h-64 lg:flex-1 lg:[contain:size]">
                 {recentRows.map((r) => (

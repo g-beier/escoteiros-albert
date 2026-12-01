@@ -22,10 +22,36 @@ const dataLayer = (severity) => [
   },
 ];
 
+// Cores só pelos papéis do tema (packages/ui/src/theme.css, Manual de Identidade Visual): nada de hex solto, paleta do
+// Tailwind ou var(--cor-da-marca) nas classes. Formas e realces usam bg-brand-*; texto usa foreground/primary/status.
+const PALETTE =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const TAILWIND_COLOR = `/\\b(?:text|bg|border|fill|stroke|ring|outline|decoration|from|via|to|shadow)-(?:${PALETTE})-\\d{2,3}\\b/`;
+const BRAND_VAR = "/\\[var\\(--(?:purple|green|orange|yellow|gray|ink|paper|surface|line)\\b/";
+const HEX = "/#[0-9a-fA-F]{3,8}\\b/";
+const colorMessage = "Use os tokens do tema (text-foreground, bg-primary, bg-brand-*…), não cores soltas.";
+const colorRules = [
+  "error",
+  ...[TAILWIND_COLOR, BRAND_VAR].flatMap((pattern) => [
+    { selector: `Literal[value=${pattern}]`, message: colorMessage },
+    { selector: `TemplateElement[value.raw=${pattern}]`, message: colorMessage },
+  ]),
+  { selector: `JSXAttribute[name.name=/^(className|style)$/] Literal[value=${HEX}]`, message: colorMessage },
+  {
+    selector: `JSXAttribute[name.name=/^(className|style)$/] TemplateElement[value.raw=${HEX}]`,
+    message: colorMessage,
+  },
+];
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: ["**/*.{ts,tsx,mts}"], rules: { "no-restricted-imports": dataLayer("error") } },
   { files: ["lib/server/**", "e2e/**", "scripts/**"], rules: { "no-restricted-imports": "off" } },
+  {
+    files: ["app/**/*.tsx", "components/**/*.tsx"],
+    ignores: ["components/**/reports/**"],
+    rules: { "no-restricted-syntax": colorRules },
+  },
   globalIgnores([".next/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "lib/server/pg/schema.ts"]),
 ]);

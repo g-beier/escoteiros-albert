@@ -3,6 +3,8 @@
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
 import { toast } from "sonner";
+import type { FieldIds } from "@geas/ui/lib/field-error";
+import { showActionError } from "@geas/ui/lib/use-action-toast";
 import {
   IconChevronRight,
   IconDots,
@@ -49,6 +51,7 @@ import {
   DropdownMenuTrigger,
 } from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
+import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
 import { OptionCombobox, type Option } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
@@ -75,6 +78,15 @@ const receiveHref = (associateId: string, debtId?: string) =>
  * rubrica, paga só pelos rateios ligados a ela). A tesouraria vê o associado e os lançamentos; a consulta vê
  * "Devedor N" e nada que leve ao associado (o banco não entrega, ver `debt_rows`).
  */
+
+/** "Nova dívida": campo da action → id do controle (linhas `lines.N.*`). */
+const NEW_DEBT_FIELD_IDS: FieldIds = (name) => {
+  if (name === "date") return "debt-new-date";
+  if (name.startsWith("lines.") && name.endsWith(".associateId")) return "debt-new-associate";
+  const line = name.match(/^lines\.(\d+)\.(categoryId|description|amountCents)/);
+  if (!line) return undefined;
+  return `debt-new-${{ categoryId: "category", description: "description", amountCents: "amount" }[line[2]]}-${line[1]}`;
+};
 export function DebtsManager({
   debts,
   canEdit,
@@ -139,7 +151,7 @@ export function DebtsManager({
           titleId="debts-title"
           description={
             canEdit
-              ? "A consulta vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
+              ? "Quem tem acesso de Consulta vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
               : undefined
           }
         >
@@ -174,15 +186,15 @@ export function DebtsManager({
           <div className="overflow-x-auto">
             <Table className="min-w-190">
               <TableCaption className="sr-only">Contas a receber por associado</TableCaption>
-              <TableHeader className="bg-muted">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-8 w-56 px-3">Devedor / data</TableHead>
-                  <TableHead className="h-8 px-3">Rubrica e descrição</TableHead>
-                  <TableHead className="h-8 w-28 px-3 text-right">Valor</TableHead>
-                  <TableHead className="h-8 w-28 px-3 text-right">Pago</TableHead>
-                  <TableHead className="h-8 w-28 px-3">Situação</TableHead>
+                  <TableHead className="w-56">Devedor / data</TableHead>
+                  <TableHead>Rubrica e descrição</TableHead>
+                  <TableHead className="w-28 text-right">Valor</TableHead>
+                  <TableHead className="w-28 text-right">Pago</TableHead>
+                  <TableHead className="w-28">Situação</TableHead>
                   {canEdit && (
-                    <TableHead className="h-8 w-12 px-3">
+                    <TableHead className="w-12">
                       <span className="sr-only">Ações</span>
                     </TableHead>
                   )}
@@ -349,7 +361,7 @@ function AccountRow({
         )}
       </TableCell>
       {canEdit && (
-        <TableCell className="px-3 py-1">
+        <TableCell>
           {group.associateId && (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -394,8 +406,8 @@ function LineRow({
   const status = debtStatus(debt);
   return (
     <TableRow className="align-top">
-      <TableCell className="px-3 py-1.5 pl-9 num">{dateBR(debt.date)}</TableCell>
-      <TableCell className="px-3 py-1.5">
+      <TableCell className="pl-9 num">{dateBR(debt.date)}</TableCell>
+      <TableCell>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="outline" className="font-normal">
             {debt.categoryLabel}
@@ -443,20 +455,20 @@ function LineRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1.5 text-right num">{money(debt.amountCents / 100)}</TableCell>
-      <TableCell className="px-3 py-1.5 text-right num">
+      <TableCell className="text-right num">{money(debt.amountCents / 100)}</TableCell>
+      <TableCell className="text-right num">
         {debt.paidCents ? money(debt.paidCents / 100) : <span className="text-muted-foreground">—</span>}
         {status === "parcial" && (
           <div className="text-xs text-muted-foreground">faltam {money(debtOpenCents(debt) / 100)}</div>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1.5">
+      <TableCell>
         <Badge size="md" variant={STATUS_VARIANT[status]}>
           {DEBT_STATUS_LABELS[status]}
         </Badge>
       </TableCell>
       {canEdit && (
-        <TableCell className="px-3 py-1">
+        <TableCell>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -531,8 +543,9 @@ function NewDebtForm({
     Boolean(associateId) &&
     lines.every((line) => line.categoryId && line.description.trim().length >= 2 && valueOf(line) > 0);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     startSaving(async () => {
       const result = await createDebtLines({
         date,
@@ -553,10 +566,8 @@ function NewDebtForm({
           };
         }),
       });
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(form, result, NEW_DEBT_FIELD_IDS);
+      if (result.error) return;
       toast.success("Dívida anotada.");
       onDone();
     });
@@ -568,7 +579,8 @@ function NewDebtForm({
         <DialogTitle>Nova dívida</DialogTitle>
         <DialogDescription>
           Entra na conta do associado; nada entra no caixa agora. Cada linha é numa rubrica de receita: quando for paga,
-          o valor entra nela. A consulta vê as dívidas sem o associado: não escreva o nome na descrição.
+          o valor entra nela. Quem tem acesso de Consulta vê as dívidas sem o associado: não escreva o nome na
+          descrição.
         </DialogDescription>
       </DialogHeader>
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -624,15 +636,12 @@ function NewDebtForm({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={`debt-new-amount-${index}`}>Valor (R$)</Label>
-            <Input
+            <Label htmlFor={`debt-new-amount-${index}`}>Valor</Label>
+            <MoneyInput
               id={`debt-new-amount-${index}`}
-              inputMode="decimal"
-              placeholder="0,00"
-              className="text-right num"
               value={sells.has(line.categoryId) && line.items.length ? centsToInput(valueOf(line)) : line.amount}
               readOnly={sells.has(line.categoryId) && line.items.length > 0}
-              onChange={(event) => set(line.key, { amount: event.target.value })}
+              onValueChange={(amount) => set(line.key, { amount })}
               required
             />
           </div>
@@ -692,14 +701,13 @@ function LineForm({ debt, categories, onDone }: { debt: Debt; categories: Option
     ? categories
     : [{ value: debt.categoryId, label: debt.categoryLabel }, ...categories];
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     startSaving(async () => {
       const result = await updateDebtLine({ id: debt.id, date, amount, categoryId, description });
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(form, result, (name) => field(name === "categoryId" ? "category" : name));
+      if (result.error) return;
       toast.success(result.success);
       onDone();
     });
@@ -743,16 +751,8 @@ function LineForm({ debt, categories, onDone }: { debt: Debt; categories: Option
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={field("amount")}>Valor (R$)</Label>
-          <Input
-            id={field("amount")}
-            inputMode="decimal"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            readOnly={fromOrigin}
-            className="text-right num"
-            required
-          />
+          <Label htmlFor={field("amount")}>Valor</Label>
+          <MoneyInput id={field("amount")} value={amount} onValueChange={setAmount} readOnly={fromOrigin} required />
         </div>
       </div>
       <div className="grid gap-1.5">
@@ -791,14 +791,13 @@ function AgreementForm({
 }) {
   const [saving, startSaving] = useTransition();
   const [agreement, setAgreementText] = useState(initial);
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     startSaving(async () => {
       const result = await setDebtAgreement(associateId, agreement);
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(form, result, (name) => (name === "agreement" ? "debt-agreement" : undefined));
+      if (result.error) return;
       toast.success(result.success);
       onDone();
     });
@@ -807,7 +806,9 @@ function AgreementForm({
     <form className="grid gap-3" onSubmit={submit}>
       <DialogHeader>
         <DialogTitle>Acordo de pagamento</DialogTitle>
-        <DialogDescription>Da conta de {label}. A consulta vê o acordo: não escreva o nome.</DialogDescription>
+        <DialogDescription>
+          Da conta de {label}. Quem tem acesso de Consulta vê o acordo: não escreva o nome.
+        </DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
         <Label htmlFor="debt-agreement">Acordo (opcional)</Label>

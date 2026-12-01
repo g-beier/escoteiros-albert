@@ -8,6 +8,9 @@ const FAVICON_CACHE = [{ key: "Cache-Control", value: "public, max-age=31536000"
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // versão do app para o service worker (public/sw.js?v=…): cada build guarda as telas e os arquivos em caches novos
+  // e apaga os da versão anterior. GIT_SHA quando houver (imagem do Azure); senão, a hora do build.
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.GIT_SHA || String(Date.now()) },
   // imagem de produção (Dockerfile): servidor Node mínimo em .next/standalone. A raiz do monorepo entra no rastreio
   // porque @geas/ui e o node_modules ficam lá; o servidor sai em .next/standalone/apps/gestao/server.js.
   output: "standalone",
@@ -46,6 +49,9 @@ const nextConfig: NextConfig = {
         ],
       },
       { source: "/favicon.ico", headers: FAVICON_CACHE },
+      // service worker e manifest: o navegador confere a versão a cada abertura (o sw.js decide o que guarda)
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      { source: "/offline.html", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };

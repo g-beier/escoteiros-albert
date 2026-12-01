@@ -30,31 +30,29 @@ function StatementLines({ lines }: { lines: LinkedLine[] }) {
       <SectionHeader
         title="Extrato"
         titleId="statement-lines-title"
-        description="Movimentação do banco conciliada com este lançamento. O ID OFX junta os rateios à movimentação."
+        description="Movimentação do banco conciliada com este lançamento. Clique no ID OFX para ver todos os lançamentos desta movimentação."
       />
       <Table>
         <TableCaption className="sr-only">Linhas do extrato vinculadas</TableCaption>
-        <TableHeader className="bg-muted">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="h-8 px-3">Data</TableHead>
-            <TableHead className="h-8 px-3">Histórico do banco</TableHead>
-            <TableHead className="h-8 px-3">Tipo</TableHead>
-            <TableHead className="h-8 px-3">ID OFX</TableHead>
-            <TableHead className="h-8 px-3 text-right">Valor</TableHead>
+            <TableHead>Data</TableHead>
+            <TableHead>Histórico do banco</TableHead>
+            <TableHead>Tipo</TableHead>
+            <TableHead>ID OFX</TableHead>
+            <TableHead className="text-right">Valor</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {unique.map((line) => (
             <TableRow key={line.statement_line_id}>
-              <TableCell className="px-3 py-1.5 num">{dateBR(line.line_date)}</TableCell>
-              <TableCell className="px-3 py-1.5 whitespace-normal">
+              <TableCell className="num">{dateBR(line.line_date)}</TableCell>
+              <TableCell className="whitespace-normal">
                 {line.line_counterparty ?? line.line_description}
                 {line.line_counterparty && <div className="text-xs text-muted-foreground">{line.line_description}</div>}
               </TableCell>
-              <TableCell className="px-3 py-1.5">
-                {[line.line_kind, line.line_trn_type].filter(Boolean).join(" · ") || "—"}
-              </TableCell>
-              <TableCell className="px-3 py-1.5 num text-xs">
+              <TableCell>{[line.line_kind, line.line_trn_type].filter(Boolean).join(" · ") || "—"}</TableCell>
+              <TableCell className="num text-xs">
                 {line.line_external_id ? (
                   <Link
                     href={`/financeiro/lancamentos/movimentacoes?${new URLSearchParams({ de: "tudo", ofx: line.line_external_id })}`}
@@ -108,12 +106,10 @@ function History({ items }: { items: HistoryItem[] }) {
       <SectionHeader
         title="Histórico de alterações"
         titleId="history-title"
-        description="Registro de auditoria deste lançamento, dos rateios e da conciliação."
+        description="Quem mudou o quê neste lançamento, nos rateios e na conciliação."
       />
       {items.length === 0 ? (
-        <p className="m-0 px-5 py-4 text-sm text-muted-foreground">
-          Nenhum registro de auditoria para este lançamento.
-        </p>
+        <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhuma alteração registrada.</p>
       ) : (
         <ol className="m-0 list-none divide-y p-0">
           {items.map((item) => (

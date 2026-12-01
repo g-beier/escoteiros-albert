@@ -146,7 +146,7 @@ async function signInUser(email: string, googleSub: string): Promise<string> {
       "Este e-mail já entrou com outra conta Google. Peça ao administrador para refazer o cadastro.",
     );
   if (!user)
-    throw new LoginError("Este e-mail não tem acesso ao Gestão. Peça ao administrador do grupo para cadastrá-lo.");
+    throw new LoginError("Este e-mail não tem acesso ao Gestão. Peça a um administrador do Gestão para cadastrá-lo.");
   return user;
 }
 

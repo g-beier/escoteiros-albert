@@ -32,15 +32,15 @@ export default async function DebtsPage() {
   return (
     <div className="shell">
       <AppHeader member={member} current="/financeiro/mensalidades/devedores" />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Mensalidades"
           tabs={<FeeTabs current="devedores" />}
           crumbs={feeCrumbs("devedores")}
           description={
             member.finance.canReview
-              ? "A conta a receber de cada associado: tudo o que ele deve, linha a linha, cada uma na sua rubrica (mensalidade, lojinha, atividades…). Pagamentos parciais abatem as linhas pelos rateios ligados a elas (use “Receber…”). A consulta vê as dívidas e os valores, mas não de quem são."
-              : "Dívidas anotadas pela diretoria financeira, sem o nome dos associados."
+              ? "A conta a receber de cada associado: tudo o que ele deve, linha a linha, cada uma na sua rubrica (mensalidade, lojinha, atividades…). Pagamentos parciais abatem as linhas pelos rateios ligados a elas (use “Receber…”). Quem tem acesso de Consulta vê os valores, mas não os nomes."
+              : "Dívidas em aberto do grupo. Seu acesso é de Consulta: os nomes dos associados não aparecem."
           }
         />
         {error && (

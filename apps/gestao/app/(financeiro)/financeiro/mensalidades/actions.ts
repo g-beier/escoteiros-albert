@@ -1,5 +1,6 @@
 "use server";
 
+import { zodFailure } from "@/lib/action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseMoneyToCents } from "@/lib/money";
@@ -8,7 +9,7 @@ import * as debts from "@/lib/server/finance/debts";
 import * as fees from "@/lib/server/finance/fees";
 import { financeEditorOrError } from "@/lib/server/session";
 
-export type FeeResult = { error?: string; success?: string };
+export type FeeResult = { error?: string; field?: string; success?: string };
 
 const year = z.number().int().min(2000).max(2100);
 const month = z.number().int().min(3).max(12);
@@ -48,7 +49,7 @@ export async function setFeeRecord(payload: unknown): Promise<FeeResult> {
       splitIds: z.array(z.uuid()).max(50).default([]),
     })
     .safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const error = await write(FEES, (db) => fees.setRecord(db, { ...parsed.data, note: parsed.data.note || null }));
   return error ? { error } : done();
 }
@@ -82,7 +83,7 @@ export async function setFeeExemption(associateId: unknown, yearValue: unknown, 
   const parsed = z
     .object({ associateId: z.uuid(), year, reason: z.string().trim().max(120, "Motivo: no máximo 120 caracteres.") })
     .safeParse({ associateId, year: yearValue, reason });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   if (parsed.data.reason && parsed.data.reason.length < 2) return { error: "Informe o motivo." };
   const error = await write(FEES, (db) =>
     fees.setExemption(db, parsed.data.associateId, parsed.data.year, parsed.data.reason || null),
@@ -105,7 +106,7 @@ export async function saveFeeSettings(_previous: FeeSettingsState, formData: For
       dueDay: formData.get("dueDay"),
       categoryId: formData.get("categoryId") ?? "",
     });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const error = await write(SETTINGS, (db, groupId) => fees.saveSettings(db, groupId, parsed.data));
   if (error) return { error };
   revalidatePath("/financeiro/configuracoes", "layout");
@@ -147,7 +148,7 @@ export async function saveFeeYearSettings(_previous: FeeSettingsState, formData:
       discount: formData.get("discount") || "0",
       deadline: formData.get("deadline") ?? "",
     });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   if (parsed.data.discount > 0 && !parsed.data.deadline) return { error: "Informe a data-limite do desconto." };
   const { year: settingsYear, monthly, discount, deadline } = parsed.data;
   const error = await write(SETTINGS, (db, groupId) =>
@@ -174,7 +175,7 @@ export async function setFeeAssociatePrice(
       reason: z.string().trim().max(120, "Motivo: no máximo 120 caracteres."),
     })
     .safeParse({ associateId, year: yearValue, monthly, reason });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const remove = parsed.data.monthly === "";
   const cents = remove ? null : parseMoneyToCents(parsed.data.monthly);
   if (!remove && (cents === null || cents < 0)) return { error: "Informe o valor mensal (ex.: 40,00)." };
@@ -200,7 +201,7 @@ export async function addAssociateMovement(
       reason: z.string().trim().max(120, "Motivo: no máximo 120 caracteres."),
     })
     .safeParse({ associateId, date, kind, reason });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const error = await write(MOVEMENTS, (db) =>
     fees.addMovement(db, parsed.data.associateId, parsed.data.date, parsed.data.kind, parsed.data.reason || null),
   );
@@ -245,7 +246,7 @@ const debtLineSchema = z.object({
 /** Edita uma linha da conta: data, valor, rubrica e descrição (024). */
 export async function updateDebtLine(payload: unknown): Promise<FeeResult> {
   const parsed = debtLineSchema.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const { id, date, amount, categoryId, description } = parsed.data;
   const error = await write(DEBTS, (db) =>
     debts.updateLine(db, { id, date, amountCents: amount, categoryId, description }),
@@ -262,7 +263,7 @@ export async function setDebtAgreement(associateId: unknown, agreement: unknown)
     .max(300, "Acordo: no máximo 300 caracteres.")
     .safeParse(agreement ?? "");
   if (!id.success) return { error: "Associado inválido." };
-  if (!text.success) return { error: text.error.issues[0]?.message ?? "Acordo inválido." };
+  if (!text.success) return { ...zodFailure(text.error, "Acordo inválido."), field: "agreement" };
   const error = await write(DEBTS, (db, groupId) => debts.setAgreement(db, groupId, id.data, text.data || null));
   return error ? { error } : done("Acordo salvo.");
 }

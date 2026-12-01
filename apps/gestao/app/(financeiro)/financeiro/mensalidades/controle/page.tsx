@@ -57,7 +57,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip md:h-dvh md:min-h-0 md:overflow-hidden">
       <AppHeader member={member} current="/financeiro/mensalidades/controle" />
-      <PageBody width="narrow" className="md:flex md:min-h-0 md:flex-1 md:flex-col">
+      <PageBody className="md:flex md:min-h-0 md:flex-1 md:flex-col">
         <PageHeader
           title="Mensalidades"
           tabs={<FeeTabs current="controle" />}
@@ -70,8 +70,9 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           }
           description={
             <>
-              Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, sem registro, fica atrasado.
-              Pagamentos lançados na rubrica de mensalidade com o associado aparecem como sugestão.
+              Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, o mês sem pagamento
+              registrado fica atrasado. Pagamentos lançados na rubrica de mensalidade com o associado aparecem como
+              sugestão.
               {member.finance.canReview && " Regra e rubrica em Configurações › Mensalidades."}
             </>
           }

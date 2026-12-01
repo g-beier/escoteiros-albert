@@ -118,7 +118,7 @@ const cellLabel = ({
   };
 };
 const triggerClass =
-  "rounded-md p-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none";
+  "rounded-md p-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /**
  * Caixinha de um mês. Até o primeiro clique é só um botão: o popover de edição (Base UI) é montado na primeira vez

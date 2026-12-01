@@ -81,7 +81,7 @@ export function LifeTimeline({
                         className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-black/10"
                         style={{ background: item.branch ? lifeBranchColor(item.branch) : undefined }}
                       >
-                        <Icon className="size-3.5 text-neutral-800" aria-hidden />
+                        <Icon className="size-3.5 text-foreground" aria-hidden />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p

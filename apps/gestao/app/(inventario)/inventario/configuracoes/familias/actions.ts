@@ -7,7 +7,7 @@ import * as families from "@/lib/server/inventory/families";
 import { inventoryEditorOrError } from "@/lib/server/session";
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
-const managerOnly = () => inventoryEditorOrError("Apenas editores do Inventário alteram famílias.");
+const managerOnly = () => inventoryEditorOrError("Só Editores do Inventário alteram famílias.");
 
 /** Cria (sem `id`) ou edita uma família: nome e código de etiqueta (3 dígitos, opcional). */
 export async function saveFamily(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

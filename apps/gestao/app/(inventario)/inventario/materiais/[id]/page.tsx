@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { IconAlertTriangle, IconPencil } from "@tabler/icons-react";
@@ -22,7 +23,6 @@ import { ReviewDetails } from "@/components/inventory/review-details";
 import { reviewMovements } from "../../movimentacoes/actions";
 import { AddUnitButton, UnitsTable } from "@/components/inventory/materials/units-table";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   CONDITION_LABELS,
   MOVEMENT_LABELS,
@@ -75,6 +75,7 @@ export default async function MaterialDetail({
       .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
   const lots = withPath(lotData);
   const units = withPath(unitData);
+  const activeUnits = units.filter((row) => !row.written_off_at).length;
   const unitLabel = new Map(units.map((row) => [row.id, row.tag ?? row.legacy_code ?? "peça"]));
   const locations = locationOptions(paths);
   const pending = movements.filter((row) => row.review_status === "para_revisar").length;
@@ -167,7 +168,7 @@ export default async function MaterialDetail({
             <SectionCount>
               {isLot
                 ? `${lots.length} ${lots.length === 1 ? "lote" : "lotes"}`
-                : `${units.filter((row) => !row.written_off_at).length} ${units.length === 1 ? "peça" : "peças"}`}
+                : `${activeUnits} ${activeUnits === 1 ? "peça" : "peças"}`}
             </SectionCount>
             {member.inventory.canWrite &&
               material.active &&
@@ -208,40 +209,38 @@ export default async function MaterialDetail({
           <SectionHeader title="Histórico">
             <SectionCount>
               {movements.length === 100
-                ? "últimos 100"
-                : `${movements.length} ${movements.length === 1 ? "movimento" : "movimentos"}`}
+                ? "últimas 100"
+                : `${movements.length} ${movements.length === 1 ? "movimentação" : "movimentações"}`}
               {pending > 0 && ` · ${pending} para revisar`}
             </SectionCount>
           </SectionHeader>
           {movements.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum movimento registrado.</p>
+            <EmptyState title="Nenhuma movimentação registrada." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[760px]">
-                <TableCaption className="sr-only">Histórico de movimentos do material</TableCaption>
-                <TableHeader className="bg-muted">
+                <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={cn(HEAD_CLASS, "w-24")}>Data</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-28")}>Movimento</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-20 text-right")}>Qtd.</TableHead>
-                    <TableHead className={HEAD_CLASS}>Detalhe</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-48")}>Revisão</TableHead>
+                    <TableHead className={cn("w-24")}>Data</TableHead>
+                    <TableHead className={cn("w-28")}>Tipo</TableHead>
+                    <TableHead className={cn("w-20 text-right")}>Qtd.</TableHead>
+                    <TableHead>Detalhe</TableHead>
+                    <TableHead className={cn("w-48")}>Revisão</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {movements.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className={cn(CELL_CLASS, "num text-muted-foreground")}>
-                        {timestampBR(row.created_at)}
-                      </TableCell>
-                      <TableCell className={cn(CELL_CLASS, "font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
-                      <TableCell className={cn(CELL_CLASS, "text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
-                      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                      <TableCell className={cn("num text-muted-foreground")}>{timestampBR(row.created_at)}</TableCell>
+                      <TableCell className={cn("font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
+                      <TableCell className={cn("text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
+                      <TableCell className={cn("whitespace-normal")}>
                         {describe(row, pathOf, unitLabel)}
                         <SaleEntryLink row={row} canRead={member.finance.canRead} />
                         {row.notes && <span className="block text-muted-foreground">{row.notes}</span>}
                       </TableCell>
-                      <TableCell className={CELL_CLASS}>
+                      <TableCell>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline" className={REVIEW_TONES[row.review_status]}>
                             {REVIEW_LABELS[row.review_status]}

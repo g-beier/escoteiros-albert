@@ -1,32 +1,17 @@
 .geas-brand {
-  --geas-purple: #6847d9;
-  --geas-orange: #f15b2a;
-  --geas-green: #1dd98a;
-  --geas-green-dark: #0b7a4b;
-  --geas-brand-line: #d8d3cc;
+  --geas-brand-line: var(--line);
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
 }
 
 :root {
-  --geas-ink: #252328;
-  --geas-ink-muted: #5d5962;
-  --geas-paper: #faf9f5;
-  --geas-surface: #fffefa;
-  --geas-line: #d8d3cc;
-  --geas-purple: #6847d9;
-  --geas-purple-dark: #5031ba;
-  --geas-orange: #f15b2a;
-  --geas-orange-dark: #c64018;
-  --geas-green: #1dd98a;
-  --geas-green-dark: #0b7a4b;
-  --geas-yellow: #ffad25;
-  --geas-font: Outfit, "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
+  /* `--font-outfit` vem do app (next/font/local, arquivo servido por ele); sem ela, a Outfit instalada ou a reserva. */
+  --geas-font: var(--font-outfit, Outfit), "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 .geas-brand[data-theme="dark"] {
-  --geas-brand-line: #66626a;
+  --geas-brand-line: color-mix(in srgb, var(--paper) 30%, var(--ink));
 }
 
 .geas-brand__logo {
@@ -40,98 +25,98 @@
   object-fit: contain;
 }
 
+/* Seletor de módulo: botão "Financeiro ▾" ao lado do logo, com menu (Início e os módulos que a pessoa vê). */
 .geas-brand__apps {
   position: relative;
-  z-index: 20;
-  width: 125px;
-  height: 32px;
-  margin-left: 14px;
-  overflow: visible;
+  display: flex;
+  align-items: center;
+  margin-left: 12px;
+  padding-left: 8px;
   border-left: 1px solid var(--geas-brand-line);
 }
-
-.geas-brand__static,
-.geas-brand__option {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  display: flex;
-  width: 100%;
-  height: 24px;
+.geas-brand__static {
+  display: inline-flex;
+  height: 32px;
   align-items: center;
-  justify-content: flex-start;
-  padding-left: 14px;
-  font-family: Outfit, "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 800;
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gray);
+  font: 800 12px/1 var(--geas-font);
   letter-spacing: 0.16em;
-  line-height: 1;
   text-decoration: none;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.geas-app--financeiro {
-  color: var(--geas-purple);
-}
-.geas-app--inventario {
-  color: var(--geas-orange);
-}
-.geas-app--associados {
-  color: var(--geas-green-dark);
-}
-.geas-brand[data-theme="dark"] .geas-app--associados {
-  color: var(--geas-green);
-}
-.geas-app--gestao {
-  color: var(--geas-ink);
-}
-
-.geas-brand__static {
-  transform: translateY(-50%);
-  opacity: 1;
-  transition: opacity 120ms ease;
-}
-
-.geas-brand__options {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.geas-brand__option {
-  opacity: 0;
-  filter: blur(4px);
-  transform: translateY(-50%);
+  cursor: pointer;
   transition:
-    opacity 150ms ease,
-    filter 180ms ease,
-    transform 190ms cubic-bezier(0.2, 0.75, 0.25, 1);
+    background 140ms ease,
+    color 140ms ease;
 }
-
-.geas-brand__apps:hover .geas-brand__static,
-.geas-brand__apps:focus-within .geas-brand__static {
-  opacity: 0;
-  pointer-events: none;
+.geas-brand__static svg {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
 }
-
-.geas-brand__apps:hover .geas-brand__options,
-.geas-brand__apps:focus-within .geas-brand__options {
-  pointer-events: auto;
+button.geas-brand__static:hover,
+.geas-brand__apps[data-open] .geas-brand__static {
+  background: var(--muted);
+  color: var(--ink);
 }
-
-.geas-brand__apps:hover .geas-brand__option,
-.geas-brand__apps:focus-within .geas-brand__option {
-  opacity: 1;
-  filter: blur(0);
+.geas-brand__apps[data-open] .geas-brand__static svg {
+  transform: rotate(180deg);
 }
-.geas-brand__apps:hover .geas-brand__option,
-.geas-brand__apps:focus-within .geas-brand__option {
-  transform: translateY(calc(-50% + var(--geas-brand-shift, 0px)));
+.geas-brand[data-theme="dark"] .geas-brand__static {
+  color: var(--paper);
 }
-
+.geas-brand__menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 60;
+  display: grid;
+  min-width: 208px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
+}
+.geas-brand__menu a {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: 600 14px/1.2 var(--geas-font);
+  text-decoration: none;
+}
+.geas-brand__menu a:hover {
+  background: var(--muted);
+}
+.geas-brand__menu a[aria-current="page"] {
+  background: var(--muted);
+  font-weight: 750;
+}
+.geas-brand__menu hr {
+  margin: 4px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+@media (pointer: coarse) {
+  .geas-brand__static {
+    height: 40px;
+  }
+  .geas-brand__menu a {
+    min-height: 44px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .geas-brand__static,
-  .geas-brand__option {
+  .geas-brand__static svg {
     transition: none;
   }
 }
@@ -142,33 +127,24 @@
     height: auto;
   }
   .geas-brand__apps {
-    width: 105px;
     margin-left: 8px;
+    padding-left: 4px;
   }
-  .geas-brand__static,
-  .geas-brand__option {
-    padding-left: 8px;
-    font-size: 10px;
+  .geas-brand__static {
+    padding: 0 6px;
+    font-size: 11px;
+    letter-spacing: 0.12em;
   }
 }
 
+/* Login: fundo claro com as formas da marca de um lado, painel no cinza dos textos do outro. */
 .geas-login {
-  --geas-app-color: var(--geas-purple);
-  --geas-app-color-dark: var(--geas-purple-dark);
   display: grid;
   min-height: 100vh;
   grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
   font-family: var(--geas-font);
-  background: var(--geas-paper);
-  color: var(--geas-ink);
-}
-.geas-login--inventario {
-  --geas-app-color: var(--geas-orange);
-  --geas-app-color-dark: var(--geas-orange-dark);
-}
-.geas-login--associados {
-  --geas-app-color: var(--geas-green-dark);
-  --geas-app-color-dark: #075c3b;
+  background: var(--paper);
+  color: var(--ink);
 }
 .geas-login__story {
   position: relative;
@@ -185,10 +161,7 @@
   right: -44px;
   width: 88px;
   height: 88px;
-  background: var(--geas-app-color);
-}
-.geas-login--inventario .geas-login__story::before {
-  top: calc(20% + 104px);
+  background: var(--purple);
 }
 .geas-login__story::after {
   content: "";
@@ -198,10 +171,7 @@
   width: 260px;
   height: 260px;
   border-radius: 100% 0 0 0;
-  background: var(--geas-green);
-}
-.geas-login--inventario .geas-login__story::after {
-  background: var(--geas-yellow);
+  background: var(--green);
 }
 .geas-login__copy {
   position: relative;
@@ -210,7 +180,7 @@
 }
 .geas-login__eyebrow,
 .geas-login__card-eyebrow {
-  color: var(--geas-app-color);
+  color: var(--gray);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -227,19 +197,19 @@
 .geas-login__copy p {
   max-width: 480px;
   margin: 0;
-  color: var(--geas-ink-muted);
+  color: var(--gray);
   line-height: 1.6;
 }
 .geas-login__story small {
   position: relative;
   z-index: 1;
-  color: var(--geas-ink-muted);
+  color: var(--gray);
 }
 .geas-login__panel {
   display: grid;
   place-items: center;
   padding: 30px;
-  background: var(--geas-ink);
+  background: var(--ink);
 }
 .geas-login__mobile-brand {
   display: none;
@@ -247,11 +217,15 @@
 .geas-login__card {
   width: min(430px, 100%);
   padding: 34px;
-  border: 1.5px solid #5b565f;
+  border: 1.5px solid color-mix(in srgb, var(--paper) 22%, var(--ink));
   border-radius: 20px;
-  background: #302d33;
-  color: white;
-  box-shadow: 7px 8px 0 var(--geas-app-color);
+  background: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  color: var(--paper);
+  box-shadow: 7px 8px 0 var(--purple);
+}
+/* No cartão escuro, o rótulo usa o offwhite atenuado (o cinza principal fica em 2,3:1 sobre o cinza dos textos). */
+.geas-login__card-eyebrow {
+  color: color-mix(in srgb, var(--paper) 72%, var(--ink));
 }
 .geas-login__card h2 {
   margin: 7px 0 8px;
@@ -261,7 +235,7 @@
 }
 .geas-login__card > p {
   margin: 0;
-  color: #c3bec7;
+  color: color-mix(in srgb, var(--paper) 78%, var(--ink));
   line-height: 1.5;
 }
 .geas-login__form {
@@ -274,21 +248,22 @@
   min-height: 48px;
   place-items: center;
   padding: 11px 18px;
-  border: 1.5px solid var(--geas-ink);
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
-  background: var(--geas-app-color);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-foreground);
   font: 700 16px/1 var(--geas-font);
   text-decoration: none;
-  box-shadow: 2px 3px 0 var(--geas-ink);
+  box-shadow: 2px 3px 0 var(--ink);
   cursor: pointer;
   transition:
     background 140ms ease,
     transform 100ms ease,
     box-shadow 100ms ease;
 }
+/* Como o botão principal do site: roxo, e verde acessível ao passar o mouse. */
 .geas-login__button:hover {
-  background: var(--geas-app-color-dark);
+  background: var(--green-700);
 }
 .geas-login__button:active {
   transform: translate(2px, 2px);
@@ -297,24 +272,24 @@
 .geas-login__message {
   padding: 11px 13px;
   border-radius: 8px;
-  background: #e7f2e9;
-  color: #11633f;
+  background: var(--green-50);
+  color: var(--green-700);
   font-size: 13px;
 }
 .geas-login__message--error {
-  background: #fbecea;
-  color: #892d27;
+  background: var(--red-soft);
+  color: var(--red);
 }
 .geas-login__help {
   margin: 0;
-  color: #c3bec7;
+  color: color-mix(in srgb, var(--paper) 78%, var(--ink));
   text-align: center;
   font-size: 12px;
 }
 @media (max-width: 760px) {
   .geas-login {
     display: block;
-    background: var(--geas-ink);
+    background: var(--ink);
   }
   .geas-login__story {
     display: none;
@@ -347,57 +322,77 @@
   justify-content: space-between;
   gap: 20px;
   padding: 8px 16px;
-  border-bottom: 1px solid #e8e3dc;
-  background: color-mix(in srgb, var(--geas-surface) 96%, transparent);
-  color: var(--geas-ink);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  color: var(--ink);
   backdrop-filter: blur(12px);
 }
 .geas-header__nav {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 2px;
 }
-.geas-header__nav > a:not(.geas-header__utility) {
-  padding: 6px 12px;
-  border-radius: 999px;
-  color: var(--geas-ink-muted);
+/* Áreas do módulo: texto, com a área atual sublinhada na base do cabeçalho (as pílulas ficam para as abas da página). */
+.geas-header__nav > a {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--gray);
   font-size: 14px;
   font-weight: 650;
   text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
   transition:
     color 140ms ease,
-    background 140ms ease;
+    box-shadow 140ms ease;
 }
-.geas-header__nav > a:not(.geas-header__utility):hover {
-  background: color-mix(in srgb, var(--app, var(--geas-purple)) 12%, transparent);
-  color: var(--geas-ink);
+.geas-header__nav > a:hover {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--line);
 }
-.geas-header__nav > a:not(.geas-header__utility)[aria-current="page"] {
-  background: var(--geas-ink);
-  color: var(--geas-paper);
-}
-.geas-header__divider {
-  width: 1px;
-  height: 20px;
-  margin: 0 4px;
-  background: var(--geas-line);
+.geas-header__nav > a[aria-current="page"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 .geas-header__utility {
-  display: grid;
-  width: 32px;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+/* Registro rápido: botão com nome (contorno, como as ações secundárias); no celular, só o ícone. */
+.geas-header__quick {
+  display: inline-flex;
   height: 32px;
-  place-items: center;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
   border-radius: 999px;
-  color: var(--geas-ink-muted);
+  color: var(--ink);
+  font: 650 13px/1 var(--geas-font);
   text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms ease;
 }
-.geas-header__utility:hover {
-  background: #f2efe9;
-  color: var(--geas-ink);
+.geas-header__quick:hover,
+.geas-header__quick[aria-current="page"] {
+  background: var(--muted);
 }
-.geas-header__utility[aria-current="page"] {
-  background: var(--geas-ink);
-  color: var(--geas-paper);
+@media (max-width: 640px) {
+  .geas-header__quick {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+  .geas-header__quick span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }
 .geas-user-menu {
   position: relative;
@@ -420,14 +415,14 @@
   height: 28px;
   place-items: center;
   border-radius: 50%;
-  background: var(--app, var(--geas-purple));
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   font-size: 11px;
   font-weight: 800;
 }
 .geas-user-menu[data-active] summary,
 .geas-user-menu summary:hover {
-  background: #f2efe9;
+  background: var(--muted);
 }
 .geas-user-menu__content {
   position: absolute;
@@ -436,16 +431,16 @@
   z-index: 60;
   min-width: 224px;
   overflow: hidden;
-  border: 1px solid var(--geas-line);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--geas-surface);
-  box-shadow: 0 10px 28px rgba(37, 35, 40, 0.14);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
 }
 .geas-user-menu__identity {
   display: grid;
   gap: 2px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--geas-line);
+  border-bottom: 1px solid var(--line);
 }
 .geas-user-menu__identity strong {
   overflow: hidden;
@@ -453,23 +448,23 @@
   text-overflow: ellipsis;
 }
 .geas-user-menu__identity small {
-  color: var(--geas-ink-muted);
+  color: var(--gray);
   font-size: 11px;
 }
 .geas-user-menu__group {
   display: grid;
-  border-bottom: 1px solid var(--geas-line);
+  border-bottom: 1px solid var(--line);
 }
 .geas-user-menu__heading {
   padding: 8px 12px 2px;
-  color: var(--geas-ink-muted);
+  color: var(--gray);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .geas-user-menu__group > a[aria-current] {
-  color: var(--app, var(--geas-purple));
+  color: var(--gray);
 }
 .geas-user-menu__group > a,
 .geas-user-menu__content > a,
@@ -479,7 +474,7 @@
   padding: 9px 12px;
   border: 0;
   background: transparent;
-  color: var(--geas-ink);
+  color: var(--ink);
   font: 600 13px/1.2 var(--geas-font);
   text-align: left;
   text-decoration: none;
@@ -488,7 +483,7 @@
 .geas-user-menu__group > a:hover,
 .geas-user-menu__content > a:hover,
 .geas-user-menu__content button:hover {
-  background: #f2efe9;
+  background: var(--muted);
 }
 /* minmax(0,1fr): a coluna não cresce até o min-content do conteúdo (ex.: mosaico em colunas com nomes longos) e a
    página nunca fica mais larga que a tela; conteúdo largo rola dentro do próprio contêiner. */
@@ -502,6 +497,10 @@
 }
 .geas-page--narrow {
   max-width: calc(72rem + 2rem);
+  margin-inline: auto;
+}
+.geas-page--compact {
+  max-width: calc(42rem + 2rem);
   margin-inline: auto;
 }
 .geas-page-header {
@@ -528,13 +527,28 @@
   gap: 6px;
 }
 .geas-breadcrumbs a {
-  color: var(--geas-ink-muted);
+  color: var(--gray);
   font-weight: 500;
   text-decoration: none;
 }
 .geas-breadcrumbs a:hover {
-  color: var(--geas-ink);
+  color: var(--ink);
   text-decoration: underline;
+}
+.geas-breadcrumbs a,
+.geas-breadcrumbs strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* No celular, só o nível de cima e o atual ("Lanterna › Retirar"): o caminho inteiro quebrava em colunas. */
+@media (max-width: 640px) {
+  .geas-breadcrumbs li:not(:nth-last-child(-n + 2)) {
+    display: none;
+  }
+  .geas-breadcrumbs li:nth-last-child(2) > span[aria-hidden] {
+    display: none;
+  }
 }
 .geas-breadcrumbs strong {
   overflow: hidden;
@@ -564,9 +578,15 @@
   gap: 8px;
   margin-left: auto;
 }
+.geas-page-header__notices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .geas-page-header > p {
   margin: 0;
-  color: var(--geas-ink-muted);
+  color: var(--gray);
   font-size: 12px;
 }
 .geas-sr-only {
@@ -580,10 +600,13 @@
   border: 0 !important;
 }
 .geas-header__nav {
+  align-self: stretch;
+  margin-block: -8px;
   margin-left: auto;
 }
 .geas-header__end {
   display: flex;
+  margin-left: auto;
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
@@ -596,12 +619,12 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--geas-ink);
+  color: var(--ink);
   cursor: pointer;
 }
 .geas-header__menu-button:hover,
 .geas-header__menu-button[aria-expanded="true"] {
-  background: #f2efe9;
+  background: var(--muted);
 }
 .geas-header__panel {
   position: absolute;
@@ -611,29 +634,29 @@
   display: grid;
   gap: 2px;
   padding: 8px 12px 12px;
-  border-bottom: 1px solid #e8e3dc;
-  background: var(--geas-surface);
-  box-shadow: 0 12px 24px rgba(37, 35, 40, 0.1);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 12px 24px rgb(42 42 45 / 0.1);
 }
 .geas-header__panel a {
   padding: 10px 12px;
   border-radius: 10px;
-  color: var(--geas-ink);
+  color: var(--ink);
   font-size: 15px;
   font-weight: 650;
   text-decoration: none;
 }
 .geas-header__panel a:hover {
-  background: #f2efe9;
+  background: var(--muted);
 }
 .geas-header__panel a[aria-current="page"] {
-  background: var(--geas-ink);
-  color: var(--geas-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 .geas-header__panel hr {
   margin: 6px 0;
   border: 0;
-  border-top: 1px solid var(--geas-line);
+  border-top: 1px solid var(--line);
 }
 @media (max-width: 1023px) {
   .geas-header {
@@ -654,7 +677,47 @@
     width: 132px;
   }
   .geas-brand__apps {
-    width: 96px;
     margin-left: 6px;
+  }
+}
+
+/* "Pular para o conteúdo": primeiro Tab da página, escondido até receber foco. */
+.geas-skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 70;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 650 14px/1.2 var(--geas-font);
+  text-decoration: none;
+  transform: translateY(calc(-100% - 16px));
+}
+.geas-skip-link:focus-visible {
+  transform: none;
+}
+#conteudo:focus {
+  outline: none;
+}
+
+/* Barra de carregamento entre telas (components/navigation-progress.tsx): um trecho que corre da esquerda à direita. */
+@keyframes geas-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.geas-progress {
+  animation: geas-progress 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .geas-progress {
+    width: 100%;
+    animation: none;
+    opacity: 0.7;
   }
 }

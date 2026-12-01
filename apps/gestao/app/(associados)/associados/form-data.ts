@@ -17,15 +17,16 @@ export function date(data: FormData, key: string, label: string, required?: fals
 export function date(data: FormData, key: string, label: string, required = false) {
   const value = text(data, key);
   if (!value) {
-    if (required) throw new InputError(`Informe ${label}.`);
+    if (required) throw new InputError(`Informe ${label}.`, key);
     return null;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)))
-    throw new InputError(`Data inválida: ${label}.`);
+    throw new InputError(`Confira ${label}.`, key);
   return value;
 }
-export function notes(data: FormData, key = "notes", max = 500) {
+export function notes(data: FormData, key = "notes", max = 500, label = "Observações") {
   const value = optional(data, key);
-  if (value && value.length > max) throw new InputError(`Use no máximo ${max} caracteres.`);
+  if (value && value.length > max)
+    throw new InputError(`${label}: no máximo ${max.toLocaleString("pt-BR")} caracteres.`, key);
   return value;
 }

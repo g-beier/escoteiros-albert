@@ -9,9 +9,9 @@ import {
 
 const TONE_CLASS: Record<StatusTone, string> = {
   ok: "border-success/30 bg-success-soft text-success",
-  warn: "border-[var(--orange)]/30 bg-[var(--orange-soft)] text-[var(--orange-dark)]",
+  warn: "border-brand-orange/60 bg-brand-orange-soft text-foreground",
   danger: "border-destructive/30 bg-destructive-soft text-destructive",
-  info: "border-primary/20 bg-[var(--purple-soft)] text-[var(--purple-dark)]",
+  info: "border-brand-purple/50 bg-brand-purple-soft text-foreground",
   muted: "border-border bg-muted text-muted-foreground",
   empty: "border-dashed border-border bg-transparent text-muted-foreground",
 };

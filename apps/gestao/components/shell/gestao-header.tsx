@@ -1,15 +1,13 @@
-import { IconBolt } from "@tabler/icons-react";
-import { AppHeader } from "@geas/ui";
+import { AppHeader, type AppNavItem } from "@geas/ui";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { Brand } from "@/components/shell/brand";
-import { moduleAccess, roleLabel, type Member, type ModuleAccess } from "@/lib/server/session";
+import { roleLabel, type Member } from "@/lib/server/session";
 
-const sections: { href: string; label: string; module?: keyof ModuleAccess; match: (path: string) => boolean }[] = [
-  { href: "/", label: "Início", match: (path: string) => path === "/" },
-  { href: "/financeiro", label: "Financeiro", module: "financeiro", match: () => false },
-  { href: "/inventario", label: "Inventário", module: "inventario", match: () => false },
-  { href: "/associados", label: "Associados", module: "associados", match: () => false },
-];
+/** Registro rápido no cabeçalho de todas as telas, para quem registra (Colaborador ou mais) em algum módulo. */
+export function quickLink(member: Member, current: string): AppNavItem | undefined {
+  const canQuick = member.finance.canWrite || member.inventory.canWrite || member.associates.canWrite;
+  return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
+}
 
 /** Papel mostrado nas telas comuns: o maior entre os módulos. */
 function highestRole(member: Member) {
@@ -24,29 +22,15 @@ function highestRole(member: Member) {
 }
 
 /**
- * Cabeçalho das telas comuns (Início, Registro rápido, Usuários): só os módulos que a pessoa vê entram no menu.
- * `quick`: mostra o atalho do registro rápido (quem é Colaborador ou mais em algum módulo).
+ * Cabeçalho das telas comuns (Início, Registro rápido, Importar, Usuários): sem áreas; os módulos ficam no seletor
+ * ao lado do logo.
  */
-export function GestaoHeader({ current, member, quick = false }: { current: string; member: Member; quick?: boolean }) {
-  const access = moduleAccess(member);
+export function GestaoHeader({ current, member }: { current: string; member: Member }) {
   return (
     <AppHeader
       brand={<Brand module="gestao" />}
-      navigation={sections
-        .filter((item) => !item.module || access[item.module])
-        .map((item) => ({ href: item.href, label: item.label, active: item.match(current) }))}
-      utilities={
-        quick
-          ? [
-              {
-                href: "/rapido",
-                label: "Registro rápido",
-                icon: <IconBolt size={18} />,
-                active: current.startsWith("/rapido"),
-              },
-            ]
-          : undefined
-      }
+      navigation={[]}
+      quick={quickLink(member, current)}
       account={<AccountMenu member={member} role={roleLabel(highestRole(member))} current={current} />}
     />
   );

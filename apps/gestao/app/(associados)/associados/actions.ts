@@ -18,12 +18,12 @@ import { associatesEditorOrError, associatesWriterOrError } from "@/lib/server/s
 
 function name(data: FormData) {
   const value = text(data, "name");
-  if (value.length < 2 || value.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
+  if (value.length < 2 || value.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).", "name");
   return value;
 }
 function placement(data: FormData): { branch: ScoutBranch; sectionId: string | null; patrolId: string | null } {
   const branch = text(data, "branch");
-  if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
+  if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.", "branch");
   return { branch, sectionId: optionalId(data, "sectionId"), patrolId: optionalId(data, "patrolId") };
 }
 const dates = (data: FormData) => ({
@@ -44,8 +44,9 @@ export async function saveAssociate(_previous: ActionResult, formData: FormData)
     const editing = optionalId(formData, "id");
     if (editing) {
       const registration = text(formData, "registration");
-      if (!isRegistration(registration)) throw new InputError("Escolha o registro (provisório ou definitivo).");
-      const nickname = notes(formData, "nickname", NICKNAME_MAX);
+      if (!isRegistration(registration))
+        throw new InputError("Escolha o registro (provisório ou definitivo).", "registration");
+      const nickname = notes(formData, "nickname", NICKNAME_MAX, "Apelido");
       await associates.update(db, {
         id: editing,
         name: name(formData),
@@ -116,7 +117,7 @@ export async function leaveAssociate(_previous: ActionResult, formData: FormData
       db,
       associateId,
       date(formData, "date", "a data do desligamento", true),
-      notes(formData, "reason", 120),
+      notes(formData, "reason", 120, "Motivo"),
     );
     revalidate();
     return { success: "Associado desligado.", tone: "neutral" };
@@ -130,7 +131,7 @@ export async function rejoinAssociate(_previous: ActionResult, formData: FormDat
       db,
       associateId,
       date(formData, "date", "a data do reingresso", true),
-      notes(formData, "reason", 120),
+      notes(formData, "reason", 120, "Motivo"),
     );
     revalidate();
     return "Reingresso registrado.";
@@ -142,7 +143,7 @@ export async function requestDeletion(_previous: ActionResult, formData: FormDat
   const result = await runAction(associatesEditorOrError, async ({ db }) => {
     const associateId = id(formData, "associateId");
     const reason = notes(formData, "reason", 200);
-    if (!reason) throw new InputError("Informe o motivo da exclusão.");
+    if (!reason) throw new InputError("Informe o motivo da exclusão.", "reason");
     await associates.requestDeletion(db, associateId, reason);
     revalidate();
   });
@@ -163,9 +164,9 @@ export async function cancelDeletion(_previous: ActionResult, formData: FormData
 
 function functionInput(data: FormData): functions.FunctionInput {
   const kind = text(data, "kind");
-  if (!isFunctionKind(kind)) throw new InputError("Escolha o tipo da função.");
+  if (!isFunctionKind(kind)) throw new InputError("Escolha o tipo da função.", "kind");
   const sectionId = kind === "escotista" ? optionalId(data, "sectionId") : null;
-  if (kind === "escotista" && !sectionId) throw new InputError("Escolha a seção do escotista.");
+  if (kind === "escotista" && !sectionId) throw new InputError("Escolha a seção do escotista.", "sectionId");
   return {
     kind,
     sectionId,
@@ -216,7 +217,7 @@ export async function deleteFunction(_previous: ActionResult, formData: FormData
 
 function linkInput(data: FormData): relatives.LinkInput {
   const kinship = text(data, "kinship");
-  if (!isKinship(kinship)) throw new InputError("Escolha o parentesco.");
+  if (!isKinship(kinship)) throw new InputError("Escolha o parentesco.", "kinship");
   const kinshipNote = kinship === "outro" ? text(data, "kinshipNote") || null : null;
   const error = kinshipNoteError(kinship, kinshipNote);
   if (error) throw new InputError(error);

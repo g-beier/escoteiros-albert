@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@geas/ui/components/dialog";
 import { Input } from "@geas/ui/components/input";
+import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { ACCOUNT_KINDS, accountDetails, type Account, type AccountKind } from "@/lib/finance/accounts";
@@ -55,14 +56,14 @@ export function AccountsManager({ accounts, canEdit }: { accounts: AccountItem[]
       </SectionHeader>
       <Table>
         <TableCaption className="sr-only">Contas do grupo</TableCaption>
-        <TableHeader className="bg-muted">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="h-8 px-3">Nome</TableHead>
-            <TableHead className="h-8 px-3">Tipo</TableHead>
-            <TableHead className="h-8 px-3">Conta contábil</TableHead>
-            <TableHead className="h-8 px-3 text-right">Saldo inicial</TableHead>
-            <TableHead className="h-8 px-3 text-right">Uso</TableHead>
-            <TableHead className="h-8 px-3">Status</TableHead>
+            <TableHead>Nome</TableHead>
+            <TableHead>Tipo</TableHead>
+            <TableHead>Conta contábil</TableHead>
+            <TableHead className="text-right">Saldo inicial</TableHead>
+            <TableHead className="text-right">Uso</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -99,22 +100,20 @@ function AccountRow({ account, canEdit, onEdit }: { account: AccountItem; canEdi
   const details = accountDetails(account);
   return (
     <TableRow className={cn(!account.active && "text-muted-foreground")}>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="font-medium">{account.name}</div>
         {details && <div className="text-xs text-muted-foreground">{details}</div>}
       </TableCell>
-      <TableCell className="px-3 py-1">{ACCOUNT_KINDS[account.kind]}</TableCell>
-      <TableCell className="px-3 py-1 num">
-        {account.ledger_code ?? <span className="text-muted-foreground">—</span>}
-      </TableCell>
-      <TableCell className="px-3 py-1 text-right num">
+      <TableCell>{ACCOUNT_KINDS[account.kind]}</TableCell>
+      <TableCell className="num">{account.ledger_code ?? <span className="text-muted-foreground">—</span>}</TableCell>
+      <TableCell className="text-right num">
         {money(account.opening_balance_cents / 100)}
         {account.opening_date && <div className="text-xs text-muted-foreground">em {dateBR(account.opening_date)}</div>}
       </TableCell>
-      <TableCell className="px-3 py-1 text-right num" title="Lançamentos nesta conta">
+      <TableCell className="text-right num" title="Lançamentos nesta conta">
         {account.usage}
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center gap-2">
           <Badge size="md" variant={account.active ? "success" : "muted"}>
             {account.active ? "Ativa" : "Inativa"}
@@ -213,14 +212,12 @@ function AccountForm({ account, onDone }: { account: AccountItem | null; onDone:
       </div>
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor={field("opening-balance")}>Saldo inicial (R$)</Label>
-          <Input
+          <Label htmlFor={field("opening-balance")}>Saldo inicial</Label>
+          <MoneyInput
             id={field("opening-balance")}
             name="openingBalance"
-            inputMode="decimal"
-            placeholder="0,00"
+            allowNegative
             defaultValue={account ? centsToInput(account.opening_balance_cents) : ""}
-            className="text-right num"
           />
         </div>
         <div className="grid gap-1.5">

@@ -148,6 +148,7 @@ export function LifeLegend({ branches }: { branches: LifePeriod["branch"][] }) {
       <li className="inline-flex items-center gap-1.5">
         <span
           className="size-2.5 rounded-sm border border-black/30"
+          // eslint-disable-next-line no-restricted-syntax -- amostra da legenda: o mesmo cinza das listras da barra
           style={{ background: `${EXCLUDED_STRIPES}, #b8b8b8` }}
           aria-hidden
         />

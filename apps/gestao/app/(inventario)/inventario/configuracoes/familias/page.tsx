@@ -22,7 +22,7 @@ export default async function FamiliesPage() {
           description={
             member.inventory.canReview
               ? "Tipos de material. Clique numa família para ver os materiais dela."
-              : "Tipos de material. Só o gestor do inventário altera as famílias."
+              : "Tipos de material. Só Editores do Inventário alteram as famílias."
           }
         />
         <FamiliesManager families={items} canManage={member.inventory.canReview} />

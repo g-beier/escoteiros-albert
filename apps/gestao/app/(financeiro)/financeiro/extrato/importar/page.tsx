@@ -48,13 +48,13 @@ export default async function ImportPage({
           title="Extrato"
           crumbs={extratoCrumbs("importar")}
           tabs={<ExtratoTabs current="importar" accountId={accountId || undefined} />}
-          description="Escolha o banco (a conta) e envie o extrato OFX, exportado pelo banco ou convertido. Confira as linhas antes de importar; depois, concilie com os lançamentos."
+          description="Escolha a conta e envie o extrato OFX (exportado pelo banco ou convertido). Confira as linhas antes de importar; depois, concilie com os lançamentos."
         />
         <div className={cn("grid gap-5", NARROW_CONTENT)}>
           {!canEdit && (
             <SectionCard>
               <p className="m-0 p-5 text-sm text-muted-foreground">
-                Somente tesouraria e administração podem importar extratos. Você pode consultar as importações já
+                Só Editores e Administradores do Financeiro importam extratos. Você pode consultar as importações já
                 feitas.
               </p>
             </SectionCard>

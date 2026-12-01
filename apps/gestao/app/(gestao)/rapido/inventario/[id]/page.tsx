@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { IconChevronRight } from "@tabler/icons-react";
 import { SaleMark } from "@/components/inventory/sale-mark";
 import { PageBody, PageHeader } from "@geas/ui";
+import { QUICK_FIELDS } from "@/components/shell/quick-fields";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { cn } from "@geas/ui/lib/utils";
 import { GestaoHeader } from "@/components/shell/gestao-header";
@@ -63,8 +64,8 @@ export default async function QuickMaterial({
 
   return (
     <div className="shell">
-      <GestaoHeader current={`/rapido/inventario/${id}`} member={member} quick />
-      <PageBody width="narrow">
+      <GestaoHeader current={`/rapido/inventario/${id}`} member={member} />
+      <PageBody width="compact">
         <PageHeader
           title={
             chosen ? (
@@ -94,12 +95,13 @@ export default async function QuickMaterial({
         />
         {chosen ? (
           <SectionCard>
-            <div className="p-4">
+            <div className={cn("p-4", QUICK_FIELDS)}>
               <QuickForm
                 kind={chosen.kind}
                 material={{ id, name: material.name, tracking: material.tracking, consumable: material.consumable }}
                 items={chosen.kind === "entrada" ? [] : items}
                 locations={locationOptions(paths)}
+                userId={member.user.id}
               />
             </div>
           </SectionCard>

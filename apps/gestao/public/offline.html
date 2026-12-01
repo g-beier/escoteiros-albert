@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Sem conexão · GEAS</title>
+    <style>
+      /* Página do service worker para quando não há rede: estática, sem dados do grupo. Cores da escala do tema. */
+      :root {
+        --ink: hsl(240, 3%, 17%);
+        --gray: hsl(252, 3%, 31%);
+        --line: color-mix(in srgb, hsl(248, 4%, 40%) 16%, #fff);
+        --primary: hsl(252, 57%, 55%);
+        --caution: #725d0d;
+        --caution-soft: #f5eed1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+        background: #fff;
+        color: var(--ink);
+        font:
+          16px/1.5 Outfit,
+          "Avenir Next",
+          Avenir,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      main {
+        width: min(26rem, 100%);
+        display: grid;
+        gap: 16px;
+        text-align: center;
+        justify-items: center;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        color: var(--gray);
+      }
+      button {
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--primary);
+        color: #fff;
+        font: 650 15px/1 inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid hsl(252, 58%, 64%);
+        outline-offset: 2px;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      button[disabled] {
+        opacity: 0.75;
+        cursor: progress;
+      }
+      .giro {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.45);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: giro 0.8s linear infinite;
+      }
+      @keyframes giro {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .giro {
+          animation: none;
+        }
+      }
+      #resultado {
+        min-height: 1.5em;
+        font-size: 14px;
+      }
+      #resultado.ok {
+        color: hsl(152, 60%, 26%);
+      }
+      #resultado.falha {
+        color: hsl(0, 65%, 42%);
+      }
+      #fila {
+        width: 100%;
+        display: none;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      #fila h2 {
+        margin: 0;
+        padding: 10px 14px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      #fila ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #fila li {
+        padding: 10px 14px;
+        font-size: 14px;
+        border-top: 1px solid var(--line);
+      }
+      #fila li:first-child {
+        border-top: 0;
+      }
+      #fila small {
+        display: block;
+        color: var(--gray);
+        font-size: 12px;
+      }
+      .aviso {
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: var(--caution-soft);
+        color: var(--caution);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Sem conexão</h1>
+      <p>
+        Esta tela precisa de internet. O que você registrou sem sinal fica guardado neste aparelho e é enviado sozinho
+        quando a conexão voltar, com o app aberto.
+      </p>
+      <section id="fila" aria-live="polite">
+        <h2>Na fila para enviar</h2>
+        <ul></ul>
+      </section>
+      <button type="button" id="tentar">Tentar de novo</button>
+      <p id="resultado" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+      // "Tentar de novo": confere a conexão antes de recarregar (recarregar sem sinal só mostraria esta página de novo).
+      // Com resposta do servidor (qualquer uma), abre a tela; sem, avisa. O evento `online` tenta sozinho.
+      (function () {
+        var button = document.getElementById("tentar");
+        var result = document.getElementById("resultado");
+        var trying = false;
+        function show(text, kind) {
+          result.textContent = text;
+          result.className = kind || "";
+        }
+        function attempt() {
+          if (trying) return;
+          trying = true;
+          button.disabled = true;
+          button.setAttribute("aria-busy", "true");
+          button.innerHTML = '<span class="giro" aria-hidden="true"></span>Tentando…';
+          show("Procurando conexão…");
+          var done = function (ok) {
+            trying = false;
+            if (ok) {
+              show("Conexão de volta. Abrindo…", "ok");
+              location.reload();
+              return;
+            }
+            button.disabled = false;
+            button.removeAttribute("aria-busy");
+            button.textContent = "Tentar de novo";
+            show("Ainda sem conexão. Tente de novo em instantes.", "falha");
+          };
+          var timer = setTimeout(function () {
+            done(false);
+            done = function () {};
+          }, 10000);
+          fetch(location.href, { method: "HEAD", cache: "no-store", redirect: "manual" })
+            .then(function () {
+              clearTimeout(timer);
+              done(true);
+            })
+            .catch(function () {
+              clearTimeout(timer);
+              done(false);
+            });
+        }
+        button.addEventListener("click", attempt);
+        window.addEventListener("online", attempt);
+      })();
+
+      // Fila de registros sem sinal (lib/offline-queue.ts): só mostra o que espera envio; quem envia é o app aberto.
+      (function () {
+        if (!("indexedDB" in window)) return;
+        var open = indexedDB.open("geas-fila", 1);
+        open.onupgradeneeded = function () {
+          open.result.createObjectStore("envios", { keyPath: "key" });
+        };
+        open.onsuccess = function () {
+          var read = open.result.transaction("envios").objectStore("envios").getAll();
+          read.onsuccess = function () {
+            var items = read.result || [];
+            if (!items.length) return;
+            var box = document.getElementById("fila");
+            var list = box.querySelector("ul");
+            items.forEach(function (item) {
+              var li = document.createElement("li");
+              li.textContent = item.label;
+              var when = document.createElement("small");
+              when.textContent =
+                new Date(item.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) +
+                (item.error ? " · não enviado: " + item.error : " · esperando conexão");
+              li.appendChild(when);
+              list.appendChild(li);
+            });
+            box.style.display = "block";
+          };
+        };
+      })();
+    </script>
+  </body>
+</html>

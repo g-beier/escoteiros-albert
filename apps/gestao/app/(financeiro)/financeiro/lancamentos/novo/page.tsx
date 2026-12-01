@@ -69,7 +69,7 @@ export default async function NewEntryPage({
                 ? [
                     { label: "Mensalidades", href: "/financeiro/mensalidades" },
                     { label: "Devedores", href: DEBTS_HREF },
-                    { label: "Receber" },
+                    { label: "Receber dívida" },
                   ]
                 : [{ label: "Lançamentos", href: backHref }, { label: "Novo lançamento" }]
           }
@@ -78,9 +78,9 @@ export default async function NewEntryPage({
               <>
                 {receive.associateName}:{" "}
                 <span className="num">{money(receive.lines.reduce((sum, l) => sum + l.openCents, 0) / 100)}</span> em
-                aberto ({receive.lines.length} {receive.lines.length === 1 ? "dívida" : "dívidas"}). Recebeu menos? Mude
-                o valor de cada rateio (ou tire rateios) e o total: cada rateio abate a sua dívida. Confira a forma de
-                pagamento e a conta.
+                aberto ({receive.lines.length} {receive.lines.length === 1 ? "dívida" : "dívidas"}). Recebeu menos?
+                Diminua o valor dos rateios (ou remova algum) e o total; cada rateio abate a dívida ligada a ele.
+                Confira a forma de pagamento e a conta.
               </>
             ) : line ? (
               <>

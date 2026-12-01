@@ -31,7 +31,7 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
             { label: associate.name, href: `/associados/${id}` },
             { label: "Editar" },
           ]}
-          description="Aqui se corrige o cadastro, inclusive ramo, seção e equipe, sem histórico. A passagem para o ramo seguinte (cerimônia) é registrada no detalhe."
+          description="Corrija o cadastro, inclusive ramo, seção e equipe; a correção não entra no histórico. A passagem para o ramo seguinte (cerimônia) se registra na página do associado."
         />
         <SectionCard>
           <SectionHeader title="Associado" />

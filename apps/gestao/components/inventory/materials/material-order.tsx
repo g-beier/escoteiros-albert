@@ -6,11 +6,10 @@ import { IconSortAZ } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
-import { DragHandle, DROP_CLASS } from "@geas/ui/components/tree-drag";
+import { announce, DragHandle, DROP_CLASS, type MoveKey } from "@geas/ui/components/tree-drag";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { orderMaterials } from "@/app/(inventario)/inventario/materiais/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 
 export type OrderItem = { id: string; name: string; quantity: number; detail: string | null };
 type Drop = { id: string; place: "before" | "after" };
@@ -72,6 +71,16 @@ export function MaterialOrder({
     },
   });
 
+  // Pelo teclado: ↑/↓ na alça trocam de lugar com o material de cima/de baixo.
+  const keyMove = (id: string, move: MoveKey) => {
+    if (move !== "up" && move !== "down") return;
+    const index = items.findIndex((item) => item.id === id);
+    const target = items[move === "up" ? index - 1 : index + 1];
+    if (!target) return;
+    setItems((current) => moveItem(current, id, target.id, move === "up" ? "before" : "after"));
+    announce(`${items[index].name}: posição ${move === "up" ? index : index + 2} de ${items.length}.`);
+  };
+
   const save = () =>
     startSaving(async () => {
       const result = await orderMaterials(
@@ -91,7 +100,7 @@ export function MaterialOrder({
       <SectionHeader
         title={title}
         titleId="order-title"
-        description="Arraste pela alça para pôr os materiais na ordem em que ficam guardados (ou na ordem que faz sentido). Nada muda até salvar."
+        description="Arraste pela alça (ou use as setas com ela em foco) para pôr os materiais na ordem em que ficam guardados (ou na ordem que faz sentido). Nada muda até salvar."
       >
         <SectionCount>
           {items.length} {items.length === 1 ? "material" : "materiais"}
@@ -109,11 +118,11 @@ export function MaterialOrder({
       <div className="overflow-x-auto">
         <Table className="min-w-[480px]">
           <TableCaption className="sr-only">Materiais da divisão, na ordem escolhida</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(HEAD_CLASS, "w-12 text-right")}>#</TableHead>
-              <TableHead className={HEAD_CLASS}>Material</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-28 text-center")}>Quantidade</TableHead>
+              <TableHead className={cn("w-12 text-right")}>#</TableHead>
+              <TableHead>Material</TableHead>
+              <TableHead className={cn("w-28 text-center")}>Quantidade</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -125,17 +134,24 @@ export function MaterialOrder({
                   {...rowProps(item.id)}
                   className={cn(dragId === item.id && "opacity-40", place && DROP_CLASS[place])}
                 >
-                  <TableCell className={cn(CELL_CLASS, "text-right num text-muted-foreground")}>{index + 1}</TableCell>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell className={cn("text-right num text-muted-foreground")}>{index + 1}</TableCell>
+                  <TableCell>
                     <div className="flex items-center gap-1.5">
-                      {!saving && <DragHandle id={item.id} onDragStart={() => setDragId(item.id)} onDragEnd={end} />}
+                      <DragHandle
+                        id={item.id}
+                        label={item.name}
+                        disabled={saving}
+                        onDragStart={() => setDragId(item.id)}
+                        onDragEnd={end}
+                        onKeyMove={(move) => keyMove(item.id, move)}
+                      />
                       <div className="min-w-0">
                         <div className="font-medium">{item.name}</div>
                         {item.detail && <div className="text-xs text-muted-foreground">{item.detail}</div>}
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "text-center num")}>{item.quantity}</TableCell>
+                  <TableCell className={cn("text-center num")}>{item.quantity}</TableCell>
                 </TableRow>
               );
             })}

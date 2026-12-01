@@ -20,7 +20,7 @@ export default async function NewAssociate() {
         <PageHeader
           title="Novo associado"
           crumbs={[{ label: "Associados", href: "/associados" }, { label: "Novo associado" }]}
-          description="Nome, divisão e datas. Documentos e contatos ficam no Paxtu."
+          description="Nome, ramo e datas. Documentos e contatos ficam no Paxtu."
         />
         <SectionCard>
           <SectionHeader title="Associado" />

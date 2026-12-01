@@ -67,13 +67,13 @@ export function ProfilesManager({ profiles }: { profiles: ProfileItem[] }) {
       ) : (
         <Table>
           <TableCaption className="sr-only">Perfis de leitura do grupo</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-8 px-3">Perfil</TableHead>
-              <TableHead className="h-8 px-3">Contas</TableHead>
-              <TableHead className="h-8 px-3">Ajustes de leitura</TableHead>
-              <TableHead className="h-8 px-3">Atualizado</TableHead>
-              <TableHead className="h-8 px-3">
+              <TableHead>Perfil</TableHead>
+              <TableHead>Contas</TableHead>
+              <TableHead>Ajustes de leitura</TableHead>
+              <TableHead>Atualizado</TableHead>
+              <TableHead>
                 <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
@@ -105,7 +105,7 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
   const current = profile.accounts.filter((use) => use.current);
   return (
     <TableRow>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="font-medium">{profile.name}</div>
         {profile.format !== "ofx" && (
           <div className="text-xs text-muted-foreground">
@@ -113,7 +113,7 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
           </div>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         {profile.accounts.length === 0 ? (
           <span className="text-muted-foreground">Nenhuma importação</span>
         ) : (
@@ -135,9 +135,9 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
           </div>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1 text-muted-foreground">{profile.summary}</TableCell>
-      <TableCell className="px-3 py-1 num">{dateBR(profile.updatedAt.slice(0, 10))}</TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell className="text-muted-foreground">{profile.summary}</TableCell>
+      <TableCell className="num">{dateBR(profile.updatedAt.slice(0, 10))}</TableCell>
+      <TableCell>
         <div className="flex items-center justify-end gap-1">
           <Button
             type="button"

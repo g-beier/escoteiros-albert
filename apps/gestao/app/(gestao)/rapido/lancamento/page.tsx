@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
+import { QUICK_FIELDS } from "@/components/shell/quick-fields";
+import { cn } from "@geas/ui/lib/utils";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { QuickEntryForm } from "@/components/finance/quick-entry-form";
 import { GestaoHeader } from "@/components/shell/gestao-header";
@@ -17,16 +19,16 @@ export default async function QuickEntry() {
   const { paymentMethods } = await entryCatalogs(member.db, member.groupId);
   return (
     <div className="shell">
-      <GestaoHeader current="/rapido/lancamento" member={member} quick />
-      <PageBody width="narrow">
+      <GestaoHeader current="/rapido/lancamento" member={member} />
+      <PageBody width="compact">
         <PageHeader
           title="Lançamento financeiro"
           crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Lançamento financeiro" }]}
-          description={`Receita ou despesa, valor e histórico${ATTACHMENTS_ENABLED ? ", com a foto do comprovante" : ""}. A conta é a padrão da forma de pagamento; rubrica, documento e rateio quem revisa completa.`}
+          description={`Receita ou despesa, valor e histórico${ATTACHMENTS_ENABLED ? ", com a foto do comprovante" : ""}. A conta é a padrão da forma de pagamento; quem revisa completa rubrica, documento e rateio.`}
         />
         <SectionCard>
-          <div className="p-4">
-            <QuickEntryForm paymentMethods={paymentMethods} today={todayInSaoPaulo()} />
+          <div className={cn("p-4", QUICK_FIELDS)}>
+            <QuickEntryForm paymentMethods={paymentMethods} today={todayInSaoPaulo()} userId={member.user.id} />
           </div>
         </SectionCard>
       </PageBody>

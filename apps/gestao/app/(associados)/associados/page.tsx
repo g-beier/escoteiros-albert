@@ -1,6 +1,8 @@
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { Fragment } from "react";
-import { IconBolt, IconPlus, IconX } from "@tabler/icons-react";
+import { IconClipboardCheck, IconPlus } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -10,7 +12,6 @@ import { cn } from "@geas/ui/lib/utils";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { activeFunctionKinds, scouterSections } from "@/lib/associates/controls";
 import { listGroups, matchesQuery, type ListGroup } from "@/lib/associates/list";
@@ -79,7 +80,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Associados"
           crumbs={[{ label: "Associados" }]}
@@ -91,24 +92,30 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
               ).
             </>
           }
+          notices={
+            onlyReview ? (
+              <AttentionLink
+                href={reviewToggle(params, false)}
+                icon={<IconClipboardCheck />}
+                active
+                title="Mostrar todos os associados"
+              >
+                Só os para revisar
+              </AttentionLink>
+            ) : (
+              toReview > 0 && (
+                <AttentionLink
+                  href={reviewToggle(params, true)}
+                  icon={<IconClipboardCheck />}
+                  title="Cadastros ainda não revisados"
+                >
+                  {toReview} para revisar
+                </AttentionLink>
+              )
+            )
+          }
           actions={
             <>
-              {onlyReview ? (
-                <Link href={reviewToggle(params, false)} className={PILL} title="Mostrar todos os associados">
-                  <IconBolt className="size-4" aria-hidden /> Só os para revisar{" "}
-                  <IconX className="size-3.5" aria-label="tirar o filtro" />
-                </Link>
-              ) : (
-                toReview > 0 && (
-                  <Link
-                    href={reviewToggle(params, true)}
-                    className={PILL}
-                    title="Cadastros do registro rápido ainda não conferidos"
-                  >
-                    <IconBolt className="size-4" aria-hidden /> {toReview} para revisar
-                  </Link>
-                )
-              )}
               <ReportsDialog toReview={toReview} />
               {member.associates.canWrite && (
                 <Link href="/associados/novo" className={buttonVariants({ size: "lg" })}>
@@ -143,16 +150,16 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             </SectionCount>
           </SectionHeader>
           {groups.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum associado encontrado.</p>
+            <EmptyState title="Nenhum associado encontrado." />
           ) : (
             <div className="overflow-x-auto">
               <Table className="min-w-[520px]">
                 <TableCaption className="sr-only">Associados por ramo</TableCaption>
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={HEAD_CLASS}>Nome</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-24 text-right")}>Idade</TableHead>
-                    <TableHead className={cn(HEAD_CLASS, "w-28")}>Nascimento</TableHead>
+                    <TableHead>Nome</TableHead>
+                    <TableHead className={cn("w-24 text-right")}>Idade</TableHead>
+                    <TableHead className={cn("w-28")}>Nascimento</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -180,9 +187,6 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   );
 }
 
-const PILL =
-  "inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current";
-
 /** Liga ou desliga o filtro do registro rápido, mantendo os demais. */
 function reviewToggle(params: Search, on: boolean) {
   const next = new URLSearchParams(
@@ -202,7 +206,6 @@ function GroupRow({ group, columns }: { group: ListGroup; columns: number }) {
       <TableCell
         colSpan={columns}
         className={cn(
-          CELL_CLASS,
           group.level === "root"
             ? "bg-secondary pt-3 text-sm font-bold"
             : "bg-muted/60 text-xs font-semibold text-muted-foreground",
@@ -230,7 +233,7 @@ function AssociateLine({
   const place = scouterOf?.join(", ") || [associate.section, associate.patrol].filter(Boolean).join(" › ");
   return (
     <TableRow className={cn(!associate.active && "text-muted-foreground")}>
-      <TableCell className={cn(CELL_CLASS, "whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
+      <TableCell className={cn("whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
         <Link href={`/associados/${associate.id}`} className="font-medium hover:underline">
           {associate.name}
         </Link>
@@ -246,12 +249,8 @@ function AssociateLine({
           </Badge>
         )}
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num")}>
-        {ageLabel(ageInYears(associate.birth_date, today))}
-      </TableCell>
-      <TableCell className={cn(CELL_CLASS, "num")}>
-        {associate.birth_date ? dateBR(associate.birth_date) : "—"}
-      </TableCell>
+      <TableCell className={cn("text-right num")}>{ageLabel(ageInYears(associate.birth_date, today))}</TableCell>
+      <TableCell className={cn("num")}>{associate.birth_date ? dateBR(associate.birth_date) : "—"}</TableCell>
     </TableRow>
   );
 }

@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition, type ChangeEvent } from "react";
 import { toast } from "sonner";
-import { IconDownload, IconFileText, IconFileUpload, IconUpload, IconX } from "@tabler/icons-react";
+import { IconChevronRight, IconDownload, IconFileText, IconFileUpload, IconUpload, IconX } from "@tabler/icons-react";
 import { importFiles } from "@/app/(gestao)/importar/actions";
 import { Badge } from "@geas/ui/components/badge";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Label } from "@geas/ui/components/label";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Spinner } from "@geas/ui/components/spinner";
@@ -34,6 +34,12 @@ type Filter = "mudancas" | "erros" | "todas";
 
 type Loaded = { name: string; text: string };
 
+/** Ordem dos grupos de modelos, como no menu. */
+const MODULE_ORDER = ["financeiro", "inventario", "associados"] as const;
+
+/** Baixar modelo/dados: botão com área de toque, na cor do módulo. */
+const DOWNLOAD = "font-semibold text-primary no-underline";
+
 function download(name: string, csv: string) {
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -54,6 +60,7 @@ export function ImportBatch({
   const [pending, startTransition] = useTransition();
   const [loaded, setLoaded] = useState<Loaded[]>([]);
 
+  const [dragging, setDragging] = useState(false);
   const read = useMemo(
     () => loaded.map((file) => ({ name: file.name, ...readImportFile(file.name, file.text) })),
     [loaded],
@@ -89,6 +96,10 @@ export function ImportBatch({
   async function onFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = [...(event.target.files ?? [])];
     event.target.value = "";
+    await addFiles(chosen);
+  }
+
+  async function addFiles(chosen: File[]) {
     const big = chosen.find((file) => file.size > MAX_BYTES);
     if (big) {
       toast.error(`${big.name}: grande demais (máximo 3 MB).`);
@@ -122,14 +133,30 @@ export function ImportBatch({
       <SectionCard>
         <SectionHeader
           title="Arquivos"
-          description="Um ou vários CSVs de uma vez. O tipo vem do nome do arquivo (ex.: pessoas.csv) ou do cabeçalho."
+          description="Envie um ou vários CSVs de uma vez, confira o que muda em cada um e importe. O tipo vem do nome do arquivo (ex.: pessoas.csv) ou do cabeçalho."
         />
         <div className="grid gap-3 p-4">
-          <div className="grid max-w-md gap-1.5">
+          <div className="grid gap-1.5">
             <Label htmlFor="import-files">Arquivos CSV</Label>
-            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-dashed border-input bg-card px-2 text-xs focus-within:ring-2 focus-within:ring-ring/30 hover:bg-muted/50">
-              <IconFileUpload className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="truncate">Escolher arquivos…</span>
+            <label
+              className={cn(
+                "flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-card px-4 py-4 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted",
+                dragging && "border-primary bg-muted",
+              )}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragging(false);
+                void addFiles([...event.dataTransfer.files]);
+              }}
+            >
+              <IconFileUpload className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="font-medium">Solte os arquivos aqui ou escolha no computador</span>
+              <span className="text-xs text-muted-foreground">CSV, até 3 MB cada</span>
               <input
                 id="import-files"
                 type="file"
@@ -205,35 +232,54 @@ export function ImportBatch({
             <IconDownload className="size-4" aria-hidden /> Contrato (.md)
           </a>
         </SectionHeader>
-        <ul className="m-0 grid list-none gap-0 p-0">
-          {contractFiles.map((spec) => (
-            <li
-              key={spec.kind}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs last:border-b-0"
-            >
-              <span className="min-w-44 font-semibold">{spec.file}</span>
-              <span className="min-w-0 flex-1 text-muted-foreground">
-                {spec.title}
-                {!SUPPORTED_KINDS.includes(spec.kind) && " · em breve"}
-              </span>
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
-                onClick={() => download(spec.file, templateCsv(spec.kind))}
-              >
-                <IconDownload className="size-4" aria-hidden /> Modelo
-              </button>
-              {EXPORTABLE.includes(spec.kind) && (
-                <a
-                  href={`/importar/exportar/${spec.kind}`}
-                  className="inline-flex items-center gap-1 font-semibold text-primary no-underline hover:underline"
-                >
-                  <IconDownload className="size-4" aria-hidden /> Dados atuais
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        {MODULE_ORDER.filter((module) => contractFiles.some((spec) => spec.module === module)).map((module) => {
+          const files = contractFiles.filter((spec) => spec.module === module);
+          return (
+            <details key={module} className="group border-b last:border-b-0">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
+                <IconChevronRight
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                  aria-hidden
+                />
+                {MODULE_NAMES[module]}
+                <span className="font-normal text-muted-foreground">
+                  {files.length} {files.length === 1 ? "arquivo" : "arquivos"}
+                </span>
+              </summary>
+              <ul className="m-0 grid list-none gap-0 border-t p-0">
+                {files.map((spec) => (
+                  <li
+                    key={spec.kind}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs last:border-b-0"
+                  >
+                    <span className="min-w-44 font-semibold">{spec.file}</span>
+                    <span className="min-w-0 flex-1 text-muted-foreground">
+                      {spec.title}
+                      {!SUPPORTED_KINDS.includes(spec.kind) && " · em breve"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Modelo: ${spec.file}`}
+                      className={cn(buttonVariants({ variant: "ghost", size: "sm" }), DOWNLOAD)}
+                      onClick={() => download(spec.file, templateCsv(spec.kind))}
+                    >
+                      <IconDownload className="size-4" aria-hidden /> Modelo
+                    </button>
+                    {EXPORTABLE.includes(spec.kind) && (
+                      <a
+                        href={`/importar/exportar/${spec.kind}`}
+                        aria-label={`Dados atuais: ${spec.file}`}
+                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), DOWNLOAD)}
+                      >
+                        <IconDownload className="size-4" aria-hidden /> Dados atuais
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
       </SectionCard>
     </div>
   );
@@ -287,7 +333,7 @@ function FilePlan({ file }: { file: PlannedFile }) {
             </p>
           ))}
           {file.warnings.map((message) => (
-            <p key={message} className="m-0 text-amber-700 dark:text-amber-400">
+            <p key={message} className="m-0 text-warning">
               {message}
             </p>
           ))}
@@ -357,7 +403,7 @@ function RowView({ row }: { row: PlannedRow }) {
           </span>
         ))}
         {row.warnings.map((message) => (
-          <span key={message} className="block text-amber-700 dark:text-amber-400">
+          <span key={message} className="block text-warning">
             {message}
           </span>
         ))}

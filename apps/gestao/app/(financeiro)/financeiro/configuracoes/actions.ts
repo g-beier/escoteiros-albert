@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
-import { InputError, runAction } from "@/lib/action";
+import { InputError, runAction, zodInputError } from "@/lib/action";
 import { CATALOG_KINDS, isCatalogKind, type CatalogKind } from "@/lib/finance/catalogs";
 import { parseLedgerCode } from "@/lib/finance/ledger-code";
 import { readAccountForm } from "@/lib/finance/accounts";
@@ -20,7 +20,7 @@ function valid<T>(
   result: { success: true; data: T } | { success: false; error: z.ZodError },
   fallback = "Dados inválidos.",
 ): T {
-  if (!result.success) throw new InputError(result.error.issues[0]?.message ?? fallback);
+  if (!result.success) throw zodInputError(result.error, fallback);
   return result.data;
 }
 
@@ -170,7 +170,7 @@ export async function renameImportProfile(_previous: CatalogFormState, formData:
         .string()
         .trim()
         .min(2, "Informe um nome de perfil com ao menos 2 caracteres.")
-        .max(80, "Use até 80 caracteres.")
+        .max(80, "Nome do perfil: no máximo 80 caracteres.")
         .safeParse(formData.get("name") ?? ""),
     );
     await registry.renameImportProfile(db, id, name);

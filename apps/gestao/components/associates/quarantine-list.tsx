@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { useActionState } from "react";
 import { IconRestore } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -9,7 +10,6 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { toast } from "sonner";
 import { cn } from "@geas/ui/lib/utils";
 import { cancelDeletion } from "@/app/(associados)/associados/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { dateBR } from "@/lib/format";
 import { branchLabels, type QuarantinedAssociate } from "@/lib/associates/model";
 
@@ -26,18 +26,18 @@ export function QuarantineList({ items, today }: { items: QuarantinedAssociate[]
         </SectionCount>
       </SectionHeader>
       {items.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum cadastro em quarentena.</p>
+        <EmptyState title="Nenhum cadastro em quarentena." />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">
             <TableCaption className="sr-only">Associados com exclusão pedida</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Associado</TableHead>
-                <TableHead className={HEAD_CLASS}>Motivo</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-36")}>Pedido</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-36")}>Exclusão</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-32")}>
+                <TableHead>Associado</TableHead>
+                <TableHead>Motivo</TableHead>
+                <TableHead className={cn("w-36")}>Pedido</TableHead>
+                <TableHead className={cn("w-36")}>Exclusão</TableHead>
+                <TableHead className={cn("w-32")}>
                   <span className="sr-only">Restaurar</span>
                 </TableHead>
               </TableRow>
@@ -65,15 +65,15 @@ function QuarantineRow({ item, today }: { item: QuarantinedAssociate; today: str
   const left = daysBetween(today, item.deletion_due_on);
   return (
     <TableRow>
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         <div className="font-medium">{item.name}</div>
         <div className="text-xs text-muted-foreground">
           {branchLabels[item.branch]}
           {item.active ? "" : " · desligado"}
         </div>
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>{item.deletion_reason ?? "—"}</TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("whitespace-normal")}>{item.deletion_reason ?? "—"}</TableCell>
+      <TableCell>
         <div className="num">{dateBR(item.deletion_requested_at.slice(0, 10))}</div>
         {item.requested_by && (
           <div className="truncate text-xs text-muted-foreground" title={item.requested_by}>
@@ -81,13 +81,13 @@ function QuarantineRow({ item, today }: { item: QuarantinedAssociate; today: str
           </div>
         )}
       </TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         <div className="num">{dateBR(item.deletion_due_on)}</div>
         <div className="text-xs text-muted-foreground">
           {left > 1 ? `em ${left} dias` : left === 1 ? "amanhã" : "na próxima manutenção"}
         </div>
       </TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         <form action={action}>
           <input type="hidden" name="associateId" value={item.id} />
           <Button type="submit" variant="outline" size="sm" disabled={pending} aria-label={`Restaurar ${item.name}`}>

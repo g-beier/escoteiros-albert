@@ -26,7 +26,7 @@ export default async function SectionsPage() {
           description={
             canEdit
               ? "Seções de cada ramo e as equipes (matilhas, patrulhas) dos ramos que se dividem, com os jovens e os escotistas ativos. Inativas deixam de aparecer nos cadastros, passagens e funções."
-              : "Seções de cada ramo e as equipes dos ramos que se dividem. Só a secretaria altera."
+              : "Seções de cada ramo e as equipes dos ramos que se dividem. Só Editores do Associados alteram."
           }
         />
         <SectionsManager {...catalog} counts={counts} canEdit={canEdit} />

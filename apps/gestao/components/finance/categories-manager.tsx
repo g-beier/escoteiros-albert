@@ -58,7 +58,14 @@ import {
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
-import { DragHandle, DragHandleSpacer, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
+import {
+  DragHandle,
+  DragHandleSpacer,
+  DROP_CLASS,
+  useTreeDrag,
+  type DropPlace,
+  type HandleProps,
+} from "@geas/ui/components/tree-drag";
 import { cn } from "@geas/ui/lib/utils";
 
 /**
@@ -119,6 +126,9 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
   };
 
   const drag = useTreeDrag({
+    order: visible.map((row) => row.node.key),
+    parentOf: (key) => draft.nodes[key]?.parentKey ?? null,
+    labelOf: (key) => draft.nodes[key]?.name ?? "",
     dropError: (key, target, place) => dropError(draft, key, target, place),
     onDrop: (key, target, place) => setDraft(moveNode(draft, key, target, place)),
   });
@@ -131,7 +141,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
         <SectionHeader
           title="Rubricas"
           titleId="categories-title"
-          description="Arraste pela alça para reordenar ou pôr dentro de outra; renomeie, crie e exclua à vontade. Nada é gravado até salvar, e os códigos se recalculam na hora. Excluir leva os rateios para a rubrica de cima."
+          description="Arraste pela alça (ou use as setas com ela em foco) para reordenar ou pôr dentro de outra; renomeie, crie e exclua à vontade. Nada é gravado até salvar, e os códigos se recalculam na hora. Excluir leva os rateios para a rubrica de cima."
         >
           {missing > 0 && (
             <Label className="text-xs font-normal">
@@ -151,12 +161,12 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
         <div className="overflow-x-auto">
           <Table className="min-w-[680px]">
             <TableCaption className="sr-only">Rubricas do grupo</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-8 px-3">Nome</TableHead>
-                <TableHead className="h-8 px-3">Conta contábil</TableHead>
-                <TableHead className="h-8 px-3 text-right">Uso</TableHead>
-                <TableHead className="h-8 w-24 px-3 text-right">
+                <TableHead>Nome</TableHead>
+                <TableHead>Conta contábil</TableHead>
+                <TableHead className="text-right">Uso</TableHead>
+                <TableHead className="w-24 text-right">
                   <span className="sr-only">Status e ações</span>
                 </TableHead>
               </TableRow>
@@ -168,7 +178,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
                   row={row}
                   saved={saved}
                   canEdit={canEdit}
-                  draggable={canEdit && !onlyMissing && !row.node.isRoot && !saving}
+                  draggable={canEdit && !onlyMissing && !row.node.isRoot && !row.node.transfer && !saving}
                   dragging={dragKey === row.node.key}
                   drop={drag.dropFor(row.node.key)}
                   autoFocus={focusKey === row.node.key}
@@ -318,7 +328,7 @@ type RowProps = {
   drop: DropPlace | null;
   autoFocus: boolean;
   rowProps: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
-  handleProps: { onDragStart: () => void; onDragEnd: () => void };
+  handleProps: HandleProps;
   onChange: (patch: { name?: string; ledgerCode?: string | null; active?: boolean; sellsItems?: boolean }) => void;
   onAdd: () => void;
   onMove: () => void;
@@ -350,7 +360,7 @@ function CategoryTableRow({
       className={cn(!node.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
       {...rowProps}
     >
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center gap-1.5" style={{ paddingLeft: `${row.depth * 1.25}rem` }}>
           {draggable ? <DragHandle id={node.key} {...handleProps} /> : <DragHandleSpacer />}
           <span className="grid w-14 shrink-0 text-right leading-tight">
@@ -403,7 +413,7 @@ function CategoryTableRow({
           )}
         </div>
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         {canEdit ? (
           <div className="flex items-center gap-1.5">
             <Label htmlFor={`category-${node.key}-ledger`} className="sr-only">
@@ -427,7 +437,7 @@ function CategoryTableRow({
           <span className="num">{node.ledgerCode ?? "—"}</span>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1 text-right num" title="Rateios que usam esta rubrica">
+      <TableCell className="text-right num" title="Rateios que usam esta rubrica">
         {node.usage > 0 ? (
           <Link
             href={`/financeiro/lancamentos/detalhamento?de=tudo&rubrica=${node.id}`}
@@ -441,7 +451,7 @@ function CategoryTableRow({
           node.usage
         )}
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center justify-end gap-1">
           {row.sells && (
             <span
@@ -470,7 +480,7 @@ function CategoryTableRow({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuGroup>
-                  {!node.isRoot && (
+                  {!node.isRoot && !node.transfer && (
                     <DropdownMenuItem onClick={onMove}>
                       <IconArrowsMove /> Mover para dentro de…
                     </DropdownMenuItem>

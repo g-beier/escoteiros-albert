@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { IconFileTypePdf } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
@@ -150,7 +151,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
             <LifeLegend branches={["lobinho", "escoteiro", "senior", "pioneiro", "adulto"]} />
           </div>
           {people.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Ninguém neste filtro.</p>
+            <EmptyState title="Ninguém neste filtro." />
           ) : (
             <div>
               {/* Eixo dos anos fixo no topo ao rolar a lista (o cartão fica sem overflow-hidden para o sticky funcionar). */}
@@ -239,7 +240,7 @@ function StarsCell({ summary }: { summary: LifeSummary }) {
         <Badge
           variant="caution"
           size="md"
-          title={`${summary.pending.n}ª completou em ${dateBR(summary.pending.dueOn)}`}
+          title={`${summary.pending.n}ª estrela completada em ${dateBR(summary.pending.dueOn)}`}
         >
           a entregar
         </Badge>

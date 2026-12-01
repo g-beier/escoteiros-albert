@@ -1,8 +1,8 @@
 /*
  * Tema dos apps internos do GEAS (Tailwind v4 + shadcn/ui).
  * Cada app importa este arquivo no topo do seu globals.css, no lugar de `@import "tailwindcss"`,
- * e marca o <html> com `data-app="gestao" | "financeiro" | "inventario" | "associados"` para a cor de destaque
- * (no Gestão, um layout raiz por módulo; "gestao" e "financeiro" usam o roxo padrão).
+ * e marca o <html> com `data-app="gestao" | "financeiro" | "inventario" | "associados"` (no Gestão, um layout raiz
+ * por módulo). As cores são as do site (Manual de Identidade Visual), iguais em todos os módulos.
  * Estilos anteriores ao shadcn ficam em `@layer legacy`, abaixo de components/utilities.
  */
 @layer theme, base, legacy, components, utilities;
@@ -15,30 +15,99 @@
 /* Classes usadas pelos componentes deste pacote. */
 @source "./";
 
+/* Sem tema escuro: a classe .dark nunca é aplicada, então as variantes dark: dos componentes shadcn ficam inertes
+ * (mantidas para atualizar os componentes sem conflito). Sem esta linha, dark: seguiria o modo escuro do sistema. */
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Paleta do Grupo Escoteiro Albert Schweitzer */
-  --ink: #252328;
-  --ink-muted: #5d5962;
-  --paper: #faf9f5;
-  --surface: #fffefa;
-  --line: #d8d3cc;
-  --purple: #6847d9;
-  --purple-dark: #5031ba;
-  --purple-soft: #ece6ff;
-  --green: #1dd98a;
-  --green-dark: #075c3b;
-  --green-app: #0b7a4b;
-  --green-soft: #bdf4d8;
-  --orange: #f15b2a;
-  --orange-dark: #c64018;
-  --orange-soft: #ffeadf;
-  --yellow: #ffad25;
+  /*
+   * Camada 1 — marca: a mesma escala do site (apps/institucional/src/assets/styles/global.css), que segue o Manual
+   * de Identidade Visual. Tom "MIV" = cor do manual (cinza 500, verde 400, laranja 400, roxo 300, amarelo 400);
+   * tom "acessível" = o que passa contraste para texto (roxo 400, verde 700, laranja 600, amarelo 700).
+   * Um teste (apps/gestao/lib/theme-contrast.test.ts) confere que as duas escalas são iguais.
+   * Só este arquivo usa estes nomes; telas e componentes usam os papéis da camada 3.
+   */
+  --white: hsl(39, 80%, 99%);
+  --gray-50: hsl(39, 100%, 96%);
+  --gray-100: hsl(29, 41%, 90%);
+  --gray-200: hsl(10, 16%, 78%);
+  --gray-300: hsl(343, 8%, 65%);
+  --gray-400: hsl(270, 3%, 46%);
+  --gray-500: hsl(248, 4%, 40%);
+  --gray-600: hsl(252, 3%, 31%);
+  --gray-700: hsl(240, 2%, 25%);
+  --gray-800: hsl(240, 3%, 17%);
+  --gray-900: hsl(240, 4%, 11%);
+  --gray-950: hsl(240, 6%, 5%);
+  --green-50: hsl(148, 100%, 94%);
+  --green-100: hsl(150, 78%, 84%);
+  --green-200: hsl(150, 75%, 75%);
+  --green-300: hsl(150, 73%, 65%);
+  --green-400: hsl(150, 73%, 50%);
+  --green-500: hsl(150, 73%, 45%);
+  --green-600: hsl(150, 78%, 34%);
+  --green-700: hsl(152, 86%, 23%);
+  --green-800: hsl(152, 100%, 13%);
+  --green-900: hsl(140, 100%, 5%);
+  --green-950: hsl(140, 100%, 2%);
+  --orange-50: hsl(21, 100%, 94%);
+  --orange-100: hsl(15, 97%, 85%);
+  --orange-200: hsl(15, 89%, 75%);
+  --orange-300: hsl(16, 87%, 65%);
+  --orange-400: hsl(15, 85%, 57%);
+  --orange-500: hsl(15, 85%, 45%);
+  --orange-600: hsl(15, 87%, 35%);
+  --orange-700: hsl(16, 89%, 25%);
+  --orange-800: hsl(15, 95%, 15%);
+  --orange-900: hsl(6, 100%, 6%);
+  --orange-950: hsl(2, 100%, 3%);
+  --purple-50: hsl(254, 100%, 96%);
+  --purple-100: hsl(250, 67%, 86%);
+  --purple-200: hsl(252, 59%, 75%);
+  --purple-300: hsl(252, 58%, 64%);
+  --purple-400: hsl(252, 57%, 55%);
+  --purple-500: hsl(252, 58%, 45%);
+  --purple-600: hsl(252, 58%, 35%);
+  --purple-700: hsl(251, 58%, 25%);
+  --purple-800: hsl(251, 61%, 15%);
+  --purple-900: hsl(254, 73%, 6%);
+  --purple-950: hsl(254, 83%, 3%);
+  --yellow-50: hsl(39, 100%, 93%);
+  --yellow-100: hsl(37, 90%, 84%);
+  --yellow-200: hsl(36, 88%, 75%);
+  --yellow-300: hsl(36, 85%, 65%);
+  --yellow-400: hsl(36, 85%, 55%);
+  --yellow-500: hsl(36, 85%, 45%);
+  --yellow-600: hsl(36, 89%, 34%);
+  --yellow-700: hsl(36, 92%, 24%);
+  --yellow-800: hsl(35, 100%, 14%);
+  --yellow-900: hsl(29, 100%, 6%);
+  --yellow-950: hsl(29, 100%, 2%);
+
+  /* Apelidos usados pelo shell (shell.css) e pelas formas: as cores MIV e os tons de página. */
+  --ink: var(--gray-800);
+  --paper: #ffffff;
+  --surface: #ffffff;
+  /* Linhas: o cinza principal bem claro (neutro); os cinzas 50–200 do site puxam para o pêssego em linhas finas. */
+  --line: color-mix(in srgb, var(--gray-500) 16%, #ffffff);
+  --gray: var(--gray-500);
+  --purple: var(--purple-300);
+  --green: var(--green-400);
+  --orange: var(--orange-400);
+  --yellow: var(--yellow-400);
+  --purple-soft: var(--purple-50);
+  --green-soft: var(--green-50);
+  --orange-soft: var(--orange-50);
+  --yellow-soft: var(--yellow-50);
+
+  /*
+   * Camada 2 — status (funcional, fora da marca): precisa de texto legível em tons que o manual não tem.
+   */
   --red: #9d2f2f;
   --red-soft: #f6e1df;
-  --amber-dark: #7a4a00;
-  --amber-soft: #ffecc7;
+  --green-dark: var(--green-700);
+  --amber-dark: var(--yellow-700);
+  --amber-soft: var(--yellow-50);
   --blue-dark: #1f4a7a;
   --blue-soft: #e1ebf7;
   /* Dourado do "pendente" (convite não aceito, indicador de aviso): mais claro que o âmbar de warning. */
@@ -54,69 +123,40 @@
   --attention-soft-foreground: oklch(47.3% 0.137 46.201);
   /* Texto sobre preenchimento de status (verde de sucesso, vermelho destrutivo). */
   --on-status: #ffffff;
-  --shadow: 5px 6px 0 rgba(37, 35, 40, 0.09);
+  --shadow: 5px 6px 0 rgb(42 42 45 / 0.09);
   --topbar-h: 60px;
 
-  /* Cor de destaque do app (Financeiro: roxo; Inventário: laranja; Associados: verde, ver abaixo). */
-  --app: var(--purple);
-  --app-soft: var(--purple-soft);
-  --app-soft-foreground: #3a2690;
-
-  /* Tokens semânticos do shadcn mapeados para a paleta */
+  /*
+   * Camada 3 — papéis (tokens do shadcn): fundo branco, linhas e realces em tons claros do cinza principal (neutros),
+   * roxo acessível nas ações e roxo do manual no foco. Contrastes em apps/gestao/lib/theme-contrast.test.ts.
+   */
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--app);
+  --primary: var(--purple-400);
   --primary-foreground: #ffffff;
-  --secondary: #ebe7df;
+  --secondary: color-mix(in srgb, var(--gray-500) 9%, #ffffff);
   --secondary-foreground: var(--ink);
-  --muted: #f2efe9;
-  --muted-foreground: var(--ink-muted);
-  --accent: var(--app-soft);
-  --accent-foreground: var(--app-soft-foreground);
+  /* Realce de fundo (cabeçalho de tabela, hover): cinza principal bem claro, neutro (o offwhite fica creme demais). */
+  --muted: color-mix(in srgb, var(--gray-500) 5%, #ffffff);
+  --muted-foreground: var(--gray-600);
+  --accent: color-mix(in srgb, var(--gray-500) 8%, #ffffff);
+  --accent-foreground: var(--ink);
   --destructive: var(--red);
   --border: var(--line);
-  --input: #928d95;
-  --ring: var(--yellow);
-  --chart-1: var(--app);
+  /* Borda de campo: cinza 400 clareado, no limite de 3:1. */
+  --input: color-mix(in srgb, var(--gray-400) 78%, #ffffff);
+  /* Foco: o roxo do manual (roxo 300, 4:1 sobre o branco). Verde e amarelo da marca não passam 3:1 no claro. */
+  --ring: var(--purple);
+  --chart-1: var(--purple);
   --chart-2: var(--green);
   --chart-3: var(--orange);
   --chart-4: var(--yellow);
-  --chart-5: var(--ink);
+  --chart-5: var(--gray);
   --radius: 0.625rem;
-}
-
-/* Não há tema escuro completo; estes tokens de status já têm seus valores escuros para quando houver. */
-.dark {
-  --gold-dark: #e8d48a;
-  --gold-soft: rgb(114 93 13 / 0.35);
-  --gold-line: rgb(232 212 138 / 0.5);
-  --attention: oklch(66.6% 0.179 58.318);
-  --attention-foreground: oklch(98.7% 0.022 95.277);
-  --attention-line: oklch(76.9% 0.188 70.08);
-  --attention-strong: oklch(82.8% 0.189 84.429);
-  --attention-soft: oklch(41.4% 0.112 45.904 / 0.4);
-  --attention-soft-foreground: oklch(92.4% 0.12 95.746);
-}
-
-/* Laranja escuro: o laranja da marca não tem contraste suficiente com texto branco. */
-:root[data-app="inventario"] {
-  --app: var(--orange-dark);
-  --app-soft: var(--orange-soft);
-  --app-soft-foreground: #8a2c10;
-  --chart-3: var(--purple);
-}
-
-/* Verde escoteiro escurecido: o verde da marca não tem contraste com texto branco (#0b7a4b: 5,4:1 com branco,
- * 5,1:1 sobre o papel; texto #075c3b sobre o fundo suave: 7,2:1). */
-:root[data-app="associados"] {
-  --app: var(--green-app);
-  --app-soft: #e3f6ec;
-  --app-soft-foreground: var(--green-dark);
-  --chart-2: var(--purple);
 }
 
 @theme inline {
@@ -141,13 +181,22 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  /* Cores MIV da marca, para formas e realces (bg-brand-purple, bg-brand-green-soft…); nunca para texto. */
+  --color-brand-purple: var(--purple);
+  --color-brand-green: var(--green);
+  --color-brand-orange: var(--orange);
+  --color-brand-yellow: var(--yellow);
+  --color-brand-purple-soft: var(--purple-soft);
+  --color-brand-green-soft: var(--green-soft);
+  --color-brand-orange-soft: var(--orange-soft);
+  --color-brand-yellow-soft: var(--yellow-soft);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-success: var(--green-dark);
-  --color-success-soft: var(--green-soft);
+  --color-success-soft: var(--green-50);
   --color-destructive-soft: var(--red-soft);
   --color-warning: var(--amber-dark);
   --color-warning-soft: var(--amber-soft);
@@ -333,22 +382,39 @@
     border-collapse: collapse;
     min-width: 720px;
   }
+  /* Mesmo rótulo do `TableHead` (@geas/ui/components/table), para as tabelas montadas à mão. */
   th {
     text-align: left;
     font-size: 11px;
-    color: var(--ink-muted);
+    font-weight: 600;
+    color: var(--muted-foreground);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.025em;
     padding: 12px 22px;
-    background: #f2efe9;
+    background: var(--muted);
   }
   td {
     padding: 16px 22px;
-    border-top: 1px solid #ebece8;
+    border-top: 1px solid var(--line);
     font-size: 14px;
   }
-  :where(a, button, select, input, textarea):focus-visible {
-    outline: 3px solid var(--yellow);
-    outline-offset: 3px;
+  ::selection {
+    background: color-mix(in srgb, var(--yellow) 30%, transparent);
+  }
+  :where(a, button, select, input, textarea, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* O Safari do iPhone/iPad amplia a tela ao focar um campo com texto menor que 16px. Os campos já usam 16px abaixo
+ * de md; isto cobre os que passam um tamanho menor por className (só no iOS, sem mudar o desktop). */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    select,
+    textarea {
+      font-size: max(16px, 1em) !important;
+    }
   }
 }
