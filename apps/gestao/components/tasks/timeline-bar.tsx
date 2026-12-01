@@ -30,6 +30,7 @@ export function TimelineBar({
   const span = item.end - item.from + 1;
   const pct = (cols: number) => `${(cols / span) * 100}%`;
   const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
+  // a parte clara que sobra à esquerda do nome do evento, para quem prepara
   const prepWidth = item.blockStart - item.from;
   const dates = shortRange(item.startsOn, item.endsOn, year);
   const eventHref = `/acoes/eventos?aba=${item.external ? "outros" : "grupo"}&ano=${year}#evento-${item.eventId}`;
@@ -61,11 +62,11 @@ export function TimelineBar({
             {item.prepLabel}
           </span>
         )}
-        {/* bloco do evento: na data, crescendo para a esquerda (por cima da preparação) se o nome não couber */}
+        {/* bloco do evento: só nas semanas do evento */}
         <div
           aria-hidden
           className={cn(
-            "absolute flex items-center justify-end overflow-hidden rounded-md px-2 font-semibold whitespace-nowrap transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
+            "absolute rounded-md transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
             hasPrep
               ? "inset-y-[3px] right-[3px]"
               : "inset-y-0 right-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
@@ -73,10 +74,19 @@ export function TimelineBar({
             item.clippedStart && !hasPrep && "rounded-l-none",
             item.clippedEnd && "rounded-r-none",
           )}
-          style={{ left: pct(prepWidth), background: fill }}
+          style={{ left: pct(item.start - item.from), background: fill }}
+        />
+        {/* nome alinhado à direita, na data; se não cabe no bloco, avança para a esquerda por cima da preparação */}
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 font-semibold whitespace-nowrap",
+            hasPrep ? "right-[3px]" : "right-0",
+          )}
+          style={{ left: pct(item.blockStart - item.from) }}
         >
           {item.label}
-        </div>
+        </span>
         <PopoverTrigger
           openOnHover
           delay={150}

@@ -86,8 +86,8 @@ export type TimelineItem = {
   start: number;
   end: number;
   /**
-   * Onde começa o bloco do evento: o início dele ou, se o nome não cabe, antes, crescendo por cima da preparação (o nome
-   * fica alinhado à direita, na data do evento).
+   * Onde começa o nome do evento: o início dele ou, se o nome não cabe nas semanas do evento, antes, por cima da
+   * preparação (o nome fica alinhado à direita, na data; o bloco colorido continua só nas semanas do evento).
    */
   blockStart: number;
   /** Evento de outro órgão (a aba "Outros órgãos" em Eventos). */

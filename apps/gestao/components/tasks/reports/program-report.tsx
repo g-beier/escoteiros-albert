@@ -123,8 +123,8 @@ function Page({
                   const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
                   const top = li * LANE_H + 0.6 * MM;
                   const parts = [];
-                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim; o bloco cresce
-                  // para a esquerda quando o nome não cabe, com o nome alinhado à direita (na data)
+                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim (só as semanas do
+                  // evento)
                   const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
                   if (hasPrep)
                     parts.push(
@@ -155,12 +155,27 @@ function Page({
                         {
                           top: top + inset,
                           height: LANE_H - 1.2 * MM - 2 * inset,
-                          left: item.blockStart * colW + 0.4,
-                          width: (item.end - item.blockStart + 1) * colW - 0.8 - inset,
+                          left: item.start * colW + 0.4,
+                          width: (item.end - item.start + 1) * colW - 0.8 - inset,
                           backgroundColor: fill,
                           borderRadius: 1.6,
                           borderWidth: item.highlight ? 1.2 : 0,
                           borderColor: "#000",
+                          alignItems: "flex-end",
+                        },
+                      ]}
+                    ></View>,
+                  );
+                  // nome alinhado na data; se não cabe no bloco, avança para a esquerda por cima da preparação
+                  parts.push(
+                    <View
+                      key={`${item.id}-n`}
+                      style={[
+                        styles.bar,
+                        {
+                          top,
+                          left: item.blockStart * colW + 0.4,
+                          width: (item.end - item.blockStart + 1) * colW - 0.8 - inset,
                           alignItems: "flex-end",
                         },
                       ]}
