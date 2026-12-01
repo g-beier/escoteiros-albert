@@ -1,0 +1,225 @@
+import type { Db } from "@/lib/server/db";
+import { rows, rpc, where } from "@/lib/server/pg/db";
+import {
+  isAreaColor,
+  type CheckValue,
+  type Responsible,
+  type TaskCadence,
+  type TaskCheck,
+  type TaskKind,
+  type TaskOrigin,
+  type TaskRow,
+} from "@/lib/tasks/model";
+
+// Ações e marcas de acompanhamento (032). Leitura pela visão `task_rows` (responsáveis já com nome curto, `mine`,
+// `search_text`); escrita por `task_save`, `task_delete`, `task_check_set`.
+
+type Raw = {
+  id: string;
+  plan_id: string;
+  plan_year: number;
+  kind: TaskKind;
+  cadence: TaskCadence;
+  title: string;
+  short: string | null;
+  event_id: string | null;
+  event_title: string | null;
+  event_short: string | null;
+  event_starts_on: string | null;
+  event_ends_on: string | null;
+  event_registration_until: string | null;
+  event_organizer_id: string | null;
+  starts_on: string | null;
+  due_on: string | null;
+  date_text: string | null;
+  months: number[];
+  remind_days: number | null;
+  notes: string | null;
+  position: number;
+  created_by: string | null;
+  responsibles: {
+    associate_id: string | null;
+    area_id: string | null;
+    label: string | null;
+    name: string | null;
+    color: string | null;
+    section_id: string | null;
+  }[];
+  origins: { kind: string; code: string | null; label: string | null }[];
+  section_ids: string[];
+  mine: boolean;
+};
+
+function toOrigin(o: Raw["origins"][number]): TaskOrigin {
+  if (o.kind === "indicador") return { kind: "indicador", code: o.code ?? "" };
+  if (o.kind === "documento") return { kind: "documento", label: o.label ?? "" };
+  return { kind: "calendario" };
+}
+
+const toResponsible = (r: Raw["responsibles"][number]): Responsible => ({
+  associateId: r.associate_id,
+  areaId: r.area_id,
+  label: r.label ?? "?",
+  name: r.name ?? "?",
+  color: isAreaColor(r.color) ? r.color : null,
+  sectionId: r.section_id,
+});
+
+const toTask = (r: Raw): TaskRow => ({
+  id: r.id,
+  planId: r.plan_id,
+  planYear: Number(r.plan_year),
+  kind: r.kind,
+  cadence: r.cadence,
+  title: r.title,
+  short: r.short,
+  eventId: r.event_id,
+  eventTitle: r.event_title,
+  eventShort: r.event_short,
+  eventStartsOn: r.event_starts_on,
+  eventEndsOn: r.event_ends_on,
+  eventRegistrationUntil: r.event_registration_until,
+  eventOrganizerId: r.event_organizer_id,
+  startsOn: r.starts_on,
+  dueOn: r.due_on,
+  dateText: r.date_text,
+  months: (r.months ?? []).map(Number),
+  remindDays: r.remind_days === null ? null : Number(r.remind_days),
+  notes: r.notes,
+  position: Number(r.position),
+  createdBy: r.created_by,
+  responsibles: (r.responsibles ?? []).map(toResponsible),
+  origins: (r.origins ?? []).map(toOrigin),
+  sectionIds: r.section_ids ?? [],
+  mine: r.mine,
+});
+
+/** Ações de um plano (ou de todos os planos do grupo), na ordem do cadastro. Busca: todas as palavras. */
+export async function list(
+  db: Db,
+  groupId: string,
+  filter: { planId?: string | null; q?: string | null; ids?: string[] } = {},
+): Promise<TaskRow[]> {
+  const words = (filter.q ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const raw = await rows<Raw>(
+    db,
+    (sql) => sql`
+    select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
+      event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
+      notes, position, created_by, responsibles, origins, section_ids, mine
+    from public.task_rows
+    ${where(sql, [
+      sql`group_id = ${groupId}`,
+      filter.planId ? sql`plan_id = ${filter.planId}` : null,
+      filter.ids ? sql`id = any(${filter.ids}::uuid[])` : null,
+      ...words.map((w) => sql`search_text like ${`%${w}%`}`),
+    ])}
+    order by position, created_at`,
+  );
+  return raw.map(toTask);
+}
+
+export async function get(db: Db, groupId: string, id: string): Promise<TaskRow | null> {
+  const [task] = await list(db, groupId, { ids: [id] });
+  return task ?? null;
+}
+
+/** Marcas de acompanhamento das ações (de um plano ou das ações pedidas). */
+export async function checks(db: Db, groupId: string, filter: { planId?: string; taskIds?: string[] }) {
+  const raw = await rows<{
+    task_id: string;
+    period: string | null;
+    section_id: string | null;
+    value: CheckValue | null;
+    done_on: string | null;
+    note: string | null;
+  }>(
+    db,
+    (sql) => sql`
+    select c.task_id, c.period, c.section_id, c.value, c.done_on, c.note from public.task_checks c
+    ${where(sql, [
+      sql`c.group_id = ${groupId}`,
+      filter.planId ? sql`c.task_id in (select id from public.tasks where plan_id = ${filter.planId})` : null,
+      filter.taskIds ? sql`c.task_id = any(${filter.taskIds}::uuid[])` : null,
+    ])}`,
+  );
+  return raw.map((c): TaskCheck => ({
+    taskId: c.task_id,
+    period: c.period,
+    sectionId: c.section_id,
+    value: c.value,
+    doneOn: c.done_on,
+    note: c.note,
+  }));
+}
+
+export type TaskInput = {
+  id: string | null;
+  planId: string;
+  kind: TaskKind;
+  cadence: TaskCadence;
+  title: string;
+  short: string;
+  eventId: string | null;
+  startsOn: string | null;
+  dueOn: string | null;
+  dateText: string;
+  months: number[];
+  sectionIds: string[];
+  remindDays: number | null;
+  notes: string;
+  responsibles: ({ associateId: string } | { areaId: string })[];
+  origins: TaskOrigin[];
+};
+
+export async function save(db: Db, groupId: string, task: TaskInput): Promise<string> {
+  return rpc(db, "task_save", {
+    p_group_id: groupId,
+    p_task_id: task.id,
+    p_plan_id: task.planId,
+    p_kind: task.kind,
+    p_cadence: task.cadence,
+    p_title: task.title,
+    p_short: task.short,
+    p_event_id: task.eventId,
+    p_starts_on: task.startsOn,
+    p_due_on: task.dueOn,
+    p_date_text: task.dateText,
+    p_months: task.months,
+    p_section_ids: task.sectionIds,
+    p_remind_days: task.remindDays,
+    p_notes: task.notes,
+    p_responsibles: task.responsibles.map((r) =>
+      "associateId" in r ? { associate_id: r.associateId } : { area_id: r.areaId },
+    ),
+    p_origins: task.origins,
+  });
+}
+
+export const remove = (db: Db, id: string) => rpc(db, "task_delete", { p_task_id: id });
+
+export async function setCheck(
+  db: Db,
+  check: {
+    taskId: string;
+    period: string | null;
+    sectionId: string | null;
+    value: CheckValue | null;
+    doneOn: string | null;
+    note: string | null;
+  },
+) {
+  await rpc(db, "task_check_set", {
+    p_task_id: check.taskId,
+    p_period: check.period,
+    p_section_id: check.sectionId,
+    p_value: check.value,
+    p_done_on: check.doneOn,
+    p_note: check.note,
+  });
+}

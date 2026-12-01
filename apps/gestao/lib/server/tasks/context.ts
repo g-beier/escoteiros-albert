@@ -1,0 +1,38 @@
+import { todayInSaoPaulo } from "@/lib/finance/fees";
+import type { Member } from "@/lib/server/session";
+import * as catalog from "@/lib/server/tasks/catalog";
+import * as events from "@/lib/server/tasks/events";
+
+/** O que quase toda tela das Ações precisa: o plano escolhido (`?ano=`), os cadastros e os eventos do plano. */
+export async function tasksContext(member: Member, year?: string | null) {
+  const { db, groupId } = member;
+  const today = todayInSaoPaulo();
+  const [plans, areas, adults, sections, organizers] = await Promise.all([
+    catalog.plans(db, groupId),
+    catalog.areas(db, groupId),
+    catalog.adults(db, groupId),
+    catalog.sections(db, groupId),
+    catalog.organizers(db, groupId),
+  ]);
+  const wanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
+  const plan = catalog.choosePlan(plans, today, wanted);
+  const planEvents = plan ? await events.list(db, groupId, { planId: plan.id }) : [];
+  const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
+  return {
+    today,
+    plans,
+    plan,
+    areas,
+    adults,
+    sections,
+    organizers,
+    events: planEvents,
+    branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
+  };
+}
+
+export type TasksContext = Awaited<ReturnType<typeof tasksContext>>;
+
+/** `?ano=` para links que mantêm o plano escolhido (vazio quando é o plano padrão). */
+export const yearQuery = (requested: string | undefined | null) =>
+  requested && /^\d{4}$/.test(requested) ? `ano=${requested}` : "";

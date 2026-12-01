@@ -697,6 +697,7 @@ export type Tables = {
     code: string;
     area: string;
     text: string;
+    merged_into: string | null;
   };
   reconciliation_link_rows: {
     link_id: string | null;
