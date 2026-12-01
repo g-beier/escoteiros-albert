@@ -1,20 +1,21 @@
 import { notFound } from "next/navigation";
-import { IconChevronLeft, IconChevronRight, IconFileTypePdf } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { AppHeader } from "@/components/tasks/app-header";
-import { MonthBoard, type BoardBlock, type TaskCard } from "@/components/tasks/month-board";
+import { MonthBoard, type BoardBlock } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { ReportsMenu } from "@/components/tasks/reports-menu";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pageSession } from "@/lib/server/session";
-import { monthHeading, monthName, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
-import { MONTH_BLOCKS } from "@/lib/tasks/model";
-import { indexChecks, neighbourMonths, rowsFor, taskState, visibleIn } from "@/lib/tasks/periods";
+import { monthName, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
+import type { TaskRow } from "@/lib/tasks/model";
+import { monthBlocks } from "@/lib/tasks/monthly";
+import { neighbourMonths } from "@/lib/tasks/periods";
 
 type Search = { ano?: string; minhas?: string; agrupar?: string };
 
@@ -62,46 +63,27 @@ export default async function MonthPage({
     tasksData.list(member.db, member.groupId, { planId: plan.id }),
     tasksData.checks(member.db, member.groupId, { planId: plan.id }),
   ]);
-  const index = indexChecks(checks);
   const onlyMine = search.minhas === "1";
   const byResponsible = search.agrupar === "responsavel";
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const transition = month < `${plan.year}-01-01`;
-
-  const cards: TaskCard[] = list
-    .filter((t) => visibleIn(t, month, index, plan) && (!onlyMine || t.mine))
-    .map((task) => {
-      return {
-        task,
-        fill: taskFill(task.responsibles, ctx.branchOf),
-        responsible: responsiblesLabel(task.responsibles),
-        date: taskDateLabel(task, plan.year),
-        origin: originsLabel(task.origins),
-        rows: rowsFor(task, month, index, plan).map((row) => ({
-          key: `${row.period ?? ""}|${row.sectionId ?? ""}`,
-          label: row.period
-            ? monthHeading(row.period, row.period < `${plan.year}-01-01`)
-            : row.sectionId
-              ? (sectionName.get(row.sectionId) ?? "Seção")
-              : "Feita",
-          period: row.period,
-          sectionId: row.sectionId,
-          check: row.check ?? null,
-          current: row.current,
-        })),
-        canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
-        canEdit: member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id)),
-        state: taskState(task, index, plan, ctx.today),
-      };
-    });
-
-  const blocks: BoardBlock[] = byResponsible
-    ? [...new Set(cards.map((c) => c.responsible))]
-        .sort((a, b) => a.localeCompare(b, "pt-BR"))
-        .map((label) => ({ label, cards: cards.filter((c) => c.responsible === label) }))
-    : MONTH_BLOCKS.filter(
-        (block) => block.kinds.includes("evento") || cards.some((c) => block.kinds.includes(c.task.kind)),
-      ).map((block) => ({ label: block.label, cards: cards.filter((c) => block.kinds.includes(c.task.kind)) }));
+  const canMark = (task: TaskRow) => member.tasks.canReview || (member.tasks.canWrite && task.mine);
+  const canEdit = (task: TaskRow) =>
+    member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
+  const blocks: BoardBlock[] = monthBlocks({
+    tasks: list,
+    checks,
+    plan,
+    month,
+    today: ctx.today,
+    sectionName: (id) => sectionName.get(id) ?? "Seção",
+    branchOf: ctx.branchOf,
+    onlyMine,
+    byResponsible,
+  }).map((block) => ({
+    label: block.label,
+    cards: block.cards.map((card) => ({ ...card, canMark: canMark(card.task), canEdit: canEdit(card.task) })),
+  }));
 
   const { previous, next } = neighbourMonths(month, plan);
   const query = (changes: Record<string, string | null>) => {
@@ -143,13 +125,14 @@ export default async function MonthPage({
           }
           actions={
             <>
-              <Link
-                href={`/acoes/relatorios/mes?mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}`}
-                className={buttonVariants({ variant: "outline" })}
-                target="_blank"
-              >
-                <IconFileTypePdf aria-hidden /> PDF do mês
-              </Link>
+              <ReportsMenu
+                query={{
+                  mes: `mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}${byResponsible ? "&agrupar=responsavel" : ""}`,
+                  programa: `ano=${plan.year}`,
+                  continuas: `ano=${plan.year}`,
+                  presenca: `ano=${plan.year}`,
+                }}
+              />
               {member.tasks.canWrite && <NewTaskButton context={context} />}
             </>
           }

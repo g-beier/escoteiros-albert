@@ -8,10 +8,10 @@ import { MonthBoard } from "@/components/tasks/month-board";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import { monthHeading, monthOf, shortRange } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
+import { monthOf, shortRange } from "@/lib/tasks/dates";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
-import { indexChecks, planEndMonth, rowsFor, taskState } from "@/lib/tasks/periods";
+import { monthCard } from "@/lib/tasks/monthly";
+import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,26 +32,18 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const canEdit = member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
   const card = {
-    task,
-    fill: taskFill(task.responsibles, ctx.branchOf),
-    responsible: responsiblesLabel(task.responsibles),
-    date: taskDateLabel(task, plan.year),
-    origin: originsLabel(task.origins),
-    rows: rowsFor(task, planEndMonth(plan), index, plan).map((row) => ({
-      key: `${row.period ?? ""}|${row.sectionId ?? ""}`,
-      label: row.period
-        ? monthHeading(row.period, row.period < `${plan.year}-01-01`)
-        : row.sectionId
-          ? (sectionName.get(row.sectionId) ?? "Seção")
-          : "Feita",
-      period: row.period,
-      sectionId: row.sectionId,
-      check: row.check ?? null,
-      current: row.period ? row.period === current : true,
-    })),
+    ...monthCard({
+      task,
+      month: planEndMonth(plan),
+      checks: index,
+      plan,
+      today: ctx.today,
+      sectionName: (sid) => sectionName.get(sid) ?? "Seção",
+      branchOf: ctx.branchOf,
+      currentMonth: current,
+    }),
     canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
     canEdit,
-    state: taskState(task, index, plan, ctx.today),
   };
   const event = task.eventId ? ctx.events.find((e) => e.id === task.eventId) : null;
   const context = {

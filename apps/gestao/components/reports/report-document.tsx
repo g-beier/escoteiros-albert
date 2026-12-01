@@ -5,7 +5,7 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 import { RULE_PURPLE, updatedLabel } from "@/lib/associates/reports";
 import { REPORT_FONT, registerReportFonts } from "./fonts";
 
-// Página comum de todos os relatórios: A4 retrato, mesmas margens, cabeçalho (logos, UEB/região, nome do grupo e o
+// Página comum de todos os relatórios: A4 retrato (ou outro tamanho/orientação, como a linha do tempo em A3 paisagem), mesmas margens, cabeçalho (logos, UEB/região, nome do grupo e o
 // título entre duas linhas roxas) só no começo de cada parte (a primeira página, ou cada `parts`), e rodapé (nome
 // do documento e data da emissão) em toda página.
 
@@ -67,12 +67,20 @@ const styles = StyleSheet.create({
   },
 });
 
+/** Largura útil de uma página (mm do papel menos as margens), para relatórios fora do A4 retrato. */
+export function contentWidth(size: "A4" | "A3", orientation: "portrait" | "landscape") {
+  const [short, long] = size === "A3" ? [297, 420] : [210, 297];
+  return (orientation === "portrait" ? short : long) * MM - 2 * MARGIN.x;
+}
+
 export function ReportDocument({
   title,
   footerName,
   issuedOn,
   children,
   parts,
+  size = "A4",
+  orientation = "portrait",
 }: {
   /** Título no cabeçalho (fica em maiúsculas). */
   title: string;
@@ -84,6 +92,8 @@ export function ReportDocument({
   children?: ReactNode;
   /** Partes que começam em página nova, cada uma com o cabeçalho (ex.: Doc 10: contagem e responsáveis). */
   parts?: ReactNode[];
+  size?: "A4" | "A3";
+  orientation?: "portrait" | "landscape";
 }) {
   registerReportFonts();
   const { face, wosm } = loadLogos();
@@ -95,7 +105,7 @@ export function ReportDocument({
       language="pt-BR"
     >
       {sections.map((content, index) => (
-        <Page key={index} size="A4" orientation="portrait" style={styles.page}>
+        <Page key={index} size={size} orientation={orientation} style={styles.page}>
           <View style={styles.header}>
             <View style={styles.brand}>
               {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}

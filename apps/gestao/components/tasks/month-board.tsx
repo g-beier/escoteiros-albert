@@ -10,38 +10,21 @@ import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
 import { setCheck } from "@/app/(acoes)/acoes/actions";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
+import type { MonthCard, MonthRow } from "@/lib/tasks/monthly";
 import type { TaskState } from "@/lib/tasks/periods";
 import {
   CHECK_HELP,
   CHECK_LABELS,
   CHECK_VALUES,
   type CheckValue,
-  type TaskCheck,
   type TaskKind,
   type TaskRow,
 } from "@/lib/tasks/model";
 
-export type CardRow = {
-  key: string;
-  /** "FEVEREIRO", "NOV/26" ou o nome da seção. */
-  label: string;
-  period: string | null;
-  sectionId: string | null;
-  check: TaskCheck | null;
-  current: boolean;
-};
+export type CardRow = MonthRow;
 
-export type TaskCard = {
-  task: TaskRow;
-  fill: string;
-  responsible: string;
-  date: string;
-  origin: string;
-  rows: CardRow[];
-  canMark: boolean;
-  canEdit: boolean;
-  state: TaskState;
-};
+/** Cartão da página do mês, com o que quem está logado pode fazer nele. */
+export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
 
 export type BoardBlock = { label: string; cards: TaskCard[] };
 
