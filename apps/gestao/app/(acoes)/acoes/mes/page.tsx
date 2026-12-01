@@ -10,5 +10,5 @@ export default async function MonthIndex({ searchParams }: { searchParams: Promi
   const member = await pageMember();
   const ctx = await tasksContext(member, ano);
   const month = ctx.plan ? defaultMonth(ctx.plan, ctx.today) : `${ctx.today.slice(0, 7)}-01`;
-  redirect(`/acoes/mes/${monthSlug(month)}`);
+  redirect(`/acoes/mes/${monthSlug(month)}${ano && ctx.plan ? `?ano=${ctx.plan.year}` : ""}`);
 }

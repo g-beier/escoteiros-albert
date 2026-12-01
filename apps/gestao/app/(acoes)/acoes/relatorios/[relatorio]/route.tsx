@@ -75,7 +75,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
       catalog.planMonths(member.db, plan.id),
     ]);
     const pages = halves.map((half) => {
-      const columns = timelineColumns(plan.year, half);
+      const columns = timelineColumns(plan, half);
       return {
         label: `${half}º semestre`,
         columns,
@@ -179,7 +179,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const mes = parseMonthSlug(search.get("mes"));
   // o mês pode ser da transição (novembro/dezembro do ano anterior): vale o plano que contém o mês
   const plans = mes && !search.get("ano") ? await catalog.plans(member.db, member.groupId) : [];
-  const owner = plans.find((p) => mes! >= p.startsOn && mes! <= `${p.year}-12-01`);
+  const owner = mes ? catalog.planForMonth(plans, mes) : null;
   const ctx = await tasksContext(
     member,
     search.get("ano") ?? (owner ? String(owner.year) : mes ? mes.slice(0, 4) : null),

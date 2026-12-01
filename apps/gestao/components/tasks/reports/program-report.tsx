@@ -123,6 +123,7 @@ function Page({
                   const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
                   const top = li * LANE_H + 0.6 * MM;
                   const parts = [];
+                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim
                   if (item.from < item.start)
                     parts.push(
                       <View
@@ -132,26 +133,26 @@ function Page({
                           {
                             top,
                             left: item.from * colW + 0.4,
-                            width: (item.start - item.from) * colW - 0.8,
-                            borderWidth: LINE,
-                            borderStyle: "dashed",
-                            borderColor: "#5F6170",
-                            backgroundColor: "#FFFFFF",
+                            width: (item.end - item.from + 1) * colW - 0.8,
+                            backgroundColor: `${fill}66`,
+                            borderRadius: 2,
                           },
                         ]}
                       >
-                        <Text style={styles.prepText}>{`[${item.prepLabel ?? ""} – prep. ${item.label}]`}</Text>
+                        <Text style={styles.prepText}>{item.prepLabel ?? ""}</Text>
                       </View>,
                     );
+                  const inset = item.from < item.start ? 0.6 : 0;
                   parts.push(
                     <View
                       key={`${item.id}-e`}
                       style={[
                         styles.bar,
                         {
-                          top,
+                          top: top + inset,
+                          height: LANE_H - 1.2 * MM - 2 * inset,
                           left: item.start * colW + 0.4,
-                          width: Math.max(item.end + 1, item.labelEnd + 1) * colW - item.start * colW - 0.8,
+                          width: Math.max(item.end + 1, item.labelEnd + 1) * colW - item.start * colW - 0.8 - inset,
                         },
                       ]}
                     >
@@ -161,9 +162,9 @@ function Page({
                           left: 0,
                           top: 0,
                           bottom: 0,
-                          width: (item.end - item.start + 1) * colW - 0.8,
+                          width: (item.end - item.start + 1) * colW - 0.8 - inset,
                           backgroundColor: fill,
-                          borderRadius: 1.2,
+                          borderRadius: 1.6,
                           borderWidth: item.highlight ? 1.2 : 0,
                           borderColor: "#000",
                         }}
@@ -223,7 +224,8 @@ export function ProgramReport({
           <ColorLegend items={legend} />
           <Page page={page} months={months} width={width} sectionFill={sectionFill} sectionName={sectionName} />
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
-            Barra tracejada = preparação (quem prepara) · ! = fim das inscrições · contorno = supersábado
+            Barra clara = preparação (quem prepara), com o evento no fim · ! = fim das inscrições · contorno =
+            supersábado · uma coluna por semana (sábado no topo)
           </Text>
         </View>
       ))}

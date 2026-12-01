@@ -1,17 +1,18 @@
 import { Fragment } from "react";
-import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName } from "@/lib/tasks/dates";
 import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
 import { monthBands, monthSpans, type TimelineColumn, type TimelineRow } from "@/lib/tasks/timeline";
+import { TimelineBar } from "@/components/tasks/timeline-bar";
 
 const LABEL = 1;
 const col = (index: number) => index + 2;
 
 /**
- * Linha do tempo como a aba Datas da planilha: uma coluna por sábado, os meses em cima, a seção de serviço e o tema de
- * cada mês, e uma linha por órgão com os eventos (cor da seção, supersábado em destaque) e, antes deles, a barra clara
- * da preparação com quem prepara. ! = fim das inscrições.
+ * Linha do tempo como a aba Datas da planilha: uma coluna por semana (rotulada pelo sábado), desde a margem de novembro
+ * do ano anterior, os meses em cima, a seção de serviço e o tema de
+ * cada mês, e uma linha por órgão com os eventos (`TimelineBar`: barra clara da preparação com o bloco do evento
+ * sobreposto no fim). ! = fim das inscrições.
  */
 export function Timeline({
   columns,
@@ -20,7 +21,9 @@ export function Timeline({
   sectionFill,
   sectionName,
   todayColumn,
+  year,
 }: {
+  year: number;
   columns: TimelineColumn[];
   rows: TimelineRow[];
   months: PlanMonth[];
@@ -39,8 +42,8 @@ export function Timeline({
       <div
         className="grid text-[11px]"
         style={{
-          gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(1.9rem, 1fr))`,
-          gridTemplateRows: `auto auto auto repeat(${Math.max(1, lastLine - 4)}, minmax(1.75rem, auto))`,
+          gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(2.75rem, 1fr))`,
+          gridTemplateRows: `auto auto auto repeat(${Math.max(1, lastLine - 4)}, minmax(2.1rem, auto))`,
         }}
         role="table"
         aria-label="Linha do tempo"
@@ -128,41 +131,13 @@ export function Timeline({
                 const gridRow = first + laneIndex;
                 return (
                   <Fragment key={item.id}>
-                    {item.from < item.start && (
-                      <Link
-                        href={item.prepTaskId ? `/acoes/${item.prepTaskId}` : "/acoes/eventos"}
-                        className="z-10 m-0.5 flex min-w-0 items-center rounded-sm border border-dashed px-1 italic hover:underline"
-                        style={{
-                          gridColumn: `${col(item.from)} / ${col(item.start)}`,
-                          gridRow,
-                          background: `${fill}66`,
-                          borderColor: fill,
-                        }}
-                        title={`${item.prepLabel ?? ""} – Preparação de ${item.title}`}
-                      >
-                        <span className="truncate">
-                          [{item.prepLabel} – prep. {item.label}]
-                        </span>
-                      </Link>
-                    )}
-                    <div
-                      aria-hidden
-                      className={cn(
-                        "z-10 m-0.5 rounded-sm",
-                        item.highlight && "ring-2 ring-foreground/60",
-                        item.clippedStart && "rounded-l-none",
-                        item.clippedEnd && "rounded-r-none",
-                      )}
-                      style={{ gridColumn: `${col(item.start)} / ${col(item.end) + 1}`, gridRow, background: fill }}
+                    <TimelineBar
+                      item={item}
+                      fill={fill}
+                      year={year}
+                      gridColumn={`${col(item.from)} / ${col(Math.max(item.end, item.labelEnd)) + 1}`}
+                      gridRow={gridRow}
                     />
-                    <Link
-                      href={`/acoes/eventos#${item.eventId}`}
-                      className="z-10 m-0.5 flex min-w-0 items-center px-1 font-semibold whitespace-nowrap hover:underline"
-                      style={{ gridColumn: `${col(item.start)} / ${col(item.labelEnd) + 1}`, gridRow }}
-                      title={item.title}
-                    >
-                      <span className="truncate">{item.label}</span>
-                    </Link>
                     {item.registration !== null && (
                       <span
                         className="z-10 self-start justify-self-end px-0.5 text-[10px] font-bold text-destructive"

@@ -3,6 +3,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { EventsTable, type EventLine } from "@/components/tasks/events-table";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { PlanTabs } from "@/components/tasks/plan-tabs";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
@@ -46,7 +47,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             ? "Eventos de outros órgãos que o grupo acompanha (cursos, encontros, aniversários de grupos)."
             : "Atividades do grupo no ano."
       }
-    />
+    >
+      <PlanTabs
+        plans={ctx.plans}
+        current={ctx.plan?.year ?? null}
+        href={(y) => `/acoes/eventos?aba=${tab}&ano=${y}`}
+        canManage={member.tasks.canReview}
+      />
+    </PageHeader>
   );
   if (!ctx.plan) {
     return (

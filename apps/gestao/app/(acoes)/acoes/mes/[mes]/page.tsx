@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -9,7 +9,10 @@ import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { ReportsMenu } from "@/components/tasks/reports-menu";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import * as catalog from "@/lib/server/tasks/catalog";
+import { monthInPlan, planForMonth } from "@/lib/server/tasks/catalog";
 import { tasksContext } from "@/lib/server/tasks/context";
+import { PlanTabs } from "@/components/tasks/plan-tabs";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pageSession } from "@/lib/server/session";
 import { monthName, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
@@ -35,11 +38,11 @@ export default async function MonthPage({
   if (!month) notFound();
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const ctx = await tasksContext(member, search.ano ?? mes.slice(0, 4));
-  const plan =
-    ctx.plan && month >= ctx.plan.startsOn && month <= `${ctx.plan.year}-12-01`
-      ? ctx.plan
-      : (ctx.plans.find((p) => month >= p.startsOn && month <= `${p.year}-12-01`) ?? null);
+  const requested = search.ano && /^\d{4}$/.test(search.ano) ? Number(search.ano) : null;
+  const plan = planForMonth(await catalog.plans(member.db, member.groupId), month, requested);
+  // ano pedido que não contém este mês: vai para o mês padrão daquele plano
+  if (plan && !monthInPlan(plan, month)) redirect(`/acoes/mes?ano=${plan.year}`);
+  const ctx = await tasksContext(member, plan ? String(plan.year) : null);
   const path = `/acoes/mes/${mes}`;
   if (!plan) {
     return (
@@ -58,7 +61,7 @@ export default async function MonthPage({
       </div>
     );
   }
-  const planEvents = plan.id === ctx.plan?.id ? ctx.events : [];
+  const planEvents = ctx.events;
   const [list, checks] = await Promise.all([
     tasksData.list(member.db, member.groupId, { planId: plan.id }),
     tasksData.checks(member.db, member.groupId, { planId: plan.id }),
@@ -127,7 +130,7 @@ export default async function MonthPage({
             <>
               <ReportsMenu
                 query={{
-                  mes: `mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}${byResponsible ? "&agrupar=responsavel" : ""}`,
+                  mes: `ano=${plan.year}&mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}${byResponsible ? "&agrupar=responsavel" : ""}`,
                   programa: `ano=${plan.year}`,
                   continuas: `ano=${plan.year}`,
                   presenca: `ano=${plan.year}`,
@@ -142,6 +145,12 @@ export default async function MonthPage({
               : "Seu acesso é de Consulta: só vê."
           }
         >
+          <PlanTabs
+            plans={ctx.plans}
+            current={plan.year}
+            href={(year) => `/acoes/mes?ano=${year}`}
+            canManage={member.tasks.canReview}
+          />
           <nav className="flex flex-wrap items-center gap-2" aria-label="Meses">
             {previous ? (
               <Link

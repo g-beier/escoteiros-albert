@@ -50,6 +50,20 @@ export function choosePlan(list: TaskPlan[], today: string, year?: number | null
   return list.find((p) => p.year === current) ?? list[0] ?? null;
 }
 
+/**
+ * Plano de uma página do mês. Novembro e dezembro podem ser do plano do ano e da transição do seguinte: `?ano=` vence;
+ * sem ele, vale o plano do próprio ano do mês e, na falta dele, o plano que contém o mês.
+ */
+export function planForMonth(list: TaskPlan[], month: string, year?: number | null): TaskPlan | null {
+  const inside = (p: TaskPlan) => month >= `${p.startsOn.slice(0, 7)}-01` && month <= `${p.year}-12-01`;
+  if (year) return list.find((p) => p.year === year) ?? null;
+  return list.find((p) => p.year === Number(month.slice(0, 4)) && inside(p)) ?? list.find(inside) ?? null;
+}
+
+/** O mês está no período do plano (do início do acompanhamento a dezembro). */
+export const monthInPlan = (plan: TaskPlan, month: string) =>
+  month >= `${plan.startsOn.slice(0, 7)}-01` && month <= `${plan.year}-12-01`;
+
 export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
   const list = await rows<{
     month: string;

@@ -5,6 +5,7 @@ import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { PlanTabs } from "@/components/tasks/plan-tabs";
 import { Timeline } from "@/components/tasks/timeline";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
@@ -57,8 +58,14 @@ export default async function TimelinePage({
           </Link>
         ) : undefined
       }
-      description="Uma coluna por sábado. Barra tracejada = preparação (quem prepara); ! = fim das inscrições; contorno = supersábado."
+      description="Uma coluna por semana (o sábado no topo), desde novembro do ano anterior. Barra clara = preparação, com quem prepara; ! = fim das inscrições; contorno = supersábado. Passe o mouse ou toque num evento para ver tudo."
     >
+      <PlanTabs
+        plans={ctx.plans}
+        current={ctx.plan?.year ?? null}
+        href={(year) => query({ ano: String(year) })}
+        canManage={member.tasks.canReview}
+      />
       <div className="flex">
         <Link
           href={query({ minhas: search.minhas === "1" ? undefined : "1" })}
@@ -88,7 +95,7 @@ export default async function TimelinePage({
   ]);
   const mineEvents = new Set(tasks.filter((t) => t.mine && t.eventId).map((t) => t.eventId!));
   const events = search.minhas === "1" ? ctx.events.filter((e) => mineEvents.has(e.id)) : ctx.events;
-  const columns = timelineColumns(plan.year, period === "1s" ? 1 : period === "2s" ? 2 : null);
+  const columns = timelineColumns(plan, period === "1s" ? 1 : period === "2s" ? 2 : null);
   const rows = timelineRows({ columns, organizers: ctx.organizers, events, tasks });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const todayColumn = columnOf(columns, ctx.today);
@@ -107,6 +114,7 @@ export default async function TimelinePage({
             sectionFill={(id) => sectionFill(ctx.branchOf(id))}
             sectionName={(id) => sectionName.get(id) ?? ""}
             todayColumn={todayColumn}
+            year={plan.year}
           />
         )}
       </PageBody>

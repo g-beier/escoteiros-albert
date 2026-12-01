@@ -3,6 +3,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { AttendanceMatrix, type AttendanceCell, type AttendanceGroup } from "@/components/tasks/attendance-matrix";
 import { NoPlan } from "@/components/tasks/no-plan";
+import { PlanTabs } from "@/components/tasks/plan-tabs";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as eventsData from "@/lib/server/tasks/events";
@@ -33,14 +34,21 @@ export default async function AttendancePage({
           Quem pretende ir a cada evento.{" "}
           {member.tasks.canReview ? "Clique numa célula para anotar." : "Clique na sua coluna para responder."}{" "}
           <a
-            href={all ? "/acoes/presenca" : "/acoes/presenca?todos=1"}
+            href={`/acoes/presenca?${new URLSearchParams({ ...(search.ano ? { ano: search.ano } : {}), ...(all ? {} : { todos: "1" }) })}`}
             className="font-medium text-primary hover:underline"
           >
             {all ? "Só os próximos" : "Ver o ano todo"}
           </a>
         </>
       }
-    />
+    >
+      <PlanTabs
+        plans={ctx.plans}
+        current={ctx.plan?.year ?? null}
+        href={(year) => `/acoes/presenca?ano=${year}${all ? "&todos=1" : ""}`}
+        canManage={member.tasks.canReview}
+      />
+    </PageHeader>
   );
   if (!ctx.plan) {
     return (

@@ -34,19 +34,24 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   sectionIds: [],
 });
 
+const plan = { year: 2027, startsOn: "2026-11-01" };
+
 describe("colunas", () => {
-  const columns = timelineColumns(2027);
-  it("um sábado por semana, agrupados por mês", () => {
-    expect(columns[0].saturday).toBe("2027-01-02");
-    expect(monthSpans(columns)[0]).toEqual({ month: "2027-01-01", start: 0, span: 5 });
-    expect(timelineColumns(2027, 2)[0].saturday).toBe("2027-07-03");
+  const columns = timelineColumns(plan);
+  it("começa na semana de 1º de novembro do ano anterior e vai até dezembro", () => {
+    expect(columns[0].saturday).toBe("2026-10-31");
+    expect(columns[columns.length - 1]).toEqual({ saturday: "2028-01-01", month: "2027-12-01" });
+    expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 5 });
+    expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0].saturday).toBe("2026-09-05");
+    expect(timelineColumns(plan, 2)[0].saturday).toBe("2027-07-03");
+    expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-07-03", month: "2027-06-01" });
   });
-  it("cada data cai na semana do sábado seguinte", () => {
-    expect(columnOf(columns, "2027-01-02")).toBe(0);
-    expect(columnOf(columns, "2027-01-03")).toBe(1);
-    expect(columnOf(columns, "2027-01-09")).toBe(1);
-    expect(columnOf(columns, "2026-12-31")).toBe(0);
-    expect(columnOf(columns, "2026-12-20")).toBeNull();
+  it("semana de segunda a domingo: sábado e domingo na mesma coluna", () => {
+    const sat = columnOf(columns, "2027-01-16");
+    expect(columnOf(columns, "2027-01-17")).toBe(sat);
+    expect(columnOf(columns, "2027-01-11")).toBe(sat);
+    expect(columnOf(columns, "2027-01-10")).toBe(sat! - 1);
+    expect(columnOf(columns, "2026-10-20")).toBeNull();
   });
 });
 
@@ -61,12 +66,13 @@ describe("faixas", () => {
   });
 
   it("evento com preparação começa na preparação; agrupa por órgão na ordem", () => {
-    const columns = timelineColumns(2027);
+    const columns = timelineColumns(plan);
+    const jan = columnOf(columns, "2027-01-02")!;
     const prep = {
       id: "t1",
       kind: "preparacao",
       eventId: "cde",
-      startsOn: "2027-01-02",
+      startsOn: "2026-12-01",
       responsibles: [{ label: "DME" }],
     } as unknown as TaskRow;
     const rows = timelineRows({
@@ -75,8 +81,10 @@ describe("faixas", () => {
       events: [event("cde", "2027-01-25", "2027-01-29"), event("fax", "2027-02-20", null, "dir")],
       tasks: [prep],
     });
-    expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"].filter((id) => id !== "x"));
+    expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"]);
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
-    expect([cde.from, cde.start, cde.end, cde.prepLabel]).toEqual([0, 4, 4, "DME"]);
+    // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna
+    expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
+    expect([cde.start, cde.end, cde.prepLabel, cde.prepStartsOn]).toEqual([jan + 4, jan + 4, "DME", "2026-12-01"]);
   });
 });
