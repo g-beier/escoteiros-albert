@@ -10,6 +10,8 @@ import {
   peopleCsv,
   relativesCsv,
   sectionsCsv,
+  taskEventsCsv,
+  tasksCsv,
   unitsCsv,
 } from "@/lib/import/export";
 import { MODULE_NAMES, fileSpec, type FileKind } from "@/lib/import/contract";
@@ -28,11 +30,19 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       ? member.inventory.canRead
       : owner === "financeiro"
         ? member.finance.canRead
-        : member.associates.canRead;
-  if (!canRead) return new Response(`Sem acesso ao ${MODULE_NAMES[owner]}.`, { status: 403 });
+        : owner === "acoes"
+          ? member.tasks.canRead
+          : member.associates.canRead;
+  if (!canRead)
+    return new Response(`Sem acesso ${owner === "acoes" ? "às" : "ao"} ${MODULE_NAMES[owner]}.`, { status: 403 });
   const { db, groupId } = member;
-  const csv =
-    kind === "lancamentos"
+  const taskData = owner === "acoes" ? await imports.tasksState(db, groupId) : null;
+  const sections = taskData ? (await imports.state(db, groupId)).sections : [];
+  const csv = taskData
+    ? kind === "acoes-eventos"
+      ? taskEventsCsv(taskData, sections)
+      : tasksCsv(taskData, sections)
+    : kind === "lancamentos"
       ? entriesCsv(await imports.exportEntries(db, groupId))
       : kind === "inventario-lotes"
         ? lotsCsv(await imports.exportLots(db, groupId))

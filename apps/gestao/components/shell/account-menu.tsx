@@ -5,13 +5,13 @@ import type { Member } from "@/lib/server/session";
 
 /**
  * Telas de administração, comuns a todos os módulos, no menu da conta (e não nas Configurações de um módulo):
- * Usuários (quem administra algum módulo) e Importar (Editor do Associados ou do Inventário, Administrador do
- * Financeiro; os mesmos que a tela /importar aceita).
+ * Usuários (quem administra algum módulo) e Importar (Editor do Associados, do Inventário ou das Ações,
+ * Administrador do Financeiro; os mesmos que a tela /importar aceita).
  */
 export function adminLinks(member: Member, current: string): AdminLink[] {
   return [
     ...(member.managesUsers ? [{ href: "/usuarios", label: "Usuários", active: current.startsWith("/usuarios") }] : []),
-    ...(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin
+    ...(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin || member.tasks.canReview
       ? [{ href: "/importar", label: "Importar dados", active: current.startsWith("/importar") }]
       : []),
   ];

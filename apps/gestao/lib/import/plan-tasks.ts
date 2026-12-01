@@ -1,0 +1,414 @@
+// Plano da importação das Ações (acoes-eventos.csv e acoes.csv; contrato em lib/import/contract.ts). Mesmas regras do
+// resto da importação: célula vazia = não muda; a linha casa pelo `id`, senão pela chave natural; o payload leva o
+// registro inteiro já combinado com o que está no app, porque `task_event_save`/`task_save` gravam tudo de uma vez.
+
+import type { ReadFile, ReadRow, Values } from "@/lib/import/read";
+import type { StateTask, StateTaskEvent, StateTasks } from "@/lib/import/state";
+import { nameKey } from "@/lib/import/values";
+import type { Change, PlannedFile, PlannedRow, RowAction } from "@/lib/import/plan";
+import { originsInput, parseOrigins } from "@/lib/tasks/labels";
+import { DEFAULT_CADENCE, TASK_CADENCE_LABELS, TASK_KIND_LABELS, isTaskKind, type TaskKind } from "@/lib/tasks/model";
+
+/** Evento conhecido durante o plano: do app ou de uma linha anterior de acoes-eventos.csv do mesmo envio. */
+export type PlannedTaskEvent = { id?: string; year: number; title: string; short: string | null; startsOn: string };
+
+type Ctx = {
+  tasks: StateTasks | undefined;
+  sections: { id?: string; name: string; branch: string }[];
+  plannedEvents: PlannedTaskEvent[];
+};
+
+const str = (v: Values, k: string) => (typeof v[k] === "string" ? (v[k] as string) : undefined);
+const num = (v: Values, k: string) => (typeof v[k] === "number" ? (v[k] as number) : undefined);
+const bool = (v: Values, k: string) => (typeof v[k] === "boolean" ? (v[k] as boolean) : undefined);
+const list = (text: string | undefined) =>
+  (text ?? "")
+    .split(";")
+    .map((p) => p.trim())
+    .filter(Boolean);
+const show = (value: unknown) =>
+  value === null || value === undefined || value === ""
+    ? ""
+    : Array.isArray(value)
+      ? value.join("; ")
+      : typeof value === "boolean"
+        ? value
+          ? "sim"
+          : "não"
+        : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? value.split("-").reverse().join("/")
+          : String(value);
+
+function emptyPlan(file: ReadFile): PlannedFile {
+  return { kind: file.kind, name: file.name, rows: [], warnings: [...file.warnings], creations: [], payload: [] };
+}
+const errorRow = (row: ReadRow, label: string, errors: string[]): PlannedRow => ({
+  line: row.line,
+  action: "erro",
+  label,
+  changes: [],
+  errors,
+  warnings: [],
+});
+
+/** Compara os campos combinados com os atuais e devolve as mudanças (rótulos em português). */
+function diff(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+  labels: Record<string, string>,
+): Change[] {
+  if (!before) return [];
+  return Object.entries(labels).flatMap(([key, field]) => {
+    const a = show(before[key]);
+    const b = show(after[key]);
+    return a === b ? [] : [{ field, before: a, after: b }];
+  });
+}
+
+function sectionIds(ctx: Ctx, names: string[], errors: string[]) {
+  return names.flatMap((name) => {
+    const found = ctx.sections.filter((s) => s.branch !== "adulto" && nameKey(s.name) === nameKey(name));
+    if (found.length !== 1 || !found[0].id) {
+      errors.push(found.length > 1 ? `há ${found.length} seções "${name}"` : `seção "${name}" não cadastrada`);
+      return [];
+    }
+    return [found[0].id];
+  });
+}
+
+const sectionNames = (ctx: Ctx, ids: string[]) => ids.map((id) => ctx.sections.find((s) => s.id === id)?.name ?? id);
+
+// Eventos -------------------------------------------------------------------------------------------------------------
+
+const EVENT_LABELS: Record<string, string> = {
+  organizer: "órgão",
+  title: "evento",
+  short: "nome curto",
+  startsOn: "início",
+  endsOn: "fim",
+  timeText: "horário",
+  location: "local",
+  theme: "tema",
+  sections: "seções",
+  highlight: "supersábado",
+  registrationUntil: "inscrições até",
+  link: "link",
+  attendance: "presença",
+  notes: "observação",
+};
+
+export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
+  const plan = emptyPlan(file);
+  const state = ctx.tasks;
+  if (!state) {
+    plan.rows = file.rows.map((row) => errorRow(row, `linha ${row.line}`, ["só editores das Ações importam eventos"]));
+    return plan;
+  }
+  const seen = new Map<string, number>();
+  const newOrganizers = new Set<string>();
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const title = str(v, "title");
+    const label = title ?? `linha ${row.line}`;
+    const year = num(v, "year");
+    if (year && !state.plans.some((p) => p.year === year))
+      errors.push(`não há Programa de Grupo de ${year} (crie em Ações › Configurações)`);
+    const id = str(v, "id");
+    let current: StateTaskEvent | undefined;
+    if (id) {
+      current = state.events.find((e) => e.id === id);
+      if (!current) errors.push(`id ${id} não encontrado no app`);
+    } else if (year && title && str(v, "startsOn")) {
+      current = state.events.find(
+        (e) => e.year === year && nameKey(e.title) === nameKey(title) && e.startsOn === str(v, "startsOn"),
+      );
+    }
+    const key = current?.id ?? `${year}|${nameKey(title ?? "")}|${str(v, "startsOn")}`;
+    if (seen.has(key)) errors.push(`repetido no arquivo (linha ${seen.get(key)})`);
+    seen.set(key, row.line);
+    const organizerName = str(v, "organizer");
+    if (!current && !organizerName) errors.push("informe o órgão");
+    const sectionsText = str(v, "sections");
+    const ids = sectionsText !== undefined ? sectionIds(ctx, list(sectionsText), errors) : (current?.sectionIds ?? []);
+    if (errors.length || !year || !title) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    const organizer = organizerName
+      ? (state.organizers.find(
+          (o) => nameKey(o.name) === nameKey(organizerName) || (o.short && nameKey(o.short) === nameKey(organizerName)),
+        )?.name ?? organizerName)
+      : current!.organizer;
+    if (!state.organizers.some((o) => o.name === organizer) && !newOrganizers.has(nameKey(organizer))) {
+      newOrganizers.add(nameKey(organizer));
+      plan.creations.push(`Novo órgão "${organizer}" (de fora do grupo)`);
+    }
+    const pick = <T>(value: T | undefined, fallback: T | null | undefined) =>
+      value !== undefined ? value : (fallback ?? null);
+    const merged = {
+      organizer,
+      title,
+      short: pick(str(v, "short"), current?.short),
+      startsOn: str(v, "startsOn") ?? current?.startsOn ?? null,
+      endsOn: pick(str(v, "endsOn"), current?.endsOn),
+      timeText: pick(str(v, "timeText"), current?.timeText),
+      location: pick(str(v, "location"), current?.location),
+      theme: pick(str(v, "theme"), current?.theme),
+      sections: sectionNames(ctx, ids),
+      highlight: bool(v, "highlight") ?? current?.highlight ?? false,
+      registrationUntil: pick(str(v, "registrationUntil"), current?.registrationUntil),
+      link: pick(str(v, "link"), current?.link),
+      attendance: bool(v, "attendance") ?? current?.attendance ?? false,
+      notes: pick(str(v, "notes"), current?.notes),
+    };
+    if (!merged.startsOn) {
+      plan.rows.push(errorRow(row, label, ["informe o início"]));
+      continue;
+    }
+    const before = current ? { ...current, sections: sectionNames(ctx, current.sectionIds) } : null;
+    const changes = diff(before, merged, EVENT_LABELS);
+    const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    ctx.plannedEvents.push({ id: current?.id, year, title, short: merged.short, startsOn: merged.startsOn });
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    if (action !== "igual")
+      plan.payload.push({
+        line: row.line,
+        id: current?.id ?? null,
+        year,
+        organizer: merged.organizer,
+        title: merged.title,
+        short: merged.short,
+        starts_on: merged.startsOn,
+        ends_on: merged.endsOn,
+        time_text: merged.timeText,
+        location: merged.location,
+        theme: merged.theme,
+        section_ids: ids,
+        highlight: merged.highlight,
+        registration_until: merged.registrationUntil,
+        link: merged.link,
+        attendance: merged.attendance,
+        notes: merged.notes,
+      });
+  }
+  return plan;
+}
+
+// Ações ---------------------------------------------------------------------------------------------------------------
+
+const TASK_LABELS: Record<string, string> = {
+  kind: "tipo",
+  cadence: "acompanhamento",
+  title: "ação",
+  short: "nome curto",
+  event: "evento",
+  responsibles: "responsáveis",
+  startsOn: "início",
+  dueOn: "data",
+  dateText: "data em texto",
+  months: "meses",
+  sections: "seções",
+  origins: "origem",
+  remindDays: "avisar",
+  notes: "observação",
+};
+
+const MONTH_ABBR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "3;4;5", "mar;abr", "março; abril" → [3, 4, 5]; `null` = algo não reconhecido. */
+export function parseMonths(text: string): number[] | null {
+  const out = new Set<number>();
+  for (const part of list(text.replace(/,/g, ";"))) {
+    const n = Number(part);
+    if (Number.isInteger(n) && n >= 1 && n <= 12) out.add(n);
+    else {
+      const index = MONTH_ABBR.indexOf(nameKey(part).slice(0, 3));
+      if (index < 0) return null;
+      out.add(index + 1);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/** Responsáveis do CSV: sigla/nome de área ou apelido/nome de adulto (único). */
+function responsibles(state: StateTasks, text: string, errors: string[]): string[] {
+  return list(text).flatMap((part) => {
+    const key = nameKey(part);
+    const area = state.areas.filter((a) => nameKey(a.short) === key || nameKey(a.name) === key);
+    if (area.length === 1) return [`r:${area[0].id}`];
+    const adults = state.adults.filter((a) => (a.nickname && nameKey(a.nickname) === key) || nameKey(a.name) === key);
+    if (adults.length === 1) return [`a:${adults[0].id}`];
+    errors.push(
+      adults.length > 1
+        ? `há ${adults.length} adultos "${part}": use o nome completo`
+        : `responsável "${part}" não encontrado (área ou adulto)`,
+    );
+    return [];
+  });
+}
+
+const responsibleLabel = (state: StateTasks, ref: string) => {
+  const id = ref.slice(2);
+  if (ref.startsWith("r:")) return state.areas.find((a) => a.id === id)?.short ?? "?";
+  const adult = state.adults.find((a) => a.id === id);
+  return adult?.nickname ?? adult?.name ?? "?";
+};
+
+export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
+  const plan = emptyPlan(file);
+  const state = ctx.tasks;
+  if (!state) {
+    plan.rows = file.rows.map((row) => errorRow(row, `linha ${row.line}`, ["só editores das Ações importam ações"]));
+    return plan;
+  }
+  const seen = new Map<string, number>();
+  const eventLabel = (id: string | null) => {
+    if (!id) return "";
+    const e = state.events.find((x) => x.id === id);
+    return e ? (e.short ?? e.title) : "";
+  };
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const title = str(v, "title");
+    const label = title ?? `linha ${row.line}`;
+    const year = num(v, "year");
+    if (year && !state.plans.some((p) => p.year === year))
+      errors.push(`não há Programa de Grupo de ${year} (crie em Ações › Configurações)`);
+    const kindValue = str(v, "kind");
+    const kind: TaskKind | undefined = isTaskKind(kindValue) ? kindValue : undefined;
+
+    // evento: do app ou de acoes-eventos.csv do mesmo envio, pelo nome ou nome curto, no mesmo ano
+    const eventName = str(v, "event");
+    let event: PlannedTaskEvent | undefined;
+    if (eventName && year) {
+      const found = ctx.plannedEvents
+        .concat(
+          state.events
+            .filter((e) => !ctx.plannedEvents.some((p) => p.id === e.id))
+            .map((e) => ({ id: e.id, year: e.year, title: e.title, short: e.short, startsOn: e.startsOn })),
+        )
+        .filter(
+          (e) =>
+            e.year === year &&
+            (nameKey(e.title) === nameKey(eventName) || (e.short && nameKey(e.short) === nameKey(eventName))),
+        );
+      if (found.length === 1) event = found[0];
+      else
+        errors.push(
+          found.length > 1
+            ? `há ${found.length} eventos "${eventName}" em ${year}: use o nome completo`
+            : `evento "${eventName}" não encontrado em ${year}`,
+        );
+    }
+
+    const id = str(v, "id");
+    let current: StateTask | undefined;
+    if (id) {
+      current = state.tasks.find((t) => t.id === id);
+      if (!current) errors.push(`id ${id} não encontrado no app`);
+    } else if (year && kind && title) {
+      current = state.tasks.find(
+        (t) =>
+          t.year === year &&
+          t.kind === kind &&
+          nameKey(t.title) === nameKey(title) &&
+          (t.eventId ?? null) === (event?.id ?? null),
+      );
+    }
+    const key = current?.id ?? `${year}|${kind}|${nameKey(title ?? "")}|${event?.title ?? ""}`;
+    if (seen.has(key)) errors.push(`repetida no arquivo (linha ${seen.get(key)})`);
+    seen.set(key, row.line);
+
+    const finalKind = kind ?? (current?.kind as TaskKind | undefined);
+    if (!finalKind) errors.push("informe o tipo");
+    const cadence = str(v, "cadence") ?? current?.cadence ?? (finalKind ? DEFAULT_CADENCE[finalKind] : undefined);
+    if ((finalKind === "preparacao" || finalKind === "inscricao") && !event && !current?.eventId)
+      errors.push("preparação e inscrição precisam do evento");
+    const refs =
+      str(v, "responsibles") !== undefined
+        ? responsibles(state, str(v, "responsibles")!, errors)
+        : current?.responsibles;
+    if (!refs || refs.length === 0) errors.push("informe os responsáveis");
+    const monthsText = str(v, "months");
+    const months = monthsText !== undefined ? parseMonths(monthsText) : (current?.months ?? []);
+    if (months === null) errors.push(`meses "${monthsText}" não reconhecidos (use 3;4;5 ou mar;abr;mai)`);
+    if (cadence === "continua" && months && months.length === 0) errors.push("contínua precisa dos meses");
+    const secText = str(v, "sections");
+    const secIds = secText !== undefined ? sectionIds(ctx, list(secText), errors) : (current?.sectionIds ?? []);
+    if (cadence === "por_secao" && secIds.length === 0) errors.push("sem data fixa precisa das seções");
+    const originsText = str(v, "origins") ?? current?.origins ?? "";
+    const origins = parseOrigins(originsText);
+    for (const o of origins)
+      if (o.kind === "indicador" && !state.indicators.includes(o.code))
+        errors.push(`indicador ${o.code} não existe no catálogo`);
+    if (errors.length || !year || !title || !finalKind || !cadence || !refs || !months) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    const pick = <T>(value: T | undefined, fallback: T | null | undefined) =>
+      value !== undefined ? value : (fallback ?? null);
+    const eventId = event?.id ?? (eventName ? null : (current?.eventId ?? null));
+    const merged = {
+      kind: TASK_KIND_LABELS[finalKind],
+      cadence: TASK_CADENCE_LABELS[cadence as keyof typeof TASK_CADENCE_LABELS] ?? cadence,
+      title,
+      short: pick(str(v, "short"), current?.short),
+      event: event ? (event.short ?? event.title) : eventLabel(eventId),
+      responsibles: refs.map((r) => responsibleLabel(state, r)),
+      startsOn: pick(str(v, "startsOn"), current?.startsOn),
+      dueOn: pick(str(v, "dueOn"), current?.dueOn),
+      dateText: pick(str(v, "dateText"), current?.dateText),
+      months,
+      sections: sectionNames(ctx, secIds),
+      origins: originsInput(origins),
+      remindDays: pick(num(v, "remindDays"), current?.remindDays),
+      notes: pick(str(v, "notes"), current?.notes),
+    };
+    const before = current
+      ? {
+          kind: TASK_KIND_LABELS[current.kind as TaskKind] ?? current.kind,
+          cadence: TASK_CADENCE_LABELS[current.cadence as keyof typeof TASK_CADENCE_LABELS] ?? current.cadence,
+          title: current.title,
+          short: current.short,
+          event: eventLabel(current.eventId),
+          responsibles: current.responsibles.map((r) => responsibleLabel(state, r)),
+          startsOn: current.startsOn,
+          dueOn: current.dueOn,
+          dateText: current.dateText,
+          months: current.months,
+          sections: sectionNames(ctx, current.sectionIds),
+          origins: originsInput(parseOrigins(current.origins)),
+          remindDays: current.remindDays,
+          notes: current.notes,
+        }
+      : null;
+    const changes = diff(before, merged, TASK_LABELS);
+    const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    if (action !== "igual")
+      plan.payload.push({
+        line: row.line,
+        id: current?.id ?? null,
+        year,
+        kind: finalKind,
+        cadence,
+        title,
+        short: merged.short,
+        event_id: eventId,
+        event_title: event && !event.id ? event.title : null,
+        event_starts_on: event && !event.id ? event.startsOn : null,
+        starts_on: merged.startsOn,
+        due_on: merged.dueOn,
+        date_text: merged.dateText,
+        months,
+        section_ids: secIds,
+        remind_days: merged.remindDays,
+        notes: merged.notes,
+        responsibles: refs.map((r) => (r.startsWith("r:") ? { area_id: r.slice(2) } : { associate_id: r.slice(2) })),
+        origins,
+      });
+  }
+  return plan;
+}

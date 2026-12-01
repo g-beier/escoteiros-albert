@@ -1182,6 +1182,8 @@ export type Functions = {
   import_section_by_name: { Args: { p_group_id: string; p_name: string }; Returns: string };
   import_sections: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_statement_lines: { Args: { p_account_id: string; p_profile_id: string; p_profile_settings: Json; p_file_name: string; p_period_from: string; p_period_to: string; p_opening_balance_cents: number; p_closing_balance_cents: number; p_lines: Json }; Returns: Json };
+  import_task_events: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_tasks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_text: { Args: { p_row: Json; p_key: string }; Returns: string };
   inventory_add_lot: { Args: { p_material_id: string; p_location_id: string; p_quantity: number; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string; p_for_sale?: boolean; p_sale_price_cents?: number }; Returns: string };
   inventory_add_unit: { Args: { p_material_id: string; p_location_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: string };

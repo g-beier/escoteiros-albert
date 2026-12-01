@@ -1,4 +1,8 @@
-import type { ImportState } from "@/lib/import/state";
+import type { ImportState, StateTasks } from "@/lib/import/state";
+import * as taskCatalog from "@/lib/server/tasks/catalog";
+import * as taskEvents from "@/lib/server/tasks/events";
+import * as taskList from "@/lib/server/tasks/tasks";
+import { originsInput } from "@/lib/tasks/labels";
 import type { PlannedFile } from "@/lib/import/plan";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
@@ -107,6 +111,62 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       quarantined: quarantined.map((row) => row.name),
     } as unknown as ImportState;
   });
+}
+
+/** Ações para acoes-eventos.csv e acoes.csv (só para quem edita as Ações). */
+export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
+  const [plans, organizers, areas, adults, indicators, events, tasks] = await Promise.all([
+    taskCatalog.plans(db, groupId),
+    taskCatalog.organizers(db, groupId),
+    taskCatalog.areas(db, groupId),
+    taskCatalog.adults(db, groupId),
+    taskCatalog.indicators(db),
+    taskEvents.list(db, groupId),
+    taskList.list(db, groupId),
+  ]);
+  return {
+    plans: plans.map((p) => ({ id: p.id, year: p.year })),
+    organizers: organizers.map((o) => ({ id: o.id, name: o.name, short: o.short })),
+    areas: areas.map((a) => ({ id: a.id, short: a.short, name: a.name })),
+    adults: adults.map((a) => ({ id: a.id, name: a.name, nickname: a.nickname })),
+    indicators: indicators.map((i) => i.code),
+    events: events.map((e) => ({
+      id: e.id,
+      year: e.planYear,
+      organizer: e.organizerName,
+      title: e.title,
+      short: e.short,
+      startsOn: e.startsOn,
+      endsOn: e.endsOn,
+      timeText: e.timeText,
+      location: e.location,
+      theme: e.theme,
+      sectionIds: e.sectionIds,
+      highlight: e.highlight,
+      registrationUntil: e.registrationUntil,
+      link: e.link,
+      attendance: e.attendance,
+      notes: e.notes,
+    })),
+    tasks: tasks.map((t) => ({
+      id: t.id,
+      year: t.planYear,
+      kind: t.kind,
+      cadence: t.cadence,
+      title: t.title,
+      short: t.short,
+      eventId: t.eventId,
+      startsOn: t.startsOn,
+      dueOn: t.dueOn,
+      dateText: t.dateText,
+      months: t.months,
+      sectionIds: t.sectionIds,
+      remindDays: t.remindDays,
+      notes: t.notes,
+      responsibles: t.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)),
+      origins: originsInput(t.origins),
+    })),
+  };
 }
 
 export type BatchResult = Record<string, Record<string, number>>;

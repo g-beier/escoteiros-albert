@@ -35,7 +35,7 @@ type Filter = "mudancas" | "erros" | "todas";
 type Loaded = { name: string; text: string };
 
 /** Ordem dos grupos de modelos, como no menu. */
-const MODULE_ORDER = ["financeiro", "inventario", "associados"] as const;
+const MODULE_ORDER = ["financeiro", "inventario", "associados", "acoes"] as const;
 
 /** Baixar modelo/dados: botão com área de toque, na cor do módulo. */
 const DOWNLOAD = "font-semibold text-primary no-underline";

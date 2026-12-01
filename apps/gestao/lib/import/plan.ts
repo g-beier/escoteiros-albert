@@ -24,6 +24,7 @@ import type {
   StateStatus,
 } from "@/lib/import/state";
 import { nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
+import { planTaskEvents, planTasks, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
  * Plano da importação: compara cada linha lida com o que está no app (e com as linhas anteriores do mesmo envio) e
@@ -115,6 +116,8 @@ export class PlanContext {
   readonly inventoryMaterials = new Map<string, { name: string; tracking: "lot" | "unit"; line: number }>();
   /** Nomes comparáveis de quem está em quarentena (018). */
   readonly quarantined: Set<string>;
+  /** Eventos das Ações vistos em acoes-eventos.csv (acoes.csv do mesmo envio aponta para eles). */
+  readonly plannedTaskEvents: PlannedTaskEvent[] = [];
 
   constructor(
     readonly state: ImportState,
@@ -1499,7 +1502,15 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
   return plan;
 }
 
+const tasksContext = (ctx: PlanContext) => ({
+  tasks: ctx.state.tasks,
+  sections: ctx.sections,
+  plannedEvents: ctx.plannedTaskEvents,
+});
+
 const PLANNERS: Partial<Record<FileKind, Planner>> = {
+  "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
+  acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   lancamentos: planLedgerEntries,
   "inventario-lotes": planInventoryLots,
   "inventario-pecas": planInventoryUnits,

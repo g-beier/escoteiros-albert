@@ -7,11 +7,16 @@ import { FILHOTES_ENABLED } from "@/lib/features";
 import * as imports from "@/lib/server/import";
 import { pageSession } from "@/lib/server/session";
 
-/** Importação por CSV (docs/importacao.md): editores do Associados ou do Inventário e administradores do Financeiro (o Editor do Financeiro importa extratos na tela do Extrato). */
+/** Importação por CSV (docs/importacao.md): editores do Associados, do Inventário ou das Ações e administradores do Financeiro (o Editor do Financeiro importa extratos na tela do Extrato). */
 export default async function ImportPage() {
   const { member } = await pageSession();
-  if (!member || !(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin)) notFound();
+  if (
+    !member ||
+    !(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin || member.tasks.canReview)
+  )
+    notFound();
   const state = await imports.state(member.db, member.groupId);
+  if (member.tasks.canReview) state.tasks = await imports.tasksState(member.db, member.groupId);
   return (
     <div className="shell">
       <GestaoHeader current="/importar" member={member} />
@@ -28,6 +33,7 @@ export default async function ImportPage() {
             associados: member.associates.canReview,
             inventario: member.inventory.canReview,
             financeiro: member.finance.canAdmin,
+            acoes: member.tasks.canReview,
           }}
         />
       </PageBody>
