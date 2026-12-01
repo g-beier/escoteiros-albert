@@ -1,5 +1,5 @@
-import { Link } from "@geas/ui/components/link";
-import { IconBolt, IconFolderExclamation, IconHelpCircle, IconX } from "@tabler/icons-react";
+import { IconBuildingBank, IconClipboardCheck, IconFolderExclamation } from "@tabler/icons-react";
+import { AttentionLink } from "@geas/ui/components/attention-link";
 import { pageSession } from "@/lib/server/session";
 import { AppHeader } from "@/components/finance/app-header";
 import { EntryViewTabs, PageHeader } from "@/components/finance/nav/page-header";
@@ -146,41 +146,54 @@ export async function EntriesScreen({
                     }}
                   />
                 }
-                actions={
+                notices={
                   <>
                     {filters.toReview ? (
-                      <Link
+                      <AttentionLink
                         href={entriesPath(view, withoutReview.toString())}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
+                        icon={<IconClipboardCheck />}
+                        active
                         title="Mostrar todos os lançamentos"
                       >
-                        <IconBolt className="size-4" aria-hidden /> Só para revisar{" "}
-                        <IconX className="size-3.5" aria-label="tirar o filtro" />
-                      </Link>
+                        Só os para revisar
+                      </AttentionLink>
                     ) : (
                       toReview > 0 && (
-                        <Link
+                        <AttentionLink
                           href={entriesPath(view, `revisao=para_revisar&de=${ALL_DATES}`)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
+                          icon={<IconClipboardCheck />}
                           title={
                             canBulk
                               ? "Lançamentos ainda não revisados; marque-os e use “Marcar revisados”"
                               : "Lançamentos ainda não revisados; abra cada um e marque como revisado"
                           }
                         >
-                          <IconBolt className="size-4" aria-hidden /> {toReview} para revisar
-                        </Link>
+                          {toReview} para revisar
+                        </AttentionLink>
                       )
                     )}
                     {(pendingDocs ?? 0) > 0 && filters.folder !== "pendente" && (
-                      <Link
+                      <AttentionLink
                         href={entriesPath(view, `pasta=pendente&de=${ALL_DATES}`)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
+                        icon={<IconFolderExclamation />}
+                        title="Lançamentos cujo documento ainda não foi arquivado na pasta"
                       >
-                        <IconFolderExclamation className="size-4" aria-hidden /> {pendingDocs}{" "}
-                        {pendingDocs === 1 ? "documento pendente" : "documentos pendentes"}
-                      </Link>
+                        {pendingDocs} {pendingDocs === 1 ? "documento pendente" : "documentos pendentes"}
+                      </AttentionLink>
                     )}
+                    {undefinedAccount && (undefinedCount ?? 0) > 0 && !onlyUndefined && (
+                      <AttentionLink
+                        href={entriesPath("movimentacoes", `conta=${undefinedAccount.id}&de=${ALL_DATES}`)}
+                        icon={<IconBuildingBank />}
+                        title={`Lançamentos na conta provisória “${PLACEHOLDER_ACCOUNT_NAME}”; marque-os e escolha a conta certa`}
+                      >
+                        {undefinedCount} sem conta definida
+                      </AttentionLink>
+                    )}
+                  </>
+                }
+                actions={
+                  <>
                     <ExportMenu
                       view={view}
                       from={filters.from}
@@ -188,16 +201,6 @@ export async function EntriesScreen({
                       years={years}
                       accounts={toOptions(accounts)}
                     />
-                    {undefinedAccount && (undefinedCount ?? 0) > 0 && !onlyUndefined && (
-                      <Link
-                        href={entriesPath("movimentacoes", `conta=${undefinedAccount.id}&de=${ALL_DATES}`)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground hover:ring-1 hover:ring-current"
-                        title="Lançamentos sem conta definida; marque-os e escolha a conta certa"
-                      >
-                        <IconHelpCircle className="size-4" aria-hidden /> {undefinedCount} em “
-                        {PLACEHOLDER_ACCOUNT_NAME}”
-                      </Link>
-                    )}
                     {canWrite && <NewEntryButton returnHref={returnHref} />}
                   </>
                 }

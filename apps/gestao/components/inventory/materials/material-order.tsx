@@ -10,7 +10,6 @@ import { announce, DragHandle, DROP_CLASS, type MoveKey } from "@geas/ui/compone
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { orderMaterials } from "@/app/(inventario)/inventario/materiais/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 
 export type OrderItem = { id: string; name: string; quantity: number; detail: string | null };
 type Drop = { id: string; place: "before" | "after" };
@@ -119,11 +118,11 @@ export function MaterialOrder({
       <div className="overflow-x-auto">
         <Table className="min-w-[480px]">
           <TableCaption className="sr-only">Materiais da divisão, na ordem escolhida</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(HEAD_CLASS, "w-12 text-right")}>#</TableHead>
-              <TableHead className={HEAD_CLASS}>Material</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-28 text-center")}>Quantidade</TableHead>
+              <TableHead className={cn("w-12 text-right")}>#</TableHead>
+              <TableHead>Material</TableHead>
+              <TableHead className={cn("w-28 text-center")}>Quantidade</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -135,8 +134,8 @@ export function MaterialOrder({
                   {...rowProps(item.id)}
                   className={cn(dragId === item.id && "opacity-40", place && DROP_CLASS[place])}
                 >
-                  <TableCell className={cn(CELL_CLASS, "text-right num text-muted-foreground")}>{index + 1}</TableCell>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell className={cn("text-right num text-muted-foreground")}>{index + 1}</TableCell>
+                  <TableCell>
                     <div className="flex items-center gap-1.5">
                       <DragHandle
                         id={item.id}
@@ -152,7 +151,7 @@ export function MaterialOrder({
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "text-center num")}>{item.quantity}</TableCell>
+                  <TableCell className={cn("text-center num")}>{item.quantity}</TableCell>
                 </TableRow>
               );
             })}

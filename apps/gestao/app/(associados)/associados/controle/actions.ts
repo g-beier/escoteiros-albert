@@ -23,11 +23,11 @@ export async function setControlStatus(_previous: ActionResult, formData: FormDa
   return runAction(editor, async ({ db }) => {
     // em branco: o item mostra um valor (ano ou data) e ele foi informado; a função SQL marca ok ou recusa
     const status = text(formData, "status") || null;
-    if (status !== null && !isControlStatus(status)) throw new InputError("Escolha a situação.");
+    if (status !== null && !isControlStatus(status)) throw new InputError("Escolha a situação.", "status");
     const year = text(formData, "valueYear");
     const valueYear = year ? Number(year) : null;
     if (valueYear !== null && (!Number.isInteger(valueYear) || valueYear < 1900 || valueYear > 2100))
-      throw new InputError("Ano: de 1900 a 2100.");
+      throw new InputError("Ano: de 1900 a 2100.", "valueYear");
     await controls.setStatus(db, {
       person: person(formData),
       itemId: id(formData, "itemId"),

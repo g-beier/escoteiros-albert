@@ -29,7 +29,7 @@ const withToast =
   (action: ReviewAction): ReviewAction =>
   async (previous, formData) => {
     const result = await action(previous, formData);
-    if (result.error) toast.error(result.error);
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) (result.tone === "neutral" ? toast.info : toast.success)(result.success);
     return result;
   };

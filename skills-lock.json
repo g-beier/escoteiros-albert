@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "skills": {
+    "frontend-ui-engineering": {
+      "source": "addyosmani/agent-skills",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-ui-engineering/SKILL.md",
+      "computedHash": "ed0577a6473f4c90b809115925b34402658d320a4da3e47a7614fbe6733a1a82"
+    },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "commit": "89dd7ea1627fa5a68fc528212293fa9e46ee8972",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "f67882e6c8a0707b0451dcf5e39ad8c592e04099987d5fc0fdbfca7e31752ae4"
+    }
+  }
+}

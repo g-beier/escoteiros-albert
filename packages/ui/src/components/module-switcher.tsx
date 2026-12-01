@@ -1,30 +1,37 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 
 export type ModuleOption = {
   app: string;
   label: string;
   href: string;
   current: boolean;
-  /** Deslocamento vertical da opção no leque do mouse, em px. */
-  shift: number;
 };
 
 /**
- * Seletor de módulo ao lado do logo. Com mouse, passar o cursor abre o leque (só CSS). O rótulo é um botão:
- * pelo teclado ou no toque ele abre as mesmas opções (no toque, uma lista com alvos grandes) e o foco vai para
- * a primeira; Esc, clicar fora ou sair com Tab fecham.
+ * Seletor de módulo ao lado do logo: o nome do módulo atual é um botão ("Financeiro ▾") que abre o menu com o
+ * Início e os módulos que a pessoa vê, o atual marcado. Igual com mouse, toque e teclado: abre no clique, o foco
+ * vai para o item atual, Esc ou clicar fora fecha, e navegar fecha.
  */
 export function ModuleSwitcher({ label, options }: { label: string; options: ModuleOption[] }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [shownFor, setShownFor] = useState(pathname);
+  if (shownFor !== pathname) {
+    setShownFor(pathname);
+    setOpen(false);
+  }
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const listId = useId();
+  const menuId = useId();
 
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>(".geas-brand__option")?.focus();
+    const menu = ref.current?.querySelector<HTMLElement>(".geas-brand__menu");
+    (menu?.querySelector<HTMLElement>('[aria-current="page"]') ?? menu?.querySelector<HTMLElement>("a"))?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
@@ -55,26 +62,27 @@ export function ModuleSwitcher({ label, options }: { label: string; options: Mod
         type="button"
         className="geas-brand__static"
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={menuId}
         aria-label={`${label}: trocar de módulo`}
         onClick={() => setOpen((value) => !value)}
       >
         {label}
+        <IconChevronDown size={14} stroke={2.5} aria-hidden />
       </button>
-      <nav id={listId} className="geas-brand__options" aria-label="Módulos" aria-hidden={!open || undefined}>
-        {options.map((option) => (
-          <a
-            key={option.app}
-            href={option.href}
-            tabIndex={open ? undefined : -1}
-            aria-current={option.current ? "page" : undefined}
-            style={{ "--geas-brand-shift": `${option.shift}px` } as CSSProperties}
-            className="geas-brand__option"
-          >
-            {option.label}
-          </a>
-        ))}
-      </nav>
+      {open && (
+        <nav id={menuId} className="geas-brand__menu" aria-label="Módulos">
+          {options.map((option, index) => (
+            <Fragment key={option.app}>
+              {/* Início separado dos módulos. */}
+              {index === 1 && options[0].app === "gestao" && <hr />}
+              <a href={option.href} aria-current={option.current ? "page" : undefined} onClick={() => setOpen(false)}>
+                {option.label}
+                {option.current && <IconCheck size={16} aria-hidden />}
+              </a>
+            </Fragment>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

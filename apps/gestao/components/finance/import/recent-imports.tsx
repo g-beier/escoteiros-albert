@@ -37,14 +37,14 @@ export function RecentImports({
       {rows.length > 0 && (
         <Table>
           <TableCaption className="sr-only">Importações recentes de {accountName}</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-8 px-3">Importado em</TableHead>
-              <TableHead className="h-8 px-3">Arquivo</TableHead>
-              <TableHead className="h-8 px-3">Período</TableHead>
-              <TableHead className="h-8 px-3 text-right">Linhas</TableHead>
-              <TableHead className="h-8 px-3 text-right">Duplicadas</TableHead>
-              <TableHead className="h-8 px-3">
+              <TableHead>Importado em</TableHead>
+              <TableHead>Arquivo</TableHead>
+              <TableHead>Período</TableHead>
+              <TableHead className="text-right">Linhas</TableHead>
+              <TableHead className="text-right">Duplicadas</TableHead>
+              <TableHead>
                 <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
@@ -52,19 +52,19 @@ export function RecentImports({
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="px-3 py-1.5 num">{dateTime.format(new Date(row.imported_at))}</TableCell>
-                <TableCell className="px-3 py-1.5">
+                <TableCell className="num">{dateTime.format(new Date(row.imported_at))}</TableCell>
+                <TableCell>
                   <div className="max-w-80 truncate font-medium" title={row.file_name}>
                     {row.file_name}
                   </div>
                   {row.profile_name && <div className="text-xs text-muted-foreground">Perfil {row.profile_name}</div>}
                 </TableCell>
-                <TableCell className="px-3 py-1.5 num">
+                <TableCell className="num">
                   {dateBR(row.period_from)} a {dateBR(row.period_to)}
                 </TableCell>
-                <TableCell className="px-3 py-1.5 text-right num">{row.line_count}</TableCell>
-                <TableCell className="px-3 py-1.5 text-right num">{row.duplicate_count}</TableCell>
-                <TableCell className="px-3 py-1.5 text-right whitespace-nowrap">
+                <TableCell className="text-right num">{row.line_count}</TableCell>
+                <TableCell className="text-right num">{row.duplicate_count}</TableCell>
+                <TableCell className="text-right whitespace-nowrap">
                   <Link
                     className="text-primary underline-offset-4 hover:underline"
                     href={reconciliationHref(accountId, row.period_from, row.period_to)}

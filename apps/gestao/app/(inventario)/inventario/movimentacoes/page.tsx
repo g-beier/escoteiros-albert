@@ -6,7 +6,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { ReviewCheck, ReviewCheckAll, ReviewSelection } from "@/components/inventory/review";
 import { ReviewDetails } from "@/components/inventory/review-details";
@@ -117,21 +116,21 @@ export default async function Movements({
               <div className="overflow-x-auto">
                 <Table className="min-w-[1080px]">
                   <TableCaption className="sr-only">Movimentações do inventário</TableCaption>
-                  <TableHeader className="bg-muted">
+                  <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       {toReview.length > 0 && (
-                        <TableHead className={cn(HEAD_CLASS, "w-10")}>
+                        <TableHead className={cn("w-10")}>
                           <ReviewCheckAll />
                         </TableHead>
                       )}
-                      <TableHead className={cn(HEAD_CLASS, "w-24")}>Data</TableHead>
-                      <TableHead className={HEAD_CLASS}>Material</TableHead>
-                      <TableHead className={cn(HEAD_CLASS, "w-32")}>Tipo</TableHead>
-                      <TableHead className={cn(HEAD_CLASS, "w-24 text-right")}>Quantidade</TableHead>
-                      <TableHead className={HEAD_CLASS}>Divisão</TableHead>
-                      <TableHead className={HEAD_CLASS}>Detalhe</TableHead>
-                      <TableHead className={HEAD_CLASS}>Observação</TableHead>
-                      <TableHead className={cn(HEAD_CLASS, "w-40")}>Revisão</TableHead>
+                      <TableHead className={cn("w-24")}>Data</TableHead>
+                      <TableHead>Material</TableHead>
+                      <TableHead className={cn("w-32")}>Tipo</TableHead>
+                      <TableHead className={cn("w-24 text-right")}>Quantidade</TableHead>
+                      <TableHead>Divisão</TableHead>
+                      <TableHead>Detalhe</TableHead>
+                      <TableHead>Observação</TableHead>
+                      <TableHead className={cn("w-40")}>Revisão</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -147,26 +146,23 @@ export default async function Movements({
                       return (
                         <TableRow key={m.id}>
                           {toReview.length > 0 && (
-                            <TableCell className={CELL_CLASS}>
+                            <TableCell>
                               {m.review_status === "para_revisar" && (
                                 <ReviewCheck id={m.id} label={`${MOVEMENT_LABELS[m.kind]} de ${m.material_name}`} />
                               )}
                             </TableCell>
                           )}
-                          <TableCell className={cn(CELL_CLASS, "num text-muted-foreground")}>
-                            {timestampBR(m.created_at)}
-                          </TableCell>
-                          <TableCell className={cn(CELL_CLASS, "font-semibold")}>
+                          <TableCell className={cn("num text-muted-foreground")}>{timestampBR(m.created_at)}</TableCell>
+                          <TableCell className={cn("font-semibold")}>
                             <Link href={`/inventario/materiais/${m.material_id}`} className="hover:underline">
                               {m.material_name}
                             </Link>
                           </TableCell>
-                          <TableCell className={CELL_CLASS}>
+                          <TableCell>
                             <Badge variant="outline">{MOVEMENT_LABELS[m.kind]}</Badge>
                           </TableCell>
                           <TableCell
                             className={cn(
-                              CELL_CLASS,
                               "text-right num font-semibold",
                               quantity?.startsWith("−") && "text-destructive",
                               quantity?.startsWith("+") && "text-success",
@@ -174,7 +170,7 @@ export default async function Movements({
                           >
                             {quantity ?? dash}
                           </TableCell>
-                          <TableCell className={cn(CELL_CLASS, "max-w-72")}>
+                          <TableCell className={cn("max-w-72")}>
                             {from && to ? (
                               <>
                                 {from} <span className="text-muted-foreground">→</span> {to}
@@ -183,7 +179,7 @@ export default async function Movements({
                               (from ?? to ?? dash)
                             )}
                           </TableCell>
-                          <TableCell className={cn(CELL_CLASS, "max-w-96 whitespace-normal")}>
+                          <TableCell className={cn("max-w-96 whitespace-normal")}>
                             <Detail row={m} dash={dash} />
                             {member.finance.canRead && saleLink(m) && (
                               <>
@@ -195,10 +191,10 @@ export default async function Movements({
                               </>
                             )}
                           </TableCell>
-                          <TableCell className={cn(CELL_CLASS, "max-w-64 truncate")} title={m.notes ?? undefined}>
+                          <TableCell className={cn("max-w-64 truncate")} title={m.notes ?? undefined}>
                             {m.notes || dash}
                           </TableCell>
-                          <TableCell className={CELL_CLASS}>
+                          <TableCell>
                             <span className="inline-flex items-center gap-1">
                               <Badge className={REVIEW_BADGE[m.review_status]}>{REVIEW_LABELS[m.review_status]}</Badge>
                               <ReviewDetails

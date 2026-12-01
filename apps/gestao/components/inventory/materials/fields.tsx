@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useFieldError } from "@geas/ui/components/action-form";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
@@ -11,22 +12,32 @@ import { cn } from "@geas/ui/lib/utils";
 import { conditionOptions, originOptions } from "@/lib/inventory/vocabulary";
 import { centsToInput } from "@/lib/format";
 
-/** Campo com rótulo visível acima. */
+/** Campo com rótulo visível acima; `error` aparece logo abaixo (id `<id>-error`, para o aria-describedby). */
 export function Field({
   id,
   label,
+  name,
+  error,
   className,
   children,
 }: {
   id: string;
   label: string;
+  /** Nome no formulário: liga o campo ao erro da ação (ActionForm, `data-field`). */
+  name?: string;
+  error?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid gap-1.5", className)} data-field={name} data-field-managed={name ? "" : undefined}>
       <Label htmlFor={id}>{label}</Label>
       {children}
+      {error && (
+        <p id={`${id}-error`} className="m-0 text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -50,9 +61,21 @@ export function SelectField({
   className?: string;
 }) {
   const [value, setValue] = useState(defaultValue);
+  const { error, clear } = useFieldError(name);
   return (
-    <Field id={id} label={label} className={className}>
-      <OptionSelect id={id} value={value} onValueChange={setValue} options={options} emptyLabel={emptyLabel} />
+    <Field id={id} label={label} name={name} error={error} className={className}>
+      <OptionSelect
+        id={id}
+        value={value}
+        onValueChange={(next) => {
+          setValue(next);
+          clear();
+        }}
+        options={options}
+        emptyLabel={emptyLabel}
+        invalid={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
       <input type="hidden" name={name} value={value} />
     </Field>
   );
@@ -187,15 +210,28 @@ export function NotesField({
   defaultValue = "",
   label = "Observação",
   required = false,
+  wide = true,
 }: {
   id: string;
   defaultValue?: string;
   label?: string;
   required?: boolean;
+  /** Ocupa as duas colunas do formulário (false em formulários de uma coluna, como o registro rápido). */
+  wide?: boolean;
 }) {
+  const { error } = useFieldError("notes");
   return (
-    <Field id={id} label={label} className="sm:col-span-2">
-      <Textarea id={id} name="notes" maxLength={500} rows={2} defaultValue={defaultValue} required={required} />
+    <Field id={id} label={label} name="notes" error={error} className={wide ? "sm:col-span-2" : undefined}>
+      <Textarea
+        id={id}
+        name="notes"
+        maxLength={500}
+        rows={2}
+        defaultValue={defaultValue}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
     </Field>
   );
 }

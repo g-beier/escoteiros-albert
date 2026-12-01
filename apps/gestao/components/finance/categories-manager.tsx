@@ -161,12 +161,12 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
         <div className="overflow-x-auto">
           <Table className="min-w-[680px]">
             <TableCaption className="sr-only">Rubricas do grupo</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-8 px-3">Nome</TableHead>
-                <TableHead className="h-8 px-3">Conta contábil</TableHead>
-                <TableHead className="h-8 px-3 text-right">Uso</TableHead>
-                <TableHead className="h-8 w-24 px-3 text-right">
+                <TableHead>Nome</TableHead>
+                <TableHead>Conta contábil</TableHead>
+                <TableHead className="text-right">Uso</TableHead>
+                <TableHead className="w-24 text-right">
                   <span className="sr-only">Status e ações</span>
                 </TableHead>
               </TableRow>
@@ -360,7 +360,7 @@ function CategoryTableRow({
       className={cn(!node.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
       {...rowProps}
     >
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center gap-1.5" style={{ paddingLeft: `${row.depth * 1.25}rem` }}>
           {draggable ? <DragHandle id={node.key} {...handleProps} /> : <DragHandleSpacer />}
           <span className="grid w-14 shrink-0 text-right leading-tight">
@@ -413,7 +413,7 @@ function CategoryTableRow({
           )}
         </div>
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         {canEdit ? (
           <div className="flex items-center gap-1.5">
             <Label htmlFor={`category-${node.key}-ledger`} className="sr-only">
@@ -437,7 +437,7 @@ function CategoryTableRow({
           <span className="num">{node.ledgerCode ?? "—"}</span>
         )}
       </TableCell>
-      <TableCell className="px-3 py-1 text-right num" title="Rateios que usam esta rubrica">
+      <TableCell className="text-right num" title="Rateios que usam esta rubrica">
         {node.usage > 0 ? (
           <Link
             href={`/financeiro/lancamentos/detalhamento?de=tudo&rubrica=${node.id}`}
@@ -451,7 +451,7 @@ function CategoryTableRow({
           node.usage
         )}
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center justify-end gap-1">
           {row.sells && (
             <span

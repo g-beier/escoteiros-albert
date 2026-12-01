@@ -34,7 +34,6 @@ import {
   saveControlItem,
   toggleControlItem,
 } from "@/app/(associados)/associados/configuracoes/itens/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   audienceNames,
   audiencesSummary,
@@ -124,16 +123,16 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
       <div className="overflow-x-auto">
         <Table className="min-w-[760px]">
           <TableCaption className="sr-only">Itens de controle por diretoria</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={HEAD_CLASS}>Item</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-24")}>Tipo</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-60")}>Se aplica a (valor inicial)</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-24")}>Validade</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-28")}>No desligamento</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-24")}>Status</TableHead>
+              <TableHead>Item</TableHead>
+              <TableHead className={cn("w-24")}>Tipo</TableHead>
+              <TableHead className={cn("w-60")}>Se aplica a (valor inicial)</TableHead>
+              <TableHead className={cn("w-24")}>Validade</TableHead>
+              <TableHead className={cn("w-28")}>No desligamento</TableHead>
+              <TableHead className={cn("w-24")}>Status</TableHead>
               {canEdit && (
-                <TableHead className={cn(HEAD_CLASS, "w-44")}>
+                <TableHead className={cn("w-44")}>
                   <span className="sr-only">Ações</span>
                 </TableHead>
               )}
@@ -156,7 +155,7 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                   </TableRow>
                   {group.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={columns} className={cn(CELL_CLASS, "text-xs text-muted-foreground")}>
+                      <TableCell colSpan={columns} className={cn("text-xs text-muted-foreground")}>
                         Nenhum item.
                       </TableCell>
                     </TableRow>
@@ -238,14 +237,14 @@ function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, 
       className={cn(!item.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
       {...(canEdit ? rowProps : {})}
     >
-      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+      <TableCell className={cn("whitespace-normal")}>
         <div className="flex items-center gap-2">
           {canEdit &&
             (draggable ? <DragHandle id={item.id} disabled={placing} {...handleProps} /> : <DragHandleSpacer />)}
           <span className="font-medium">{item.name}</span>
         </div>
       </TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         {itemKindLabels[item.kind]}
         {item.value_kind !== "situacao" && (
           <span className="block text-[11px] text-muted-foreground">
@@ -253,16 +252,16 @@ function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, 
           </span>
         )}
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>{audiencesSummary(item.audiences)}</TableCell>
-      <TableCell className={CELL_CLASS}>{validityLabel(item.validity_months)}</TableCell>
-      <TableCell className={CELL_CLASS}>{item.remove_on_leave ? "Remover" : "—"}</TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("whitespace-normal")}>{audiencesSummary(item.audiences)}</TableCell>
+      <TableCell>{validityLabel(item.validity_months)}</TableCell>
+      <TableCell>{item.remove_on_leave ? "Remover" : "—"}</TableCell>
+      <TableCell>
         <Badge size="md" variant={item.active ? "success" : "muted"}>
           {item.active ? "Ativo" : "Inativo"}
         </Badge>
       </TableCell>
       {canEdit && (
-        <TableCell className={CELL_CLASS}>
+        <TableCell>
           <div className="flex items-center gap-1.5">
             <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Editar ${item.name}`}>
               <IconPencil data-icon="inline-start" /> Editar
@@ -300,9 +299,9 @@ function ItemForm({
     Object.fromEntries((item?.audiences ?? []).map((a) => [a.audience, a.initial_status ?? ""])),
   );
   const [removeOnLeave, setRemoveOnLeave] = useState(item?.remove_on_leave ?? false);
-  const [, action, pending] = useActionState(async (previous: ActionResult, data: FormData) => {
+  const [state, action, pending] = useActionState(async (previous: ActionResult, data: FormData) => {
     const result = await saveControlItem(previous, data);
-    if (result.error) toast.error(result.error);
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) {
       toast.success(result.success);
       onDone();
@@ -326,7 +325,7 @@ function ItemForm({
           Validade em branco: não vence. Ao desligar alguém, os itens marcados para remover ficam “a remover”.
         </DialogDescription>
       </DialogHeader>
-      <ActionForm action={action} className="grid gap-3">
+      <ActionForm action={action} result={state} className="grid gap-3">
         {item && (
           <>
             <input type="hidden" name="id" value={item.id} />
@@ -366,7 +365,7 @@ function ItemForm({
           <Field id="item-kind" label="Tipo">
             <OptionSelect id="item-kind" value={kind} onValueChange={setKind} options={kindOptions} />
           </Field>
-          <fieldset className="m-0 grid gap-1.5 border-0 p-0 sm:col-span-2">
+          <fieldset className="m-0 grid gap-1.5 border-0 p-0 sm:col-span-2" data-field="applies">
             <legend className="mb-1.5 text-sm font-medium">Se aplica a</legend>
             <p className="m-0 text-[11px] text-muted-foreground">
               O valor inicial fica preenchido quando a pessoa é cadastrada. Mudar o valor inicial não altera as

@@ -97,7 +97,7 @@ const Head = memo(function Head({
   const params = useSearchParams();
   const current = parseEntrySort(Object.fromEntries(params.entries()));
   return (
-    <TableHeader className="sticky top-0 z-10 bg-muted shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0">
+    <TableHeader className="sticky top-0 z-10 shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0">
       <TableRow className="hover:bg-transparent" aria-rowindex={virtual ? 1 : undefined}>
         {selectRows && (
           <TableHead className="h-8 px-2.5" style={{ width: SELECT_WIDTH }}>

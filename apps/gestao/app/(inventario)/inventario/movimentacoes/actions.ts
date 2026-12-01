@@ -25,7 +25,7 @@ export async function reviewMovements(_previous: ActionResult, formData: FormDat
       if (ids.length === 0) throw new InputError("Escolha as movimentações a revisar.");
       if (ids.length > MAX_IDS) throw new InputError(`Revise até ${MAX_IDS} movimentações de uma vez.`);
       const notes = String(formData.get("notes") ?? "").trim() || null;
-      if (notes && notes.length > 500) throw new InputError("Nota: no máximo 500 caracteres.");
+      if (notes && notes.length > 500) throw new InputError("Nota: no máximo 500 caracteres.", "notes");
       const marked = await movements.review(db, groupId, ids, notes);
       revalidatePath("/inventario/movimentacoes");
       revalidatePath("/inventario/materiais", "layout");

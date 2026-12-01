@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import {
   IconArrowRight,
   IconAward,
-  IconBolt,
   IconExternalLink,
   IconCake,
   IconCircleCheck,
@@ -18,6 +17,7 @@ import { ListCard, StatCard } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
@@ -102,7 +102,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
-  const canQuick = member.finance.canWrite || member.inventory.canWrite || member.associates.canWrite;
   const alerts: Alert[] = (
     [
       {
@@ -244,16 +243,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       : []),
   ];
 
+  // Busca geral: cada lado só para quem vê o módulo.
+  const searchScope = { materials: member.inventory.canRead, associates: member.associates.canRead };
+  const searchLabel =
+    searchScope.materials && searchScope.associates
+      ? "Buscar material ou associado"
+      : searchScope.materials
+        ? "Buscar material"
+        : searchScope.associates
+          ? "Buscar associado"
+          : null;
+
   return (
     <div className="shell">
-      <GestaoHeader current="/" member={member} quick={canQuick} />
+      <GestaoHeader current="/" member={member} />
       <PageBody>
-        {/* Registro rápido é a ação principal do Início (primário, à direita); as demais, conforme as permissões, são
-          secundárias e ficam à esquerda dele. */}
+        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro, conforme as permissões,
+          à direita, todos secundários (o Registro rápido fica no cabeçalho). */}
         <PageHeader
           title="Início"
           hideTitle
-          tabs={scopeTabs}
+          tabs={
+            <>
+              {scopeTabs}
+              {searchLabel && <GlobalSearch label={searchLabel} className="min-w-60 flex-1 sm:max-w-xl" />}
+            </>
+          }
           actions={
             <>
               {member.finance.canWrite && <NewEntryButton returnHref="" variant="outline" />}
@@ -262,9 +277,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                   <IconPlus data-icon="inline-start" /> Novo material
                 </Link>
               )}
-              {canQuick && (
-                <Link href="/rapido" className={buttonVariants({ size: "lg" })}>
-                  <IconBolt data-icon="inline-start" /> Registro rápido
+              {member.associates.canWrite && (
+                <Link href="/associados/novo" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                  <IconPlus data-icon="inline-start" /> Novo associado
                 </Link>
               )}
             </>

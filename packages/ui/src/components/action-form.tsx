@@ -1,16 +1,47 @@
 "use client";
 
-import { startTransition, useEffect, useRef, type ComponentProps, type FormEvent } from "react";
+import {
+  createContext,
+  startTransition,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+} from "react";
+import { toast } from "sonner";
+import { clearFieldErrors, markFieldError } from "@geas/ui/lib/field-error";
 
 type Props = Omit<ComponentProps<"form">, "action" | "onSubmit"> & {
   /** Ação de `useActionState` (ou qualquer função que receba o FormData). */
   action: (formData: FormData) => void;
   /**
    * Resultado da ação (o estado de `useActionState`). Quando muda e não traz `error`, o formulário é limpo, como o
-   * `<form action>` faz; com erro, os campos ficam como estavam. Sem `result`, nunca limpa.
+   * `<form action>` faz; com erro, os campos ficam como estavam. Sem `result`, nunca limpa. Erro com `field` (nome
+   * do campo) fica no próprio campo, que recebe o foco (ver `useFieldError`).
    */
-  result?: { error?: string } | null;
+  result?: { error?: string; field?: string } | null;
 };
+
+type Invalid = { field: string; message: string } | null;
+const FieldErrorContext = createContext<{ invalid: Invalid; clear: (field: string) => void }>({
+  invalid: null,
+  clear: () => {},
+});
+
+/**
+ * Erro do campo `name` vindo da última ação (ou undefined), e `clear` para tirá-lo quando a pessoa muda o valor.
+ * Mudanças em `<input>`/`<textarea>` com esse `name` já limpam sozinhas; controles próprios (seletores, grupos de
+ * opções) chamam `clear`. O contêiner do campo leva `data-field={name}`, para o foco ir até ele.
+ */
+export function useFieldError(name?: string) {
+  const { invalid, clear } = useContext(FieldErrorContext);
+  return {
+    error: name && invalid?.field === name ? invalid.message : undefined,
+    clear: () => name && clear(name),
+  };
+}
 
 /**
  * Formulário de Server Action que não perde o que foi digitado quando a ação devolve erro. O `<form action>` do
@@ -18,13 +49,33 @@ type Props = Omit<ComponentProps<"form">, "action" | "onSubmit"> & {
  * (sem o reset automático, com o mesmo `pending` de `useActionState`) e só limpa depois de um resultado sem erro.
  * O botão que enviou vai junto no FormData (`name`/`value`).
  */
-export function ActionForm({ action, result, ...props }: Props) {
+export function ActionForm({ action, result, onChange, ...props }: Props) {
   const ref = useRef<HTMLFormElement>(null);
   const previous = useRef(result);
+  const [invalid, setInvalid] = useState<Invalid>(null);
   useEffect(() => {
     if (result === previous.current) return;
     previous.current = result;
     if (result && !result.error) ref.current?.reset();
+    const next = result?.error && result.field ? { field: result.field, message: result.error } : null;
+    if (!next) {
+      setInvalid(null);
+      clearFieldErrors(ref.current);
+      return;
+    }
+    // Campo que mostra o próprio erro (useFieldError, contêiner `data-field`): só o foco.
+    const box = ref.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(next.field)}"][data-field-managed]`);
+    if (box) {
+      setInvalid(next);
+      (
+        box.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select") ??
+        box.querySelector<HTMLElement>("button, [tabindex]")
+      )?.focus();
+      return;
+    }
+    setInvalid(null);
+    // Qualquer outro campo: marcado pelo name; sem o campo na tela, o erro vira toast (nunca some calado).
+    if (!markFieldError(ref.current, next.field, next.message)) toast.error(next.message);
   }, [result]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,5 +86,19 @@ export function ActionForm({ action, result, ...props }: Props) {
     );
     startTransition(() => action(data));
   };
-  return <form ref={ref} {...props} onSubmit={submit} />;
+  const clear = (field: string) => setInvalid((current) => (current?.field === field ? null : current));
+  return (
+    <FieldErrorContext.Provider value={{ invalid, clear }}>
+      <form
+        ref={ref}
+        {...props}
+        onChange={(event) => {
+          const name = (event.target as unknown as { name?: string }).name;
+          if (name) clear(name);
+          onChange?.(event);
+        }}
+        onSubmit={submit}
+      />
+    </FieldErrorContext.Provider>
+  );
 }

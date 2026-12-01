@@ -74,12 +74,12 @@ export function CatalogManager({
       )}
       <Table>
         <TableCaption className="sr-only">{title} do grupo</TableCaption>
-        <TableHeader className="bg-muted">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="h-8 px-3">Nome</TableHead>
-            {accounts && <TableHead className="h-8 px-3">Conta padrão</TableHead>}
-            <TableHead className="h-8 px-3 text-right">Uso</TableHead>
-            <TableHead className="h-8 px-3">Status</TableHead>
+            <TableHead>Nome</TableHead>
+            {accounts && <TableHead>Conta padrão</TableHead>}
+            <TableHead className="text-right">Uso</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -128,7 +128,7 @@ function CatalogRow({
   );
   return (
     <TableRow className={cn(!item.active && "text-muted-foreground")}>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         {canEdit ? (
           <ActionForm action={rename} result={renameState} className="flex items-center gap-1.5">
             <input type="hidden" name="kind" value={kind} />
@@ -152,14 +152,14 @@ function CatalogRow({
         )}
       </TableCell>
       {accounts && (
-        <TableCell className="px-3 py-1">
+        <TableCell>
           <DefaultAccount item={item} accounts={accounts} canEdit={canEdit} />
         </TableCell>
       )}
-      <TableCell className="px-3 py-1 text-right num" title="Lançamentos que usam este cadastro">
+      <TableCell className="text-right num" title="Lançamentos que usam este cadastro">
         {item.usage}
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center gap-2">
           {status}
           {canEdit && (

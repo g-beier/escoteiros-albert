@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { FieldIds } from "@geas/ui/lib/field-error";
+import { showActionError } from "@geas/ui/lib/use-action-toast";
 import { IconArrowDownLeft, IconArrowUpRight, IconCash, IconPlus, IconReceipt2, IconTrash } from "@tabler/icons-react";
 import { createDebtLines, createEntry, deleteEntry, updateEntry } from "@/app/actions";
 import { createEntryFromStatementLine } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
@@ -199,6 +201,36 @@ function visibleOptions(items: CatalogItem[], used: string[], inactive = "inativ
     .map((item) => ({ value: item.id, label: item.active ? item.name : `${item.name} (${inactive})` }));
 }
 
+/** Campo da action (entrySchema) → id do controle no formulário, para o erro aparecer no campo certo. */
+const ENTRY_FIELD_IDS: FieldIds = (field) => {
+  const top: Record<string, string> = {
+    date: "entry-date",
+    name: "entry-name",
+    totalCents: "entry-total",
+    paymentMethodId: "entry-payment",
+    accountId: "entry-account",
+    document: "entry-document",
+    notes: "entry-notes",
+  };
+  if (top[field]) return top[field];
+  const split = field.match(/^splits\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  if (split) return `split-${SPLIT_ID[split[2]]}-${split[1]}`;
+  const debt = field.match(/^debtLines\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  if (debt) return `debt-${SPLIT_ID[debt[2]]}-${debt[1]}`;
+  return undefined;
+};
+const SPLIT_ID: Record<string, string> = {
+  categoryId: "category",
+  description: "description",
+  associateId: "associate",
+  amountCents: "amount",
+};
+/** "Lançar dívida" (só linhas de dívida): `lines.N.*` são as linhas de dívida do formulário. */
+const DEBT_ONLY_FIELD_IDS: FieldIds = (field) => {
+  if (field === "date") return "entry-date";
+  const line = field.match(/^lines\.(\d+)\.(categoryId|description|associateId|amountCents)/);
+  return line ? `debt-${SPLIT_ID[line[2]]}-${line[1]}` : undefined;
+};
 export function EntryForm({
   entry,
   catalogs,
@@ -216,6 +248,7 @@ export function EntryForm({
   receive?: DebtReceivePrefill;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive));
   const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive));
   const [receiving, setReceiving] = useState(false);
@@ -473,10 +506,8 @@ export function EntryForm({
     };
     startTransition(async () => {
       const result = await createDebtLines(payload);
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(formRef.current, result, DEBT_ONLY_FIELD_IDS);
+      if (result.error) return;
       toast.success("Dívida lançada em Devedores (nada entrou no caixa).");
       router.push(backHref);
     });
@@ -524,10 +555,8 @@ export function EntryForm({
         : fromLine
           ? await createEntryFromStatementLine(fromLine.id, payload)
           : await createEntry(payload);
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
+      showActionError(formRef.current, result, ENTRY_FIELD_IDS);
+      if (result.error) return;
       if (!entry) {
         toast.success(
           fromLine
@@ -581,7 +610,7 @@ export function EntryForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form ref={formRef} onSubmit={submit} className="grid gap-5">
       <fieldset disabled={readOnly} className="grid gap-3">
         <legend className="mb-2 text-sm font-semibold">Linha do extrato</legend>
         <div role="radiogroup" aria-label="Tipo do lançamento" className="flex flex-wrap items-center gap-2">

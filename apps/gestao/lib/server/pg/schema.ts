@@ -229,6 +229,14 @@ export type Tables = {
     sells_items: boolean;
     transfer: boolean;
   };
+  client_submissions: {
+    group_id: string;
+    client_key: string;
+    kind: string;
+    result_id: string;
+    created_by: string;
+    created_at: string;
+  };
   control_item_audiences: {
     item_id: string;
     group_id: string;
@@ -867,6 +875,8 @@ export type Functions = {
   category_subtree: { Args: { p_category_id: string }; Returns: { id: string; depth: number }[] };
   check_category_kind_fits: { Args: { p_ids: string[]; p_kind: Enums["category_kind"] }; Returns: undefined };
   check_category_parent: { Args: { p_group_id: string; p_parent_id: string; p_height: number }; Returns: Tables["categories"] };
+  client_submission_record: { Args: { p_group_id: string; p_client_key: string; p_kind: string; p_result_id: string }; Returns: undefined };
+  client_submission_result: { Args: { p_group_id: string; p_client_key: string; p_kind: string }; Returns: string };
   confirm_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
   control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };

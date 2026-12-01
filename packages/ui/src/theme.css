@@ -382,12 +382,14 @@
     border-collapse: collapse;
     min-width: 720px;
   }
+  /* Mesmo rótulo do `TableHead` (@geas/ui/components/table), para as tabelas montadas à mão. */
   th {
     text-align: left;
     font-size: 11px;
-    color: var(--gray);
+    font-weight: 600;
+    color: var(--muted-foreground);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.025em;
     padding: 12px 22px;
     background: var(--muted);
   }

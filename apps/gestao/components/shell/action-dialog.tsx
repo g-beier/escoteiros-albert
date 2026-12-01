@@ -45,9 +45,10 @@ export function ActionDialog({
   destructive?: boolean;
   footerStart?: ReactNode;
 }) {
-  const [, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
+  const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
     const result = await action(previous, formData);
-    if (result.error) toast.error(result.error);
+    // Erro de um campo aparece nele (ActionForm); os demais, em toast.
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) {
       toast.success(result.success);
       onOpenChange(false);
@@ -61,7 +62,7 @@ export function ActionDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <ActionForm action={formAction} className="grid gap-3">
+        <ActionForm action={formAction} result={state} className="grid gap-3">
           {Object.entries(hidden).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}

@@ -29,7 +29,6 @@ import {
   saveLocation,
   setLocationActive,
 } from "@/app/(inventario)/inventario/configuracoes/divisoes/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { placeError, placeLocal } from "@/lib/inventory/locations";
 
 import type { LocationItem } from "@/lib/inventory/model";
@@ -88,16 +87,16 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">
             <TableCaption className="sr-only">Divisões do inventário</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Divisão</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28 text-right")} title="Lotes com saldo e peças nesta divisão">
+                <TableHead>Divisão</TableHead>
+                <TableHead className={cn("w-28 text-right")} title="Lotes com saldo e peças nesta divisão">
                   Aqui
                 </TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-36 text-right")} title="Somando as subdivisões">
+                <TableHead className={cn("w-36 text-right")} title="Somando as subdivisões">
                   Com subdivisões
                 </TableHead>
-                <TableHead className={cn(HEAD_CLASS, canManage ? "w-64" : "w-24")}>Status</TableHead>
+                <TableHead className={cn(canManage ? "w-64" : "w-24")}>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -183,7 +182,7 @@ function LocationRow({
       className={cn(!location.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
       {...rowProps}
     >
-      <TableCell className={CELL_CLASS}>
+      <TableCell>
         <div className="flex items-center gap-1.5">
           {canManage && <DragHandle id={location.id} disabled={placing} {...handleProps} />}
           <div
@@ -202,11 +201,11 @@ function LocationRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num")}>
+      <TableCell className={cn("text-right num")}>
         {location.own || <span className="text-muted-foreground">—</span>}
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num text-muted-foreground")}>{location.total}</TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("text-right num text-muted-foreground")}>{location.total}</TableCell>
+      <TableCell>
         <div className="flex items-center gap-2">
           <Badge size="md" variant={location.active ? "success" : "muted"}>
             {location.active ? "Ativa" : "Inativa"}

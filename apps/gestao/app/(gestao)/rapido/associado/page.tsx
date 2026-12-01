@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
+import { QUICK_FIELDS } from "@/components/shell/quick-fields";
+import { cn } from "@geas/ui/lib/utils";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AssociateForm } from "@/components/associates/associate-form";
 import { GestaoHeader } from "@/components/shell/gestao-header";
@@ -16,16 +18,16 @@ export default async function QuickAssociate() {
   const catalog = await sections.catalog(member.db, member.groupId);
   return (
     <div className="shell">
-      <GestaoHeader current="/rapido/associado" member={member} quick />
-      <PageBody width="narrow">
+      <GestaoHeader current="/rapido/associado" member={member} />
+      <PageBody width="compact">
         <PageHeader
           title="Associado novo"
           crumbs={[{ label: "Registro rápido", href: "/rapido" }, { label: "Associado novo" }]}
           description="Nome, ramo e as datas que souber. Documentos e contatos ficam no Paxtu; quem revisa completa o cadastro."
         />
         <SectionCard>
-          <div className="p-4">
-            <AssociateForm catalog={catalog} today={todayISO()} quick />
+          <div className={cn("p-4", QUICK_FIELDS)}>
+            <AssociateForm catalog={catalog} today={todayISO()} quick userId={member.user.id} />
           </div>
         </SectionCard>
       </PageBody>

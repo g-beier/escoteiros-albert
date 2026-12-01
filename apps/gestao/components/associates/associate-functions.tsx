@@ -13,7 +13,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from "@geas/ui/lib/utils";
 import { addFunction, deleteFunction, endFunction, updateFunction } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import {
   FUNCTION_KINDS,
   functionKindLabels,
@@ -90,14 +89,14 @@ export function AssociateFunctions({
         <div className="overflow-x-auto">
           <Table className="min-w-[640px]">
             <TableCaption className="sr-only">Funções do associado</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Função</TableHead>
-                <TableHead className={HEAD_CLASS}>Seção</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Início</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Fim</TableHead>
+                <TableHead>Função</TableHead>
+                <TableHead>Seção</TableHead>
+                <TableHead className={cn("w-28")}>Início</TableHead>
+                <TableHead className={cn("w-28")}>Fim</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-20")}>
+                  <TableHead className={cn("w-20")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -108,7 +107,7 @@ export function AssociateFunctions({
                 const current = isFunctionActive(fn, today);
                 return (
                   <TableRow key={fn.id} className={cn(!current && "text-muted-foreground")}>
-                    <TableCell className={cn(CELL_CLASS, "font-medium whitespace-normal")}>
+                    <TableCell className={cn("font-medium whitespace-normal")}>
                       {label(fn)}
                       {fn.elected && (
                         <Badge variant="outline" className="ml-2 align-middle">
@@ -116,17 +115,15 @@ export function AssociateFunctions({
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                    <TableCell className={cn("whitespace-normal")}>
                       {fn.section ?? (fn.kind === "escotista" ? <span className="text-caution">sem seção</span> : "—")}
                     </TableCell>
-                    <TableCell className={cn(CELL_CLASS, "num")}>
-                      {fn.started_on ? dateBR(fn.started_on) : "—"}
-                    </TableCell>
-                    <TableCell className={cn(CELL_CLASS, "num")}>
+                    <TableCell className={cn("num")}>{fn.started_on ? dateBR(fn.started_on) : "—"}</TableCell>
+                    <TableCell className={cn("num")}>
                       {fn.ended_on ? dateBR(fn.ended_on) : <span className="text-success">em exercício</span>}
                     </TableCell>
                     {canEdit && (
-                      <TableCell className={CELL_CLASS}>
+                      <TableCell>
                         <Button
                           variant="outline"
                           size="sm"

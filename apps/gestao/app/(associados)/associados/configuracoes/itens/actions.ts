@@ -21,26 +21,26 @@ const editor = () => associatesEditorOrError("Sem permissão para configurar os 
 
 function itemInput(data: FormData): controls.ItemInput {
   const name = text(data, "name");
-  if (name.length < 2 || name.length > 80) throw new InputError("Informe o nome do item (2 a 80 caracteres).");
+  if (name.length < 2 || name.length > 80) throw new InputError("Informe o nome do item (2 a 80 caracteres).", "name");
   const kind = text(data, "kind");
-  if (!isItemKind(kind)) throw new InputError("Escolha o tipo do item.");
+  if (!isItemKind(kind)) throw new InputError("Escolha o tipo do item.", "kind");
   const valueKind = text(data, "valueKind") || "situacao";
-  if (!isValueKind(valueKind)) throw new InputError("Escolha o que a célula mostra.");
+  if (!isValueKind(valueKind)) throw new InputError("Escolha o que a célula mostra.", "valueKind");
   const directorate = text(data, "directorate");
-  if (!isDirectorate(directorate)) throw new InputError("Escolha a diretoria.");
+  if (!isDirectorate(directorate)) throw new InputError("Escolha a diretoria.", "directorate");
   // por público: `applies-<público>` = on e `initial-<público>` = situação inicial (vazio = sem registro)
   const audiences: ItemAudience[] = CONTROL_AUDIENCES.filter((a) => data.get(`applies-${a}`) === "on").map(
     (audience) => {
       const initial = text(data, `initial-${audience}`);
-      if (initial && !isControlStatus(initial)) throw new InputError("Valor inicial inválido.");
+      if (initial && !isControlStatus(initial)) throw new InputError("Valor inicial inválido.", `initial-${audience}`);
       return { audience, initial_status: initial && isControlStatus(initial) ? initial : null };
     },
   );
-  if (!audiences.length) throw new InputError("Marque a quem o item se aplica.");
+  if (!audiences.length) throw new InputError("Marque a quem o item se aplica.", "applies");
   const months = text(data, "validityMonths");
   const validityMonths = months ? Number(months) : null;
   if (validityMonths !== null && (!Number.isInteger(validityMonths) || validityMonths < 1 || validityMonths > 120)) {
-    throw new InputError("Validade: de 1 a 120 meses, ou em branco se não vence.");
+    throw new InputError("Validade: de 1 a 120 meses, ou em branco se não vence.", "validityMonths");
   }
   return {
     name,

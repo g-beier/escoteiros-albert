@@ -15,17 +15,19 @@ import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import type { Option } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
-import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import { quickRecord } from "@/app/(gestao)/rapido/actions";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { ConditionField, Field, NotesField, SelectField } from "@/components/inventory/materials/fields";
 import type { QuickKind } from "@/lib/inventory/quick";
+import { enqueue, formEntries, isConnectionError, offlineQueueAvailable } from "@/lib/offline-queue";
 import { conditionOptions, writeOffOptions, type Condition, type Tracking } from "@/lib/inventory/vocabulary";
-import { ActionForm } from "@geas/ui/components/action-form";
+import { ActionForm, useFieldError } from "@geas/ui/components/action-form";
 
 // Formulário do registro rápido: poucos campos, uma coluna, botões altos para o dedo. O item (lote ou peça) é
-// escolhido em cartões; a quantidade tem botões − e +.
+// escolhido em cartões; a quantidade tem botões − e +. A retirada e o material novo, sem sinal, vão para a fila do
+// aparelho (lib/offline-queue.ts) e são enviados quando a conexão voltar.
 
 export type QuickItem = {
   value: string;
@@ -48,20 +50,53 @@ export function QuickForm({
   items = [],
   locations,
   families = [],
+  userId,
 }: {
   kind: QuickKind;
+  /** Dono dos registros guardados na fila sem sinal (retirada e material novo). */
+  userId?: string;
   material?: QuickMaterial;
   items?: QuickItem[];
   locations: Option[];
   families?: Option[];
 }) {
-  const [state, formAction, pending] = useActionState(quickRecord, {});
-  useActionToast(state);
   const [selected, setSelected] = useState(items.length === 1 ? items[0].value : "");
+  const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
+    if ((kind !== "retirar" && kind !== "novo") || !userId || !offlineQueueAvailable())
+      return quickRecord(previous, formData);
+    // a mesma chave online e na fila: se a resposta se perder no caminho, o reenvio não grava de novo
+    const clientKey = crypto.randomUUID();
+    const payload = formEntries(formData);
+    const queue = async (): Promise<ActionResult> => {
+      if (kind === "novo") {
+        const label = `Material novo: ${String(formData.get("name") ?? "").trim()}`;
+        await enqueue({ kind: "material", key: clientKey, userId, label, payload });
+        return { success: "Sem sinal: material guardado na fila. Vai ser enviado quando a conexão voltar." };
+      }
+      const chosen = items.find((row) => row.value === formData.get("item"));
+      const what =
+        chosen?.kind === "unit"
+          ? `${material?.name ?? "material"} (${chosen.title})`
+          : `${formData.get("quantity") ?? 1} × ${material?.name ?? "material"}`;
+      await enqueue({ kind: "retirada", key: clientKey, userId, label: `Retirada: ${what}`, payload });
+      return { success: "Sem sinal: retirada guardada na fila. Vai ser enviada quando a conexão voltar." };
+    };
+    if (!navigator.onLine) return queue();
+    formData.set("clientKey", clientKey);
+    try {
+      return await quickRecord(previous, formData);
+    } catch (error) {
+      if (isConnectionError(error)) return queue();
+      throw error;
+    }
+  }, {});
+  useActionToast(state);
   const [tracking, setTracking] = useState<Tracking>(material?.tracking ?? "lot");
   const item = items.find((row) => row.value === selected);
   const needsItem = kind !== "entrada" && kind !== "novo";
   const isLot = needsItem ? item?.kind === "lot" : tracking === "lot";
+  const { error: nameError } = useFieldError("name");
+  const { error: itemError, clear: clearItemError } = useFieldError("item");
 
   return (
     <ActionForm action={formAction} result={state} className="grid gap-4">
@@ -71,10 +106,12 @@ export function QuickForm({
 
       {kind === "novo" && (
         <>
-          <Field id="quick-name" label="Nome do material">
+          <Field id="quick-name" label="Nome do material" name="name" error={nameError}>
             <Input
               id="quick-name"
               name="name"
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? "quick-name-error" : undefined}
               required
               minLength={2}
               maxLength={120}
@@ -127,16 +164,21 @@ export function QuickForm({
       )}
 
       {needsItem && (
-        <fieldset className="m-0 grid gap-2 border-0 p-0">
+        <fieldset className="m-0 grid gap-2 border-0 p-0" data-field="item" data-field-managed="">
           <legend className="mb-1.5 text-xs font-medium">{material?.tracking === "unit" ? "Peça" : "Lote"}</legend>
           {items.length === 0 ? (
             <p className="m-0 text-xs text-muted-foreground">Nada em estoque para esta ação.</p>
           ) : (
             <RadioGroup
               value={selected}
-              onValueChange={(value) => setSelected(String(value))}
+              onValueChange={(value) => {
+                setSelected(String(value));
+                clearItemError();
+              }}
               className="grid gap-2"
               aria-label={material?.tracking === "unit" ? "Peça" : "Lote"}
+              aria-invalid={itemError ? true : undefined}
+              aria-describedby={itemError ? "quick-item-error" : undefined}
             >
               {items.map((row) => (
                 <FieldLabel
@@ -161,6 +203,11 @@ export function QuickForm({
             </RadioGroup>
           )}
           <input type="hidden" name="item" value={selected} />
+          {itemError && (
+            <p id="quick-item-error" className="m-0 text-xs font-medium text-destructive">
+              {itemError}
+            </p>
+          )}
         </fieldset>
       )}
 
@@ -222,6 +269,7 @@ export function QuickForm({
       )}
 
       <NotesField
+        wide={false}
         id="quick-notes"
         label={kind === "ajustar" ? "Por que a contagem mudou?" : "Observação"}
         required={kind === "ajustar"}
@@ -251,9 +299,13 @@ function Stepper({
 }) {
   const [value, setValue] = useState(String(defaultValue));
   const clamp = (n: number) => Math.max(min, max != null ? Math.min(max, n) : n);
-  const step = (delta: number) => setValue(String(clamp((Number(value) || 0) + delta)));
+  const step = (delta: number) => {
+    setValue(String(clamp((Number(value) || 0) + delta)));
+    clear();
+  };
+  const { error, clear } = useFieldError("quantity");
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1.5" data-field="quantity" data-field-managed="">
       <Label htmlFor="quick-quantity">
         {label}
         {max != null && <span className="font-normal text-muted-foreground"> (de {max})</span>}
@@ -279,6 +331,8 @@ function Stepper({
           required
           value={value}
           onChange={(event) => setValue(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "quick-quantity-error" : undefined}
           className={`${BIG} flex-1 text-center num`}
         />
         <Button
@@ -292,6 +346,11 @@ function Stepper({
           <IconPlus />
         </Button>
       </div>
+      {error && (
+        <p id="quick-quantity-error" className="m-0 text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

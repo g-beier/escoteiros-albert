@@ -28,6 +28,8 @@ import {
 } from "@/lib/associates/model";
 import { EMPTY_PLACEMENT, PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
 import { ActionForm } from "@geas/ui/components/action-form";
+import { useToday } from "@/components/shell/use-today";
+import { enqueue, formEntries, isConnectionError, offlineQueueAvailable } from "@/lib/offline-queue";
 
 /** Campo com rótulo visível acima. */
 export function Field({
@@ -57,7 +59,7 @@ export function Field({
  * a passagem de ramo, cerimônia registrada, fica no detalhe. Datas opcionais; sem data de entrada, a entrada fica
  * registrada na data do cadastro.
  * `quick`: cadastro pelo registro rápido (/rapido/associado), que fica para revisar; no celular, os botões
- * ficam presos ao pé da tela.
+ * ficam presos ao pé da tela. Sem sinal, vai para a fila do aparelho (lib/offline-queue.ts) de `userId`.
  * Registro e apelido (054) só na edição: o cadastro novo começa com registro provisório.
  */
 
@@ -68,15 +70,38 @@ const REGISTRATION_HINTS: Record<Registration, string> = {
 export function AssociateForm({
   catalog,
   associate,
-  today,
+  today: serverToday,
   quick = false,
+  userId,
 }: {
   catalog: Catalog;
   associate?: AssociateProfile;
   today: string;
   quick?: boolean;
+  /** Dono dos registros guardados na fila sem sinal (só no registro rápido). */
+  userId?: string;
 }) {
-  const [state, action, pending] = useActionState(quick ? quickAssociate : saveAssociate, {} as ActionResult);
+  const today = useToday(serverToday);
+  const [state, action, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
+    if (!quick) return saveAssociate(previous, formData);
+    if (!userId || !offlineQueueAvailable()) return quickAssociate(previous, formData);
+    // a mesma chave online e na fila: se a resposta se perder no caminho, o reenvio não grava de novo
+    const clientKey = crypto.randomUUID();
+    const payload = formEntries(formData);
+    const queue = async (): Promise<ActionResult> => {
+      const label = `Associado novo: ${String(formData.get("name") ?? "").trim()}`;
+      await enqueue({ kind: "associado", key: clientKey, userId, label, payload });
+      return { success: "Sem sinal: cadastro guardado na fila. Vai ser enviado quando a conexão voltar." };
+    };
+    if (!navigator.onLine) return queue();
+    formData.set("clientKey", clientKey);
+    try {
+      return await quickAssociate(previous, formData);
+    } catch (error) {
+      if (isConnectionError(error)) return queue();
+      throw error;
+    }
+  }, {} as ActionResult);
   useActionToast(state);
   const current: Placement | undefined = associate && {
     branch: associate.branch,

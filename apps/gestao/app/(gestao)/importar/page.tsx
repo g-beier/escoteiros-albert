@@ -14,7 +14,7 @@ export default async function ImportPage() {
   const state = await imports.state(member.db, member.groupId);
   return (
     <div className="shell">
-      <GestaoHeader current="/importar" member={member} quick />
+      <GestaoHeader current="/importar" member={member} />
       <PageBody>
         <PageHeader
           title="Importar dados"

@@ -108,3 +108,16 @@ test("busca única: acha o associado (sem acento nem maiúsculas) e o menu Regis
   await expect(page).toHaveURL(/\/associados\/[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { name: person })).toBeVisible();
 });
+
+test("carregamento lento entre telas: barra no topo e o aviso “Carregando…”", async ({ page }) => {
+  await page.goto("/rapido");
+  // a tela seguinte demora 6 s para chegar do servidor
+  await page.route(/\/rapido\/lancamento/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: /Lançamento financeiro/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Carregando… a conexão está lenta." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lançamento financeiro", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Carregando… a conexão está lenta.")).toHaveCount(0);
+});

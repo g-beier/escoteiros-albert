@@ -26,7 +26,6 @@ import {
   setStarBranch,
 } from "@/app/(associados)/associados/life-actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { dateBR } from "@/lib/format";
 import { SCOUT_BRANCHES, type ScoutBranch } from "@/lib/associates/model";
 import {
@@ -296,15 +295,15 @@ export function PeriodsEditor({
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">
             <TableCaption className="sr-only">Períodos de atividade</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Ramo</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Início</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Fim</TableHead>
-                <TableHead className={HEAD_CLASS}>Onde</TableHead>
-                <TableHead className={HEAD_CLASS}>Origem</TableHead>
+                <TableHead>Ramo</TableHead>
+                <TableHead className={cn("w-28")}>Início</TableHead>
+                <TableHead className={cn("w-28")}>Fim</TableHead>
+                <TableHead>Onde</TableHead>
+                <TableHead>Origem</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-12")}>
+                  <TableHead className={cn("w-12")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -313,11 +312,11 @@ export function PeriodsEditor({
             <TableBody>
               {periods.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell>
                     <BranchSwatch branch={p.branch} />
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>{dateBR(p.started_on)}</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>
+                  <TableCell className={cn("num")}>{dateBR(p.started_on)}</TableCell>
+                  <TableCell className={cn("num")}>
                     {p.ended_on ? (
                       dateBR(p.ended_on)
                     ) : (
@@ -326,14 +325,12 @@ export function PeriodsEditor({
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                  <TableCell className={cn("whitespace-normal")}>
                     {p.place ?? <span className="text-muted-foreground">este grupo</span>}
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "text-muted-foreground")}>
-                    {lifeSourceLabels[p.source]}
-                  </TableCell>
+                  <TableCell className={cn("text-muted-foreground")}>{lifeSourceLabels[p.source]}</TableCell>
                   {canEdit && (
-                    <TableCell className={CELL_CLASS}>
+                    <TableCell>
                       <Button
                         variant="ghost"
                         size="icon-sm"
@@ -563,14 +560,14 @@ export function ExclusionsEditor({
         <div className="overflow-x-auto">
           <Table className="min-w-[520px]">
             <TableCaption className="sr-only">Períodos não contabilizados</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD_CLASS}>Motivo</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Início</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Fim</TableHead>
-                <TableHead className={HEAD_CLASS}>Observação</TableHead>
+                <TableHead>Motivo</TableHead>
+                <TableHead className={cn("w-28")}>Início</TableHead>
+                <TableHead className={cn("w-28")}>Fim</TableHead>
+                <TableHead>Observação</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-12")}>
+                  <TableHead className={cn("w-12")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -579,14 +576,12 @@ export function ExclusionsEditor({
             <TableBody>
               {exclusions.map((x) => (
                 <TableRow key={x.id}>
-                  <TableCell className={CELL_CLASS}>{exclusionReasonLabels[x.reason]}</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>{dateBR(x.started_on)}</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>{dateBR(x.ended_on)}</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "whitespace-normal text-muted-foreground")}>
-                    {x.note ?? "—"}
-                  </TableCell>
+                  <TableCell>{exclusionReasonLabels[x.reason]}</TableCell>
+                  <TableCell className={cn("num")}>{dateBR(x.started_on)}</TableCell>
+                  <TableCell className={cn("num")}>{dateBR(x.ended_on)}</TableCell>
+                  <TableCell className={cn("whitespace-normal text-muted-foreground")}>{x.note ?? "—"}</TableCell>
                   {canEdit && (
-                    <TableCell className={CELL_CLASS}>
+                    <TableCell>
                       <Button
                         variant="ghost"
                         size="icon-sm"
@@ -711,14 +706,14 @@ export function StarsEditor({
         <div className="overflow-x-auto">
           <Table className="min-w-[480px]">
             <TableCaption className="sr-only">Estrelas de atividade</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(HEAD_CLASS, "w-14")}>Nº</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28")}>Completa em</TableHead>
-                <TableHead className={HEAD_CLASS}>Ramo</TableHead>
-                <TableHead className={HEAD_CLASS}>Situação</TableHead>
+                <TableHead className={cn("w-14")}>Nº</TableHead>
+                <TableHead className={cn("w-28")}>Completa em</TableHead>
+                <TableHead>Ramo</TableHead>
+                <TableHead>Situação</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(HEAD_CLASS, "w-12")}>
+                  <TableHead className={cn("w-12")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -727,13 +722,13 @@ export function StarsEditor({
             <TableBody>
               {[...stars].reverse().map((s) => (
                 <TableRow key={s.n}>
-                  <TableCell className={cn(CELL_CLASS, "num font-semibold")}>{s.n}ª</TableCell>
-                  <TableCell className={cn(CELL_CLASS, "num")}>{dateBR(s.dueOn)}</TableCell>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell className={cn("num font-semibold")}>{s.n}ª</TableCell>
+                  <TableCell className={cn("num")}>{dateBR(s.dueOn)}</TableCell>
+                  <TableCell>
                     {s.branch ? <BranchSwatch branch={s.branch} /> : "—"}
                     {s.overridden && <span className="ml-1 text-[11px] text-muted-foreground">(corrigido)</span>}
                   </TableCell>
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell>
                     <Badge variant={STATUS[s.status].variant} size="md">
                       {STATUS[s.status].label}
                     </Badge>
@@ -742,7 +737,7 @@ export function StarsEditor({
                     )}
                   </TableCell>
                   {canEdit && (
-                    <TableCell className={CELL_CLASS}>
+                    <TableCell>
                       <Button
                         variant="ghost"
                         size="icon-sm"
@@ -794,7 +789,7 @@ export function NotesEditor({
         description="Informações para recuperar o histórico (sem data)."
       />
       {canEdit ? (
-        <ActionForm action={action} className="grid gap-3 px-4 py-3">
+        <ActionForm action={action} result={state} className="grid gap-3 px-4 py-3">
           <input type="hidden" name="associateId" value={associateId} />
           <Field id="life-notes" label="Anotações">
             <Textarea id="life-notes" name="notes" rows={4} maxLength={4000} defaultValue={notes ?? ""} />

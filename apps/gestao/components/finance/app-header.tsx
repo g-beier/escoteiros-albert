@@ -1,6 +1,6 @@
-import { IconBolt, IconSettings } from "@tabler/icons-react";
 import { AppHeader as SharedHeader } from "@geas/ui";
 import { AccountMenu } from "@/components/shell/account-menu";
+import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { roleLabel, type Member } from "@/lib/server/session";
 
@@ -31,21 +31,12 @@ export function AppHeader({ member, current }: { member: Member; current: string
     <SharedHeader
       brand={<Brand module="financeiro" />}
       navigation={sections.map((item) => ({ href: item.href, label: item.label, active: item.match(current) }))}
-      utilities={[
-        ...(member.finance.canWrite
-          ? [{ href: "/rapido", label: "Registro rápido", icon: <IconBolt size={18} />, active: false }]
-          : []),
-        ...(member.finance.canReview
-          ? [
-              {
-                href: "/financeiro/configuracoes",
-                label: "Configurações",
-                icon: <IconSettings size={18} />,
-                active: isSettingsPath(current),
-              },
-            ]
-          : []),
-      ]}
+      settings={
+        member.finance.canReview
+          ? { href: "/financeiro/configuracoes", label: "Configurações", active: isSettingsPath(current) }
+          : undefined
+      }
+      quick={quickLink(member, current)}
       account={<AccountMenu member={member} role={roleLabel(member.finance)} current={current} />}
     />
   );

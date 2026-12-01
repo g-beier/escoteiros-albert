@@ -81,12 +81,14 @@ test.afterAll(async () => {
 
 test("chefe vê só o Inventário e os avisos da própria seção", async ({ browser }) => {
   const page = await pageAs(browser, chief);
-  const nav = page.getByRole("navigation").first();
+  const nav = page.getByRole("navigation", { name: "Módulos" });
 
   await test.step("Início sem Financeiro nem Associados", async () => {
+    await page.getByRole("button", { name: /trocar de módulo/ }).click();
     await expect(nav.getByRole("link", { name: "Inventário" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Financeiro" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Associados" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Vencimentos de registro" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Financeiro" })).toHaveCount(0);
   });

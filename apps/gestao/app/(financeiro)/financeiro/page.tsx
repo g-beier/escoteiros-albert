@@ -1,5 +1,5 @@
 import { Link } from "@geas/ui/components/link";
-import { IconArrowRight, IconFolderExclamation } from "@tabler/icons-react";
+import { IconFolderExclamation } from "@tabler/icons-react";
 import { buttonVariants } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { StatCard as Stat } from "@geas/ui/components/stat-card";
@@ -57,17 +57,7 @@ export default async function FinanceSummary() {
         <PageHeader
           title={`Resumo de ${year}`}
           crumbs={[{ label: `Resumo de ${year}` }]}
-          actions={
-            <>
-              <Link
-                href="/financeiro/lancamentos/movimentacoes"
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-              >
-                Ver lançamentos <IconArrowRight data-icon="inline-end" />
-              </Link>
-              {canEdit && <NewEntryButton returnHref="" />}
-            </>
-          }
+          actions={<>{canEdit && <NewEntryButton returnHref="" />}</>}
         />
 
         {empty ? (

@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T13:20:42.348119+00:00",
+  "title": "Design System: Gestão — Grupo Escoteiro Albert Schweitzer",
+  "extensions": {
+    "colorMeta": {
+      "action-violet": {
+        "role": "primary",
+        "displayName": "Violeta de Ação",
+        "canonical": "hsl(252, 57%, 55%)",
+        "tonalRamp": ["#09041a", "#170f3e", "#281b65", "#3a258d", "#4b30b5", "#836ed8", "#cbc3f3", "#efebff"]
+      },
+      "manual-violet": {
+        "role": "primary",
+        "displayName": "Violeta do Manual",
+        "canonical": "hsl(252, 58%, 64%)",
+        "tonalRamp": ["#09041a", "#170f3e", "#281b65", "#3a258d", "#4b30b5", "#836ed8", "#cbc3f3", "#efebff"]
+      },
+      "manual-green": {
+        "role": "secondary",
+        "displayName": "Verde do Manual",
+        "canonical": "hsl(150, 73%, 50%)",
+        "tonalRamp": ["#001a09", "#004223", "#086d3e", "#139a57", "#1fc773", "#65e7a6", "#b6f6d6", "#e0ffef"]
+      },
+      "manual-orange": {
+        "role": "secondary",
+        "displayName": "Laranja do Manual",
+        "canonical": "hsl(15, 85%, 57%)",
+        "tonalRamp": ["#1f0300", "#4b1402", "#782507", "#a7320c", "#d44211", "#f38258", "#fec6b4", "#ffebe0"]
+      },
+      "manual-yellow": {
+        "role": "secondary",
+        "displayName": "Amarelo do Manual",
+        "canonical": "hsl(36, 85%, 55%)",
+        "tonalRamp": ["#1f0f00", "#472a00", "#764805", "#a4660a", "#d48611", "#f2b55a", "#fbdfb1", "#fff3db"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "hsl(240, 3%, 17%)",
+        "tonalRamp": ["#1b1b1d", "#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#ad9fa3", "#f0e5db", "#fff8eb"]
+      },
+      "ledger-gray": {
+        "role": "neutral",
+        "displayName": "Cinza do Livro",
+        "canonical": "hsl(252, 3%, 31%)"
+      },
+      "manual-gray": {
+        "role": "neutral",
+        "displayName": "Cinza do Manual",
+        "canonical": "hsl(248, 4%, 40%)",
+        "tonalRamp": ["#1b1b1d", "#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#ad9fa3", "#f0e5db", "#fff8eb"]
+      },
+      "band": {
+        "role": "neutral",
+        "displayName": "Faixa",
+        "canonical": "color-mix(in srgb, var(--gray-500) 5%, #ffffff)"
+      },
+      "rule-line": {
+        "role": "neutral",
+        "displayName": "Linha de Pauta",
+        "canonical": "color-mix(in srgb, var(--gray-500) 16%, #ffffff)"
+      },
+      "field-stroke": {
+        "role": "neutral",
+        "displayName": "Contorno de Campo",
+        "canonical": "color-mix(in srgb, var(--gray-400) 78%, #ffffff)"
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Sucesso",
+        "canonical": "var(--green-700)"
+      },
+      "destructive": {
+        "role": "status",
+        "displayName": "Destrutivo",
+        "canonical": "#9d2f2f"
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Aviso",
+        "canonical": "var(--yellow-700)"
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Informação",
+        "canonical": "#1f4a7a"
+      },
+      "caution": {
+        "role": "status",
+        "displayName": "Pendente",
+        "canonical": "#725d0d"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Só a tela de login (letterSpacing -0.055em)."
+      },
+      "headline": {
+        "displayName": "Título da página",
+        "purpose": "Um por tela, no PageHeader."
+      },
+      "title": {
+        "displayName": "Título de cartão",
+        "purpose": "SectionHeader e cartões."
+      },
+      "body": {
+        "displayName": "Corpo",
+        "purpose": "Células de tabela, textos, listas."
+      },
+      "control": {
+        "displayName": "Controle",
+        "purpose": "Botões, campos, abas, migalhas; 16px em toque."
+      },
+      "label": {
+        "displayName": "Rótulo",
+        "purpose": "Cabeçalho de coluna (caixa alta) e pílulas de situação."
+      },
+      "module-mark": {
+        "displayName": "Marca do módulo",
+        "purpose": "Nome do módulo ao lado do logo, caixa alta."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1), 0 0 0 1px rgb(42 42 45 / 0.1)",
+        "purpose": "Popovers, menus suspensos, seletores."
+      },
+      {
+        "name": "brand-menu",
+        "value": "0 10px 28px rgb(42 42 45 / 0.14)",
+        "purpose": "Menu de troca de módulo."
+      },
+      {
+        "name": "brand-stamp",
+        "value": "7px 8px 0 var(--purple)",
+        "purpose": "Só login: carimbo gráfico do manual."
+      }
+    ],
+    "motion": [
+      {
+        "name": "popover",
+        "value": "100ms fade + zoom 95%",
+        "purpose": "Abertura de menus e popovers (tw-animate-css)."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px)",
+        "purpose": "Botão afunda ao clicar."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "header-compact",
+        "value": "760px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "nav-menu",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação principal; no máximo um por cabeçalho, por último.",
+      "html": "<button class=\"ds-btn-primary\">Novo lançamento</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:#654bce;color:#fff;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgb(101 75 206/.8)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Botão de contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação secundária padrão (Exportar, Imprimir, Colunas).",
+      "html": "<button class=\"ds-btn-outline\">Exportar</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid #949196;border-radius:9999px;background:#fff;color:#2a2a2d;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:#f7f7f8}.ds-btn-outline:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 2px #836ed8}.ds-btn-outline:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Botão destrutivo",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Excluir/remover: tom suave, nunca vermelho cheio.",
+      "html": "<button class=\"ds-btn-destructive\">Excluir</button>",
+      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:0;border-radius:9999px;background:rgb(157 47 47/.1);color:#9d2f2f;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn-destructive:hover{background:rgb(157 47 47/.2)}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px #9d2f2f}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo com rótulo visível; 28px no mouse, 36px no toque.",
+      "html": "<label class=\"ds-field\"><span>Histórico</span><input class=\"ds-input\" placeholder=\"Ex.: Mensalidade de março\"></label>",
+      "css": ".ds-field{display:grid;gap:4px;font:500 12px/1.4 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-input{height:28px;padding:2px 8px;border:1px solid #949196;border-radius:8px;background:#fff;color:#2a2a2d;font:400 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-input::placeholder{color:#4e4d51}.ds-input:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #836ed8}"
+    },
+    {
+      "name": "Pílula de situação",
+      "kind": "chip",
+      "refersTo": "badge-status",
+      "description": "Status em tabelas: par suave + escuro.",
+      "html": "<span class=\"ds-pill ds-pill--ok\">Ativa</span> <span class=\"ds-pill ds-pill--warn\">Para revisar</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;font:600 11px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-pill--ok{background:#e0ffef;color:#086d3e}.ds-pill--warn{background:#fff3db;color:#764805}"
+    },
+    {
+      "name": "Cartão de seção",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "SectionCard: borda de pauta, sem sombra, cabeçalho com título e ações.",
+      "html": "<section class=\"ds-card\"><header><div><h2>Contas</h2><p>Onde o dinheiro está.</p></div><span>4 ativas de 4</span></header><div class=\"ds-card__body\">…</div></section>",
+      "css": ".ds-card{border:1px solid #e6e6e7;border-radius:14px;background:#fff;overflow:clip;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #e6e6e7}.ds-card h2{margin:0;font-size:16px;font-weight:600}.ds-card p,.ds-card header span{margin:0;font-size:12px;color:#4e4d51}.ds-card__body{padding:12px;font-size:14px}"
+    },
+    {
+      "name": "Tabela de registros",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Assinatura do sistema: igual em todos os módulos.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Data</th><th>Histórico</th><th class=\"r\">Valor</th></tr></thead><tbody><tr><td>03/03/2026</td><td>Mensalidade março</td><td class=\"r pos\">R$ 120,00</td></tr><tr><td>05/03/2026</td><td>Gás do acampamento</td><td class=\"r neg\">−R$ 85,40</td></tr></tbody></table>",
+      "css": ".ds-table{width:100%;border-collapse:collapse;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-table thead{background:#f7f7f8}.ds-table th{height:32px;padding:0 12px;text-align:left;font-size:11px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:#4e4d51;border-bottom:1px solid #e6e6e7}.ds-table td{padding:6px 12px;font-size:14px;border-bottom:1px solid #e6e6e7;font-variant-numeric:tabular-nums}.ds-table tbody tr:hover{background:rgb(247 247 248/.5)}.ds-table .r{text-align:right}.ds-table .pos{color:#086d3e}.ds-table .neg{color:#9d2f2f}"
+    },
+    {
+      "name": "Abas em pílula",
+      "kind": "nav",
+      "refersTo": "button-primary",
+      "description": "SectionTabs: abas internas ao lado do título.",
+      "html": "<nav class=\"ds-tabs\"><a aria-current=\"page\">Movimentações</a><a>Detalhamento</a><a>Realizado</a></nav>",
+      "css": ".ds-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:9999px;background:#f1f1f2;font:600 12px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-tabs a{padding:6px 12px;border-radius:9999px;color:#2a2a2d;cursor:pointer;text-decoration:none}.ds-tabs a:hover{background:#f3f2f3}.ds-tabs a[aria-current=page]{background:#2a2a2d;color:#fff}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Livro de registros do grupo",
+    "overview": "O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de associados e o inventário, e de onde saem os documentos que a diretoria imprime. O visual precisa transmitir confiança de registro. O fundo é branco, as linhas são cinza-claras e neutras, os números ficam alinhados em colunas tabulares e as tabelas são sóbrias e iguais em todos os módulos. Um lançamento do Financeiro, um material do Inventário e um jovem do Associados ocupam a mesma página do mesmo livro.\n\nA marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as formas geométricas nas laterais da moldura, as faixas das diretorias e o fundo das pílulas. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.\n\nOs componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 12px, corpo de 14px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.",
+    "keyCharacteristics": [
+      "Fundo branco e linhas neutras; a cor fica nas ações e nos status.",
+      "Tabelas com a mesma estrutura em todos os módulos: faixa de cabeçalho clara, rótulos em caixa alta e números tabulares.",
+      "Roxo acessível nas ações e roxo do manual no foco.",
+      "Plano em repouso: a profundidade vem de bordas de 1px, e a sombra só aparece no que flutua.",
+      "Formas arredondadas: pílulas nos controles e cartões com 14px de raio."
+    ],
+    "rules": [
+      {
+        "name": "The Brand-as-Shape Rule",
+        "body": "As cores MIV (verde, laranja, amarelo e o roxo 300) são formas e realces, nunca texto. Para texto use os papéis (`primary`, `success`, `destructive`, `warning`…). O ESLint recusa hex cru e classes da paleta do Tailwind em `app/` e `components/`.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Palette Rule",
+        "body": "Financeiro, Inventário e Associados usam exatamente as mesmas cores. Só o nome no cabeçalho identifica o módulo, nunca o tom.",
+        "section": "colors"
+      },
+      {
+        "name": "The Site Mirror Rule",
+        "body": "A escala da camada 1 é cópia da escala do site institucional. Um teste (`lib/theme-contrast.test.ts`) confere a igualdade e o contraste de cada par de papéis. Mude o site e o app juntos.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Ledger Rule",
+        "body": "Todo valor, data e quantidade usa `num` (algarismos tabulares) e fica alinhado à direita quando é coluna de valor. O livro se lê pela coluna.",
+        "section": "typography"
+      },
+      {
+        "name": "The Outfit Rule",
+        "body": "Outfit é a fonte oficial e o app a serve sozinho: um woff2 variável (peso 100–900, subconjunto latino) em `assets/fonts/outfit/`, carregado por `next/font/local` no `RootHtml`, que expõe `--font-outfit` para o `--geas-font`. Os TTFs estáticos da mesma pasta são dos PDFs. Nunca dependa da fonte instalada na máquina de quem usa.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Page Rule",
+        "body": "Superfícies não levam sombra. Um cartão é borda de 1px + fundo branco (utilitário `surface`), nunca borda escura e nunca `rounded-lg border bg-card` feito à mão.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** montar telas com `@geas/ui` (`PageHeader`, `PageBody`, `SectionCard`, `Table`, `Badge`, `Button`) e com os papéis de cor (`primary`, `muted`, `success`…).",
+      "**Do** usar `surface` em toda superfície de cartão e `border-b` nas divisórias internas.",
+      "**Do** alinhar valores, datas e quantidades com `num`, e os valores à direita.",
+      "**Do** dar um rótulo visível a cada campo e alvos de 44px nas telas de celular.",
+      "**Do** usar no máximo um botão primário por cabeçalho, depois dos botões de contorno."
+    ],
+    "donts": [
+      "**Don't** usar verde, laranja, amarelo ou o roxo 300 do manual como cor de texto.",
+      "**Don't** escrever hex cru, classes da paleta do Tailwind ou `[var(--brand)]` em `app/` e `components/`.",
+      "**Don't** dar cor própria a um módulo nem criar tema escuro.",
+      "**Don't** pôr sombra em cartões em repouso. Não use a sombra dura deslocada fora do login.",
+      "**Don't** repetir nas telas as classes que o `Table` já carrega (`bg-muted`, `h-8 px-3`, rótulo em caixa alta).",
+      "**Don't** escrever `<h1>` à mão nem um link \"Voltar\" separado. As migalhas do `PageHeader` cumprem esse papel."
+    ]
+  }
+}

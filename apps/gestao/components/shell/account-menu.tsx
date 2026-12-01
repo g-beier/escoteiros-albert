@@ -1,5 +1,6 @@
 import { UserMenu, type AdminLink } from "@geas/ui";
 import { logout } from "@/app/(gestao)/login/actions";
+import { OfflineQueue } from "@/components/shell/offline-queue";
 import type { Member } from "@/lib/server/session";
 
 /**
@@ -16,9 +17,15 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
   ];
 }
 
-/** Menu da conta de todos os cabeçalhos do Gestão: e-mail, papel, Administração e Sair. */
+/**
+ * Menu da conta de todos os cabeçalhos do Gestão: e-mail, papel, Administração e Sair. Antes dele, a fila do registro
+ * rápido sem sinal ("N na fila"), que só aparece com algo guardado e envia sozinha quando a conexão volta.
+ */
 export function AccountMenu({ member, role, current }: { member: Member; role: string; current: string }) {
   return (
-    <UserMenu email={member.user.email} role={role} logoutAction={logout} adminLinks={adminLinks(member, current)} />
+    <>
+      <OfflineQueue userId={member.user.id} />
+      <UserMenu email={member.user.email} role={role} logoutAction={logout} adminLinks={adminLinks(member, current)} />
+    </>
   );
 }

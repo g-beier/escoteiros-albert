@@ -82,7 +82,7 @@ export function ImportReview({
       {lines.length > 0 && (
         <Table containerClassName="max-h-[28rem] overflow-y-auto rounded-md border" className="min-w-0">
           <TableCaption className="sr-only">Linhas que serão importadas</TableCaption>
-          <TableHeader className="sticky top-0 z-10 bg-muted">
+          <TableHeader className="sticky top-0 z-10">
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-8 px-2 text-right">Linha</TableHead>
               {statuses && <TableHead className="h-8 px-2">Situação</TableHead>}

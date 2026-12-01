@@ -2,6 +2,7 @@ import { Link } from "@geas/ui/components/link";
 import logo from "./assets/logo.svg";
 import logoDark from "./assets/logo-dark.svg";
 import type { ReactNode } from "react";
+import { IconBolt, IconSettings } from "@tabler/icons-react";
 import { cn } from "./lib/utils";
 import { AppNavMenu } from "./components/app-nav-menu";
 import { SectionTabsMenu } from "./components/section-tabs-menu";
@@ -32,14 +33,12 @@ const APPS: Record<GeasApp, { label: string }> = {
   associados: { label: "Associados" },
 };
 
-/** Ordem dos módulos no seletor (o atual sobe para o topo). */
+/** Ordem dos módulos no seletor (sempre a mesma, para a mão aprender onde fica cada um). */
 const MODULES: GeasModule[] = ["financeiro", "inventario", "associados"];
-/** Distância vertical entre as opções do seletor, em px. */
-const OPTION_STEP = 18;
 
 /**
- * Identidade comum e seletor de módulo. Ao passar o mouse, mostra os módulos empilhados (o atual em cima); pelo
- * teclado ou no toque, o rótulo é um botão que abre a mesma lista (ModuleSwitcher).
+ * Identidade comum e seletor de módulo: o logo leva ao Início; o nome do módulo é um botão com menu (Início e os
+ * módulos que a pessoa vê, ModuleSwitcher). Sem módulos (login), o nome fica só como texto.
  */
 export function AppBrand({
   current,
@@ -56,8 +55,6 @@ export function AppBrand({
     associados: associadosHref,
   };
   const available = MODULES.filter((app) => hrefs[app] !== undefined);
-  const options = current === "gestao" ? available : [current, ...available.filter((app) => app !== current)];
-  const middle = (options.length - 1) / 2;
 
   return (
     <div className="geas-brand" data-theme={light ? "dark" : "light"}>
@@ -65,22 +62,22 @@ export function AppBrand({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={(light ? logoDark : logo).src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
       </Link>
-      {options.length > 0 ? (
+      {available.length > 0 ? (
         <ModuleSwitcher
           label={APPS[current].label}
-          options={options.map((app, index) => ({
-            app,
-            label: APPS[app].label,
-            href: hrefs[app] ?? currentHref,
-            current: app === current,
-            shift: (index - middle) * OPTION_STEP,
-          }))}
+          options={[
+            { app: "gestao", label: "Início", href: homeHref, current: current === "gestao" },
+            ...available.map((app) => ({
+              app,
+              label: APPS[app].label,
+              href: hrefs[app] ?? currentHref,
+              current: app === current,
+            })),
+          ]}
         />
       ) : (
         <div className="geas-brand__apps">
-          <Link href={currentHref} className="geas-brand__static">
-            {APPS[current].label}
-          </Link>
+          <span className="geas-brand__static">{APPS[current].label}</span>
         </div>
       )}
     </div>
@@ -107,7 +104,7 @@ export function AppLogin({
   return (
     <main className={cn("geas-login", `geas-login--${brand.current}`)}>
       <section className="geas-login__story">
-        <AppBrand {...brand} />
+        <AppBrand current={brand.current} homeHref={brand.homeHref} />
         <div className="geas-login__copy">
           <span className="geas-login__eyebrow">{eyebrow}</span>
           <h1>{headline}</h1>
@@ -117,7 +114,7 @@ export function AppLogin({
       </section>
       <section className="geas-login__panel">
         <div className="geas-login__mobile-brand">
-          <AppBrand {...brand} light />
+          <AppBrand current={brand.current} homeHref={brand.homeHref} light />
         </div>
         <div className="geas-login__card">{children}</div>
       </section>
@@ -150,56 +147,73 @@ export function AppLoginForm({ error, googleHref }: { error?: string; googleHref
 }
 
 export type AppNavItem = { href: string; label: string; active: boolean };
-/** Atalho de ícone à direita da navegação (ex.: Configurações); no menu do celular aparece por extenso. */
-export type AppUtility = AppNavItem & { icon: ReactNode };
 
 /**
- * Cabeçalho dos apps. Desktop (≥ 1024px): marca, áreas, utilitários e conta numa linha.
- * Telas menores: marca, conta e um botão de menu (AppNavMenu) com as áreas e os utilitários.
+ * Cabeçalho dos apps, na mesma ordem em todos: marca (logo + seletor de módulo), áreas do módulo com Configurações
+ * (engrenagem) no fim, Registro rápido (botão com nome; só o ícone no celular) e conta.
+ * Abaixo de 1024px, as áreas e Configurações vão para o botão de menu (AppNavMenu); o Registro rápido fica à vista.
  */
 export function AppHeader({
   brand,
   navigation,
-  utilities = [],
+  settings,
+  quick,
   account,
 }: {
   brand: ReactNode;
   navigation: AppNavItem[];
-  utilities?: AppUtility[];
+  /** Configurações do módulo (para quem as mantém). */
+  settings?: AppNavItem;
+  /** Registro rápido (para quem registra em algum módulo). */
+  quick?: AppNavItem;
   account: ReactNode;
 }) {
+  const hasNav = navigation.length > 0 || settings !== undefined;
   return (
     <header className="geas-header">
       <a href="#conteudo" className="geas-skip-link">
         Pular para o conteúdo
       </a>
       {brand}
-      <nav className="geas-header__nav" aria-label="Navegação principal">
-        {navigation.map((item) => (
-          <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined}>
-            {item.label}
-          </Link>
-        ))}
-        {utilities.length > 0 && <span className="geas-header__divider" aria-hidden />}
-        {utilities.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="geas-header__utility"
-            aria-label={item.label}
-            title={item.label}
-            aria-current={item.active ? "page" : undefined}
-          >
-            {item.icon}
-          </Link>
-        ))}
-      </nav>
+      {hasNav && (
+        <nav className="geas-header__nav" aria-label="Navegação principal">
+          {navigation.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined}>
+              {item.label}
+            </Link>
+          ))}
+          {settings && (
+            <Link
+              href={settings.href}
+              className="geas-header__utility"
+              aria-label={settings.label}
+              title={settings.label}
+              aria-current={settings.active ? "page" : undefined}
+            >
+              <IconSettings size={18} aria-hidden />
+            </Link>
+          )}
+        </nav>
+      )}
       <div className="geas-header__end">
+        {quick && (
+          <Link
+            href={quick.href}
+            className="geas-header__quick"
+            aria-current={quick.active ? "page" : undefined}
+            title={quick.label}
+          >
+            <IconBolt size={16} aria-hidden />
+            <span>{quick.label}</span>
+          </Link>
+        )}
         {account}
-        <AppNavMenu
-          items={navigation}
-          utilities={utilities.map(({ href, label, active }) => ({ href, label, active }))}
-        />
+        {hasNav && (
+          <AppNavMenu
+            items={navigation}
+            utilities={settings ? [{ href: settings.href, label: settings.label, active: settings.active }] : []}
+          />
+        )}
       </div>
     </header>
   );
@@ -269,6 +283,7 @@ export function PageHeader({
   hideTitle,
   tabs,
   actions,
+  notices,
   children,
 }: {
   title: ReactNode;
@@ -276,7 +291,10 @@ export function PageHeader({
   crumbs?: Crumb[];
   hideTitle?: boolean;
   tabs?: ReactNode;
+  /** Ações, à direita do título: secundárias (contorno) primeiro, no máximo uma principal (roxa) por último. */
   actions?: ReactNode;
+  /** Avisos de pendência (AttentionLink), numa linha abaixo do título; nunca misturados às ações. */
+  notices?: ReactNode;
   children?: ReactNode;
 }) {
   const path: Crumb[] = crumbs?.length ? [{ label: "Início", href: "/" }, ...crumbs] : [];
@@ -303,6 +321,11 @@ export function PageHeader({
         {tabs}
         {actions && <div className="geas-page-header__actions">{actions}</div>}
       </div>
+      {notices && (
+        <div className="geas-page-header__notices" role="group" aria-label="Avisos">
+          {notices}
+        </div>
+      )}
       {description && <p>{description}</p>}
       {children}
     </div>
@@ -312,9 +335,10 @@ export function PageHeader({
 /**
  * Larguras do corpo (iguais em todas as abas de uma área, para não haver saltos):
  * `full` para listas, tabelas e matrizes (Lançamentos, Materiais, Associados, Mensalidades, Controle);
- * `narrow` (até 72rem) para formulários, perfis, configurações e o registro rápido.
+ * `narrow` (até 72rem) para formulários, perfis e configurações;
+ * `compact` (até 42rem) para o registro rápido, pensado para o celular: no desktop fica numa coluna de leitura.
  */
-export type PageWidth = "full" | "narrow";
+export type PageWidth = "full" | "narrow" | "compact";
 export function PageBody({
   width = "full",
   className,

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { InputError } from "@/lib/action";
+import { InputError, zodFailure, zodInputError } from "@/lib/action";
 import { entrySchema } from "@/lib/finance/entry-schema";
 import { DataError, type Db } from "@/lib/server/db";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
@@ -27,7 +27,7 @@ async function reconcile(work: (db: Db) => Promise<ReconciliationResult>): Promi
 }
 
 function valid<T>(result: { success: true; data: T } | { success: false; error: z.ZodError }, message?: string): T {
-  if (!result.success) throw new InputError(message ?? result.error.issues[0]?.message ?? "Dados inválidos.");
+  if (!result.success) throw message ? new InputError(message) : zodInputError(result.error);
   return result.data;
 }
 
@@ -95,7 +95,7 @@ export async function ignoreStatementLine(lineId: unknown, reason: unknown): Pro
   const id = z.uuid().safeParse(lineId);
   if (!id.success) return { error: "Linha inválida." };
   const text = reasonSchema.safeParse(reason);
-  if (!text.success) return { error: text.error.issues[0]?.message };
+  if (!text.success) return zodFailure(text.error);
   return reconcile(async (db) => {
     await reconciliation.ignoreLine(db, id.data, text.data);
     return { success: "Linha ignorada." };
@@ -134,7 +134,7 @@ export async function createEntryFromStatementLine(lineId: unknown, payload: unk
   const id = z.uuid().safeParse(lineId);
   const parsed = entrySchema.safeParse(payload);
   if (!id.success) return { error: "Linha inválida." };
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   return reconcile(async (db) => ({
     success: "Lançamento criado e conciliado.",
     id: await reconciliation.createEntryFromLine(db, id.data, parsed.data),
@@ -159,7 +159,7 @@ export async function createEntriesFromLines(items: unknown): Promise<Reconcilia
     .min(1, "Selecione ao menos uma linha.")
     .max(500, "Crie no máximo 500 lançamentos por vez.")
     .safeParse(items);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   return reconcile(async (db) => {
     const count = await reconciliation.createEntriesFromLines(db, parsed.data);
     return {
@@ -173,7 +173,7 @@ export async function ignoreStatementLines(lineIds: unknown, reason: unknown): P
   const parsedIds = z.array(z.uuid()).min(1).max(1000).safeParse(lineIds);
   if (!parsedIds.success) return { error: "Selecione ao menos uma linha." };
   const text = reasonSchema.safeParse(reason);
-  if (!text.success) return { error: text.error.issues[0]?.message };
+  if (!text.success) return zodFailure(text.error);
   return reconcile(async (db) => {
     const count = await reconciliation.ignoreLines(db, parsedIds.data, text.data);
     return { success: count === 1 ? "Linha ignorada." : `${count} linhas ignoradas.` };

@@ -1,5 +1,6 @@
 "use server";
 
+import { zodFailure } from "@/lib/action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DataError, type Db } from "@/lib/server/db";
@@ -51,7 +52,7 @@ async function withDb<T>(
 /** Cria (sem `id`) ou atualiza um perfil de importação. */
 export async function saveImportProfile(payload: unknown): Promise<ActionResult<{ id: string }>> {
   const parsed = importProfileSchema.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   return withDb("Sem permissão para alterar perfis de importação.", async (db, groupId) => {
     const id = await statements.saveProfile(db, groupId, parsed.data);
     return { success: `Perfil “${parsed.data.name}” salvo.`, data: { id } };
@@ -61,7 +62,7 @@ export async function saveImportProfile(payload: unknown): Promise<ActionResult<
 /** Grava as linhas do extrato como abertas; duplicatas são puladas pelo banco. */
 export async function importStatementLines(payload: unknown): Promise<ActionResult<ImportResult>> {
   const parsed = importLinesSchema.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const lines = parseStatementLines(parsed.data.lines);
   if ("error" in lines) return { error: lines.error };
   return withDb("Sem permissão para importar extratos.", async (db) => {
@@ -84,7 +85,7 @@ const previewPayload = z.object({
 /** Conferência antes de importar: novas, já importadas, suspeitas e órfãs (nada é gravado). */
 export async function previewStatementImport(payload: unknown): Promise<ActionResult<ImportPreview>> {
   const parsed = previewPayload.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   const lines = parseStatementLines(parsed.data.lines);
   if ("error" in lines) return { error: lines.error };
   return withDb("Sem permissão para importar extratos.", async (db) => {
@@ -125,7 +126,7 @@ const balancePayload = z.object({
 /** Saldo da conta no sistema no começo da primeira data do arquivo, para conferir com o saldo inicial do OFX. */
 export async function accountBalanceBefore(payload: unknown): Promise<ActionResult<AccountBalance>> {
   const parsed = balancePayload.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   return withDb(null, async (db) => {
     const balance = fromRpcAccountBalance(await statements.balanceBefore(db, parsed.data.accountId, parsed.data.date));
     return balance ? { data: balance } : { error: "Erro inesperado ao calcular o saldo. Tente de novo." };

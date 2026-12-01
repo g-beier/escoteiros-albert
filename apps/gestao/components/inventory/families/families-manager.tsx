@@ -21,7 +21,6 @@ import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast
 import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
 import { saveFamily, setFamilyActive } from "@/app/(inventario)/inventario/configuracoes/familias/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 
 import type { FamilyItem } from "@/lib/inventory/model";
 import { ActionForm } from "@geas/ui/components/action-form";
@@ -54,15 +53,15 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">
             <TableCaption className="sr-only">Famílias de materiais</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(HEAD_CLASS, "w-24")}>Código</TableHead>
-                <TableHead className={HEAD_CLASS}>Família</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28 text-right")}>Materiais</TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-28 text-right")} title="Peças com etiqueta">
+                <TableHead className={cn("w-24")}>Código</TableHead>
+                <TableHead>Família</TableHead>
+                <TableHead className={cn("w-28 text-right")}>Materiais</TableHead>
+                <TableHead className={cn("w-28 text-right")} title="Peças com etiqueta">
                   Etiquetadas
                 </TableHead>
-                <TableHead className={cn(HEAD_CLASS, "w-52")}>Status</TableHead>
+                <TableHead className={cn("w-52")}>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -100,17 +99,15 @@ function FamilyRow({ family, canManage, onEdit }: { family: FamilyItem; canManag
   useActionToast(state);
   return (
     <TableRow className={cn(!family.active && "text-muted-foreground")}>
-      <TableCell className={cn(CELL_CLASS, "num")}>
-        {family.code ?? <span className="text-muted-foreground">—</span>}
-      </TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("num")}>{family.code ?? <span className="text-muted-foreground">—</span>}</TableCell>
+      <TableCell>
         <Link href={`/inventario/materiais?familia=${family.id}`} className="font-medium hover:underline">
           {family.name}
         </Link>
       </TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num")}>{family.materials}</TableCell>
-      <TableCell className={cn(CELL_CLASS, "text-right num text-muted-foreground")}>{family.tagged}</TableCell>
-      <TableCell className={CELL_CLASS}>
+      <TableCell className={cn("text-right num")}>{family.materials}</TableCell>
+      <TableCell className={cn("text-right num text-muted-foreground")}>{family.tagged}</TableCell>
+      <TableCell>
         <div className="flex items-center gap-2">
           <Badge size="md" variant={family.active ? "success" : "muted"}>
             {family.active ? "Ativa" : "Inativa"}

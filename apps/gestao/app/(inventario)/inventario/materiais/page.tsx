@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import {
   IconAlertTriangle,
   IconArrowsSort,
-  IconBolt,
   IconClipboardCheck,
   IconPlus,
   IconPlusMinus,
@@ -12,6 +11,7 @@ import {
   IconShoppingBag,
 } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
@@ -50,7 +50,6 @@ import { StockEditor } from "@/components/inventory/materials/stock-editor";
 import { BulkSelection } from "@/components/inventory/materials/bulk";
 import { IconSprite, SpriteIcon } from "@/components/shell/icon-sprite";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
 import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, daysUntil, type Condition } from "@/lib/inventory/vocabulary";
 import { dateBR } from "@/lib/format";
@@ -265,16 +264,19 @@ export default async function Materials({ searchParams }: { searchParams: Promis
           title="Materiais"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Materiais" }]}
           description="Tudo o que o grupo tem, por divisão: um material em várias divisões aparece em cada uma, com a quantidade de lá."
+          notices={
+            toReview > 0 && (
+              <AttentionLink
+                href="/inventario/movimentacoes?revisao=para_revisar"
+                icon={<IconClipboardCheck />}
+                title="Movimentações ainda não revisadas"
+              >
+                {toReview} para revisar
+              </AttentionLink>
+            )
+          }
           actions={
             <>
-              {toReview > 0 && (
-                <Link
-                  href="/inventario/movimentacoes?revisao=para_revisar"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-caution-soft px-3 py-1 text-xs font-semibold text-caution hover:ring-1 hover:ring-current"
-                >
-                  <IconClipboardCheck className="size-4" aria-hidden /> {toReview} para revisar
-                </Link>
-              )}
               {/* PDF de conferência da aba atual (Todos ou a divisão), com a ordem escolhida e colunas para contar à mão. */}
               <a
                 href={`/inventario/relatorios/conferencia${selected ? `?divisao=${selected.id}` : ""}`}
@@ -285,11 +287,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
               >
                 <IconPrinter data-icon="inline-start" /> Imprimir
               </a>
-              {member.inventory.canWrite && (
-                <Link href="/rapido" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                  <IconBolt data-icon="inline-start" /> Registro rápido
-                </Link>
-              )}
               {member.inventory.canWrite && (
                 <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo material
@@ -348,10 +345,10 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 <TableCaption className="sr-only">
                   Materiais por divisão; a ordem escolhida vale dentro de cada divisão
                 </TableCaption>
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {canEdit && (
-                      <TableHead className={cn(HEAD_CLASS, "w-9 px-1! text-center")}>
+                      <TableHead className={cn("w-9 px-1! text-center")}>
                         <input
                           type="checkbox"
                           data-sel-all=""
@@ -366,7 +363,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                       COLUMN_FILTERS[id] ? (
                         <TableHead
                           key={id}
-                          className={cn(HEAD_CLASS, HEADS[id].className)}
+                          className={cn(HEADS[id].className)}
                           aria-sort={state.sort === id ? (state.dir === "asc" ? "ascending" : "descending") : undefined}
                         >
                           <ColumnMenu
@@ -388,7 +385,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                       ),
                     )}
                     {canEdit && (
-                      <TableHead className={cn(HEAD_CLASS, "w-10")}>
+                      <TableHead className={cn("w-10")}>
                         <span className="sr-only">Incluir ou remover</span>
                       </TableHead>
                     )}
@@ -516,10 +513,7 @@ function SortHead({
   href: string;
 }) {
   return (
-    <TableHead
-      className={cn(HEAD_CLASS, className)}
-      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
-    >
+    <TableHead className={cn(className)} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
       <Link href={href} scroll={false} title={title} className={cn(HEAD_TRIGGER, active && "text-foreground")}>
         {label}
         {active ? (
@@ -564,7 +558,6 @@ function GroupRow({
         colSpan={columns}
         style={level === "sub" ? indent(depth - 1) : undefined}
         className={cn(
-          CELL_CLASS,
           level === "root"
             ? "bg-secondary pt-3 text-sm font-bold"
             : "bg-muted/60 text-xs font-semibold text-muted-foreground",

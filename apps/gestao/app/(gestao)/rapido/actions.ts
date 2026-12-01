@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { z } from "zod";
-import { InputError, runAction } from "@/lib/action";
+import { InputError, runAction, zodFailure } from "@/lib/action";
 import { isScoutBranch } from "@/lib/associates/model";
 import { QUICK_DONE, type QuickKind } from "@/lib/inventory/quick";
 import { quickDoneHref } from "@/lib/quick";
@@ -19,6 +19,7 @@ import * as associates from "@/lib/server/associates/associates";
 import * as entries from "@/lib/server/finance/entries";
 import * as quick from "@/lib/server/inventory/quick";
 import { associatesWriterOrError, financeWriterOrError, inventoryWriterOrError } from "@/lib/server/session";
+import * as submissions from "@/lib/server/submissions";
 
 // Registro rápido comum (/rapido, celular): validação aqui; gravação por inventory_quick (045),
 // create_quick_ledger_entry e associates_create_quick (049). Tudo fica para revisar, mesmo do gestor ou do
@@ -29,18 +30,18 @@ const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim()
 const optional = (data: FormData, key: string) => text(data, key) || null;
 function id(data: FormData, key: string, message: string) {
   const value = text(data, key);
-  if (!UUID.test(value)) throw new InputError(message);
+  if (!UUID.test(value)) throw new InputError(message, key);
   return value;
 }
 function quantity(data: FormData, key = "quantity", min = 1) {
   const value = text(data, key);
   if (!/^\d+$/.test(value) || Number(value) < min)
-    throw new InputError(min === 0 ? "Informe a quantidade contada." : "Informe uma quantidade de pelo menos 1.");
+    throw new InputError(min === 0 ? "Informe a quantidade contada." : "Informe uma quantidade de pelo menos 1.", key);
   return Number(value);
 }
 function oneOf<T extends string>(data: FormData, key: string, labels: Record<T, string>, message: string): T {
   const value = text(data, key);
-  if (!(value in labels)) throw new InputError(message);
+  if (!(value in labels)) throw new InputError(message, key);
   return value as T;
 }
 const optionalCondition = (data: FormData) =>
@@ -48,14 +49,15 @@ const optionalCondition = (data: FormData) =>
 function date(data: FormData, key: string) {
   const value = text(data, key);
   if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new InputError("Data inválida.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new InputError("Data inválida.", key);
   return value;
 }
 
 /** Item escolhido: `lot:<id>` ou `unit:<id>`. */
 function item(data: FormData) {
   const [kind, value] = text(data, "item").split(":");
-  if ((kind !== "lot" && kind !== "unit") || !UUID.test(value ?? "")) throw new InputError("Escolha o lote ou a peça.");
+  if ((kind !== "lot" && kind !== "unit") || !UUID.test(value ?? ""))
+    throw new InputError("Escolha o lote ou a peça.", "item");
   return { kind, id: value } as const;
 }
 
@@ -115,13 +117,13 @@ function build(kind: QuickKind, data: FormData, groupId: string): quick.QuickAct
       const target = item(data);
       if (target.kind !== "lot")
         throw new InputError("Peças não têm contagem: use “Retirar / consumir” ou “Mudar condição”.");
-      if (!notes) throw new InputError("Explique o ajuste na observação.");
+      if (!notes) throw new InputError("Explique o ajuste na observação.", "notes");
       return { action: "adjust_lot", lot_id: target.id, quantity: quantity(data, "quantity", 0), notes };
     }
     case "novo": {
       const tracking = text(data, "tracking") === "unit" ? "unit" : ("lot" satisfies Tracking);
       const familyId = optional(data, "familyId");
-      if (familyId && !UUID.test(familyId)) throw new InputError("Família inválida.");
+      if (familyId && !UUID.test(familyId)) throw new InputError("Família inválida.", "familyId");
       const count = tracking === "unit" ? 1 : quantity(data);
       return {
         action: "new_material",
@@ -141,22 +143,58 @@ function build(kind: QuickKind, data: FormData, groupId: string): quick.QuickAct
   }
 }
 
-/** Inventário: grava a ação (`kind` no campo oculto) e volta para o registro rápido com a confirmação. */
-export async function quickRecord(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+/** Ações do inventário que podem vir da fila sem sinal, com o tipo do envio guardado (029, 030). */
+const QUEUED_INVENTORY: Partial<Record<QuickKind, submissions.SubmissionKind>> = {
+  retirar: "retirada",
+  novo: "material",
+};
+
+/**
+ * Grava uma ação do inventário (`kind` no campo oculto). Com `clientKey` (retirada ou material novo, também vindos da
+ * fila sem sinal), um reenvio da mesma chave não grava de novo. Devolve o material (o criado, em "novo").
+ */
+async function recordInventory(formData: FormData): Promise<ActionResult & { materialId?: string; kind?: QuickKind }> {
   const kind = text(formData, "kind") as QuickKind;
   if (!(kind in QUICK_DONE)) return { error: "Ação inválida. Recarregue a página." };
+  const clientKey = text(formData, "clientKey");
+  const submission = QUEUED_INVENTORY[kind];
+  if (clientKey && (!submission || !UUID.test(clientKey))) return { error: "Envio inválido." };
   let materialId = text(formData, "materialId");
   const result = await runAction(
     () => inventoryWriterOrError(),
     async ({ db, groupId }) => {
+      const sent = clientKey && submission ? await submissions.previous(db, groupId, clientKey, submission) : null;
+      if (sent) {
+        materialId = sent;
+        return;
+      }
       const created = await quick.record(db, build(kind, formData, groupId));
       if (kind === "novo" && created) materialId = created;
+      if (clientKey && submission) await submissions.remember(db, groupId, clientKey, submission, materialId);
       revalidatePath("/inventario", "layout");
       revalidatePath("/");
     },
   );
+  return result.error ? result : { materialId, kind };
+}
+
+/** Inventário: grava e volta para o registro rápido com a confirmação. */
+export async function quickRecord(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const result = await recordInventory(formData);
   if (result.error) return result;
-  redirect(quickDoneHref(kind, materialId));
+  redirect(quickDoneHref(result.kind!, result.materialId));
+}
+
+const toFormData = (entries: [string, string][]) => {
+  const formData = new FormData();
+  for (const [key, value] of entries) formData.append(key, value);
+  return formData;
+};
+
+/** Reenvio da fila sem sinal (retirada, material novo): grava sem sair da tela em que a pessoa está. */
+export async function replayInventory(entries: [string, string][]): Promise<ActionResult> {
+  const result = await recordInventory(toFormData(entries));
+  return result.error ? { error: result.error, field: result.field } : { success: "Enviado." };
 }
 
 const quickEntrySchema = z.object({
@@ -173,6 +211,8 @@ const quickEntrySchema = z.object({
     .refine((value) => value !== 0, "Informe o valor."),
   description: z.string().trim().max(200, "Descrição: no máximo 200 caracteres.").nullable(),
   notes: z.string().trim().max(2000, "Observações: no máximo 2.000 caracteres.").nullable(),
+  /** Chave do envio gerada no aparelho (fila sem sinal): reenviar com a mesma chave não cria outro lançamento. */
+  clientKey: z.uuid().optional(),
 });
 
 /**
@@ -181,12 +221,19 @@ const quickEntrySchema = z.object({
  */
 export async function quickEntry(payload: unknown): Promise<{ error?: string; id?: string }> {
   const parsed = quickEntrySchema.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   let id = "";
   const result = await runAction(
     () => financeWriterOrError("Sem permissão para registrar lançamentos."),
     async ({ db, groupId }) => {
-      const input = parsed.data;
+      const { clientKey, ...input } = parsed.data;
+      if (clientKey) {
+        const sent = await submissions.previous(db, groupId, clientKey, "lancamento");
+        if (sent) {
+          id = sent;
+          return;
+        }
+      }
       const kind = input.totalCents > 0 ? "receita" : "despesa";
       const categoryId = await entries.rootCategory(db, groupId, kind);
       if (!categoryId)
@@ -199,16 +246,27 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
         description: input.description || null,
         notes: input.notes || null,
       });
+      if (clientKey) await submissions.remember(db, groupId, clientKey, "lancamento", id);
       revalidatePath("/", "layout");
     },
   );
   return result.error ? { error: result.error } : { id };
 }
 
-/** Associados: o cadastro do formulário normal, para quem revisa. */
-export async function quickAssociate(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+/**
+ * Associados: o cadastro do formulário normal, para quem revisa. Com `clientKey` (também vindo da fila sem sinal), um
+ * reenvio da mesma chave devolve o cadastro já criado.
+ */
+async function recordAssociate(formData: FormData): Promise<ActionResult & { savedId?: string }> {
+  const clientKey = text(formData, "clientKey");
+  if (clientKey && !UUID.test(clientKey)) return { error: "Envio inválido." };
   let savedId = "";
   const result = await runAction(associatesWriterOrError, async ({ db, groupId }) => {
+    const sent = clientKey ? await submissions.previous(db, groupId, clientKey, "associado") : null;
+    if (sent) {
+      savedId = sent;
+      return;
+    }
     const name = text(formData, "name");
     if (name.length < 2 || name.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
     const branch = text(formData, "branch");
@@ -230,9 +288,21 @@ export async function quickAssociate(_previous: ActionResult, formData: FormData
       promiseDate: date(formData, "promiseDate"),
       joinedOn: date(formData, "joinedOn"),
     });
+    if (clientKey) await submissions.remember(db, groupId, clientKey, "associado", savedId);
     revalidatePath("/associados", "layout");
     revalidatePath("/");
   });
-  if (result.error || !savedId) return result;
-  redirect(quickDoneHref("associado", savedId));
+  return result.error ? result : { savedId };
+}
+
+export async function quickAssociate(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const result = await recordAssociate(formData);
+  if (result.error || !result.savedId) return result;
+  redirect(quickDoneHref("associado", result.savedId));
+}
+
+/** Reenvio da fila sem sinal (associado novo). */
+export async function replayAssociate(entries: [string, string][]): Promise<ActionResult> {
+  const result = await recordAssociate(toFormData(entries));
+  return result.error ? { error: result.error, field: result.field } : { success: "Enviado." };
 }

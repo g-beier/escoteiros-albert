@@ -30,8 +30,6 @@ export type UsersActions = { invite: Action; save: Action; remove: Action };
 export type LinkableAssociate = { value: string; label: string };
 
 const roleOptions = MODULE_ROLES.map((value) => ({ value, label: MODULE_ROLE_LABELS[value] }));
-const HEAD = "h-8 px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
-const CELL = "px-3 py-1.5";
 const ASSOCIATE_NOTE =
   "Cadastro da pessoa como associado adulto: o chefe vê no Início os avisos dos jovens das seções em que é escotista. Só o administrador do Associados muda.";
 
@@ -39,7 +37,7 @@ const ASSOCIATE_NOTE =
 function withToast(action: Action): Action {
   return async (previous, formData) => {
     const result = await action(previous, formData);
-    if (result.error) toast.error(result.error);
+    if (result.error && !result.field) toast.error(result.error);
     else if (result.success) (result.tone === "neutral" ? toast.info : toast.success)(result.success);
     return result;
   };
@@ -95,19 +93,19 @@ export function UsersManager({
         <div className="overflow-x-auto">
           <Table className="min-w-[1180px]">
             <TableCaption className="sr-only">Usuários com acesso ao grupo</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={HEAD}>Usuário</TableHead>
-                <TableHead className={cn(HEAD, "w-36")}>Status</TableHead>
+                <TableHead>Usuário</TableHead>
+                <TableHead className={cn("w-36")}>Status</TableHead>
                 {ROLE_MODULES.map((module) => (
-                  <TableHead key={module} className={cn(HEAD, "w-40")}>
+                  <TableHead key={module} className={cn("w-40")}>
                     {ROLE_MODULE_LABELS[module]}
                   </TableHead>
                 ))}
-                <TableHead className={cn(HEAD, "w-60")}>
+                <TableHead className={cn("w-60")}>
                   <span title={ASSOCIATE_NOTE}>Associado</span>
                 </TableHead>
-                <TableHead className={cn(HEAD, "w-44")}>
+                <TableHead className={cn("w-44")}>
                   <span className="sr-only">Ações</span>
                 </TableHead>
               </TableRow>
@@ -213,15 +211,15 @@ function UserRow({
   const linkedLabel = associates.find((a) => a.value === user.associateId)?.label;
   return (
     <TableRow>
-      <TableCell className={CELL}>
+      <TableCell>
         <span className="font-semibold">{user.email}</span>
         {self && <span className="text-muted-foreground"> (você)</span>}
       </TableCell>
-      <TableCell className={CELL}>
+      <TableCell>
         <Badge variant={user.signedIn ? "success" : "caution"}>{user.signedIn ? "Ativo" : "Ainda não entrou"}</Badge>
       </TableCell>
       {ROLE_MODULES.map((module) => (
-        <TableCell key={module} className={CELL}>
+        <TableCell key={module}>
           {editable(module) ? (
             <>
               <Label className="sr-only" htmlFor={id(module)}>
@@ -249,7 +247,7 @@ function UserRow({
           )}
         </TableCell>
       ))}
-      <TableCell className={CELL}>
+      <TableCell>
         {linksAssociates ? (
           <>
             <Label className="sr-only" htmlFor={id("associate")}>
@@ -270,7 +268,7 @@ function UserRow({
           </span>
         )}
       </TableCell>
-      <TableCell className={CELL}>
+      <TableCell>
         <div className="flex items-center gap-2">
           <form action={save}>
             <input type="hidden" name="userId" value={user.userId} />

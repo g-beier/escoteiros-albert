@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
-import { InputError, runAction } from "@/lib/action";
+import { InputError, runAction, zodInputError } from "@/lib/action";
 import { hasSections, SCOUT_BRANCHES } from "@/lib/associates/model";
 import * as sections from "@/lib/server/associates/sections";
 import { associatesEditorOrError } from "@/lib/server/session";
@@ -14,7 +14,7 @@ function valid<T>(
   result: { success: true; data: T } | { success: false; error: z.ZodError },
   fallback = "Dados inválidos.",
 ): T {
-  if (!result.success) throw new InputError(result.error.issues[0]?.message ?? fallback);
+  if (!result.success) throw zodInputError(result.error, fallback);
   return result.data;
 }
 

@@ -24,7 +24,6 @@ import {
   transferLot,
   updateLot,
 } from "@/app/(inventario)/inventario/materiais/actions";
-import { CELL_CLASS, HEAD_CLASS } from "@/components/shell/table-head";
 import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, ORIGIN_LABELS, dateBR, daysUntil } from "@/lib/inventory/vocabulary";
 import { formatCents } from "@/lib/format";
 import { ActionDialog } from "@/components/shell/action-dialog";
@@ -115,17 +114,17 @@ export function LotsTable({
       <div className="overflow-x-auto">
         <Table className="min-w-[860px]">
           <TableCaption className="sr-only">Lotes do material</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={HEAD_CLASS}>Divisão</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-24 text-right")}>Quantidade</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-32")}>Condição</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-28 text-right")}>Valor unit.</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-32")}>Validade</TableHead>
-              <TableHead className={cn(HEAD_CLASS, "w-32")}>Origem</TableHead>
-              <TableHead className={HEAD_CLASS}>Observação</TableHead>
+              <TableHead>Divisão</TableHead>
+              <TableHead className={cn("w-24 text-right")}>Quantidade</TableHead>
+              <TableHead className={cn("w-32")}>Condição</TableHead>
+              <TableHead className={cn("w-28 text-right")}>Valor unit.</TableHead>
+              <TableHead className={cn("w-32")}>Validade</TableHead>
+              <TableHead className={cn("w-32")}>Origem</TableHead>
+              <TableHead>Observação</TableHead>
               {canEdit && (
-                <TableHead className={cn(HEAD_CLASS, "w-36")}>
+                <TableHead className={cn("w-36")}>
                   <span className="sr-only">Ações</span>
                 </TableHead>
               )}
@@ -134,7 +133,7 @@ export function LotsTable({
           <TableBody>
             {lots.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className={cn(CELL_CLASS, "whitespace-normal")}>
+                <TableCell className={cn("whitespace-normal")}>
                   {row.path}
                   {row.variant && (
                     <span className="block text-[11px] text-muted-foreground">Variação: {row.variant}</span>
@@ -150,31 +149,31 @@ export function LotsTable({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className={cn(CELL_CLASS, "text-right num font-semibold")}>{row.quantity}</TableCell>
-                <TableCell className={CELL_CLASS}>
+                <TableCell className={cn("text-right num font-semibold")}>{row.quantity}</TableCell>
+                <TableCell>
                   <ConditionPill condition={row.condition} />
                 </TableCell>
-                <TableCell className={cn(CELL_CLASS, "text-right num")}>
+                <TableCell className={cn("text-right num")}>
                   {row.unit_value_cents != null ? (
                     formatCents(row.unit_value_cents)
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className={CELL_CLASS}>
+                <TableCell>
                   <Expiry date={row.expires_on} />
                 </TableCell>
-                <TableCell className={CELL_CLASS}>
+                <TableCell>
                   {ORIGIN_LABELS[row.origin]}
                   {row.acquired_on && (
                     <span className="block num text-[11px] text-muted-foreground">{dateBR(row.acquired_on)}</span>
                   )}
                 </TableCell>
-                <TableCell className={cn(CELL_CLASS, "max-w-72 whitespace-normal text-muted-foreground")}>
+                <TableCell className={cn("max-w-72 whitespace-normal text-muted-foreground")}>
                   {[row.notes, row.supplier, row.invoice && `NF ${row.invoice}`].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
                 {canEdit && (
-                  <TableCell className={CELL_CLASS}>
+                  <TableCell>
                     <span className="flex justify-end gap-1">
                       <Button
                         size="sm"

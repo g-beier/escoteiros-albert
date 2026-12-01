@@ -4,7 +4,8 @@ import { SESSION_DAYS } from "@/lib/auth";
 // Checagem otimista: sem o cookie de sessão, vai para o login. A sessão é validada no banco por cada página e
 // action (lib/server/session.ts); aqui não há consulta. A cada página aberta o cookie ganha mais SESSION_DAYS: quem
 // decide se a sessão vale continua sendo o banco. Só em GET de documento, para não desfazer o "Sair" (POST).
-const PUBLIC = ["/login", "/auth/", "/privacidade"];
+// Arquivos do app instalável (PWA) são públicos: o navegador os pede sem sessão.
+const PUBLIC = ["/login", "/auth/", "/privacidade", "/manifest.webmanifest", "/sw.js", "/offline.html"];
 const SESSION_COOKIES = ["__Host-geas_session", "geas_session"];
 
 export function proxy(request: NextRequest) {
@@ -31,5 +32,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

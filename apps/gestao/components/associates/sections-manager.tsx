@@ -29,7 +29,6 @@ import { ActionForm } from "@geas/ui/components/action-form";
 const initial: ActionResult = {};
 // Adulto não tem seção: só os ramos com seções entram aqui
 const branchOptions = SECTION_BRANCHES.map((value) => ({ value, label: branchLabels[value] }));
-const headClass = "h-8 px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
 /**
  * Cadastro Ramo › Seção › Equipe: seções por ramo; equipes (patrulhas, matilhas) só nos ramos que se dividem.
@@ -100,14 +99,14 @@ export function SectionsManager({
         <div className="overflow-x-auto">
           <Table className="min-w-[560px]">
             <TableCaption className="sr-only">Seções e equipes por ramo</TableCaption>
-            <TableHeader className="bg-muted">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={headClass}>Nome</TableHead>
-                <TableHead className={cn(headClass, "w-24 text-right")}>Jovens</TableHead>
-                <TableHead className={cn(headClass, "w-24 text-right")}>Escotistas</TableHead>
-                <TableHead className={cn(headClass, "w-24")}>Status</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead className={cn("w-24 text-right")}>Jovens</TableHead>
+                <TableHead className={cn("w-24 text-right")}>Escotistas</TableHead>
+                <TableHead className={cn("w-24")}>Status</TableHead>
                 {canEdit && (
-                  <TableHead className={cn(headClass, "w-36")}>
+                  <TableHead className={cn("w-36")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -175,7 +174,7 @@ function NameRow({
   if (!canEdit)
     return (
       <TableRow className={cn(!item.active && "text-muted-foreground")}>
-        <TableCell className={cn("px-3 py-1.5", kind === "patrol" ? "pl-10" : "font-medium")}>
+        <TableCell className={cn(kind === "patrol" ? "pl-10" : "font-medium")}>
           {kind === "patrol" && (
             <span aria-hidden className="mr-2 text-muted-foreground">
               ›
@@ -183,9 +182,9 @@ function NameRow({
           )}
           {item.name}
         </TableCell>
-        <TableCell className="px-3 py-1.5 text-right num">{count}</TableCell>
-        <TableCell className="px-3 py-1.5 text-right num">{scouters}</TableCell>
-        <TableCell className="px-3 py-1.5">
+        <TableCell className="text-right num">{count}</TableCell>
+        <TableCell className="text-right num">{scouters}</TableCell>
+        <TableCell>
           <StatusPill active={item.active} />
         </TableCell>
       </TableRow>
@@ -220,7 +219,7 @@ function EditableNameRow({
   const label = kind === "section" ? `Nome da seção ${item.name}` : `Nome da equipe ${item.name} (${sectionName})`;
   return (
     <TableRow className={cn(!item.active && "text-muted-foreground")}>
-      <TableCell className={cn("px-3 py-1", kind === "patrol" && "pl-10")}>
+      <TableCell className={cn(kind === "patrol" && "pl-10")}>
         <ActionForm id={formId} action={save} result={state}>
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={item.id} />
@@ -246,12 +245,12 @@ function EditableNameRow({
           />
         </div>
       </TableCell>
-      <TableCell className="px-3 py-1 text-right num">{count}</TableCell>
-      <TableCell className="px-3 py-1 text-right num">{scouters}</TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell className="text-right num">{count}</TableCell>
+      <TableCell className="text-right num">{scouters}</TableCell>
+      <TableCell>
         <StatusPill active={item.active} />
       </TableCell>
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <div className="flex items-center gap-1.5">
           <Button
             form={formId}
@@ -285,7 +284,7 @@ function NewPatrolRow({ section }: { section: SectionItem }) {
   const formId = `new-patrol-${section.id}`;
   return (
     <TableRow className="hover:bg-transparent">
-      <TableCell className="px-3 py-1 pl-10">
+      <TableCell className="pl-10">
         <ActionForm id={formId} action={action} result={state}>
           <input type="hidden" name="sectionId" value={section.id} />
         </ActionForm>
@@ -309,7 +308,7 @@ function NewPatrolRow({ section }: { section: SectionItem }) {
         </div>
       </TableCell>
       <TableCell colSpan={3} />
-      <TableCell className="px-3 py-1">
+      <TableCell>
         <Button form={formId} type="submit" variant="outline" size="sm" disabled={pending}>
           <IconPlus data-icon="inline-start" /> Equipe
         </Button>

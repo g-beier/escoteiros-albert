@@ -390,6 +390,7 @@ test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   await expect(viewer).toHaveURL(/\/inventario\/materiais$/);
   await viewer.goto("/rapido/inventario/novo");
   await expect(viewer).toHaveURL(/\/rapido$|\/$/);
-  await expect(viewer.getByLabel("Buscar material")).toHaveCount(0);
+  // volta ao Início, que tem a busca geral (para consultar), mas sem o Registro rápido
+  await expect(viewer.getByRole("link", { name: "Registro rápido" })).toHaveCount(0);
   await viewer.context().close();
 });

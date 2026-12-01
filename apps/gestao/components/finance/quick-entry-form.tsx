@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import type { FieldIds } from "@geas/ui/lib/field-error";
+import { showActionError } from "@geas/ui/lib/use-action-toast";
 import { IconCamera } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import {
@@ -23,12 +25,16 @@ import { quickEntry } from "@/app/(gestao)/rapido/actions";
 import { upload } from "@/components/finance/entries/entry-attachments";
 import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/finance/attachments";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
+import { formatCents } from "@/lib/format";
 import { parseMoneyToCents } from "@/lib/money";
+import { enqueue, isConnectionError, offlineQueueAvailable, type QueuedEntry } from "@/lib/offline-queue";
 import { quickDoneHref } from "@/lib/quick";
+import { useToday } from "@/components/shell/use-today";
 
 // Lançamento pelo registro rápido (celular): só o essencial, receita ou despesa (sem rubrica: entra em "1 Receitas" ou
 // "2 Despesas") e o comprovante (se ligado, `lib/features.ts`). A conta é a padrão da forma de pagamento (ou "A definir");
-// rubrica, documento, rateio e conciliação quem revisa completa.
+// rubrica, documento, rateio e conciliação quem revisa completa. Sem sinal, o lançamento vai para a fila do aparelho
+// (lib/offline-queue.ts) e é enviado quando a conexão voltar; o comprovante não entra na fila (anexa-se depois).
 
 type Direction = "saida" | "entrada";
 const BIG = "h-11 text-base";
@@ -43,19 +49,28 @@ const Field = ({ id, label, children }: { id: string; label: string; children: R
   </div>
 );
 
+/** Campo da action → id do controle (os que não têm `name` próprio no formulário). */
+const QUICK_ENTRY_IDS: FieldIds = (field) =>
+  ({ totalCents: "quick-total", paymentMethodId: "quick-payment", date: "quick-date", name: "quick-name" })[field];
 export function QuickEntryForm({
   paymentMethods,
-  today,
+  today: serverToday,
+  userId,
 }: {
   paymentMethods: { id: string; name: string; active: boolean }[];
   today: string;
+  /** Dono dos registros guardados na fila sem sinal. */
+  userId: string;
 }) {
   const router = useRouter();
+  const today = useToday(serverToday);
   const [pending, startTransition] = useTransition();
   const [direction, setDirection] = useState<Direction>("saida");
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [step, setStep] = useState<string | null>(null);
+  /** Muda depois de guardar na fila: o formulário volta limpo para o próximo registro. */
+  const [formKey, setFormKey] = useState(0);
   const methods = paymentMethods.filter((m) => m.active).map((m) => ({ value: m.id, label: m.name }));
 
   function onFiles(event: React.ChangeEvent<HTMLInputElement>) {
@@ -71,29 +86,51 @@ export function QuickEntryForm({
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const cents = Math.abs(parseMoneyToCents(String(data.get("total") ?? "")) ?? 0);
     if (!cents) {
-      toast.error("Informe o valor.");
+      showActionError(form, { error: "Informe o valor.", field: "totalCents" }, QUICK_ENTRY_IDS);
       return;
     }
     if (!paymentMethodId) {
-      toast.error("Escolha a forma de pagamento.");
+      showActionError(form, { error: "Escolha a forma de pagamento.", field: "paymentMethodId" }, QUICK_ENTRY_IDS);
       return;
     }
+    const payload: QueuedEntry = {
+      date: String(data.get("date") ?? ""),
+      name: String(data.get("name") ?? "").trim(),
+      paymentMethodId,
+      totalCents: direction === "saida" ? -cents : cents,
+      description: String(data.get("description") ?? "").trim() || null,
+      notes: String(data.get("notes") ?? "").trim() || null,
+    };
+    // a mesma chave online e na fila: se a resposta se perder no caminho, o reenvio não grava de novo
+    const clientKey = crypto.randomUUID();
+    const queue = async () => {
+      const label = `${direction === "saida" ? "Despesa" : "Receita"} ${formatCents(cents)} · ${payload.name}`;
+      await enqueue({ kind: "lancamento", key: clientKey, userId, label, payload });
+      setStep(null);
+      setFiles([]);
+      setPaymentMethodId("");
+      setFormKey((key) => key + 1);
+      toast.success("Sem sinal: lançamento guardado na fila. Vai ser enviado quando a conexão voltar.");
+      if (files.length) toast.warning("O comprovante não vai pela fila: anexe depois, no lançamento.");
+    };
     startTransition(async () => {
       setStep("Salvando…");
-      const result = await quickEntry({
-        date: data.get("date"),
-        name: data.get("name"),
-        paymentMethodId,
-        totalCents: direction === "saida" ? -cents : cents,
-        description: String(data.get("description") ?? "") || null,
-        notes: String(data.get("notes") ?? "") || null,
-      });
+      const canQueue = offlineQueueAvailable();
+      if (canQueue && !navigator.onLine) return queue();
+      let result: Awaited<ReturnType<typeof quickEntry>>;
+      try {
+        result = await quickEntry({ ...payload, clientKey });
+      } catch (error) {
+        if (canQueue && isConnectionError(error)) return queue();
+        throw error;
+      }
       if (result.error || !result.id) {
         setStep(null);
-        toast.error(result.error ?? "Não foi possível salvar.");
+        showActionError(form, { ...result, error: result.error ?? "Não foi possível salvar." }, QUICK_ENTRY_IDS);
         return;
       }
       for (const file of files) {
@@ -106,7 +143,7 @@ export function QuickEntryForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form key={formKey} onSubmit={submit} className="grid gap-4">
       <fieldset className="m-0 grid gap-2 border-0 p-0">
         <legend className="mb-1.5 text-xs font-medium">Tipo</legend>
         <p className="m-0 -mt-1 text-xs text-muted-foreground">A rubrica quem revisa escolhe depois.</p>
@@ -136,7 +173,7 @@ export function QuickEntryForm({
       </fieldset>
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field id="quick-total" label="Valor">
-          <MoneyInput id="quick-total" name="total" required groupClassName="h-11" className="text-sm" />
+          <MoneyInput id="quick-total" name="total" required groupClassName="h-11" />
         </Field>
         <Field id="quick-date" label="Data">
           <Input
