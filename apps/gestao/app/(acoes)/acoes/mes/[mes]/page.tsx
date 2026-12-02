@@ -146,7 +146,7 @@ export default async function MonthPage({
               {primary && member.tasks.canWrite && (
                 <NewTaskButton
                   context={context}
-                  label={monthPlans.length > 1 ? `Nova ação · Plano ${plan.year}` : undefined}
+                  label={monthPlans.length > 1 ? `Novo · Plano ${plan.year}` : undefined}
                 />
               )}
             </>

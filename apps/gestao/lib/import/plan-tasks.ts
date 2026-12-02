@@ -13,7 +13,11 @@ import {
   DEFAULT_UNIT,
   TASK_CADENCE_LABELS,
   TASK_KIND_LABELS,
+  defaultDueKind,
+  isTaskCadence,
   isTaskKind,
+  kindShapeErrors,
+  type DueKind,
   type TaskKind,
 } from "@/lib/tasks/model";
 
@@ -388,7 +392,13 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     const peopleText = str(v, "people");
     const people = peopleText !== undefined ? adultIds(state, peopleText, errors) : (current?.people ?? []);
     if (unit === "pessoa" && people.length === 0) errors.push("por pessoa precisa das pessoas");
-    const dueKind = str(v, "dueKind") ?? current?.dueKind ?? "dia";
+    const dueText = str(v, "dueOn") !== undefined ? str(v, "dueOn") : current?.dueOn;
+    const dueKind = (str(v, "dueKind") ??
+      (finalKind && (kind || !current) ? defaultDueKind(finalKind, !!dueText) : current?.dueKind) ??
+      "dia") as DueKind;
+    // tipo, acompanhamento e prazo que combinam (o banco recusa os outros: 041)
+    if (finalKind && cadence && isTaskCadence(cadence))
+      for (const e of kindShapeErrors(finalKind, cadence, dueText, dueKind)) errors.push(e.toLowerCase());
     const originsText = str(v, "origins") ?? current?.origins ?? "";
     const origins = parseOrigins(originsText);
     for (const o of origins)

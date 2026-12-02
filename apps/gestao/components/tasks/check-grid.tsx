@@ -14,7 +14,7 @@ import { CHECK_HELP, CHECK_LABELS, CHECK_VALUES, type CheckValue } from "@/lib/t
 /**
  * Grade compacta do acompanhamento, como a planilha: linhas = grupo, seções ou pessoas; colunas = meses, etapas ou
  * uma só, todas com a mesma largura (6rem) e alinhadas à direita. As caixas levam a cor da seção (ou do responsável);
- * o nome da linha fica sem fundo. Cada caixa mostra só o que foi preenchido ("04.4", "OK", "NÃO" em vermelho, "-----"
+ * o nome da linha fica sem fundo. Cada caixa mostra só o que foi preenchido ("4.4", "OK", "NÃO" em vermelho, "-----"
  * ou vazio) e um canto marcado quando tem observação; quem pode marcar clica (ou Enter) e abre um editor pequeno.
  */
 export function CheckGrid({ card, canMark }: { card: MonthCard; canMark: boolean }) {

@@ -22,6 +22,7 @@ import {
   isTaskKind,
   isTaskUnit,
   isDueKind,
+  kindShapeErrors,
   type AlertScope,
   type AttendanceAnswer,
   type PlanStatus,
@@ -92,7 +93,8 @@ function readTask(data: FormData): tasks.TaskInput {
   const unitText = text(data, "unit") || DEFAULT_UNIT[kind];
   if (!isTaskUnit(unitText))
     throw new InputError("Escolha se o acompanhamento será por grupo, seção ou pessoa.", "unit");
-  const dueKind = text(data, "dueKind") || "dia";
+  // o tipo decide o prazo (041): ação do mês = o mês; sem data fixa = "até" (só na "uma vez"); contínua = nenhum
+  const dueKind = kind === "mes" ? "mes" : kind === "sem_data" ? "ate" : text(data, "dueKind") || "dia";
   if (!isDueKind(dueKind)) throw new InputError("Prazo inválido.", "dueKind");
   const stages = cadence === "etapas" ? readStages(text(data, "stages")) : [];
   const people = ids(data, "person");
@@ -107,7 +109,11 @@ function readTask(data: FormData): tasks.TaskInput {
         : (() => {
             throw new InputError("Escolha o mês da ação.", "dueMonth");
           })()
-      : date(data, "dueOn", "a data");
+      : kind === "continua" || (kind === "sem_data" && cadence !== "unica")
+        ? null
+        : date(data, "dueOn", "a data");
+  const shape = kindShapeErrors(kind, cadence, dueOn, kind === "sem_data" && !dueOn ? "dia" : dueKind);
+  if (shape.length) throw new InputError(`${shape[0]}.`, "cadence");
   return {
     id: optionalId(data, "taskId"),
     planId: id(data, "planId"),
@@ -125,7 +131,7 @@ function readTask(data: FormData): tasks.TaskInput {
     groupLine: unitText === "secao" && flag(data, "groupLine"),
     stages,
     people: unitText === "pessoa" ? people : [],
-    dueKind,
+    dueKind: kind === "sem_data" && !dueOn ? "dia" : dueKind,
     remindDays,
     notes: notes(data, "notes", 2000) ?? "",
     responsibles: owners,

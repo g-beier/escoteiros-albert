@@ -44,14 +44,14 @@ select is((select ends_on from public.task_events where id = :'agg'), '2027-05-0
 select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Preparação do AGG', null, :'agg', '2027-02-01',
   '2027-05-01', null, null, null, 15, null, jsonb_build_array(jsonb_build_object('area_id', :'area_tropa')),
   '[{"kind": "calendario"}, {"kind": "indicador", "code": "059"}]') as prep \gset
-select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Avaliação da Pastelada', null, null, null,
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Avaliação da Pastelada', null, null, null,
   '2027-05-10', 'Até 10.5', null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')),
-  '[{"kind": "documento", "label": "Doc01"}]') as pastel \gset
+  '[{"kind": "documento", "label": "Doc01"}]', p_due_kind => 'ate') as pastel \gset
 select public.task_save(:'gid_a', null, :'plano', 'continua', 'continua', 'Comprovantes digitalizados', null, null, null,
   null, null, '{3,4,5}'::smallint[], null, null, null, jsonb_build_array(jsonb_build_object('associate_id', :'chefe')), '[]') as cont \gset
-select throws_like(format($$select public.task_save(%L, null, %L, 'pontual', 'unica', 'Sem responsável', null, null, null,
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem responsável', null, null, null,
   null, null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'Escolha pelo menos um responsável%', 'responsável obrigatório');
-select throws_like(format($$select public.task_save(%L, null, %L, 'pontual', 'unica', 'Origem ruim', null, null, null,
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Origem ruim', null, null, null,
   null, null, null, null, null, null, %L, '[{"kind": "indicador", "code": "999"}]')$$, :'gid_a', :'plano',
   jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))), 'Indicador 999%', 'indicador precisa existir');
 select throws_like(format($$select public.task_save(%L, null, %L, 'evento', 'mensal', 'Sem evento', null, null, null,
@@ -75,7 +75,7 @@ select throws_like(format($$select public.task_check_set(%L, null, null, 'ok', n
   'Só quem responde%', 'não marca ação de outra área');
 select throws_like(format($$select public.task_check_set(%L, '2027-06-01', null, 'ok', null, null)$$, :'cont'),
   '%nesse mês%', 'contínua só nos meses marcados');
-select throws_like(format($$select public.task_save(%L, %L, %L, 'pontual', 'unica', 'Mudada', null, null, null, null, null,
+select throws_like(format($$select public.task_save(%L, %L, %L, 'sem_data', 'unica', 'Mudada', null, null, null, null, null,
   null, null, null, null, %L, '[]')$$, :'gid_a', :'pastel', :'plano', jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
   'Só quem responde%', 'não edita ação alheia');
 select lives_ok(format($$select public.task_attendance_set(%L, %L, 'sim', null)$$, :'agg', :'chefe'), 'responde a própria presença');
@@ -109,8 +109,8 @@ select throws_like(format($$select public.task_check_set(%L, '2027-03-01', null,
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'Editor confirma');
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
-select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Reservar ônibus', null, :'agg', null,
-  '2027-04-20', null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as onibus \gset
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Reservar ônibus', null, :'agg', null,
+  '2027-04-20', null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]', p_due_kind => 'ate') as onibus \gset
 select throws_like(format($$select public.task_event_delete(%L)$$, :'agg'),
   'Há ações ligadas a este evento: “Reservar ônibus”%', 'não apaga evento com outras ações ligadas');
 select is((select count(*)::int from public.tasks where id = :'onibus'), 1, 'a outra ação fica');

@@ -1,4 +1,4 @@
-// Datas das Ações: meses como `AAAA-MM-01` e o formato curto do Doc 04 ("16–17.01", "Até 10.05").
+// Datas das Ações: meses como `AAAA-MM-01` e o formato curto do Doc 04 ("16-17.1", "Até 10.5").
 
 import { MONTHS } from "@/lib/finance/export/period";
 
@@ -59,18 +59,32 @@ export function monthHeading(month: string, withYear = false): string {
 /** "Maio de 2027". */
 export const monthTitle = (month: string) => `${monthName(month)} de ${month.slice(0, 4)}`;
 
-/** "16.01". */
-export const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+/** Dia do mês sem zero à esquerda: "4", "29". */
+const day = (iso: string) => String(Number(iso.slice(8, 10)));
+
+/** "29.4" (formato da planilha: sem zero à esquerda). */
+export const dayMonth = (iso: string) => `${day(iso)}.${Number(iso.slice(5, 7))}`;
 
 /**
- * Data ou período no formato do Doc 04: "30.01", "16–17.01", "28.01–12.02". Ano diferente do `year` de referência
- * entra no fim ("30.11.26").
+ * Data ou período no formato do Doc 04: "30.1", "16-17.1", "28.1-12.2". Ano diferente do `year` de referência entra no
+ * fim ("30.11.26").
  */
 export function shortRange(start: string, end?: string | null, year?: number): string {
   const suffix = (iso: string) => (year !== undefined && Number(iso.slice(0, 4)) !== year ? `.${iso.slice(2, 4)}` : "");
   if (!end || end === start) return `${dayMonth(start)}${suffix(start)}`;
-  if (start.slice(0, 7) === end.slice(0, 7)) return `${start.slice(8, 10)}–${dayMonth(end)}${suffix(end)}`;
-  return `${dayMonth(start)}${suffix(start)}–${dayMonth(end)}${suffix(end)}`;
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${day(start)}-${dayMonth(end)}${suffix(end)}`;
+  return `${dayMonth(start)}${suffix(start)}-${dayMonth(end)}${suffix(end)}`;
+}
+
+/**
+ * Dias que vão antes do nome do evento no calendário (a coluna é a semana, rotulada pelo sábado; o mês está no
+ * cabeçalho): nada para um dia no próprio sábado; "29" para outro dia; "20-22" no mesmo mês; "29.4-20.5" quando cruza
+ * o mês (e o ano: "30.12-2.1").
+ */
+export function calendarDays(start: string, end?: string | null): string {
+  if (!end || end === start) return weekday(start) === 6 ? "" : day(start);
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${day(start)}-${day(end)}`;
+  return `${dayMonth(start)}-${dayMonth(end)}`;
 }
 
 /** Sábados de um ano (colunas da linha do tempo, como a aba Datas). */

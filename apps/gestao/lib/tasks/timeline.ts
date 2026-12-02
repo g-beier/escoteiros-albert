@@ -1,18 +1,21 @@
-// Linha do tempo (aba Datas do Doc 04): colunas = semanas (segunda a domingo, rotuladas pelo sábado), linhas = órgãos.
+// Linha do tempo (aba Datas do Doc 04): colunas = sábados (cada data vai para o sábado mais próximo), linhas = órgãos.
 // Cada evento ocupa da preparação (barra clara, com quem prepara) até o fim do evento; eventos que não se encostam
 // dividem a mesma faixa, como na planilha. O período começa com uma margem em novembro do ano anterior (a transição).
 // O mesmo cálculo desenha a tela e o PDF.
 
-import { addDays, monthOf, weekday } from "@/lib/tasks/dates";
+import { addDays, addMonths, calendarDays, monthOf, weekday } from "@/lib/tasks/dates";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 import type { EventRow, Organizer, PlanMonth, TaskRow } from "@/lib/tasks/model";
 
 export type TimelineColumn = { saturday: string; month: string };
 
-/** Sábado da semana (segunda a domingo) de uma data. */
+/**
+ * Sábado mais próximo de uma data, como na planilha (Dia do Fundador, segunda 22.2, fica no sábado 20.2): domingo a
+ * terça vão para o sábado anterior; quarta a sexta, para o seguinte. Nunca empata (a semana tem 7 dias).
+ */
 export function saturdayOf(date: string): string {
   const day = weekday(date); // 0 = domingo
-  return addDays(date, day === 0 ? -1 : 6 - day);
+  return addDays(date, day <= 2 ? -(day + 1) : 6 - day);
 }
 
 /** Primeiro dia mostrado: o menor entre o início do acompanhamento e 1º de novembro do ano anterior. */
@@ -20,27 +23,24 @@ export const timelineStart = (plan: { year: number; startsOn: string }) =>
   plan.startsOn < `${plan.year - 1}-11-01` ? plan.startsOn : `${plan.year - 1}-11-01`;
 
 /**
- * Colunas da linha do tempo: uma por semana (segunda a domingo, rotulada pelo sábado), da semana do início
- * (`timelineStart`) até a última semana de dezembro. Semestre 1 = a margem + janeiro a junho; 2 = julho a dezembro.
+ * Colunas da linha do tempo: um sábado por coluna, do primeiro sábado do mês do início (`timelineStart`) ao último de
+ * dezembro, cada um no cabeçalho do próprio mês (31.10 nunca aparece em novembro). Semestre 1 = a margem + janeiro a
+ * junho; 2 = julho a dezembro.
  */
 export function timelineColumns(plan: { year: number; startsOn: string }, half?: 1 | 2 | null): TimelineColumn[] {
   const { year } = plan;
-  const first = saturdayOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
-  const last = saturdayOf(half === 1 ? `${year}-06-30` : `${year}-12-31`);
-  // mês da coluna = o do sábado (como na planilha), sem sair do período mostrado
-  const minMonth = monthOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
-  const maxMonth = half === 1 ? `${year}-06-01` : `${year}-12-01`;
+  const start = half === 2 ? `${year}-07-01` : monthOf(timelineStart(plan));
+  const end = half === 1 ? `${year}-06-30` : `${year}-12-31`;
+  let first = start;
+  while (weekday(first) !== 6) first = addDays(first, 1);
   const columns: TimelineColumn[] = [];
-  for (let d = first; d <= last; d = addDays(d, 7)) {
-    const month = monthOf(d);
-    columns.push({ saturday: d, month: month < minMonth ? minMonth : month > maxMonth ? maxMonth : month });
-  }
+  for (let d = first; d <= end; d = addDays(d, 7)) columns.push({ saturday: d, month: monthOf(d) });
   return columns;
 }
 
-/** Primeiro e último dia cobertos pelas colunas (segunda da primeira semana, domingo da última). */
+/** Primeiro e último dia do período das colunas: do 1º dia do primeiro mês ao último dia do último mês. */
 export function columnsRange(columns: TimelineColumn[]) {
-  return { first: addDays(columns[0].saturday, -5), last: addDays(columns[columns.length - 1].saturday, 1) };
+  return { first: columns[0].month, last: addDays(addMonths(columns[columns.length - 1].month, 1), -1) };
 }
 
 /** Meses do cabeçalho: cada mês com a primeira coluna e quantas colunas ocupa. */
@@ -54,20 +54,32 @@ export function monthSpans(columns: TimelineColumn[]) {
   return spans;
 }
 
-/** Coluna de uma data: a semana (segunda a domingo) que a contém; sábado e domingo ficam juntos. Fora = null. */
+/**
+ * Coluna de uma data: a do sábado mais próximo (sábado e domingo ficam juntos). Nas bordas do período, quando o sábado
+ * mais próximo é de outro mês fora dele (domingo 1º.11 → 31.10), fica na primeira (ou na última) coluna. Fora = null.
+ */
 export function columnOf(columns: TimelineColumn[], date: string): number | null {
   if (columns.length === 0) return null;
   const { first, last } = columnsRange(columns);
   if (date < first || date > last) return null;
   const saturday = saturdayOf(date);
+  if (saturday < columns[0].saturday) return 0;
+  if (saturday > columns[columns.length - 1].saturday) return columns.length - 1;
   return columns.findIndex((c) => c.saturday === saturday);
 }
 
 export type TimelineItem = {
   id: string;
   eventId: string;
-  /** Nome curto do evento. */
+  /** Nome no calendário: os dias quando não é só o sábado da coluna ("20-22 - AGG"), e o nome curto do evento. */
   label: string;
+  /** Os dias do rótulo ("29", "20-22", "29.4-20.5"), vazio para um dia no próprio sábado. */
+  days: string;
+  /**
+   * Bloco colorido (e barra da preparação) ou só o texto: Datas especiais nunca são pintadas, nem eventos de outros
+   * órgãos sem ação (o grupo não terá inscritos), como na planilha.
+   */
+  painted: boolean;
   title: string;
   /** Quem prepara (nome curto), na barra clara. */
   prepLabel: string | null;
@@ -155,10 +167,14 @@ export function timelineRows(input: {
     const prep = preps.get(e.id);
     const prepStart = prep?.startsOn && prep.startsOn < e.startsOn ? prep.startsOn : null;
     const from = prepStart ? (columnOf(columns, prepStart < firstDay ? firstDay : prepStart) ?? start) : start;
+    const days = calendarDays(e.startsOn, e.endsOn);
+    const label = days ? `${days} - ${shortTitle(e)}` : shortTitle(e);
     const item: TimelineItem = {
       id: e.id,
       eventId: e.id,
-      label: shortTitle(e),
+      label,
+      days,
+      painted: !commemorative.has(e.organizerId) && !(e.external && !prep),
       title: e.title,
       prepLabel: prep ? responsiblesLabel(prep.responsibles) : null,
       prepStartsOn: prepStart,
@@ -169,10 +185,10 @@ export function timelineRows(input: {
       registrationUntil: e.registrationUntil,
       link: e.link,
       prepTaskId: prep?.id ?? null,
-      from: Math.min(from, start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
+      from: Math.min(from, start, Math.max(0, end - labelColumns(label) + 1)),
       start,
       end,
-      blockStart: Math.min(start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
+      blockStart: Math.min(start, Math.max(0, end - labelColumns(label) + 1)),
       external: e.external,
       struck: !!today && endDate < today && !commemorative.has(e.organizerId),
       mark: input.marks?.get(e.id) ?? "",

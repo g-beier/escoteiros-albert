@@ -39,22 +39,35 @@ const plan = { year: 2027, startsOn: "2026-11-01" };
 
 describe("colunas", () => {
   const columns = timelineColumns(plan);
-  it("começa na semana de 1º de novembro do ano anterior e vai até dezembro", () => {
-    expect(columns[0].saturday).toBe("2026-10-31");
-    expect(columns[columns.length - 1]).toEqual({ saturday: "2028-01-01", month: "2027-12-01" });
-    // cada sábado no seu mês, como na planilha: 02/01 em janeiro, 01/05 em maio
-    expect(columns.find((c) => c.saturday === "2027-01-02")?.month).toBe("2027-01-01");
-    expect(columns.find((c) => c.saturday === "2027-05-01")?.month).toBe("2027-05-01");
-    expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 5 });
+  it("do primeiro sábado de novembro do ano anterior ao último de dezembro, cada sábado no próprio mês", () => {
+    // 31.10 é de outubro: não entra em novembro
+    expect(columns[0]).toEqual({ saturday: "2026-11-07", month: "2026-11-01" });
+    expect(columns[columns.length - 1]).toEqual({ saturday: "2027-12-25", month: "2027-12-01" });
+    expect(columns.every((c) => c.saturday.slice(0, 7) === c.month.slice(0, 7))).toBe(true);
+    expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 4 });
     expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0].saturday).toBe("2026-09-05");
     expect(timelineColumns(plan, 2)[0].saturday).toBe("2027-07-03");
-    expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-07-03", month: "2027-06-01" });
+    expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-06-26", month: "2027-06-01" });
   });
-  it("semana de segunda a domingo: sábado e domingo na mesma coluna", () => {
+  it("nas bordas, o dia cujo sábado mais próximo é de fora fica na primeira ou na última coluna", () => {
+    expect(columnOf(columns, "2026-11-01")).toBe(0); // domingo, sábado mais próximo 31.10
+    expect(columnOf(columns, "2026-11-03")).toBe(0);
+    expect(columnOf(columns, "2026-10-31")).toBeNull();
+    expect(columnOf(columns, "2027-12-31")).toBe(columns.length - 1); // sexta, sábado mais próximo 1º.1
+    expect(columnOf(columns, "2028-01-01")).toBeNull();
+    const first = timelineColumns(plan, 1);
+    expect(columnOf(first, "2027-06-30")).toBe(first.length - 1);
+    expect(columnOf(first, "2027-07-01")).toBeNull();
+  });
+  it("cada data no sábado mais próximo: domingo a terça no anterior, quarta a sexta no seguinte", () => {
     const sat = columnOf(columns, "2027-01-16");
-    expect(columnOf(columns, "2027-01-17")).toBe(sat);
-    expect(columnOf(columns, "2027-01-11")).toBe(sat);
-    expect(columnOf(columns, "2027-01-10")).toBe(sat! - 1);
+    expect(columnOf(columns, "2027-01-17")).toBe(sat); // domingo
+    expect(columnOf(columns, "2027-01-19")).toBe(sat); // terça
+    expect(columnOf(columns, "2027-01-13")).toBe(sat); // quarta antes
+    expect(columnOf(columns, "2027-01-12")).toBe(sat! - 1); // terça antes
+    expect(columnOf(columns, "2027-01-20")).toBe(sat! + 1); // quarta depois
+    // Dia do Fundador, segunda 22.2: no sábado 20.2, não no 27.2
+    expect(columns[columnOf(columns, "2027-02-22")!].saturday).toBe("2027-02-20");
     expect(columnOf(columns, "2026-10-20")).toBeNull();
   });
 });
@@ -87,12 +100,14 @@ describe("faixas", () => {
     });
     expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"]);
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
-    // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna
+    // preparação desde dezembro (na margem); CDE de segunda 25 (sábado mais próximo: 23) a sexta 29 (sábado 30)
+    // ocupa as duas colunas; "25-29 - CDE" (11 caracteres) cabe nelas
     expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
+    expect(cde.label).toBe("25-29 - CDE");
     expect([cde.start, cde.end, cde.blockStart, cde.prepLabel, cde.prepStartsOn]).toEqual([
+      jan + 3,
       jan + 4,
-      jan + 4,
-      jan + 4,
+      jan + 3,
       "DME",
       "2026-12-01",
     ]);
@@ -108,7 +123,8 @@ describe("bloco do evento", () => {
     const long = { ...event("agg", "2027-05-01", "2027-05-02"), short: null, title: "Acampamento Geral de Grupo" };
     const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [long], tasks: [] });
     const item = row.lanes[0][0];
-    expect(item.end - item.blockStart + 1).toBe(3); // 26 caracteres = 3 colunas
+    expect(item.label).toBe("1-2 - Acampamento Geral de Grupo");
+    expect(item.end - item.blockStart + 1).toBe(4); // 32 caracteres = 4 colunas
     expect(item.from).toBe(item.blockStart);
     expect(item.start).toBe(item.end);
   });
@@ -159,5 +175,43 @@ describe("tachado e ações do mês", () => {
       ["**", "Ação y", false],
       ["", "Fichas médicas", false],
     ]);
+  });
+});
+
+describe("pintado e dias no nome (como a planilha)", () => {
+  const columns = timelineColumns(plan);
+  it("Datas especiais e eventos de fora sem inscritos ficam só no texto", () => {
+    const fora = { ...organizer("cursos", 1), external: true };
+    const ext = (id: string) => ({ ...event(id, "2027-03-06", null, "cursos"), external: true });
+    const prep = { id: "t", kind: "evento", eventId: "comInscritos", startsOn: "2027-01-01", responsibles: [] };
+    const rows = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0), fora, organizer("datas", 2, true)],
+      events: [
+        event("agg", "2027-05-01"),
+        ext("semInscritos"),
+        ext("comInscritos"),
+        event("natal", "2027-12-25", null, "datas"),
+        { ...event("lobinho", "2027-04-17", null, "datas"), sectionIds: ["s1"] },
+      ],
+      tasks: [prep as unknown as TaskRow],
+    });
+    const painted = Object.fromEntries(rows.flatMap((r) => r.lanes.flat()).map((i) => [i.id, i.painted]));
+    expect(painted).toEqual({ agg: true, semInscritos: false, comInscritos: true, natal: false, lobinho: false });
+  });
+
+  it("dias antes do nome, menos no evento de um dia no próprio sábado", () => {
+    const label = (startsOn: string, endsOn: string | null = null) =>
+      timelineRows({
+        columns,
+        organizers: [organizer("geas", 0)],
+        events: [event("x", startsOn, endsOn)],
+        tasks: [],
+      })[0].lanes[0][0].label;
+    expect(label("2027-05-01")).toBe("X"); // sábado
+    expect(label("2027-11-28")).toBe("28 - X"); // domingo
+    expect(label("2027-05-01", "2027-05-02")).toBe("1-2 - X"); // fim de semana
+    expect(label("2027-08-20", "2027-08-22")).toBe("20-22 - X");
+    expect(label("2027-04-29", "2027-05-20")).toBe("29.4-20.5 - X");
   });
 });

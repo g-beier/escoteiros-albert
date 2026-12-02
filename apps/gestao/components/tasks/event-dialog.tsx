@@ -17,10 +17,8 @@ import { originsInput } from "@/lib/tasks/labels";
 import { DEFAULT_LEAD_MONTHS, type EventRow, type Organizer, type TaskRow } from "@/lib/tasks/model";
 
 /**
- * Cadastro e edição de um evento (do grupo ou de outro órgão). O evento é a ação: o mesmo diálogo cria e edita a ação
- * dele (`task`), acompanhada mês a mês desde o início do acompanhamento (sugestão: 4 meses antes, editável) até o mês do
- * evento, com responsáveis, origem e, nos de fora, quem vai se inscrever. Evento de fora sem inscritos pode ficar sem
- * ação (só na linha do tempo).
+ * Edição de um evento (o cadastro novo é o "Novo", `NewDialog`, com "Evento" no tipo de cadastro). O evento é a ação:
+ * o mesmo diálogo edita a ação dele (`task`).
  */
 export function EventDialog({
   open,
@@ -41,6 +39,45 @@ export function EventDialog({
   /** Abre já com "Acompanhar" marcado (botão Acompanhar da lista). */
   startFollowing?: boolean;
 }) {
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={event ? "Editar evento" : "Novo evento"}
+      action={saveEvent}
+      submitLabel={event ? "Salvar alterações" : "Cadastrar evento"}
+      hidden={{}}
+    >
+      <EventFields
+        context={context}
+        organizers={organizers}
+        event={event}
+        task={task}
+        startFollowing={startFollowing}
+      />
+    </ActionDialog>
+  );
+}
+
+/**
+ * Campos de um evento (do grupo ou de outro órgão) e da ação dele, acompanhada mês a mês desde o início do
+ * acompanhamento (sugestão: 4 meses antes, editável) até o mês do evento, com responsáveis, origem e, nos de fora, quem
+ * vai se inscrever. Evento de fora sem inscritos pode ficar sem ação (só na linha do tempo). Os campos ocultos vão
+ * junto.
+ */
+export function EventFields({
+  context,
+  organizers,
+  event,
+  task,
+  startFollowing = false,
+}: {
+  context: TaskFormContext;
+  organizers: Organizer[];
+  event?: EventRow;
+  task?: TaskRow;
+  startFollowing?: boolean;
+}) {
   const { plan, areas, adults, sections } = context;
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
   const organizer = organizers.find((o) => o.id === organizerId);
@@ -57,28 +94,21 @@ export function EventDialog({
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
 
+  const hidden = {
+    eventId: event?.id ?? "",
+    planId: plan.id,
+    organizerId,
+    follow: shownFollow ? "evento" : "",
+    taskId: task?.id ?? "",
+    highlight: highlight ? "on" : "",
+    attendance: attendance ? "on" : "",
+  };
+
   return (
-    <ActionDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={event ? "Editar evento" : "Novo evento"}
-      description={
-        event
-          ? undefined
-          : "Cadastre um evento do grupo ou de outro órgão. A preparação pode ser acompanhada mês a mês no próprio evento."
-      }
-      action={saveEvent}
-      submitLabel={event ? "Salvar alterações" : "Cadastrar evento"}
-      hidden={{
-        eventId: event?.id ?? "",
-        planId: plan.id,
-        organizerId,
-        follow: shownFollow ? "evento" : "",
-        taskId: task?.id ?? "",
-        highlight: highlight ? "on" : "",
-        attendance: attendance ? "on" : "",
-      }}
-    >
+    <>
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <Field id={id("organizer")} name="organizerId" label="Órgão">
         <OptionSelect
           id={id("organizer")}
@@ -268,6 +298,6 @@ export function EventDialog({
           {event?.notes && <input type="hidden" name="notes" value={event.notes} />}
         </>
       )}
-    </ActionDialog>
+    </>
   );
 }

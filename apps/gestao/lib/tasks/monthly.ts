@@ -2,7 +2,7 @@
 // com a grade do acompanhamento (colunas = períodos até o mês, linhas = grupo, seções ou pessoas). Usada pela tela /acoes/mes/[mes] e pelo PDF do mês.
 
 import { compareSections } from "@/lib/associates/model";
-import { monthHeading, monthName } from "@/lib/tasks/dates";
+import { dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, sectionFill, taskDateLabel, taskFill } from "@/lib/tasks/labels";
 import {
   AREA_COLOR_FILL,
@@ -44,7 +44,7 @@ export type GridCellView = {
   na: boolean;
   done: boolean;
   late: boolean;
-  /** O que a célula mostra: "04.4", "OK", "NÃO", "-----" ou vazio. */
+  /** O que a célula mostra: "4.4", "OK", "NÃO", "-----" ou vazio. */
   text: string;
 };
 
@@ -61,9 +61,9 @@ export type MonthCard = {
   state: TaskState;
 };
 
-/** Texto da célula: a data feita ("04.4"), senão a marca, senão "-----" quando não se aplica. */
+/** Texto da célula: a data feita ("4.4"), senão a marca, senão "-----" quando não se aplica. */
 export function cellText(cell: { check: TaskCheck | null; na: boolean }): string {
-  if (cell.check?.doneOn) return `${cell.check.doneOn.slice(8, 10)}.${Number(cell.check.doneOn.slice(5, 7))}`;
+  if (cell.check?.doneOn) return dayMonth(cell.check.doneOn);
   if (cell.check?.value) return CHECK_LABELS[cell.check.value];
   return cell.na ? CHECK_LABELS.na : "";
 }
@@ -186,5 +186,13 @@ export function monthBlocks(input: {
   }
   return MONTH_BLOCKS.filter(
     (block) => block.kinds.includes("evento") || cards.some((c) => block.kinds.includes(c.task.kind)),
-  ).map((block) => ({ label: block.label, cards: cards.filter((c) => block.kinds.includes(c.task.kind)) }));
+  ).map((block) => {
+    const inBlock = cards.filter((c) => block.kinds.includes(c.task.kind));
+    // Datas: eventos e ações do mês por data (a ação do mês, com prazo no último dia, fica depois dos eventos do mês)
+    if (block.kinds.includes("evento")) {
+      const when = (c: MonthCard) => c.task.eventStartsOn ?? c.task.dueOn ?? "9999-12-31";
+      inBlock.sort((a, b) => when(a).localeCompare(when(b)));
+    }
+    return { label: block.label, cards: inBlock };
+  });
 }

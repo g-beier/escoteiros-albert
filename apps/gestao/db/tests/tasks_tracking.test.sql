@@ -2,7 +2,7 @@
 -- seção + linha do grupo, pessoa); ação do mês; antecedência e datas comemorativas dos órgãos. Rode com
 -- `npm run test:db`.
 begin;
-select plan(29);
+select plan(32);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -68,7 +68,7 @@ select throws_like(format($$select public.task_check_set(%L, '2027-01-10', null,
   '%nesse mês%', 'janeiro não se aplica');
 
 -- inscrição num curso: nominal (pessoas acompanhadas, não os responsáveis)
-select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Inscrição no CI', null, null, null, '2027-05-20',
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Inscrição no CI', null, null, null, '2027-05-20',
   null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'dme')), '[]', 'pessoa', false,
   array[:'vol1', :'vol2']::uuid[], 'ate') as ci \gset
 select is((select jsonb_array_length(people) from public.task_rows where id = :'ci'), 2, 'pessoas na visão');
@@ -78,15 +78,27 @@ select throws_like(format($$select public.task_check_set(%L, null, null, 'ok', n
   'A pessoa não é acompanhada%', 'nominal precisa da pessoa');
 select throws_like(format($$select public.task_check_set(%L, null, %L, 'ok', null, null)$$, :'ci', :'tropa'),
   '%por pessoa%', 'nominal não aceita seção');
-select throws_like(format($$select public.task_save(%L, null, %L, 'pontual', 'unica', 'Sem pessoas', null, null, null, null,
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem pessoas', null, null, null, null,
   null, null, null, null, null, %L, '[]', 'pessoa', false, '{}', 'dia')$$, :'gid_a', :'plano', :resp),
   'Escolha as pessoas%', 'nominal pede pessoas');
 
 -- ação do mês: o prazo vira o último dia do mês
-select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Fichas médicas', null, null, null, '2027-04-10',
+select public.task_save(:'gid_a', null, :'plano', 'mes', 'unica', 'Fichas médicas', null, null, null, '2027-04-10',
   null, null, null, null, null, :resp::jsonb, '[]', 'grupo', false, '{}', 'mes') as mes \gset
 select is((select due_on from public.tasks where id = :'mes'), '2027-04-30'::date, 'ação do mês vence no fim do mês');
 select is((select due_kind from public.tasks where id = :'mes'), 'mes', 'tipo de prazo gravado');
+-- tipos sem sobreposição (041): cada tipo só aceita o próprio acompanhamento e prazo
+select throws_like(format($$select public.task_save(%L, null, %L, 'continua', 'continua', 'Contínua com prazo', null, null, null,
+  '2027-04-10', null, '{3,4}', null, null, null, %L, '[]')$$, :'gid_a', :'plano', :resp), 'A ação contínua não tem prazo%',
+  'contínua não tem prazo');
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'etapas', 'Etapas com prazo', null, null, null,
+  '2027-04-10', null, null, null, null, null, %L, '[]', p_due_kind => 'ate',
+  p_stages => '[{"label": "1º semestre", "starts_on": "2027-01-01", "ends_on": "2027-07-01"}]')$$, :'gid_a', :'plano', :resp),
+  'Na ação sem data fixa, o prazo é só%', 'sem data fixa: prazo só na uma vez');
+select throws_like(format($$select public.task_save(%L, null, %L, 'mes', 'etapas', 'Mês em etapas', null, null, null,
+  '2027-04-10', null, null, null, null, null, %L, '[]', p_due_kind => 'mes',
+  p_stages => '[{"label": "1º semestre", "starts_on": "2027-01-01", "ends_on": "2027-07-01"}]')$$, :'gid_a', :'plano', :resp),
+  'A ação do mês tem um registro só%', 'ação do mês é uma vez');
 
 -- trocar de unidade limpa o que não vale mais
 select public.task_save(:'gid_a', :'cal', :'plano', 'sem_data', 'etapas', 'Calendário impresso', null, null, null, null,

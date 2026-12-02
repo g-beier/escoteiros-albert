@@ -3,14 +3,56 @@
 import { useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
-import type { TaskKind } from "@/lib/tasks/model";
+import { saveEvent, saveTask } from "@/app/(acoes)/acoes/actions";
+import { ActionDialog } from "@/components/shell/action-dialog";
+import { EventFields } from "@/components/tasks/event-dialog";
+import { KindChoice } from "@/components/tasks/kind-choice";
+import { TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
+import { TASK_KINDS, TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
 
-/** "Nova ação": abre o cadastro curto. */
+/**
+ * "Novo": um cadastro só para eventos e ações. A primeira pergunta é o tipo de cadastro; os campos seguintes são só os
+ * que valem para ele (evento: data, órgão e a preparação; ação do mês: o mês; sem data fixa: uma vez com prazo "até",
+ * etapas ou mês a mês; contínua: os meses), então tipo, acompanhamento e prazo nunca se sobrepõem (041).
+ */
+export function NewDialog({
+  open,
+  onOpenChange,
+  context,
+  defaultKind = "evento",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  context: TaskFormContext;
+  defaultKind?: TaskKind;
+}) {
+  const [kind, setKind] = useState<TaskKind>(defaultKind);
+  const isEvent = kind === "evento";
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Novo cadastro"
+      action={isEvent ? saveEvent : saveTask}
+      submitLabel={isEvent ? "Cadastrar evento" : `Cadastrar ${TASK_KIND_LABELS[kind].toLowerCase()}`}
+      hidden={{}}
+    >
+      <KindChoice value={kind} onValueChange={setKind} kinds={TASK_KINDS} idPrefix="new" />
+      {/* trocar entre evento e ação recomeça os campos (são formulários diferentes); entre ações, eles ficam */}
+      {isEvent ? (
+        <EventFields key="evento" context={context} organizers={context.organizers} />
+      ) : (
+        <TaskFields key="acao" context={context} kind={kind} />
+      )}
+    </ActionDialog>
+  );
+}
+
+/** Botão "Novo" (cabeçalho das telas das Ações): abre o cadastro único. */
 export function NewTaskButton({
   context,
   defaultKind,
-  label = "Nova ação",
+  label = "Novo",
   variant = "default",
 }: {
   context: TaskFormContext;
@@ -24,7 +66,7 @@ export function NewTaskButton({
       <Button variant={variant} onClick={() => setOpen(true)}>
         <IconPlus aria-hidden /> {label}
       </Button>
-      {open && <TaskDialog open onOpenChange={setOpen} context={context} defaultKind={defaultKind} />}
+      {open && <NewDialog open onOpenChange={setOpen} context={context} defaultKind={defaultKind} />}
     </>
   );
 }
