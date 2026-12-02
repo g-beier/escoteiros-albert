@@ -142,7 +142,8 @@ function Page({
                   const parts = [];
                   // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim (só as semanas do
                   // evento)
-                  const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
+                  // não pintado (Datas especiais; outro órgão sem inscritos): só o texto na data
+                  const hasPrep = item.painted && item.prepLabel !== null && item.prepStartsOn !== null;
                   if (hasPrep)
                     parts.push(
                       <View
@@ -164,25 +165,26 @@ function Page({
                       </View>,
                     );
                   const inset = hasPrep ? 0.6 : 0;
-                  parts.push(
-                    <View
-                      key={`${item.id}-e`}
-                      style={[
-                        styles.bar,
-                        {
-                          top: top + inset,
-                          height: LANE_H - 1.2 * MM - 2 * inset,
-                          left: item.start * colW + 0.4,
-                          width: (item.end - item.start + 1) * colW - 0.8 - inset,
-                          backgroundColor: fill,
-                          borderRadius: 1.6,
-                          borderWidth: item.highlight ? 1.2 : 0,
-                          borderColor: "#000",
-                          alignItems: "flex-end",
-                        },
-                      ]}
-                    ></View>,
-                  );
+                  if (item.painted)
+                    parts.push(
+                      <View
+                        key={`${item.id}-e`}
+                        style={[
+                          styles.bar,
+                          {
+                            top: top + inset,
+                            height: LANE_H - 1.2 * MM - 2 * inset,
+                            left: item.start * colW + 0.4,
+                            width: (item.end - item.start + 1) * colW - 0.8 - inset,
+                            backgroundColor: fill,
+                            borderRadius: 1.6,
+                            borderWidth: item.highlight ? 1.2 : 0,
+                            borderColor: "#000",
+                            alignItems: "flex-end",
+                          },
+                        ]}
+                      ></View>,
+                    );
                   // nome alinhado na data; se não cabe no bloco, avança para a esquerda por cima da preparação
                   parts.push(
                     <View

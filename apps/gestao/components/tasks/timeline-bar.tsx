@@ -33,7 +33,8 @@ export function TimelineBar({
   // posição dentro da peça (da preparação ao fim do evento), em fração das colunas ocupadas
   const span = item.end - item.from + 1;
   const pct = (cols: number) => `${(cols / span) * 100}%`;
-  const hasPrep = item.prepLabel !== null && item.prepStartsOn !== null;
+  // não pintado (Datas especiais; outro órgão sem inscritos): só o texto na data, sem bloco nem barra
+  const hasPrep = item.painted && item.prepLabel !== null && item.prepStartsOn !== null;
   // a parte clara que sobra à esquerda do nome do evento, para quem prepara
   const prepWidth = item.blockStart - item.from;
   const dates = shortRange(item.startsOn, item.endsOn, year);
@@ -70,24 +71,27 @@ export function TimelineBar({
           </span>
         )}
         {/* bloco do evento: só nas semanas do evento */}
-        <div
-          aria-hidden
-          className={cn(
-            "absolute rounded-md transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
-            hasPrep
-              ? "inset-y-[3px] right-[3px]"
-              : "inset-y-0 right-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
-            item.highlight && "ring-2 ring-foreground/70",
-            item.clippedStart && !hasPrep && "rounded-l-none",
-            item.clippedEnd && "rounded-r-none",
-          )}
-          style={{ left: pct(item.start - item.from), background: fill }}
-        />
+        {item.painted && (
+          <div
+            aria-hidden
+            className={cn(
+              "absolute rounded-md transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
+              hasPrep
+                ? "inset-y-[3px] right-[3px]"
+                : "inset-y-0 right-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
+              item.highlight && "ring-2 ring-foreground/70",
+              item.clippedStart && !hasPrep && "rounded-l-none",
+              item.clippedEnd && "rounded-r-none",
+            )}
+            style={{ left: pct(item.start - item.from), background: fill }}
+          />
+        )}
         {/* nome alinhado à direita, na data; se não cabe no bloco, avança para a esquerda por cima da preparação */}
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 font-semibold whitespace-nowrap",
+            "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 whitespace-nowrap",
+            item.painted ? "font-semibold" : "font-medium",
             item.struck && "line-through",
             hasPrep ? "right-[3px]" : "right-0",
           )}

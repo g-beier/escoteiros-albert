@@ -87,12 +87,14 @@ describe("faixas", () => {
     });
     expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"]);
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
-    // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna
+    // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna, "25-29 - CDE" (11
+    // caracteres) avança uma coluna para a esquerda
     expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
+    expect(cde.label).toBe("25-29 - CDE");
     expect([cde.start, cde.end, cde.blockStart, cde.prepLabel, cde.prepStartsOn]).toEqual([
       jan + 4,
       jan + 4,
-      jan + 4,
+      jan + 3,
       "DME",
       "2026-12-01",
     ]);
@@ -108,7 +110,8 @@ describe("bloco do evento", () => {
     const long = { ...event("agg", "2027-05-01", "2027-05-02"), short: null, title: "Acampamento Geral de Grupo" };
     const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [long], tasks: [] });
     const item = row.lanes[0][0];
-    expect(item.end - item.blockStart + 1).toBe(3); // 26 caracteres = 3 colunas
+    expect(item.label).toBe("1-2 - Acampamento Geral de Grupo");
+    expect(item.end - item.blockStart + 1).toBe(4); // 32 caracteres = 4 colunas
     expect(item.from).toBe(item.blockStart);
     expect(item.start).toBe(item.end);
   });
@@ -159,5 +162,43 @@ describe("tachado e ações do mês", () => {
       ["**", "Ação y", false],
       ["", "Fichas médicas", false],
     ]);
+  });
+});
+
+describe("pintado e dias no nome (como a planilha)", () => {
+  const columns = timelineColumns(plan);
+  it("Datas especiais e eventos de fora sem inscritos ficam só no texto", () => {
+    const fora = { ...organizer("cursos", 1), external: true };
+    const ext = (id: string) => ({ ...event(id, "2027-03-06", null, "cursos"), external: true });
+    const prep = { id: "t", kind: "evento", eventId: "comInscritos", startsOn: "2027-01-01", responsibles: [] };
+    const rows = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0), fora, organizer("datas", 2, true)],
+      events: [
+        event("agg", "2027-05-01"),
+        ext("semInscritos"),
+        ext("comInscritos"),
+        event("natal", "2027-12-25", null, "datas"),
+        { ...event("lobinho", "2027-04-17", null, "datas"), sectionIds: ["s1"] },
+      ],
+      tasks: [prep as unknown as TaskRow],
+    });
+    const painted = Object.fromEntries(rows.flatMap((r) => r.lanes.flat()).map((i) => [i.id, i.painted]));
+    expect(painted).toEqual({ agg: true, semInscritos: false, comInscritos: true, natal: false, lobinho: false });
+  });
+
+  it("dias antes do nome, menos no evento de um dia no próprio sábado", () => {
+    const label = (startsOn: string, endsOn: string | null = null) =>
+      timelineRows({
+        columns,
+        organizers: [organizer("geas", 0)],
+        events: [event("x", startsOn, endsOn)],
+        tasks: [],
+      })[0].lanes[0][0].label;
+    expect(label("2027-05-01")).toBe("X"); // sábado
+    expect(label("2027-11-28")).toBe("28 - X"); // domingo
+    expect(label("2027-05-01", "2027-05-02")).toBe("1-2 - X"); // fim de semana
+    expect(label("2027-08-20", "2027-08-22")).toBe("20-22 - X");
+    expect(label("2027-04-29", "2027-05-20")).toBe("29.4-20.5 - X");
   });
 });

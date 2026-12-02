@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
+import { addMonths, calendarDays, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
 import { joinPt, originsLabel, parseOrigins, sectionFill } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
 import { monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
@@ -43,10 +43,14 @@ describe("datas", () => {
     expect(monthRange("2026-11-15", "2027-01-02")).toEqual(["2026-11-01", "2026-12-01", "2027-01-01"]);
   });
   it("formata como o Doc 04", () => {
-    expect(shortRange("2027-01-16", "2027-01-17")).toBe("16–17.01");
-    expect(shortRange("2027-01-30")).toBe("30.01");
-    expect(shortRange("2027-01-28", "2027-02-12")).toBe("28.01–12.02");
+    expect(shortRange("2027-01-16", "2027-01-17")).toBe("16-17.1");
+    expect(shortRange("2027-01-30")).toBe("30.1");
+    expect(shortRange("2027-01-28", "2027-02-12")).toBe("28.1-12.2");
     expect(shortRange("2026-11-30", null, 2027)).toBe("30.11.26");
+    expect(shortRange("2027-04-04")).toBe("4.4");
+    expect(calendarDays("2027-05-01")).toBe(""); // sábado
+    expect(calendarDays("2027-12-26")).toBe("26");
+    expect(calendarDays("2027-12-30", "2028-01-02")).toBe("30.12-2.1");
   });
   it("lista os sábados do ano", () => {
     const days = saturdays(2026);

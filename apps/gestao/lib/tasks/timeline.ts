@@ -3,7 +3,7 @@
 // dividem a mesma faixa, como na planilha. O período começa com uma margem em novembro do ano anterior (a transição).
 // O mesmo cálculo desenha a tela e o PDF.
 
-import { addDays, monthOf, weekday } from "@/lib/tasks/dates";
+import { addDays, calendarDays, monthOf, weekday } from "@/lib/tasks/dates";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 import type { EventRow, Organizer, PlanMonth, TaskRow } from "@/lib/tasks/model";
 
@@ -66,8 +66,15 @@ export function columnOf(columns: TimelineColumn[], date: string): number | null
 export type TimelineItem = {
   id: string;
   eventId: string;
-  /** Nome curto do evento. */
+  /** Nome no calendário: os dias quando não é só o sábado da coluna ("20-22 - AGG"), e o nome curto do evento. */
   label: string;
+  /** Os dias do rótulo ("29", "20-22", "29.4-20.5"), vazio para um dia no próprio sábado. */
+  days: string;
+  /**
+   * Bloco colorido (e barra da preparação) ou só o texto: Datas especiais nunca são pintadas, nem eventos de outros
+   * órgãos sem ação (o grupo não terá inscritos), como na planilha.
+   */
+  painted: boolean;
   title: string;
   /** Quem prepara (nome curto), na barra clara. */
   prepLabel: string | null;
@@ -155,10 +162,14 @@ export function timelineRows(input: {
     const prep = preps.get(e.id);
     const prepStart = prep?.startsOn && prep.startsOn < e.startsOn ? prep.startsOn : null;
     const from = prepStart ? (columnOf(columns, prepStart < firstDay ? firstDay : prepStart) ?? start) : start;
+    const days = calendarDays(e.startsOn, e.endsOn);
+    const label = days ? `${days} - ${shortTitle(e)}` : shortTitle(e);
     const item: TimelineItem = {
       id: e.id,
       eventId: e.id,
-      label: shortTitle(e),
+      label,
+      days,
+      painted: !commemorative.has(e.organizerId) && !(e.external && !prep),
       title: e.title,
       prepLabel: prep ? responsiblesLabel(prep.responsibles) : null,
       prepStartsOn: prepStart,
@@ -169,10 +180,10 @@ export function timelineRows(input: {
       registrationUntil: e.registrationUntil,
       link: e.link,
       prepTaskId: prep?.id ?? null,
-      from: Math.min(from, start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
+      from: Math.min(from, start, Math.max(0, end - labelColumns(label) + 1)),
       start,
       end,
-      blockStart: Math.min(start, Math.max(0, end - labelColumns(shortTitle(e)) + 1)),
+      blockStart: Math.min(start, Math.max(0, end - labelColumns(label) + 1)),
       external: e.external,
       struck: !!today && endDate < today && !commemorative.has(e.organizerId),
       mark: input.marks?.get(e.id) ?? "",
