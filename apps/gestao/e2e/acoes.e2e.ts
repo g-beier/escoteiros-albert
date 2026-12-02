@@ -51,15 +51,17 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(page.getByRole("heading", { name: `Plano de ${year}` })).toBeVisible();
 
   await page.goto("/acoes/eventos");
-  await page.getByRole("button", { name: "Novo evento" }).click();
-  const dialog = page.getByRole("dialog", { name: "Novo evento" });
+  // "Novo" na tela de Eventos abre o cadastro único já em "Evento"
+  await page.getByRole("button", { name: "Novo", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo cadastro" });
+  await expect(dialog.getByRole("radio", { name: /^Evento/ })).toBeChecked();
   await dialog.getByLabel("Nome do evento").fill("E2E Acampamento de teste");
   await dialog.getByLabel("Nome curto").fill("E2E Acamp");
   await dialog.getByLabel("Data (ou início)").fill(eventDate);
   await dialog.getByLabel("Responsáveis").fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await dialog.getByLabel("Origem").fill("059; calendário");
-  await dialog.getByRole("button", { name: "Cadastrar" }).click();
+  await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
   await expect(page.getByText("Evento cadastrado.")).toBeVisible();
   await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ }).first()).toBeVisible();
 
@@ -118,7 +120,7 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   await page.goto(`/acoes/mes/${month}`);
   const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
   await expect(card).toBeVisible();
-  await expect(page.getByRole("button", { name: "Nova ação" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Novo", exact: true })).toHaveCount(0);
   // as células só mostram a marca, sem botão para marcar
   await expect(card.getByRole("button")).toHaveCount(0);
   await page.context().close();
@@ -131,18 +133,22 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   `);
   const due = `${month}-28`;
 
-  // por seção + linha do grupo: uma linha por seção ativa (a nova entre elas) e a do grupo; cada uma marca sozinha
+  // sem data fixa, uma vez com prazo "até", por seção + linha do grupo: uma linha por seção ativa (a nova entre elas) e a
+  // do grupo; cada uma marca sozinha
   await page.goto(`/acoes/mes/${month}`);
-  await page.getByRole("button", { name: "Nova ação" }).click();
-  let dialog = page.getByRole("dialog", { name: "Nova ação" });
+  await page.getByRole("button", { name: "Novo", exact: true }).first().click();
+  let dialog = page.getByRole("dialog", { name: "Novo cadastro" });
+  await dialog.getByRole("radio", { name: /^Sem data fixa/ }).click();
+  // o tipo só mostra o que vale para ele: sem campo de mês nem de meses na "uma vez"
+  await expect(dialog.getByLabel("Mês", { exact: true })).toHaveCount(0);
   await dialog.getByLabel("Descrição da ação").fill("E2E Inventário por seção");
   await dialog.getByLabel("Responsáveis").fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await chooseOption(page, "Acompanhar por", "Por seção", dialog);
-  await dialog.getByLabel("Incluir uma linha para o grupo ou a Diretoria").check();
-  await dialog.getByLabel("Data", { exact: true }).fill(due);
-  await dialog.getByRole("button", { name: "Cadastrar ação" }).click();
-  await expect(page.getByText("Ação cadastrada.")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "Incluir uma linha para o grupo ou a Diretoria" }).check();
+  await dialog.getByLabel("Prazo: até (opcional)").fill(due);
+  await dialog.getByRole("button", { name: "Cadastrar sem data fixa" }).click();
+  await expect(page.getByText("Ação cadastrada.").last()).toBeVisible();
 
   const bySection = page.getByRole("article", { name: "E2E Inventário por seção" });
   await expect(bySection.getByRole("button", { name: `${TROOP}: sem marca` })).toBeVisible();
@@ -155,20 +161,22 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
     await expect(bySection.getByRole("button", { name: "Grupo: sem marca" })).toBeVisible();
   }).toPass({ timeout: 20_000 });
 
-  // por pessoa: as linhas são as pessoas acompanhadas (pelo apelido), não os responsáveis
-  await page.getByRole("button", { name: "Nova ação" }).click();
-  dialog = page.getByRole("dialog", { name: "Nova ação" });
+  // ação do mês, por pessoa: vai para Datas; as linhas são as pessoas acompanhadas (pelo apelido), não os responsáveis
+  await page.getByRole("button", { name: "Novo", exact: true }).first().click();
+  dialog = page.getByRole("dialog", { name: "Novo cadastro" });
+  await dialog.getByRole("radio", { name: /^Ação do mês/ }).click();
   await dialog.getByLabel("Descrição da ação").fill("E2E Inscrição no curso");
   await dialog.getByLabel("Responsáveis").fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await chooseOption(page, "Acompanhar por", "Por pessoa", dialog);
   await dialog.getByLabel("Pessoas acompanhadas").fill(NICK);
   await page.getByRole("option", { name: new RegExp(`^${NICK}`) }).click();
-  await dialog.getByLabel("Data", { exact: true }).fill(due);
-  await dialog.getByRole("button", { name: "Cadastrar ação" }).click();
-  await expect(page.getByText("Ação cadastrada.")).toBeVisible();
+  await dialog.getByLabel("Mês", { exact: true }).fill(month);
+  await dialog.getByRole("button", { name: "Cadastrar ação do mês" }).click();
+  await expect(page.getByText("Ação cadastrada.").last()).toBeVisible();
 
-  const byPerson = page.getByRole("article", { name: "E2E Inscrição no curso" });
+  const dates = page.getByRole("region", { name: /^Datas/ });
+  const byPerson = dates.getByRole("article", { name: "E2E Inscrição no curso" });
   await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca` })).toBeVisible();
   await expect(byPerson.getByRole("button", { name: /^DME: / })).toHaveCount(0);
 });

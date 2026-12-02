@@ -418,7 +418,7 @@ const TASK_KIND_TEXT: Record<string, string> = {
   evento: "evento",
   continua: "contínua",
   sem_data: "sem data fixa",
-  pontual: "pontual",
+  mes: "ação do mês",
 };
 const TASK_CADENCE_TEXT: Record<string, string> = {
   mensal: "mensal",

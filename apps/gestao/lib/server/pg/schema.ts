@@ -27,7 +27,7 @@ export type Enums = {
   scout_branch: "filhote" | "lobinho" | "escoteiro" | "senior" | "pioneiro" | "adulto";
   statement_line_status: "aberta" | "conciliada" | "ignorada";
   task_cadence: "mensal" | "continua" | "etapas" | "unica";
-  task_kind: "evento" | "continua" | "sem_data" | "pontual";
+  task_kind: "evento" | "continua" | "sem_data" | "mes";
 };
 
 /** Linhas das tabelas e visões do schema public (colunas de visão sempre anuláveis). */

@@ -1,28 +1,30 @@
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/migrations/032_acoes.sql.
 
-/** Tipo da ação: define o bloco da página do mês e a cadência sugerida. */
-export const TASK_KINDS = ["evento", "continua", "sem_data", "pontual"] as const;
+/**
+ * Tipo da ação: define o bloco da página do mês e as combinações de acompanhamento e prazo que valem (`KIND_RULES`;
+ * o banco recusa as outras, 041). Ordem do "Tipo de cadastro".
+ */
+export const TASK_KINDS = ["evento", "mes", "sem_data", "continua"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   evento: "Evento",
-  continua: "Contínua",
+  mes: "Ação do mês",
   sem_data: "Sem data fixa",
-  pontual: "Pontual",
+  continua: "Contínua",
 };
 
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
-  evento: "Acompanhe a preparação ou as inscrições até o mês do evento.",
-  continua: "Atividade recorrente. Registre o resultado nos meses em que ela se aplica.",
-  sem_data: "Atividade que pode ser realizada ao longo do ano, com acompanhamento por etapas ou de uma só vez.",
-  pontual: "Atividade prevista para um dia, um mês ou um prazo definido.",
+  evento: "Tem data marcada. Vai para Datas e para o calendário; a preparação é acompanhada mês a mês até ele.",
+  mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Vai para Datas, no mês escolhido.",
+  sem_data: "Feita ao longo do ano: uma vez (com prazo “até”, se houver), por etapas ou registrando cada ocorrência.",
+  continua: "Obrigação dos meses escolhidos, marcada OK ou NÃO em cada um.",
 };
 
 /** Blocos da página do mês, na ordem da planilha. */
 export const MONTH_BLOCKS: { label: string; kinds: TaskKind[] }[] = [
-  { label: "Datas – eventos e preparações", kinds: ["evento"] },
-  { label: "Ações mensais", kinds: ["pontual"] },
+  { label: "Datas – eventos e ações do mês", kinds: ["evento", "mes"] },
   { label: "Ações contínuas", kinds: ["continua"] },
   { label: "Ações sem data fixa", kinds: ["sem_data"] },
 ];
@@ -83,17 +85,39 @@ export function stagePreset(kind: "semestres" | "bimestres", year: number): Task
   }));
 }
 
+/**
+ * O que cada tipo aceita (espelha o gatilho `tasks_shape_guard`, 041): acompanhamentos possíveis (o primeiro é o
+ * padrão) e o prazo. Evento: mês a mês até o evento. Ação do mês: uma vez, no mês. Sem data fixa: uma vez (prazo "até"
+ * opcional), por etapas ou mês a mês (cada ocorrência registrada). Contínua: meses escolhidos, sem prazo.
+ */
+export const KIND_RULES: Record<
+  TaskKind,
+  { cadences: readonly TaskCadence[]; due: "evento" | "mes" | "ate" | "nenhum" }
+> = {
+  evento: { cadences: ["mensal"], due: "evento" },
+  mes: { cadences: ["unica"], due: "mes" },
+  sem_data: { cadences: ["unica", "etapas", "continua"], due: "ate" },
+  continua: { cadences: ["continua"], due: "nenhum" },
+};
+
+/** Rótulos do acompanhamento da ação sem data fixa (as mesmas cadências, ditas pelo que a pessoa faz). */
+export const SEM_DATA_CADENCE_LABELS: Partial<Record<TaskCadence, string>> = {
+  unica: "Uma vez",
+  etapas: "Por etapas (semestres, bimestres…)",
+  continua: "Mês a mês, registrando cada ocorrência",
+};
+
 export const DEFAULT_CADENCE: Record<TaskKind, TaskCadence> = {
   evento: "mensal",
+  mes: "unica",
+  sem_data: "unica",
   continua: "continua",
-  sem_data: "etapas",
-  pontual: "unica",
 };
 export const DEFAULT_UNIT: Record<TaskKind, TaskUnit> = {
   evento: "grupo",
-  continua: "grupo",
+  mes: "grupo",
   sem_data: "secao",
-  pontual: "grupo",
+  continua: "grupo",
 };
 
 /** Início do acompanhamento sugerido para a ação de um evento: meses antes do mês do evento (editável no evento). */
@@ -104,7 +128,7 @@ export const DEFAULT_REMIND_DAYS: Record<TaskKind, number> = {
   evento: 30,
   continua: 0,
   sem_data: 0,
-  pontual: 7,
+  mes: 7,
 };
 
 export const CHECK_VALUES = ["ok", "nao", "na"] as const;
@@ -330,3 +354,40 @@ export const isTaskUnit = (value: unknown): value is TaskUnit =>
   typeof value === "string" && (TASK_UNITS as readonly string[]).includes(value);
 export const isDueKind = (value: unknown): value is DueKind =>
   typeof value === "string" && (DUE_KINDS as readonly string[]).includes(value);
+
+/** Prazo padrão de cada tipo quando a ação não diz outro (sem data fixa com data = "até"). */
+export function defaultDueKind(kind: TaskKind, hasDue: boolean): DueKind {
+  if (kind === "mes") return "mes";
+  if (kind === "sem_data" && hasDue) return "ate";
+  return "dia";
+}
+
+/**
+ * O que não vale na combinação de tipo, acompanhamento e prazo (as mesmas regras e mensagens do gatilho
+ * `tasks_shape_guard`, 041). Vazio = vale.
+ */
+export function kindShapeErrors(
+  kind: TaskKind,
+  cadence: TaskCadence,
+  dueOn: string | null | undefined,
+  dueKind: DueKind,
+): string[] {
+  const rules = KIND_RULES[kind];
+  const errors: string[] = [];
+  if (!rules.cadences.includes(cadence)) {
+    errors.push(
+      kind === "evento"
+        ? "A ação de um evento é acompanhada mês a mês até o evento"
+        : kind === "mes"
+          ? "A ação do mês tem um registro só"
+          : kind === "sem_data"
+            ? "Na ação sem data fixa, escolha acompanhar uma vez, por etapas ou mês a mês"
+            : "A ação contínua é acompanhada nos meses escolhidos",
+    );
+  }
+  if (rules.due === "mes" && (dueKind !== "mes" || !dueOn)) errors.push("Escolha o mês da ação do mês");
+  if (rules.due === "ate" && dueOn && (cadence !== "unica" || dueKind !== "ate"))
+    errors.push("Na ação sem data fixa, o prazo é só “até” uma data, quando ela é feita uma vez");
+  if (rules.due === "nenhum" && dueOn) errors.push("A ação contínua não tem prazo");
+  return errors;
+}

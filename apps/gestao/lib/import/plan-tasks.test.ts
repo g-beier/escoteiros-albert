@@ -67,6 +67,24 @@ describe("importação das Ações", () => {
     expect(row.errors.join(" | ")).toMatch(/indicador 999/);
   });
 
+  it("tipo, acompanhamento e prazo que não combinam são erro; pontual é lido como ação do mês", () => {
+    const list = read(
+      "acoes.csv",
+      [
+        "ano;tipo;ação;responsáveis;acompanhamento;data;prazo;meses",
+        "2027;contínua;Contínua com prazo;DME;;30/04/2027;;3",
+        "2027;sem data fixa;Etapas com prazo;DME;por etapas;30/04/2027;até;",
+        "2027;ação do mês;Mês sem mês;DME;;;;",
+        "2027;pontual;Revisão do plano;DME;;01/09/2027;no mês;",
+      ].join("\n") + "\n",
+    );
+    const rows = planBatch([list], state, options).files[0].rows;
+    expect(rows[0].errors).toContain("a ação contínua não tem prazo");
+    expect(rows[1].errors.join(" | ")).toMatch(/só “até” uma data/);
+    expect(rows[2].errors).toContain("escolha o mês da ação do mês");
+    expect(rows[3].errors).toEqual([]);
+  });
+
   it("sem acesso às Ações, as linhas são erro", () => {
     const list = read("acoes.csv", "ano;tipo;ação;responsáveis\n2027;pontual;X;DME\n");
     const row = planBatch([list], { ...state, tasks: undefined }, options).files[0].rows[0];
@@ -154,7 +172,7 @@ describe("importação das Ações", () => {
             short: null,
             eventId: null,
             startsOn: null,
-            dueOn: "2027-04-30",
+            dueOn: null,
             dateText: "A cada ciclo de programa",
             months: [],
             sectionIds: ["s1"],
@@ -170,7 +188,7 @@ describe("importação das Ações", () => {
               { id: "st3", label: "2º ciclo", startsOn: "2027-08-01", endsOn: "2027-12-01" },
             ],
             people: [],
-            dueKind: "mes",
+            dueKind: "dia",
           },
         ],
       },

@@ -5,11 +5,12 @@ import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { NewDialog } from "@/components/tasks/new-task-button";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import type { MonthCard } from "@/lib/tasks/monthly";
 import { CheckGrid } from "@/components/tasks/check-grid";
 import type { TaskState } from "@/lib/tasks/periods";
-import type { TaskKind, TaskRow } from "@/lib/tasks/model";
+import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 /** Cartão da página do mês, com o que quem está logado pode fazer nele. */
 export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
@@ -62,9 +63,16 @@ export function MonthBoard({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setCreating(block.cards[0]?.task.kind ?? defaultKind ?? "pontual")}
+                onClick={() =>
+                  setCreating(
+                    MONTH_BLOCKS.find((b) => b.label === block.label)?.kinds[0] ??
+                      block.cards[0]?.task.kind ??
+                      defaultKind ??
+                      "evento",
+                  )
+                }
               >
-                <IconPlus aria-hidden /> Ação
+                <IconPlus aria-hidden /> Novo
               </Button>
             )}
           </div>
@@ -96,16 +104,8 @@ export function MonthBoard({
       {editing && !editingEvent && (
         <TaskDialog open onOpenChange={(open) => !open && setEditing(null)} context={editContext} task={editing} />
       )}
-      {creating === "evento" && (
-        <EventDialog
-          open
-          onOpenChange={(open) => !open && setCreating(null)}
-          context={context}
-          organizers={context.organizers}
-        />
-      )}
-      {creating && creating !== "evento" && (
-        <TaskDialog open onOpenChange={(open) => !open && setCreating(null)} context={context} defaultKind={creating} />
+      {creating && (
+        <NewDialog open onOpenChange={(open) => !open && setCreating(null)} context={context} defaultKind={creating} />
       )}
     </div>
   );
@@ -151,7 +151,8 @@ function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; 
         </div>
         <div className="flex items-center px-3 pb-2 num text-sm font-semibold text-primary sm:justify-center sm:border-l sm:pb-0">
           <span className="sr-only sm:hidden">Data: </span>
-          {card.date || "—"}
+          {/* rótulos longos ("A cada ciclo de programa") quebram em duas linhas: juntas e centralizadas */}
+          <span className="text-center leading-tight">{card.date || "—"}</span>
         </div>
         <div className="flex items-center px-3 pb-2 text-sm text-primary sm:justify-center sm:border-l sm:pb-0">
           <span className="sr-only sm:hidden">Origem: </span>

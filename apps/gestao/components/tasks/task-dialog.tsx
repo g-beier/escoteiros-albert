@@ -3,19 +3,12 @@
 import { useState } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import {
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldTitle,
-  Field as ChoiceField,
-} from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
 import { OptionSelect } from "@geas/ui/components/option-controls";
-import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
 import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
+import { KindChoice } from "@/components/tasks/kind-choice";
 import { StagesEditor } from "@/components/tasks/stages-editor";
 import { CheckList, Field, MultiPicker, responsibleOptions } from "@/components/tasks/fields";
 import { addMonths, monthName, monthOf, shortRange } from "@/lib/tasks/dates";
@@ -23,30 +16,24 @@ import { originsInput, shortTitle } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
   DEFAULT_LEAD_MONTHS,
+  DEFAULT_REMIND_DAYS,
   DEFAULT_UNIT,
-  DUE_KINDS,
-  DUE_KIND_LABELS,
+  KIND_RULES,
+  SEM_DATA_CADENCE_LABELS,
   TASK_CADENCE_HELP,
   TASK_UNITS,
   TASK_UNIT_HELP,
   TASK_UNIT_LABELS,
-  type DueKind,
-  type TaskCadence,
-  type TaskUnit,
-  DEFAULT_REMIND_DAYS,
-  TASK_CADENCES,
-  TASK_CADENCE_LABELS,
-  TASK_KINDS,
-  TASK_KIND_HELP,
-  TASK_KIND_LABELS,
   type Adult,
   type Area,
   type EventRow,
   type Organizer,
   type SectionInfo,
+  type TaskCadence,
   type TaskKind,
   type TaskPlan,
   type TaskRow,
+  type TaskUnit,
 } from "@/lib/tasks/model";
 
 export type TaskFormContext = {
@@ -59,40 +46,35 @@ export type TaskFormContext = {
   today: string;
 };
 
+/** Tipos que uma ação muda entre si ao editar (o evento é a ação do evento: se edita no próprio evento). */
+export const TASK_ONLY_KINDS = ["mes", "sem_data", "continua"] as const satisfies readonly TaskKind[];
+
+const TITLE_EXAMPLE: Record<TaskKind, string> = {
+  evento: "Ex.: Acampamento de adultos",
+  mes: "Ex.: Revisão do plano",
+  sem_data: "Ex.: Atividades em espaços públicos",
+  continua: "Ex.: Comprovantes digitalizados",
+};
+
 /**
- * Cadastro e edição de uma ação, curto como uma linha da planilha: tipo, o que é, quem responde, quando e a origem.
- * O resto (como acompanhar, meses, seções, aviso, nome curto, observação) fica em "Mais opções", já com o padrão do tipo.
+ * Campos de uma ação de um tipo, curtos como uma linha da planilha: o que é, quem responde, quando (só o que vale para o
+ * tipo: o mês na ação do mês; uma vez com prazo "até", etapas ou mês a mês na sem data fixa; os meses na contínua),
+ * por onde acompanhar e a origem. O resto fica em "Mais opções". Os campos ocultos vão junto (o diálogo não os conhece).
  */
-export function TaskDialog({
-  open,
-  onOpenChange,
-  context,
-  task,
-  defaultKind = "pontual",
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  context: TaskFormContext;
-  task?: TaskRow;
-  defaultKind?: TaskKind;
-}) {
+export function TaskFields({ context, task, kind }: { context: TaskFormContext; task?: TaskRow; kind: TaskKind }) {
   const { plan, areas, adults, sections, events } = context;
-  const [kind, setKind] = useState<TaskKind>(task?.kind ?? defaultKind);
+  const rules = KIND_RULES[kind];
   const [more, setMore] = useState(false);
-  const [cadence, setCadence] = useState<TaskCadence | "">(task?.cadence ?? "");
+  // acompanhamento: só os que valem para o tipo; o escolhido antes de trocar de tipo volta ao padrão se não vale
+  const [chosenCadence, setCadence] = useState<TaskCadence | "">(task?.cadence ?? "");
+  const cadence = chosenCadence && rules.cadences.includes(chosenCadence) ? chosenCadence : DEFAULT_CADENCE[kind];
   const [unit, setUnit] = useState<TaskUnit | "">(task?.unit ?? "");
-  const [dueKind, setDueKind] = useState<DueKind>(task?.dueKind ?? (kind === "pontual" ? "ate" : "dia"));
-  const [eventId, setEventId] = useState(task?.eventId ?? "");
-  const effectiveCadence = cadence || DEFAULT_CADENCE[kind];
   const effectiveUnit = unit || DEFAULT_UNIT[kind];
-  const needsEvent = kind === "evento";
-  // evento se cadastra (e edita) em Eventos: o evento é a ação; aqui só aparece ao editar uma ação de evento antiga
-  const kinds = task?.kind === "evento" ? TASK_KINDS : TASK_KINDS.filter((k) => k !== "evento");
-  // início do acompanhamento: sugestão = DEFAULT_LEAD_MONTHS antes do mês do evento (ajustável)
+  const [eventId, setEventId] = useState(task?.eventId ?? "");
   const [startsOn, setStartsOn] = useState<string | null>(task ? (task.startsOn ?? "") : null);
+  const isEvent = kind === "evento";
   const chosenEvent = events.find((e) => e.id === eventId);
-  const suggestedStart =
-    needsEvent && chosenEvent ? addMonths(monthOf(chosenEvent.startsOn), -DEFAULT_LEAD_MONTHS) : "";
+  const suggestedStart = isEvent && chosenEvent ? addMonths(monthOf(chosenEvent.startsOn), -DEFAULT_LEAD_MONTHS) : "";
   const firstMonth = Math.max(1, plan.startsOn.startsWith(String(plan.year)) ? Number(plan.startsOn.slice(5, 7)) : 1);
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({
     value: String(i + 1),
@@ -103,48 +85,19 @@ export function TaskDialog({
     label: shortTitle(e),
     detail: shortRange(e.startsOn, e.endsOn, plan.year),
   }));
+  // ação de outro tipo ligada a um evento (asterisco na linha do tempo): aparece logo se já existe, senão em "Mais
+  // opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
+  const showLink = !isEvent && (more || !!task?.eventId);
+  const sameKind = task?.kind === kind;
   const id = (name: string) => `task-${task?.id ?? "new"}-${name}`;
-  // ação de outro tipo ligada a um evento (asterisco na linha do tempo): o vínculo aparece logo se já existe, senão em
-  // "Mais opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
-  const showLink = !needsEvent && (more || !!task?.eventId);
 
   return (
-    <ActionDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={task ? "Editar ação" : "Nova ação"}
-      action={saveTask}
-      submitLabel={task ? "Salvar alterações" : "Cadastrar ação"}
-      hidden={{
-        taskId: task?.id ?? "",
-        planId: plan.id,
-        kind,
-        cadence: effectiveCadence,
-        unit: effectiveUnit,
-        dueKind,
-      }}
-    >
-      <fieldset className="m-0 grid gap-1.5 border-0 p-0 sm:col-span-2" data-field="kind" data-field-managed="">
-        <legend className="mb-1.5 text-xs font-medium">Tipo</legend>
-        <RadioGroup
-          value={kind}
-          onValueChange={(value) => setKind(value as TaskKind)}
-          aria-label="Tipo da ação"
-          className="grid gap-2 sm:grid-cols-2"
-        >
-          {kinds.map((value) => (
-            <FieldLabel key={value} htmlFor={id(`kind-${value}`)} className="has-data-checked:border-primary">
-              <ChoiceField orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>{TASK_KIND_LABELS[value]}</FieldTitle>
-                  <FieldDescription>{TASK_KIND_HELP[value]}</FieldDescription>
-                </FieldContent>
-                <RadioGroupItem value={value} id={id(`kind-${value}`)} />
-              </ChoiceField>
-            </FieldLabel>
-          ))}
-        </RadioGroup>
-      </fieldset>
+    <>
+      <input type="hidden" name="taskId" value={task?.id ?? ""} />
+      <input type="hidden" name="planId" value={plan.id} />
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="cadence" value={cadence} />
+      <input type="hidden" name="unit" value={effectiveUnit} />
 
       <Field id={id("title")} name="title" label="Descrição da ação" className="sm:col-span-2">
         <Input
@@ -152,7 +105,7 @@ export function TaskDialog({
           name="title"
           defaultValue={task?.title}
           className="placeholder:text-muted-foreground/85"
-          placeholder={needsEvent ? "Ex.: Acampamento de adultos" : "Ex.: Avaliação da Pastelada"}
+          placeholder={TITLE_EXAMPLE[kind]}
           maxLength={160}
           required
         />
@@ -162,7 +115,7 @@ export function TaskDialog({
         id={id("responsible")}
         name="responsible"
         label="Responsáveis"
-        hint="Selecione quem responde pela ação. Você pode combinar áreas e pessoas."
+        hint="Você pode combinar áreas e pessoas."
         className="sm:col-span-2"
       >
         <MultiPicker
@@ -174,50 +127,86 @@ export function TaskDialog({
         />
       </Field>
 
-      {needsEvent && (
-        <Field id={id("event")} name="eventId" label="Evento" className="sm:col-span-2">
-          <input type="hidden" name="eventId" value={eventId} />
-          <OptionSelect
-            id={id("event")}
-            value={eventId}
-            onValueChange={setEventId}
-            options={eventOptions}
-            placeholder={eventOptions.length ? "Escolha o evento" : "Cadastre o evento primeiro (Eventos)"}
+      {/* Quando: cada tipo mostra só o que vale para ele (041) */}
+      {kind === "mes" && (
+        <Field id={id("dueMonth")} name="dueMonth" label="Mês" hint="A ação vai para Datas, neste mês.">
+          <Input
+            id={id("dueMonth")}
+            name="dueMonth"
+            type="month"
+            defaultValue={sameKind ? (task?.dueOn?.slice(0, 7) ?? "") : ""}
+            min={plan.startsOn.slice(0, 7)}
+            max={`${plan.year}-12`}
+            className="num"
+            required
           />
         </Field>
       )}
-      {showLink && (
-        <Field
-          id={id("eventLink")}
-          name="eventId"
-          label="Evento ligado (opcional)"
-          hint="Liga a ação a um evento do calendário. Com um indicador na origem, o evento ganha um asterisco na linha do tempo que remete a esta ação."
+      {kind === "sem_data" && (
+        <Field id={id("cadence")} name="cadence" label="Como acompanhar" hint={TASK_CADENCE_HELP[cadence]}>
+          <OptionSelect
+            id={id("cadence")}
+            value={cadence}
+            onValueChange={(v) => setCadence(v as TaskCadence)}
+            options={rules.cadences.map((c) => ({ value: c, label: SEM_DATA_CADENCE_LABELS[c] ?? c }))}
+          />
+        </Field>
+      )}
+      {kind === "sem_data" && cadence === "unica" && (
+        <Field id={id("due")} name="dueOn" label="Prazo: até (opcional)" hint="Ex.: inventários até abril.">
+          <Input
+            id={id("due")}
+            name="dueOn"
+            type="date"
+            defaultValue={sameKind && task?.dueKind === "ate" ? (task?.dueOn ?? "") : ""}
+            className="num"
+          />
+        </Field>
+      )}
+      {cadence === "continua" && (
+        <CheckList
+          name="month"
+          legend={kind === "continua" ? "Meses da obrigação" : "Meses acompanhados"}
           className="sm:col-span-2"
-        >
-          <OptionSelect
-            id={id("eventLink")}
-            value={eventId}
-            onValueChange={setEventId}
-            options={eventOptions}
-            emptyLabel="Nenhum evento"
-          />
-        </Field>
-      )}
-      {!needsEvent && <input type="hidden" name="eventId" value={eventId} />}
-
-      <Field
-        id={id("cadence")}
-        name="cadence"
-        label="Frequência do acompanhamento"
-        hint={TASK_CADENCE_HELP[effectiveCadence]}
-      >
-        <OptionSelect
-          id={id("cadence")}
-          value={effectiveCadence}
-          onValueChange={(v) => setCadence(v as TaskCadence)}
-          options={TASK_CADENCES.map((c) => ({ value: c, label: TASK_CADENCE_LABELS[c] }))}
+          options={monthOptions}
+          defaultValue={
+            task?.months.length
+              ? task.months.map(String)
+              : monthOptions.filter((o) => Number(o.value) >= firstMonth).map((o) => o.value)
+          }
         />
-      </Field>
+      )}
+      {cadence === "etapas" && <StagesEditor plan={plan} initial={task?.stages ?? []} />}
+      {isEvent && (
+        <>
+          <Field id={id("event")} name="eventId" label="Evento" className="sm:col-span-2">
+            <input type="hidden" name="eventId" value={eventId} />
+            <OptionSelect
+              id={id("event")}
+              value={eventId}
+              onValueChange={setEventId}
+              options={eventOptions}
+              placeholder={eventOptions.length ? "Escolha o evento" : "Cadastre o evento primeiro (Eventos)"}
+            />
+          </Field>
+          <Field
+            id={id("starts")}
+            label="Acompanhar a partir de"
+            name="startsOn"
+            hint={`Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`}
+          >
+            <Input
+              id={id("starts")}
+              name="startsOn"
+              type="date"
+              value={startsOn ?? suggestedStart}
+              onChange={(e) => setStartsOn(e.target.value)}
+              className="num"
+            />
+          </Field>
+        </>
+      )}
+
       <Field id={id("unit")} name="unit" label="Acompanhar por" hint={TASK_UNIT_HELP[effectiveUnit]}>
         <OptionSelect
           id={id("unit")}
@@ -226,19 +215,6 @@ export function TaskDialog({
           options={TASK_UNITS.map((u) => ({ value: u, label: TASK_UNIT_LABELS[u] }))}
         />
       </Field>
-
-      {effectiveCadence === "continua" && (
-        <CheckList
-          name="month"
-          legend="Meses acompanhados"
-          className="sm:col-span-2"
-          options={monthOptions}
-          defaultValue={
-            task?.months.map(String) ?? monthOptions.filter((o) => Number(o.value) >= firstMonth).map((o) => o.value)
-          }
-        />
-      )}
-      {effectiveCadence === "etapas" && <StagesEditor plan={plan} initial={task?.stages ?? []} />}
       {effectiveUnit === "secao" && (
         <>
           <CheckList
@@ -262,7 +238,7 @@ export function TaskDialog({
           id={id("person")}
           name="person"
           label="Pessoas acompanhadas"
-          hint="Selecione as pessoas cujos resultados serão registrados na grade."
+          hint="Uma linha por pessoa na grade (ex.: quem vai se inscrever num curso)."
           className="sm:col-span-2"
         >
           <MultiPicker
@@ -277,74 +253,11 @@ export function TaskDialog({
         </Field>
       )}
 
-      {effectiveCadence === "mensal" && (
-        <Field
-          id={id("starts")}
-          label="Acompanhar a partir de"
-          name="startsOn"
-          hint={
-            needsEvent && chosenEvent
-              ? `Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`
-              : "Deixe em branco para começar neste mês."
-          }
-        >
-          <Input
-            id={id("starts")}
-            name="startsOn"
-            type="date"
-            value={startsOn ?? suggestedStart}
-            onChange={(e) => setStartsOn(e.target.value)}
-            className="num"
-          />
-        </Field>
-      )}
-      {(!needsEvent || more) && (
-        <>
-          <Field id={id("dueKind")} name="dueKind" label="Prazo">
-            <OptionSelect
-              id={id("dueKind")}
-              value={dueKind}
-              onValueChange={(v) => setDueKind(v as DueKind)}
-              options={DUE_KINDS.map((k) => ({ value: k, label: DUE_KIND_LABELS[k] }))}
-            />
-          </Field>
-          {dueKind === "mes" ? (
-            <Field id={id("dueMonth")} name="dueMonth" label="Mês">
-              <Input
-                id={id("dueMonth")}
-                name="dueMonth"
-                type="month"
-                defaultValue={task?.dueOn?.slice(0, 7) ?? ""}
-                className="num"
-              />
-            </Field>
-          ) : (
-            <Field
-              id={id("due")}
-              label={needsEvent ? "Data (vazio = a do evento)" : "Data"}
-              name="dueOn"
-              hint="Deixe em branco se a ação não tiver prazo."
-            >
-              <Input id={id("due")} name="dueOn" type="date" defaultValue={task?.dueOn ?? ""} className="num" />
-            </Field>
-          )}
-        </>
-      )}
-      <Field
-        id={id("dateText")}
-        label="Data como na planilha"
-        name="dateText"
-        hint="Use um rótulo como “Semanalmente” para exibir no lugar da data calculada."
-        className="sm:col-span-2"
-      >
-        <Input id={id("dateText")} name="dateText" defaultValue={task?.dateText ?? ""} maxLength={40} />
-      </Field>
-
       <Field
         id={id("origins")}
         name="origins"
         label="Origem"
-        hint="Informe a origem da ação, como um indicador (059), o calendário ou um documento (Doc01)."
+        hint="Indicador (059), calendário ou documento (Doc01)."
         className="sm:col-span-2"
       >
         <Input
@@ -361,7 +274,25 @@ export function TaskDialog({
           Mais opções
         </Button>
       </div>
-      {more && (
+      {showLink && (
+        <Field
+          id={id("eventLink")}
+          name="eventId"
+          label="Evento ligado (opcional)"
+          hint="Com um indicador na origem, o evento ganha um asterisco na linha do tempo que remete a esta ação."
+          className="sm:col-span-2"
+        >
+          <OptionSelect
+            id={id("eventLink")}
+            value={eventId}
+            onValueChange={setEventId}
+            options={eventOptions}
+            emptyLabel="Nenhum evento"
+          />
+        </Field>
+      )}
+      {!isEvent && <input type="hidden" name="eventId" value={eventId} />}
+      {more ? (
         <>
           <Field id={id("remind")} name="remindDays" label="Avisar no Início (dias antes)">
             <Input
@@ -375,14 +306,65 @@ export function TaskDialog({
               className="num"
             />
           </Field>
-          <Field id={id("short")} name="short" label="Nome curto" hint="Usado no Calendário e nos PDFs. Ex.: CDE, AGG.">
+          <Field id={id("short")} name="short" label="Nome curto" hint="No Calendário e nos PDFs. Ex.: CDE, AGG.">
             <Input id={id("short")} name="short" defaultValue={task?.short ?? ""} maxLength={24} />
+          </Field>
+          <Field
+            id={id("dateText")}
+            label="Data como na planilha"
+            name="dateText"
+            hint="Rótulo no lugar da data calculada. Ex.: A cada ciclo de programa."
+            className="sm:col-span-2"
+          >
+            <Input id={id("dateText")} name="dateText" defaultValue={task?.dateText ?? ""} maxLength={40} />
           </Field>
           <Field id={id("notes")} name="notes" label="Observação" className="sm:col-span-2">
             <Textarea id={id("notes")} name="notes" defaultValue={task?.notes ?? ""} maxLength={2000} rows={2} />
           </Field>
         </>
+      ) : (
+        // fechado, "Mais opções" mantém o que a ação já tem (senão salvar apagaria)
+        <>
+          {task?.remindDays != null && <input type="hidden" name="remindDays" value={task.remindDays} />}
+          {task?.short && <input type="hidden" name="short" value={task.short} />}
+          {task?.dateText && <input type="hidden" name="dateText" value={task.dateText} />}
+          {task?.notes && <input type="hidden" name="notes" value={task.notes} />}
+        </>
       )}
+    </>
+  );
+}
+
+/**
+ * Edição de uma ação (o cadastro novo é o "Novo", `NewDialog`). O tipo muda entre ação do mês, sem data fixa e
+ * contínua; a ação de um evento se edita no próprio evento.
+ */
+export function TaskDialog({
+  open,
+  onOpenChange,
+  context,
+  task,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  context: TaskFormContext;
+  task: TaskRow;
+}) {
+  const [kind, setKind] = useState<TaskKind>(task.kind);
+  const kinds: readonly TaskKind[] = task.kind === "evento" ? ["evento"] : TASK_ONLY_KINDS;
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Editar ação"
+      action={saveTask}
+      submitLabel="Salvar alterações"
+      hidden={{}}
+    >
+      {kinds.length > 1 && (
+        <KindChoice value={kind} onValueChange={setKind} kinds={kinds} idPrefix={`task-${task.id}`} />
+      )}
+      <TaskFields context={context} task={task} kind={kind} />
     </ActionDialog>
   );
 }

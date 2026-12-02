@@ -9,6 +9,7 @@ import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import { deleteEvent } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
 import type { EventRow, Organizer, TaskRow } from "@/lib/tasks/model";
@@ -50,7 +51,7 @@ export function EventsTable({
       {canCreate && (
         <div className="mb-3 flex justify-end">
           <Button onClick={() => setCreating(true)}>
-            <IconPlus aria-hidden /> Novo evento
+            <IconPlus aria-hidden /> Novo
           </Button>
         </div>
       )}
@@ -179,11 +180,11 @@ export function EventsTable({
         </div>
       )}
       {creating && (
-        <EventDialog
+        <NewDialog
           open
           onOpenChange={(open) => !open && setCreating(false)}
-          context={context}
-          organizers={organizers}
+          context={{ ...context, organizers }}
+          defaultKind="evento"
         />
       )}
       {editing && (
