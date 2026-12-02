@@ -88,7 +88,7 @@ export function TaskDialog({
   const needsEvent = kind === "evento";
   // evento se cadastra (e edita) em Eventos: o evento é a ação; aqui só aparece ao editar uma ação de evento antiga
   const kinds = task?.kind === "evento" ? TASK_KINDS : TASK_KINDS.filter((k) => k !== "evento");
-  // início do acompanhamento: sugestão = antecedência do órgão antes do mês do evento (ajustável)
+  // início do acompanhamento: sugestão = DEFAULT_LEAD_MONTHS antes do mês do evento (ajustável)
   const [startsOn, setStartsOn] = useState<string | null>(task ? (task.startsOn ?? "") : null);
   const chosenEvent = events.find((e) => e.id === eventId);
   const suggestedStart =
@@ -104,6 +104,9 @@ export function TaskDialog({
     detail: shortRange(e.startsOn, e.endsOn, plan.year),
   }));
   const id = (name: string) => `task-${task?.id ?? "new"}-${name}`;
+  // ação de outro tipo ligada a um evento (asterisco na linha do tempo): o vínculo aparece logo se já existe, senão em
+  // "Mais opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
+  const showLink = !needsEvent && (more || !!task?.eventId);
 
   return (
     <ActionDialog
@@ -183,7 +186,24 @@ export function TaskDialog({
           />
         </Field>
       )}
-      {!needsEvent && <input type="hidden" name="eventId" value="" />}
+      {showLink && (
+        <Field
+          id={id("eventLink")}
+          name="eventId"
+          label="Evento ligado (opcional)"
+          hint="Liga a ação a um evento do calendário. Com um indicador na origem, o evento ganha um asterisco na linha do tempo que remete a esta ação."
+          className="sm:col-span-2"
+        >
+          <OptionSelect
+            id={id("eventLink")}
+            value={eventId}
+            onValueChange={setEventId}
+            options={eventOptions}
+            emptyLabel="Nenhum evento"
+          />
+        </Field>
+      )}
+      {!needsEvent && <input type="hidden" name="eventId" value={eventId} />}
 
       <Field
         id={id("cadence")}
