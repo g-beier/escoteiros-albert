@@ -1,4 +1,4 @@
-// Linha do tempo (aba Datas do Doc 04): colunas = semanas (segunda a domingo, rotuladas pelo sábado), linhas = órgãos.
+// Linha do tempo (aba Datas do Doc 04): colunas = sábados (cada data vai para o sábado mais próximo), linhas = órgãos.
 // Cada evento ocupa da preparação (barra clara, com quem prepara) até o fim do evento; eventos que não se encostam
 // dividem a mesma faixa, como na planilha. O período começa com uma margem em novembro do ano anterior (a transição).
 // O mesmo cálculo desenha a tela e o PDF.
@@ -9,10 +9,13 @@ import type { EventRow, Organizer, PlanMonth, TaskRow } from "@/lib/tasks/model"
 
 export type TimelineColumn = { saturday: string; month: string };
 
-/** Sábado da semana (segunda a domingo) de uma data. */
+/**
+ * Sábado mais próximo de uma data, como na planilha (Dia do Fundador, segunda 22.2, fica no sábado 20.2): domingo a
+ * terça vão para o sábado anterior; quarta a sexta, para o seguinte. Nunca empata (a semana tem 7 dias).
+ */
 export function saturdayOf(date: string): string {
   const day = weekday(date); // 0 = domingo
-  return addDays(date, day === 0 ? -1 : 6 - day);
+  return addDays(date, day <= 2 ? -(day + 1) : 6 - day);
 }
 
 /** Primeiro dia mostrado: o menor entre o início do acompanhamento e 1º de novembro do ano anterior. */
@@ -20,7 +23,7 @@ export const timelineStart = (plan: { year: number; startsOn: string }) =>
   plan.startsOn < `${plan.year - 1}-11-01` ? plan.startsOn : `${plan.year - 1}-11-01`;
 
 /**
- * Colunas da linha do tempo: uma por semana (segunda a domingo, rotulada pelo sábado), da semana do início
+ * Colunas da linha do tempo: uma por sábado (cada uma cobre de quarta a terça, os dias mais perto dele), do sábado do início
  * (`timelineStart`) até a última semana de dezembro. Semestre 1 = a margem + janeiro a junho; 2 = julho a dezembro.
  */
 export function timelineColumns(plan: { year: number; startsOn: string }, half?: 1 | 2 | null): TimelineColumn[] {
@@ -38,9 +41,9 @@ export function timelineColumns(plan: { year: number; startsOn: string }, half?:
   return columns;
 }
 
-/** Primeiro e último dia cobertos pelas colunas (segunda da primeira semana, domingo da última). */
+/** Primeiro e último dia cobertos pelas colunas (quarta antes do primeiro sábado, terça depois do último). */
 export function columnsRange(columns: TimelineColumn[]) {
-  return { first: addDays(columns[0].saturday, -5), last: addDays(columns[columns.length - 1].saturday, 1) };
+  return { first: addDays(columns[0].saturday, -3), last: addDays(columns[columns.length - 1].saturday, 3) };
 }
 
 /** Meses do cabeçalho: cada mês com a primeira coluna e quantas colunas ocupa. */
@@ -54,7 +57,7 @@ export function monthSpans(columns: TimelineColumn[]) {
   return spans;
 }
 
-/** Coluna de uma data: a semana (segunda a domingo) que a contém; sábado e domingo ficam juntos. Fora = null. */
+/** Coluna de uma data: a do sábado mais próximo (sábado e domingo ficam juntos). Fora = null. */
 export function columnOf(columns: TimelineColumn[], date: string): number | null {
   if (columns.length === 0) return null;
   const { first, last } = columnsRange(columns);

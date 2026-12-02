@@ -67,7 +67,7 @@ Os mesmos cinco níveis dos outros módulos, em `memberships.tasks_role`:
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `/acoes/mes/[aaaa-mm]`                                 | Página do mês (padrão: o mês atual dentro do plano). Por tipo ou por responsável; "Só as minhas"; Relatórios.       |
 | `/acoes/lista`                                         | Todas as ações, por mês, tipo ou responsável, com busca e situação. `/acoes/[id]`: o ano inteiro de uma ação.       |
-| `/acoes/linha-do-tempo`                                | Gantt próprio: uma coluna por semana (rótulo no sábado) × órgãos; barra clara da preparação desde o início do acompanhamento e o bloco do evento nas semanas dele; cartão com "Acompanhar ação" e "Ver evento". |
+| `/acoes/linha-do-tempo`                                | Gantt próprio: uma coluna por sábado (cada data vai para o sábado mais próximo: domingo a terça no anterior, quarta a sexta no seguinte) × órgãos; barra clara da preparação desde o início do acompanhamento e o bloco do evento nas semanas dele; cartão com "Acompanhar ação" e "Ver evento". |
 | `/acoes/eventos`                                       | Uma lista só, por data: eventos do grupo e de outros órgãos, com o órgão, o prazo de inscrição e a ação de cada um. |
 | `/acoes/presenca`                                      | Matriz evento × adulto (escotistas por seção, Diretoria).                                                           |
 | `/acoes/espacos`                                       | Reserva de espaços do mês.                                                                                          |

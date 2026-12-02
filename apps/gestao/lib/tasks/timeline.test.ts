@@ -46,15 +46,23 @@ describe("colunas", () => {
     expect(columns.find((c) => c.saturday === "2027-01-02")?.month).toBe("2027-01-01");
     expect(columns.find((c) => c.saturday === "2027-05-01")?.month).toBe("2027-05-01");
     expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 5 });
-    expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0].saturday).toBe("2026-09-05");
+    // início numa terça (1º.9): o sábado mais próximo é 29.8, que fica no cabeçalho de setembro
+    expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0]).toEqual({
+      saturday: "2026-08-29",
+      month: "2026-09-01",
+    });
     expect(timelineColumns(plan, 2)[0].saturday).toBe("2027-07-03");
     expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-07-03", month: "2027-06-01" });
   });
-  it("semana de segunda a domingo: sábado e domingo na mesma coluna", () => {
+  it("cada data no sábado mais próximo: domingo a terça no anterior, quarta a sexta no seguinte", () => {
     const sat = columnOf(columns, "2027-01-16");
-    expect(columnOf(columns, "2027-01-17")).toBe(sat);
-    expect(columnOf(columns, "2027-01-11")).toBe(sat);
-    expect(columnOf(columns, "2027-01-10")).toBe(sat! - 1);
+    expect(columnOf(columns, "2027-01-17")).toBe(sat); // domingo
+    expect(columnOf(columns, "2027-01-19")).toBe(sat); // terça
+    expect(columnOf(columns, "2027-01-13")).toBe(sat); // quarta antes
+    expect(columnOf(columns, "2027-01-12")).toBe(sat! - 1); // terça antes
+    expect(columnOf(columns, "2027-01-20")).toBe(sat! + 1); // quarta depois
+    // Dia do Fundador, segunda 22.2: no sábado 20.2, não no 27.2
+    expect(columns[columnOf(columns, "2027-02-22")!].saturday).toBe("2027-02-20");
     expect(columnOf(columns, "2026-10-20")).toBeNull();
   });
 });
@@ -87,12 +95,12 @@ describe("faixas", () => {
     });
     expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"]);
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
-    // preparação desde dezembro (na margem); CDE de segunda 25 a sexta 29.01 numa coluna, "25-29 - CDE" (11
-    // caracteres) avança uma coluna para a esquerda
+    // preparação desde dezembro (na margem); CDE de segunda 25 (sábado mais próximo: 23) a sexta 29 (sábado 30)
+    // ocupa as duas colunas; "25-29 - CDE" (11 caracteres) cabe nelas
     expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
     expect(cde.label).toBe("25-29 - CDE");
     expect([cde.start, cde.end, cde.blockStart, cde.prepLabel, cde.prepStartsOn]).toEqual([
-      jan + 4,
+      jan + 3,
       jan + 4,
       jan + 3,
       "DME",
