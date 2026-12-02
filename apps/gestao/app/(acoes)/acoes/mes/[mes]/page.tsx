@@ -51,7 +51,7 @@ export default async function MonthPage({
             title={`Acompanhamento – ${monthTitle(month)}`}
             crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Acompanhamento" }]}
           />
-          <NoPlan canManage={member.tasks.canReview} year={Number(month.slice(0, 4))} />
+          <NoPlan canManage={member.tasks.canReview} />
         </PageBody>
       </div>
     );

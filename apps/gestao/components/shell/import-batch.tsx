@@ -6,11 +6,14 @@ import { IconChevronRight, IconDownload, IconFileText, IconFileUpload, IconUploa
 import { importFiles } from "@/app/(gestao)/importar/actions";
 import { Badge } from "@geas/ui/components/badge";
 import { Button, buttonVariants } from "@geas/ui/components/button";
+import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Spinner } from "@geas/ui/components/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
+import { branchLabels, type ScoutBranch } from "@/lib/associates/model";
 import { decodeBytes } from "@/lib/finance/statement-import";
 import { FILES, MODULE_NAMES, fileSpec, type Module } from "@/lib/import/contract";
 import { EXPORTABLE, templateCsv } from "@/lib/import/export";
@@ -22,6 +25,7 @@ import {
   type PlannedFile,
   type PlannedRow,
   type RowAction,
+  type SectionChoice,
 } from "@/lib/import/plan";
 import { readImportFile } from "@/lib/import/read";
 import type { ImportState } from "@/lib/import/state";
@@ -59,6 +63,7 @@ export function ImportBatch({
 }) {
   const [pending, startTransition] = useTransition();
   const [loaded, setLoaded] = useState<Loaded[]>([]);
+  const [sectionChoices, setSectionChoices] = useState<Record<string, SectionChoice>>({});
 
   const [dragging, setDragging] = useState(false);
   const read = useMemo(
@@ -80,9 +85,9 @@ export function ImportBatch({
       planBatch(
         read.flatMap((item) => (item.file ? [item.file] : [])),
         state,
-        options,
+        { ...options, sectionChoices },
       ),
-    [read, state, options],
+    [read, state, options, sectionChoices],
   );
   const blocking = [...readErrors, ...notAllowed, ...plan.errors];
   // linhas novas e alteradas (o payload pode juntar linhas: na vida escoteira, uma entrada por pessoa)
@@ -114,15 +119,20 @@ export function ImportBatch({
     setLoaded((current) => [...current.filter((file) => !next.some((added) => added.name === file.name)), ...next]);
   }
 
+  function clearFiles() {
+    setLoaded([]);
+    setSectionChoices({});
+  }
+
   function runImport() {
     startTransition(async () => {
-      const result = await importFiles(loaded);
+      const result = await importFiles(loaded, sectionChoices);
       if (result.error) {
         toast.error(result.error, { duration: 15000 });
         return;
       }
       toast.success(result.success);
-      setLoaded([]);
+      clearFiles();
     });
   }
 
@@ -179,7 +189,10 @@ export function ImportBatch({
                       type="button"
                       className="ml-1 cursor-pointer"
                       aria-label={`Tirar ${item.name}`}
-                      onClick={() => setLoaded((current) => current.filter((file) => file.name !== item.name))}
+                      onClick={() => {
+                        setLoaded((current) => current.filter((file) => file.name !== item.name));
+                        if (item.file?.kind === "pessoas" || item.file?.kind === "secoes") setSectionChoices({});
+                      }}
                     >
                       <IconX className="size-3" />
                     </button>
@@ -187,6 +200,65 @@ export function ImportBatch({
                 </li>
               ))}
             </ul>
+          )}
+          {plan.sectionSuggestions.length > 0 && (
+            <fieldset className="grid gap-3 rounded-md border p-3">
+              <legend className="px-1 text-sm font-semibold">Seções sugeridas</legend>
+              <p className="m-0 text-xs text-muted-foreground">
+                Para cada seção nova no CSV, confirme ou edite o nome sugerido, ou escolha uma seção existente do mesmo
+                ramo.
+              </p>
+              {plan.sectionSuggestions.map((section, index) => {
+                const choice = sectionChoices[section.key];
+                const selectId = `import-section-destination-${index}`;
+                const nameId = `import-section-name-${index}`;
+                const choose = (value: SectionChoice) =>
+                  setSectionChoices((current) => ({ ...current, [section.key]: value }));
+                return (
+                  <div key={section.key} className="grid gap-2 border-t pt-3 md:grid-cols-3 md:items-end">
+                    <div className="grid gap-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        {branchLabels[section.branch as ScoutBranch]}
+                      </span>
+                      <span className="text-sm font-medium break-words">{section.name}</span>
+                    </div>
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor={selectId}>
+                        Destino <span className="sr-only">de {section.name}</span>
+                      </Label>
+                      <OptionSelect
+                        id={selectId}
+                        value={choice?.kind === "existing" ? choice.id : "new"}
+                        options={[
+                          { value: "new", label: "Criar nova seção" },
+                          ...section.existing.map(({ id, name }) => ({ value: id, label: name })),
+                        ]}
+                        disabled={pending}
+                        onValueChange={(value) =>
+                          choose(
+                            value === "new" ? { kind: "new", name: section.name } : { kind: "existing", id: value },
+                          )
+                        }
+                      />
+                    </div>
+                    {choice?.kind !== "existing" && (
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={nameId}>
+                          Nome da nova seção <span className="sr-only">para {section.name}</span>
+                        </Label>
+                        <Input
+                          id={nameId}
+                          value={choice?.name ?? section.name}
+                          maxLength={60}
+                          disabled={pending}
+                          onChange={(event) => choose({ kind: "new", name: event.target.value })}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </fieldset>
           )}
           {blocking.length > 0 && (
             <ul role="alert" className="m-0 grid gap-1 pl-4 text-xs text-destructive">
@@ -205,7 +277,7 @@ export function ImportBatch({
                     ? `Importar ${toSend} ${toSend === 1 ? "linha" : "linhas"}`
                     : "Nada a importar"}
               </Button>
-              <Button variant="ghost" onClick={() => setLoaded([])} disabled={pending}>
+              <Button variant="ghost" onClick={clearFiles} disabled={pending}>
                 Limpar
               </Button>
               <span className="text-xs text-muted-foreground">

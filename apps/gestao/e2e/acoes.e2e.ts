@@ -31,10 +31,12 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(page).toHaveURL(/\/acoes\/mes\/\d{4}-\d{2}$/);
   await expect(page.locator("html")).toHaveAttribute("data-app", "acoes");
 
-  await page.goto(`/acoes/configuracoes/plano?novo=${year}`);
+  await page.goto("/acoes/configuracoes/plano?novo=1");
+  await page.getByLabel("Ano", { exact: true }).fill(String(year));
   await page.getByLabel("Acompanhar a partir de").fill(`${year}-01-01`);
   await page.getByRole("button", { name: "Criar o plano" }).click();
-  await expect(page.getByText(`Programa de ${year} criado.`)).toBeVisible();
+  await expect(page).toHaveURL(`/acoes/configuracoes/plano?ano=${year}`);
+  await expect(page.getByRole("heading", { name: `Plano de ${year}` })).toBeVisible();
 
   await page.goto("/acoes/eventos");
   await page.getByRole("button", { name: "Novo evento" }).click();

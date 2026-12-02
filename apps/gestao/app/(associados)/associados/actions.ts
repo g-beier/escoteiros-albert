@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { date, id, notes, optionalId, text } from "./form-data";
+import { date, id, ids, notes, optionalId, text } from "./form-data";
 import { isFunctionKind } from "@/lib/associates/controls";
 import { isRegistration, isScoutBranch, NICKNAME_MAX, type ScoutBranch } from "@/lib/associates/model";
 import { isKinship, kinshipNoteError } from "@/lib/associates/relatives";
@@ -78,6 +78,41 @@ export async function reviewAssociate(_previous: ActionResult, formData: FormDat
     revalidate();
     revalidatePath("/");
     return "Cadastro marcado como revisado.";
+  });
+}
+
+/** As duas edições cadastrais gravam o lote inteiro na mesma transação. */
+export async function editAssociatesBulk(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(associatesEditorOrError, async ({ db, groupId }) => {
+    const selectedIds = ids(formData, "associateId");
+    if (!selectedIds.length) throw new InputError("Selecione pelo menos um associado.");
+    const operation = text(formData, "operation");
+    let count: number;
+    let label: string;
+    if (operation === "placement") {
+      const section = text(formData, "sectionId");
+      if (!section) throw new InputError("Escolha a seção de destino ou selecione “Sem seção”.", "sectionId");
+      const sectionId = section === "none" ? null : id(formData, "sectionId");
+      const patrolId = optionalId(formData, "patrolId");
+      if (patrolId && !sectionId) throw new InputError("Escolha uma seção para atribuir a equipe.", "patrolId");
+      count = await associates.bulkEdit(db, groupId, selectedIds, { operation, sectionId, patrolId });
+      label = count === 1 ? "cadastro atualizado" : "cadastros atualizados";
+    } else if (operation === "leave") {
+      count = await associates.bulkEdit(db, groupId, selectedIds, {
+        operation,
+        date: date(formData, "date", "a data do desligamento", true),
+        reason: notes(formData, "reason", 120, "Motivo"),
+      });
+      label = count === 1 ? "associado desligado" : "associados desligados";
+    } else if (operation === "review") {
+      count = await associates.review(db, groupId, selectedIds);
+      label = count === 1 ? "cadastro marcado como revisado" : "cadastros marcados como revisados";
+    } else {
+      throw new InputError("Escolha uma ação em lote.");
+    }
+    revalidate();
+    revalidatePath("/");
+    return { success: count ? `${count} ${label}.` : "Nenhum cadastro precisou de alteração.", tone: "neutral" };
   });
 }
 

@@ -1093,6 +1093,10 @@ export type Functions = {
   associates_quarantined_names: { Args: { p_group_id: string }; Returns: string[] };
   associates_rejoin: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
   associates_request_deletion: { Args: { p_associate_id: string; p_reason: string }; Returns: string };
+  associates_bulk_edit: {
+    Args: { p_group_id: string; p_ids: string[]; p_operation: string; p_section_id?: string | null; p_patrol_id?: string | null; p_date?: string | null; p_reason?: string | null };
+    Returns: number;
+  };
   associates_review: { Args: { p_group_id: string; p_associate_ids: string[] }; Returns: number };
   associates_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   associates_section_alert_rows: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean; branch: Enums["scout_branch"]; birth_date: string; promise_date: string; transition_started_on: string }[] };

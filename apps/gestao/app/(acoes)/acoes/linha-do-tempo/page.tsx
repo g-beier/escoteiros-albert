@@ -81,7 +81,7 @@ export default async function TimelinePage({
         <AppHeader current="/acoes/linha-do-tempo" member={member} />
         <PageBody>
           {header}
-          <NoPlan canManage={member.tasks.canReview} year={Number(ctx.today.slice(0, 4)) + 1} />
+          <NoPlan canManage={member.tasks.canReview} />
         </PageBody>
       </div>
     );

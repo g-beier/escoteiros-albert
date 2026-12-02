@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planBatch, planTotals } from "@/lib/import/plan";
+import { planBatch, planTotals, type PlanOptions } from "@/lib/import/plan";
 import { readImportFile } from "@/lib/import/read";
 import { EMPTY_FINANCE, EMPTY_INVENTORY, EMPTY_LIFE, type ImportState, type StatePerson } from "@/lib/import/state";
 
@@ -49,11 +49,11 @@ const STATE: ImportState = {
   ],
 };
 
-const plan = (files: Record<string, string>, state = STATE) =>
+const plan = (files: Record<string, string>, state = STATE, options: PlanOptions = OPTIONS) =>
   planBatch(
     Object.entries(files).map(([name, text]) => readImportFile(name, text).file!),
     state,
-    OPTIONS,
+    options,
   );
 
 describe("pessoas.csv", () => {
@@ -83,6 +83,66 @@ describe("pessoas.csv", () => {
       patrol: "Patrulha Lobo",
     });
     expect(planTotals(file)).toEqual({ nova: 2, atualiza: 1, igual: 1, erro: 2 });
+  });
+
+  it("propõe uma seção por nome e ramo e permite trocar pelo cadastro existente", () => {
+    const files = {
+      "pessoas.csv":
+        "nome;ramo;seção;patrulha\nCaio Reis;escoteiro;Tropa do CSV;Patrulha Lobo\nDavi Reis;escoteiro;TROPA DO CSV;\n",
+    };
+    const preview = plan(files);
+    expect(preview.sectionSuggestions).toEqual([
+      {
+        key: "escoteiro|tropa do csv",
+        branch: "escoteiro",
+        name: "Tropa do CSV",
+        existing: [{ id: "s2", name: "Tropa Tupã" }],
+      },
+    ]);
+    const result = plan(files, STATE, {
+      ...OPTIONS,
+      sectionChoices: { "escoteiro|tropa do csv": { kind: "existing", id: "s2" } },
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.files[0].creations).toEqual([]);
+    expect(result.files[0].payload.map(({ section, patrol }) => [section, patrol])).toEqual([
+      ["Tropa Tupã", "Patrulha Lobo"],
+      ["Tropa Tupã", null],
+    ]);
+  });
+
+  it("usa o nome editado em todo o lote, inclusive no cadastro da seção e na função do escotista", () => {
+    const files = {
+      "secoes.csv": "ramo;seção;patrulha\nescoteiro;Tropa do CSV;Patrulha Pinguim\n",
+      "pessoas.csv": "nome;ramo;seção\nCaio Reis;escoteiro;Tropa do CSV\nAdulto Novo;adulto;\n",
+      "funcoes.csv": "pessoa;função;seção\nAdulto Novo;escotista;Tropa do CSV\n",
+    };
+    const result = plan(files, STATE, {
+      ...OPTIONS,
+      sectionChoices: { "escoteiro|tropa do csv": { kind: "new", name: "  Tropa  Renomeada " } },
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.sectionSuggestions).toHaveLength(1);
+    expect(result.files.map((file) => file.payload[0]?.section)).toEqual([
+      "Tropa Renomeada",
+      "Tropa Renomeada",
+      "Tropa Renomeada",
+    ]);
+    expect(result.files.flatMap((file) => file.creations)).toEqual([
+      'Nova seção "Tropa Renomeada" (escoteiro)',
+      'Nova patrulha "Patrulha Pinguim" em Tropa Renomeada',
+    ]);
+  });
+
+  it("bloqueia destinos de outro ramo ou nomes que já existem", () => {
+    const files = { "pessoas.csv": "nome;ramo;seção\nCaio Reis;escoteiro;Tropa do CSV\n" };
+    const key = "escoteiro|tropa do csv";
+    expect(
+      plan(files, STATE, { ...OPTIONS, sectionChoices: { [key]: { kind: "existing", id: "s1" } } }).errors[0],
+    ).toContain("seção ativa do mesmo ramo");
+    expect(
+      plan(files, STATE, { ...OPTIONS, sectionChoices: { [key]: { kind: "new", name: "Tropa Tupa" } } }).errors[0],
+    ).toContain("Já existe uma seção");
   });
 
   it("nome em quarentena (exclusão pedida) cadastra de novo, com aviso", () => {

@@ -368,7 +368,7 @@ export async function deleteBooking(_previous: ActionResult, formData: FormData)
 // Configurações ------------------------------------------------------------------------------------------------------
 
 export async function savePlan(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+  const result = await runAction(tasksEditorOrError, async ({ db, groupId }) => {
     const year = Number(text(formData, "year"));
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new InputError("Confira o ano.", "year");
     const status = text(formData, "status") || "rascunho";
@@ -383,8 +383,12 @@ export async function savePlan(_previous: ActionResult, formData: FormData): Pro
       notes: notes(formData, "notes", 2000) ?? "",
     });
     revalidate();
-    return planId ? "Plano salvo." : `Programa de ${year} criado.`;
+    return "Plano salvo.";
   });
+  if (result.success && !text(formData, "planId")) {
+    redirect(`/acoes/configuracoes/plano?ano=${Number(text(formData, "year"))}`);
+  }
+  return result;
 }
 
 export async function savePlanMonth(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

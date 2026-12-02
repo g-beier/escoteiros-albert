@@ -15,15 +15,14 @@ import { monthHeading, monthName } from "@/lib/tasks/dates";
 import { PLAN_STATUSES, PLAN_STATUS_LABELS, type PlanMonth, type SectionInfo, type TaskPlan } from "@/lib/tasks/model";
 
 /** Criar ou alterar o Programa de Grupo de um ano. */
-export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; newYear: number; canManage: boolean }) {
+export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage: boolean }) {
   const [state, action, pending] = useActionState(savePlan, {});
   useActionToast(state);
   const [status, setStatus] = useState<string>(plan?.status ?? "rascunho");
-  const year = plan?.year ?? newYear;
   const id = (name: string) => `plan-${plan?.id ?? "new"}-${name}`;
   return (
     <SectionCard>
-      <SectionHeader title={plan ? `Plano de ${plan.year}` : `Novo plano: ${year}`} />
+      <SectionHeader title={plan ? `Plano de ${plan.year}` : "Novo plano"} />
       <ActionForm action={action} result={state} className="grid items-start gap-3 p-4 sm:grid-cols-4">
         <input type="hidden" name="planId" value={plan?.id ?? ""} />
         <input type="hidden" name="status" value={status} />
@@ -34,7 +33,8 @@ export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; 
             type="number"
             min={2000}
             max={2100}
-            defaultValue={year}
+            defaultValue={plan?.year}
+            required
             className="num"
             disabled={!canManage}
           />
@@ -46,13 +46,7 @@ export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; 
           className="sm:col-span-2"
           hint="Deixe em branco para usar “Programa de Grupo” seguido do ano."
         >
-          <Input
-            id={id("title")}
-            name="title"
-            defaultValue={plan?.title ?? `Programa de Grupo ${year}`}
-            maxLength={80}
-            disabled={!canManage}
-          />
+          <Input id={id("title")} name="title" defaultValue={plan?.title} maxLength={80} disabled={!canManage} />
         </Field>
         <Field id={id("status")} name="status" label="Situação">
           <OptionSelect
@@ -74,7 +68,8 @@ export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; 
             id={id("starts")}
             name="startsOn"
             type="date"
-            defaultValue={plan?.startsOn ?? `${year - 1}-11-01`}
+            defaultValue={plan?.startsOn}
+            required
             className="num"
             disabled={!canManage}
           />

@@ -19,13 +19,9 @@ export default async function PlanSettingsPage({
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
   const canManage = member.tasks.canReview;
-  const creating = search.novo && /^\d{4}$/.test(search.novo) ? Number(search.novo) : null;
+  const creating = search.novo === "1" || /^\d{4}$/.test(search.novo ?? "");
   const plan = creating ? null : ctx.plan;
   const months = plan ? await catalog.planMonths(member.db, plan.id) : [];
-  const nextYear = Math.max(
-    Number(ctx.today.slice(0, 4)) + (ctx.today.slice(5, 7) >= "09" ? 1 : 0),
-    ...ctx.plans.map((p) => p.year + 1),
-  );
   const yearTabs = ctx.plans.length
     ? [
         ...[...ctx.plans]
@@ -35,9 +31,7 @@ export default async function PlanSettingsPage({
             label: String(p.year),
             active: !creating && plan?.id === p.id,
           })),
-        ...(canManage
-          ? [{ href: `/acoes/configuracoes/plano?novo=${nextYear}`, label: "Novo plano", active: creating !== null }]
-          : []),
+        ...(canManage ? [{ href: "/acoes/configuracoes/plano?novo=1", label: "Novo plano", active: creating }] : []),
       ]
     : [];
 
@@ -55,12 +49,7 @@ export default async function PlanSettingsPage({
         </PageHeader>
         <div className="grid gap-4">
           {plan || canManage ? (
-            <PlanForm
-              key={plan?.id ?? `novo-${creating ?? nextYear}`}
-              plan={plan}
-              newYear={creating ?? nextYear}
-              canManage={canManage}
-            />
+            <PlanForm key={plan?.id ?? "novo"} plan={plan} canManage={canManage} />
           ) : (
             <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p>
           )}

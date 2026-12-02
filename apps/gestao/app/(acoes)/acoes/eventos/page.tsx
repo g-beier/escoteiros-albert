@@ -33,7 +33,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         <AppHeader current="/acoes/eventos" member={member} />
         <PageBody>
           {header}
-          <NoPlan canManage={member.tasks.canReview} year={Number(ctx.today.slice(0, 4)) + 1} />
+          <NoPlan canManage={member.tasks.canReview} />
         </PageBody>
       </div>
     );

@@ -56,7 +56,7 @@ export default async function AttendancePage({
         <AppHeader current="/acoes/presenca" member={member} />
         <PageBody>
           {header}
-          <NoPlan canManage={member.tasks.canReview} year={Number(ctx.today.slice(0, 4)) + 1} />
+          <NoPlan canManage={member.tasks.canReview} />
         </PageBody>
       </div>
     );

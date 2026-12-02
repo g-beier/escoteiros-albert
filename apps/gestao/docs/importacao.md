@@ -129,6 +129,7 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 - Entrada e desligamento entram no histórico com a data do arquivo (não a data da importação).
 - Responsáveis que não são associados não vão aqui: vão em `responsaveis.csv`.
 - O ramo `filhote` só é aceito quando o ramo Filhote estiver ligado no app.
+- Em **Seções sugeridas**, confirme ou edite o nome proposto ou escolha uma seção ativa do mesmo ramo. A escolha vale para `pessoas.csv`, `secoes.csv` e `funcoes.csv` do mesmo envio.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
@@ -137,7 +138,7 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 | `apelido` |  | texto (até 8) | Até 8 letras; usado nos relatórios ("Ver Ana"). | Aninha |
 | `nascimento` |  | data dd/mm/aaaa | Data de nascimento. | 14/05/2015 |
 | `ramo` | ao criar | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro`, `adulto` | Ramo atual; adultos = adulto. | lobinho |
-| `seção` (ou `secao`) |  | texto (até 60) | Seção do ramo (criada se não existir). Adulto: vazio. | Alcateia Seeonee |
+| `seção` (ou `secao`) |  | texto (até 60) | Seção do ramo. Se for nova, confirme o destino na revisão. Adulto: vazio. | Alcateia Seeonee |
 | `patrulha` (ou `equipe`, `matilha`) |  | texto (até 60) | Patrulha da seção (criada se não existir). |  |
 | `registro` |  | `provisório`, `definitivo` | Registro na UEB. Na criação, vazio = provisório. | definitivo |
 | `entrada` |  | data dd/mm/aaaa | Data de entrada no grupo. | 10/03/2022 |

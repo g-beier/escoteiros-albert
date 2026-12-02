@@ -3,19 +3,19 @@ import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 
 /** Ainda não há Programa de Grupo para o período: o Editor cria em Configurações › Plano. */
-export function NoPlan({ canManage, year }: { canManage: boolean; year: number }) {
+export function NoPlan({ canManage }: { canManage: boolean }) {
   return (
     <EmptyState
-      title={`Sem Programa de Grupo para ${year}`}
+      title="Nenhum Programa de Grupo disponível"
       description={
         canManage
-          ? "Crie o plano para começar a cadastrar as ações e os eventos do ano."
-          : "O plano deste ano ainda precisa ser criado por um editor do módulo Ações."
+          ? "Crie um plano para começar a cadastrar ações e eventos."
+          : "Um editor do módulo Ações pode criar o plano."
       }
       action={
         canManage ? (
-          <Link href={`/acoes/configuracoes/plano?novo=${year}`} className={buttonVariants()}>
-            Criar o plano de {year}
+          <Link href="/acoes/configuracoes/plano?novo=1" className={buttonVariants()}>
+            Criar plano
           </Link>
         ) : undefined
       }

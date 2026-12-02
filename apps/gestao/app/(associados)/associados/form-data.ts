@@ -6,11 +6,16 @@ import { InputError } from "@/lib/action";
 export const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 export const optional = (data: FormData, key: string) => text(data, key) || null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function id(data: FormData, key: string) {
-  const value = text(data, key);
+function parseId(value: string) {
   if (!UUID.test(value)) throw new InputError("Registro inválido. Recarregue a página.");
   return value;
 }
+export function id(data: FormData, key: string) {
+  return parseId(text(data, key));
+}
+export const ids = (data: FormData, key: string) => [
+  ...new Set(data.getAll(key).map((value) => parseId(String(value)))),
+];
 export const optionalId = (data: FormData, key: string) => (text(data, key) ? id(data, key) : null);
 export function date(data: FormData, key: string, label: string, required: true): string;
 export function date(data: FormData, key: string, label: string, required?: false): string | null;

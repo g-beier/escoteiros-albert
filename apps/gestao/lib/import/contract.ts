@@ -414,7 +414,7 @@ export const FILES: readonly FileSpec[] = [
         header: "seção",
         aliases: ["secao"],
         type: text(60, 2),
-        help: "Seção do ramo (criada se não existir). Adulto: vazio.",
+        help: "Seção do ramo. Se for nova, confirme o destino na revisão. Adulto: vazio.",
         example: "Alcateia Seeonee",
       },
       {
@@ -568,6 +568,7 @@ export const FILES: readonly FileSpec[] = [
       "Entrada e desligamento entram no histórico com a data do arquivo (não a data da importação).",
       "Responsáveis que não são associados não vão aqui: vão em `responsaveis.csv`.",
       "O ramo `filhote` só é aceito quando o ramo Filhote estiver ligado no app.",
+      "Em **Seções sugeridas**, confirme ou edite o nome proposto ou escolha uma seção ativa do mesmo ramo. A escolha vale para `pessoas.csv`, `secoes.csv` e `funcoes.csv` do mesmo envio.",
     ],
   },
   {
