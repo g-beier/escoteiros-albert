@@ -226,13 +226,15 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
         commemorative: commemorative ? "on" : "",
       }}
     >
-      <Field id="organizer-name" name="name" label="Nome">
-        <Input id="organizer-name" name="name" defaultValue={organizer?.name} maxLength={60} required />
-      </Field>
-      <Field id="organizer-short" name="short" label="Nome curto">
-        <Input id="organizer-short" name="short" defaultValue={organizer?.short ?? ""} maxLength={12} />
-      </Field>
-      <div className="grid content-end gap-2">
+      <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+        <Field id="organizer-name" name="name" label="Nome">
+          <Input id="organizer-name" name="name" defaultValue={organizer?.name} maxLength={60} required />
+        </Field>
+        <Field id="organizer-short" name="short" label="Nome curto">
+          <Input id="organizer-short" name="short" defaultValue={organizer?.short ?? ""} maxLength={12} />
+        </Field>
+      </div>
+      <div className="grid gap-2 sm:col-span-2">
         <div className="flex items-center gap-1.5">
           <Checkbox id="organizer-external" checked={external} onCheckedChange={(v) => setExternal(v === true)} />
           <Label htmlFor="organizer-external" className="font-normal">

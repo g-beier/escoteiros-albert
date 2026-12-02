@@ -1,7 +1,16 @@
 // Nomes curtos ("resumir nomes"): a sigla da área, o apelido do adulto, o nome curto da ação ou do evento.
 
-import { AREA_COLOR_FILL, type AreaColor, type Responsible, type TaskOrigin, type TaskRow } from "@/lib/tasks/model";
-import { monthName, shortRange } from "@/lib/tasks/dates";
+import {
+  AREA_COLOR_FILL,
+  type AreaColor,
+  type DateOption,
+  type EventPart,
+  PART_MODE_SHORT,
+  type Responsible,
+  type TaskOrigin,
+  type TaskRow,
+} from "@/lib/tasks/model";
+import { monthName, optionsLabel, shortRange } from "@/lib/tasks/dates";
 import { BRANCH_COLORS } from "@/lib/associates/reports";
 
 /** "A", "A e B", "A, B e C" (como a planilha: "Presidente, DME e chefias"). */
@@ -11,8 +20,9 @@ export function joinPt(items: string[]): string {
   return `${list.slice(0, -1).join(", ")} e ${list[list.length - 1]}`;
 }
 
+/** "Presidente, DME e chefias"; sem responsável (marcado a definir), "A definir". */
 export const responsiblesLabel = (responsibles: Pick<Responsible, "label">[]) =>
-  joinPt(responsibles.map((r) => r.label));
+  responsibles.length ? joinPt(responsibles.map((r) => r.label)) : "A definir";
 
 /** Nome curto de uma ação ou evento: o curto, senão o título. */
 export const shortTitle = (item: { short: string | null; title: string }) => item.short ?? item.title;
@@ -82,9 +92,22 @@ export function taskFill(
  * "Até 10.5" / "Até ABRIL" (prazo até), "Maio" (ação do mês), "Conforme etapas" (por etapas), o período do
  * evento ("16-17.1") ou a data.
  */
+/** Datas das partes de um evento: "EAD 24.2-3.4 · Pres. 10-11.4". */
+export const partsLabel = (parts: EventPart[], year?: number) =>
+  parts.map((p) => `${PART_MODE_SHORT[p.mode]} ${shortRange(p.startsOn, p.endsOn, year)}`).join(" · ");
+
+/** Datas de um evento: as partes; senão com as alternativas, "17 ou 24.4"; senão "16-17.1". */
+export function eventDatesLabel(
+  e: { startsOn: string; endsOn: string | null; alternatives?: DateOption[]; parts?: EventPart[] },
+  year?: number,
+): string {
+  if (e.parts?.length) return partsLabel(e.parts, year);
+  return optionsLabel([{ startsOn: e.startsOn, endsOn: e.endsOn }, ...(e.alternatives ?? [])], year);
+}
+
 export function taskDateLabel(
   task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn" | "eventRegistrationUntil"> &
-    Partial<Pick<TaskRow, "cadence" | "dueKind">>,
+    Partial<Pick<TaskRow, "cadence" | "dueKind" | "eventAlternatives" | "eventParts">>,
   year?: number,
 ): string {
   if (task.dateText) return task.dateText;
@@ -92,7 +115,16 @@ export function taskDateLabel(
   if (task.dueOn && task.dueKind === "ate") return `Até ${shortRange(task.dueOn, null, year)}`;
   if (task.dueOn) return shortRange(task.dueOn, null, year);
   if (task.cadence === "etapas") return "Conforme etapas";
-  if (task.eventStartsOn) return shortRange(task.eventStartsOn, task.eventEndsOn, year);
+  if (task.eventStartsOn)
+    return eventDatesLabel(
+      {
+        startsOn: task.eventStartsOn,
+        endsOn: task.eventEndsOn,
+        alternatives: task.eventAlternatives,
+        parts: task.eventParts,
+      },
+      year,
+    );
   if (task.kind === "sem_data") return task.cadence === "continua" ? "Ao longo do ano" : "Sem data fixa";
   return task.kind === "continua" ? "Sempre" : "";
 }

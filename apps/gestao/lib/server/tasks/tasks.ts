@@ -1,7 +1,10 @@
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, where } from "@/lib/server/pg/db";
+import { toParts, type PartRow } from "@/lib/server/tasks/events";
 import {
   isAreaColor,
+  isEventPendingField,
+  isTaskPendingField,
   type CheckValue,
   type DueKind,
   type TaskUnit,
@@ -10,6 +13,7 @@ import {
   type TaskCheck,
   type TaskKind,
   type TaskOrigin,
+  type TaskPendingField,
   type TaskRow,
   type TaskStage,
 } from "@/lib/tasks/model";
@@ -56,6 +60,10 @@ type Raw = {
   due_kind: DueKind;
   people: { associate_id: string; name: string; nickname: string | null }[];
   mine: boolean;
+  pending_fields: string[];
+  event_pending_fields: string[];
+  event_alternatives: { starts_on: string; ends_on: string | null }[];
+  event_parts: PartRow[];
 };
 
 function toOrigin(o: Raw["origins"][number]): TaskOrigin {
@@ -105,6 +113,10 @@ const toTask = (r: Raw): TaskRow => ({
   dueKind: r.due_kind,
   people: (r.people ?? []).map((p) => ({ associateId: p.associate_id, name: p.name, nickname: p.nickname })),
   mine: r.mine,
+  pendingFields: (r.pending_fields ?? []).filter(isTaskPendingField),
+  eventPendingFields: (r.event_pending_fields ?? []).filter(isEventPendingField),
+  eventAlternatives: (r.event_alternatives ?? []).map((a) => ({ startsOn: a.starts_on, endsOn: a.ends_on })),
+  eventParts: toParts(r.event_parts),
 });
 
 /** Ações de um plano (ou de todos os planos do grupo), na ordem do cadastro. Busca: todas as palavras. */
@@ -124,7 +136,8 @@ export async function list(
     (sql) => sql`
     select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
-      notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine
+      notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
+      pending_fields, event_pending_fields, event_alternatives, event_parts
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -154,10 +167,13 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     value: CheckValue | null;
     done_on: string | null;
     note: string | null;
+    marked_on: string;
   }>(
     db,
     (sql) => sql`
-    select c.task_id, c.period, c.stage_id, c.section_id, c.associate_id, c.value, c.done_on, c.note from public.task_checks c
+    select c.task_id, c.period, c.stage_id, c.section_id, c.associate_id, c.value, c.done_on, c.note,
+      (c.updated_at at time zone 'America/Sao_Paulo')::date::text as marked_on
+    from public.task_checks c
     ${where(sql, [
       sql`c.group_id = ${groupId}`,
       filter.planId ? sql`c.task_id in (select id from public.tasks where plan_id = ${filter.planId})` : null,
@@ -173,6 +189,7 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     value: c.value,
     doneOn: c.done_on,
     note: c.note,
+    markedOn: c.marked_on,
   }));
 }
 
@@ -198,6 +215,8 @@ export type TaskInput = {
   notes: string;
   responsibles: ({ associateId: string } | { areaId: string })[];
   origins: TaskOrigin[];
+  /** Campos a definir; nulo mantém os de antes. */
+  pendingFields: TaskPendingField[] | null;
 };
 
 export async function save(db: Db, groupId: string, task: TaskInput): Promise<string> {
@@ -226,6 +245,7 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
     p_people: task.people,
     p_due_kind: task.dueKind,
     p_stages: task.stages.map((st) => ({ id: st.id, label: st.label, starts_on: st.startsOn, ends_on: st.endsOn })),
+    p_pending_fields: task.pendingFields,
   });
 }
 

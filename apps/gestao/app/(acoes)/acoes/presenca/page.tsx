@@ -7,8 +7,7 @@ import { PlanSelect } from "@/components/tasks/plan-select";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as eventsData from "@/lib/server/tasks/events";
-import { shortRange } from "@/lib/tasks/dates";
-import { sectionFill, shortTitle } from "@/lib/tasks/labels";
+import { eventDatesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL } from "@/lib/tasks/model";
 
 /**
@@ -115,7 +114,7 @@ export default async function AttendancePage({
             groups={groups}
             events={events.map((e) => ({
               id: e.id,
-              date: shortRange(e.startsOn, e.endsOn, ctx.plan!.year),
+              date: eventDatesLabel(e, ctx.plan!.year),
               label: shortTitle(e),
               title: e.title,
             }))}

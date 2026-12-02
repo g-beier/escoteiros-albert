@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(46);
+select plan(63);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -59,6 +59,43 @@ select throws_like(format($$select public.task_save(%L, null, %L, 'evento', 'men
   'Escolha o evento%', 'ação do evento pede evento');
 select is((select jsonb_array_length(origins) from public.task_rows where id = :'prep'), 2, 'origens na visão');
 select is((select responsibles->0->>'label' from public.task_rows where id = :'prep'), left('Tropa Ações', 16), 'responsável pela sigla');
+-- campos a definir (043): os do evento passam para a ação dele; vazio = definido
+select public.task_pending_set('evento', :'agg', '{local,data,data}') \gset
+select is((select event_pending_fields from public.task_rows where id = :'prep'), '{data,local}'::text[], 'a ação herda os campos do evento');
+select public.task_pending_set('acao', :'pastel', '{}') \gset
+select is((select pending_fields from public.tasks where id = :'pastel'), '{}'::text[], 'vazio = definido');
+select throws_like(format($$select public.task_pending_set('acao', %L, '{local}')$$, :'pastel'), 'Campo a definir inválido', 'ação não tem local');
+-- datas alternativas (044): repetidas e iguais à do evento são ignoradas; havendo alguma, a data fica a definir
+select public.task_pending_set('evento', :'agg', '{local}') \gset
+select public.task_event_alternatives_set(:'agg', jsonb_build_array(
+  jsonb_build_object('starts_on', '2099-04-24'), jsonb_build_object('starts_on', '2099-04-24', 'ends_on', '2099-04-24'),
+  jsonb_build_object('starts_on', (select starts_on from public.task_events where id = :'agg'),
+    'ends_on', (select ends_on from public.task_events where id = :'agg')))) \gset
+select is((select jsonb_array_length(event_alternatives) from public.task_rows where id = :'prep'), 1, 'uma alternativa na visão da ação');
+select is((select pending_fields from public.task_events where id = :'agg'), '{data,local}'::text[], 'com alternativa, a data fica a definir');
+select throws_like(format($$select public.task_event_alternatives_set(%L, '[{"starts_on": "2099-04-24", "ends_on": "2099-04-20"}]')$$, :'agg'),
+  'O fim da data alternativa%', 'fim antes do início, recusa');
+select public.task_event_alternatives_set(:'agg', '[]') \gset
+select is((select count(*)::int from public.task_event_alternatives where event_id = :'agg'), 0, 'lista vazia apaga as alternativas');
+select ok(exists(select 1 from public.audit_events where entity_id = :'agg' and details->'after' ? 'alternatives'), 'alternativas auditadas');
+-- partes EAD / Presencial (045): substituem a lista, em ordem de início; não convivem com datas alternativas
+select public.task_event_parts_set(:'agg', '[{"mode": "presencial", "starts_on": "2099-04-10", "ends_on": "2099-04-11", "location": "Sede"},
+  {"mode": "ead", "starts_on": "2099-02-24", "ends_on": "2099-04-03"}]') \gset
+select is((select parts->0->>'mode' from public.task_event_rows where id = :'agg'), 'ead', 'partes em ordem de início na visão');
+select is((select jsonb_array_length(event_parts) from public.task_rows where id = :'prep'), 2, 'a ação vê as partes do evento');
+select throws_like(format($$select public.task_event_parts_set(%L, '[{"mode": "hibrido", "starts_on": "2099-01-01"}]')$$, :'agg'),
+  'Modalidade da parte inválida', 'modalidade desconhecida, recusa');
+select throws_like(format($$select public.task_event_alternatives_set(%L, '[{"starts_on": "2099-05-01"}]')$$, :'agg'),
+  'Evento com partes não tem datas alternativas', 'alternativas com partes, recusa');
+select ok(exists(select 1 from public.audit_events where entity_id = :'agg' and details->'after' ? 'parts'), 'partes auditadas');
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem dono', null, null, null, null,
+  null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'Escolha pelo menos um responsável%', 'sem responsável, recusa');
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Sem dono ainda', null, null, null, null, null, null,
+  null, null, null, '[]', '[]', p_pending_fields => '{responsavel}') as sem_dono \gset
+select is((select pending_fields from public.tasks where id = :'sem_dono'), '{responsavel}'::text[], 'responsável a definir libera salvar sem responsável');
+select public.task_save(:'gid_a', :'sem_dono', :'plano', 'sem_data', 'unica', 'Sem dono ainda', null, null, null, null, null, null,
+  null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') \gset
+select is((select pending_fields from public.tasks where id = :'sem_dono'), '{responsavel}'::text[], 'sem p_pending_fields, mantém');
 
 -- ================================================================ chefe (Colaborador, escotista da Tropa)
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
@@ -78,6 +115,8 @@ select throws_like(format($$select public.task_check_set(%L, '2027-06-01', null,
 select throws_like(format($$select public.task_save(%L, %L, %L, 'sem_data', 'unica', 'Mudada', null, null, null, null, null,
   null, null, null, null, %L, '[]')$$, :'gid_a', :'pastel', :'plano', jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
   'Só quem responde%', 'não edita ação alheia');
+select throws_like(format($$select public.task_pending_set('acao', %L, '{responsavel}')$$, :'pastel'), 'Só quem responde%',
+  'não marca a definir em ação alheia');
 select lives_ok(format($$select public.task_attendance_set(%L, %L, 'sim', null)$$, :'agg', :'chefe'), 'responde a própria presença');
 select throws_like(format($$select public.task_attendance_set(%L, %L, 'nao', null)$$, :'agg', :'outro'),
   'Você só responde%', 'não responde pelos outros');

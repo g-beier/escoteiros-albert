@@ -10,9 +10,9 @@ import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
 import { StagesEditor } from "@/components/tasks/stages-editor";
-import { CheckList, Field, MultiPicker, responsibleOptions } from "@/components/tasks/fields";
-import { addMonths, monthName, monthOf, shortRange } from "@/lib/tasks/dates";
-import { originsInput, shortTitle } from "@/lib/tasks/labels";
+import { CheckList, Field, MultiPicker, PendingToggle, responsibleOptions } from "@/components/tasks/fields";
+import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
+import { eventDatesLabel, originsInput, shortTitle } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
   DEFAULT_LEAD_MONTHS,
@@ -83,7 +83,7 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
   const eventOptions = events.map((e) => ({
     value: e.id,
     label: shortTitle(e),
-    detail: shortRange(e.startsOn, e.endsOn, plan.year),
+    detail: eventDatesLabel(e, plan.year),
   }));
   // ação de outro tipo ligada a um evento (asterisco na linha do tempo): aparece logo se já existe, senão em "Mais
   // opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
@@ -115,8 +115,16 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
         id={id("responsible")}
         name="responsible"
         label="Responsáveis"
-        hint="Você pode combinar áreas e pessoas."
+        hint="Você pode combinar áreas e pessoas. Sem responsável ainda? Marque “a definir”."
         className="sm:col-span-2"
+        aside={
+          <PendingToggle
+            id={id("pending-responsible")}
+            field="responsavel"
+            label="Responsáveis"
+            defaultChecked={task?.pendingFields.includes("responsavel")}
+          />
+        }
       >
         <MultiPicker
           id={id("responsible")}
@@ -129,7 +137,20 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
 
       {/* Quando: cada tipo mostra só o que vale para ele (041) */}
       {kind === "mes" && (
-        <Field id={id("dueMonth")} name="dueMonth" label="Mês" hint="A ação vai para Datas, neste mês.">
+        <Field
+          id={id("dueMonth")}
+          name="dueMonth"
+          label="Mês"
+          hint="A ação vai para Datas, neste mês."
+          aside={
+            <PendingToggle
+              id={id("pending-date")}
+              field="data"
+              label="Mês"
+              defaultChecked={task?.pendingFields.includes("data")}
+            />
+          }
+        >
           <Input
             id={id("dueMonth")}
             name="dueMonth"
@@ -153,7 +174,20 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
         </Field>
       )}
       {kind === "sem_data" && cadence === "unica" && (
-        <Field id={id("due")} name="dueOn" label="Prazo: até (opcional)" hint="Ex.: inventários até abril.">
+        <Field
+          id={id("due")}
+          name="dueOn"
+          label="Prazo: até (opcional)"
+          hint="Ex.: inventários até abril."
+          aside={
+            <PendingToggle
+              id={id("pending-date")}
+              field="data"
+              label="Prazo"
+              defaultChecked={task?.pendingFields.includes("data")}
+            />
+          }
+        >
           <Input
             id={id("due")}
             name="dueOn"

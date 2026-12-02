@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { Fragment, useActionState, useEffect, useState } from "react";
 import { IconExternalLink, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
@@ -12,7 +12,15 @@ import { EventDialog } from "@/components/tasks/event-dialog";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
-import type { EventRow, Organizer, TaskRow } from "@/lib/tasks/model";
+import { eventDatesLabel } from "@/lib/tasks/labels";
+import {
+  PART_MODE_LABELS,
+  PART_MODE_SHORT,
+  PENDING_FIELD_LABELS,
+  type EventRow,
+  type Organizer,
+  type TaskRow,
+} from "@/lib/tasks/model";
 
 /** `past`: já passou (tachado; datas comemorativas nunca). */
 export type EventLine = EventRow & { taskCount: number; canEdit: boolean; past: boolean; task: TaskRow | null };
@@ -75,6 +83,21 @@ export function EventsTable({
             <TableBody>
               {events.map((e) => {
                 const days = e.registrationUntil ? daysBetween(today, e.registrationUntil) : null;
+                const toDefine = new Set(e.pendingFields);
+                // horário, local e tema: o que está a definir fica em vermelho (vazio: "local a definir")
+                const details = (
+                  [
+                    ["horario", e.timeText],
+                    ["local", e.location],
+                    ["tema", e.theme],
+                  ] as const
+                )
+                  .map(([field, value]) => ({
+                    field,
+                    pending: toDefine.has(field),
+                    text: value || (toDefine.has(field) ? `${PENDING_FIELD_LABELS[field]} a definir` : ""),
+                  }))
+                  .filter((d) => d.text);
                 return (
                   <TableRow
                     key={e.id}
@@ -84,7 +107,19 @@ export function EventsTable({
                       e.past && "text-muted-foreground [&_td:not(:last-child)]:line-through",
                     )}
                   >
-                    <TableCell className="num font-medium">{shortRange(e.startsOn, e.endsOn, plan.year)}</TableCell>
+                    <TableCell
+                      className={cn("num font-medium", toDefine.has("data") && "font-semibold text-destructive")}
+                      title={toDefine.has("data") ? "Data a definir" : undefined}
+                    >
+                      {e.parts.length > 0
+                        ? e.parts.map((part) => (
+                            <span key={`${part.mode}-${part.startsOn}`} className="block whitespace-nowrap">
+                              {PART_MODE_SHORT[part.mode]} {shortRange(part.startsOn, part.endsOn, plan.year)}
+                            </span>
+                          ))
+                        : eventDatesLabel(e, plan.year)}
+                      {toDefine.has("data") && <span className="sr-only"> (data a definir)</span>}
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{e.title}</span>
@@ -105,9 +140,27 @@ export function EventsTable({
                           </a>
                         )}
                       </div>
-                      {(e.location || e.theme || e.timeText) && (
+                      {e.parts.some((part) => part.location) && (
                         <div className="text-xs text-muted-foreground">
-                          {[e.timeText, e.location, e.theme].filter(Boolean).join(" · ")}
+                          {e.parts
+                            .filter((part) => part.location)
+                            .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`)
+                            .join(" · ")}
+                        </div>
+                      )}
+                      {details.length > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                          {details.map((d, i) => (
+                            <Fragment key={d.field}>
+                              {i > 0 && " · "}
+                              <span
+                                className={cn(d.pending && "font-semibold text-destructive")}
+                                title={d.pending ? `${PENDING_FIELD_LABELS[d.field]} a definir` : undefined}
+                              >
+                                {d.text}
+                              </span>
+                            </Fragment>
+                          ))}
                         </div>
                       )}
                     </TableCell>

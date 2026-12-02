@@ -17,14 +17,20 @@ import {
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
 import { cn } from "@geas/ui/lib/utils";
-import type { Adult, Area } from "@/lib/tasks/model";
+import type { Adult, Area, PendingField } from "@/lib/tasks/model";
 
-/** Campo com rótulo visível, dica opcional e o erro da ação (ActionForm, `data-field`). */
+/**
+ * Campo com rótulo visível, dica opcional e o erro da ação (ActionForm, `data-field`). `inline`: a partir de `sm`, o
+ * rótulo fica numa coluna à esquerda e o campo, a dica e o erro à direita (formulários de configuração). `aside`: algo
+ * pequeno à direita do rótulo (a marca "a definir").
+ */
 export function Field({
   id,
   label,
   name,
   hint,
+  inline,
+  aside,
   className,
   children,
 }: {
@@ -32,21 +38,96 @@ export function Field({
   label: string;
   name?: string;
   hint?: ReactNode;
+  inline?: boolean;
+  aside?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   const { error } = useFieldError(name);
+  const below = inline && "sm:col-start-2";
   return (
-    <div className={cn("grid gap-1.5", className)} data-field={name} data-field-managed={name ? "" : undefined}>
-      <Label htmlFor={id}>{label}</Label>
+    <div
+      className={cn(
+        "grid gap-1.5",
+        inline && "sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-x-4 sm:gap-y-1",
+        className,
+      )}
+      data-field={name}
+      data-field-managed={name ? "" : undefined}
+    >
+      {aside ? (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {aside}
+        </div>
+      ) : (
+        <Label htmlFor={id} className={cn(inline && "sm:min-h-7")}>
+          {label}
+        </Label>
+      )}
       {children}
-      {hint && !error && <p className="m-0 text-xs text-muted-foreground">{hint}</p>}
+      {hint && !error && <p className={cn("m-0 text-xs text-muted-foreground", below)}>{hint}</p>}
       {error && (
-        <p id={`${id}-error`} className="m-0 text-xs font-medium text-destructive">
+        <p id={`${id}-error`} className={cn("m-0 text-xs font-medium text-destructive", below)}>
           {error}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Marca "a definir" de um campo (como o vermelho do Doc 04): marcada, só esse campo fica em vermelho nas telas e nos
+ * PDFs, até alguém desmarcar. Vai no formulário como `name` repetido com o valor do campo.
+ */
+export function PendingToggle({
+  id,
+  name = "pending",
+  field,
+  label,
+  defaultChecked = false,
+  forced = false,
+  checked: controlled,
+  onCheckedChange,
+}: {
+  id: string;
+  name?: string;
+  field: PendingField;
+  /** Nome do campo para o leitor de tela ("Data a definir"). */
+  label: string;
+  defaultChecked?: boolean;
+  /** Fixa a marca (ex.: a data com alternativas está sempre a definir); o valor vai num campo oculto. */
+  forced?: boolean;
+  /** Controlada por fora (ex.: "Ficar com esta" desmarca a data). */
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+}) {
+  const [own, setOwn] = useState(defaultChecked);
+  const checked = forced || (controlled ?? own);
+  function change(value: boolean) {
+    setOwn(value);
+    onCheckedChange?.(value);
+  }
+  return (
+    <span className="flex items-center gap-1">
+      {forced && <input type="hidden" name={name} value={field} />}
+      <Checkbox
+        id={id}
+        name={forced ? undefined : name}
+        value={field}
+        checked={checked}
+        disabled={forced}
+        onCheckedChange={(v) => change(v === true)}
+        aria-label={`${label} a definir`}
+      />
+      <Label
+        htmlFor={id}
+        aria-hidden
+        className={cn("text-xs font-normal", checked ? "font-semibold text-destructive" : "text-muted-foreground")}
+      >
+        a definir
+      </Label>
+    </span>
   );
 }
 

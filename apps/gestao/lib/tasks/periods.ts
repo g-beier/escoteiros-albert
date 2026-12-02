@@ -154,11 +154,15 @@ function periodDone(task: Task, period: Period, units: Unit[], index: Map<string
   return period.na || units.every((u) => isDone(cellCheck(task, period, u, index)));
 }
 
-/** Mês em que o período ficou feito: a data feita mais recente das linhas (sem data, o início do período). */
+/**
+ * Mês em que o período ficou feito: a data feita mais recente das linhas; marca sem data conta no mês em que foi gravada
+ * (a data só aparece quando informada).
+ */
 function periodDoneMonth(task: Task, period: Period, units: Unit[], index: Map<string, TaskCheck>) {
   let last = period.start;
   for (const u of units) {
-    const done = cellCheck(task, period, u, index)?.doneOn;
+    const check = cellCheck(task, period, u, index);
+    const done = check ? (check.doneOn ?? check.markedOn) : undefined;
     if (done && monthOf(done) > last) last = monthOf(done);
   }
   return last;

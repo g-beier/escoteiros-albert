@@ -9,6 +9,7 @@ import {
   type MonthNote,
   type TimelineColumn,
   type TimelineRow,
+  superSaturdays,
 } from "@/lib/tasks/timeline";
 import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
@@ -18,8 +19,8 @@ const col = (index: number) => index + 2;
 
 /**
  * Linha do tempo como a aba Datas da planilha: uma coluna por semana (rotulada pelo sábado), desde a margem de novembro
- * do ano anterior, os meses em cima, a seção de serviço e o tema de
- * cada mês, e uma linha por órgão com os eventos (`TimelineBar`: barra clara da preparação com o bloco do evento
+ * do ano anterior, os meses em cima, a seção de serviço de cada
+ * mês, e uma linha por órgão com os eventos (`TimelineBar`: barra clara da preparação com o bloco do evento
  * sobreposto no fim). ! = fim das inscrições.
  */
 export function Timeline({
@@ -46,7 +47,8 @@ export function Timeline({
 }) {
   const spans = monthSpans(columns);
   const bands = monthBands(columns, months);
-  // linhas da grade: 1 meses, 2 sábados, 3 seção/tema; cada órgão ocupa uma linha por faixa
+  const supers = superSaturdays(rows);
+  // linhas da grade: 1 meses, 2 sábados, 3 seção de serviço; cada órgão ocupa uma linha por faixa
   const heights = rows.map((row) => Math.max(1, row.lanes.length));
   const placed = rows.map((row, i) => ({ row, first: 4 + heights.slice(0, i).reduce((a, b) => a + b, 0) }));
   const notesLine = 4 + heights.reduce((a, b) => a + b, 0);
@@ -98,24 +100,31 @@ export function Timeline({
         >
           Sábados
         </div>
-        {columns.map((c, i) => (
-          <div
-            key={c.saturday}
-            className={cn(
-              "border-b border-l py-0.5 text-center num text-muted-foreground",
-              todayColumn === i && "font-bold text-primary",
-            )}
-            style={{ gridColumn: col(i), gridRow: 2 }}
-          >
-            {Number(c.saturday.slice(8, 10))}
-          </div>
-        ))}
-        {/* seção de serviço e tema */}
+        {columns.map((c, i) => {
+          const events = supers.get(i);
+          return (
+            <div
+              key={c.saturday}
+              className={cn(
+                "relative border-b border-l py-0.5 text-center num text-muted-foreground",
+                // supersábado: negrito, fundo neutro e moldura escura (hoje continua roxo)
+                events && "z-10 bg-muted font-bold text-foreground shadow-[inset_0_0_0_2px_var(--color-foreground)]",
+                todayColumn === i && "font-bold text-primary",
+              )}
+              style={{ gridColumn: col(i), gridRow: 2 }}
+              title={events ? `Supersábado: ${events.join(", ")}` : undefined}
+            >
+              {Number(c.saturday.slice(8, 10))}
+              {events && <span className="sr-only"> (supersábado: {events.join(", ")})</span>}
+            </div>
+          );
+        })}
+        {/* seção de serviço */}
         <div
           className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
           style={{ gridColumn: LABEL, gridRow: 3 }}
         >
-          Seção de serviço · tema
+          Seção de serviço
         </div>
         {bands.map((b) => (
           <div
@@ -124,14 +133,11 @@ export function Timeline({
             style={{
               gridColumn: `${col(b.start)} / span ${b.span}`,
               gridRow: 3,
-              background: b.value?.serviceSectionId ? sectionFill(b.value.serviceSectionId) : undefined,
+              background: b.serviceSectionId ? sectionFill(b.serviceSectionId) : undefined,
             }}
-            title={[b.value?.serviceSectionId ? sectionName(b.value.serviceSectionId) : null, b.value?.theme]
-              .filter(Boolean)
-              .join(" · ")}
+            title={b.serviceSectionId ? sectionName(b.serviceSectionId) : undefined}
           >
-            {b.value?.serviceSectionId ? sectionName(b.value.serviceSectionId) : ""}
-            {b.value?.theme ? <span className="block truncate text-muted-foreground">{b.value.theme}</span> : null}
+            {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
           </div>
         ))}
         {placed.map(({ row, first }) => (
@@ -201,7 +207,18 @@ export function Timeline({
                       {n.title}
                     </TimelineTrackingButton>
                     {n.origin ? ` ${n.origin}` : ""}
-                    {n.responsible ? <span className="text-muted-foreground"> Resp.: {n.responsible}</span> : null}
+                    {n.responsible ? (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        Resp.:{" "}
+                        <span
+                          className={cn(n.pending.includes("responsavel") && "font-semibold text-destructive")}
+                          title={n.pending.includes("responsavel") ? "Responsável a definir" : undefined}
+                        >
+                          {n.responsible}
+                        </span>
+                      </span>
+                    ) : null}
                   </p>
                 ))}
               </div>

@@ -233,6 +233,14 @@ export type TaskRow = {
   /** Pessoas acompanhadas (nominal). */
   people: { associateId: string; name: string; nickname: string | null }[];
   mine: boolean;
+  /** Campos a definir desta ação (só eles ficam em vermelho). */
+  pendingFields: TaskPendingField[];
+  /** Campos a definir do evento dela (a ação do evento herda). */
+  eventPendingFields: EventPendingField[];
+  /** Datas alternativas do evento dela. */
+  eventAlternatives: DateOption[];
+  /** Partes EAD / Presencial do evento dela. */
+  eventParts: EventPart[];
 };
 
 export type TaskCheck = {
@@ -246,6 +254,8 @@ export type TaskCheck = {
   value: CheckValue | null;
   doneOn: string | null;
   note: string | null;
+  /** Dia em que a marca foi gravada (São Paulo); não aparece, só diz até que mês uma ação feita sem data aparece. */
+  markedOn: string;
 };
 
 export type TaskPlan = {
@@ -257,7 +267,7 @@ export type TaskPlan = {
   notes: string | null;
 };
 
-export type PlanMonth = { month: string; serviceSectionId: string | null; theme: string | null; notes: string | null };
+export type PlanMonth = { month: string; serviceSectionId: string | null; notes: string | null };
 
 export type Organizer = {
   id: string;
@@ -304,7 +314,57 @@ export type EventRow = {
   notes: string | null;
   createdBy: string | null;
   sectionIds: string[];
+  /** Campos a definir (a data que só tem a semana, o local…); só eles ficam em vermelho. */
+  pendingFields: EventPendingField[];
+  /** Outras datas possíveis (044), em ordem; a do evento é a mais cedo. */
+  alternatives: DateOption[];
+  /** Partes EAD / Presencial (045), por início; vazio = evento sem partes. */
+  parts: EventPart[];
 };
+
+export const PART_MODES = ["ead", "presencial"] as const;
+export type PartMode = (typeof PART_MODES)[number];
+export const PART_MODE_LABELS: Record<PartMode, string> = { ead: "EAD", presencial: "Presencial" };
+/** Nome curto no calendário e nas datas: "EAD 24.2-3.4", "Pres. 10-11.4". */
+export const PART_MODE_SHORT: Record<PartMode, string> = { ead: "EAD", presencial: "Pres." };
+export const isPartMode = (value: string): value is PartMode => (PART_MODES as readonly string[]).includes(value);
+
+/** Uma parte de um evento (curso EAD e presencial, em qualquer ordem). */
+export type EventPart = { mode: PartMode; startsOn: string; endsOn: string | null; location: string };
+
+/** Uma data possível de um evento: início e fim (nulo = um dia). */
+export type DateOption = { startsOn: string; endsOn: string | null };
+
+// A definir (043) --------------------------------------------------------------------------------------------------
+// Como no Doc 04, o que ainda precisa ser decidido fica em vermelho, e só aquilo: a data, o responsável, o local.
+
+export const EVENT_PENDING_FIELDS = ["data", "horario", "local", "tema"] as const;
+export type EventPendingField = (typeof EVENT_PENDING_FIELDS)[number];
+export const TASK_PENDING_FIELDS = ["data", "responsavel"] as const;
+export type TaskPendingField = (typeof TASK_PENDING_FIELDS)[number];
+export type PendingField = EventPendingField | TaskPendingField;
+export const PENDING_FIELD_LABELS: Record<PendingField, string> = {
+  data: "data",
+  horario: "horário",
+  local: "local",
+  tema: "tema",
+  responsavel: "responsável",
+};
+export const isEventPendingField = (v: string): v is EventPendingField =>
+  (EVENT_PENDING_FIELDS as readonly string[]).includes(v);
+export const isTaskPendingField = (v: string): v is TaskPendingField =>
+  (TASK_PENDING_FIELDS as readonly string[]).includes(v);
+
+/** Campos a definir da ação, com os do evento dela (a data do evento é a data da ação). */
+export function taskPendingFields(t: Pick<TaskRow, "pendingFields" | "eventPendingFields">): Set<PendingField> {
+  return new Set<PendingField>([...(t.eventPendingFields ?? []), ...(t.pendingFields ?? [])]);
+}
+
+/** "data e responsável" (vazio sem nada a definir). */
+export function pendingLabel(fields: Iterable<PendingField>): string {
+  const labels = [...new Set(fields)].map((f) => PENDING_FIELD_LABELS[f]);
+  return labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} e ${labels.at(-1)}`;
+}
 
 export type Adult = {
   id: string;

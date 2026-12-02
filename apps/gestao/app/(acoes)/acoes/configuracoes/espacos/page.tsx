@@ -13,7 +13,7 @@ export default async function SpacesSettingsPage() {
   return (
     <div className="shell">
       <AppHeader current="/acoes/configuracoes/espacos" member={member} />
-      <PageBody>
+      <PageBody width="narrow">
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs("espacos")}

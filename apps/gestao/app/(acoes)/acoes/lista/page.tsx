@@ -1,6 +1,9 @@
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { IconAlertTriangle } from "@tabler/icons-react";
+import { AttentionLink } from "@geas/ui/components/attention-link";
 import { Badge } from "@geas/ui/components/badge";
 import { Link } from "@geas/ui/components/link";
+import { cn } from "@geas/ui/lib/utils";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -15,15 +18,15 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
-import { TASK_KINDS, TASK_KIND_LABELS, type TaskRow } from "@/lib/tasks/model";
+import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskRow } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 
 type View = "mes" | "tipo" | "responsavel";
 const VIEWS: { view: View; label: string }[] = [
-  { view: "mes", label: "Por mês" },
-  { view: "tipo", label: "Por tipo" },
-  { view: "responsavel", label: "Por responsável" },
+  { view: "mes", label: "Mês" },
+  { view: "tipo", label: "Tipo" },
+  { view: "responsavel", label: "Responsável" },
 ];
 const LIST_TABS = [
   { kind: undefined, label: "Todas" },
@@ -41,7 +44,15 @@ const STATE_BADGE: Record<TaskState, "destructive" | "caution" | "success" | "mu
 export default async function TasksListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ano?: string; aba?: string; ver?: string; q?: string; minhas?: string; situacao?: string }>;
+  searchParams: Promise<{
+    ano?: string;
+    aba?: string;
+    ver?: string;
+    q?: string;
+    minhas?: string;
+    situacao?: string;
+    definir?: string;
+  }>;
 }) {
   const search = await searchParams;
   const { user, member } = await pageSession();
@@ -55,9 +66,10 @@ export default async function TasksListPage({
     );
     return `/acoes/lista${params.size ? `?${params}` : ""}`;
   };
-  const header = (actions?: React.ReactNode) => (
+  const header = (actions?: React.ReactNode, notices?: React.ReactNode) => (
     <PageHeader
       title="Ações"
+      notices={notices}
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Lista" }]}
       tabs={
         <SectionTabs
@@ -76,17 +88,12 @@ export default async function TasksListPage({
         </>
       }
     >
-      {ctx.plan && !annualKind && (
-        <SectionTabs
-          label="Agrupar"
-          tabs={VIEWS.map((v) => ({
-            href: keep({ ver: v.view === "mes" ? undefined : v.view }),
-            label: v.label,
-            active: v.view === view,
-          }))}
+      {ctx.plan && (
+        <TaskFilters
+          showSituation
+          groupings={annualKind ? undefined : VIEWS.map((v) => ({ value: v.view, label: v.label }))}
         />
       )}
-      {ctx.plan && <TaskFilters showSituation />}
     </PageHeader>
   );
   if (!ctx.plan) {
@@ -107,6 +114,7 @@ export default async function TasksListPage({
   ]);
   const index = indexChecks(checks);
   const mine = search.minhas === "1";
+  const toDefine = search.definir === "1";
   const situation = search.situacao && Object.hasOwn(TASK_STATE_LABELS, search.situacao) ? search.situacao : null;
   const groups = new Map<string, TaskRow[]>();
   const keyOf = (t: TaskRow) => {
@@ -119,6 +127,7 @@ export default async function TasksListPage({
     (task) =>
       (!annualKind || task.kind === annualKind) &&
       (!mine || task.mine) &&
+      (!toDefine || taskPendingFields(task).size > 0) &&
       (!situation || taskState(task, index, plan, ctx.today) === situation),
   );
   for (const task of annualKind ? [] : filtered) {
@@ -146,6 +155,21 @@ export default async function TasksListPage({
     today: ctx.today,
   };
 
+  const pendingCount = list.filter(
+    (task) => (!annualKind || task.kind === annualKind) && (!mine || task.mine) && taskPendingFields(task).size > 0,
+  ).length;
+  const notices =
+    pendingCount > 0 || toDefine ? (
+      <AttentionLink
+        href={keep({ definir: toDefine ? undefined : "1" })}
+        icon={<IconAlertTriangle aria-hidden />}
+        active={toDefine}
+        title="Eventos e ações com algo ainda a definir"
+      >
+        {pendingCount} a definir
+      </AttentionLink>
+    ) : undefined;
+
   const names = new Map(ctx.sections.map((section) => [section.id, section.name]));
   const annualCards = annualKind
     ? filtered.map((task) => ({
@@ -170,10 +194,13 @@ export default async function TasksListPage({
     <div className="shell">
       <AppHeader current="/acoes/lista" member={member} />
       <PageBody>
-        {header(member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={annualKind} /> : undefined)}
+        {header(
+          member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={annualKind} /> : undefined,
+          notices,
+        )}
         {filtered.length === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
-            {search.q?.trim() || mine || situation
+            {search.q?.trim() || mine || situation || toDefine
               ? "Nenhuma ação encontrada. Ajuste ou limpe os filtros para ampliar a busca."
               : annualKind
                 ? "Nenhuma ação deste tipo neste plano."
@@ -188,7 +215,7 @@ export default async function TasksListPage({
             canCreate={false}
           />
         ) : (
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {ordered.map(([key, rows]) => (
               <SectionCard key={key}>
                 <SectionHeader title={title(key)} />
@@ -207,6 +234,7 @@ export default async function TasksListPage({
                     <TableBody>
                       {rows.map((t) => {
                         const state = taskState(t, index, plan, ctx.today);
+                        const pending = taskPendingFields(t);
                         return (
                           <TableRow key={t.id}>
                             <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
@@ -217,13 +245,24 @@ export default async function TasksListPage({
                             </TableCell>
                             <TableCell>
                               <span
-                                className="rounded-sm px-1.5 py-0.5 text-xs font-semibold"
+                                className={cn(
+                                  "rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+                                  pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
+                                )}
                                 style={{ background: taskFill(t.responsibles, ctx.branchOf) }}
+                                title={pending.has("responsavel") ? "Responsável a definir" : undefined}
                               >
                                 {responsiblesLabel(t.responsibles)}
+                                {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
                               </span>
                             </TableCell>
-                            <TableCell className="num">{taskDateLabel(t, plan.year)}</TableCell>
+                            <TableCell
+                              className={cn("num", pending.has("data") && "font-semibold text-destructive")}
+                              title={pending.has("data") ? "Data a definir" : undefined}
+                            >
+                              {taskDateLabel(t, plan.year)}
+                              {pending.has("data") && <span className="sr-only"> (a definir)</span>}
+                            </TableCell>
                             <TableCell className="text-xs">{originsLabel(t.origins)}</TableCell>
                             <TableCell>
                               <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>

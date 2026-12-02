@@ -9,6 +9,7 @@ import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { Textarea } from "@geas/ui/components/textarea";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { cn } from "@geas/ui/lib/utils";
 import { savePlan, savePlanMonth } from "@/app/(acoes)/acoes/actions";
 import { Field } from "@/components/tasks/fields";
 import { monthHeading, monthName } from "@/lib/tasks/dates";
@@ -23,10 +24,10 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
   return (
     <SectionCard>
       <SectionHeader title={plan ? `Plano de ${plan.year}` : "Novo plano"} />
-      <ActionForm action={action} result={state} className="grid items-start gap-3 p-4 sm:grid-cols-4">
+      <ActionForm action={action} result={state} className="grid gap-3 p-4">
         <input type="hidden" name="planId" value={plan?.id ?? ""} />
         <input type="hidden" name="status" value={status} />
-        <Field id={id("year")} name="year" label="Ano">
+        <Field id={id("year")} name="year" label="Ano" inline>
           <Input
             id={id("year")}
             name="year"
@@ -35,7 +36,7 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
             max={2100}
             defaultValue={plan?.year}
             required
-            className="num"
+            className="num sm:w-24"
             disabled={!canManage}
           />
         </Field>
@@ -43,17 +44,25 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
           id={id("title")}
           name="title"
           label="Nome"
-          className="sm:col-span-2"
+          inline
           hint="Deixe em branco para usar “Programa de Grupo” seguido do ano."
         >
-          <Input id={id("title")} name="title" defaultValue={plan?.title} maxLength={80} disabled={!canManage} />
+          <Input
+            id={id("title")}
+            name="title"
+            defaultValue={plan?.title}
+            maxLength={80}
+            className="sm:max-w-sm"
+            disabled={!canManage}
+          />
         </Field>
-        <Field id={id("status")} name="status" label="Situação">
+        <Field id={id("status")} name="status" label="Situação" inline>
           <OptionSelect
             id={id("status")}
             value={status}
             onValueChange={setStatus}
             options={PLAN_STATUSES.map((s) => ({ value: s, label: PLAN_STATUS_LABELS[s] }))}
+            className="sm:w-fit"
             disabled={!canManage}
           />
         </Field>
@@ -61,7 +70,7 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
           id={id("starts")}
           name="startsOn"
           label="Acompanhar a partir de"
-          className="sm:col-span-2"
+          inline
           hint="Se o plano incluir a transição, escolha uma data no ano anterior."
         >
           <Input
@@ -70,22 +79,23 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
             type="date"
             defaultValue={plan?.startsOn}
             required
-            className="num"
+            className="num sm:w-40"
             disabled={!canManage}
           />
         </Field>
-        <Field id={id("notes")} name="notes" label="Observação" className="sm:col-span-2">
+        <Field id={id("notes")} name="notes" label="Observação" inline>
           <Textarea
             id={id("notes")}
             name="notes"
             rows={2}
             defaultValue={plan?.notes ?? ""}
             maxLength={2000}
+            className="min-h-14 sm:max-w-xl"
             disabled={!canManage}
           />
         </Field>
         {canManage && (
-          <div className="sm:col-span-4">
+          <div className="pt-1 sm:pl-[calc(11rem+1rem)]">
             <Button type="submit" disabled={pending}>
               {pending ? "Salvando…" : plan ? "Salvar o plano" : "Criar o plano"}
             </Button>
@@ -96,7 +106,10 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
   );
 }
 
-/** Temas do ano por mês (aba Temas do Doc 04): seção de serviço, tema (CDE, superdata…) e observação. */
+/**
+ * Seção de serviço de cada mês do plano, com observação. O tema da reunião do CDE fica no evento do CDE (campo Tema), não
+ * no mês.
+ */
 export function PlanMonths({
   plan,
   months,
@@ -112,17 +125,16 @@ export function PlanMonths({
 }) {
   return (
     <SectionCard>
-      <SectionHeader title="Temas do ano" />
+      <SectionHeader title="Seções de serviço" />
       <p className="m-0 border-b px-4 py-2 text-xs text-muted-foreground">
-        A seção de serviço e o tema de cada mês aparecem no Calendário e no Acompanhamento.
+        A seção de serviço de cada mês aparece no Calendário e no Acompanhamento. Altere a linha e salve.
       </p>
       <div className="overflow-x-auto">
-        <Table>
+        <Table className={cn(canManage && "min-w-[40rem]")}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-28">Mês</TableHead>
-              <TableHead className="w-52">Seção de serviço</TableHead>
-              <TableHead>Tema</TableHead>
+              <TableHead className="w-72">Seção de serviço</TableHead>
               <TableHead>Observação</TableHead>
               {canManage && (
                 <TableHead className="w-24">
@@ -164,7 +176,11 @@ function MonthRow({
 }) {
   const [state, action, pending] = useActionState(savePlanMonth, {});
   useActionToast(state);
-  const [section, setSection] = useState(value?.serviceSectionId ?? "");
+  const saved = { section: value?.serviceSectionId ?? "", notes: value?.notes ?? "" };
+  const [section, setSection] = useState(saved.section);
+  const [notes, setNotes] = useState(saved.notes);
+  // depois de salvar, `value` volta do servidor com o mesmo conteúdo (sem espaços nas pontas) e o botão some
+  const dirty = section !== saved.section || notes.trim() !== saved.notes;
   const formId = `plan-month-${month}`;
   const label = monthName(month);
   const heading = monthHeading(month, month < `${plan.year}-01-01`);
@@ -188,26 +204,14 @@ function MonthRow({
         {canManage ? (
           <Input
             form={formId}
-            name="theme"
-            defaultValue={value?.theme ?? ""}
-            maxLength={120}
-            aria-label={`Tema de ${label}`}
-          />
-        ) : (
-          (value?.theme ?? "")
-        )}
-      </TableCell>
-      <TableCell>
-        {canManage ? (
-          <Input
-            form={formId}
             name="notes"
-            defaultValue={value?.notes ?? ""}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             aria-label={`Observação de ${label}`}
           />
         ) : (
-          (value?.notes ?? "")
+          saved.notes
         )}
       </TableCell>
       {canManage && (
@@ -216,8 +220,13 @@ function MonthRow({
             <input type="hidden" name="planId" value={plan.id} />
             <input type="hidden" name="month" value={month} />
             <input type="hidden" name="serviceSectionId" value={section} />
-            <Button type="submit" variant="outline" size="sm" disabled={pending}>
-              {pending ? "…" : "Salvar"}
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={pending}
+              className={cn("w-full", !dirty && !pending && "invisible")}
+            >
+              {pending ? "Salvando…" : "Salvar"}
             </Button>
           </ActionForm>
         </TableCell>

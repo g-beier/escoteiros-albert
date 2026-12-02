@@ -87,6 +87,26 @@ export function calendarDays(start: string, end?: string | null): string {
   return `${dayMonth(start)}-${dayMonth(end)}`;
 }
 
+/**
+ * Datas possíveis de um evento, como no Doc 04: "17 ou 24.4", "16-17 ou 23-24.1" no mesmo mês; "29.4 ou 6.5" entre
+ * meses. Uma só: a de sempre (`shortRange`).
+ */
+export function optionsLabel(options: { startsOn: string; endsOn: string | null }[], year?: number): string {
+  const labels = options.map((o) => shortRange(o.startsOn, o.endsOn, year));
+  if (labels.length <= 1) return labels[0] ?? "";
+  const month = (l: string) => l.slice(l.lastIndexOf("."));
+  const sameMonth = labels.every((l) => month(l) === month(labels[0]) && !l.slice(0, l.lastIndexOf(".")).includes("."));
+  return sameMonth
+    ? `${labels.map((l) => l.slice(0, l.lastIndexOf("."))).join(" ou ")}${month(labels[0])}`
+    : labels.join(" ou ");
+}
+
+/** Dias de uma data alternativa no calendário, sempre com o dia: "24", "23-24", "29.4-1.5". */
+export function rangeDays(start: string, end?: string | null): string {
+  if (!end || end === start) return day(start);
+  return start.slice(0, 7) === end.slice(0, 7) ? `${day(start)}-${day(end)}` : `${dayMonth(start)}-${dayMonth(end)}`;
+}
+
 /** Sábados de um ano (colunas da linha do tempo, como a aba Datas). */
 export function saturdays(year: number): string[] {
   const out: string[] = [];

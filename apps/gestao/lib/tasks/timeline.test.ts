@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { EventRow, Organizer, TaskRow } from "@/lib/tasks/model";
-import { columnOf, monthNotes, monthSpans, packLanes, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { pendingLabel, taskPendingFields, type EventRow, type Organizer, type TaskRow } from "@/lib/tasks/model";
+import {
+  columnOf,
+  monthBands,
+  monthNotes,
+  monthSpans,
+  packLanes,
+  timelineColumns,
+  timelineRows,
+  superSaturdays,
+} from "@/lib/tasks/timeline";
+import { optionsLabel } from "@/lib/tasks/dates";
+import { eventDatesLabel } from "@/lib/tasks/labels";
 
 const organizer = (id: string, position: number, commemorative = false): Organizer => ({
   id,
@@ -33,6 +44,9 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   notes: null,
   createdBy: null,
   sectionIds: [],
+  pendingFields: [],
+  alternatives: [],
+  parts: [],
 });
 
 const plan = { year: 2027, startsOn: "2026-11-01" };
@@ -100,14 +114,14 @@ describe("faixas", () => {
     });
     expect(rows.map((r) => r.organizer.id)).toEqual(["dir", "geas"]);
     const cde = rows.find((r) => r.organizer.id === "geas")!.lanes[0][0];
-    // preparação desde dezembro (na margem); CDE de segunda 25 (sábado mais próximo: 23) a sexta 29 (sábado 30)
-    // ocupa as duas colunas; "25-29 - CDE" (11 caracteres) cabe nelas
+    // preparação desde dezembro (na margem); CDE de segunda 25 (sábado mais próximo: 23) a sexta 29: o bloco fica só na
+    // coluna do início; o fim vai no nome, que avança para a esquerda (11 caracteres = 2 colunas)
     expect(cde.from).toBe(columnOf(columns, "2026-12-01"));
     expect(cde.label).toBe("25-29 - CDE");
     expect([cde.start, cde.end, cde.blockStart, cde.prepLabel, cde.prepStartsOn]).toEqual([
       jan + 3,
-      jan + 4,
       jan + 3,
+      jan + 2,
       "DME",
       "2026-12-01",
     ]);
@@ -213,5 +227,272 @@ describe("pintado e dias no nome (como a planilha)", () => {
     expect(label("2027-05-01", "2027-05-02")).toBe("1-2 - X"); // fim de semana
     expect(label("2027-08-20", "2027-08-22")).toBe("20-22 - X");
     expect(label("2027-04-29", "2027-05-20")).toBe("29.4-20.5 - X");
+  });
+});
+
+describe("faixa da seção de serviço", () => {
+  it("cada mês leva só a seção de serviço", () => {
+    const columns = timelineColumns(plan);
+    const bands = monthBands(columns, [{ month: "2027-03-01", serviceSectionId: "cla", notes: null }]);
+    const byMonth = new Map(bands.map((b) => [b.month, b]));
+    expect(byMonth.get("2027-03-01")).toMatchObject({ serviceSectionId: "cla" });
+    expect(byMonth.get("2027-04-01")).toMatchObject({ serviceSectionId: null });
+  });
+});
+
+describe("a definir", () => {
+  it("só os campos marcados: a data do evento e o responsável da ação dele", () => {
+    const columns = timelineColumns(plan);
+    const cde = { ...event("cde", "2027-05-10", "2027-05-14"), pendingFields: ["data" as const] };
+    const prep = {
+      id: "t",
+      kind: "evento",
+      eventId: "cde",
+      startsOn: null,
+      responsibles: [],
+      pendingFields: ["responsavel"],
+    };
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [cde],
+      tasks: [prep as unknown as TaskRow],
+    });
+    expect(row.lanes[0][0].pending).toEqual(["data", "responsavel"]);
+    expect([...taskPendingFields({ pendingFields: ["responsavel"], eventPendingFields: ["data"] })]).toEqual([
+      "data",
+      "responsavel",
+    ]);
+    expect(pendingLabel(["data", "local", "responsavel"])).toBe("data, local e responsável");
+    expect(pendingLabel([])).toBe("");
+  });
+
+  it("o tema vai para o cartão do evento", () => {
+    const columns = timelineColumns(plan);
+    const cde = { ...event("c", "2027-03-30"), theme: "ECA Digital", pendingFields: ["tema" as const] };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [cde], tasks: [] });
+    expect(row.lanes[0][0]).toMatchObject({ theme: "ECA Digital", pending: ["tema"] });
+  });
+});
+
+describe("datas alternativas", () => {
+  it("rótulos como no Doc 04", () => {
+    expect(
+      optionsLabel([
+        { startsOn: "2027-04-17", endsOn: null },
+        { startsOn: "2027-04-24", endsOn: null },
+      ]),
+    ).toBe("17 ou 24.4");
+    expect(
+      optionsLabel([
+        { startsOn: "2027-01-16", endsOn: "2027-01-17" },
+        { startsOn: "2027-01-23", endsOn: "2027-01-24" },
+      ]),
+    ).toBe("16-17 ou 23-24.1");
+    expect(
+      optionsLabel([
+        { startsOn: "2027-04-29", endsOn: null },
+        { startsOn: "2027-05-06", endsOn: null },
+      ]),
+    ).toBe("29.4 ou 6.5");
+    expect(optionsLabel([{ startsOn: "2027-04-17", endsOn: null }])).toBe("17.4");
+    expect(
+      eventDatesLabel({
+        startsOn: "2027-04-17",
+        endsOn: null,
+        alternatives: [{ startsOn: "2027-04-24", endsOn: null }],
+      }),
+    ).toBe("17 ou 24.4");
+  });
+
+  it("alternativa na mesma semana entra nos dias do nome", () => {
+    const columns = timelineColumns(plan);
+    const pedal = { ...event("p2", "2027-04-17"), alternatives: [{ startsOn: "2027-04-18", endsOn: null }] };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [pedal], tasks: [] });
+    expect(row.lanes[0][0].label).toMatch(/^17 ou 18 - /);
+    expect(row.lanes[0][0].alternativeSpans).toEqual([]);
+  });
+
+  it("no calendário: nome no bloco da primeira data, contorno com os dias nas outras", () => {
+    const columns = timelineColumns(plan);
+    const pedal = {
+      ...event("pedal", "2027-04-17"),
+      title: "Pedal",
+      alternatives: [{ startsOn: "2027-04-24", endsOn: null }],
+    };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [pedal], tasks: [] });
+    const item = row.lanes[0][0];
+    expect(item.label).toMatch(/^17 - /);
+    expect(item.mainEnd).toBe(item.start);
+    expect(item.alternativeSpans).toEqual([{ start: item.start + 1, end: item.start + 1, days: "ou 24" }]);
+    expect(item.end).toBe(item.start + 1);
+  });
+});
+
+describe("alternativas no mesmo sábado", () => {
+  it("viram um contorno só", () => {
+    const columns = timelineColumns(plan);
+    const cde = {
+      ...event("c", "2027-01-25"),
+      alternatives: ["2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29"].map((d) => ({
+        startsOn: d,
+        endsOn: null,
+      })),
+    };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [cde], tasks: [] });
+    const item = row.lanes[0][0];
+    expect(item.label).toMatch(/^25 ou 26 - /);
+    expect(item.alternativeSpans).toEqual([{ start: item.start + 1, end: item.start + 1, days: "ou 27, 28, 29" }]);
+  });
+});
+
+describe("supersábado", () => {
+  it("destaca a coluna do sábado dos eventos marcados", () => {
+    const columns = timelineColumns(plan);
+    const sup = { ...event("s", "2027-03-13"), title: "Supersábado", highlight: true };
+    const rows = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [sup, event("n", "2027-03-20")],
+      tasks: [],
+    });
+    const supers = superSaturdays(rows);
+    expect([...supers.entries()]).toEqual([[columnOf(columns, "2027-03-13"), ["Supersábado"]]]);
+  });
+});
+
+describe("bloco só no início e partes EAD/Presencial", () => {
+  const ead = (startsOn: string, endsOn: string | null) => ({ mode: "ead" as const, startsOn, endsOn, location: "" });
+  const pres = (startsOn: string, endsOn: string | null) => ({
+    mode: "presencial" as const,
+    startsOn,
+    endsOn,
+    location: "Novo Hamburgo",
+  });
+
+  it("evento longo ocupa só a coluna do início; o fim fica no nome", () => {
+    const columns = timelineColumns(plan);
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [event("cde", "2027-01-25", "2027-01-29")],
+      tasks: [],
+    });
+    const item = row.lanes[0][0];
+    expect(item.label).toBe("25-29 - CDE");
+    expect([item.start, item.mainEnd]).toEqual([columnOf(columns, "2027-01-25"), columnOf(columns, "2027-01-25")]);
+  });
+
+  it("EAD depois presencial: um bloco por parte, cada um com os dias e o nome", () => {
+    const columns = timelineColumns(plan);
+    const curso = {
+      ...event("ct", "2027-02-24", "2027-04-11"),
+      short: "CT Gestão",
+      parts: [pres("2027-04-10", "2027-04-11"), ead("2027-02-24", "2027-04-03")],
+    };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [curso], tasks: [] });
+    const item = row.lanes[0][0];
+    expect(item.label).toBe("24.2-3.4 - CT Gestão");
+    expect(item.start).toBe(columnOf(columns, "2027-02-24"));
+    const col = columnOf(columns, "2027-04-10")!;
+    expect(item.partSpans).toEqual([
+      { start: col, end: col, days: "10-11", label: "10-11 - CT Gestão", textStart: col - 1 },
+    ]);
+    expect(item.end).toBe(col);
+  });
+
+  it("presencial depois EAD também", () => {
+    const columns = timelineColumns(plan);
+    const curso = {
+      ...event("cb", "2027-05-08", "2027-06-17"),
+      short: "CT Mística",
+      parts: [pres("2027-05-08", "2027-05-09"), ead("2027-05-15", "2027-06-17")],
+    };
+    const [row] = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [curso], tasks: [] });
+    expect(row.lanes[0][0].label).toBe("8-9 - CT Mística");
+    expect(row.lanes[0][0].partSpans.map((p) => p.label)).toEqual(["15.5-17.6 - CT Mística"]);
+  });
+
+  it("rótulo de datas das partes", () => {
+    expect(
+      eventDatesLabel(
+        {
+          startsOn: "2027-02-24",
+          endsOn: "2027-04-11",
+          parts: [ead("2027-02-24", "2027-04-03"), pres("2027-04-10", "2027-04-11")],
+        },
+        2027,
+      ),
+    ).toBe("EAD 24.2-3.4 · Pres. 10-11.4");
+  });
+});
+
+describe("duração pintada e encaixe de eventos só texto", () => {
+  const part = (mode: "ead" | "presencial", startsOn: string, endsOn: string | null) => ({
+    mode,
+    startsOn,
+    endsOn,
+    location: "",
+  });
+
+  it("curso pintado com partes: bloco da primeira à última parte, nome no início, supersábado só nos inícios", () => {
+    const columns = timelineColumns(plan);
+    const curso = {
+      ...event("m", "2027-01-10", "2027-05-23"),
+      short: "CT Mística",
+      highlight: true,
+      parts: [part("ead", "2027-01-10", "2027-02-20"), part("presencial", "2027-05-22", "2027-05-23")],
+    };
+    const rows = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [curso], tasks: [] });
+    const item = rows[0].lanes[0][0];
+    expect(item.start).toBe(columnOf(columns, "2027-01-10"));
+    expect(item.mainEnd).toBe(columnOf(columns, "2027-05-22"));
+    expect(item.blockStart).toBeLessThanOrEqual(item.start);
+    expect([...superSaturdays(rows).keys()]).toEqual([item.start, item.mainEnd]);
+  });
+
+  it("evento longo sem partes continua numa semana só", () => {
+    const columns = timelineColumns(plan);
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [event("acamp", "2027-03-01", "2027-03-31")],
+      tasks: [],
+    });
+    expect(row.lanes[0][0].mainEnd).toBe(row.lanes[0][0].start);
+  });
+
+  it("só texto ocupa só os textos: encaixa no vão de outro item da faixa", () => {
+    const columns = timelineColumns(plan);
+    const fora = { ...organizer("cursos", 0), external: true };
+    // CT Gestão (só texto): textos em fevereiro e em abril; um evento de março cabe no vão
+    const gestao = {
+      ...event("g", "2027-02-24", "2027-04-11", "cursos"),
+      short: "CT G",
+      external: true,
+      parts: [part("ead", "2027-02-24", "2027-04-08"), part("presencial", "2027-04-10", "2027-04-11")],
+    };
+    const marco = { ...event("x", "2027-03-20", null, "cursos"), short: "X", external: true };
+    const [row] = timelineRows({ columns, organizers: [fora], events: [gestao, marco], tasks: [] });
+    expect(row.lanes).toHaveLength(1);
+    expect(row.lanes[0].map((i) => i.id).sort()).toEqual(["g", "x"]);
+  });
+
+  it("e não encaixa quando um texto colide", () => {
+    expect(
+      packLanes([
+        {
+          id: "a",
+          from: 0,
+          end: 10,
+          segments: [
+            [0, 1],
+            [9, 10],
+          ] as [number, number][],
+        },
+        { id: "b", from: 9, end: 9 },
+        { id: "c", from: 4, end: 5 },
+      ]).map((lane) => lane.map((i) => i.id)),
+    ).toEqual([["a", "c"], ["b"]]);
   });
 });
