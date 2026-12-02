@@ -39,20 +39,25 @@ const plan = { year: 2027, startsOn: "2026-11-01" };
 
 describe("colunas", () => {
   const columns = timelineColumns(plan);
-  it("começa na semana de 1º de novembro do ano anterior e vai até dezembro", () => {
-    expect(columns[0].saturday).toBe("2026-10-31");
-    expect(columns[columns.length - 1]).toEqual({ saturday: "2028-01-01", month: "2027-12-01" });
-    // cada sábado no seu mês, como na planilha: 02/01 em janeiro, 01/05 em maio
-    expect(columns.find((c) => c.saturday === "2027-01-02")?.month).toBe("2027-01-01");
-    expect(columns.find((c) => c.saturday === "2027-05-01")?.month).toBe("2027-05-01");
-    expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 5 });
-    // início numa terça (1º.9): o sábado mais próximo é 29.8, que fica no cabeçalho de setembro
-    expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0]).toEqual({
-      saturday: "2026-08-29",
-      month: "2026-09-01",
-    });
+  it("do primeiro sábado de novembro do ano anterior ao último de dezembro, cada sábado no próprio mês", () => {
+    // 31.10 é de outubro: não entra em novembro
+    expect(columns[0]).toEqual({ saturday: "2026-11-07", month: "2026-11-01" });
+    expect(columns[columns.length - 1]).toEqual({ saturday: "2027-12-25", month: "2027-12-01" });
+    expect(columns.every((c) => c.saturday.slice(0, 7) === c.month.slice(0, 7))).toBe(true);
+    expect(monthSpans(columns)[0]).toEqual({ month: "2026-11-01", start: 0, span: 4 });
+    expect(timelineColumns({ year: 2027, startsOn: "2026-09-01" })[0].saturday).toBe("2026-09-05");
     expect(timelineColumns(plan, 2)[0].saturday).toBe("2027-07-03");
-    expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-07-03", month: "2027-06-01" });
+    expect(timelineColumns(plan, 1).at(-1)).toEqual({ saturday: "2027-06-26", month: "2027-06-01" });
+  });
+  it("nas bordas, o dia cujo sábado mais próximo é de fora fica na primeira ou na última coluna", () => {
+    expect(columnOf(columns, "2026-11-01")).toBe(0); // domingo, sábado mais próximo 31.10
+    expect(columnOf(columns, "2026-11-03")).toBe(0);
+    expect(columnOf(columns, "2026-10-31")).toBeNull();
+    expect(columnOf(columns, "2027-12-31")).toBe(columns.length - 1); // sexta, sábado mais próximo 1º.1
+    expect(columnOf(columns, "2028-01-01")).toBeNull();
+    const first = timelineColumns(plan, 1);
+    expect(columnOf(first, "2027-06-30")).toBe(first.length - 1);
+    expect(columnOf(first, "2027-07-01")).toBeNull();
   });
   it("cada data no sábado mais próximo: domingo a terça no anterior, quarta a sexta no seguinte", () => {
     const sat = columnOf(columns, "2027-01-16");

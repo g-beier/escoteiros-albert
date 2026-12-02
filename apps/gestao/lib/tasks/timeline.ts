@@ -3,7 +3,7 @@
 // dividem a mesma faixa, como na planilha. O período começa com uma margem em novembro do ano anterior (a transição).
 // O mesmo cálculo desenha a tela e o PDF.
 
-import { addDays, calendarDays, monthOf, weekday } from "@/lib/tasks/dates";
+import { addDays, addMonths, calendarDays, monthOf, weekday } from "@/lib/tasks/dates";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 import type { EventRow, Organizer, PlanMonth, TaskRow } from "@/lib/tasks/model";
 
@@ -23,27 +23,24 @@ export const timelineStart = (plan: { year: number; startsOn: string }) =>
   plan.startsOn < `${plan.year - 1}-11-01` ? plan.startsOn : `${plan.year - 1}-11-01`;
 
 /**
- * Colunas da linha do tempo: uma por sábado (cada uma cobre de quarta a terça, os dias mais perto dele), do sábado do início
- * (`timelineStart`) até a última semana de dezembro. Semestre 1 = a margem + janeiro a junho; 2 = julho a dezembro.
+ * Colunas da linha do tempo: um sábado por coluna, do primeiro sábado do mês do início (`timelineStart`) ao último de
+ * dezembro, cada um no cabeçalho do próprio mês (31.10 nunca aparece em novembro). Semestre 1 = a margem + janeiro a
+ * junho; 2 = julho a dezembro.
  */
 export function timelineColumns(plan: { year: number; startsOn: string }, half?: 1 | 2 | null): TimelineColumn[] {
   const { year } = plan;
-  const first = saturdayOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
-  const last = saturdayOf(half === 1 ? `${year}-06-30` : `${year}-12-31`);
-  // mês da coluna = o do sábado (como na planilha), sem sair do período mostrado
-  const minMonth = monthOf(half === 2 ? `${year}-07-01` : timelineStart(plan));
-  const maxMonth = half === 1 ? `${year}-06-01` : `${year}-12-01`;
+  const start = half === 2 ? `${year}-07-01` : monthOf(timelineStart(plan));
+  const end = half === 1 ? `${year}-06-30` : `${year}-12-31`;
+  let first = start;
+  while (weekday(first) !== 6) first = addDays(first, 1);
   const columns: TimelineColumn[] = [];
-  for (let d = first; d <= last; d = addDays(d, 7)) {
-    const month = monthOf(d);
-    columns.push({ saturday: d, month: month < minMonth ? minMonth : month > maxMonth ? maxMonth : month });
-  }
+  for (let d = first; d <= end; d = addDays(d, 7)) columns.push({ saturday: d, month: monthOf(d) });
   return columns;
 }
 
-/** Primeiro e último dia cobertos pelas colunas (quarta antes do primeiro sábado, terça depois do último). */
+/** Primeiro e último dia do período das colunas: do 1º dia do primeiro mês ao último dia do último mês. */
 export function columnsRange(columns: TimelineColumn[]) {
-  return { first: addDays(columns[0].saturday, -3), last: addDays(columns[columns.length - 1].saturday, 3) };
+  return { first: columns[0].month, last: addDays(addMonths(columns[columns.length - 1].month, 1), -1) };
 }
 
 /** Meses do cabeçalho: cada mês com a primeira coluna e quantas colunas ocupa. */
@@ -57,12 +54,17 @@ export function monthSpans(columns: TimelineColumn[]) {
   return spans;
 }
 
-/** Coluna de uma data: a do sábado mais próximo (sábado e domingo ficam juntos). Fora = null. */
+/**
+ * Coluna de uma data: a do sábado mais próximo (sábado e domingo ficam juntos). Nas bordas do período, quando o sábado
+ * mais próximo é de outro mês fora dele (domingo 1º.11 → 31.10), fica na primeira (ou na última) coluna. Fora = null.
+ */
 export function columnOf(columns: TimelineColumn[], date: string): number | null {
   if (columns.length === 0) return null;
   const { first, last } = columnsRange(columns);
   if (date < first || date > last) return null;
   const saturday = saturdayOf(date);
+  if (saturday < columns[0].saturday) return 0;
+  if (saturday > columns[columns.length - 1].saturday) return columns.length - 1;
   return columns.findIndex((c) => c.saturday === saturday);
 }
 
