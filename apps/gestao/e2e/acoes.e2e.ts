@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+import { literal, psql } from "./support/db";
+import { E2E_ADMIN_EMAIL } from "./support/env";
+import { ensureInventoryMember, pageAs } from "./support/members";
+
+// Ações (Programa de Grupo, 031–036): o Editor cria o plano do ano, cadastra um evento já com a ação dele (acompanhada
+// mês a mês da preparação até o evento), marca o acompanhamento na página do mês (que leva a marca para o mês seguinte), vê a linha do tempo e o PDF; quem só
+// consulta não cadastra nem marca. O plano do ano dos testes é apagado antes e depois (leva eventos e ações).
+test.describe.configure({ mode: "serial" });
+
+const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
+const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+const year = Number(today.slice(0, 4));
+const month = today.slice(0, 7);
+const nextMonth = (() => {
+  const d = new Date(`${month}-15T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return d.toISOString().slice(0, 7);
+})();
+// evento no mês seguinte (dentro do ano: em dezembro, o teste usa o próprio mês)
+const eventMonth = nextMonth.startsWith(String(year)) ? nextMonth : month;
+const eventDate = `${eventMonth}-20`;
+const VIEWER = "e2e.acoes.consulta@example.org";
+
+const dropPlan = () => psql(`delete from public.task_plans where group_id = ${group} and year = ${year};`);
+test.beforeAll(dropPlan);
+test.afterAll(dropPlan);
+
+test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ page }) => {
+  await page.goto("/acoes");
+  await expect(page).toHaveURL(/\/acoes\/mes\/\d{4}-\d{2}$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app", "acoes");
+
+  await page.goto("/acoes/configuracoes/plano?novo=1");
+  await page.getByLabel("Ano", { exact: true }).fill(String(year));
+  await page.getByLabel("Acompanhar a partir de").fill(`${year}-01-01`);
+  await page.getByRole("button", { name: "Criar o plano" }).click();
+  await expect(page).toHaveURL(`/acoes/configuracoes/plano?ano=${year}`);
+  await expect(page.getByRole("heading", { name: `Plano de ${year}` })).toBeVisible();
+
+  await page.goto("/acoes/eventos");
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const dialog = page.getByRole("dialog", { name: "Novo evento" });
+  await dialog.getByLabel("Nome do evento").fill("E2E Acampamento de teste");
+  await dialog.getByLabel("Nome curto").fill("E2E Acamp");
+  await dialog.getByLabel("Data (ou início)").fill(eventDate);
+  await dialog.getByLabel("Responsáveis").fill("DME");
+  await page.getByRole("option", { name: /^DME/ }).click();
+  await dialog.getByLabel("Origem").fill("059; calendário");
+  await dialog.getByRole("button", { name: "Cadastrar" }).click();
+  await expect(page.getByText("Evento cadastrado.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ }).first()).toBeVisible();
+
+  // a ação do evento aparece na página do mês, com a data do evento e a origem
+  await page.goto(`/acoes/mes/${month}`);
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("DME");
+  await expect(card).toContainText("(059) · (calendário)");
+  // a célula do mês abre o editor: OK e a observação gravam na hora (sem toast; só erro avisa): confere recarregando
+  await card
+    .getByRole("button", { name: /: sem marca$/ })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await card.getByRole("button", { name: /: OK$/ }).last().click();
+  await page.getByLabel("Observação").fill("Local reservado");
+  await page.getByRole("button", { name: "Salvar observação" }).click();
+  await expect(async () => {
+    await page.reload();
+    await expect(card.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
+  }).toPass({ timeout: 20_000 });
+
+  // no mês do evento (se for outro), o mês atual aparece como histórico com a marca
+  if (eventMonth !== month) {
+    await page.goto(`/acoes/mes/${eventMonth}`);
+    const later = page.getByRole("article", { name: "E2E Acampamento de teste" });
+    await expect(later.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
+  }
+});
+
+test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
+  await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
+  await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
+  // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, "Acompanhar ação", e "Ver evento" leva à linha dele
+  await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
+  await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
+  await expect(page.getByText("Preparação:")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Acompanhar ação", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Ver evento" }).click();
+  await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
+  await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
+  await page.goto("/acoes/lista");
+  await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
+  const response = await request.get(`/acoes/relatorios/mes?mes=${month}`);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("application/pdf");
+});
+
+test("quem só consulta as Ações não cadastra nem marca", async ({ browser }) => {
+  await ensureInventoryMember(VIEWER, "viewer");
+  psql(
+    `update public.memberships set tasks_role = 'viewer' where user_id = (select id from auth.users where email = ${literal(VIEWER)});`,
+  );
+  const page = await pageAs(browser, VIEWER);
+  await page.goto(`/acoes/mes/${month}`);
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nova ação" })).toHaveCount(0);
+  // as células só mostram a marca, sem botão para marcar
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await page.context().close();
+});

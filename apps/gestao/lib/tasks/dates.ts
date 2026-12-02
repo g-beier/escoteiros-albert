@@ -1,0 +1,83 @@
+// Datas das Ações: meses como `AAAA-MM-01` e o formato curto do Doc 04 ("16–17.01", "Até 10.05").
+
+import { MONTHS } from "@/lib/finance/export/period";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** 1º dia do mês de uma data `AAAA-MM-DD` (ou `AAAA-MM`). */
+export const monthOf = (iso: string) => `${iso.slice(0, 7)}-01`;
+
+/** Mês `AAAA-MM` de uma data. */
+export const monthSlug = (iso: string) => iso.slice(0, 7);
+
+/** `AAAA-MM` válido → 1º dia do mês; senão nulo. */
+export function parseMonthSlug(value: string | undefined | null): string | null {
+  if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return null;
+  return `${value}-01`;
+}
+
+/** Soma meses a um 1º dia de mês. */
+export function addMonths(month: string, delta: number): string {
+  const year = Number(month.slice(0, 4));
+  const index = Number(month.slice(5, 7)) - 1 + delta;
+  const y = year + Math.floor(index / 12);
+  const m = ((index % 12) + 12) % 12;
+  return `${y}-${pad(m + 1)}-01`;
+}
+
+/** Meses de `from` até `to` (inclusive), ambos 1º dia. */
+export function monthRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let m = monthOf(from); m <= monthOf(to) && out.length < 240; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+
+/** Soma dias a `AAAA-MM-DD`. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Dias de `from` até `to` (negativo = antes). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+/** Dia da semana (0 = domingo). */
+export const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+
+/** "Maio", "Novembro". */
+export const monthName = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
+
+/** "MAIO", "NOV/26" (com o ano curto quando `withYear`). */
+export function monthHeading(month: string, withYear = false): string {
+  const name = monthName(month).toUpperCase();
+  return withYear ? `${name.slice(0, 3)}/${month.slice(2, 4)}` : name;
+}
+
+/** "Maio de 2027". */
+export const monthTitle = (month: string) => `${monthName(month)} de ${month.slice(0, 4)}`;
+
+/** "16.01". */
+export const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+
+/**
+ * Data ou período no formato do Doc 04: "30.01", "16–17.01", "28.01–12.02". Ano diferente do `year` de referência
+ * entra no fim ("30.11.26").
+ */
+export function shortRange(start: string, end?: string | null, year?: number): string {
+  const suffix = (iso: string) => (year !== undefined && Number(iso.slice(0, 4)) !== year ? `.${iso.slice(2, 4)}` : "");
+  if (!end || end === start) return `${dayMonth(start)}${suffix(start)}`;
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${start.slice(8, 10)}–${dayMonth(end)}${suffix(end)}`;
+  return `${dayMonth(start)}${suffix(start)}–${dayMonth(end)}${suffix(end)}`;
+}
+
+/** Sábados de um ano (colunas da linha do tempo, como a aba Datas). */
+export function saturdays(year: number): string[] {
+  const out: string[] = [];
+  let day = `${year}-01-01`;
+  while (weekday(day) !== 6) day = addDays(day, 1);
+  for (; day.startsWith(String(year)); day = addDays(day, 7)) out.push(day);
+  return out;
+}

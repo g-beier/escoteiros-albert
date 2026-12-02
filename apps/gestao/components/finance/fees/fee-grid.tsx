@@ -40,7 +40,7 @@ import { MoneyInput } from "@geas/ui/components/money-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
 import { Label } from "@geas/ui/components/label";
 import { branchLabels, isScoutBranch } from "@/lib/associates/model";
-import { NO_SECTION } from "@/lib/finance/associates";
+import { NO_SECTION, sectionsOf } from "@/lib/finance/associates";
 import {
   feeAmounts,
   type FeeBalance,
@@ -169,9 +169,7 @@ export function FeeGrid({
   const extra = hasPrices ? 1 : 0;
   const groups = useMemo(() => {
     if (!bySection) return [{ section: undefined as string | null | undefined, rows: visible }];
-    const sections = [...new Set(visible.map((r) => r.associate.section?.trim() || null))].sort((a, b) =>
-      a === null ? 1 : b === null ? -1 : a.localeCompare(b, "pt-BR"),
-    );
+    const sections = sectionsOf(visible.map((r) => r.associate));
     return sections.map((section) => ({
       section,
       rows: visible.filter((r) => (r.associate.section?.trim() || null) === section),

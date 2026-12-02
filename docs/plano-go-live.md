@@ -25,8 +25,9 @@ conta a receber por associado (022–025: linhas de dívida por rubrica, venda f
 parcial, acordo na conta), estrelas de atividade aos chefes sem acesso ao Associados e escrita em `associates` só pelas
 funções auditadas (026).
 
-Fora por ora: módulo Ações (rascunho `apps/gestao/docs/acoes/modelo.md` só no branch local `acoes/modelo`, commit `bae1171`),
-papel Secretaria/bloqueio da tesouraria no Associados, empréstimos, registro UEB e integrações financeiras.
+Módulo Ações (Programa de Grupo, Doc 04) entrou em 2026-12-01 (031–034; `apps/gestao/docs/acoes/modelo.md`).
+
+Fora por ora: papel Secretaria/bloqueio da tesouraria no Associados, empréstimos, registro UEB e integrações financeiras.
 
 ## 1. Papéis
 

@@ -129,6 +129,7 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 - Entrada e desligamento entram no histórico com a data do arquivo (não a data da importação).
 - Responsáveis que não são associados não vão aqui: vão em `responsaveis.csv`.
 - O ramo `filhote` só é aceito quando o ramo Filhote estiver ligado no app.
+- Em **Seções sugeridas**, confirme ou edite o nome proposto ou escolha uma seção ativa do mesmo ramo. A escolha vale para `pessoas.csv`, `secoes.csv` e `funcoes.csv` do mesmo envio.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
@@ -137,7 +138,7 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 | `apelido` |  | texto (até 8) | Até 8 letras; usado nos relatórios ("Ver Ana"). | Aninha |
 | `nascimento` |  | data dd/mm/aaaa | Data de nascimento. | 14/05/2015 |
 | `ramo` | ao criar | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro`, `adulto` | Ramo atual; adultos = adulto. | lobinho |
-| `seção` (ou `secao`) |  | texto (até 60) | Seção do ramo (criada se não existir). Adulto: vazio. | Alcateia Seeonee |
+| `seção` (ou `secao`) |  | texto (até 60) | Seção do ramo. Se for nova, confirme o destino na revisão. Adulto: vazio. | Alcateia Seeonee |
 | `patrulha` (ou `equipe`, `matilha`) |  | texto (até 60) | Patrulha da seção (criada se não existir). |  |
 | `registro` |  | `provisório`, `definitivo` | Registro na UEB. Na criação, vazio = provisório. | definitivo |
 | `entrada` |  | data dd/mm/aaaa | Data de entrada no grupo. | 10/03/2022 |
@@ -363,6 +364,79 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 ;;10/03/2026;Mensalidade março;Mercado Pago;PIX;;não;30,00;1.1;Mensalidade;Ana Souza;
 ;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;40,00;2.6.2;Legumes;;
 ;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;12,50;2.6.4;Copos;;
+```
+
+### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)
+
+- **Uma linha por:** evento (do grupo ou de outro órgão).
+- **Identificação:** `id` do evento; sem ele, ano + nome do evento + início.
+- **Reimportar:** Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.
+- Apagar um evento é só na tela (apaga também a ação dele).
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `id` |  | id do app | Id do evento no app (vem da exportação). |  |
+| `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo (o plano precisa existir em Ações › Configurações › Plano do ano). | 2027 |
+| `órgão` (ou `orgao`, `linha`) | ao criar | texto (até 60) | Linha da linha do tempo: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora). | GEAS |
+| `evento` (ou `nome`, `título`, `titulo`) | sim | texto (até 120) | Nome do evento. | Acampamento Geral de Grupo |
+| `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. | AGG |
+| `início` (ou `inicio`, `data`) | sim | data dd/mm/aaaa | Data (ou primeiro dia). | 01/05/2027 |
+| `fim` |  | data dd/mm/aaaa | Último dia, se mais de um. | 02/05/2027 |
+| `horário` (ou `horario`) |  | texto (até 40) | Texto livre. |  |
+| `local` |  | texto (até 120) | Onde. | Sítio |
+| `tema` |  | texto (até 120) | Tema (CDE, atividade). |  |
+| `seções` (ou `secoes`, `seção`, `secao`) |  | texto (até 300) | Seções envolvidas (cor na linha do tempo), separadas por `;`, pelo nome cadastrado. | Alcateia; Tropa Escoteira |
+| `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | Destaque na linha do tempo. Padrão: não. | sim |
+| `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
+| `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
+| `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
+
+Exemplo:
+
+```csv
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;
+```
+
+### `acoes.csv`: Ações: ações do Programa de Grupo
+
+- **Uma linha por:** ação.
+- **Identificação:** `id` da ação; sem ele, ano + tipo + o que é + evento.
+- **Reimportar:** Cria as ações que não existem e atualiza as que mudaram (responsáveis e origens são substituídos pelos da linha); nunca apaga. O acompanhamento (OK/NÃO) não entra pelo CSV.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `id` |  | id do app | Id da ação no app (vem da exportação). |  |
+| `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo. | 2027 |
+| `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `pontual` | Define o bloco da página do mês e como acompanhar (padrão do tipo). Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. | evento |
+| `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
+| `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
+| `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
+| `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. | Presidente; DME; chefias |
+| `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; todo mês do ano para contínua; por etapas (os dois semestres) para sem data fixa; uma vez para pontual). |  |
+| `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). | 01/02/2027 |
+| `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). |  |
+| `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 40) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
+| `meses` | se contínua | texto (até 60) | Meses acompanhados (contínua): `3;4;5` ou `mar;abr;mai`. |  |
+| `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`. |  |
+| `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
+| `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
+| `por` (ou `unidade`, `linhas`) |  | `grupo`, `seção`, `pessoa` | Linhas da grade: grupo (uma), seção (uma por seção de `seções`) ou pessoa (uma por pessoa de `pessoas`). Vazio = o padrão do tipo. |  |
+| `linha do grupo` |  | sim/não | Por seção: também uma linha para o grupo/Diretoria. Padrão: não. |  |
+| `etapas` (ou `semestres`) | se por etapas | texto (até 600) | Por etapas: nome e meses de cada etapa, separadas por `;`: `Escolha: jan-jul; Realização 1º sem: jan-jul; Realização 2º sem: ago-dez` (um mês só: `1º ciclo: jul`; mês do ano anterior: `nov/26`). `1;2`, `1` ou `2` = os semestres (1º jan–jul, 2º ago–dez). |  |
+| `pessoas` (ou `nominal`, `inscritos`) | se por pessoa | texto (até 1000) | Pessoas acompanhadas (não precisam ser os responsáveis), por apelido ou nome, separadas por `;`. |  |
+| `prazo` |  | `na data`, `até`, `no mês` | Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data. |  |
+
+Exemplo:
+
+```csv
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;
+;2027;pontual;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;
 ```
 
 Situações aceitas nas células de `controle.csv` (e como valor inicial em `itens-controle.csv`):

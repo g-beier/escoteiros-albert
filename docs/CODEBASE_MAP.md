@@ -152,6 +152,8 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `associatesEditorOrError` | list by branch; adults by function |
 | `/associados/controle` | `asc/controle/page.tsx` | `pageSession` | Doc 22 matrix; `?publico=`, `?ocultar=`; `/controle/[diretoria]` redirects |
 | `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | `pageSession`; edits `associatesEditorOrError` | sections, control items (drag), CSV import |
+| `/acoes/{mes/[aaaa-mm],lista,[id],linha-do-tempo,eventos,presenca,espacos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt, attendance, bookings |
+| `/acoes/configuracoes/{plano,areas,orgaos,espacos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | Editor changes; PDFs `tasksReaderOrError` | |
 
 Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → `/associados`; `next.config.ts` 308s `/(lancamentos|extrato|mensalidades|configuracoes|exportar)/*` → `/financeiro/...` keeping the query.
 
@@ -296,7 +298,7 @@ Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `
 
 **Stale / leftover**
 - `AnnouncementBanner` in `Layout.astro` has `expireDate="2026-08-08"` (expired); `/transparencia` stats are hard-coded ("atualizados em 05.10.2026").
-- Associados is built in part (see `apps/gestao/docs/associados/plano.md`); the "Ações" module is a draft with no code. Adding a module means a new `GestaoModule`, `AppBrand.current`, theme accent, session role.
+- Associados is built in part (see `apps/gestao/docs/associados/plano.md`). Ações (`/acoes`, code `tasks`) replaces the Doc 04 spreadsheet (`apps/gestao/docs/acoes/modelo.md`). Adding a module means a new `module_role` column (and the user functions in SQL), `GestaoModule`, `AppBrand` href, `ROLE_MODULES`, session permissions and `requireModule`.
 - Untracked `default.profraw` files (LLVM) sit in several folders; `*.profraw` is gitignored.
 
 **Database**

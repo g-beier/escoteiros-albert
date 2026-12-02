@@ -14,6 +14,7 @@ import {
   MODULE_ROLE_HELP,
   MODULE_ROLE_LABELS,
   ROLE_MODULES,
+  ROLE_MODULE_IN,
   ROLE_MODULE_LABELS,
   type GroupUser,
   type ModuleRole,
@@ -91,7 +92,7 @@ export function UsersManager({
           ))}
         </dl>
         <div className="overflow-x-auto">
-          <Table className="min-w-[1180px]">
+          <Table className="min-w-[1340px]">
             <TableCaption className="sr-only">Usuários com acesso ao grupo</TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -106,7 +107,7 @@ export function UsersManager({
                   <span title={ASSOCIATE_NOTE}>Associado</span>
                 </TableHead>
                 <TableHead className={cn("w-44")}>
-                  <span className="sr-only">Ações</span>
+                  <span className="sr-only">Opções</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -143,7 +144,7 @@ function InviteForm({ invite, adminOf }: { invite: Action; adminOf: RoleModule[]
     <ActionForm
       action={action}
       result={state}
-      className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(240px,1fr)_repeat(3,170px)_auto]"
+      className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(240px,1fr)_repeat(4,150px)_auto]"
     >
       <InviteFields key={state.sent} adminOf={adminOf} />
       <Button type="submit" disabled={pending}>
@@ -166,7 +167,7 @@ function InviteFields({ adminOf }: { adminOf: RoleModule[] }) {
       </div>
       {adminOf.map((module) => (
         <div key={module} className="grid gap-1.5">
-          <Label htmlFor={`invite-role-${module}`}>Papel no {ROLE_MODULE_LABELS[module]}</Label>
+          <Label htmlFor={`invite-role-${module}`}>Papel {ROLE_MODULE_IN[module]}</Label>
           <OptionSelect
             id={`invite-role-${module}`}
             value={roles[module] ?? "none"}
@@ -223,7 +224,7 @@ function UserRow({
           {editable(module) ? (
             <>
               <Label className="sr-only" htmlFor={id(module)}>
-                Papel no {ROLE_MODULE_LABELS[module]} de {user.email}
+                Papel {ROLE_MODULE_IN[module]} de {user.email}
               </Label>
               <OptionSelect
                 id={id(module)}

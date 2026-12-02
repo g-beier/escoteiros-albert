@@ -40,3 +40,6 @@ playwright-report/
 
 # azd: ambientes locais (.env com saídas, config.json com as senhas pedidas); o plano em .azure/deployment-plan.md fica no git
 .azure/*/
+
+# Planilhas e CSVs locais do Gestão
+/importacao-local/

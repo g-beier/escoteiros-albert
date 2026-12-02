@@ -11,7 +11,7 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
 
 /** Papel mostrado nas telas comuns: o maior entre os módulos. */
 function highestRole(member: Member) {
-  return [member.finance, member.inventory, member.associates].reduce((best, next) =>
+  return [member.finance, member.inventory, member.associates, member.tasks].reduce((best, next) =>
     next.canAdmin ||
     (!best.canAdmin && next.canReview) ||
     (!best.canReview && next.canWrite) ||

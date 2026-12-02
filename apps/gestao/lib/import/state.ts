@@ -1,3 +1,4 @@
+import type { TaskStage } from "@/lib/tasks/model";
 /**
  * O que já está no app, lido pelo servidor (`lib/server/import.ts`) para a pré-visualização da importação.
  * Só o necessário para identificar e comparar; nada de dado pessoal além de nome e datas.
@@ -124,6 +125,71 @@ export type StateFinance = {
   entries: StateEntry[];
 };
 
+/** Ações (032): planos, órgãos, áreas, adultos, eventos e ações, para casar e comparar acoes-eventos.csv e acoes.csv. */
+export type StateTaskEvent = {
+  id: string;
+  year: number;
+  organizer: string;
+  title: string;
+  short: string | null;
+  startsOn: string;
+  endsOn: string | null;
+  timeText: string | null;
+  location: string | null;
+  theme: string | null;
+  sectionIds: string[];
+  highlight: boolean;
+  registrationUntil: string | null;
+  link: string | null;
+  attendance: boolean;
+  notes: string | null;
+};
+export type StateTask = {
+  id: string;
+  year: number;
+  kind: string;
+  cadence: string;
+  title: string;
+  short: string | null;
+  eventId: string | null;
+  startsOn: string | null;
+  dueOn: string | null;
+  dateText: string | null;
+  months: number[];
+  sectionIds: string[];
+  remindDays: number | null;
+  notes: string | null;
+  /** `r:<área>` ou `a:<adulto>`, na ordem. */
+  responsibles: string[];
+  unit: string;
+  groupLine: boolean;
+  /** Etapas (por etapas), com os ids para manter as marcas ao reimportar. */
+  stages: TaskStage[];
+  /** Ids das pessoas acompanhadas (nominal). */
+  people: string[];
+  dueKind: string;
+  /** Como no CSV: `069; calendário; Doc01`. */
+  origins: string;
+};
+export type StateTasks = {
+  plans: { id: string; year: number }[];
+  organizers: { id: string; name: string; short: string | null }[];
+  areas: { id: string; short: string; name: string }[];
+  adults: { id: string; name: string; nickname: string | null }[];
+  indicators: string[];
+  events: StateTaskEvent[];
+  tasks: StateTask[];
+};
+export const EMPTY_TASKS: StateTasks = {
+  plans: [],
+  organizers: [],
+  areas: [],
+  adults: [],
+  indicators: [],
+  events: [],
+  tasks: [],
+};
+
 export type ImportState = {
   sections: StateSection[];
   patrols: StatePatrol[];
@@ -138,6 +204,8 @@ export type ImportState = {
   finance: StateFinance;
   /** Nomes de associados com exclusão pedida (quarentena, 018): não casam com ninguém, mas avisam quem os cadastraria de novo. */
   quarantined?: string[];
+  /** Ações; ausente = quem importa não edita as Ações. */
+  tasks?: StateTasks;
 };
 
 export const EMPTY_LIFE: StateLife = { periods: [], exclusions: [], events: [], stars: [], notes: {} };

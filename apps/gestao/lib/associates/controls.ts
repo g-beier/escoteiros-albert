@@ -1,4 +1,4 @@
-import type { ScoutBranch } from "./model";
+import { compareSections, type ScoutBranch } from "./model";
 
 // Controle de dados pessoais (Doc 22, migration 041): itens de controle por diretoria, situação de cada item por
 // associado, funções dos adultos e o público de cada associado. Puro: usado pelas telas e pelas ações.
@@ -108,6 +108,7 @@ export type AssociateFunction = {
   ended_on: string | null;
   section_id: string | null;
   section: string | null;
+  section_branch?: ScoutBranch | null;
   /** Dirigente eleito (054): em negrito no Doc 10. */
   elected?: boolean;
 };
@@ -129,14 +130,22 @@ export function activeFunctionKinds(functions: AssociateFunction[], on: string):
   return kinds;
 }
 
-/** Seções em que cada associado é escotista hoje (id → nomes, sem repetir, por nome). */
+/** Seções em que cada associado é escotista hoje (id → nomes, sem repetir, na ordem dos ramos). */
 export function scouterSections(functions: AssociateFunction[], on: string): Map<string, string[]> {
-  const sections = new Map<string, Set<string>>();
+  const sections = new Map<string, Map<string, ScoutBranch | null | undefined>>();
   for (const fn of functions) {
     if (fn.kind !== "escotista" || !fn.section || !isFunctionActive(fn, on)) continue;
-    sections.set(fn.associate_id, (sections.get(fn.associate_id) ?? new Set()).add(fn.section));
+    sections.set(fn.associate_id, (sections.get(fn.associate_id) ?? new Map()).set(fn.section, fn.section_branch));
   }
-  return new Map([...sections].map(([id, names]) => [id, [...names].sort((a, b) => a.localeCompare(b, "pt-BR"))]));
+  return new Map(
+    [...sections].map(([id, names]) => [
+      id,
+      [...names]
+        .map(([name, branch]) => ({ name, branch }))
+        .sort(compareSections)
+        .map((s) => s.name),
+    ]),
+  );
 }
 
 /** Escotistas ativos por seção (id da seção → quantidade de pessoas). `activeIds`: associados ativos. */

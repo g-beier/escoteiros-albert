@@ -9,6 +9,7 @@ import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
+import { AssociateBulkEdit, AssociateSelect, AssociateSelectAll } from "@/components/associates/bulk-edit";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/associates/model";
 import { dateBR } from "@/lib/format";
 import * as associatesData from "@/lib/server/associates/associates";
+import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 
@@ -43,7 +45,11 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
 
-  const [all, functions] = await Promise.all([associatesData.list(db, groupId), functionsData.list(db, groupId)]);
+  const [all, functions, catalog] = await Promise.all([
+    associatesData.list(db, groupId),
+    functionsData.list(db, groupId),
+    member.associates.canReview ? sectionsData.catalog(db, groupId) : null,
+  ]);
   const branch = params.ramo && isScoutBranch(params.ramo) ? params.ramo : "";
   const status = statusFilter(params.situacao);
   const today = todayISO();
@@ -62,9 +68,28 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
       matchesQuery(a.name, params.q),
   );
   const groups = listGroups(shown, branch, kinds);
+  const selectable = new Map(
+    groups.flatMap((group) =>
+      group.rows
+        .filter((person) => person.active)
+        .map(
+          (person) =>
+            [
+              person.id,
+              {
+                id: person.id,
+                name: person.name,
+                branch: person.branch,
+                pendingReview: person.review_status === "para_revisar",
+              },
+            ] as const,
+        ),
+    ),
+  );
   const shownActive = shown.filter((a) => a.active).length;
   const shownInactive = shown.length - shownActive;
-  const columns = 3;
+  const canBulk = Boolean(catalog && selectable.size);
+  const columns = canBulk ? 4 : 3;
 
   // Abas mantêm busca e situação; trocam só o ramo.
   const hrefFor = (ramo: string) => {
@@ -76,6 +101,43 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
     return next.size ? `/associados?${next}` : "/associados";
   };
   const tab = BRANCH_TABS.find((t) => t.value === branch) ?? BRANCH_TABS[0];
+
+  const table = (
+    <div className="overflow-x-auto">
+      <Table className="min-w-[520px]">
+        <TableCaption className="sr-only">Associados por ramo</TableCaption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            {canBulk && (
+              <TableHead className="w-10">
+                <AssociateSelectAll />
+              </TableHead>
+            )}
+            <TableHead>Nome</TableHead>
+            <TableHead className={cn("w-24 text-right")}>Idade</TableHead>
+            <TableHead className={cn("w-28")}>Nascimento</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {groups.map((group) => (
+            <Fragment key={group.key}>
+              <GroupRow group={group} columns={columns} />
+              {group.rows.map((row) => (
+                <AssociateLine
+                  key={row.id}
+                  associate={row}
+                  today={today}
+                  canBulk={canBulk}
+                  indent={group.level === "sub"}
+                  scouterOf={group.key === "adulto-escotista" ? scouterOf.get(row.id) : undefined}
+                />
+              ))}
+            </Fragment>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
 
   return (
     <div className="shell">
@@ -151,35 +213,12 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           </SectionHeader>
           {groups.length === 0 ? (
             <EmptyState title="Nenhum associado encontrado." />
+          ) : canBulk && catalog ? (
+            <AssociateBulkEdit key={hrefFor(branch)} catalog={catalog} today={today} people={[...selectable.values()]}>
+              {table}
+            </AssociateBulkEdit>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[520px]">
-                <TableCaption className="sr-only">Associados por ramo</TableCaption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Nome</TableHead>
-                    <TableHead className={cn("w-24 text-right")}>Idade</TableHead>
-                    <TableHead className={cn("w-28")}>Nascimento</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {groups.map((group) => (
-                    <Fragment key={group.key}>
-                      <GroupRow group={group} columns={columns} />
-                      {group.rows.map((row) => (
-                        <AssociateLine
-                          key={row.id}
-                          associate={row}
-                          today={today}
-                          indent={group.level === "sub"}
-                          scouterOf={group.key === "adulto-escotista" ? scouterOf.get(row.id) : undefined}
-                        />
-                      ))}
-                    </Fragment>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            table
           )}
         </SectionCard>
       </PageBody>
@@ -222,17 +261,27 @@ function GroupRow({ group, columns }: { group: ListGroup; columns: number }) {
 function AssociateLine({
   associate,
   today,
+  canBulk,
   indent,
   scouterOf,
 }: {
   associate: AssociateProfile;
   today: string;
+  canBulk: boolean;
   indent: boolean;
   scouterOf?: string[];
 }) {
   const place = scouterOf?.join(", ") || [associate.section, associate.patrol].filter(Boolean).join(" › ");
   return (
-    <TableRow className={cn(!associate.active && "text-muted-foreground")}>
+    <TableRow
+      className={cn(
+        canBulk && "has-[[data-slot=checkbox][data-checked]]:bg-accent",
+        !associate.active && "text-muted-foreground",
+      )}
+    >
+      {canBulk && (
+        <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
+      )}
       <TableCell className={cn("whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
         <Link href={`/associados/${associate.id}`} className="font-medium hover:underline">
           {associate.name}

@@ -17,21 +17,33 @@ const filesSchema = z
   .min(1, "Escolha um arquivo.")
   .max(12, "No máximo 12 arquivos por envio.");
 
+const sectionChoicesSchema = z.record(
+  z.string().max(120),
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("new"), name: z.string().max(60) }),
+    z.object({ kind: z.literal("existing"), id: z.uuid() }),
+  ]),
+);
+
 const canImport = (member: Member, module: Module) =>
   module === "associados"
     ? member.associates.canReview
     : module === "inventario"
       ? member.inventory.canReview
-      : member.finance.canAdmin;
+      : module === "acoes"
+        ? member.tasks.canReview
+        : member.finance.canAdmin;
 
 /**
  * Grava um envio de CSVs (docs/importacao.md). O servidor lê e planeja de novo contra o estado atual (a pré-visualização
  * do navegador é só para conferir) e manda as linhas novas e alteradas para `import_batch`, numa transação só.
  */
-export async function importFiles(input: unknown): Promise<ActionResult> {
+export async function importFiles(input: unknown, choicesInput: unknown = {}): Promise<ActionResult> {
   return runAction(memberOrError, async (member) => {
     const parsed = filesSchema.safeParse(input);
     if (!parsed.success) throw zodInputError(parsed.error, "Arquivos inválidos.");
+    const sectionChoices = sectionChoicesSchema.safeParse(choicesInput);
+    if (!sectionChoices.success) throw zodInputError(sectionChoices.error, "Confira as escolhas de seção.");
     const files: ReadFile[] = [];
     for (const { name, text } of parsed.data) {
       const read = readImportFile(name, text);
@@ -40,13 +52,16 @@ export async function importFiles(input: unknown): Promise<ActionResult> {
       const spec = fileSpec(read.file.kind);
       if (!canImport(member, spec.module))
         throw new InputError(
-          `${name}: só ${spec.module === "financeiro" ? "administradores" : "editores"} do ${MODULE_NAMES[spec.module]} importam ${spec.file}.`,
+          `${name}: só ${spec.module === "financeiro" ? "administradores" : "editores"} ${spec.module === "acoes" ? "das" : "do"} ${MODULE_NAMES[spec.module]} importam ${spec.file}.`,
         );
       files.push(read.file);
     }
-    const plan = planBatch(files, await imports.state(member.db, member.groupId), {
+    const state = await imports.state(member.db, member.groupId);
+    if (member.tasks.canReview) state.tasks = await imports.tasksState(member.db, member.groupId);
+    const plan = planBatch(files, state, {
       filhotes: FILHOTES_ENABLED,
       today: todayISO(),
+      sectionChoices: sectionChoices.data,
     });
     if (plan.errors.length) throw new InputError(plan.errors.join(" "));
     const sent = plan.files.reduce((sum, file) => sum + file.payload.length, 0);

@@ -7,11 +7,11 @@ import { Toaster } from "@geas/ui/components/sonner";
 import { ServiceWorker } from "@/components/shell/service-worker";
 
 /** Módulo do Gestão: cada um tem o próprio layout raiz, que marca o <html> com a cor de destaque (`theme.css`). */
-export type GestaoModule = "gestao" | "financeiro" | "inventario" | "associados";
+export type GestaoModule = "gestao" | "financeiro" | "inventario" | "associados" | "acoes";
 
 export const baseMetadata: Metadata = {
   title: "GEAS Gestão",
-  description: "Gestão financeira, de materiais e de associados do grupo escoteiro",
+  description: "Gestão financeira, de materiais, de associados e do programa de ações do grupo escoteiro",
   icons: {
     // arquivo importado: a URL leva o hash do conteúdo, então o cache de 1 ano nunca mostra ícone velho
     icon: [{ url: favicon.src, type: "image/png", sizes: "128x128" }],

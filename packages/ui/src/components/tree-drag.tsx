@@ -33,6 +33,8 @@ type Options = {
   parentOf?: (key: string) => string | null;
   /** Nome da linha, para anunciar o movimento. */
   labelOf: (key: string) => string;
+  /** Lista sem níveis: metade de cima solta antes, a de baixo depois (nunca dentro). */
+  flat?: boolean;
 };
 
 /** Onde a seta leva `key`: irmã de cima/baixo, dentro da irmã de cima ou logo depois do pai. */
@@ -93,10 +95,11 @@ function keepFocus(id: string) {
 
 /**
  * Arrastar linhas de uma árvore em tabela (rubricas, divisões): o terço de cima da linha alvo solta antes,
- * o de baixo depois e o meio dentro. `rowProps` vai no `<tr>`; `DragHandle` é a alça na primeira célula.
+ * o de baixo depois e o meio dentro (`flat`: só antes/depois). `rowProps` vai no `<tr>` (ou num elemento com
+ * `data-drag-row`, a imagem do arrasto); `DragHandle` é a alça na primeira célula.
  * Pelo teclado, a alça é um botão: ↑/↓ trocam de lugar com a irmã, → põe dentro da irmã de cima, ← sai do pai.
  */
-export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf }: Options) {
+export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf, flat = false }: Options) {
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ key: string; place: DropPlace } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -109,6 +112,7 @@ export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf }: Opt
   const placeFor = (event: DragEvent<HTMLElement>): DropPlace => {
     const rect = event.currentTarget.getBoundingClientRect();
     const y = (event.clientY - rect.top) / rect.height;
+    if (flat) return y < 0.5 ? "before" : "after";
     return y < 0.3 ? "before" : y > 0.7 ? "after" : "inside";
   };
 
@@ -118,7 +122,7 @@ export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf }: Opt
     hint,
     dropFor: (key: string) => (drop?.key === key ? drop.place : null),
     rowProps: (key: string) => ({
-      onDragOver: (event: DragEvent<HTMLTableRowElement>) => {
+      onDragOver: (event: DragEvent<HTMLElement>) => {
         if (!dragKey) return;
         const place = placeFor(event);
         const error = dropError(dragKey, key, place);
@@ -132,7 +136,7 @@ export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf }: Opt
           if (hint !== (error || null)) setHint(error || null);
         }
       },
-      onDrop: (event: DragEvent<HTMLTableRowElement>) => {
+      onDrop: (event: DragEvent<HTMLElement>) => {
         event.preventDefault();
         if (dragKey && drop?.key === key) onDrop(dragKey, key, drop.place);
         end();
@@ -204,8 +208,8 @@ export function DragHandle({
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", id);
-        const tr = event.currentTarget.closest("tr");
-        if (tr) event.dataTransfer.setDragImage(tr, 16, tr.offsetHeight / 2);
+        const row = event.currentTarget.closest<HTMLElement>("tr, [data-drag-row]");
+        if (row) event.dataTransfer.setDragImage(row, 16, row.offsetHeight / 2);
         onDragStart();
       }}
       onDragEnd={onDragEnd}

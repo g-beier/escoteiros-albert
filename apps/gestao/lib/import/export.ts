@@ -1,3 +1,5 @@
+import { compareSections } from "@/lib/associates/model";
+import { stagesText } from "@/lib/tasks/stages";
 import {
   AUDIENCE_INITIAL_CHOICES,
   BRANCH_CHOICES,
@@ -13,7 +15,7 @@ import {
   fileSpec,
   type FileKind,
 } from "@/lib/import/contract";
-import type { ImportState, StateStatus } from "@/lib/import/state";
+import type { ImportState, StateStatus, StateTasks } from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
 import { writeImportCsv } from "@/lib/import/read";
 
@@ -412,6 +414,100 @@ export function entriesCsv(rows: EntryExport[]): string {
   );
 }
 
+const TASK_KIND_TEXT: Record<string, string> = {
+  evento: "evento",
+  continua: "contínua",
+  sem_data: "sem data fixa",
+  pontual: "pontual",
+};
+const TASK_CADENCE_TEXT: Record<string, string> = {
+  mensal: "mensal",
+  continua: "todo mês do ano",
+  etapas: "por etapas",
+  unica: "uma vez",
+};
+
+type ExportSection = { id: string; name: string; branch?: string };
+
+function sectionList(sections: ExportSection[]) {
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  return (ids: string[]) =>
+    ids
+      .map((id) => byId.get(id) ?? { id, name: "" })
+      .sort(compareSections)
+      .map((section) => section.name)
+      .join("; ");
+}
+
+/** acoes-eventos.csv com o `id`: reimportar dá tudo "igual". */
+export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): string {
+  const sectionNames = sectionList(sections);
+  return writeImportCsv(
+    header("acoes-eventos"),
+    tasks.events.map((e) => [
+      e.id,
+      String(e.year),
+      e.organizer,
+      e.title,
+      e.short,
+      showDate(e.startsOn),
+      showDate(e.endsOn),
+      e.timeText,
+      e.location,
+      e.theme,
+      sectionNames(e.sectionIds),
+      yesNo(e.highlight),
+      showDate(e.registrationUntil),
+      e.link,
+      yesNo(e.attendance),
+      e.notes,
+    ]),
+  );
+}
+
+/** acoes.csv com o `id`; o evento pelo nome curto (ou nome), os responsáveis pela sigla ou apelido. */
+export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
+  const sectionNames = sectionList(sections);
+  const event = new Map(tasks.events.map((e) => [e.id, e]));
+  const area = new Map(tasks.areas.map((a) => [a.id, a.short]));
+  const adult = new Map(tasks.adults.map((a) => [a.id, a.nickname ?? a.name]));
+  return writeImportCsv(
+    header("acoes"),
+    tasks.tasks.map((t) => {
+      const e = t.eventId ? event.get(t.eventId) : undefined;
+      // nome curto só se identifica o evento no ano; senão o nome
+      const eventName = e
+        ? e.short && tasks.events.filter((x) => x.year === e.year && x.short === e.short).length === 1
+          ? e.short
+          : e.title
+        : "";
+      return [
+        t.id,
+        String(t.year),
+        TASK_KIND_TEXT[t.kind] ?? t.kind,
+        t.title,
+        t.short,
+        eventName,
+        t.responsibles.map((r) => (r.startsWith("r:") ? area.get(r.slice(2)) : adult.get(r.slice(2))) ?? "").join("; "),
+        TASK_CADENCE_TEXT[t.cadence] ?? t.cadence,
+        showDate(t.startsOn),
+        showDate(t.dueOn),
+        t.dateText,
+        t.months.join(";"),
+        sectionNames(t.sectionIds),
+        t.origins,
+        t.remindDays === null ? "" : String(t.remindDays),
+        t.notes,
+        t.unit === "secao" ? "seção" : t.unit,
+        t.unit === "secao" ? yesNo(t.groupLine) : "",
+        t.cadence === "etapas" ? stagesText(t.stages, t.year) : "",
+        t.people.map((id) => adult.get(id) ?? "").join("; "),
+        t.dueKind === "ate" ? "até" : t.dueKind === "mes" ? "no mês" : "na data",
+      ];
+    }),
+  );
+}
+
 /** Modelo para baixar: cabeçalho e as linhas de exemplo (nomes fictícios) do contrato. */
 export function templateCsv(kind: FileKind): string {
   const spec = fileSpec(kind);
@@ -430,4 +526,6 @@ export const EXPORTABLE: readonly FileKind[] = [
   "inventario-lotes",
   "inventario-pecas",
   "lancamentos",
+  "acoes-eventos",
+  "acoes",
 ];

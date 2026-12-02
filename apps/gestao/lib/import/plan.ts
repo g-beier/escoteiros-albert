@@ -1,3 +1,4 @@
+import { compareSections } from "@/lib/associates/model";
 import {
   AUDIENCE_INITIAL_CHOICES,
   BRANCH_CHOICES,
@@ -23,7 +24,8 @@ import type {
   StatePerson,
   StateStatus,
 } from "@/lib/import/state";
-import { nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
+import { cleanText, nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
+import { planTaskEvents, planTasks, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
  * Plano da importação: compara cada linha lida com o que está no app (e com as linhas anteriores do mesmo envio) e
@@ -55,12 +57,20 @@ export type PlannedFile = {
   payload: Record<string, unknown>[];
 };
 
-export type BatchPlan = { files: PlannedFile[]; errors: string[] };
+export type SectionChoice = { kind: "new"; name: string } | { kind: "existing"; id: string };
+export type SectionSuggestion = {
+  key: string;
+  branch: string;
+  name: string;
+  existing: { id: string; name: string }[];
+};
+
+export type BatchPlan = { files: PlannedFile[]; errors: string[]; sectionSuggestions: SectionSuggestion[] };
 
 /** Item de controle conhecido durante o plano: do app ou criado por itens-controle.csv do mesmo envio. */
 type ItemRef = Omit<StateItem, "id"> & { id?: string };
 
-export type PlanOptions = { filhotes: boolean; today: string };
+export type PlanOptions = { filhotes: boolean; today: string; sectionChoices?: Record<string, SectionChoice> };
 
 // Formatação para a pré-visualização ----------------------------------------------------------------------------------
 
@@ -115,6 +125,13 @@ export class PlanContext {
   readonly inventoryMaterials = new Map<string, { name: string; tracking: "lot" | "unit"; line: number }>();
   /** Nomes comparáveis de quem está em quarentena (018). */
   readonly quarantined: Set<string>;
+  /** Eventos das Ações vistos em acoes-eventos.csv (acoes.csv do mesmo envio aponta para eles). */
+  readonly plannedTaskEvents: PlannedTaskEvent[] = [];
+
+  readonly sectionSuggestions = new Map<string, SectionSuggestion>();
+  readonly sectionErrors = new Map<string, string>();
+  private readonly sectionDestinations = new Map<string, string>();
+  private readonly renamedSections = new Set<string>();
 
   constructor(
     readonly state: ImportState,
@@ -172,16 +189,70 @@ export class PlanContext {
 
   /** Seção só pelo nome (função de escotista): o ramo vem da seção. */
   findSectionByName(name: string): { section?: SectionRef; error?: string } {
-    const found = this.sections.filter(
-      (section) => section.branch !== "adulto" && nameKey(section.name) === nameKey(name),
+    const source = nameKey(name);
+    const aliases = [...this.sectionSuggestions.values()].filter((section) => nameKey(section.name) === source);
+    const found = new Set(
+      this.sections.filter((section) => section.branch !== "adulto" && nameKey(section.name) === source),
     );
-    if (found.length === 1) return { section: found[0] };
-    if (found.length > 1) return { error: `há ${found.length} seções "${name}" em ramos diferentes` };
+    for (const alias of aliases) {
+      const destination = this.sectionDestinations.get(alias.key);
+      const section = destination ? this.findSection(alias.branch, destination) : undefined;
+      if (section) found.add(section);
+    }
+    const matches = [...found];
+    if (matches.length === 1) return { section: matches[0] };
+    if (matches.length > 1) return { error: `há ${matches.length} seções "${name}" em ramos diferentes` };
     return { error: `seção "${name}" não cadastrada (cadastre em secoes.csv ou pessoas.csv)` };
   }
 
   findSection(branch: string, name: string) {
     return this.sections.find((section) => section.branch === branch && nameKey(section.name) === nameKey(name));
+  }
+
+  /** Resolve a seção informada no CSV. Seções já reconhecidas continuam com o nome do cadastro. */
+  chooseSection(branch: string, source: string): string {
+    const key = `${branch}|${nameKey(source)}`;
+    const resolved = this.sectionDestinations.get(key);
+    if (resolved !== undefined) return resolved;
+
+    const choice = this.options.sectionChoices?.[key];
+    const known = this.findSection(branch, source);
+    if (!choice && known && !this.renamedSections.has(key)) return known.name;
+
+    const existing = this.state.sections
+      .filter((section) => section.branch === branch && section.active)
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    this.sectionSuggestions.set(key, { key, branch, name: source, existing });
+
+    let destination = source;
+    if (choice?.kind === "existing") {
+      const match = existing.find((section) => section.id === choice.id);
+      if (match) destination = match.name;
+      else this.sectionErrors.set(key, `Escolha uma seção ativa do mesmo ramo para “${source}”.`);
+    } else if (choice?.kind === "new") {
+      const name = cleanText(choice.name);
+      const conflict = this.findSection(branch, name);
+      if (name.length < 2 || name.length > 60)
+        this.sectionErrors.set(key, `Informe de 2 a 60 caracteres para a nova seção “${source}”.`);
+      else if (conflict)
+        this.sectionErrors.set(
+          key,
+          `Já existe uma seção “${name}” neste ramo ou ela será criada neste envio. Escolha outro nome ou uma seção existente.`,
+        );
+      else destination = name;
+    } else if (this.renamedSections.has(key)) {
+      this.sectionErrors.set(key, `Escolha outro nome para “${source}”. Outra seção do envio já usa esse nome.`);
+    }
+
+    if (choice?.kind === "new" && nameKey(destination) !== nameKey(source))
+      this.renamedSections.add(`${branch}|${nameKey(destination)}`);
+    this.sectionDestinations.set(key, destination);
+    return destination;
+  }
+
+  mappedToExisting(branch: string, source: string) {
+    return this.options.sectionChoices?.[`${branch}|${nameKey(source)}`]?.kind === "existing";
   }
 
   findPatrol(section: SectionRef, name: string) {
@@ -241,17 +312,22 @@ function planSections(file: ReadFile, ctx: PlanContext): PlannedFile {
     const errors = [...row.errors];
     if (branch === "adulto") errors.push("adultos não têm seção");
     if (branch === "filhote" && !ctx.options.filhotes) errors.push("o ramo Filhote não está ligado");
-    const key = `${branch}|${nameKey(sectionName ?? "")}|${nameKey(patrolName ?? "")}`;
-    if (seen.has(key)) errors.push(`repetida no arquivo (linha ${seen.get(key)})`);
     if (errors.length || !branch || !sectionName) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
     }
+    const destination = ctx.chooseSection(branch, sectionName);
+    const key = `${branch}|${nameKey(destination)}|${nameKey(patrolName ?? "")}`;
+    if (seen.has(key)) {
+      plan.rows.push(errorRow(row, label, [`repetida no arquivo (linha ${seen.get(key)})`]));
+      continue;
+    }
     seen.set(key, row.line);
 
-    const active = row.values.active as boolean | undefined;
+    const active =
+      !patrolName && ctx.mappedToExisting(branch, sectionName) ? undefined : (row.values.active as boolean | undefined);
     const creations: string[] = [];
-    const section = ctx.ensureSection(branch, sectionName, creations);
+    const section = ctx.ensureSection(branch, destination, creations);
     const target = patrolName ? ctx.ensurePatrol(section, patrolName, creations) : section;
     plan.creations.push(...creations);
     const changes: Change[] = [];
@@ -260,12 +336,19 @@ function planSections(file: ReadFile, ctx: PlanContext): PlannedFile {
       target.active = active;
     }
     const action: RowAction = creations.length ? "nova" : changes.length ? "atualiza" : "igual";
-    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    plan.rows.push({
+      line: row.line,
+      action,
+      label,
+      changes,
+      errors: [],
+      warnings: destination !== sectionName ? [`Seção de destino: ${section.name}`] : [],
+    });
     if (action !== "igual")
       plan.payload.push({
         line: row.line,
         branch,
-        section: sectionName,
+        section: section.name,
         ...(patrolName ? { patrol: patrolName } : {}),
         ...(active !== undefined ? { active } : {}),
       });
@@ -324,12 +407,7 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     const branchChanged = !!existing && branch !== existing.branch;
     let sectionName =
       str(v, "section") ?? (branchChanged ? undefined : ctx.sectionName(existing?.sectionId ?? null) || undefined);
-    const sectionChanged =
-      str(v, "section") !== undefined &&
-      nameKey(str(v, "section")!) !== nameKey(ctx.sectionName(existing?.sectionId ?? null));
-    let patrolName =
-      str(v, "patrol") ??
-      (branchChanged || sectionChanged ? undefined : ctx.patrolName(existing?.patrolId ?? null) || undefined);
+    let patrolName = str(v, "patrol");
     if (branch === "adulto" && str(v, "section")) errors.push("adultos não têm seção");
     if (branch === "adulto") {
       sectionName = undefined;
@@ -357,6 +435,16 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (errors.length || !branch) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
+    }
+
+    if (sectionName && str(v, "section")) sectionName = ctx.chooseSection(branch, sectionName);
+    if (
+      !patrolName &&
+      !branchChanged &&
+      sectionName &&
+      nameKey(sectionName) === nameKey(ctx.sectionName(existing?.sectionId ?? null))
+    ) {
+      patrolName = ctx.patrolName(existing?.patrolId ?? null) || undefined;
     }
 
     const creations: string[] = [];
@@ -1499,7 +1587,15 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
   return plan;
 }
 
+const tasksContext = (ctx: PlanContext) => ({
+  tasks: ctx.state.tasks,
+  sections: ctx.sections,
+  plannedEvents: ctx.plannedTaskEvents,
+});
+
 const PLANNERS: Partial<Record<FileKind, Planner>> = {
+  "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
+  acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   lancamentos: planLedgerEntries,
   "inventario-lotes": planInventoryLots,
   "inventario-pecas": planInventoryUnits,
@@ -1536,7 +1632,11 @@ export function planBatch(files: ReadFile[], state: ImportState, options: PlanOp
     }
     planned.push(planner(file, ctx, errors));
   }
-  return { files: planned, errors };
+  return {
+    files: planned,
+    errors: [...errors, ...ctx.sectionErrors.values()],
+    sectionSuggestions: [...ctx.sectionSuggestions.values()].sort(compareSections),
+  };
 }
 
 export function planTotals(file: PlannedFile) {

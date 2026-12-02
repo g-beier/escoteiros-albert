@@ -172,6 +172,21 @@ export async function leave(db: Db, id: string, date: string, reason: string | n
   await rpc(db, "associates_leave", { p_associate_id: id, p_date: date, p_reason: reason });
 }
 
+type BulkEdit =
+  | { operation: "placement"; sectionId: string | null; patrolId: string | null }
+  | { operation: "leave"; date: string; reason: string | null };
+
+export function bulkEdit(db: Db, groupId: string, ids: string[], edit: BulkEdit): Promise<number> {
+  return rpc(db, "associates_bulk_edit", {
+    p_group_id: groupId,
+    p_ids: ids,
+    p_operation: edit.operation,
+    ...(edit.operation === "placement"
+      ? { p_section_id: edit.sectionId, p_patrol_id: edit.patrolId }
+      : { p_date: edit.date, p_reason: edit.reason }),
+  });
+}
+
 /** Pede a exclusão (018): some das telas na hora e é apagado de vez depois da quarentena. Devolve a data da exclusão. */
 export async function requestDeletion(db: Db, id: string, reason: string): Promise<string> {
   return rpc(db, "associates_request_deletion", { p_associate_id: id, p_reason: reason });

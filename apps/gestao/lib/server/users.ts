@@ -23,6 +23,7 @@ export async function listGroupUsers(db: Db, groupId: string): Promise<GroupUser
       finance: row.finance_role as ModuleRole,
       inventory: row.inventory_role as ModuleRole,
       associates: row.associates_role as ModuleRole,
+      tasks: row.tasks_role as ModuleRole,
     },
     associateId: row.associate_id ?? null,
   }));
@@ -103,6 +104,7 @@ export async function inviteUser(db: Db, groupId: string, invite: UserInvite): P
     p_finance_role: invite.roles.finance,
     p_inventory_role: invite.roles.inventory,
     p_associates_role: invite.roles.associates,
+    p_tasks_role: invite.roles.tasks,
   });
   return `${invite.email} cadastrado. Já pode entrar com a conta Google desse e-mail.`;
 }

@@ -1,0 +1,280 @@
+import { compareSections } from "@/lib/associates/model";
+import type { Db } from "@/lib/server/db";
+import { rows, rpc, run } from "@/lib/server/pg/db";
+import {
+  DEFAULT_ALERT_PREFS,
+  isAreaColor,
+  type Adult,
+  type AlertPrefs,
+  type AlertScope,
+  type Area,
+  type AreaColor,
+  type Organizer,
+  type PlanMonth,
+  type PlanStatus,
+  type SectionInfo,
+  type Space,
+  type TaskPlan,
+} from "@/lib/tasks/model";
+
+// Configurações das Ações (032): planos, temas por mês, órgãos, áreas, espaços; e o que as telas precisam para
+// mostrar nomes (seções, adultos, indicadores). Escritas pelas funções auditadas `task_*`.
+
+type PlanRow = { id: string; year: number; title: string; starts_on: string; status: PlanStatus; notes: string | null };
+const toPlan = (p: PlanRow): TaskPlan => ({
+  id: p.id,
+  year: Number(p.year),
+  title: p.title,
+  startsOn: p.starts_on,
+  status: p.status,
+  notes: p.notes,
+});
+
+export async function plans(db: Db, groupId: string): Promise<TaskPlan[]> {
+  const list = await rows<PlanRow>(
+    db,
+    (sql) =>
+      sql`select id, year, title, starts_on, status, notes from public.task_plans where group_id = ${groupId} order by year desc`,
+  );
+  return list.map(toPlan);
+}
+
+/**
+ * Plano pedido (`?ano=`), senão o do ano de hoje; em novembro e dezembro, o do ano seguinte se já existir e estiver em
+ * transição (começa antes do ano); senão o mais recente.
+ */
+export function choosePlan(list: TaskPlan[], today: string, year?: number | null): TaskPlan | null {
+  if (year) return list.find((p) => p.year === year) ?? null;
+  const current = Number(today.slice(0, 4));
+  const next = list.find((p) => p.year === current + 1);
+  if (next && next.startsOn <= today) return next;
+  return list.find((p) => p.year === current) ?? list[0] ?? null;
+}
+
+/**
+ * Plano de uma página do mês. Novembro e dezembro podem ser do plano do ano e da transição do seguinte: `?ano=` vence;
+ * sem ele, vale o plano do próprio ano do mês e, na falta dele, o plano que contém o mês.
+ */
+export function planForMonth(list: TaskPlan[], month: string, year?: number | null): TaskPlan | null {
+  const inside = (p: TaskPlan) => month >= `${p.startsOn.slice(0, 7)}-01` && month <= `${p.year}-12-01`;
+  if (year) return list.find((p) => p.year === year) ?? null;
+  return list.find((p) => p.year === Number(month.slice(0, 4)) && inside(p)) ?? list.find(inside) ?? null;
+}
+
+/** O mês está no período do plano (do início do acompanhamento a dezembro). */
+export const monthInPlan = (plan: TaskPlan, month: string) =>
+  month >= `${plan.startsOn.slice(0, 7)}-01` && month <= `${plan.year}-12-01`;
+
+export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
+  const list = await rows<{
+    month: string;
+    service_section_id: string | null;
+    theme: string | null;
+    notes: string | null;
+  }>(
+    db,
+    (sql) =>
+      sql`select month, service_section_id, theme, notes from public.task_plan_months where plan_id = ${planId} order by month`,
+  );
+  return list.map((m) => ({ month: m.month, serviceSectionId: m.service_section_id, theme: m.theme, notes: m.notes }));
+}
+
+export async function savePlan(
+  db: Db,
+  groupId: string,
+  plan: { id: string | null; year: number; title: string; startsOn: string; status: PlanStatus; notes: string },
+) {
+  return rpc(db, "task_plan_save", {
+    p_group_id: groupId,
+    p_plan_id: plan.id,
+    p_year: plan.year,
+    p_title: plan.title,
+    p_starts_on: plan.startsOn,
+    p_status: plan.status,
+    p_notes: plan.notes,
+  });
+}
+
+export async function savePlanMonth(
+  db: Db,
+  planId: string,
+  month: string,
+  value: { serviceSectionId: string | null; theme: string; notes: string },
+) {
+  await rpc(db, "task_plan_month_save", {
+    p_plan_id: planId,
+    p_month: month,
+    p_service_section_id: value.serviceSectionId,
+    p_theme: value.theme,
+    p_notes: value.notes,
+  });
+}
+
+export async function organizers(db: Db, groupId: string): Promise<Organizer[]> {
+  const list = await rows<{
+    id: string;
+    name: string;
+    short: string | null;
+    external: boolean;
+    position: number;
+    commemorative: boolean;
+  }>(
+    db,
+    (sql) =>
+      sql`select id, name, short, external, position, commemorative from public.task_organizers
+          where group_id = ${groupId} order by position, name`,
+  );
+  return list.map((o) => ({
+    id: o.id,
+    name: o.name,
+    short: o.short,
+    external: o.external,
+    position: Number(o.position),
+    commemorative: o.commemorative,
+  }));
+}
+
+export async function areas(db: Db, groupId: string): Promise<Area[]> {
+  const { list, members } = await run(db, async (sql) => {
+    const [list, members] = await Promise.all([
+      sql`select id, name, short, color, section_id, position from public.task_areas where group_id = ${groupId}
+          order by position, name`,
+      sql`select area_id, associate_id from public.task_area_members where group_id = ${groupId}`,
+    ]);
+    return {
+      list: [...list] as unknown as {
+        id: string;
+        name: string;
+        short: string;
+        color: string | null;
+        section_id: string | null;
+        position: number;
+      }[],
+      members: [...members] as unknown as { area_id: string; associate_id: string }[],
+    };
+  });
+  return list.map((a) => ({
+    id: a.id,
+    name: a.name,
+    short: a.short,
+    color: isAreaColor(a.color) ? a.color : null,
+    sectionId: a.section_id,
+    position: Number(a.position),
+    memberIds: members.filter((m) => m.area_id === a.id).map((m) => m.associate_id),
+  }));
+}
+
+export async function spaces(db: Db, groupId: string): Promise<Space[]> {
+  const list = await rows<{ id: string; name: string; needs_request: boolean; position: number }>(
+    db,
+    (sql) =>
+      sql`select id, name, needs_request, position from public.task_spaces where group_id = ${groupId} order by position, name`,
+  );
+  return list.map((s) => ({ id: s.id, name: s.name, needsRequest: s.needs_request, position: Number(s.position) }));
+}
+
+/** Seções do grupo (abertas a todo membro), por ramo e nome. */
+export async function sections(db: Db, groupId: string): Promise<SectionInfo[]> {
+  const sections = await rows<SectionInfo>(
+    db,
+    (sql) => sql`select id, name, branch::text as branch, active from public.sections where group_id = ${groupId}`,
+  );
+  return sections.sort(compareSections);
+}
+
+/** Adultos como as Ações os mostram (função `tasks_adults`: também para quem não lê o Associados). */
+export async function adults(db: Db, groupId: string): Promise<Adult[]> {
+  const list = await rpc(db, "tasks_adults", { p_group_id: groupId });
+  return list.map((a) => ({
+    id: a.id,
+    name: a.name,
+    nickname: a.nickname ?? null,
+    active: a.active,
+    scouterSectionIds: (a.scouter_section_ids ?? []) as string[],
+    dirigente: a.dirigente,
+  }));
+}
+
+export type Indicator = { code: string; area: string; text: string };
+export async function indicators(db: Db): Promise<Indicator[]> {
+  return rows<Indicator>(db, (sql) => sql`select code, area, text from public.planning_indicators order by code`);
+}
+
+export async function saveOrganizer(
+  db: Db,
+  groupId: string,
+  o: { id: string | null; name: string; short: string; external: boolean; commemorative: boolean },
+) {
+  return rpc(db, "task_organizer_save", {
+    p_group_id: groupId,
+    p_id: o.id,
+    p_name: o.name,
+    p_short: o.short,
+    p_external: o.external,
+    p_commemorative: o.commemorative,
+  });
+}
+export const deleteOrganizer = (db: Db, id: string) => rpc(db, "task_organizer_delete", { p_id: id });
+
+export async function saveArea(
+  db: Db,
+  groupId: string,
+  a: { id: string | null; name: string; short: string; color: AreaColor | null; memberIds: string[] },
+) {
+  return rpc(db, "task_area_save", {
+    p_group_id: groupId,
+    p_id: a.id,
+    p_name: a.name,
+    p_short: a.short,
+    p_color: a.color,
+    p_member_ids: a.memberIds,
+  });
+}
+export const deleteArea = (db: Db, id: string) => rpc(db, "task_area_delete", { p_id: id });
+
+export async function saveSpace(
+  db: Db,
+  groupId: string,
+  s: { id: string | null; name: string; needsRequest: boolean },
+) {
+  return rpc(db, "task_space_save", {
+    p_group_id: groupId,
+    p_id: s.id,
+    p_name: s.name,
+    p_needs_request: s.needsRequest,
+  });
+}
+export const deleteSpace = (db: Db, id: string) => rpc(db, "task_space_delete", { p_id: id });
+
+export async function order(db: Db, groupId: string, kind: "orgaos" | "areas" | "espacos", ids: string[]) {
+  await rpc(db, "tasks_order", { p_group_id: groupId, p_kind: kind, p_ids: ids });
+}
+
+export async function alertPrefs(db: Db, groupId: string, userId: string): Promise<AlertPrefs> {
+  const [row] = await rows<{ scope: AlertScope; window_days: number }>(
+    db,
+    (sql) =>
+      sql`select scope, window_days from public.task_alert_prefs where group_id = ${groupId} and user_id = ${userId}`,
+  );
+  return row ? { scope: row.scope, windowDays: Number(row.window_days) } : DEFAULT_ALERT_PREFS;
+}
+
+export async function saveAlertPrefs(db: Db, groupId: string, prefs: AlertPrefs) {
+  await rpc(db, "task_alert_prefs_save", {
+    p_group_id: groupId,
+    p_scope: prefs.scope,
+    p_window_days: prefs.windowDays,
+  });
+}
+
+/** Cor da linha adicional Grupo, compartilhada pelas telas e pelo PDF. */
+export async function groupRowColor(db: Db, groupId: string): Promise<AreaColor> {
+  const [row] = await rows<{ group_row_color: AreaColor }>(
+    db,
+    (sql) => sql`select group_row_color from public.task_display_settings where group_id = ${groupId}`,
+  );
+  return row?.group_row_color ?? "azul";
+}
+
+export const saveGroupRowColor = (db: Db, groupId: string, color: AreaColor) =>
+  rpc(db, "task_group_row_color_save", { p_group_id: groupId, p_color: color });
