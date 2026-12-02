@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE } from "@/components/reports/blocks";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
+import { taskPendingFields } from "@/lib/tasks/model";
 import type { MonthBlock, MonthCard } from "@/lib/tasks/monthly";
 
 // Documento do mês (planilha "Programa de Grupo 2027 – Maio"): blocos por tipo, um cartão por ação com RESPONSÁVEL
@@ -80,6 +81,7 @@ const W = {
 const titleWidth = CONTENT_WIDTH - W.date - W.origin;
 
 function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
+  const pending = taskPendingFields(card.task);
   return (
     <View style={styles.card} wrap={false}>
       {blockLabel && <Text style={styles.blockTitle}>{blockLabel}</Text>}
@@ -89,7 +91,7 @@ function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
             <Text style={styles.headText}>Responsável</Text>
           </View>
           <View style={[styles.who, { width: W.who, backgroundColor: card.fill }]}>
-            <Text style={styles.whoText}>{card.responsible}</Text>
+            <Text style={[styles.whoText, pending.has("responsavel") ? { color: RED } : {}]}>{card.responsible}</Text>
           </View>
           <View style={{ width: titleWidth - W.headLabel - W.who, borderBottomWidth: LINE, borderColor: GRID }} />
           <View style={[styles.head, { width: W.date, alignItems: "center" }]}>
@@ -104,7 +106,7 @@ function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
             <Text style={styles.titleText}>{card.task.title}</Text>
           </View>
           <View style={[styles.value, { width: W.date, borderLeftWidth: LINE }]}>
-            <Text style={styles.valueText}>{card.date || "—"}</Text>
+            <Text style={[styles.valueText, pending.has("data") ? { color: RED } : {}]}>{card.date || "—"}</Text>
           </View>
           <View style={[styles.value, { width: W.origin }]}>
             <Text style={[styles.valueText, { fontWeight: 400 }]}>{card.origin || "—"}</Text>

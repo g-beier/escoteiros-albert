@@ -1,6 +1,16 @@
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, where } from "@/lib/server/pg/db";
-import type { Attendance, AttendanceAnswer, Booking, EventRow } from "@/lib/tasks/model";
+import {
+  isEventPendingField,
+  type Attendance,
+  type AttendanceAnswer,
+  type Booking,
+  type DateOption,
+  type EventPart,
+  isPartMode,
+  type EventPendingField,
+  type EventRow,
+} from "@/lib/tasks/model";
 
 // Eventos (do grupo e de outros órgãos), previsão de presença e reservas de espaço (032).
 
@@ -27,7 +37,17 @@ type Raw = {
   notes: string | null;
   created_by: string | null;
   section_ids: string[];
+  pending_fields: string[];
+  alternatives: { starts_on: string; ends_on: string | null }[];
+  parts: PartRow[];
 };
+
+export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
+
+export const toParts = (rows: PartRow[] | null): EventPart[] =>
+  (rows ?? []).flatMap((p) =>
+    isPartMode(p.mode) ? [{ mode: p.mode, startsOn: p.starts_on, endsOn: p.ends_on, location: p.location ?? "" }] : [],
+  );
 
 const toEvent = (e: Raw): EventRow => ({
   id: e.id,
@@ -52,6 +72,9 @@ const toEvent = (e: Raw): EventRow => ({
   notes: e.notes,
   createdBy: e.created_by,
   sectionIds: e.section_ids ?? [],
+  pendingFields: (e.pending_fields ?? []).filter(isEventPendingField),
+  alternatives: (e.alternatives ?? []).map((a) => ({ startsOn: a.starts_on, endsOn: a.ends_on })),
+  parts: toParts(e.parts),
 });
 
 export async function list(
@@ -122,6 +145,24 @@ export async function save(db: Db, groupId: string, e: EventInput): Promise<stri
 }
 
 export const remove = (db: Db, id: string) => rpc(db, "task_event_delete", { p_event_id: id });
+
+/** Datas alternativas de um evento (substitui a lista; vazia = só a data do evento). */
+export const setAlternatives = (db: Db, id: string, dates: DateOption[]) =>
+  rpc(db, "task_event_alternatives_set", {
+    p_event_id: id,
+    p_dates: dates.map((d) => ({ starts_on: d.startsOn, ends_on: d.endsOn })),
+  });
+
+/** Partes EAD / Presencial de um evento (substitui a lista; vazia = sem partes). */
+export const setParts = (db: Db, id: string, parts: EventPart[]) =>
+  rpc(db, "task_event_parts_set", {
+    p_event_id: id,
+    p_parts: parts.map((p) => ({ mode: p.mode, starts_on: p.startsOn, ends_on: p.endsOn, location: p.location })),
+  });
+
+/** Campos a definir de um evento (vazio = tudo definido). */
+export const setPending = (db: Db, id: string, fields: EventPendingField[]) =>
+  rpc(db, "task_pending_set", { p_kind: "evento", p_id: id, p_fields: fields });
 
 // Presença ------------------------------------------------------------------------------------------------------------
 

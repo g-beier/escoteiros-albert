@@ -66,7 +66,7 @@ export default async function TimelinePage({
           </>
         ) : undefined
       }
-      description="Cada coluna representa uma semana, identificada pelo sábado. A barra clara indica a preparação, “!” marca o fim das inscrições e o contorno identifica um supersábado. Selecione um evento para ver os detalhes."
+      description="Cada coluna representa uma semana, identificada pelo sábado. O evento fica na semana do início (o curso com partes, da primeira à última). A barra clara indica a preparação, “!” marca o fim das inscrições, o sábado em negrito com moldura é supersábado e o vermelho tracejado está a definir. Selecione um evento para ver os detalhes."
     >
       <OwnershipFilter
         checked={search.minhas === "1"}

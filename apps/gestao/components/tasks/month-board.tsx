@@ -4,13 +4,14 @@ import { useState } from "react";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
+import { cn } from "@geas/ui/lib/utils";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import type { MonthCard } from "@/lib/tasks/monthly";
 import { CheckGrid } from "@/components/tasks/check-grid";
 import type { TaskState } from "@/lib/tasks/periods";
-import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
+import { MONTH_BLOCKS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 /** Cartão da página do mês, com o que quem está logado pode fazer nele. */
 export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
@@ -114,6 +115,7 @@ export function MonthBoard({
 function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; showPlan: boolean }) {
   const { task } = card;
   const badge = STATE_BADGE[card.state];
+  const pending = taskPendingFields(task);
   return (
     <article className="overflow-hidden surface" aria-label={task.title}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
@@ -121,8 +123,16 @@ function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; 
           <span className="flex items-center bg-muted px-3 text-[11px] font-semibold text-muted-foreground uppercase">
             Responsável
           </span>
-          <span className="flex min-w-0 items-center px-3 py-1.5 text-sm font-bold" style={{ background: card.fill }}>
+          <span
+            className={cn(
+              "flex min-w-0 items-center px-3 py-1.5 text-sm font-bold",
+              pending.has("responsavel") && "text-destructive",
+            )}
+            style={{ background: card.fill }}
+            title={pending.has("responsavel") ? "Responsável a definir" : undefined}
+          >
             <span className="truncate">{card.responsible}</span>
+            {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
           </span>
         </div>
         <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
@@ -152,7 +162,13 @@ function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; 
         <div className="flex items-center px-3 pb-2 num text-sm font-semibold text-primary sm:justify-center sm:border-l sm:pb-0">
           <span className="sr-only sm:hidden">Data: </span>
           {/* rótulos longos ("A cada ciclo de programa") quebram em duas linhas: juntas e centralizadas */}
-          <span className="text-center leading-tight">{card.date || "—"}</span>
+          <span
+            className={cn("text-center leading-tight", pending.has("data") && "text-destructive")}
+            title={pending.has("data") ? "Data a definir" : undefined}
+          >
+            {card.date || "—"}
+            {pending.has("data") && <span className="sr-only"> (a definir)</span>}
+          </span>
         </div>
         <div className="flex items-center px-3 pb-2 text-sm text-primary sm:justify-center sm:border-l sm:pb-0">
           <span className="sr-only sm:hidden">Origem: </span>

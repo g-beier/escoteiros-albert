@@ -8,7 +8,7 @@ import * as catalog from "@/lib/server/tasks/catalog";
 import { tasksContext } from "@/lib/server/tasks/context";
 import { planMonths } from "@/lib/tasks/periods";
 
-/** Plano do ano (Programa de Grupo): criar, situação, início do acompanhamento e os temas de cada mês. */
+/** Plano do ano (Programa de Grupo): criar, situação, início do acompanhamento e a seção de serviço de cada mês. */
 export default async function PlanSettingsPage({
   searchParams,
 }: {
@@ -38,7 +38,7 @@ export default async function PlanSettingsPage({
   return (
     <div className="shell">
       <AppHeader current="/acoes/configuracoes/plano" member={member} />
-      <PageBody>
+      <PageBody width="narrow">
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs("plano")}
@@ -47,22 +47,20 @@ export default async function PlanSettingsPage({
         >
           {yearTabs.length > 0 && <SectionTabs label="Plano" tabs={yearTabs} />}
         </PageHeader>
-        <div className="grid gap-4">
-          {plan || canManage ? (
-            <PlanForm key={plan?.id ?? "novo"} plan={plan} canManage={canManage} />
-          ) : (
-            <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p>
-          )}
-          {plan && (
-            <PlanMonths
-              plan={plan}
-              months={planMonths(plan)}
-              values={months}
-              sections={ctx.sections}
-              canManage={canManage}
-            />
-          )}
-        </div>
+        {plan || canManage ? (
+          <PlanForm key={plan?.id ?? "novo"} plan={plan} canManage={canManage} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p>
+        )}
+        {plan && (
+          <PlanMonths
+            plan={plan}
+            months={planMonths(plan)}
+            values={months}
+            sections={ctx.sections}
+            canManage={canManage}
+          />
+        )}
       </PageBody>
     </div>
   );

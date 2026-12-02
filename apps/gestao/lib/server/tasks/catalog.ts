@@ -17,7 +17,7 @@ import {
   type TaskPlan,
 } from "@/lib/tasks/model";
 
-// Configurações das Ações (032): planos, temas por mês, órgãos, áreas, espaços; e o que as telas precisam para
+// Configurações das Ações (032): planos, seção de serviço por mês, órgãos, áreas, espaços; e o que as telas precisam para
 // mostrar nomes (seções, adultos, indicadores). Escritas pelas funções auditadas `task_*`.
 
 type PlanRow = { id: string; year: number; title: string; starts_on: string; status: PlanStatus; notes: string | null };
@@ -69,14 +69,13 @@ export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
   const list = await rows<{
     month: string;
     service_section_id: string | null;
-    theme: string | null;
     notes: string | null;
   }>(
     db,
     (sql) =>
-      sql`select month, service_section_id, theme, notes from public.task_plan_months where plan_id = ${planId} order by month`,
+      sql`select month, service_section_id, notes from public.task_plan_months where plan_id = ${planId} order by month`,
   );
-  return list.map((m) => ({ month: m.month, serviceSectionId: m.service_section_id, theme: m.theme, notes: m.notes }));
+  return list.map((m) => ({ month: m.month, serviceSectionId: m.service_section_id, notes: m.notes }));
 }
 
 export async function savePlan(
@@ -99,13 +98,12 @@ export async function savePlanMonth(
   db: Db,
   planId: string,
   month: string,
-  value: { serviceSectionId: string | null; theme: string; notes: string },
+  value: { serviceSectionId: string | null; notes: string },
 ) {
   await rpc(db, "task_plan_month_save", {
     p_plan_id: planId,
     p_month: month,
     p_service_section_id: value.serviceSectionId,
-    p_theme: value.theme,
     p_notes: value.notes,
   });
 }

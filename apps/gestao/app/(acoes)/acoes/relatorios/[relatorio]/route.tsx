@@ -11,8 +11,8 @@ import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
-import { monthTitle, monthSlug, parseMonthSlug, shortRange } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
+import { monthTitle, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
+import { eventDatesLabel, originsLabel, responsiblesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
 import { monthBlocks } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
@@ -173,7 +173,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
     ];
     const lines = events.map((e) => ({
       key: e.id,
-      label: `${shortRange(e.startsOn, e.endsOn, plan.year)} ${shortTitle(e)}`,
+      label: `${eventDatesLabel(e, plan.year)} ${shortTitle(e)}`,
       cells: Object.fromEntries(columns.map((c) => [c.key, { text: attendanceText(byKey.get(`${e.id}|${c.key}`)) }])),
     }));
     return {

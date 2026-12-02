@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addMonths, calendarDays, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
 import { joinPt, originsLabel, parseOrigins, sectionFill } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
-import { monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
+import { cellText, monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
 import {
   defaultMonth,
   indexChecks,
@@ -33,6 +33,7 @@ const check = (c: Partial<TaskCheck>): TaskCheck => ({
   value: null,
   doneOn: null,
   note: null,
+  markedOn: "2027-01-01",
   ...c,
 });
 
@@ -100,6 +101,10 @@ describe("acompanhamento mensal", () => {
     dueKind: "dia",
     people: [],
     mine: false,
+    pendingFields: [],
+    eventPendingFields: [],
+    eventAlternatives: [],
+    eventParts: [],
     kind: "sem_data",
     cadence: "unica",
     unit: "secao",
@@ -397,6 +402,14 @@ describe("etapas, única por seção e nominal", () => {
     expect(taskState(task, indexChecks([]), plan, "2027-05-02")).toBe("atrasada");
     const done = indexChecks([check({ value: "ok", doneOn: "2027-04-10" })]);
     expect(visibleIn(task, "2027-05-01", done, plan)).toBe(false);
+  });
+
+  it("OK sem data: some depois do mês em que foi marcado, sem data na célula", () => {
+    const task = { ...base, cadence: "unica" as const, dueOn: "2027-04-30", dueKind: "mes" as const };
+    const late = indexChecks([check({ value: "ok", markedOn: "2027-06-03" })]);
+    expect(visibleIn(task, "2027-06-01", late, plan)).toBe(true);
+    expect(visibleIn(task, "2027-07-01", late, plan)).toBe(false);
+    expect(cellText({ check: check({ value: "ok", markedOn: "2027-06-03" }), na: false })).toBe("OK");
   });
 });
 

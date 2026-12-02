@@ -8,7 +8,8 @@ import { MonthBoard } from "@/components/tasks/month-board";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import { monthOf, shortRange } from "@/lib/tasks/dates";
+import { monthOf } from "@/lib/tasks/dates";
+import { eventDatesLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
@@ -79,7 +80,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                     href={`/acoes/eventos?ano=${plan.year}#evento-${event.id}`}
                     className="font-medium text-primary hover:underline"
                   >
-                    {event.title} ({shortRange(event.startsOn, event.endsOn, plan.year)})
+                    {event.title} ({eventDatesLabel(event, plan.year)})
                   </Link>
                 </>
               )}

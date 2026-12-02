@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
-import { ColorLegend, LINE, THICK } from "@/components/reports/blocks";
+import { ColorLegend, LINE, PENDING_RED as PENDING, THICK } from "@/components/reports/blocks";
 import { contentWidth, MM, ReportDocument } from "@/components/reports/report-document";
 import { monthName } from "@/lib/tasks/dates";
 import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
@@ -10,10 +10,11 @@ import {
   type MonthNote,
   type TimelineColumn,
   type TimelineRow,
+  superSaturdays,
 } from "@/lib/tasks/timeline";
 
 // Linha do tempo do Programa de Grupo em PDF (aba Datas): A3 paisagem, uma página por semestre; colunas = sábados,
-// faixa de seção de serviço/tema, um bloco por órgão com os eventos em faixas e a preparação antes deles (tracejada).
+// faixa de seção de serviço, um bloco por órgão com os eventos em faixas e a preparação antes deles (tracejada).
 
 const LABEL_W = 34 * MM;
 const LANE_H = 6 * MM;
@@ -79,6 +80,7 @@ function Page({
   const colW = (width - LABEL_W - LINE) / page.columns.length;
   const spans = monthSpans(page.columns);
   const bands = monthBands(page.columns, months);
+  const supers = superSaturdays(page.rows);
   return (
     <View style={styles.grid}>
       <View style={[styles.row, { height: HEAD_H }]}>
@@ -97,15 +99,39 @@ function Page({
         <View style={styles.label}>
           <Text style={styles.labelText}>Sábados</Text>
         </View>
-        {page.columns.map((c) => (
-          <View key={c.saturday} style={[styles.cell, { width: colW }]}>
-            <Text style={styles.dayText}>{Number(c.saturday.slice(8, 10))}</Text>
+        {page.columns.map((c, i) => (
+          <View
+            key={c.saturday}
+            style={[
+              styles.cell,
+              { width: colW },
+              // supersábado: negrito, fundo cinza e moldura grossa
+              supers.has(i) ? { backgroundColor: "#D9D9D9" } : {},
+            ]}
+          >
+            {/* moldura por cima: uma borda grossa na própria célula espremeria o número */}
+            {supers.has(i) && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: -0.5,
+                  left: -0.5,
+                  right: -0.5,
+                  bottom: -0.5,
+                  borderWidth: 1.4,
+                  borderColor: "#000",
+                }}
+              />
+            )}
+            <Text style={[styles.dayText, supers.has(i) ? { fontWeight: 700 } : {}]}>
+              {Number(c.saturday.slice(8, 10))}
+            </Text>
           </View>
         ))}
       </View>
       <View style={[styles.row, { minHeight: HEAD_H + 1 * MM }]}>
         <View style={styles.label}>
-          <Text style={styles.labelText}>Seção de serviço · tema</Text>
+          <Text style={styles.labelText}>Seção de serviço</Text>
         </View>
         {bands.map((b) => (
           <View
@@ -115,15 +141,11 @@ function Page({
               {
                 width: colW * b.span,
                 paddingHorizontal: 0.5 * MM,
-                backgroundColor: b.value?.serviceSectionId ? sectionFill(b.value.serviceSectionId) : undefined,
+                backgroundColor: b.serviceSectionId ? sectionFill(b.serviceSectionId) : undefined,
               },
             ]}
           >
-            <Text style={styles.dayText}>
-              {[b.value?.serviceSectionId ? sectionName(b.value.serviceSectionId) : null, b.value?.theme]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
+            <Text style={styles.dayText}>{b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}</Text>
           </View>
         ))}
       </View>
@@ -144,6 +166,9 @@ function Page({
                   // evento)
                   // não pintado (Datas especiais; outro órgão sem inscritos): só o texto na data
                   const hasPrep = item.painted && item.prepLabel !== null && item.prepStartsOn !== null;
+                  // a definir: só o campo em vermelho (data = os dias e o contorno do bloco; responsável = quem prepara)
+                  const pendingDate = item.pending.includes("data");
+                  const pendingPrep = item.pending.includes("responsavel");
                   if (hasPrep)
                     parts.push(
                       <View
@@ -160,7 +185,9 @@ function Page({
                         ]}
                       >
                         {item.blockStart > item.from ? (
-                          <Text style={styles.prepText}>{item.prepLabel ?? ""}</Text>
+                          <Text style={[styles.prepText, pendingPrep ? { color: PENDING, fontWeight: 700 } : {}]}>
+                            {item.prepLabel ?? ""}
+                          </Text>
                         ) : null}
                       </View>,
                     );
@@ -175,15 +202,62 @@ function Page({
                             top: top + inset,
                             height: LANE_H - 1.2 * MM - 2 * inset,
                             left: item.start * colW + 0.4,
-                            width: (item.end - item.start + 1) * colW - 0.8 - inset,
+                            width: (item.mainEnd - item.start + 1) * colW - 0.8 - inset,
                             backgroundColor: fill,
                             borderRadius: 1.6,
-                            borderWidth: item.highlight ? 1.2 : 0,
-                            borderColor: "#000",
+                            borderWidth: pendingDate ? 1.2 : 0,
+                            borderColor: PENDING,
+                            borderStyle: pendingDate ? "dashed" : "solid",
                             alignItems: "flex-end",
                           },
                         ]}
                       ></View>,
+                    );
+                  // texto da parte (sobre a duração pintada): dias e nome, na coluna dela, avança para a esquerda até a anterior
+                  item.partSpans.forEach((part) => {
+                    const textStart = part.textStart;
+                    parts.push(
+                      <View
+                        key={`${item.id}-ptt${part.start}`}
+                        style={[
+                          styles.bar,
+                          {
+                            top,
+                            left: textStart * colW + 0.4,
+                            width: (part.end - textStart + 1) * colW - 0.8 - inset,
+                            alignItems: "flex-end",
+                          },
+                        ]}
+                      >
+                        <Text style={styles.barText}>
+                          <Text style={pendingDate ? { color: PENDING } : {}}>{part.days}</Text>
+                          {part.label.slice(part.days.length)}
+                        </Text>
+                      </View>,
+                    );
+                  });
+                  for (const alt of item.alternativeSpans)
+                    parts.push(
+                      <View
+                        key={`${item.id}-a${alt.start}`}
+                        style={[
+                          styles.bar,
+                          {
+                            top: top + inset,
+                            height: LANE_H - 1.2 * MM - 2 * inset,
+                            left: alt.start * colW + 0.4,
+                            width: (alt.end - alt.start + 1) * colW - 0.8 - inset,
+                            borderRadius: 1.6,
+                            borderWidth: 1.2,
+                            borderColor: PENDING,
+                            borderStyle: "dashed",
+                            alignItems: "flex-end",
+                          },
+                        ]}
+                      >
+                        {/* coluna estreita: só os dias; o contorno tracejado já diz que é alternativa */}
+                        <Text style={[styles.barText, { color: PENDING }]}>{alt.days.replace(/^ou /, "")}</Text>
+                      </View>,
                     );
                   // nome alinhado na data; se não cabe no bloco, avança para a esquerda por cima da preparação
                   parts.push(
@@ -194,7 +268,7 @@ function Page({
                         {
                           top,
                           left: item.blockStart * colW + 0.4,
-                          width: (item.end - item.blockStart + 1) * colW - 0.8 - inset,
+                          width: (item.start - item.blockStart + 1) * colW - 0.8 - inset,
                           alignItems: "flex-end",
                         },
                       ]}
@@ -202,7 +276,14 @@ function Page({
                       <Text
                         style={[styles.barText, item.struck ? { textDecoration: "line-through", opacity: 0.6 } : {}]}
                       >
-                        {item.label}
+                        {pendingDate && item.days ? (
+                          <>
+                            <Text style={{ color: PENDING }}>{item.days}</Text>
+                            {item.label.slice(item.days.length)}
+                          </>
+                        ) : (
+                          item.label
+                        )}
                         {item.mark ? ` ${item.mark}` : ""}
                       </Text>
                     </View>,
@@ -244,7 +325,12 @@ function Page({
                   {n.mark ? `${n.mark} ` : ""}
                   {n.title}
                   {n.origin ? ` ${n.origin}` : ""}
-                  {n.responsible ? ` Resp.: ${n.responsible}` : ""}
+                  {n.responsible ? " Resp.: " : ""}
+                  {n.responsible ? (
+                    <Text style={n.pending.includes("responsavel") ? { color: PENDING, fontWeight: 700 } : {}}>
+                      {n.responsible}
+                    </Text>
+                  ) : null}
                 </Text>
               ))}
             </View>
@@ -296,8 +382,9 @@ export function ProgramReport({
             today={today}
           />
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
-            Barra clara = preparação (quem prepara), com o evento no fim · ! = fim das inscrições · contorno =
-            supersábado · uma coluna por semana (sábado no topo)
+            Barra clara = preparação (quem prepara), com o evento no fim · o evento fica na semana do início (o fim vai
+            no nome) · curso com partes (EAD e presencial) = um bloco por parte · ! = fim das inscrições · sábado em
+            negrito com moldura = supersábado · vermelho tracejado = a definir · uma coluna por semana (sábado no topo)
           </Text>
         </View>
       ))}

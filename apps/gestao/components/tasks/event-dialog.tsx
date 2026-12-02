@@ -1,20 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
+import { Fragment, useState } from "react";
+import { IconCalendarPlus, IconChevronDown, IconChevronRight, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { Textarea } from "@geas/ui/components/textarea";
+import { cn } from "@geas/ui/lib/utils";
 import { saveEvent } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { CheckList, Field, MultiPicker, responsibleOptions } from "@/components/tasks/fields";
+import { CheckList, Field, MultiPicker, PendingToggle, responsibleOptions } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { addMonths, monthOf } from "@/lib/tasks/dates";
 import { originsInput } from "@/lib/tasks/labels";
-import { DEFAULT_LEAD_MONTHS, type EventRow, type Organizer, type TaskRow } from "@/lib/tasks/model";
+import {
+  DEFAULT_LEAD_MONTHS,
+  type EventPendingField,
+  PART_MODES,
+  PART_MODE_LABELS,
+  type PartMode,
+  type EventRow,
+  type Organizer,
+  type TaskRow,
+} from "@/lib/tasks/model";
 
 /**
  * Edição de um evento (o cadastro novo é o "Novo", `NewDialog`, com "Evento" no tipo de cadastro). O evento é a ação:
@@ -83,16 +93,52 @@ export function EventFields({
   const organizer = organizers.find((o) => o.id === organizerId);
   const external = organizer?.external ?? false;
   const [startsOn, setStartsOn] = useState(event?.startsOn ?? "");
+  const [endsOn, setEndsOn] = useState(event?.endsOn ?? "");
+  // outras datas possíveis ("17 ou 24.4"); ao salvar, a mais cedo vira a data do evento
+  const [alternatives, setAlternatives] = useState<AltDate[]>(
+    () =>
+      event?.alternatives.map((a) => ({ key: crypto.randomUUID(), startsOn: a.startsOn, endsOn: a.endsOn ?? "" })) ??
+      [],
+  );
+  const [datePending, setDatePending] = useState(event?.pendingFields.includes("data") ?? false);
+  function keepAlternative(alt: AltDate) {
+    setStartsOn(alt.startsOn);
+    setEndsOn(alt.endsOn);
+    setAlternatives([]);
+    setDatePending(false);
+  }
   // início do acompanhamento: o da ação; senão a sugestão (4 meses antes do mês do evento), editável
   const [followStart, setFollowStart] = useState<string | null>(task?.startsOn ?? null);
-  const suggestedStart = startsOn ? addMonths(monthOf(startsOn), -DEFAULT_LEAD_MONTHS) : "";
   const [follow, setFollow] = useState<boolean | null>(startFollowing ? true : null);
   // com ação, sempre acompanha; sem ação, os do grupo acompanham e os de fora só quando houver inscritos
-  const shownFollow = !!task || (follow ?? (!event && !external));
-  const [more, setMore] = useState(false);
+  // desmarcar num evento que já tem ação: ao salvar, a ação e as marcas dela são excluídas
+  const shownFollow = follow ?? (!!task || (!event && !external));
+  // partes EAD / Presencial: com elas, Data e Fim vêm das partes
+  const [parts, setParts] = useState<PartDraft[]>(
+    () =>
+      event?.parts.map((p) => ({
+        key: crypto.randomUUID(),
+        mode: p.mode,
+        startsOn: p.startsOn,
+        endsOn: p.endsOn ?? "",
+        location: p.location,
+      })) ?? [],
+  );
+  const filledParts = parts.filter((p) => p.startsOn);
+  const partsStart = filledParts.reduce((min, p) => (!min || p.startsOn < min ? p.startsOn : min), "");
+  const partsEnd = filledParts.reduce((max, p) => ((p.endsOn || p.startsOn) > max ? p.endsOn || p.startsOn : max), "");
+  const hasParts = parts.length > 0;
+  const shownStart = hasParts ? partsStart : startsOn;
+  const shownEnd = hasParts ? (partsEnd > partsStart ? partsEnd : "") : endsOn;
+  const suggestedStart = shownStart ? addMonths(monthOf(shownStart), -DEFAULT_LEAD_MONTHS) : "";
+  // campo de "Mais opções" a definir (ou partes): já abre aberto, para aparecer
+  const [more, setMore] = useState(
+    (event?.pendingFields.some((f) => f !== "data") ?? false) || (event?.parts.length ?? 0) > 0,
+  );
   const [highlight, setHighlight] = useState(event?.highlight ?? false);
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
+  const pending = (field: EventPendingField) => event?.pendingFields.includes(field) ?? false;
 
   const hidden = {
     eventId: event?.id ?? "",
@@ -130,20 +176,57 @@ export function EventFields({
           placeholder="Ex.: Acampamento Geral de Grupo"
         />
       </Field>
-      <Field id={id("starts")} name="startsOn" label="Data (ou início)">
+      <Field
+        id={id("starts")}
+        name="startsOn"
+        label="Data (ou início)"
+        aside={
+          <PendingToggle
+            id={id("pending-date")}
+            field="data"
+            label="Data"
+            forced={alternatives.length > 0}
+            checked={datePending}
+            onCheckedChange={setDatePending}
+          />
+        }
+      >
         <Input
           id={id("starts")}
           name="startsOn"
           type="date"
-          value={startsOn}
+          value={shownStart}
           onChange={(e) => setStartsOn(e.target.value)}
           className="num"
-          required
+          readOnly={hasParts}
+          required={!hasParts}
+          aria-describedby={hasParts ? id("from-parts") : undefined}
         />
       </Field>
       <Field id={id("ends")} name="endsOn" label="Fim (se mais de um dia)">
-        <Input id={id("ends")} name="endsOn" type="date" defaultValue={event?.endsOn ?? ""} className="num" />
+        <Input
+          id={id("ends")}
+          name="endsOn"
+          type="date"
+          value={shownEnd}
+          onChange={(e) => setEndsOn(e.target.value)}
+          className="num"
+          readOnly={hasParts}
+          aria-describedby={hasParts ? id("from-parts") : undefined}
+        />
       </Field>
+      {hasParts ? (
+        <p id={id("from-parts")} className="m-0 text-xs text-muted-foreground sm:col-span-2">
+          Calculado das partes (em Mais opções): do início da primeira ao fim da última.
+        </p>
+      ) : (
+        <AlternativeDates
+          idPrefix={id("alt")}
+          dates={alternatives}
+          onChange={setAlternatives}
+          onKeep={keepAlternative}
+        />
+      )}
       {external || event?.registrationUntil ? (
         <Field id={id("registration")} name="registrationUntil" label="Inscrições até">
           <Input
@@ -156,17 +239,37 @@ export function EventFields({
         </Field>
       ) : null}
 
-      {!task && (
-        <div className="flex items-center gap-1.5 sm:col-span-2">
+      <div className="grid gap-1 sm:col-span-2">
+        <div className="flex items-center gap-1.5">
           <Checkbox id={id("follow")} checked={shownFollow} onCheckedChange={(v) => setFollow(v === true)} />
           <Label htmlFor={id("follow")} className="font-normal">
             {external ? "Acompanhar as inscrições" : "Acompanhar a preparação mês a mês"}
           </Label>
         </div>
-      )}
+        {task && !shownFollow && (
+          <p role="status" className="m-0 text-xs font-medium text-destructive">
+            Ao salvar, a ação deste evento e as marcas do acompanhamento serão excluídas. No Calendário fica só o
+            evento, sem barra de preparação.
+          </p>
+        )}
+      </div>
       {shownFollow && (
         <>
-          <Field id={id("responsible")} name="responsible" label="Responsáveis" className="sm:col-span-2">
+          <Field
+            id={id("responsible")}
+            name="responsible"
+            label="Responsáveis"
+            className="sm:col-span-2"
+            aside={
+              <PendingToggle
+                id={id("pending-responsible")}
+                name="taskPending"
+                field="responsavel"
+                label="Responsáveis"
+                defaultChecked={task?.pendingFields.includes("responsavel")}
+              />
+            }
+          >
             <MultiPicker
               id={id("responsible")}
               name="responsible"
@@ -251,7 +354,19 @@ export function EventFields({
       </div>
       {more && (
         <>
-          <Field id={id("time")} name="timeText" label="Horário">
+          <Field
+            id={id("time")}
+            name="timeText"
+            label="Horário"
+            aside={
+              <PendingToggle
+                id={id("pending-time")}
+                field="horario"
+                label="Horário"
+                defaultChecked={pending("horario")}
+              />
+            }
+          >
             <Input
               id={id("time")}
               name="timeText"
@@ -260,10 +375,30 @@ export function EventFields({
               placeholder="Ex.: 9h–12h"
             />
           </Field>
-          <Field id={id("location")} name="location" label="Local">
+          <Field
+            id={id("location")}
+            name="location"
+            label="Local"
+            aside={
+              <PendingToggle
+                id={id("pending-location")}
+                field="local"
+                label="Local"
+                defaultChecked={pending("local")}
+              />
+            }
+          >
             <Input id={id("location")} name="location" defaultValue={event?.location ?? ""} maxLength={120} />
           </Field>
-          <Field id={id("theme")} name="theme" label="Tema" className="sm:col-span-2">
+          <Field
+            id={id("theme")}
+            name="theme"
+            label="Tema"
+            className="sm:col-span-2"
+            aside={
+              <PendingToggle id={id("pending-theme")} field="tema" label="Tema" defaultChecked={pending("tema")} />
+            }
+          >
             <Input id={id("theme")} name="theme" defaultValue={event?.theme ?? ""} maxLength={120} />
           </Field>
           <CheckList
@@ -273,6 +408,7 @@ export function EventFields({
             options={sections.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))}
             defaultValue={event?.sectionIds ?? []}
           />
+          {alternatives.length === 0 && <EventParts idPrefix={id("part")} parts={parts} onChange={setParts} />}
           <Field id={id("link")} name="link" label="Link (inscrição, site)" className="sm:col-span-2">
             <Input id={id("link")} name="link" type="url" defaultValue={event?.link ?? ""} maxLength={500} />
           </Field>
@@ -296,8 +432,257 @@ export function EventFields({
           {event?.theme && <input type="hidden" name="theme" value={event.theme} />}
           {event?.link && <input type="hidden" name="link" value={event.link} />}
           {event?.notes && <input type="hidden" name="notes" value={event.notes} />}
+          {parts.map((p) => (
+            <Fragment key={p.key}>
+              <input type="hidden" name="partMode" value={p.mode} />
+              <input type="hidden" name="partStartsOn" value={p.startsOn} />
+              <input type="hidden" name="partEndsOn" value={p.endsOn} />
+              <input type="hidden" name="partLocation" value={p.location} />
+            </Fragment>
+          ))}
+          {event?.pendingFields
+            .filter((f) => f !== "data")
+            .map((f) => (
+              <input key={f} type="hidden" name="pending" value={f} />
+            ))}
         </>
       )}
     </>
+  );
+}
+
+type AltDate = { key: string; startsOn: string; endsOn: string };
+
+/**
+ * Datas alternativas do evento (como o Doc 04: "17 ou 24.4"): mesmo órgão, responsáveis e preparação, só a data em
+ * aberto. Enquanto houver alguma, a data fica a definir. "Ficar com esta" passa a alternativa para a data do evento e
+ * apaga as outras (vale ao salvar).
+ */
+function AlternativeDates({
+  idPrefix,
+  dates,
+  onChange,
+  onKeep,
+}: {
+  idPrefix: string;
+  dates: AltDate[];
+  onChange: (dates: AltDate[]) => void;
+  onKeep: (date: AltDate) => void;
+}) {
+  const update = (key: string, changes: Partial<AltDate>) =>
+    onChange(dates.map((d) => (d.key === key ? { ...d, ...changes } : d)));
+  return (
+    <div className="grid gap-1.5 sm:col-span-2" data-field="altStartsOn">
+      {dates.length > 0 && (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-x-2">
+            <Label htmlFor={`${idPrefix}-${dates[0].key}-start`}>Data alternativa (ou início)</Label>
+            <Label htmlFor={`${idPrefix}-${dates[0].key}-end`}>Fim</Label>
+            {/* reserva a largura dos botões da linha */}
+            <span aria-hidden className="invisible flex h-0 items-center gap-1 overflow-hidden">
+              <span className="px-2.5 text-sm">Ficar com esta</span>
+              <span className="size-6" />
+            </span>
+          </div>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {dates.map((d, index) => (
+              <li key={d.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+                <label htmlFor={`${idPrefix}-${d.key}-start`} className="sr-only">
+                  Data alternativa {index + 1}
+                </label>
+                <Input
+                  id={`${idPrefix}-${d.key}-start`}
+                  name="altStartsOn"
+                  type="date"
+                  value={d.startsOn}
+                  onChange={(e) => update(d.key, { startsOn: e.target.value })}
+                  className="num"
+                  required
+                />
+                <label htmlFor={`${idPrefix}-${d.key}-end`} className="sr-only">
+                  Fim da data alternativa {index + 1}
+                </label>
+                <Input
+                  id={`${idPrefix}-${d.key}-end`}
+                  name="altEndsOn"
+                  type="date"
+                  value={d.endsOn}
+                  onChange={(e) => update(d.key, { endsOn: e.target.value })}
+                  className="num"
+                />
+                <span className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!d.startsOn}
+                    onClick={() => onKeep(d)}
+                    title="Esta passa a ser a data do evento; as alternativas somem ao salvar"
+                  >
+                    Ficar com esta
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remover data alternativa ${index + 1}`}
+                    onClick={() => onChange(dates.filter((x) => x.key !== d.key))}
+                  >
+                    <IconX aria-hidden />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {dates.length < 5 && (
+        <div className="grid justify-items-start gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange([...dates, { key: crypto.randomUUID(), startsOn: "", endsOn: "" }])}
+          >
+            <IconCalendarPlus data-icon="inline-start" /> Data alternativa
+          </Button>
+          <p className="m-0 text-xs text-muted-foreground">
+            Para datas distintas (17 ou 24.4). Só a semana definida? Informe o período em Data e Fim e marque “a
+            definir”.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type PartDraft = { key: string; mode: PartMode; startsOn: string; endsOn: string; location: string };
+
+const PART_OPTIONS = PART_MODES.map((m) => ({ value: m, label: PART_MODE_LABELS[m] }));
+
+/**
+ * Partes EAD / Presencial do evento (um curso com EAD e encontro presencial, em qualquer ordem). Cada parte tem bloco
+ * próprio no Calendário; a data do evento passa a ir do início da primeira ao fim da última.
+ */
+function EventParts({
+  idPrefix,
+  parts,
+  onChange,
+}: {
+  idPrefix: string;
+  parts: PartDraft[];
+  onChange: (parts: PartDraft[]) => void;
+}) {
+  const update = (key: string, changes: Partial<PartDraft>) =>
+    onChange(parts.map((p) => (p.key === key ? { ...p, ...changes } : p)));
+  const cols = "grid grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2";
+  return (
+    <fieldset className="m-0 grid min-w-0 gap-1.5 border-0 p-0 sm:col-span-2">
+      <legend className="mb-1.5 p-0 text-sm font-medium">Partes (EAD / Presencial)</legend>
+      {parts.length > 0 && (
+        <div className="grid gap-2 overflow-x-auto">
+          <div className={cn(cols, "min-w-[34rem] items-end")}>
+            <Label htmlFor={`${idPrefix}-${parts[0].key}-mode`}>Modalidade</Label>
+            <Label htmlFor={`${idPrefix}-${parts[0].key}-start`}>Início</Label>
+            <Label htmlFor={`${idPrefix}-${parts[0].key}-end`}>Fim</Label>
+            <Label htmlFor={`${idPrefix}-${parts[0].key}-location`}>Local</Label>
+            <span className="size-6" aria-hidden />
+          </div>
+          <ul className="m-0 grid min-w-[34rem] list-none gap-2 p-0">
+            {parts.map((p, index) => (
+              <li key={p.key} className={cn(cols, "items-center")}>
+                <input type="hidden" name="partMode" value={p.mode} />
+                {index > 0 && (
+                  <label htmlFor={`${idPrefix}-${p.key}-mode`} className="sr-only">
+                    Modalidade da parte {index + 1}
+                  </label>
+                )}
+                <OptionSelect
+                  id={`${idPrefix}-${p.key}-mode`}
+                  value={p.mode}
+                  options={PART_OPTIONS}
+                  onValueChange={(value) => update(p.key, { mode: value as PartMode })}
+                />
+                {index > 0 && (
+                  <label htmlFor={`${idPrefix}-${p.key}-start`} className="sr-only">
+                    Início da parte {index + 1}
+                  </label>
+                )}
+                <Input
+                  id={`${idPrefix}-${p.key}-start`}
+                  name="partStartsOn"
+                  type="date"
+                  value={p.startsOn}
+                  onChange={(e) => update(p.key, { startsOn: e.target.value })}
+                  className="num"
+                  required
+                />
+                {index > 0 && (
+                  <label htmlFor={`${idPrefix}-${p.key}-end`} className="sr-only">
+                    Fim da parte {index + 1}
+                  </label>
+                )}
+                <Input
+                  id={`${idPrefix}-${p.key}-end`}
+                  name="partEndsOn"
+                  type="date"
+                  value={p.endsOn}
+                  onChange={(e) => update(p.key, { endsOn: e.target.value })}
+                  className="num"
+                />
+                {index > 0 && (
+                  <label htmlFor={`${idPrefix}-${p.key}-location`} className="sr-only">
+                    Local da parte {index + 1}
+                  </label>
+                )}
+                <Input
+                  id={`${idPrefix}-${p.key}-location`}
+                  name="partLocation"
+                  value={p.location}
+                  onChange={(e) => update(p.key, { location: e.target.value })}
+                  maxLength={120}
+                  placeholder={p.mode === "ead" ? "Ex.: Moodle" : "Ex.: Novo Hamburgo"}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remover parte ${index + 1}`}
+                  onClick={() => onChange(parts.filter((x) => x.key !== p.key))}
+                >
+                  <IconX aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {parts.length < 6 && (
+        <div className="grid justify-items-start gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              onChange([
+                ...parts,
+                {
+                  key: crypto.randomUUID(),
+                  mode: parts.some((p) => p.mode === "ead") ? "presencial" : "ead",
+                  startsOn: "",
+                  endsOn: "",
+                  location: "",
+                },
+              ])
+            }
+          >
+            <IconCalendarPlus data-icon="inline-start" /> Parte
+          </Button>
+          <p className="m-0 text-xs text-muted-foreground">
+            Cursos com EAD e presencial, em qualquer ordem. Cada parte tem seu bloco no Calendário.
+          </p>
+        </div>
+      )}
+    </fieldset>
   );
 }

@@ -137,7 +137,6 @@ function Cell({
   const save = (value: CheckValue | null, nextDone: string, nextNote: string) => {
     const data = new FormData();
     data.set("taskId", card.task.id);
-    data.set("cadence", card.task.cadence);
     if (period) data.set("period", period);
     if (stageId) data.set("stageId", stageId);
     if (sectionId) data.set("sectionId", sectionId);

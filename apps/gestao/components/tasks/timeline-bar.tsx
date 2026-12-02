@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { IconExternalLink } from "@tabler/icons-react";
 import { Link } from "@geas/ui/components/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
 import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { dayMonth, shortRange } from "@/lib/tasks/dates";
+import { eventDatesLabel } from "@/lib/tasks/labels";
+import { PART_MODE_LABELS, pendingLabel } from "@/lib/tasks/model";
 import type { TimelineItem } from "@/lib/tasks/timeline";
 
 /**
@@ -37,13 +39,28 @@ export function TimelineBar({
   const hasPrep = item.painted && item.prepLabel !== null && item.prepStartsOn !== null;
   // a parte clara que sobra à esquerda do nome do evento, para quem prepara
   const prepWidth = item.blockStart - item.from;
-  const dates = shortRange(item.startsOn, item.endsOn, year);
+  const dates = eventDatesLabel(item, year);
+  // recuo à direita até o fim de um trecho (o bloco do evento ou uma data alternativa) dentro da peça
+  const rightOf = (end: number) => `calc(${pct(item.end - end)} + ${hasPrep ? 3 : 0}px)`;
   const eventHref = `/acoes/eventos?ano=${year}#evento-${item.eventId}`;
+  // a definir: só o campo em vermelho (data = os dias do nome e o contorno do bloco; responsável = quem prepara)
+  const pendingDate = item.pending.includes("data");
+  const pendingPrep = item.pending.includes("responsavel");
+  const pendingTheme = item.pending.includes("tema");
+  const pendingText = pendingLabel(item.pending);
+  // onde o mouse abre o cartão: a peça inteira (pintado) ou cada texto (só texto)
+  const [firstSegment, ...otherSegments] = item.painted
+    ? [[item.from, item.end] as [number, number]]
+    : item.segments.map(([a, b]): [number, number] => [Math.max(a, item.from), Math.min(b, item.end)]);
+  const hitArea = ([a, b]: [number, number]) => ({ left: pct(a - item.from), right: pct(item.end - b) });
+  const red = "font-semibold text-destructive";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <div
         className={cn(
           "group/bar relative z-10 m-0.5 min-h-8 focus-within:z-30 hover:z-30",
+          // só texto: os vãos entre os textos deixam o mouse passar para o que estiver embaixo
+          !item.painted && "pointer-events-none",
           item.struck && "opacity-60",
         )}
         style={{ gridColumn, gridRow }}
@@ -67,25 +84,58 @@ export function TimelineBar({
             className="pointer-events-none absolute inset-y-0 left-0 flex items-center overflow-hidden px-2 text-[10px] font-medium whitespace-nowrap text-foreground/80"
             style={{ width: pct(prepWidth) }}
           >
-            <span className={cn(item.struck && "line-through")}>{item.prepLabel}</span>
+            <span className={cn(item.struck && "line-through", pendingPrep && red)}>{item.prepLabel}</span>
           </span>
         )}
-        {/* bloco do evento: só nas semanas do evento */}
+        {/* bloco do evento: só na coluna do início (o fim vai no nome) */}
         {item.painted && (
           <div
             aria-hidden
             className={cn(
               "absolute rounded-md transition-[box-shadow,filter] duration-150 group-hover/bar:brightness-95",
-              hasPrep
-                ? "inset-y-[3px] right-[3px]"
-                : "inset-y-0 right-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
-              item.highlight && "ring-2 ring-foreground/70",
+              hasPrep ? "inset-y-[3px]" : "inset-y-0 group-focus-within/bar:shadow-md group-hover/bar:shadow-md",
+              pendingDate && "outline-2 outline-offset-[-1px] outline-destructive outline-dashed",
               item.clippedStart && !hasPrep && "rounded-l-none",
-              item.clippedEnd && "rounded-r-none",
+              item.clippedEnd && item.mainEnd === item.end && "rounded-r-none",
             )}
-            style={{ left: pct(item.start - item.from), background: fill }}
+            style={{ left: pct(item.start - item.from), right: rightOf(item.mainEnd), background: fill }}
           />
         )}
+        {/* partes depois da primeira (EAD / Presencial): só o texto na coluna do início dela, sobre a duração pintada */}
+        {item.partSpans.map((part) => (
+          <Fragment key={`p${part.start}`}>
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 whitespace-nowrap",
+                item.painted ? "font-semibold" : "font-medium",
+                item.struck && "line-through",
+              )}
+              style={{ left: pct(part.textStart - item.from), right: rightOf(part.end) }}
+            >
+              <span>
+                <span className={cn(pendingDate && "text-destructive")}>{part.days}</span>
+                {part.label.slice(part.days.length)}
+              </span>
+            </span>
+          </Fragment>
+        ))}
+        {/* datas alternativas: só o contorno tracejado, sem fundo, com os dias ("ou 23-24") */}
+        {item.alternativeSpans.map((alt) => (
+          <span
+            key={`${alt.start}-${alt.end}`}
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute flex items-center justify-end overflow-hidden rounded-md px-2 font-semibold whitespace-nowrap text-destructive",
+              item.painted && "outline-2 outline-offset-[-1px] outline-destructive outline-dashed",
+              item.struck && "line-through",
+              hasPrep ? "inset-y-[3px]" : "inset-y-0",
+            )}
+            style={{ left: pct(alt.start - item.from), right: rightOf(alt.end) }}
+          >
+            {alt.days}
+          </span>
+        ))}
         {/* nome alinhado à direita, na data; se não cabe no bloco, avança para a esquerda por cima da preparação */}
         <span
           aria-hidden
@@ -93,11 +143,18 @@ export function TimelineBar({
             "pointer-events-none absolute inset-y-0 flex items-center justify-end px-2 whitespace-nowrap",
             item.painted ? "font-semibold" : "font-medium",
             item.struck && "line-through",
-            hasPrep ? "right-[3px]" : "right-0",
           )}
-          style={{ left: pct(item.blockStart - item.from) }}
+          style={{ left: pct(item.blockStart - item.from), right: rightOf(item.start) }}
         >
-          {item.label}
+          {pendingDate && item.days ? (
+            // um só span: num item flex, o espaço depois dos dias sumiria
+            <span>
+              <span className="text-destructive">{item.days}</span>
+              {item.label.slice(item.days.length)}
+            </span>
+          ) : (
+            item.label
+          )}
           {item.mark && <sup className="ml-0.5 font-bold">{item.mark}</sup>}
         </span>
         <PopoverTrigger
@@ -108,23 +165,54 @@ export function TimelineBar({
             <button
               ref={trigger}
               type="button"
-              className="absolute inset-0 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label={`${item.title}, ${dates}${item.prepLabel ? `, preparação: ${item.prepLabel}` : ""}`}
+              className="pointer-events-auto absolute inset-y-0 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              style={hitArea(firstSegment)}
+              aria-label={`${item.title}, ${dates}${item.prepLabel ? `, preparação: ${item.prepLabel}` : ""}${pendingText ? `, a definir: ${pendingText}` : ""}`}
             />
           }
         />
+        {/* os outros textos de um evento só texto também abrem o cartão */}
+        {otherSegments.map((segment) => (
+          <button
+            key={segment.join("-")}
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            className="pointer-events-auto absolute inset-y-0 cursor-pointer rounded-lg"
+            style={hitArea(segment)}
+            onMouseEnter={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+          />
+        ))}
       </div>
       <PopoverContent align="start" className="w-80 gap-2 text-xs">
         <div className="grid gap-0.5">
           <span className="text-sm font-semibold">{item.title}</span>
           <span className="text-muted-foreground">
-            <span className="num">{dates}</span> · {item.organizer}
+            <span className={cn("num", pendingDate && red)}>{dates}</span> · {item.organizer}
             {item.location ? ` · ${item.location}` : ""}
           </span>
         </div>
+        {item.parts.length > 0 && (
+          <ul className="m-0 grid list-none gap-0.5 p-0">
+            {item.parts.map((part) => (
+              <li key={`${part.mode}-${part.startsOn}`}>
+                <strong>{PART_MODE_LABELS[part.mode]}</strong>{" "}
+                <span className={cn("num", pendingDate && red)}>{shortRange(part.startsOn, part.endsOn, year)}</span>
+                {part.location ? <span className="text-muted-foreground"> · {part.location}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(item.theme || pendingTheme) && (
+          <p className="m-0">
+            Tema: <strong className={cn(pendingTheme && "text-destructive")}>{item.theme ?? "a definir"}</strong>
+          </p>
+        )}
+        {pendingText && <p className={cn("m-0", red)}>A definir: {pendingText}</p>}
         {item.prepLabel && (
           <p className="m-0">
-            Preparação: <strong>{item.prepLabel}</strong>
+            Preparação: <strong className={cn(pendingPrep && "text-destructive")}>{item.prepLabel}</strong>
             {item.prepStartsOn && (
               <>
                 {" "}

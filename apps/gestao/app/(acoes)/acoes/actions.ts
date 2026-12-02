@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { todayInSaoPaulo } from "@/lib/finance/fees";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
@@ -22,6 +21,11 @@ import {
   isTaskKind,
   isTaskUnit,
   isDueKind,
+  isEventPendingField,
+  type DateOption,
+  type EventPart,
+  isPartMode,
+  isTaskPendingField,
   kindShapeErrors,
   type AlertScope,
   type AttendanceAnswer,
@@ -70,6 +74,10 @@ function responsibles(data: FormData): ResponsibleRef[] {
   return out;
 }
 
+/** Campos marcados "a definir" no formulário (`name` repetido; o evento usa `pending`, a ação dele `taskPending`). */
+const pendingOf = <T extends string>(data: FormData, name: string, valid: (v: string) => v is T): T[] =>
+  data.getAll(name).map(String).filter(valid);
+
 // Ações ---------------------------------------------------------------------------------------------------------------
 
 function readTask(data: FormData): tasks.TaskInput {
@@ -79,7 +87,9 @@ function readTask(data: FormData): tasks.TaskInput {
   const cadence = cadenceText ? cadenceText : DEFAULT_CADENCE[kind];
   if (!isTaskCadence(cadence)) throw new InputError("Escolha a frequência do acompanhamento.", "cadence");
   const owners = responsibles(data);
-  if (owners.length === 0) throw new InputError("Escolha pelo menos um responsável.", "responsible");
+  const pendingFields = pendingOf(data, "pending", isTaskPendingField);
+  if (owners.length === 0 && !pendingFields.includes("responsavel"))
+    throw new InputError("Escolha pelo menos um responsável ou marque “a definir”.", "responsible");
   const months = data
     .getAll("month")
     .map(Number)
@@ -136,6 +146,7 @@ function readTask(data: FormData): tasks.TaskInput {
     notes: notes(data, "notes", 2000) ?? "",
     responsibles: owners,
     origins: parseOrigins(text(data, "origins")),
+    pendingFields,
   };
 }
 
@@ -184,16 +195,13 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
   return result;
 }
 
-/** Marca do acompanhamento (OK, NÃO, —, data feita, observação). OK numa ação única ou por seção grava a data de hoje
- * quando não vem data, para a ação sair das páginas dos meses seguintes. */
+/** Marca do acompanhamento (OK, NÃO, —, data feita, observação). A data só é gravada quando informada. */
 export async function setCheck(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksWriterOrError, async ({ db }) => {
     const valueText = text(formData, "value");
     if (valueText && !isCheckValue(valueText)) throw new InputError("Marca inválida.");
     const value = valueText && isCheckValue(valueText) ? valueText : null;
-    const cadence = text(formData, "cadence");
-    let doneOn = date(formData, "doneOn", "a data feita");
-    if (!doneOn && value === "ok" && (cadence === "unica" || cadence === "etapas")) doneOn = todayInSaoPaulo();
+    const doneOn = date(formData, "doneOn", "a data feita");
     const note = notes(formData, "note", 500, "Observação");
     await tasks.setCheck(db, {
       taskId: id(formData, "taskId"),
@@ -212,11 +220,68 @@ export async function setCheck(_previous: ActionResult, formData: FormData): Pro
 
 // Eventos ------------------------------------------------------------------------------------------------------------
 
-function readEvent(data: FormData): events.EventInput {
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Partes EAD / Presencial (`partMode`/`partStartsOn`/`partEndsOn`/`partLocation`, uma por linha). */
+function readEventParts(data: FormData): EventPart[] {
+  const modes = data.getAll("partMode").map(String);
+  const ends = data.getAll("partEndsOn").map(String);
+  const locations = data.getAll("partLocation").map(String);
+  const parts = data.getAll("partStartsOn").flatMap((value, index): EventPart[] => {
+    const start = String(value).trim();
+    const end = (ends[index] ?? "").trim();
+    const mode = modes[index] ?? "";
+    if (!start && !end) return [];
+    if (!isPartMode(mode)) throw new InputError("Escolha a modalidade de cada parte (EAD ou Presencial).");
+    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada parte.");
+    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de parte inválido.");
+    if (end && end < start) throw new InputError("O fim de uma parte deve ser igual ou posterior ao início.");
+    const location = (locations[index] ?? "").trim().slice(0, 120);
+    return [{ mode, startsOn: start, endsOn: end && end !== start ? end : null, location }];
+  });
+  if (parts.length > 6) throw new InputError("No máximo 6 partes.");
+  return parts.sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+}
+
+/**
+ * Datas do evento: a principal e as alternativas (`altStartsOn`/`altEndsOn`, uma por linha). A mais cedo vira a data
+ * do evento (a preparação mira nela); as outras ficam como alternativas. Com partes, a data do evento vai do início da
+ * primeira ao fim da última, e não há alternativas.
+ */
+function readEventDates(data: FormData): { main: DateOption; alternatives: DateOption[]; parts: EventPart[] } {
+  const parts = readEventParts(data);
+  if (parts.length) {
+    if (data.getAll("altStartsOn").some((v) => String(v).trim()))
+      throw new InputError("Um evento com partes não tem datas alternativas.");
+    const last = parts.reduce((max, p) => ((p.endsOn ?? p.startsOn) > max ? (p.endsOn ?? p.startsOn) : max), "");
+    const startsOn = parts[0].startsOn;
+    return { main: { startsOn, endsOn: last > startsOn ? last : null }, alternatives: [], parts };
+  }
   const startsOn = date(data, "startsOn", "a data do evento", true);
   const endsOn = date(data, "endsOn", "o fim do evento");
   if (endsOn && endsOn < startsOn)
     throw new InputError("Escolha uma data de término igual ou posterior à data de início.", "endsOn");
+  const ends = data.getAll("altEndsOn").map(String);
+  const alternatives = data.getAll("altStartsOn").flatMap((value, index): DateOption[] => {
+    const start = String(value).trim();
+    const end = (ends[index] ?? "").trim();
+    if (!start && !end) return [];
+    if (!ISO_DATE.test(start)) throw new InputError("Informe o início de cada data alternativa.");
+    if (end && !ISO_DATE.test(end)) throw new InputError("Fim de data alternativa inválido.");
+    if (end && end < start)
+      throw new InputError("O fim de uma data alternativa deve ser igual ou posterior ao início.");
+    return [{ startsOn: start, endsOn: end && end !== start ? end : null }];
+  });
+  if (alternatives.length > 5) throw new InputError("No máximo 5 datas alternativas.");
+  const [main, ...rest] = [{ startsOn, endsOn: endsOn && endsOn !== startsOn ? endsOn : null }, ...alternatives].sort(
+    (a, b) => a.startsOn.localeCompare(b.startsOn) || (a.endsOn ?? "").localeCompare(b.endsOn ?? ""),
+  );
+  return { main, alternatives: rest, parts: [] };
+}
+
+function readEvent(data: FormData): events.EventInput {
+  const { main } = readEventDates(data);
+  const { startsOn, endsOn } = main;
   const link = text(data, "link");
   if (link && !/^https?:\/\//i.test(link)) throw new InputError("O link deve começar com http:// ou https://.", "link");
   return {
@@ -251,21 +316,30 @@ function readEvent(data: FormData): events.EventInput {
 export async function saveEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksWriterOrError, async ({ db, groupId }) => {
     const event = readEvent(formData);
+    const { alternatives, parts } = readEventDates(formData);
+    const toDefine = pendingOf(formData, "pending", isEventPendingField);
+    // havendo data alternativa, a data está a definir
+    if (alternatives.length && !toDefine.includes("data")) toDefine.push("data");
+    const taskToDefine = pendingOf(formData, "taskPending", isTaskPendingField);
     // Tudo o que a ação do evento pede é conferido antes de gravar o evento: cada chamada é uma transação, e um erro
     // depois de gravar deixaria o evento novo salvo com o diálogo ainda sem id (salvar de novo o duplicaria).
     const follow = text(formData, "follow") === "evento";
     const people = follow ? responsibles(formData) : [];
     const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
     const origins = follow ? parseOrigins(text(formData, "origins")) : [];
-    const taskId = follow ? optionalId(formData, "taskId") : null;
+    const taskId = optionalId(formData, "taskId");
     if (follow) {
-      if (people.length === 0) throw new InputError("Escolha quem responde pela ação do evento.", "responsible");
+      if (people.length === 0 && !taskToDefine.includes("responsavel"))
+        throw new InputError("Escolha quem responde pela ação do evento ou marque “a definir”.", "responsible");
       if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
     }
     const current = taskId ? await tasks.get(db, groupId, taskId) : null;
     if (taskId && (!current || !event.id || current.eventId !== event.id))
       throw new InputError("Ação do evento não encontrada.");
     const eventId = await events.save(db, groupId, event);
+    await events.setPending(db, eventId, toDefine);
+    await events.setAlternatives(db, eventId, alternatives);
+    await events.setParts(db, eventId, parts);
     if (follow && startsOn) {
       const personField = text(formData, "personField") === "on";
       const persons = ids(formData, "person");
@@ -294,6 +368,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         notes: current?.notes ?? "",
         responsibles: people,
         origins,
+        pendingFields: taskToDefine,
       });
       try {
         await saveTask;
@@ -302,6 +377,12 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         if (!event.id) await events.remove(db, eventId).catch(() => undefined);
         throw error;
       }
+    }
+    // deixou de acompanhar: a ação do evento (e as marcas dela) sai
+    if (!follow && current) {
+      await tasks.remove(db, current.id);
+      revalidate();
+      return "Evento salvo. O acompanhamento foi excluído.";
     }
     revalidate();
     return event.id ? "Evento salvo." : "Evento cadastrado.";
@@ -415,7 +496,6 @@ export async function savePlanMonth(_previous: ActionResult, formData: FormData)
   return runAction(tasksEditorOrError, async ({ db }) => {
     await catalog.savePlanMonth(db, id(formData, "planId"), date(formData, "month", "o mês", true), {
       serviceSectionId: optionalId(formData, "serviceSectionId"),
-      theme: text(formData, "theme").slice(0, 120),
       notes: notes(formData, "notes", 1000) ?? "",
     });
     revalidate();

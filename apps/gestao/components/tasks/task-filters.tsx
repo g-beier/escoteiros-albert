@@ -13,7 +13,17 @@ import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
 
 const situations = Object.entries(TASK_STATE_LABELS).map(([value, label]) => ({ value, label }));
 
-export function TaskFilters({ showSituation = false }: { showSituation?: boolean }) {
+/**
+ * Busca, situação e "Só as minhas" (filtros, que "Limpar filtros" desfaz) e, à direita, o agrupamento da lista
+ * (`groupings`, parâmetro `ver`; o primeiro é o padrão e não vai na URL). Agrupar não é filtro: muda só a arrumação.
+ */
+export function TaskFilters({
+  showSituation = false,
+  groupings,
+}: {
+  showSituation?: boolean;
+  groupings?: { value: string; label: string }[];
+}) {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
   const router = useRouter();
@@ -28,6 +38,7 @@ export function TaskFilters({ showSituation = false }: { showSituation?: boolean
     ? (situations.find((option) => option.value === params.get("situacao"))?.value ?? "")
     : "";
   const active = Boolean(text.trim() || query || mine || situation);
+  const grouping = groupings?.find((g) => g.value === params.get("ver"))?.value ?? groupings?.[0]?.value ?? "";
 
   if (query !== currentQuery) {
     setCurrentQuery(query);
@@ -101,6 +112,18 @@ export function TaskFilters({ showSituation = false }: { showSituation?: boolean
         >
           <IconFilterOff data-icon="inline-start" /> Limpar filtros
         </Button>
+      )}
+      {groupings && groupings.length > 1 && (
+        <div className="grid gap-1.5 sm:ml-auto">
+          <Label htmlFor="task-filter-grouping">Agrupar por</Label>
+          <OptionSelect
+            id="task-filter-grouping"
+            value={grouping}
+            options={groupings}
+            className="w-40"
+            onValueChange={(value) => apply({ q: text.trim(), ver: value === groupings[0].value ? "" : value })}
+          />
+        </div>
       )}
     </section>
   );
