@@ -15,6 +15,8 @@ import { fetchImportProfiles } from "@/lib/server/finance/statements";
 import { CATALOG_KINDS } from "@/lib/finance/catalogs";
 import { sortCategories } from "@/lib/finance/categories";
 import * as registry from "@/lib/server/finance/registry";
+import * as receipts from "@/lib/server/finance/receipts";
+import { ReceiptSettingsForm } from "@/components/finance/receipts/receipt-settings-form";
 
 const TABS = {
   contas:
@@ -26,6 +28,7 @@ const TABS = {
   perfis:
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Regra de vencimento das mensalidades e rubrica usada para sugerir pagamentos.",
+  recibos: "Nome, CPF e assinatura do presidente impressos nos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -39,11 +42,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
   const canEdit = membership.finance.canReview;
   if (!canEdit) notFound();
 
-  const [{ categories, paymentMethods: paymentMethodItems, accounts }, feeSettings, feePrices] = await Promise.all([
-    registry.settingsCatalogs(db, groupId),
-    fetchFeeSettings(db, groupId),
-    fetchFeePrices(db, groupId),
-  ]);
+  const [{ categories, paymentMethods: paymentMethodItems, accounts }, feeSettings, feePrices, signature] =
+    await Promise.all([
+      registry.settingsCatalogs(db, groupId),
+      fetchFeeSettings(db, groupId),
+      fetchFeePrices(db, groupId),
+      tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
+    ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
 
   let profileItems: ProfileItem[] = [];
@@ -75,11 +80,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     active: c.active,
     usage: c.usage,
     sells_items: c.sells_items,
+    donation: c.donation,
     transfer: c.transfer,
   }));
   const categoriesVersion = savedCategories
     .map((c) =>
-      [c.id, c.parent_id, c.code, c.name, c.ledger_code, c.active, c.sells_items, c.transfer, c.usage].join("|"),
+      [c.id, c.parent_id, c.code, c.name, c.ledger_code, c.active, c.sells_items, c.donation, c.transfer, c.usage].join(
+        "|",
+      ),
     )
     .join(";");
 
@@ -92,7 +100,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
           crumbs={settingsCrumbs(tab)}
           tabs={<SettingsTabs current={tab} />}
           description={
-            tab === "perfis" || tab === "mensalidades"
+            tab === "perfis" || tab === "mensalidades" || tab === "recibos"
               ? TABS[tab]
               : `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos.`
           }
@@ -112,6 +120,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <FeeYearForm prices={feePrices} currentYear={currentYear()} />
             <FeeSettingsForm settings={feeSettings} categories={tree} year={currentYear()} />
+          </div>
+        )}
+        {tab === "recibos" && (
+          <div className="max-w-3xl">
+            <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
           </div>
         )}
         {tab === "rubricas" && (

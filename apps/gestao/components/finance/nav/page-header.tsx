@@ -65,7 +65,7 @@ export function feeCrumbs(current: FeeTab): Crumb[] {
   ];
 }
 
-export type SettingsTab = "contas" | "rubricas" | "formas" | "perfis" | "mensalidades";
+export type SettingsTab = "contas" | "rubricas" | "formas" | "perfis" | "mensalidades" | "recibos";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   contas: "Contas",
@@ -73,6 +73,7 @@ export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   formas: "Formas de pagamento",
   perfis: "Perfis de leitura",
   mensalidades: "Mensalidades",
+  recibos: "Recibos",
 };
 
 /** Caminho das telas de Configurações: Início › Configurações › aba. */

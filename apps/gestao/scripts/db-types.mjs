@@ -22,6 +22,7 @@ const SCALARS = {
   float8: "number",
   numeric: "number",
   oid: "number",
+  bytea: "Uint8Array",
   json: "Json",
   jsonb: "Json",
   void: "undefined",

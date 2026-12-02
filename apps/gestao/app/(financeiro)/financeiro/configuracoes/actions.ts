@@ -106,6 +106,8 @@ const treeSchema = z.object({
         active: z.boolean(),
         /** Lojinha (019): sem este campo o zod o descarta e a marca volta a falso. */
         sellsItems: z.boolean().default(false),
+        /** Doações (048): idem. */
+        donation: z.boolean().default(false),
       }),
     )
     .max(2000),

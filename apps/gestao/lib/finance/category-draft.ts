@@ -17,6 +17,8 @@ export type SavedCategory = {
   usage: number;
   /** Marcada "venda de itens" (019). */
   sells_items?: boolean;
+  /** Marcada "doação" (048): o que entra nela precisa de recibo. */
+  donation?: boolean;
   /** Simples transferência (028): primeira filha da raiz, código `.0`. */
   transfer?: boolean;
 };
@@ -31,6 +33,8 @@ export type DraftNode = {
   active: boolean;
   /** Marcada "venda de itens" (Lojinha, 019): só receitas; vale também para as de baixo. */
   sellsItems: boolean;
+  /** Marcada "doação" (048): só receitas; vale também para as de baixo; pede recibo de doação. */
+  donation: boolean;
   /** Simples transferência (028): fica direto abaixo da raiz, sempre em primeiro, com código `.0`. */
   transfer: boolean;
   /** Rateios gravados nela. */
@@ -79,6 +83,7 @@ export function createDraft(items: SavedCategory[]): Draft {
       ledgerCode: item.ledger_code,
       active: item.active,
       sellsItems: item.sells_items ?? false,
+      donation: item.donation ?? false,
       transfer: item.transfer ?? false,
       usage: item.usage,
       isRoot: !parentKey && item.code !== null,
@@ -105,6 +110,8 @@ export type DraftRow = {
   moved: boolean;
   /** Vende itens: marcada ou dentro de uma marcada (só receitas). */
   sells: boolean;
+  /** Doação: marcada ou dentro de uma marcada (só receitas). */
+  donation: boolean;
 };
 
 /** Linhas na ordem da árvore, com códigos recalculados. */
@@ -115,10 +122,11 @@ export function draftRows(draft: Draft): DraftRow[] {
     depth: number,
     code: string | null,
     kind: CategoryKind | null,
-    inherited = false,
+    inherited = { sells: false, donation: false },
   ): DraftRow => {
     const node = draft.nodes[key];
-    const sells = kind === "receita" && (inherited || node.sellsItems);
+    const sells = kind === "receita" && (inherited.sells || node.sellsItems);
+    const donation = kind === "receita" && (inherited.donation || node.donation);
     const row: DraftRow = {
       node,
       depth,
@@ -129,13 +137,14 @@ export function draftRows(draft: Draft): DraftRow[] {
       subtreeUsage: node.usage,
       moved: node.id !== null && code !== node.savedCode,
       sells,
+      donation,
     };
     rows.push(row);
     const kids = draft.children[key] ?? [];
     // com uma de simples transferência (sempre a primeira), ela é `.0` e as outras seguem `.1`, `.2`…
     const start = kids.some((kid) => draft.nodes[kid].transfer) ? 0 : 1;
     kids.forEach((kid, index) => {
-      const child = visit(kid, depth + 1, code ? `${code}.${index + start}` : null, kind, sells);
+      const child = visit(kid, depth + 1, code ? `${code}.${index + start}` : null, kind, { sells, donation });
       row.height = Math.max(row.height, child.height + 1);
       row.subtree.push(...child.subtree);
       row.subtreeUsage += child.subtreeUsage;
@@ -200,7 +209,7 @@ export function moveNode(draft: Draft, key: string, target: string, place: DropP
 export function updateNode(
   draft: Draft,
   key: string,
-  patch: Partial<Pick<DraftNode, "name" | "ledgerCode" | "active" | "sellsItems">>,
+  patch: Partial<Pick<DraftNode, "name" | "ledgerCode" | "active" | "sellsItems" | "donation">>,
 ): Draft {
   return { ...draft, nodes: { ...draft.nodes, [key]: { ...draft.nodes[key], ...patch } } };
 }
@@ -216,6 +225,7 @@ export function addNode(draft: Draft, parentKey: string, name = "Nova rubrica"):
     ledgerCode: null,
     active: true,
     sellsItems: false,
+    donation: false,
     transfer: false,
     usage: 0,
     isRoot: false,
@@ -282,7 +292,12 @@ export function draftChanges(draft: Draft, saved: Draft): DraftChanges {
       continue;
     }
     if (before.name !== row.node.name || (before.ledgerCode ?? "") !== (row.node.ledgerCode ?? "")) renamed++;
-    if (before.active !== row.node.active || before.sellsItems !== row.node.sellsItems) toggled++;
+    if (
+      before.active !== row.node.active ||
+      before.sellsItems !== row.node.sellsItems ||
+      before.donation !== row.node.donation
+    )
+      toggled++;
     if (row.moved) moved++;
   }
   const deleted = draft.deleted.length;
@@ -311,6 +326,7 @@ export function draftPayload(draft: Draft) {
       active: row.node.active,
       // só receitas vendem: ao mudar de ramo para Despesas, a marca cai
       sellsItems: row.kind === "receita" && row.node.sellsItems,
+      donation: row.kind === "receita" && row.node.donation,
       position: (draft.children[row.node.parentKey!] ?? []).indexOf(row.node.key),
     }));
   const deleted = draft.deleted.map((item) => ({ id: item.id, target: deletedTarget(draft, item)?.key ?? null }));
