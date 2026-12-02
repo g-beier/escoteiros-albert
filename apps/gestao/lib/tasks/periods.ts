@@ -246,7 +246,8 @@ export const TASK_STATE_LABELS: Record<TaskState, string> = {
 
 /**
  * Situação da ação hoje:
- * - feita: todas as células de todos os períodos feitas (mensal: o mês da data com OK em todas as linhas);
+ * - feita: todas as células de todos os períodos feitas (mensal: o mês da data feito em todas as linhas: OK, "-----"
+ *   ou data feita);
  * - atrasada: única ou por etapas com algum período encerrado (ou o prazo vencido) sem marca;
  * - sem_marca: mensal/contínua com algum mês anterior ao atual sem marca;
  * - em_dia: o resto.
@@ -255,8 +256,7 @@ export function taskState(task: Task, checks: Map<string, TaskCheck>, plan: Plan
   const units = taskUnits(task);
   const periods = taskPeriods(task, plan);
   if (task.cadence === "mensal" && periods.length > 0) {
-    const last = periods.at(-1)!;
-    if (units.every((u) => cellCheck(task, last, u, checks)?.value === "ok")) return "feita";
+    if (periodDone(task, periods.at(-1)!, units, checks)) return "feita";
   }
   if (task.cadence === "unica" || task.cadence === "etapas") {
     if (periods.every((p) => periodDone(task, p, units, checks))) return "feita";

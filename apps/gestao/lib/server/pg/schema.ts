@@ -858,6 +858,10 @@ export type Tables = {
     associate_id: string | null;
     stage_id: string | null;
   };
+  task_display_settings: {
+    group_id: string;
+    group_row_color: string;
+  };
   task_event_rows: {
     id: string | null;
     group_id: string | null;
@@ -888,7 +892,6 @@ export type Tables = {
     section_id: string;
     group_id: string;
   };
-  task_display_settings: { group_id: string; group_row_color: string };
   task_events: {
     id: string;
     group_id: string;
@@ -1075,6 +1078,7 @@ export type Functions = {
   associate_quarantined: { Args: { p_associate_id: string }; Returns: boolean };
   associate_snapshot: { Args: { p_associate_id: string }; Returns: Json };
   associates_add_function: { Args: { p_associate_id: string; p_kind: Enums["associate_function_kind"]; p_title: string; p_started_on: string; p_section_id?: string; p_elected?: boolean }; Returns: string };
+  associates_bulk_edit: { Args: { p_group_id: string; p_ids: string[]; p_operation: string; p_section_id?: string; p_patrol_id?: string; p_date?: string; p_reason?: string }; Returns: number };
   associates_cancel_deletion: { Args: { p_associate_id: string }; Returns: undefined };
   associates_check_details: { Args: { p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
   associates_check_function_section: { Args: { p_group_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_current: string }; Returns: undefined };
@@ -1093,10 +1097,6 @@ export type Functions = {
   associates_quarantined_names: { Args: { p_group_id: string }; Returns: string[] };
   associates_rejoin: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
   associates_request_deletion: { Args: { p_associate_id: string; p_reason: string }; Returns: string };
-  associates_bulk_edit: {
-    Args: { p_group_id: string; p_ids: string[]; p_operation: string; p_section_id?: string | null; p_patrol_id?: string | null; p_date?: string | null; p_reason?: string | null };
-    Returns: number;
-  };
   associates_review: { Args: { p_group_id: string; p_associate_ids: string[] }; Returns: number };
   associates_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   associates_section_alert_rows: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean; branch: Enums["scout_branch"]; birth_date: string; promise_date: string; transition_started_on: string }[] };

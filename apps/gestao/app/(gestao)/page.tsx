@@ -254,6 +254,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
               label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
               href: "/acoes/eventos",
             },
+            {
+              module: "acoes" as const,
+              count: tasks.overview.attendance.length,
+              label: plural(tasks.overview.attendance.length, "presença a responder", "presenças a responder"),
+              href: "/acoes/presenca",
+            },
           ]
         : []),
     ] satisfies Alert[]

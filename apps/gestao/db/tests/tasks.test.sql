@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(42);
+select plan(46);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -109,7 +109,15 @@ select throws_like(format($$select public.task_check_set(%L, '2027-03-01', null,
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'Editor confirma');
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
+select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Reservar ônibus', null, :'agg', null,
+  '2027-04-20', null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as onibus \gset
+select throws_like(format($$select public.task_event_delete(%L)$$, :'agg'),
+  'Há ações ligadas a este evento: “Reservar ônibus”%', 'não apaga evento com outras ações ligadas');
+select is((select count(*)::int from public.tasks where id = :'onibus'), 1, 'a outra ação fica');
+select lives_ok(format($$select public.task_delete(%L)$$, :'onibus'), 'exclui a outra ação');
 select lives_ok(format($$select public.task_event_delete(%L)$$, :'agg'), 'apaga o evento');
+select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.deleted'),
+  'exclusão da ação do evento auditada');
 select is((select count(*)::int from public.tasks where id = :'prep'), 0, 'e a preparação dele');
 
 select tests.logout();

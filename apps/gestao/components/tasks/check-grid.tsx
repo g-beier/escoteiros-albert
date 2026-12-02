@@ -155,7 +155,17 @@ function Cell({
   return (
     <>
       {noteMark}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          // ao abrir, parte da marca atual (a tela pode ter mudado desde a última vez: Limpar, outra pessoa, data gravada)
+          if (next) {
+            setDoneOn(cell.check?.doneOn ?? "");
+            setNote(cell.check?.note ?? "");
+          }
+          setOpen(next);
+        }}
+      >
         <PopoverTrigger
           render={
             <button

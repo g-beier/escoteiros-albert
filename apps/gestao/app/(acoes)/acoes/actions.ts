@@ -245,21 +245,28 @@ function readEvent(data: FormData): events.EventInput {
 export async function saveEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksWriterOrError, async ({ db, groupId }) => {
     const event = readEvent(formData);
-    const eventId = await events.save(db, groupId, event);
-    if (text(formData, "follow") === "evento") {
-      const people = responsibles(formData);
+    // Tudo o que a ação do evento pede é conferido antes de gravar o evento: cada chamada é uma transação, e um erro
+    // depois de gravar deixaria o evento novo salvo com o diálogo ainda sem id (salvar de novo o duplicaria).
+    const follow = text(formData, "follow") === "evento";
+    const people = follow ? responsibles(formData) : [];
+    const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
+    const origins = follow ? parseOrigins(text(formData, "origins")) : [];
+    const taskId = follow ? optionalId(formData, "taskId") : null;
+    if (follow) {
       if (people.length === 0) throw new InputError("Escolha quem responde pela ação do evento.", "responsible");
-      const startsOn = date(formData, "followStartsOn", "o início do acompanhamento");
       if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
-      const taskId = optionalId(formData, "taskId");
-      const current = taskId ? await tasks.get(db, groupId, taskId) : null;
-      if (taskId && (!current || current.eventId !== eventId)) throw new InputError("Ação do evento não encontrada.");
+    }
+    const current = taskId ? await tasks.get(db, groupId, taskId) : null;
+    if (taskId && (!current || !event.id || current.eventId !== event.id))
+      throw new InputError("Ação do evento não encontrada.");
+    const eventId = await events.save(db, groupId, event);
+    if (follow && startsOn) {
       const personField = text(formData, "personField") === "on";
       const persons = ids(formData, "person");
       // "Quem vai se inscrever" decide entre pessoa (alguém escolhido) e grupo; sem o campo, a unidade fica como está
       const kept = current?.unit ?? "grupo";
       const unit = !personField ? kept : persons.length ? "pessoa" : kept === "pessoa" ? "grupo" : kept;
-      await tasks.save(db, groupId, {
+      const saveTask = tasks.save(db, groupId, {
         id: current?.id ?? null,
         planId: event.planId,
         kind: "evento",
@@ -280,8 +287,15 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         remindDays: current?.remindDays ?? null,
         notes: current?.notes ?? "",
         responsibles: people,
-        origins: parseOrigins(text(formData, "origins")),
+        origins,
       });
+      try {
+        await saveTask;
+      } catch (error) {
+        // evento novo cuja ação o banco recusou: desfaz o evento, para o próximo envio não criar outro
+        if (!event.id) await events.remove(db, eventId).catch(() => undefined);
+        throw error;
+      }
     }
     revalidate();
     return event.id ? "Evento salvo." : "Evento cadastrado.";

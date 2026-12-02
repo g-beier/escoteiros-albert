@@ -258,6 +258,11 @@ describe("acompanhamento mensal", () => {
     expect(taskState(agg, index, plan, "2027-04-10")).toBe("sem_marca");
     const done = indexChecks([check({ period: "2027-05-01", value: "ok" })]);
     expect(taskState(agg, done, plan, "2027-06-10")).toBe("feita");
+    // "Feita em" sem OK também conta
+    const dated = indexChecks([check({ period: "2027-05-01", value: null, doneOn: "2027-05-10" })]);
+    expect(taskState(agg, dated, plan, "2027-05-12")).toBe("feita");
+    const no = indexChecks([check({ period: "2027-05-01", value: "nao" })]);
+    expect(taskState(agg, no, plan, "2027-05-12")).not.toBe("feita");
   });
 
   it("sem início, começa no início do plano (transição)", () => {

@@ -84,7 +84,7 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
   // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, e "Ver evento" leva à linha dele
   await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
-  await page.getByRole("button", { name: /E2E Acampamento de teste/ }).hover();
+  await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
   await expect(page.getByText("Preparação:")).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver ação" })).toBeVisible();
   await page.getByRole("link", { name: "Ver evento" }).click();

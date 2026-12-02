@@ -1,7 +1,7 @@
 -- pgTAP: importação das Ações por CSV (034): eventos e ações entram pelas funções auditadas; reenviar sem `id` não
 -- duplica (casa pela chave natural); só o Editor das Ações importa. Rode com `npm run test:db`.
 begin;
-select plan(8);
+select plan(10);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -35,6 +35,13 @@ select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a
   jsonb_build_object('kind', 'acoes-eventos', 'rows', jsonb_build_array(jsonb_build_object(
     'line', 3, 'year', 2031, 'organizer', 'GEAS', 'title', 'X', 'starts_on', '2031-01-01', 'section_ids', '[]'::jsonb))))),
   'acoes-eventos.csv, linha 3: não há Programa de Grupo de 2031%', 'erro aponta arquivo e linha');
+
+select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
+  jsonb_build_object('kind', 'acoes-eventos', 'rows', jsonb_build_array(jsonb_build_object(
+    'line', 4, 'year', 2027, 'organizer', 'Fórum Importado', 'title', 'Fórum', 'starts_on', '2027-06-05',
+    'section_ids', '[]'::jsonb))))), 'importa evento de órgão novo');
+select ok((select external and not commemorative from public.task_organizers where group_id = :'gid_a' and name = 'Fórum Importado'),
+  'órgão novo criado, de fora');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
