@@ -4,6 +4,7 @@ import { useState } from "react";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
+import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import type { MonthCard } from "@/lib/tasks/monthly";
 import { CheckGrid } from "@/components/tasks/check-grid";
@@ -23,22 +24,34 @@ const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destruct
 
 /**
  * Página do mês como a planilha: blocos por tipo (ou por responsável), um cartão por ação com responsável colorido,
- * o que é, a data e a origem; embaixo, uma linha por mês acompanhado (os anteriores em tom claro), seção ou a marca
- * única. Quem responde pela ação (ou um Editor) marca OK / NÃO / — e escreve a observação ali mesmo.
+ * o que é, a data e a origem; embaixo, a grade do acompanhamento (períodos × grupo, seções ou pessoas) alinhada à
+ * direita. Quem responde pela ação (ou um Editor) marca OK / NÃO / — e escreve a observação ali mesmo.
  */
 export function MonthBoard({
   blocks,
   context,
   canCreate,
   defaultKind,
+  plans,
+  events = context.events,
+  emptyMessage = "Nenhuma ação neste mês.",
 }: {
   blocks: BoardBlock[];
   context: TaskFormContext;
   canCreate: boolean;
   defaultKind?: TaskKind;
+  plans?: TaskFormContext["plan"][];
+  events?: TaskFormContext["events"];
+  emptyMessage?: string;
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
+  const editingEvent =
+    editing?.kind === "evento" && editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
+  const editingPlan = editing && plans?.find((plan) => plan.id === editing.planId);
+  const editContext = editingPlan
+    ? { ...context, plan: editingPlan, events: events.filter((event) => event.planId === editingPlan.id) }
+    : context;
   return (
     <div className="grid gap-6">
       {blocks.map((block) => (
@@ -56,23 +69,49 @@ export function MonthBoard({
             )}
           </div>
           {block.cards.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">Nenhuma ação neste mês.</p>
+            <p className="m-0 text-xs text-muted-foreground">{emptyMessage}</p>
           ) : (
-            block.cards.map((card) => <Card key={card.task.id} card={card} onEdit={() => setEditing(card.task)} />)
+            block.cards.map((card) => (
+              <Card
+                key={card.task.id}
+                card={card}
+                showPlan={Boolean(plans && plans.length > 1)}
+                onEdit={() => setEditing(card.task)}
+              />
+            ))
           )}
         </section>
       ))}
-      {editing && (
-        <TaskDialog open onOpenChange={(open) => !open && setEditing(null)} context={context} task={editing} />
+      {/* o evento é a ação: a ação de um evento se edita (e um evento novo se cadastra) no diálogo do evento */}
+      {editing && editingEvent && (
+        <EventDialog
+          open
+          onOpenChange={(open) => !open && setEditing(null)}
+          context={editContext}
+          organizers={editContext.organizers}
+          event={editingEvent}
+          task={editing}
+        />
       )}
-      {creating && (
+      {editing && !editingEvent && (
+        <TaskDialog open onOpenChange={(open) => !open && setEditing(null)} context={editContext} task={editing} />
+      )}
+      {creating === "evento" && (
+        <EventDialog
+          open
+          onOpenChange={(open) => !open && setCreating(null)}
+          context={context}
+          organizers={context.organizers}
+        />
+      )}
+      {creating && creating !== "evento" && (
         <TaskDialog open onOpenChange={(open) => !open && setCreating(null)} context={context} defaultKind={creating} />
       )}
     </div>
   );
 }
 
-function Card({ card, onEdit }: { card: TaskCard; onEdit: () => void }) {
+function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; showPlan: boolean }) {
   const { task } = card;
   const badge = STATE_BADGE[card.state];
   return (
@@ -96,6 +135,7 @@ function Card({ card, onEdit }: { card: TaskCard; onEdit: () => void }) {
       <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
         <div className="flex min-w-0 items-center gap-2 px-3 py-2">
           <h3 className="m-0 min-w-0 text-[15px] font-bold text-primary italic">{task.title}</h3>
+          {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
           {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
           {card.canEdit && (
             <Button

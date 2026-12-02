@@ -44,7 +44,7 @@ export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; 
           name="title"
           label="Nome"
           className="sm:col-span-2"
-          hint="Vazio = Programa de Grupo do ano."
+          hint="Deixe em branco para usar “Programa de Grupo” seguido do ano."
         >
           <Input
             id={id("title")}
@@ -68,7 +68,7 @@ export function PlanForm({ plan, newYear, canManage }: { plan: TaskPlan | null; 
           name="startsOn"
           label="Acompanhar a partir de"
           className="sm:col-span-2"
-          hint="Pode ser no ano anterior: a transição (ex.: novembro, depois do Indaba)."
+          hint="Se o plano incluir a transição, escolha uma data no ano anterior."
         >
           <Input
             id={id("starts")}
@@ -119,7 +119,7 @@ export function PlanMonths({
     <SectionCard>
       <SectionHeader title="Temas do ano" />
       <p className="m-0 border-b px-4 py-2 text-xs text-muted-foreground">
-        Seção de serviço e tema de cada mês: aparecem no topo da linha do tempo e na página do mês.
+        A seção de serviço e o tema de cada mês aparecem no Calendário e no Acompanhamento.
       </p>
       <div className="overflow-x-auto">
         <Table>

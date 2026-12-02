@@ -1,3 +1,4 @@
+import type { TaskStage } from "@/lib/tasks/model";
 /**
  * O que já está no app, lido pelo servidor (`lib/server/import.ts`) para a pré-visualização da importação.
  * Só o necessário para identificar e comparar; nada de dado pessoal além de nome e datas.
@@ -162,7 +163,8 @@ export type StateTask = {
   responsibles: string[];
   unit: string;
   groupLine: boolean;
-  semesters: number[];
+  /** Etapas (por etapas), com os ids para manter as marcas ao reimportar. */
+  stages: TaskStage[];
   /** Ids das pessoas acompanhadas (nominal). */
   people: string[];
   dueKind: string;

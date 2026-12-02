@@ -7,17 +7,25 @@ import * as events from "@/lib/server/tasks/events";
 export async function tasksContext(member: Member, year?: string | null) {
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
-  const [plans, areas, adults, sections, organizers] = await Promise.all([
+  const [plans, areas, adults, sections, organizers, groupRowColor] = await Promise.all([
     catalog.plans(db, groupId),
     catalog.areas(db, groupId),
     catalog.adults(db, groupId),
     catalog.sections(db, groupId),
     catalog.organizers(db, groupId),
+    catalog.groupRowColor(db, groupId),
   ]);
   const wanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
   const plan = catalog.choosePlan(plans, today, wanted);
   const planEvents = plan ? await events.list(db, groupId, { planId: plan.id }) : [];
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
+  const activeSections = sections.filter((section) => section.active);
+  const scouterBranches = new Map(
+    adults.map((adult) => [
+      adult.id,
+      activeSections.find((section) => adult.scouterSectionIds.includes(section.id))?.branch ?? null,
+    ]),
+  );
   return {
     today,
     plans,
@@ -26,8 +34,10 @@ export async function tasksContext(member: Member, year?: string | null) {
     adults,
     sections,
     organizers,
+    groupRowColor,
     events: planEvents,
     branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
+    scouterBranchOf: (associateId: string) => scouterBranches.get(associateId) ?? null,
   };
 }
 

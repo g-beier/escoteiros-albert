@@ -2,53 +2,47 @@
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/migrations/032_acoes.sql.
 
 /** Tipo da ação: define o bloco da página do mês e a cadência sugerida. */
-export const TASK_KINDS = ["evento", "preparacao", "inscricao", "continua", "sem_data", "pontual"] as const;
+export const TASK_KINDS = ["evento", "continua", "sem_data", "pontual"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   evento: "Evento",
-  preparacao: "Preparação",
-  inscricao: "Inscrição",
   continua: "Contínua",
   sem_data: "Sem data fixa",
   pontual: "Pontual",
 };
 
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
-  evento: "Atividade do grupo com data (CDE, acampamento, festa), acompanhada mês a mês até acontecer.",
-  preparacao: "O que precisa ser feito antes de um evento; aparece como barra até a data dele.",
-  inscricao: "Acompanhar as inscrições num evento de outro órgão (curso, encontro regional).",
-  continua: "Feita o ano todo (sempre, semanalmente); marcada OK ou NÃO nos meses escolhidos.",
-  sem_data: "Feita uma vez em cada seção, quando der (a cada ciclo de programa).",
-  pontual: 'Uma tarefa com prazo ("até 10.5"), marcada quando feita.',
+  evento: "Acompanhe a preparação ou as inscrições até o mês do evento.",
+  continua: "Atividade recorrente. Registre o resultado nos meses em que ela se aplica.",
+  sem_data: "Atividade que pode ser realizada ao longo do ano, com acompanhamento por etapas ou de uma só vez.",
+  pontual: "Atividade prevista para um dia, um mês ou um prazo definido.",
 };
 
 /** Blocos da página do mês, na ordem da planilha. */
 export const MONTH_BLOCKS: { label: string; kinds: TaskKind[] }[] = [
-  { label: "Datas – eventos e preparações", kinds: ["evento", "preparacao"] },
-  { label: "Inscrições", kinds: ["inscricao"] },
+  { label: "Datas – eventos e preparações", kinds: ["evento"] },
   { label: "Ações mensais", kinds: ["pontual"] },
   { label: "Ações contínuas", kinds: ["continua"] },
   { label: "Ações sem data fixa", kinds: ["sem_data"] },
 ];
 
 /** Quando a ação é acompanhada (as colunas da grade). */
-export const TASK_CADENCES = ["mensal", "continua", "semestral", "unica"] as const;
+export const TASK_CADENCES = ["mensal", "continua", "etapas", "unica"] as const;
 export type TaskCadence = (typeof TASK_CADENCES)[number];
 
 export const TASK_CADENCE_LABELS: Record<TaskCadence, string> = {
   mensal: "Todo mês até a data",
-  continua: "Todo mês do ano",
-  semestral: "Por semestre (ciclo)",
+  continua: "Meses escolhidos do ano",
+  etapas: "Por etapas (semestres, bimestres…)",
   unica: "Uma vez",
 };
 
 export const TASK_CADENCE_HELP: Record<TaskCadence, string> = {
-  mensal: "Uma coluna por mês, do início até o mês da data.",
-  continua: "Uma coluna por mês do ano; os meses não marcados ficam como “-----” (não se aplica).",
-  semestral:
-    "Uma coluna por semestre (1º até julho, 2º a partir de agosto): a cada ciclo de programa ou num semestre só.",
-  unica: "Uma coluna só: até um prazo, num mês ou sem data.",
+  mensal: "Uma coluna por mês, do início do acompanhamento até o mês do prazo.",
+  continua: "A grade mostra apenas os meses selecionados.",
+  etapas: "Cada etapa ganha uma coluna a partir do mês em que começa.",
+  unica: "Um único registro, com ou sem prazo.",
 };
 
 /** Por quem a ação é acompanhada (as linhas da grade). */
@@ -57,12 +51,12 @@ export type TaskUnit = (typeof TASK_UNITS)[number];
 export const TASK_UNIT_LABELS: Record<TaskUnit, string> = {
   grupo: "Grupo (uma linha)",
   secao: "Por seção",
-  pessoa: "Por pessoa (nominal)",
+  pessoa: "Por pessoa",
 };
 export const TASK_UNIT_HELP: Record<TaskUnit, string> = {
-  grupo: "Uma linha só.",
-  secao: "Uma linha por seção; pode ter também a linha do grupo/Diretoria.",
-  pessoa: "Uma linha por pessoa acompanhada (ex.: quem vai se inscrever no curso), que não precisa ser o responsável.",
+  grupo: "Uma linha para o grupo inteiro.",
+  secao: "Uma linha por seção. Você também pode incluir uma linha para o grupo.",
+  pessoa: "Uma linha por pessoa acompanhada, como quem vai se inscrever em um curso.",
 };
 
 /** Prazo: na data, até a data ou dentro do mês (ação do mês). */
@@ -70,30 +64,44 @@ export const DUE_KINDS = ["dia", "ate", "mes"] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 export const DUE_KIND_LABELS: Record<DueKind, string> = { dia: "Na data", ate: "Até a data", mes: "No mês" };
 
-export const SEMESTER_LABELS: Record<1 | 2, string> = { 1: "1º semestre", 2: "2º semestre" };
+/** Etapa de uma ação por etapas: nome curto e meses (1º dia do mês, inclusive). */
+export type TaskStage = { id: string | null; label: string; startsOn: string; endsOn: string };
+
+/** Atalhos de etapas no formulário: semestres (1º até julho, 2º a partir de agosto) e bimestres. */
+export function stagePreset(kind: "semestres" | "bimestres", year: number): TaskStage[] {
+  const m = (n: number) => `${year}-${String(n).padStart(2, "0")}-01`;
+  if (kind === "semestres")
+    return [
+      { id: null, label: "1º semestre", startsOn: m(1), endsOn: m(7) },
+      { id: null, label: "2º semestre", startsOn: m(8), endsOn: m(12) },
+    ];
+  return [1, 2, 3, 4, 5, 6].map((b) => ({
+    id: null,
+    label: `${b}º bimestre`,
+    startsOn: m(2 * b - 1),
+    endsOn: m(2 * b),
+  }));
+}
 
 export const DEFAULT_CADENCE: Record<TaskKind, TaskCadence> = {
   evento: "mensal",
-  preparacao: "mensal",
-  inscricao: "mensal",
   continua: "continua",
-  sem_data: "semestral",
+  sem_data: "etapas",
   pontual: "unica",
 };
 export const DEFAULT_UNIT: Record<TaskKind, TaskUnit> = {
   evento: "grupo",
-  preparacao: "grupo",
-  inscricao: "pessoa",
   continua: "grupo",
   sem_data: "secao",
   pontual: "grupo",
 };
 
+/** Início do acompanhamento sugerido para a ação de um evento: meses antes do mês do evento (editável no evento). */
+export const DEFAULT_LEAD_MONTHS = 4;
+
 /** Aviso no Início, em dias antes da data, quando a ação não diz outro. */
 export const DEFAULT_REMIND_DAYS: Record<TaskKind, number> = {
   evento: 30,
-  preparacao: 15,
-  inscricao: 15,
   continua: 0,
   sem_data: 0,
   pontual: 7,
@@ -195,7 +203,8 @@ export type TaskRow = {
   unit: TaskUnit;
   /** Por seção, com a linha do grupo/Diretoria também. */
   groupLine: boolean;
-  semesters: (1 | 2)[];
+  /** Etapas (as colunas), na ordem; vazio fora da cadência por etapas. */
+  stages: TaskStage[];
   dueKind: DueKind;
   /** Pessoas acompanhadas (nominal). */
   people: { associateId: string; name: string; nickname: string | null }[];
@@ -204,8 +213,10 @@ export type TaskRow = {
 
 export type TaskCheck = {
   taskId: string;
-  /** 1º dia do mês (mensal, contínua) ou do semestre (AAAA-01-01 / AAAA-08-01); nulo na única. */
+  /** 1º dia do mês (mensal, contínua); nulo na única e nas etapas. */
   period: string | null;
+  /** Etapa marcada (por etapas). */
+  stageId: string | null;
   sectionId: string | null;
   associateId: string | null;
   value: CheckValue | null;
@@ -230,8 +241,6 @@ export type Organizer = {
   short: string | null;
   external: boolean;
   position: number;
-  /** Antecedência padrão da preparação (meses). */
-  leadMonths: number;
   /** Datas comemorativas: nunca tachadas. */
   commemorative: boolean;
 };

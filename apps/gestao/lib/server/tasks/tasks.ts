@@ -11,6 +11,7 @@ import {
   type TaskKind,
   type TaskOrigin,
   type TaskRow,
+  type TaskStage,
 } from "@/lib/tasks/model";
 
 // Ações e marcas de acompanhamento (032). Leitura pela visão `task_rows` (responsáveis já com nome curto, `mine`,
@@ -51,7 +52,7 @@ type Raw = {
   section_ids: string[];
   unit: TaskUnit;
   group_line: boolean;
-  semesters: number[];
+  stages: { id: string; label: string; starts_on: string; ends_on: string }[];
   due_kind: DueKind;
   people: { associate_id: string; name: string; nickname: string | null }[];
   mine: boolean;
@@ -100,7 +101,7 @@ const toTask = (r: Raw): TaskRow => ({
   sectionIds: r.section_ids ?? [],
   unit: r.unit,
   groupLine: r.group_line,
-  semesters: (r.semesters ?? []).map(Number).filter((n): n is 1 | 2 => n === 1 || n === 2),
+  stages: (r.stages ?? []).map((st) => ({ id: st.id, label: st.label, startsOn: st.starts_on, endsOn: st.ends_on })),
   dueKind: r.due_kind,
   people: (r.people ?? []).map((p) => ({ associateId: p.associate_id, name: p.name, nickname: p.nickname })),
   mine: r.mine,
@@ -110,7 +111,7 @@ const toTask = (r: Raw): TaskRow => ({
 export async function list(
   db: Db,
   groupId: string,
-  filter: { planId?: string | null; q?: string | null; ids?: string[] } = {},
+  filter: { planId?: string | null; planIds?: string[]; q?: string | null; ids?: string[] } = {},
 ): Promise<TaskRow[]> {
   const words = (filter.q ?? "")
     .normalize("NFD")
@@ -123,11 +124,12 @@ export async function list(
     (sql) => sql`
     select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
-      notes, position, created_by, responsibles, origins, section_ids, unit, group_line, semesters, due_kind, people, mine
+      notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
       filter.planId ? sql`plan_id = ${filter.planId}` : null,
+      filter.planIds ? sql`plan_id = any(${filter.planIds}::uuid[])` : null,
       filter.ids ? sql`id = any(${filter.ids}::uuid[])` : null,
       ...words.map((w) => sql`search_text like ${`%${w}%`}`),
     ])}
@@ -146,6 +148,7 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
   const raw = await rows<{
     task_id: string;
     period: string | null;
+    stage_id: string | null;
     section_id: string | null;
     associate_id: string | null;
     value: CheckValue | null;
@@ -154,7 +157,7 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
   }>(
     db,
     (sql) => sql`
-    select c.task_id, c.period, c.section_id, c.associate_id, c.value, c.done_on, c.note from public.task_checks c
+    select c.task_id, c.period, c.stage_id, c.section_id, c.associate_id, c.value, c.done_on, c.note from public.task_checks c
     ${where(sql, [
       sql`c.group_id = ${groupId}`,
       filter.planId ? sql`c.task_id in (select id from public.tasks where plan_id = ${filter.planId})` : null,
@@ -164,6 +167,7 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
   return raw.map((c): TaskCheck => ({
     taskId: c.task_id,
     period: c.period,
+    stageId: c.stage_id,
     sectionId: c.section_id,
     associateId: c.associate_id,
     value: c.value,
@@ -187,7 +191,7 @@ export type TaskInput = {
   sectionIds: string[];
   unit: TaskUnit;
   groupLine: boolean;
-  semesters: (1 | 2)[];
+  stages: TaskStage[];
   people: string[];
   dueKind: DueKind;
   remindDays: number | null;
@@ -219,9 +223,9 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
     p_origins: task.origins,
     p_unit: task.unit,
     p_group_line: task.groupLine,
-    p_semesters: task.semesters,
     p_people: task.people,
     p_due_kind: task.dueKind,
+    p_stages: task.stages.map((st) => ({ id: st.id, label: st.label, starts_on: st.startsOn, ends_on: st.endsOn })),
   });
 }
 
@@ -232,6 +236,7 @@ export async function setCheck(
   check: {
     taskId: string;
     period: string | null;
+    stageId: string | null;
     sectionId: string | null;
     associateId: string | null;
     value: CheckValue | null;
@@ -247,5 +252,6 @@ export async function setCheck(
     p_done_on: check.doneOn,
     p_note: check.note,
     p_associate_id: check.associateId,
+    p_stage_id: check.stageId,
   });
 }

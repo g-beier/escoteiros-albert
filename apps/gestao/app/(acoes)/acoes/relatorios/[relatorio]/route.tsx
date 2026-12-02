@@ -11,7 +11,7 @@ import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
-import { monthSlug, parseMonthSlug, shortRange } from "@/lib/tasks/dates";
+import { monthTitle, monthSlug, parseMonthSlug, shortRange } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
 import { monthBlocks } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
@@ -39,32 +39,43 @@ const sectionNames = (ctx: TasksContext) => {
 const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Built>> = {
   mes: async ({ member, ctx, params, issuedOn }, plan) => {
     const month = parseMonthSlug(params.get("mes")) ?? defaultMonth(plan, ctx.today);
-    const [tasks, checks] = await Promise.all([
-      tasksData.list(member.db, member.groupId, { planId: plan.id }),
-      tasksData.checks(member.db, member.groupId, { planId: plan.id }),
-    ]);
-    const title = monthReportTitle(plan.title, plan.year, month);
-    const part = title.slice(plan.title.length + 3);
+    const explicitPlan = params.has("ano") || !params.has("mes");
+    const plans = explicitPlan ? [plan] : ctx.plans.filter((candidate) => catalog.monthInPlan(candidate, month));
+    const tasks = await tasksData.list(member.db, member.groupId, {
+      planIds: plans.map((owner) => owner.id),
+      q: params.get("q"),
+    });
+    const checks = tasks.length
+      ? await tasksData.checks(member.db, member.groupId, { taskIds: tasks.map((task) => task.id) })
+      : [];
+    const title = explicitPlan
+      ? monthReportTitle(plan.title, plan.year, month)
+      : `Acompanhamento – ${monthTitle(month)}`;
+    const footerName = explicitPlan
+      ? reportFooter(plan.title, title.slice(plan.title.length + 3))
+      : reportFooter("Acompanhamento", monthTitle(month));
     return {
       document: (
         <MonthReport
           title={title}
-          footerName={reportFooter(plan.title, part)}
+          footerName={footerName}
           issuedOn={issuedOn}
           blocks={monthBlocks({
             tasks,
             checks,
-            plan,
+            plans,
             month,
             today: ctx.today,
             sectionName: sectionNames(ctx),
             branchOf: ctx.branchOf,
+            groupRowColor: ctx.groupRowColor,
+            scouterBranchOf: ctx.scouterBranchOf,
             onlyMine: params.get("minhas") === "1",
             byResponsible: params.get("agrupar") === "responsavel",
           })}
         />
       ) as ReactElement<DocumentProps>,
-      file: reportFile(plan.year, monthSlug(month), issuedOn),
+      file: reportFile(Number(month.slice(0, 4)), monthSlug(month), issuedOn),
     };
   },
   programa: async ({ member, ctx, params, issuedOn }, plan) => {
@@ -103,8 +114,8 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
     return {
       document: (
         <ProgramReport
-          title={`${plan.title} – Linha do tempo`}
-          footerName={reportFooter(plan.title, "Linha do tempo")}
+          title={`${plan.title} – Calendário`}
+          footerName={reportFooter(plan.title, "Calendário")}
           issuedOn={issuedOn}
           pages={pages}
           today={ctx.today}
@@ -114,7 +125,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           legend={legend}
         />
       ) as ReactElement<DocumentProps>,
-      file: reportFile(plan.year, "linha-do-tempo", issuedOn),
+      file: reportFile(plan.year, "calendario", issuedOn),
     };
   },
   continuas: async ({ member, ctx, issuedOn }, plan) => {
@@ -174,6 +185,8 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           heading="Evento"
           columns={columns}
           lines={lines}
+          verticalHeadings
+          note="S = sim · N = não · P = parcial"
         />
       ) as ReactElement<DocumentProps>,
       file: reportFile(plan.year, "presenca", issuedOn),
@@ -206,6 +219,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return pdfResponse(pdf, file, search.get("baixar") === "1");
   } catch (error) {
     console.error("relatório das ações", slug, error);
-    return errorResponse("Não foi possível gerar o relatório.", 500);
+    return errorResponse("Não foi possível gerar o relatório. Tente novamente.", 500);
   }
 }

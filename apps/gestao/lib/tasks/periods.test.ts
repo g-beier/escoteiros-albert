@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { addMonths, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
-import { joinPt, originsLabel, parseOrigins } from "@/lib/tasks/labels";
-import type { TaskCheck } from "@/lib/tasks/model";
+import { joinPt, originsLabel, parseOrigins, sectionFill } from "@/lib/tasks/labels";
+import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
+import { monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
 import {
   defaultMonth,
   indexChecks,
@@ -26,6 +27,7 @@ const base = {
 const check = (c: Partial<TaskCheck>): TaskCheck => ({
   taskId: "t1",
   period: null,
+  stageId: null,
   sectionId: null,
   associateId: null,
   value: null,
@@ -75,6 +77,149 @@ describe("rótulos", () => {
 const today = "2027-05-15";
 
 describe("acompanhamento mensal", () => {
+  const sectionTask: TaskRow = {
+    ...base,
+    planId: "plan",
+    title: "Ação por seção",
+    short: null,
+    eventId: null,
+    eventTitle: null,
+    eventShort: null,
+    eventRegistrationUntil: null,
+    eventOrganizerId: null,
+    dateText: null,
+    remindDays: null,
+    notes: null,
+    position: 0,
+    createdBy: null,
+    stages: [],
+    dueKind: "dia",
+    people: [],
+    mine: false,
+    kind: "sem_data",
+    cadence: "unica",
+    unit: "secao",
+    sectionIds: ["pioneiro", "senior", "escoteiro", "lobinho", "filhote"],
+    groupLine: true,
+    responsibles: [],
+    origins: [],
+  };
+
+  it("exibe as seções na ordem dos ramos e mantém as marcas nas linhas corretas", () => {
+    const card = monthCard({
+      task: sectionTask,
+      month: "2027-05-01",
+      checks: indexChecks([check({ sectionId: "senior", value: "ok" })]),
+      plan,
+      today,
+      sectionName: (branch) => branch,
+      branchOf: (branch) => branch,
+    });
+
+    expect(card.rows.filter((row) => row.sectionId).map((row) => row.sectionId)).toEqual([
+      "filhote",
+      "lobinho",
+      "escoteiro",
+      "senior",
+      "pioneiro",
+    ]);
+    expect(card.cells[card.rows.findIndex((row) => row.sectionId === "senior")][0].text).toBe("OK");
+  });
+
+  it("usa azul na linha Grupo e aplica a cor escolhida sem alterar as seções", () => {
+    const options = {
+      task: sectionTask,
+      month: "2027-05-01",
+      checks: indexChecks([]),
+      plan,
+      today,
+      sectionName: (branch: string) => branch,
+      branchOf: (branch: string) => branch,
+    };
+    const defaults = monthCard(options);
+    const customized = monthCard({ ...options, groupRowColor: "verde" });
+    expect(defaults.rows.at(-1)).toMatchObject({ label: "Grupo", fill: AREA_COLOR_FILL.azul });
+    expect(customized.rows.at(-1)).toMatchObject({ label: "Grupo", fill: AREA_COLOR_FILL.verde });
+    expect(customized.rows.slice(0, -1)).toEqual(defaults.rows.slice(0, -1));
+  });
+
+  it("usa apelido ou primeiro nome e a cor da seção nas linhas nominais", () => {
+    const branches = new Map([
+      ["a", "lobinho"],
+      ["b", "escoteiro"],
+    ]);
+    const card = monthCard({
+      task: {
+        ...sectionTask,
+        unit: "pessoa",
+        people: [
+          { associateId: "a", name: "Ana Silva", nickname: "  Aninha  " },
+          { associateId: "b", name: "Bruno Souza", nickname: null },
+          { associateId: "c", name: "Clara Santos", nickname: "  " },
+        ],
+      },
+      month: "2027-05-01",
+      checks: indexChecks([check({ associateId: "b", value: "ok" })]),
+      plan,
+      today,
+      sectionName: (id) => id,
+      branchOf: () => null,
+      scouterBranchOf: (id) => branches.get(id) ?? null,
+    });
+    expect(card.rows.map((row) => [row.label, row.fill])).toEqual([
+      ["Aninha", sectionFill("lobinho")],
+      ["Bruno", sectionFill("escoteiro")],
+      ["Clara", null],
+    ]);
+    expect(card.cells[1][0].text).toBe("OK");
+  });
+
+  it("reúne ações do plano do ano e da transição no mesmo mês civil", () => {
+    const plans: TaskPlan[] = [
+      { ...plan, id: "plan", title: "Plano 2027", status: "em_execucao", notes: null },
+      { ...plan, id: "next", year: 2028, startsOn: "2027-12-01", title: "Plano 2028", status: "rascunho", notes: null },
+    ];
+    const tasks: TaskRow[] = [
+      { ...sectionTask, cadence: "mensal", startsOn: "2027-12-01", dueOn: "2027-12-20" },
+      { ...sectionTask, id: "t2", planId: "next", planYear: 2028, cadence: "mensal", dueOn: "2028-01-20" },
+    ];
+    const checks = [check({ taskId: "t2", period: "2027-12-01", sectionId: "senior", value: "ok" })];
+
+    expect(monthsWithActions(tasks, checks, plans)).toEqual(["2027-12-01", "2028-01-01"]);
+    const cards = monthBlocks({
+      tasks,
+      checks,
+      plans,
+      month: "2027-12-01",
+      today,
+      sectionName: (id) => id,
+      branchOf: (id) => id,
+    }).flatMap((block) => block.cards);
+    expect(cards.map((card) => card.task.planYear)).toEqual([2027, 2028]);
+    expect(cards[1].columns[0].label).toBe("DEZ/27");
+    expect(cards[1].cells[cards[1].rows.findIndex((row) => row.sectionId === "senior")][0].text).toBe("OK");
+  });
+
+  it("inclui todos os meses aplicáveis e as etapas futuras nas grades anuais", () => {
+    const month = "2027-12-01";
+    const options = {
+      month,
+      checks: indexChecks([]),
+      plan,
+      today,
+      sectionName: (id: string) => id,
+      branchOf: (id: string) => id,
+    };
+    const recurring = monthCard({ ...options, task: { ...sectionTask, cadence: "continua", months: [2, 6, 11] } });
+    expect(recurring.columns.map((column) => column.period)).toEqual(["2027-02-01", "2027-06-01", "2027-11-01"]);
+    const stages = [
+      { id: "first", label: "Escolha", startsOn: "2027-01-01", endsOn: "2027-06-01" },
+      { id: "last", label: "Realização", startsOn: "2027-11-01", endsOn: month },
+    ];
+    const staged = monthCard({ ...options, task: { ...sectionTask, cadence: "etapas", stages } });
+    expect(staged.columns.map((column) => column.stageId)).toEqual(["first", "last"]);
+  });
+
   const agg = {
     ...base,
     cadence: "mensal" as const,
@@ -122,13 +267,10 @@ describe("acompanhamento mensal", () => {
 
 describe("contínua", () => {
   const task = { ...base, cadence: "continua" as const, months: [2, 3, 4, 5] };
-  it("todos os meses do ano; os não marcados são N/A e não ficam pendentes", () => {
+  it("só os meses que se aplicam viram coluna; os outros não ficam pendentes", () => {
     const grid = taskGrid(task, "2027-03-01", indexChecks([]), plan, "2027-03-15");
-    expect(grid.columns.map((c) => [c.key, c.na])).toEqual([
-      ["2027-01-01", true],
-      ["2027-02-01", false],
-      ["2027-03-01", false],
-    ]);
+    expect(grid.columns.map((c) => c.key)).toEqual(["2027-02-01", "2027-03-01"]);
+    expect(taskGrid(task, "2027-12-01", indexChecks([]), plan, "2027-12-15").columns).toHaveLength(4);
     expect(missingMonths(task, indexChecks([]), plan, "2027-03-15")).toEqual(["2027-02-01"]);
     expect(visibleIn(task, "2027-01-01", indexChecks([]), plan)).toBe(false);
     expect(visibleIn(task, "2027-09-01", indexChecks([]), plan)).toBe(true);
@@ -143,22 +285,27 @@ describe("contínua", () => {
       "2027-02-15",
     );
     expect(grid.rows.map((r) => r.sectionId)).toEqual(["a", "b", null]);
-    expect(grid.cells.map((row) => row[1].done)).toEqual([true, false, false]);
+    expect(grid.cells.map((row) => row[0].done)).toEqual([true, false, false]);
   });
 });
 
-describe("semestral, única por seção e nominal", () => {
-  it("a cada semestre por seção: duas colunas, cada uma um campo", () => {
+const semesters = [
+  { id: "s1", label: "1º semestre", startsOn: "2027-01-01", endsOn: "2027-07-01" },
+  { id: "s2", label: "2º semestre", startsOn: "2027-08-01", endsOn: "2027-12-01" },
+];
+
+describe("etapas, única por seção e nominal", () => {
+  it("semestres por seção: uma coluna por etapa, cada uma um campo", () => {
     const task = {
       ...base,
-      cadence: "semestral" as const,
-      semesters: [1, 2] as (1 | 2)[],
+      cadence: "etapas" as const,
+      stages: semesters,
       unit: "secao" as const,
       sectionIds: ["a", "b"],
     };
-    const index = indexChecks([check({ period: "2027-01-01", sectionId: "a", doneOn: "2027-04-04" })]);
+    const index = indexChecks([check({ stageId: "s1", sectionId: "a", doneOn: "2027-04-04" })]);
     const grid = taskGrid(task, "2027-12-01", index, plan, "2027-09-01");
-    expect(grid.columns.map((c) => c.key)).toEqual(["2027-01-01", "2027-08-01"]);
+    expect(grid.columns.map((c) => c.stageId)).toEqual(["s1", "s2"]);
     // 1º semestre encerrado: a seção b sem data está atrasada; a seção a, feita
     expect(grid.cells.map((row) => [row[0].done, row[0].late])).toEqual([
       [true, false],
@@ -167,17 +314,35 @@ describe("semestral, única por seção e nominal", () => {
     expect(taskState(task, index, plan, "2027-09-01")).toBe("atrasada");
   });
 
+  it("a etapa só aparece a partir do mês em que começa", () => {
+    const task = { ...base, cadence: "etapas" as const, stages: semesters, unit: "grupo" as const };
+    const none = indexChecks([]);
+    expect(taskGrid(task, "2027-03-01", none, plan, "2027-03-01").columns.map((c) => c.stageId)).toEqual(["s1"]);
+    expect(taskGrid(task, "2027-08-01", none, plan, "2027-08-01").columns.map((c) => c.stageId)).toEqual(["s1", "s2"]);
+  });
+
+  it("duas etapas com a mesma janela têm marcas separadas", () => {
+    const stages = [
+      { id: "e", label: "Escolha", startsOn: "2027-01-01", endsOn: "2027-07-01" },
+      { id: "r", label: "Realização", startsOn: "2027-01-01", endsOn: "2027-07-01" },
+    ];
+    const task = { ...base, cadence: "etapas" as const, stages, unit: "grupo" as const };
+    const index = indexChecks([check({ stageId: "e", value: "ok" })]);
+    const grid = taskGrid(task, "2027-05-01", index, plan, "2027-05-01");
+    expect(grid.cells[0].map((c) => c.check?.value ?? null)).toEqual(["ok", null]);
+  });
+
   it("primeiro semestre: some depois que todas as seções marcaram", () => {
     const task = {
       ...base,
-      cadence: "semestral" as const,
-      semesters: [1] as (1 | 2)[],
+      cadence: "etapas" as const,
+      stages: [semesters[0]],
       unit: "secao" as const,
       sectionIds: ["a", "b"],
     };
     const all = indexChecks([
-      check({ period: "2027-01-01", sectionId: "a", doneOn: "2027-04-04" }),
-      check({ period: "2027-01-01", sectionId: "b", doneOn: "2027-06-11" }),
+      check({ stageId: "s1", sectionId: "a", doneOn: "2027-04-04" }),
+      check({ stageId: "s1", sectionId: "b", doneOn: "2027-06-11" }),
     ]);
     expect(visibleIn(task, "2027-06-01", all, plan)).toBe(true);
     expect(visibleIn(task, "2027-07-01", all, plan)).toBe(false);

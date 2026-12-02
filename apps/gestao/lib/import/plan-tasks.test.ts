@@ -30,7 +30,7 @@ const read = (name: string, text: string) => {
 };
 
 describe("importação das Ações", () => {
-  it("evento novo e a preparação dele no mesmo envio", () => {
+  it("evento novo e a ação dele no mesmo envio (preparação é lido como evento)", () => {
     const events = read(
       "acoes-eventos.csv",
       "ano;órgão;evento;nome curto;início;fim;seções;presença\n2027;GEAS;Acampamento Geral;AGG;01/05/2027;02/05/2027;Alcateia;sim\n2027;Distrito;Encontro;;10/04/2027;;;\n",
@@ -48,7 +48,7 @@ describe("importação das Ações", () => {
     expect(ac.rows[0].errors).toEqual([]);
     expect(ac.rows[0].action).toBe("nova");
     expect(ac.payload[0]).toMatchObject({
-      kind: "preparacao",
+      kind: "evento",
       cadence: "mensal",
       event_title: "Acampamento Geral",
       responsibles: [{ area_id: "a2" }, { area_id: "a1" }],
@@ -102,7 +102,7 @@ describe("importação das Ações", () => {
           {
             id: "00000000-0000-4000-8000-0000000000a1",
             year: 2027,
-            kind: "preparacao",
+            kind: "evento",
             cadence: "mensal",
             title: "Preparação do AGG",
             short: null,
@@ -118,7 +118,7 @@ describe("importação das Ações", () => {
             origins: "069; 070; calendário",
             unit: "pessoa",
             groupLine: false,
-            semesters: [],
+            stages: [],
             people: ["ad1"],
             dueKind: "dia",
           },
@@ -141,7 +141,7 @@ describe("importação das Ações", () => {
             origins: "124",
             unit: "secao",
             groupLine: true,
-            semesters: [],
+            stages: [],
             people: [],
             dueKind: "dia",
           },
@@ -149,7 +149,7 @@ describe("importação das Ações", () => {
             id: "00000000-0000-4000-8000-0000000000a3",
             year: 2027,
             kind: "sem_data",
-            cadence: "semestral",
+            cadence: "etapas",
             title: "Calendário impresso",
             short: null,
             eventId: null,
@@ -164,7 +164,11 @@ describe("importação das Ações", () => {
             origins: "124",
             unit: "secao",
             groupLine: false,
-            semesters: [1, 2],
+            stages: [
+              { id: "st1", label: "Escolha", startsOn: "2026-11-01", endsOn: "2027-02-01" },
+              { id: "st2", label: "1º ciclo", startsOn: "2027-07-01", endsOn: "2027-07-01" },
+              { id: "st3", label: "2º ciclo", startsOn: "2027-08-01", endsOn: "2027-12-01" },
+            ],
             people: [],
             dueKind: "mes",
           },

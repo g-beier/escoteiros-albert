@@ -25,6 +25,7 @@ import {
   type AlertScope,
   type AttendanceAnswer,
   type PlanStatus,
+  type TaskStage,
 } from "@/lib/tasks/model";
 import { date, id, notes, optional, optionalId, text } from "./form-data";
 
@@ -75,7 +76,7 @@ function readTask(data: FormData): tasks.TaskInput {
   if (!isTaskKind(kind)) throw new InputError("Escolha o tipo da ação.", "kind");
   const cadenceText = text(data, "cadence");
   const cadence = cadenceText ? cadenceText : DEFAULT_CADENCE[kind];
-  if (!isTaskCadence(cadence)) throw new InputError("Escolha como a ação é acompanhada.", "cadence");
+  if (!isTaskCadence(cadence)) throw new InputError("Escolha a frequência do acompanhamento.", "cadence");
   const owners = responsibles(data);
   if (owners.length === 0) throw new InputError("Escolha pelo menos um responsável.", "responsible");
   const months = data
@@ -85,20 +86,18 @@ function readTask(data: FormData): tasks.TaskInput {
   const remind = text(data, "remindDays");
   const remindDays = remind ? Number(remind) : null;
   if (remindDays !== null && (!Number.isInteger(remindDays) || remindDays < 0 || remindDays > 120))
-    throw new InputError("Avisar: de 0 a 120 dias antes.", "remindDays");
+    throw new InputError("Informe de 0 a 120 dias de antecedência para o aviso.", "remindDays");
   const dateText = text(data, "dateText");
   if (dateText.length > 40) throw new InputError("Data em texto: no máximo 40 caracteres.", "dateText");
   const unitText = text(data, "unit") || DEFAULT_UNIT[kind];
-  if (!isTaskUnit(unitText)) throw new InputError("Escolha por onde a ação é acompanhada.", "unit");
+  if (!isTaskUnit(unitText))
+    throw new InputError("Escolha se o acompanhamento será por grupo, seção ou pessoa.", "unit");
   const dueKind = text(data, "dueKind") || "dia";
   if (!isDueKind(dueKind)) throw new InputError("Prazo inválido.", "dueKind");
-  const semesters = data
-    .getAll("semester")
-    .map(Number)
-    .filter((n): n is 1 | 2 => n === 1 || n === 2);
-  if (cadence === "semestral" && semesters.length === 0) throw new InputError("Marque os semestres.", "semester");
+  const stages = cadence === "etapas" ? readStages(text(data, "stages")) : [];
   const people = ids(data, "person");
-  if (unitText === "pessoa" && people.length === 0) throw new InputError("Escolha as pessoas acompanhadas.", "person");
+  if (unitText === "pessoa" && people.length === 0)
+    throw new InputError("Selecione pelo menos uma pessoa para acompanhar.", "person");
   // "no mês": o campo é AAAA-MM; o banco guarda o último dia
   const dueMonth = text(data, "dueMonth");
   const dueOn =
@@ -114,7 +113,7 @@ function readTask(data: FormData): tasks.TaskInput {
     planId: id(data, "planId"),
     kind,
     cadence,
-    title: required(data, "title", "o que é a ação", 160),
+    title: required(data, "title", "a descrição da ação", 160),
     short: short(data),
     eventId: optionalId(data, "eventId"),
     startsOn: date(data, "startsOn", "o início"),
@@ -124,7 +123,7 @@ function readTask(data: FormData): tasks.TaskInput {
     sectionIds: unitText === "secao" ? ids(data, "section") : [],
     unit: unitText,
     groupLine: unitText === "secao" && flag(data, "groupLine"),
-    semesters,
+    stages,
     people: unitText === "pessoa" ? people : [],
     dueKind,
     remindDays,
@@ -132,6 +131,31 @@ function readTask(data: FormData): tasks.TaskInput {
     responsibles: owners,
     origins: parseOrigins(text(data, "origins")),
   };
+}
+
+/** Etapas do formulário (JSON da lista editável): nome e meses (AAAA-MM-01), na ordem; `id` mantém as marcas. */
+function readStages(json: string): TaskStage[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json || "[]");
+  } catch {
+    throw new InputError("Etapas inválidas.", "stages");
+  }
+  if (!Array.isArray(raw)) throw new InputError("Etapas inválidas.", "stages");
+  const month = /^\d{4}-\d{2}-01$/;
+  const stages = raw.map((item: Record<string, unknown>) => {
+    const label = String(item.label ?? "").trim();
+    const startsOn = String(item.startsOn ?? "");
+    const endsOn = String(item.endsOn ?? "");
+    if (!label || label.length > 40) throw new InputError("Dê um nome de até 40 caracteres a cada etapa.", "stages");
+    if (!month.test(startsOn) || !month.test(endsOn))
+      throw new InputError(`Escolha o mês de início e o mês de fim da etapa “${label}”.`, "stages");
+    if (endsOn < startsOn)
+      throw new InputError(`Na etapa “${label}”, escolha um mês de fim igual ou posterior ao de início.`, "stages");
+    return { id: typeof item.id === "string" && item.id ? item.id : null, label, startsOn, endsOn };
+  });
+  if (stages.length === 0) throw new InputError("Inclua pelo menos uma etapa.", "stages");
+  return stages;
 }
 
 export async function saveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -147,7 +171,7 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
   const result = await runAction(tasksWriterOrError, async ({ db }) => {
     await tasks.remove(db, id(formData, "taskId"));
     revalidate();
-    return "Ação apagada.";
+    return "Ação excluída.";
   });
   const back = text(formData, "voltar");
   if (!result.error && back.startsWith("/acoes")) redirect(back);
@@ -163,11 +187,12 @@ export async function setCheck(_previous: ActionResult, formData: FormData): Pro
     const value = valueText && isCheckValue(valueText) ? valueText : null;
     const cadence = text(formData, "cadence");
     let doneOn = date(formData, "doneOn", "a data feita");
-    if (!doneOn && value === "ok" && (cadence === "unica" || cadence === "semestral")) doneOn = todayInSaoPaulo();
+    if (!doneOn && value === "ok" && (cadence === "unica" || cadence === "etapas")) doneOn = todayInSaoPaulo();
     const note = notes(formData, "note", 500, "Observação");
     await tasks.setCheck(db, {
       taskId: id(formData, "taskId"),
       period: date(formData, "period", "o mês"),
+      stageId: optionalId(formData, "stageId"),
       sectionId: optionalId(formData, "sectionId"),
       associateId: optionalId(formData, "associateId"),
       value,
@@ -184,7 +209,8 @@ export async function setCheck(_previous: ActionResult, formData: FormData): Pro
 function readEvent(data: FormData): events.EventInput {
   const startsOn = date(data, "startsOn", "a data do evento", true);
   const endsOn = date(data, "endsOn", "o fim do evento");
-  if (endsOn && endsOn < startsOn) throw new InputError("O fim deve ser depois do início.", "endsOn");
+  if (endsOn && endsOn < startsOn)
+    throw new InputError("Escolha uma data de término igual ou posterior à data de início.", "endsOn");
   const link = text(data, "link");
   if (link && !/^https?:\/\//i.test(link)) throw new InputError("O link deve começar com http:// ou https://.", "link");
   return {
@@ -211,37 +237,48 @@ function readEvent(data: FormData): events.EventInput {
   };
 }
 
-/** Salva o evento; no cadastro, pode já criar a ação de preparação (ou de inscrição, nos de outros órgãos). */
+/**
+ * Salva o evento e a ação dele (o evento é a ação): cria a ação quando ainda não existe e, se já existe, atualiza o que o
+ * diálogo do evento mostra (o nome, responsáveis, início do acompanhamento, origem e, nos de fora, quem vai se
+ * inscrever), mantendo o resto (seções, aviso, observação).
+ */
 export async function saveEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksWriterOrError, async ({ db, groupId }) => {
     const event = readEvent(formData);
     const eventId = await events.save(db, groupId, event);
-    const follow = text(formData, "follow");
-    if (!event.id && (follow === "preparacao" || follow === "inscricao" || follow === "evento")) {
+    if (text(formData, "follow") === "evento") {
       const people = responsibles(formData);
       if (people.length === 0) throw new InputError("Escolha quem responde pela ação do evento.", "responsible");
-      const label =
-        follow === "preparacao" ? "Preparação do" : follow === "inscricao" ? "Acompanhamento das inscrições –" : "";
+      const startsOn = date(formData, "followStartsOn", "o início do acompanhamento");
+      if (!startsOn) throw new InputError("Informe o início do acompanhamento.", "followStartsOn");
+      const taskId = optionalId(formData, "taskId");
+      const current = taskId ? await tasks.get(db, groupId, taskId) : null;
+      if (taskId && (!current || current.eventId !== eventId)) throw new InputError("Ação do evento não encontrada.");
+      const personField = text(formData, "personField") === "on";
+      const persons = ids(formData, "person");
+      // "Quem vai se inscrever" decide entre pessoa (alguém escolhido) e grupo; sem o campo, a unidade fica como está
+      const kept = current?.unit ?? "grupo";
+      const unit = !personField ? kept : persons.length ? "pessoa" : kept === "pessoa" ? "grupo" : kept;
       await tasks.save(db, groupId, {
-        id: null,
+        id: current?.id ?? null,
         planId: event.planId,
-        kind: follow,
-        cadence: "mensal",
-        title: label ? `${label} ${event.title}` : event.title,
-        short: "",
+        kind: "evento",
+        cadence: current?.cadence ?? "mensal",
+        title: event.title,
+        short: current?.short ?? "",
         eventId,
-        startsOn: date(formData, "followStartsOn", "o início do acompanhamento"),
-        dueOn: follow === "inscricao" ? (event.registrationUntil ?? event.startsOn) : null,
-        dateText: "",
-        months: [],
-        sectionIds: [],
-        unit: follow === "inscricao" && ids(formData, "person").length ? "pessoa" : "grupo",
-        groupLine: false,
-        semesters: [],
-        people: follow === "inscricao" ? ids(formData, "person") : [],
-        dueKind: follow === "inscricao" ? "ate" : "dia",
-        remindDays: null,
-        notes: "",
+        startsOn,
+        dueOn: current?.dueOn ?? null,
+        dateText: current?.dateText ?? "",
+        months: current?.months ?? [],
+        sectionIds: current?.sectionIds ?? [],
+        unit,
+        groupLine: current?.groupLine ?? false,
+        stages: current?.stages ?? [],
+        people: unit === "pessoa" ? (personField ? persons : (current?.people.map((p) => p.associateId) ?? [])) : [],
+        dueKind: current?.dueKind ?? "dia",
+        remindDays: current?.remindDays ?? null,
+        notes: current?.notes ?? "",
         responsibles: people,
         origins: parseOrigins(text(formData, "origins")),
       });
@@ -255,7 +292,7 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
   const result = await runAction(tasksWriterOrError, async ({ db }) => {
     await events.remove(db, id(formData, "eventId"));
     revalidate();
-    return "Evento apagado.";
+    return "Evento excluído.";
   });
   const back = text(formData, "voltar");
   if (!result.error && back.startsWith("/acoes")) redirect(back);
@@ -369,12 +406,6 @@ export async function saveOrganizer(_previous: ActionResult, formData: FormData)
       name: required(formData, "name", "o nome", 60),
       short: short(formData, "short", 12),
       external: flag(formData, "external"),
-      leadMonths: (() => {
-        const lead = Number(text(formData, "leadMonths") || (flag(formData, "external") ? 4 : 2));
-        if (!Number.isInteger(lead) || lead < 0 || lead > 24)
-          throw new InputError("Antecedência: de 0 a 24 meses.", "leadMonths");
-        return lead;
-      })(),
       commemorative: flag(formData, "commemorative"),
     });
     revalidate();
@@ -387,6 +418,16 @@ export async function deleteOrganizer(_previous: ActionResult, formData: FormDat
     await catalog.deleteOrganizer(db, id(formData, "organizerId"));
     revalidate();
     return "Órgão apagado.";
+  });
+}
+
+export async function saveGroupRowColor(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    const color = text(formData, "color");
+    if (!isAreaColor(color)) throw new InputError("Escolha a cor da linha Grupo.", "color");
+    await catalog.saveGroupRowColor(db, groupId, color);
+    revalidatePath("/acoes", "layout");
+    return "Cor da linha Grupo salva.";
   });
 }
 

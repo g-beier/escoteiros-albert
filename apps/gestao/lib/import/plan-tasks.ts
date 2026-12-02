@@ -2,6 +2,7 @@
 // resto da importação: célula vazia = não muda; a linha casa pelo `id`, senão pela chave natural; o payload leva o
 // registro inteiro já combinado com o que está no app, porque `task_event_save`/`task_save` gravam tudo de uma vez.
 
+import { parseStagesText, stagesText } from "@/lib/tasks/stages";
 import type { ReadFile, ReadRow, Values } from "@/lib/import/read";
 import type { StateTask, StateTaskEvent, StateTasks } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
@@ -221,7 +222,7 @@ const TASK_LABELS: Record<string, string> = {
   notes: "observação",
   unit: "por",
   groupLine: "linha do grupo",
-  semesters: "semestres",
+  stages: "etapas",
   people: "pessoas",
   dueKind: "prazo",
 };
@@ -356,8 +357,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     const finalKind = kind ?? (current?.kind as TaskKind | undefined);
     if (!finalKind) errors.push("informe o tipo");
     const cadence = str(v, "cadence") ?? current?.cadence ?? (finalKind ? DEFAULT_CADENCE[finalKind] : undefined);
-    if ((finalKind === "preparacao" || finalKind === "inscricao") && !event && !current?.eventId)
-      errors.push("preparação e inscrição precisam do evento");
+    if (finalKind === "evento" && !event && !current?.eventId) errors.push("evento precisa do evento");
     const refs =
       str(v, "responsibles") !== undefined
         ? responsibles(state, str(v, "responsibles")!, errors)
@@ -372,20 +372,19 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     const unit = str(v, "unit") ?? current?.unit ?? (finalKind ? DEFAULT_UNIT[finalKind] : "grupo");
     if (unit === "secao" && secIds.length === 0) errors.push("por seção precisa das seções");
     const groupLine = unit === "secao" && (bool(v, "groupLine") ?? current?.groupLine ?? false);
-    const semText = str(v, "semesters");
-    const semesters =
-      semText !== undefined
-        ? (() => {
-            const parts = list(semText.replace(/,/g, ";"));
-            if (parts.some((p) => p !== "1" && p !== "2")) {
-              errors.push(`semestres "${semText}" não reconhecidos (use 1;2, 1 ou 2)`);
-              return [];
-            }
-            return [...new Set(parts.map(Number))].sort();
-          })()
-        : (current?.semesters ?? []);
-    if (cadence === "semestral" && semesters.length === 0)
-      errors.push("por semestre precisa dos semestres (1;2, 1 ou 2)");
+    const stagesInput = str(v, "stages");
+    const parsedStages = stagesInput !== undefined && year ? parseStagesText(stagesInput, year) : null;
+    if (parsedStages && "error" in parsedStages) errors.push(parsedStages.error);
+    // etapas novas pegam o id da atual de mesmo nome (mantém as marcas ao reimportar)
+    const stages =
+      parsedStages && "stages" in parsedStages
+        ? parsedStages.stages.map((st) => ({
+            ...st,
+            id: current?.stages.find((c) => nameKey(c.label) === nameKey(st.label))?.id ?? null,
+          }))
+        : (current?.stages ?? []);
+    if (cadence === "etapas" && stages.length === 0 && !(parsedStages && "error" in parsedStages))
+      errors.push("por etapas precisa das etapas (Nome: jan-jul; …)");
     const peopleText = str(v, "people");
     const people = peopleText !== undefined ? adultIds(state, peopleText, errors) : (current?.people ?? []);
     if (unit === "pessoa" && people.length === 0) errors.push("por pessoa precisa das pessoas");
@@ -419,7 +418,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       notes: pick(str(v, "notes"), current?.notes),
       unit,
       groupLine,
-      semesters: cadence === "semestral" ? semesters : [],
+      stages: cadence === "etapas" && year ? stagesText(stages, year) : "",
       people: unit === "pessoa" ? people.map((id) => personLabel(state, id)) : [],
       dueKind,
     };
@@ -441,7 +440,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           notes: current.notes,
           unit: current.unit,
           groupLine: current.groupLine,
-          semesters: current.semesters,
+          stages: current.cadence === "etapas" ? stagesText(current.stages, current.year) : "",
           people: current.people.map((id) => personLabel(state, id)),
           dueKind: current.dueKind,
         }
@@ -468,7 +467,10 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         section_ids: unit === "secao" ? secIds : [],
         unit,
         group_line: groupLine,
-        semesters: cadence === "semestral" ? semesters : [],
+        stages:
+          cadence === "etapas"
+            ? stages.map((st) => ({ id: st.id, label: st.label, starts_on: st.startsOn, ends_on: st.endsOn }))
+            : [],
         people: unit === "pessoa" ? people : [],
         due_kind: dueKind,
         remind_days: merged.remindDays,

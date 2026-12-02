@@ -40,6 +40,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       today: ctx.today,
       sectionName: (sid) => sectionName.get(sid) ?? "Seção",
       branchOf: ctx.branchOf,
+      groupRowColor: ctx.groupRowColor,
+      scouterBranchOf: ctx.scouterBranchOf,
       currentMonth: current,
     }),
     canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
@@ -52,6 +54,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     adults: ctx.adults,
     sections: ctx.sections,
     events: ctx.events,
+    organizers: ctx.organizers,
     today: ctx.today,
   };
   return (
@@ -73,7 +76,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 <>
                   {" · evento "}
                   <Link
-                    href={`/acoes/eventos?aba=${event.external ? "outros" : "grupo"}&ano=${plan.year}#evento-${event.id}`}
+                    href={`/acoes/eventos?ano=${plan.year}#evento-${event.id}`}
                     className="font-medium text-primary hover:underline"
                   >
                     {event.title} ({shortRange(event.startsOn, event.endsOn, plan.year)})

@@ -4,14 +4,16 @@ import { rows, rpc } from "@/lib/server/pg/db";
 
 // Funções dos adultos (041): leitura de `associate_function_rows`; escritas pelas funções auditadas associates_*_function.
 
-const COLUMNS = "id, associate_id, kind, title, started_on, ended_on, section_id, section, elected";
+const COLUMNS =
+  "f.id, f.associate_id, f.kind, f.title, f.started_on, f.ended_on, f.section_id, f.section, f.elected, s.branch as section_branch";
 
 /** Funções do grupo (atuais e encerradas): base dos subgrupos Escotistas/Dirigentes e do público. */
 export async function list(db: Db, groupId: string): Promise<AssociateFunction[]> {
   return rows<AssociateFunction>(
     db,
     (sql) =>
-      sql`select ${sql.unsafe(COLUMNS)} from public.associate_function_rows where group_id = ${groupId} limit 10000`,
+      sql`select ${sql.unsafe(COLUMNS)} from public.associate_function_rows f
+        left join public.sections s on s.id = f.section_id where f.group_id = ${groupId} limit 10000`,
   );
 }
 
@@ -20,7 +22,8 @@ export async function listOf(db: Db, associateId: string): Promise<AssociateFunc
   return rows<AssociateFunction>(
     db,
     (sql) => sql`
-    select ${sql.unsafe(COLUMNS)} from public.associate_function_rows where associate_id = ${associateId} order by started_on desc nulls first`,
+    select ${sql.unsafe(COLUMNS)} from public.associate_function_rows f
+    left join public.sections s on s.id = f.section_id where f.associate_id = ${associateId} order by started_on desc nulls first`,
   );
 }
 

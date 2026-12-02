@@ -12,7 +12,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { LifeBar, LifeLegend } from "@/components/associates/life/life-bar";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesQuery } from "@/lib/associates/list";
-import { statusFilter, todayISO, type ScoutBranch } from "@/lib/associates/model";
+import { SCOUT_BRANCHES, statusFilter, todayISO, type ScoutBranch } from "@/lib/associates/model";
 import {
   expectedBranch,
   lifeBranchColor,
@@ -148,7 +148,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
             </SectionCount>
           </SectionHeader>
           <div className="hidden border-b px-4 py-2 lg:block">
-            <LifeLegend branches={["lobinho", "escoteiro", "senior", "pioneiro", "adulto"]} />
+            <LifeLegend branches={SCOUT_BRANCHES} />
           </div>
           {people.length === 0 ? (
             <EmptyState title="Ninguém neste filtro." />

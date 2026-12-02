@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { IconExternalLink } from "@tabler/icons-react";
 import { Link } from "@geas/ui/components/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
+import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { dayMonth, shortRange } from "@/lib/tasks/dates";
 import type { TimelineItem } from "@/lib/tasks/timeline";
 
@@ -26,6 +28,8 @@ export function TimelineBar({
   gridColumn: string;
   gridRow: number;
 }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   // posição dentro da peça (da preparação ao fim do evento), em fração das colunas ocupadas
   const span = item.end - item.from + 1;
   const pct = (cols: number) => `${(cols / span) * 100}%`;
@@ -33,9 +37,9 @@ export function TimelineBar({
   // a parte clara que sobra à esquerda do nome do evento, para quem prepara
   const prepWidth = item.blockStart - item.from;
   const dates = shortRange(item.startsOn, item.endsOn, year);
-  const eventHref = `/acoes/eventos?aba=${item.external ? "outros" : "grupo"}&ano=${year}#evento-${item.eventId}`;
+  const eventHref = `/acoes/eventos?ano=${year}#evento-${item.eventId}`;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <div
         className={cn(
           "group/bar relative z-10 m-0.5 min-h-8 focus-within:z-30 hover:z-30",
@@ -98,6 +102,7 @@ export function TimelineBar({
           closeDelay={100}
           render={
             <button
+              ref={trigger}
               type="button"
               className="absolute inset-0 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`${item.title}, ${dates}${item.prepLabel ? `, preparação: ${item.prepLabel}` : ""}`}
@@ -131,9 +136,14 @@ export function TimelineBar({
         )}
         <div className="flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
           {item.prepTaskId && (
-            <Link href={`/acoes/${item.prepTaskId}`} className="font-semibold text-primary hover:underline">
-              Ver preparação
-            </Link>
+            <TimelineTrackingButton
+              taskId={item.prepTaskId}
+              returnFocus={() => trigger.current}
+              onOpen={() => setOpen(false)}
+              className="font-semibold text-primary hover:underline"
+            >
+              Acompanhar ação
+            </TimelineTrackingButton>
           )}
           <Link href={eventHref} className="font-semibold text-primary hover:underline">
             Ver evento

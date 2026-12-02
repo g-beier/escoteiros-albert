@@ -20,6 +20,7 @@ import {
   deleteSpace,
   reorder,
   saveArea,
+  saveGroupRowColor,
   saveOrganizer,
   saveSpace,
 } from "@/app/(acoes)/acoes/actions";
@@ -28,6 +29,7 @@ import { Field, MultiPicker } from "@/components/tasks/fields";
 import { areaFill } from "@/lib/tasks/labels";
 import {
   AREA_COLORS,
+  AREA_COLOR_FILL,
   AREA_COLOR_LABELS,
   type Adult,
   type Area,
@@ -134,7 +136,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
   return (
     <ListCard
       title="Órgãos"
-      description="As linhas da linha do tempo, na ordem da planilha: o grupo, a Diretoria, a comunidade e os órgãos de fora (Distrito, Região, Nacional, cursos)."
+      description="Cada órgão ocupa uma linha no Calendário, na ordem definida aqui."
       count={`${organizers.length}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
@@ -146,7 +148,6 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
             <TableHead>Órgão</TableHead>
             <TableHead className="w-32">Nome curto</TableHead>
             <TableHead className="w-32">Tipo</TableHead>
-            <TableHead className="w-32">Antecedência</TableHead>
             {canManage && (
               <TableHead className="w-24">
                 <span className="sr-only">Opções</span>
@@ -178,9 +179,6 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
                   ) : (
                     <Badge variant="info">Do grupo</Badge>
                   )}
-                </TableCell>
-                <TableCell className="num">
-                  {o.leadMonths} {o.leadMonths === 1 ? "mês" : "meses"}
                 </TableCell>
                 {canManage && (
                   <TableCell>
@@ -234,22 +232,6 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
       <Field id="organizer-short" name="short" label="Nome curto">
         <Input id="organizer-short" name="short" defaultValue={organizer?.short ?? ""} maxLength={12} />
       </Field>
-      <Field
-        id="organizer-lead"
-        name="leadMonths"
-        label="Antecedência da preparação (meses)"
-        hint="Padrão: 2 nos eventos do grupo, 4 nos de outros níveis."
-      >
-        <Input
-          id="organizer-lead"
-          name="leadMonths"
-          type="number"
-          min={0}
-          max={24}
-          defaultValue={organizer?.leadMonths ?? (external ? 4 : 2)}
-          className="num"
-        />
-      </Field>
       <div className="grid content-end gap-2">
         <div className="flex items-center gap-1.5">
           <Checkbox id="organizer-external" checked={external} onCheckedChange={(v) => setExternal(v === true)} />
@@ -274,6 +256,48 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
 
 // Áreas -------------------------------------------------------------------------------------------------------------
 
+export function GroupRowColorSettings({ color, canManage }: { color: AreaColor; canManage: boolean }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <SectionCard>
+      <SectionHeader title="Cor da linha Grupo" description="Usada na linha Grupo das ações acompanhadas por seção.">
+        <Badge variant="muted" style={{ backgroundColor: AREA_COLOR_FILL[color] }}>
+          {AREA_COLOR_LABELS[color]}
+        </Badge>
+        {canManage && (
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            Alterar cor
+          </Button>
+        )}
+      </SectionHeader>
+      {editing && <GroupRowColorDialog initialColor={color} onClose={() => setEditing(false)} />}
+    </SectionCard>
+  );
+}
+
+function GroupRowColorDialog({ initialColor, onClose }: { initialColor: AreaColor; onClose: () => void }) {
+  const [color, setColor] = useState<string>(initialColor);
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Cor da linha Grupo"
+      action={saveGroupRowColor}
+      submitLabel="Salvar cor"
+      hidden={{ color }}
+    >
+      <Field id="group-row-color" name="color" label="Cor">
+        <OptionSelect
+          id="group-row-color"
+          value={color}
+          onValueChange={setColor}
+          options={AREA_COLORS.map((value) => ({ value, label: AREA_COLOR_LABELS[value] }))}
+        />
+      </Field>
+    </ActionDialog>
+  );
+}
+
 export function AreasManager({
   areas,
   adults,
@@ -292,20 +316,20 @@ export function AreasManager({
   return (
     <ListCard
       title="Áreas"
-      description="Quem responde pelas ações além das pessoas: diretorias, Diretoria, chefias e as seções (os escotistas da seção já fazem parte dela). A sigla é o nome curto na planilha."
+      description="Use áreas para atribuir ações à Diretoria, às chefias ou às seções. Os escotistas ativos já fazem parte da área da sua seção."
       count={`${areas.length}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
       newLabel="Nova área"
     >
-      <Table className="min-w-[720px]">
+      <Table className="table-fixed">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-44">Sigla</TableHead>
-            <TableHead>Área</TableHead>
-            <TableHead>Membros</TableHead>
+            <TableHead className="w-1/4 px-1.5 sm:w-44 sm:px-3">Sigla</TableHead>
+            <TableHead className="w-[30%] px-1.5 sm:px-3">Área</TableHead>
+            <TableHead className="px-1.5 sm:px-3">Membros</TableHead>
             {canManage && (
-              <TableHead className="w-24">
+              <TableHead className="w-14 px-1.5 sm:w-24 sm:px-3">
                 <span className="sr-only">Opções</span>
               </TableHead>
             )}
@@ -313,6 +337,7 @@ export function AreasManager({
         </TableHeader>
         <TableBody>
           {ordered.map((a) => {
+            const members = a.memberIds.map((id) => adultName.get(id) ?? "?").join(", ");
             const drop = drag.dropFor(a.id);
             const fill = areaFill(a.color, a.sectionId ? branchOf.get(a.sectionId) : null);
             return (
@@ -321,26 +346,34 @@ export function AreasManager({
                 {...(canManage ? drag.rowProps(a.id) : {})}
                 className={cn(drop && DROP_CLASS[drop], drag.dragKey === a.id && "opacity-50")}
               >
-                <TableCell>
-                  <div className="flex items-center gap-2">
+                <TableCell className="px-1.5 sm:px-3">
+                  <div className="flex items-center gap-1 sm:gap-2">
                     {canManage && <DragHandle id={a.id} disabled={placing} {...drag.handleProps(a.id)} />}
-                    <span className="rounded-sm px-1.5 py-0.5 text-sm font-bold" style={{ background: fill }}>
+                    <span
+                      className="min-w-0 truncate rounded-sm px-1.5 py-0.5 text-sm font-bold"
+                      title={a.short}
+                      style={{ background: fill }}
+                    >
                       {a.short}
                     </span>
                   </div>
                 </TableCell>
-                <TableCell>{a.name}</TableCell>
-                <TableCell className="text-xs">
+                <TableCell className="px-1.5 break-words whitespace-normal sm:px-3">{a.name}</TableCell>
+                <TableCell className="px-1.5 text-xs sm:px-3">
                   {a.sectionId ? (
-                    <span className="text-muted-foreground">Escotistas da seção</span>
+                    <span className="block truncate text-muted-foreground" title="Escotistas da seção">
+                      Escotistas da seção
+                    </span>
                   ) : a.memberIds.length ? (
-                    a.memberIds.map((id) => adultName.get(id) ?? "?").join(", ")
+                    <span className="block max-w-96 truncate" title={members}>
+                      {members}
+                    </span>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
                 {canManage && (
-                  <TableCell>
+                  <TableCell className="px-1.5 sm:px-3">
                     <div className="flex justify-end gap-1">
                       <Button
                         variant="ghost"
@@ -401,7 +434,7 @@ function AreaDialog({ area, adults, onClose }: { area: Area | null; adults: Adul
           name="member"
           label="Membros"
           className="sm:col-span-2"
-          hint="Quem vê as ações da área como suas."
+          hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
         >
           <MultiPicker
             id="area-members"

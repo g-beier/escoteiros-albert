@@ -123,8 +123,8 @@ export function packLanes<T extends { from: number; end: number }>(items: T[]): 
 }
 
 /**
- * Linhas da linha do tempo: um item por evento do período, com a preparação (a ação `preparacao` do evento que começa
- * mais cedo) e o fim das inscrições; agrupados por órgão, na ordem dos órgãos.
+ * Linhas da linha do tempo: um item por evento do período, com a preparação (o início da ação do evento; havendo mais
+ * de uma, a que começa mais cedo) e o fim das inscrições; agrupados por órgão, na ordem dos órgãos.
  */
 export function timelineRows(input: {
   columns: TimelineColumn[];
@@ -142,7 +142,7 @@ export function timelineRows(input: {
   const { first: firstDay, last: lastDay } = columnsRange(columns);
   const preps = new Map<string, TaskRow>();
   for (const t of tasks) {
-    if (t.kind !== "preparacao" || !t.eventId) continue;
+    if (t.kind !== "evento" || !t.eventId) continue;
     const current = preps.get(t.eventId);
     if (!current || (t.startsOn ?? "9999") < (current.startsOn ?? "9999")) preps.set(t.eventId, t);
   }
@@ -199,6 +199,7 @@ export function monthBands(columns: TimelineColumn[], months: PlanMonth[]) {
 export const monthStruck = (month: string, today: string) => month < monthOf(today);
 
 export type MonthNote = {
+  taskId: string;
   /** "*", "**"… quando a nota é de um evento do calendário; vazio nas ações do mês. */
   mark: string;
   title: string;
@@ -243,6 +244,7 @@ export function monthNotes(input: {
     for (const t of linked) {
       const { responsible, origin } = input.label(t);
       notes.get(month)!.push({
+        taskId: t.id,
         mark,
         title: t.title,
         responsible,
@@ -258,6 +260,7 @@ export function monthNotes(input: {
     if (!inMonths.has(month)) continue;
     const { responsible, origin } = input.label(t);
     notes.get(month)!.push({
+      taskId: t.id,
       mark: "",
       title: t.title,
       responsible,

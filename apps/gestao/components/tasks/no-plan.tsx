@@ -9,8 +9,8 @@ export function NoPlan({ canManage, year }: { canManage: boolean; year: number }
       title={`Sem Programa de Grupo para ${year}`}
       description={
         canManage
-          ? "Crie o plano do ano (pode começar ainda no ano anterior, na transição) e cadastre os eventos e as ações."
-          : "Um Editor das Ações ainda não criou o plano deste ano."
+          ? "Crie o plano para começar a cadastrar as ações e os eventos do ano."
+          : "O plano deste ano ainda precisa ser criado por um editor do módulo Ações."
       }
       action={
         canManage ? (

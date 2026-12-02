@@ -1,19 +1,16 @@
 // Relatórios em PDF das Ações (Doc 04 – Programa de Grupo): catálogo, nomes e conteúdo das matrizes.
 
 import { monthName } from "@/lib/tasks/dates";
-import {
-  AREA_COLOR_FILL,
-  ATTENDANCE_LABELS,
-  CHECK_LABELS,
-  type Attendance,
-  type TaskCheck,
-  type TaskRow,
-} from "@/lib/tasks/model";
+import { AREA_COLOR_FILL, CHECK_LABELS, type Attendance, type TaskCheck, type TaskRow } from "@/lib/tasks/model";
 import { responsiblesLabel, taskFill } from "@/lib/tasks/labels";
 
 export const TASK_REPORTS = [
-  { slug: "mes", title: "Página do mês", description: "As ações do mês com o acompanhamento dos meses anteriores." },
-  { slug: "programa", title: "Linha do tempo", description: "Eventos e preparações por semana, em A3 paisagem." },
+  {
+    slug: "mes",
+    title: "Acompanhamento do mês",
+    description: "As ações do mês com o acompanhamento dos meses anteriores.",
+  },
+  { slug: "programa", title: "Calendário", description: "Eventos e preparação por semana. PDF em A3, na horizontal." },
   { slug: "continuas", title: "Ações contínuas", description: "OK / NÃO de cada ação contínua, mês a mês." },
   { slug: "presenca", title: "Previsão de presença", description: "Quem pretende ir a cada evento." },
 ] as const;
@@ -73,8 +70,10 @@ export function continuousMatrix(input: {
 }
 
 /** Matriz de presença em PDF: linhas = eventos, colunas = adultos (com a cor do grupo). */
-export function attendanceText(a: Pick<Attendance, "answer" | "code"> | undefined) {
-  return a?.code ?? (a?.answer ? ATTENDANCE_LABELS[a.answer] : "");
+const ATTENDANCE_INITIALS = { sim: "S", nao: "N", parcial: "P" };
+
+export function attendanceText(a: Pick<Attendance, "answer"> | undefined) {
+  return a?.answer ? ATTENDANCE_INITIALS[a.answer] : "";
 }
 
 export const DIRECTORS_FILL = AREA_COLOR_FILL.azul;

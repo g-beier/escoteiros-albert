@@ -370,7 +370,7 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 - **Uma linha por:** evento (do grupo ou de outro órgão).
 - **Identificação:** `id` do evento; sem ele, ano + nome do evento + início.
 - **Reimportar:** Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.
-- Apagar um evento é só na tela (apaga também as ações de preparação e inscrição dele).
+- Apagar um evento é só na tela (apaga também a ação dele).
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
@@ -409,12 +409,12 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 |---|---|---|---|---|
 | `id` |  | id do app | Id da ação no app (vem da exportação). |  |
 | `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo. | 2027 |
-| `tipo` | sim | `evento`, `preparação`, `inscrição`, `contínua`, `sem data fixa`, `pontual` | Define o bloco da página do mês e como acompanhar (padrão do tipo). | preparação |
-| `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Preparação do Acampamento Geral de Grupo |
+| `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `pontual` | Define o bloco da página do mês e como acompanhar (padrão do tipo). Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. | evento |
+| `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
 | `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
-| `evento` | se preparação, inscrição | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação prepara ou acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
+| `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
 | `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. | Presidente; DME; chefias |
-| `acompanhamento` |  | `mensal`, `todo mês do ano`, `por semestre`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento, preparação e inscrição; todo mês do ano para contínua; por semestre para sem data fixa; uma vez para pontual). |  |
+| `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; todo mês do ano para contínua; por etapas (os dois semestres) para sem data fixa; uma vez para pontual). |  |
 | `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). | 01/02/2027 |
 | `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). |  |
 | `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 40) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
@@ -425,15 +425,15 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `por` (ou `unidade`, `linhas`) |  | `grupo`, `seção`, `pessoa` | Linhas da grade: grupo (uma), seção (uma por seção de `seções`) ou pessoa (uma por pessoa de `pessoas`). Vazio = o padrão do tipo. |  |
 | `linha do grupo` |  | sim/não | Por seção: também uma linha para o grupo/Diretoria. Padrão: não. |  |
-| `semestres` | se por semestre | texto (até 10) | Por semestre: `1;2` (a cada semestre ou ciclo), `1` (primeiro semestre) ou `2`. |  |
+| `etapas` (ou `semestres`) | se por etapas | texto (até 600) | Por etapas: nome e meses de cada etapa, separadas por `;`: `Escolha: jan-jul; Realização 1º sem: jan-jul; Realização 2º sem: ago-dez` (um mês só: `1º ciclo: jul`; mês do ano anterior: `nov/26`). `1;2`, `1` ou `2` = os semestres (1º jan–jul, 2º ago–dez). |  |
 | `pessoas` (ou `nominal`, `inscritos`) | se por pessoa | texto (até 1000) | Pessoas acompanhadas (não precisam ser os responsáveis), por apelido ou nome, separadas por `;`. |  |
 | `prazo` |  | `na data`, `até`, `no mês` | Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;semestres;pessoas;prazo
-;2027;preparação;Preparação do Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;
 ;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;
 ;2027;pontual;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;
 ```

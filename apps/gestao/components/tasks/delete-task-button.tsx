@@ -14,13 +14,13 @@ export function DeleteTaskButton({ taskId, title, back }: { taskId: string; titl
     <form
       action={action}
       onSubmit={(e) => {
-        if (!confirm(`Apagar a ação “${title}” e o acompanhamento dela?`)) e.preventDefault();
+        if (!confirm(`Excluir a ação “${title}” e todo o seu acompanhamento?`)) e.preventDefault();
       }}
     >
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="voltar" value={back} />
       <Button type="submit" variant="outline" disabled={pending}>
-        <IconTrash aria-hidden /> {pending ? "Apagando…" : "Apagar"}
+        <IconTrash aria-hidden /> {pending ? "Excluindo…" : "Excluir ação"}
       </Button>
     </form>
   );

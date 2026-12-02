@@ -10,6 +10,7 @@ import {
   type TimelineColumn,
   type TimelineRow,
 } from "@/lib/tasks/timeline";
+import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
 
 const LABEL = 1;
@@ -54,13 +55,13 @@ export function Timeline({
   return (
     <div className="scroll-x-reserved surface">
       <div
-        className="grid text-[11px]"
+        className="grid w-max min-w-full text-[11px]"
         style={{
           gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(4.75rem, 1fr))`,
           gridTemplateRows: `auto auto auto repeat(${Math.max(1, notesLine - 4)}, minmax(2.35rem, auto))${hasNotes ? " auto" : ""}`,
         }}
         role="table"
-        aria-label="Linha do tempo"
+        aria-label="Calendário"
       >
         {todayColumn !== null && (
           <div
@@ -71,7 +72,7 @@ export function Timeline({
         )}
         {/* meses */}
         <div
-          className="sticky left-0 z-20 border-b bg-card px-2 py-1 font-semibold"
+          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
           style={{ gridColumn: LABEL, gridRow: 1 }}
           role="columnheader"
         >
@@ -92,7 +93,7 @@ export function Timeline({
         ))}
         {/* sábados */}
         <div
-          className="sticky left-0 z-20 border-b bg-card px-2 py-0.5 text-muted-foreground"
+          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-0.5 text-muted-foreground"
           style={{ gridColumn: LABEL, gridRow: 2 }}
         >
           Sábados
@@ -111,7 +112,7 @@ export function Timeline({
         ))}
         {/* seção de serviço e tema */}
         <div
-          className="sticky left-0 z-20 border-b bg-card px-2 py-1 font-semibold"
+          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
           style={{ gridColumn: LABEL, gridRow: 3 }}
         >
           Seção de serviço · tema
@@ -136,7 +137,7 @@ export function Timeline({
         {placed.map(({ row, first }) => (
           <Fragment key={row.organizer.id}>
             <div
-              className="sticky left-0 z-20 flex items-start border-t bg-card px-2 py-1 font-semibold"
+              className="sticky left-0 z-40 flex items-start border-t border-r bg-card px-2 py-1 font-semibold"
               style={{ gridColumn: LABEL, gridRow: `${first} / span ${Math.max(1, row.lanes.length)}` }}
               role="rowheader"
             >
@@ -176,7 +177,7 @@ export function Timeline({
         {hasNotes && (
           <>
             <div
-              className="sticky left-0 z-20 border-t-2 bg-card px-2 py-1 font-semibold"
+              className="sticky left-0 z-40 border-t-2 border-r bg-card px-2 py-1 font-semibold"
               style={{ gridColumn: LABEL, gridRow: notesLine }}
               role="rowheader"
             >
@@ -192,7 +193,13 @@ export function Timeline({
                   <p key={i} className={cn("m-0 leading-snug", n.struck && "text-muted-foreground line-through")}>
                     {n.mark && <strong>{n.mark}</strong>}
                     {n.mark ? " " : ""}
-                    {n.title}
+                    <TimelineTrackingButton
+                      taskId={n.taskId}
+                      className="text-left font-medium text-primary hover:underline"
+                      label={`Acompanhar ação: ${n.title}`}
+                    >
+                      {n.title}
+                    </TimelineTrackingButton>
                     {n.origin ? ` ${n.origin}` : ""}
                     {n.responsible ? <span className="text-muted-foreground"> Resp.: {n.responsible}</span> : null}
                   </p>

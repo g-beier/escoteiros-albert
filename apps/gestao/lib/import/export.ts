@@ -1,3 +1,5 @@
+import { compareSections } from "@/lib/associates/model";
+import { stagesText } from "@/lib/tasks/stages";
 import {
   AUDIENCE_INITIAL_CHOICES,
   BRANCH_CHOICES,
@@ -414,8 +416,6 @@ export function entriesCsv(rows: EntryExport[]): string {
 
 const TASK_KIND_TEXT: Record<string, string> = {
   evento: "evento",
-  preparacao: "preparação",
-  inscricao: "inscrição",
   continua: "contínua",
   sem_data: "sem data fixa",
   pontual: "pontual",
@@ -423,13 +423,25 @@ const TASK_KIND_TEXT: Record<string, string> = {
 const TASK_CADENCE_TEXT: Record<string, string> = {
   mensal: "mensal",
   continua: "todo mês do ano",
-  semestral: "por semestre",
+  etapas: "por etapas",
   unica: "uma vez",
 };
 
+type ExportSection = { id: string; name: string; branch?: string };
+
+function sectionList(sections: ExportSection[]) {
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  return (ids: string[]) =>
+    ids
+      .map((id) => byId.get(id) ?? { id, name: "" })
+      .sort(compareSections)
+      .map((section) => section.name)
+      .join("; ");
+}
+
 /** acoes-eventos.csv com o `id`: reimportar dá tudo "igual". */
-export function taskEventsCsv(tasks: StateTasks, sections: { id: string; name: string }[]): string {
-  const sectionName = new Map(sections.map((s) => [s.id, s.name]));
+export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): string {
+  const sectionNames = sectionList(sections);
   return writeImportCsv(
     header("acoes-eventos"),
     tasks.events.map((e) => [
@@ -443,7 +455,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: { id: string; name: s
       e.timeText,
       e.location,
       e.theme,
-      e.sectionIds.map((id) => sectionName.get(id) ?? "").join("; "),
+      sectionNames(e.sectionIds),
       yesNo(e.highlight),
       showDate(e.registrationUntil),
       e.link,
@@ -454,8 +466,8 @@ export function taskEventsCsv(tasks: StateTasks, sections: { id: string; name: s
 }
 
 /** acoes.csv com o `id`; o evento pelo nome curto (ou nome), os responsáveis pela sigla ou apelido. */
-export function tasksCsv(tasks: StateTasks, sections: { id: string; name: string }[]): string {
-  const sectionName = new Map(sections.map((s) => [s.id, s.name]));
+export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
+  const sectionNames = sectionList(sections);
   const event = new Map(tasks.events.map((e) => [e.id, e]));
   const area = new Map(tasks.areas.map((a) => [a.id, a.short]));
   const adult = new Map(tasks.adults.map((a) => [a.id, a.nickname ?? a.name]));
@@ -482,13 +494,13 @@ export function tasksCsv(tasks: StateTasks, sections: { id: string; name: string
         showDate(t.dueOn),
         t.dateText,
         t.months.join(";"),
-        t.sectionIds.map((id) => sectionName.get(id) ?? "").join("; "),
+        sectionNames(t.sectionIds),
         t.origins,
         t.remindDays === null ? "" : String(t.remindDays),
         t.notes,
         t.unit === "secao" ? "seção" : t.unit,
         t.unit === "secao" ? yesNo(t.groupLine) : "",
-        t.semesters.join(";"),
+        t.cadence === "etapas" ? stagesText(t.stages, t.year) : "",
         t.people.map((id) => adult.get(id) ?? "").join("; "),
         t.dueKind === "ate" ? "até" : t.dueKind === "mes" ? "no mês" : "na data",
       ];

@@ -3,8 +3,8 @@ import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { ensureInventoryMember, pageAs } from "./support/members";
 
-// Ações (Programa de Grupo, 031–034): o Editor cria o plano do ano, cadastra um evento já com a preparação, marca o
-// acompanhamento na página do mês (que leva a marca para o mês seguinte), vê a linha do tempo e o PDF; quem só
+// Ações (Programa de Grupo, 031–036): o Editor cria o plano do ano, cadastra um evento já com a ação dele (acompanhada
+// mês a mês da preparação até o evento), marca o acompanhamento na página do mês (que leva a marca para o mês seguinte), vê a linha do tempo e o PDF; quem só
 // consulta não cadastra nem marca. O plano do ano dos testes é apagado antes e depois (leva eventos e ações).
 test.describe.configure({ mode: "serial" });
 
@@ -26,7 +26,7 @@ const dropPlan = () => psql(`delete from public.task_plans where group_id = ${gr
 test.beforeAll(dropPlan);
 test.afterAll(dropPlan);
 
-test("Editor cria o plano, o evento com a preparação e marca o mês", async ({ page }) => {
+test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ page }) => {
   await page.goto("/acoes");
   await expect(page).toHaveURL(/\/acoes\/mes\/\d{4}-\d{2}$/);
   await expect(page.locator("html")).toHaveAttribute("data-app", "acoes");
@@ -47,50 +47,49 @@ test("Editor cria o plano, o evento com a preparação e marca o mês", async ({
   await dialog.getByLabel("Origem").fill("059; calendário");
   await dialog.getByRole("button", { name: "Cadastrar" }).click();
   await expect(page.getByText("Evento cadastrado.")).toBeVisible();
-  await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ }).first()).toBeVisible();
 
-  // a preparação aparece na página do mês, com a data do evento e a origem
+  // a ação do evento aparece na página do mês, com a data do evento e a origem
   await page.goto(`/acoes/mes/${month}`);
-  const card = page.getByRole("article", { name: "Preparação do E2E Acampamento de teste" });
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
   await expect(card).toBeVisible();
   await expect(card).toContainText("DME");
   await expect(card).toContainText("(059) · (calendário)");
-  // a marca e a observação gravam na hora (sem toast; só erro avisa): confere recarregando
-  const ok = card.getByRole("group", { name: /^Marca:/ }).getByRole("button", { name: "OK" });
-  await ok.click();
-  const note = card.getByRole("textbox", { name: /^Observação:/ }).last();
-  await note.fill("Local reservado");
-  await note.press("Enter");
+  // a célula do mês abre o editor: OK e a observação gravam na hora (sem toast; só erro avisa): confere recarregando
+  await card
+    .getByRole("button", { name: /: sem marca$/ })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await card.getByRole("button", { name: /: OK$/ }).last().click();
+  await page.getByLabel("Observação").fill("Local reservado");
+  await page.getByRole("button", { name: "Salvar observação" }).click();
   await expect(async () => {
     await page.reload();
-    await expect(card.getByRole("group", { name: /^Marca:/ }).getByRole("button", { name: "OK" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(card.getByRole("textbox", { name: /^Observação:/ }).last()).toHaveValue("Local reservado");
+    await expect(card.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
   }).toPass({ timeout: 20_000 });
 
   // no mês do evento (se for outro), o mês atual aparece como histórico com a marca
   if (eventMonth !== month) {
     await page.goto(`/acoes/mes/${eventMonth}`);
-    const later = page.getByRole("article", { name: "Preparação do E2E Acampamento de teste" });
-    await expect(later.getByRole("textbox", { name: /^Observação:/ }).first()).toHaveValue("Local reservado");
+    const later = page.getByRole("article", { name: "E2E Acampamento de teste" });
+    await expect(later.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
   }
 });
 
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
-  await expect(page.getByRole("table", { name: "Linha do tempo" })).toContainText("E2E Acamp");
+  await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
   // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, e "Ver evento" leva à linha dele
   await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
   await page.getByRole("button", { name: /E2E Acampamento de teste/ }).hover();
   await expect(page.getByText("Preparação:")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ver preparação" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver ação" })).toBeVisible();
   await page.getByRole("link", { name: "Ver evento" }).click();
-  await expect(page).toHaveURL(/\/acoes\/eventos\?aba=grupo&ano=\d{4}#evento-/);
+  await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
   await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
   await page.goto("/acoes/lista");
-  await expect(page.getByRole("link", { name: "Preparação do E2E Acampamento de teste" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
   const response = await request.get(`/acoes/relatorios/mes?mes=${month}`);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/pdf");
@@ -103,9 +102,10 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   );
   const page = await pageAs(browser, VIEWER);
   await page.goto(`/acoes/mes/${month}`);
-  const card = page.getByRole("article", { name: "Preparação do E2E Acampamento de teste" });
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
   await expect(card).toBeVisible();
   await expect(page.getByRole("button", { name: "Nova ação" })).toHaveCount(0);
-  await expect(card.getByRole("group", { name: /^Marca:/ })).toHaveCount(0);
+  // as células só mostram a marca, sem botão para marcar
+  await expect(card.getByRole("button")).toHaveCount(0);
   await page.context().close();
 });

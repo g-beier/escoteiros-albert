@@ -252,17 +252,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
               module: "acoes" as const,
               count: tasks.overview.registrations.length,
               label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
-              href: "/acoes/eventos?aba=inscricoes",
-            },
-            {
-              module: "acoes" as const,
-              count: tasks.overview.attendance.length,
-              label: plural(
-                tasks.overview.attendance.length,
-                "evento esperando sua previsão de presença",
-                "eventos esperando sua previsão de presença",
-              ),
-              href: "/acoes/presenca",
+              href: "/acoes/eventos",
             },
           ]
         : []),
@@ -387,10 +377,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                 <ul className="m-0 list-none p-0">
                   {tasks.overview.registrations.map(({ event, days }) => (
                     <li key={`r-${event.id}`} className="border-t first:border-t-0">
-                      <Link
-                        href="/acoes/eventos?aba=inscricoes"
-                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                      >
+                      <Link href="/acoes/eventos" className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate">Inscrições: {shortTitle(event)}</span>
                           <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>

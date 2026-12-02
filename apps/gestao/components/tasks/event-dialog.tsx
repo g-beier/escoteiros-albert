@@ -13,18 +13,14 @@ import { ActionDialog } from "@/components/shell/action-dialog";
 import { CheckList, Field, MultiPicker, responsibleOptions } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { addMonths, monthOf } from "@/lib/tasks/dates";
-import type { EventRow, Organizer } from "@/lib/tasks/model";
-
-type Follow = "" | "preparacao" | "inscricao" | "evento";
-const FOLLOW_OPTIONS: { value: Follow; label: string }[] = [
-  { value: "preparacao", label: "Preparação (barra até o evento)" },
-  { value: "inscricao", label: "Inscrições (teremos inscritos)" },
-  { value: "evento", label: "O próprio evento, mês a mês" },
-];
+import { originsInput } from "@/lib/tasks/labels";
+import { DEFAULT_LEAD_MONTHS, type EventRow, type Organizer, type TaskRow } from "@/lib/tasks/model";
 
 /**
- * Cadastro e edição de um evento (do grupo ou de outro órgão). No cadastro, já cria a ação que o acompanha (preparação,
- * inscrições ou o próprio evento), com responsáveis e origem, para o evento aparecer na página do mês.
+ * Cadastro e edição de um evento (do grupo ou de outro órgão). O evento é a ação: o mesmo diálogo cria e edita a ação
+ * dele (`task`), acompanhada mês a mês desde o início do acompanhamento (sugestão: 4 meses antes, editável) até o mês do
+ * evento, com responsáveis, origem e, nos de fora, quem vai se inscrever. Evento de fora sem inscritos pode ficar sem
+ * ação (só na linha do tempo).
  */
 export function EventDialog({
   open,
@@ -32,25 +28,30 @@ export function EventDialog({
   context,
   organizers,
   event,
+  task,
+  startFollowing = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   context: TaskFormContext;
   organizers: Organizer[];
   event?: EventRow;
+  /** Ação do evento, quando já existe. */
+  task?: TaskRow;
+  /** Abre já com "Acompanhar" marcado (botão Acompanhar da lista). */
+  startFollowing?: boolean;
 }) {
   const { plan, areas, adults, sections } = context;
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
   const organizer = organizers.find((o) => o.id === organizerId);
   const external = organizer?.external ?? false;
   const [startsOn, setStartsOn] = useState(event?.startsOn ?? "");
-  // antecedência do órgão (2 meses nos do grupo, 4 nos de fora): sugestão para o início do acompanhamento
-  const [followStart, setFollowStart] = useState<string | null>(null);
-  const suggestedStart = startsOn ? `${addMonths(monthOf(startsOn), -(organizer?.leadMonths ?? 2))}` : "";
-  const [follow, setFollow] = useState<Follow>(event ? "" : "preparacao");
-  const [followTouched, setFollowTouched] = useState(false);
-  // de fora (regionais, cursos): só acompanha quando há inscritos, por isso o padrão é nenhuma ação
-  const shownFollow: Follow = event ? "" : followTouched ? follow : external ? "" : "preparacao";
+  // início do acompanhamento: o da ação; senão a sugestão (4 meses antes do mês do evento), editável
+  const [followStart, setFollowStart] = useState<string | null>(task?.startsOn ?? null);
+  const suggestedStart = startsOn ? addMonths(monthOf(startsOn), -DEFAULT_LEAD_MONTHS) : "";
+  const [follow, setFollow] = useState<boolean | null>(startFollowing ? true : null);
+  // com ação, sempre acompanha; sem ação, os do grupo acompanham e os de fora só quando houver inscritos
+  const shownFollow = !!task || (follow ?? (!event && !external));
   const [more, setMore] = useState(false);
   const [highlight, setHighlight] = useState(event?.highlight ?? false);
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
@@ -64,15 +65,16 @@ export function EventDialog({
       description={
         event
           ? undefined
-          : "Do grupo ou de outro órgão (Distrito, Região, cursos). A ação que o acompanha já sai junto."
+          : "Cadastre um evento do grupo ou de outro órgão. A preparação pode ser acompanhada mês a mês no próprio evento."
       }
       action={saveEvent}
-      submitLabel={event ? "Salvar" : "Cadastrar"}
+      submitLabel={event ? "Salvar alterações" : "Cadastrar evento"}
       hidden={{
         eventId: event?.id ?? "",
         planId: plan.id,
         organizerId,
-        follow: shownFollow,
+        follow: shownFollow ? "evento" : "",
+        taskId: task?.id ?? "",
         highlight: highlight ? "on" : "",
         attendance: attendance ? "on" : "",
       }}
@@ -85,7 +87,7 @@ export function EventDialog({
           options={organizers.map((o) => ({ value: o.id, label: o.name, detail: o.external ? "externo" : undefined }))}
         />
       </Field>
-      <Field id={id("short")} name="short" label="Nome curto" hint="Na linha do tempo e nos PDFs (CDE, AGG).">
+      <Field id={id("short")} name="short" label="Nome curto" hint="Usado no Calendário e nos PDFs. Ex.: CDE, AGG.">
         <Input id={id("short")} name="short" defaultValue={event?.short ?? ""} maxLength={24} />
       </Field>
       <Field id={id("title")} name="title" label="Nome do evento" className="sm:col-span-2">
@@ -124,81 +126,72 @@ export function EventDialog({
         </Field>
       ) : null}
 
-      {!event && (
+      {!task && (
+        <div className="flex items-center gap-1.5 sm:col-span-2">
+          <Checkbox id={id("follow")} checked={shownFollow} onCheckedChange={(v) => setFollow(v === true)} />
+          <Label htmlFor={id("follow")} className="font-normal">
+            {external ? "Acompanhar as inscrições" : "Acompanhar a preparação mês a mês"}
+          </Label>
+        </div>
+      )}
+      {shownFollow && (
         <>
-          <Field
-            id={id("follow")}
-            name="follow"
-            label="Acompanhar com"
-            className={external ? undefined : "sm:col-span-2"}
-          >
-            <OptionSelect
-              id={id("follow")}
-              value={shownFollow}
-              onValueChange={(value) => {
-                setFollow(value as Follow);
-                setFollowTouched(true);
-              }}
-              options={FOLLOW_OPTIONS}
-              emptyLabel={external ? "Nenhuma (sem inscritos)" : "Nenhuma ação"}
+          <Field id={id("responsible")} name="responsible" label="Responsáveis" className="sm:col-span-2">
+            <MultiPicker
+              id={id("responsible")}
+              name="responsible"
+              options={responsibleOptions(areas, adults)}
+              defaultValue={task?.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)) ?? []}
+              placeholder="Buscar área ou pessoa…"
             />
           </Field>
-          {shownFollow && (
-            <>
-              <Field id={id("responsible")} name="responsible" label="Responsáveis" className="sm:col-span-2">
-                <MultiPicker
-                  id={id("responsible")}
-                  name="responsible"
-                  options={responsibleOptions(areas, adults)}
-                  placeholder="Buscar área ou pessoa…"
-                />
-              </Field>
-              <Field
-                id={id("followStarts")}
-                name="followStartsOn"
-                label="Acompanhar a partir de"
-                hint={`Sugestão: ${organizer?.leadMonths ?? 2} meses antes (antecedência do órgão).`}
-              >
-                <Input
-                  id={id("followStarts")}
-                  name="followStartsOn"
-                  type="date"
-                  value={followStart ?? suggestedStart}
-                  onChange={(e) => setFollowStart(e.target.value)}
-                  className="num"
-                />
-              </Field>
-              {shownFollow === "inscricao" && (
-                <Field
-                  id={id("person")}
-                  name="person"
-                  label="Quem vai se inscrever"
-                  hint="Uma linha por pessoa no acompanhamento; pode completar depois."
-                  className="sm:col-span-2"
-                >
-                  <MultiPicker
-                    id={id("person")}
-                    name="person"
-                    options={adults
-                      .filter((a) => a.active)
-                      .map((a) => ({
-                        value: a.id,
-                        label: a.nickname ?? a.name,
-                        detail: a.nickname ? a.name : undefined,
-                      }))}
-                    placeholder="Buscar pessoa…"
-                  />
-                </Field>
-              )}
-              <Field
-                id={id("origins")}
-                name="origins"
-                label="Origem"
-                hint="Indicadores (059), calendário ou documento."
-              >
-                <Input id={id("origins")} name="origins" placeholder="Ex.: calendário" />
-              </Field>
-            </>
+          <Field
+            id={id("followStarts")}
+            name="followStartsOn"
+            label="Início do acompanhamento"
+            hint={`Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`}
+          >
+            <Input
+              id={id("followStarts")}
+              name="followStartsOn"
+              type="date"
+              value={followStart ?? suggestedStart}
+              onChange={(e) => setFollowStart(e.target.value)}
+              className="num"
+              required
+            />
+          </Field>
+          <Field id={id("origins")} name="origins" label="Origem" hint="Indicadores (059), calendário ou documento.">
+            <Input
+              id={id("origins")}
+              name="origins"
+              defaultValue={task ? originsInput(task.origins) : ""}
+              placeholder="Ex.: calendário"
+            />
+          </Field>
+          {(external || task?.unit === "pessoa") && (
+            <Field
+              id={id("person")}
+              name="person"
+              label="Quem vai se inscrever"
+              hint="Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
+              className="sm:col-span-2"
+            >
+              <input type="hidden" name="personField" value="on" />
+              <MultiPicker
+                id={id("person")}
+                name="person"
+                options={adults
+                  .filter((a) => a.active)
+                  .map((a) => ({
+                    value: a.id,
+                    label: a.nickname ?? a.name,
+                    detail: a.nickname ? a.name : undefined,
+                  }))}
+                defaultValue={task?.people.map((p) => p.associateId) ?? []}
+                placeholder="Buscar pessoa…"
+              />
+            </Field>
           )}
         </>
       )}
@@ -245,7 +238,7 @@ export function EventDialog({
           </Field>
           <CheckList
             name="section"
-            legend="Seções (cor na linha do tempo)"
+            legend="Seções (cor no Calendário)"
             className="sm:col-span-2"
             options={sections.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))}
             defaultValue={event?.sectionIds ?? []}

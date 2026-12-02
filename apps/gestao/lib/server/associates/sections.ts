@@ -11,7 +11,7 @@ export type Catalog = { sections: SectionItem[]; patrols: PatrolItem[] };
 export async function catalog(db: Db, groupId: string): Promise<Catalog> {
   const { sections, patrols } = await run(db, async (sql) => {
     const [sections, patrols] = await Promise.all([
-      sql`select id, branch, name, active from public.sections where group_id = ${groupId} order by name`,
+      sql`select id, branch, name, active from public.sections where group_id = ${groupId} order by branch, name`,
       sql`select id, section_id, name, active from public.patrols where group_id = ${groupId} order by name`,
     ]);
     return {

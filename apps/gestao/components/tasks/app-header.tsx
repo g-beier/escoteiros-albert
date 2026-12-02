@@ -12,16 +12,16 @@ const isSettingsPath = (path: string) => path.startsWith("/acoes/configuracoes")
  * (/acoes/<id>) fica sob "Ações". */
 const under = (prefix: string) => (path: string) => path === prefix || path.startsWith(`${prefix}/`);
 const MENU = [
-  { href: "/acoes/mes", label: "Mês", match: under("/acoes/mes") },
-  { href: "/acoes/linha-do-tempo", label: "Linha do tempo", match: under("/acoes/linha-do-tempo") },
+  { href: "/acoes/mes", label: "Acompanhamento", match: under("/acoes/mes") },
+  { href: "/acoes/linha-do-tempo", label: "Calendário", match: under("/acoes/linha-do-tempo") },
   { href: "/acoes/eventos", label: "Eventos", match: under("/acoes/eventos") },
-  { href: "/acoes/presenca", label: "Presença", match: under("/acoes/presenca") },
-  { href: "/acoes/espacos", label: "Espaços", match: under("/acoes/espacos") },
 ];
 const isListPath = (path: string) =>
   path.startsWith("/acoes") &&
   !isSettingsPath(path) &&
   !path.startsWith("/acoes/relatorios") &&
+  !under("/acoes/presenca")(path) &&
+  !under("/acoes/espacos")(path) &&
   !MENU.some((item) => item.match(path));
 
 export function AppHeader({ current, member }: { current: string; member: Member }) {

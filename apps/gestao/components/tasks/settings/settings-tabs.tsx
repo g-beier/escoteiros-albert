@@ -21,10 +21,12 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
 
 /** Configurações das Ações: todos veem; só o Editor altera. */
 export function SettingsTabs({ current }: { current: SettingsTab }) {
-  const tabs = (Object.keys(SETTINGS_LABELS) as SettingsTab[]).map((tab) => ({
-    href: `/acoes/configuracoes/${tab}`,
-    label: SETTINGS_LABELS[tab],
-    active: tab === current,
-  }));
+  const tabs = (Object.keys(SETTINGS_LABELS) as SettingsTab[])
+    .filter((tab) => tab !== "espacos")
+    .map((tab) => ({
+      href: `/acoes/configuracoes/${tab}`,
+      label: SETTINGS_LABELS[tab],
+      active: tab === current,
+    }));
   return <SectionTabs label="Configurações" tabs={tabs} />;
 }

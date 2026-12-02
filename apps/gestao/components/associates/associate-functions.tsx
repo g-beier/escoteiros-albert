@@ -19,7 +19,7 @@ import {
   isFunctionActive,
   type AssociateFunction,
 } from "@/lib/associates/controls";
-import { branchLabels, SECTION_BRANCHES, type SectionItem } from "@/lib/associates/model";
+import { branchLabels, compareSections, type SectionItem } from "@/lib/associates/model";
 import { dateBR } from "@/lib/format";
 import { Field } from "./associate-form";
 
@@ -31,11 +31,7 @@ type Dialog = { kind: "nova" } | { kind: "editar" | "encerrar" | "apagar"; fn: A
 function sectionOptions(sections: SectionItem[], currentId: string | null) {
   return sections
     .filter((s) => s.active || s.id === currentId)
-    .sort(
-      (a, b) =>
-        SECTION_BRANCHES.indexOf(a.branch) - SECTION_BRANCHES.indexOf(b.branch) ||
-        a.name.localeCompare(b.name, "pt-BR", { numeric: true }),
-    )
+    .sort(compareSections)
     .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (inativa)`, detail: branchLabels[s.branch] }));
 }
 

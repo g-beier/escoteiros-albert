@@ -30,6 +30,19 @@ export function nextBranch(branch: ScoutBranch): ScoutBranch | null {
 
 const byName = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base", numeric: true });
 
+/** Ordem das seções: ramo, depois nome. Seções sem ramo conhecido ficam por último. */
+export function compareSections(
+  a: { branch?: string | null; name: string },
+  b: { branch?: string | null; name: string },
+) {
+  const branches: readonly string[] = ALL_SCOUT_BRANCHES;
+  const rank = (branch: string | null | undefined) => {
+    const index = branches.indexOf(branch ?? "");
+    return index < 0 ? branches.length : index;
+  };
+  return rank(a.branch) - rank(b.branch) || byName(a.name, b.name);
+}
+
 // Seções e patrulhas cadastradas (db/migrations/001_schema.sql): Ramo › Seção › Patrulha ------------------
 
 export type SectionItem = { id: string; branch: ScoutBranch; name: string; active: boolean };

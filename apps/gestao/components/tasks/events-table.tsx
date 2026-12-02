@@ -9,12 +9,12 @@ import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import { deleteEvent } from "@/app/(acoes)/acoes/actions";
 import { EventDialog } from "@/components/tasks/event-dialog";
-import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
+import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
-import type { EventRow, Organizer, TaskKind } from "@/lib/tasks/model";
+import type { EventRow, Organizer, TaskRow } from "@/lib/tasks/model";
 
 /** `past`: já passou (tachado; datas comemorativas nunca). */
-export type EventLine = EventRow & { taskCount: number; canEdit: boolean; past: boolean };
+export type EventLine = EventRow & { taskCount: number; canEdit: boolean; past: boolean; task: TaskRow | null };
 
 /** Eventos do plano com órgão, local, prazo de inscrição e quantas ações os acompanham; editar, apagar e acompanhar. */
 export function EventsTable({
@@ -30,9 +30,8 @@ export function EventsTable({
   canCreate: boolean;
   showRegistration: boolean;
 }) {
-  const [editing, setEditing] = useState<EventRow | null>(null);
+  const [editing, setEditing] = useState<{ event: EventLine; follow: boolean } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [follow, setFollow] = useState<{ event: EventRow; kind: TaskKind } | null>(null);
   const [state, action, pending] = useActionState(deleteEvent, {});
   // "Ver evento" (linha do tempo, detalhe da ação) chega com #evento-<id>: destaca e leva até a linha. :target sozinho
   // não basta, porque a navegação do Next não o atualiza.
@@ -56,7 +55,7 @@ export function EventsTable({
         </div>
       )}
       {events.length === 0 ? (
-        <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento aqui.</p>
+        <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento cadastrado neste plano.</p>
       ) : (
         <div className="overflow-x-auto surface">
           <Table>
@@ -133,11 +132,7 @@ export function EventsTable({
                       {e.taskCount > 0 ? (
                         <span className="num">{e.taskCount}</span>
                       ) : canCreate ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setFollow({ event: e, kind: e.external ? "inscricao" : "preparacao" })}
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => setEditing({ event: e, follow: true })}>
                           Acompanhar
                         </Button>
                       ) : (
@@ -150,7 +145,7 @@ export function EventsTable({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => setEditing(e)}
+                            onClick={() => setEditing({ event: e, follow: false })}
                             aria-label={`Editar ${e.title}`}
                           >
                             <IconPencil aria-hidden />
@@ -158,8 +153,8 @@ export function EventsTable({
                           <form
                             action={action}
                             onSubmit={(ev) => {
-                              const extra = e.taskCount ? ` e as ${e.taskCount} ações que o acompanham` : "";
-                              if (!confirm(`Apagar o evento “${e.title}”${extra}?`)) ev.preventDefault();
+                              const extra = e.taskCount ? ` e a ação vinculada, com todo o acompanhamento` : "";
+                              if (!confirm(`Excluir o evento “${e.title}”${extra}?`)) ev.preventDefault();
                             }}
                           >
                             <input type="hidden" name="eventId" value={e.id} />
@@ -168,7 +163,7 @@ export function EventsTable({
                               size="icon-sm"
                               type="submit"
                               disabled={pending}
-                              aria-label={`Apagar ${e.title}`}
+                              aria-label={`Excluir evento: ${e.title}`}
                             >
                               <IconTrash aria-hidden />
                             </Button>
@@ -197,16 +192,9 @@ export function EventsTable({
           onOpenChange={(open) => !open && setEditing(null)}
           context={context}
           organizers={organizers}
-          event={editing}
-        />
-      )}
-      {follow && (
-        <TaskDialog
-          open
-          onOpenChange={(open) => !open && setFollow(null)}
-          context={context}
-          defaultKind={follow.kind}
-          defaultEventId={follow.event.id}
+          event={editing.event}
+          task={editing.event.task ?? undefined}
+          startFollowing={editing.follow}
         />
       )}
     </>

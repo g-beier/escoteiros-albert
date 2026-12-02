@@ -79,12 +79,12 @@ export function taskFill(
 
 /**
  * Data da ação como na coluna DATA da planilha: o texto livre ("Sempre", "A cada ciclo de programa"), senão calculado:
- * "Até 10.05" / "Até ABRIL" (prazo até), "Maio" (ação do mês), "Semestralmente" / "Primeiro semestre", o período do
+ * "Até 10.05" / "Até ABRIL" (prazo até), "Maio" (ação do mês), "Conforme etapas" (por etapas), o período do
  * evento ("16–17.01") ou a data.
  */
 export function taskDateLabel(
   task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn" | "eventRegistrationUntil"> &
-    Partial<Pick<TaskRow, "cadence" | "dueKind" | "semesters">>,
+    Partial<Pick<TaskRow, "cadence" | "dueKind">>,
   year?: number,
 ): string {
   if (task.dateText) return task.dateText;
@@ -92,15 +92,7 @@ export function taskDateLabel(
   if (task.dueOn && (task.dueKind === "ate" || task.kind === "pontual"))
     return `Até ${shortRange(task.dueOn, null, year)}`;
   if (task.dueOn) return shortRange(task.dueOn, null, year);
-  if (task.cadence === "semestral" && task.semesters?.length) {
-    return task.semesters.length === 2
-      ? "Semestralmente"
-      : task.semesters[0] === 1
-        ? "Primeiro semestre"
-        : "Segundo semestre";
-  }
-  if (task.kind === "inscricao" && task.eventRegistrationUntil)
-    return `Até ${shortRange(task.eventRegistrationUntil, null, year)}`;
+  if (task.cadence === "etapas") return "Conforme etapas";
   if (task.eventStartsOn) return shortRange(task.eventStartsOn, task.eventEndsOn, year);
   return task.kind === "continua" || task.cadence === "continua" ? "Sempre" : "";
 }

@@ -1,5 +1,5 @@
 import { FILHOTES_ENABLED } from "@/lib/features";
-import { ageInYearsMonths, type AssociateProfile, type ScoutBranch } from "./model";
+import { ageInYearsMonths, compareSections, type AssociateProfile, type ScoutBranch } from "./model";
 
 // Alertas do Associados para o Início geral: datas comemorativas por perto e jovens em período de transição de ramo.
 
@@ -288,7 +288,7 @@ export function relativeDay(days: number): string {
 export type ScouterSection = { id: string; name: string };
 
 /**
- * Seções em que a pessoa é escotista hoje (funções `escotista` em curso, com seção), na ordem do nome. Mesma regra de
+ * Seções em que a pessoa é escotista hoje (funções `escotista` em curso, com seção), na ordem dos ramos. Mesma regra de
  * `associates_section_alert_rows` (002), usada no Início para mostrar primeiro os avisos da própria seção.
  */
 export function scouterSections(
@@ -296,16 +296,17 @@ export function scouterSections(
     kind: string;
     section_id: string | null;
     section: string | null;
+    section_branch?: ScoutBranch | null;
     started_on: string | null;
     ended_on: string | null;
   }[],
   today: string,
 ): ScouterSection[] {
-  const sections = new Map<string, string>();
+  const sections = new Map<string, ScouterSection & { branch?: ScoutBranch | null }>();
   for (const f of functions) {
     if (f.kind !== "escotista" || !f.section_id) continue;
     if ((f.started_on && f.started_on > today) || (f.ended_on && f.ended_on < today)) continue;
-    sections.set(f.section_id, f.section ?? "Seção");
+    sections.set(f.section_id, { id: f.section_id, name: f.section ?? "Seção", branch: f.section_branch });
   }
-  return [...sections].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return [...sections.values()].sort(compareSections).map(({ id, name }) => ({ id, name }));
 }

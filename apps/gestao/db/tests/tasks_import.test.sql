@@ -13,7 +13,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
     'line', 2, 'year', 2027, 'organizer', 'Distrito', 'title', 'Encontro Distrital', 'short', 'ED',
     'starts_on', '2027-04-10', 'section_ids', '[]'::jsonb, 'attendance', true))),
   jsonb_build_object('kind', 'acoes', 'rows', jsonb_build_array(jsonb_build_object(
-    'line', 2, 'year', 2027, 'kind', 'inscricao', 'cadence', 'mensal', 'title', 'Inscrições no Encontro',
+    'line', 2, 'year', 2027, 'kind', 'evento', 'cadence', 'mensal', 'title', 'Inscrições no Encontro',
     'event_title', 'Encontro Distrital', 'event_starts_on', '2027-04-10', 'starts_on', '2027-01-01',
     'months', '[]'::jsonb, 'section_ids', '[]'::jsonb, 'responsibles', jsonb_build_array(jsonb_build_object('area_id', :'dme')),
     'origins', '[{"kind":"calendario"}]'::jsonb))))), 'importa evento e ação no mesmo envio');
@@ -24,7 +24,7 @@ select is((select e.title from public.tasks t join public.task_events e on e.id 
 
 -- reenviar a ação (sem id) com outra data em texto: atualiza a mesma
 select public.import_batch(:'gid_a', jsonb_build_array(jsonb_build_object('kind', 'acoes', 'rows', jsonb_build_array(jsonb_build_object(
-  'line', 2, 'year', 2027, 'kind', 'inscricao', 'cadence', 'mensal', 'title', 'Inscrições no Encontro',
+  'line', 2, 'year', 2027, 'kind', 'evento', 'cadence', 'mensal', 'title', 'Inscrições no Encontro',
   'event_id', (select id from public.task_events where title = 'Encontro Distrital'), 'starts_on', '2027-01-01',
   'date_text', 'Até 20.3', 'months', '[]'::jsonb, 'section_ids', '[]'::jsonb,
   'responsibles', jsonb_build_array(jsonb_build_object('area_id', :'dme')), 'origins', '[]'::jsonb))))) \gset

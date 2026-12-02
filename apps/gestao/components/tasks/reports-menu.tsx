@@ -24,7 +24,7 @@ export function ReportsMenu({ query }: { query: Partial<Record<(typeof TASK_REPO
       />
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuGroup>
-          {TASK_REPORTS.map((r) => (
+          {TASK_REPORTS.filter((report) => report.slug !== "presenca").map((r) => (
             <DropdownMenuItem
               key={r.slug}
               onClick={() =>

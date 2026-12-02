@@ -44,7 +44,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       entries,
       quarantined,
     ] = await Promise.all([
-      sql`select id, branch::text as branch, name, active from public.sections where group_id = ${groupId} order by name`,
+      sql`select s.id, s.branch::text as branch, s.name, s.active from public.sections s where s.group_id = ${groupId} order by s.branch, s.name`,
       sql`select p.id, p.section_id as "sectionId", p.name, p.active from public.patrols p
           join public.sections s on s.id = p.section_id where s.group_id = ${groupId} order by p.name`,
       sql`select id, name, nickname, birth_date as birth, branch::text as branch, section_id as "sectionId", patrol_id as "patrolId",
@@ -166,7 +166,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       responsibles: t.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)),
       unit: t.unit,
       groupLine: t.groupLine,
-      semesters: t.semesters,
+      stages: t.stages,
       people: t.people.map((p) => p.associateId),
       dueKind: t.dueKind,
       origins: originsInput(t.origins),
@@ -200,9 +200,9 @@ export async function exportSections(db: Db, groupId: string) {
   return rows<SectionExport>(
     db,
     (sql) => sql`
-    select s.branch::text as branch, s.name as section, null::text as patrol, s.active from public.sections s where s.group_id = ${groupId}
+    select s.branch as branch, s.name as section, null::text as patrol, s.active from public.sections s where s.group_id = ${groupId}
     union all
-    select s.branch::text, s.name, p.name, p.active from public.patrols p join public.sections s on s.id = p.section_id where s.group_id = ${groupId}
+    select s.branch, s.name, p.name, p.active from public.patrols p join public.sections s on s.id = p.section_id where s.group_id = ${groupId}
     order by 1, 2, 3 nulls first`,
   );
 }

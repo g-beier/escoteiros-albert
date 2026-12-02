@@ -41,7 +41,7 @@ select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampament
 select is((select ends_on from public.task_events where id = :'agg'), '2027-05-02'::date, 'evento de dois dias');
 
 -- Ação da Tropa (área), da DME e contínua.
-select public.task_save(:'gid_a', null, :'plano', 'preparacao', 'mensal', 'Preparação do AGG', null, :'agg', '2027-02-01',
+select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Preparação do AGG', null, :'agg', '2027-02-01',
   '2027-05-01', null, null, null, 15, null, jsonb_build_array(jsonb_build_object('area_id', :'area_tropa')),
   '[{"kind": "calendario"}, {"kind": "indicador", "code": "059"}]') as prep \gset
 select public.task_save(:'gid_a', null, :'plano', 'pontual', 'unica', 'Avaliação da Pastelada', null, null, null,
@@ -54,9 +54,9 @@ select throws_like(format($$select public.task_save(%L, null, %L, 'pontual', 'un
 select throws_like(format($$select public.task_save(%L, null, %L, 'pontual', 'unica', 'Origem ruim', null, null, null,
   null, null, null, null, null, null, %L, '[{"kind": "indicador", "code": "999"}]')$$, :'gid_a', :'plano',
   jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))), 'Indicador 999%', 'indicador precisa existir');
-select throws_like(format($$select public.task_save(%L, null, %L, 'preparacao', 'mensal', 'Sem evento', null, null, null,
+select throws_like(format($$select public.task_save(%L, null, %L, 'evento', 'mensal', 'Sem evento', null, null, null,
   null, null, null, null, null, null, %L, '[]')$$, :'gid_a', :'plano', jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
-  'Escolha o evento%', 'preparação pede evento');
+  'Escolha o evento%', 'ação do evento pede evento');
 select is((select jsonb_array_length(origins) from public.task_rows where id = :'prep'), 2, 'origens na visão');
 select is((select responsibles->0->>'label' from public.task_rows where id = :'prep'), left('Tropa Ações', 16), 'responsável pela sigla');
 

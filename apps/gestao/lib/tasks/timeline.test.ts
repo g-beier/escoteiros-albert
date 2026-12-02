@@ -8,7 +8,6 @@ const organizer = (id: string, position: number, commemorative = false): Organiz
   short: null,
   external: false,
   position,
-  leadMonths: 2,
   commemorative,
 });
 const event = (id: string, startsOn: string, endsOn: string | null = null, organizerId = "geas"): EventRow => ({
@@ -75,7 +74,7 @@ describe("faixas", () => {
     const jan = columnOf(columns, "2027-01-02")!;
     const prep = {
       id: "t1",
-      kind: "preparacao",
+      kind: "evento",
       eventId: "cde",
       startsOn: "2026-12-01",
       responsibles: [{ label: "DME" }],

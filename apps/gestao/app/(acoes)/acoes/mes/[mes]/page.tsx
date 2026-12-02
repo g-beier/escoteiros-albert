@@ -1,9 +1,7 @@
-import { notFound, redirect } from "next/navigation";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
-import { buttonVariants } from "@geas/ui/components/button";
-import { Link } from "@geas/ui/components/link";
 import { AppHeader } from "@/components/tasks/app-header";
+import { MonthPicker } from "@/components/tasks/month-picker";
 import { MonthBoard, type BoardBlock } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
@@ -12,15 +10,15 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as catalog from "@/lib/server/tasks/catalog";
 import { monthInPlan, planForMonth } from "@/lib/server/tasks/catalog";
 import { tasksContext } from "@/lib/server/tasks/context";
-import { PlanSelect } from "@/components/tasks/plan-select";
+import { TaskFilters } from "@/components/tasks/task-filters";
+import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pageSession } from "@/lib/server/session";
-import { monthName, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
+import { monthSlug, monthTitle, parseMonthSlug } from "@/lib/tasks/dates";
 import type { TaskRow } from "@/lib/tasks/model";
-import { monthBlocks } from "@/lib/tasks/monthly";
-import { neighbourMonths } from "@/lib/tasks/periods";
+import { monthBlocks, monthsWithActions } from "@/lib/tasks/monthly";
 
-type Search = { ano?: string; minhas?: string; agrupar?: string };
+type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
 
 /**
  * Página do mês (a tela principal das Ações, como as páginas mensais da planilha do Programa de Grupo): as ações
@@ -38,11 +36,11 @@ export default async function MonthPage({
   if (!month) notFound();
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const requested = search.ano && /^\d{4}$/.test(search.ano) ? Number(search.ano) : null;
-  const plan = planForMonth(await catalog.plans(member.db, member.groupId), month, requested);
-  // ano pedido que não contém este mês: vai para o mês padrão daquele plano
-  if (plan && !monthInPlan(plan, month)) redirect(`/acoes/mes?ano=${plan.year}`);
-  const ctx = await tasksContext(member, plan ? String(plan.year) : null);
+  const plans = await catalog.plans(member.db, member.groupId);
+  const primary = planForMonth(plans, month);
+  const ctx = await tasksContext(member, primary ? String(primary.year) : null);
+  const plan = ctx.plan;
+  const monthPlans = plans.filter((candidate) => monthInPlan(candidate, month));
   const path = `/acoes/mes/${mes}`;
   if (!plan) {
     return (
@@ -50,37 +48,43 @@ export default async function MonthPage({
         <AppHeader current={path} member={member} />
         <PageBody>
           <PageHeader
-            title={`Programa de Grupo – ${monthName(month)}`}
-            crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Mês" }]}
+            title={`Acompanhamento – ${monthTitle(month)}`}
+            crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Acompanhamento" }]}
           />
-          <NoPlan
-            canManage={member.tasks.canReview}
-            year={Number(month.slice(0, 4)) + (month.slice(5, 7) >= "09" ? 1 : 0)}
-          />
+          <NoPlan canManage={member.tasks.canReview} year={Number(month.slice(0, 4))} />
         </PageBody>
       </div>
     );
   }
-  const planEvents = ctx.events;
-  const [list, checks] = await Promise.all([
-    tasksData.list(member.db, member.groupId, { planId: plan.id }),
-    tasksData.checks(member.db, member.groupId, { planId: plan.id }),
+  const [allTasks, checks, filtered, otherEvents] = await Promise.all([
+    tasksData.list(member.db, member.groupId),
+    tasksData.checks(member.db, member.groupId, {}),
+    search.q?.trim()
+      ? tasksData.list(member.db, member.groupId, { planIds: monthPlans.map((owner) => owner.id), q: search.q })
+      : null,
+    Promise.all(
+      monthPlans
+        .filter((owner) => owner.id !== plan.id)
+        .map((owner) => eventsData.list(member.db, member.groupId, { planId: owner.id })),
+    ),
   ]);
+  const months = monthsWithActions(allTasks, checks, plans);
   const onlyMine = search.minhas === "1";
   const byResponsible = search.agrupar === "responsavel";
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  const transition = month < `${plan.year}-01-01`;
   const canMark = (task: TaskRow) => member.tasks.canReview || (member.tasks.canWrite && task.mine);
   const canEdit = (task: TaskRow) =>
     member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
   const blocks: BoardBlock[] = monthBlocks({
-    tasks: list,
+    tasks: filtered ?? allTasks,
     checks,
-    plan,
+    plans: monthPlans,
     month,
     today: ctx.today,
     sectionName: (id) => sectionName.get(id) ?? "Seção",
     branchOf: ctx.branchOf,
+    groupRowColor: ctx.groupRowColor,
+    scouterBranchOf: ctx.scouterBranchOf,
     onlyMine,
     byResponsible,
   }).map((block) => ({
@@ -88,21 +92,24 @@ export default async function MonthPage({
     cards: block.cards.map((card) => ({ ...card, canMark: canMark(card.task), canEdit: canEdit(card.task) })),
   }));
 
-  const { previous, next } = neighbourMonths(month, plan);
   const query = (changes: Record<string, string | null>) => {
     const params = new URLSearchParams(
-      Object.entries({ ...search, ...changes }).filter(([, v]) => typeof v === "string" && v) as [string, string][],
+      Object.entries({ ...search, ano: undefined, ...changes }).filter(([, v]) => typeof v === "string" && v) as [
+        string,
+        string,
+      ][],
     );
     const text = params.toString();
     return text ? `?${text}` : "";
   };
-  const title = `${plan.title} – ${transition ? `Transição – ${monthName(month)}/${month.slice(2, 4)}` : monthName(month)}`;
+  const title = `Acompanhamento – ${monthTitle(month)}`;
   const context = {
     plan,
     areas: ctx.areas,
     adults: ctx.adults,
     sections: ctx.sections,
-    events: planEvents,
+    events: ctx.events,
+    organizers: ctx.organizers,
     today: ctx.today,
   };
 
@@ -112,7 +119,7 @@ export default async function MonthPage({
       <PageBody>
         <PageHeader
           title={title}
-          crumbs={[{ label: "Ações", href: "/acoes" }, { label: monthName(month) }]}
+          crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Acompanhamento" }, { label: monthTitle(month) }]}
           tabs={
             <SectionTabs
               label="Agrupar"
@@ -128,51 +135,43 @@ export default async function MonthPage({
           }
           actions={
             <>
-              <PlanSelect plans={ctx.plans} current={plan.year} href={(year) => `/acoes/mes?ano=${year}`} />
+              <MonthPicker month={month} months={months} query={query({})} />
               <ReportsMenu
                 query={{
-                  mes: `ano=${plan.year}&mes=${monthSlug(month)}${onlyMine ? "&minhas=1" : ""}${byResponsible ? "&agrupar=responsavel" : ""}`,
+                  mes: query({ mes: monthSlug(month) }).slice(1),
                   programa: `ano=${plan.year}`,
                   continuas: `ano=${plan.year}`,
-                  presenca: `ano=${plan.year}`,
                 }}
               />
-              {member.tasks.canWrite && <NewTaskButton context={context} />}
+              {primary && member.tasks.canWrite && (
+                <NewTaskButton
+                  context={context}
+                  label={monthPlans.length > 1 ? `Nova ação · Plano ${plan.year}` : undefined}
+                />
+              )}
             </>
           }
           description={
             member.tasks.canWrite
-              ? "Clique numa célula para marcar (OK, NÃO, -----, data feita) e anotar a observação. Linhas = grupo, seções ou pessoas; colunas = meses, semestres ou uma só."
-              : "Seu acesso é de Consulta: só vê."
+              ? "Selecione uma célula para registrar o resultado, a data de realização ou uma observação."
+              : "Você pode consultar o acompanhamento."
           }
         >
-          <nav className="flex flex-wrap items-center gap-2" aria-label="Meses">
-            {previous ? (
-              <Link
-                href={`/acoes/mes/${monthSlug(previous)}${query({})}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <IconChevronLeft aria-hidden /> {monthName(previous)}
-              </Link>
-            ) : null}
-            {next ? (
-              <Link
-                href={`/acoes/mes/${monthSlug(next)}${query({})}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                {monthName(next)} <IconChevronRight aria-hidden />
-              </Link>
-            ) : null}
-            <Link
-              href={`${path}${query({ minhas: onlyMine ? null : "1" })}`}
-              className={buttonVariants({ variant: onlyMine ? "default" : "ghost", size: "sm" })}
-              aria-pressed={onlyMine}
-            >
-              Só as minhas
-            </Link>
-          </nav>
+          <TaskFilters />
         </PageHeader>
-        <MonthBoard blocks={blocks} context={context} canCreate={member.tasks.canWrite && !byResponsible} />
+        {(onlyMine || search.q?.trim()) && blocks.every((block) => block.cards.length === 0) ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Nenhuma ação encontrada neste mês. Ajuste ou limpe os filtros para ampliar a busca.
+          </p>
+        ) : (
+          <MonthBoard
+            blocks={blocks}
+            context={context}
+            plans={monthPlans}
+            events={[...ctx.events, ...otherEvents.flat()]}
+            canCreate={Boolean(primary) && member.tasks.canWrite && !byResponsible}
+          />
+        )}
       </PageBody>
     </div>
   );

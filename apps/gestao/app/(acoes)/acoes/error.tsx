@@ -8,14 +8,14 @@ export default function TasksError({ error, reset }: { error: Error & { digest?:
   return (
     <PageBody width="narrow">
       <PageHeader
-        title="Não foi possível carregar"
+        title="Não foi possível carregar esta página"
         crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Erro" }]}
         description={
           process.env.NODE_ENV === "production"
-            ? "Tente de novo em instantes. Se continuar, avise um administrador do Gestão."
+            ? "Tente novamente. Se o problema persistir, avise um administrador do Gestão."
             : error.message
         }
-        actions={<Button onClick={reset}>Tentar de novo</Button>}
+        actions={<Button onClick={reset}>Tentar novamente</Button>}
       />
     </PageBody>
   );

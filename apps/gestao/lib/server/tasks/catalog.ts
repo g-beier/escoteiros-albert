@@ -1,3 +1,4 @@
+import { compareSections } from "@/lib/associates/model";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 import {
@@ -116,12 +117,11 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
     short: string | null;
     external: boolean;
     position: number;
-    lead_months: number;
     commemorative: boolean;
   }>(
     db,
     (sql) =>
-      sql`select id, name, short, external, position, lead_months, commemorative from public.task_organizers
+      sql`select id, name, short, external, position, commemorative from public.task_organizers
           where group_id = ${groupId} order by position, name`,
   );
   return list.map((o) => ({
@@ -130,7 +130,6 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
     short: o.short,
     external: o.external,
     position: Number(o.position),
-    leadMonths: Number(o.lead_months),
     commemorative: o.commemorative,
   }));
 }
@@ -176,11 +175,11 @@ export async function spaces(db: Db, groupId: string): Promise<Space[]> {
 
 /** Seções do grupo (abertas a todo membro), por ramo e nome. */
 export async function sections(db: Db, groupId: string): Promise<SectionInfo[]> {
-  return rows<SectionInfo>(
+  const sections = await rows<SectionInfo>(
     db,
-    (sql) =>
-      sql`select id, name, branch::text as branch, active from public.sections where group_id = ${groupId} order by branch, name`,
+    (sql) => sql`select id, name, branch::text as branch, active from public.sections where group_id = ${groupId}`,
   );
+  return sections.sort(compareSections);
 }
 
 /** Adultos como as Ações os mostram (função `tasks_adults`: também para quem não lê o Associados). */
@@ -204,7 +203,7 @@ export async function indicators(db: Db): Promise<Indicator[]> {
 export async function saveOrganizer(
   db: Db,
   groupId: string,
-  o: { id: string | null; name: string; short: string; external: boolean; leadMonths: number; commemorative: boolean },
+  o: { id: string | null; name: string; short: string; external: boolean; commemorative: boolean },
 ) {
   return rpc(db, "task_organizer_save", {
     p_group_id: groupId,
@@ -212,7 +211,6 @@ export async function saveOrganizer(
     p_name: o.name,
     p_short: o.short,
     p_external: o.external,
-    p_lead_months: o.leadMonths,
     p_commemorative: o.commemorative,
   });
 }
@@ -268,3 +266,15 @@ export async function saveAlertPrefs(db: Db, groupId: string, prefs: AlertPrefs)
     p_window_days: prefs.windowDays,
   });
 }
+
+/** Cor da linha adicional Grupo, compartilhada pelas telas e pelo PDF. */
+export async function groupRowColor(db: Db, groupId: string): Promise<AreaColor> {
+  const [row] = await rows<{ group_row_color: AreaColor }>(
+    db,
+    (sql) => sql`select group_row_color from public.task_display_settings where group_id = ${groupId}`,
+  );
+  return row?.group_row_color ?? "azul";
+}
+
+export const saveGroupRowColor = (db: Db, groupId: string, color: AreaColor) =>
+  rpc(db, "task_group_row_color_save", { p_group_id: groupId, p_color: color });
