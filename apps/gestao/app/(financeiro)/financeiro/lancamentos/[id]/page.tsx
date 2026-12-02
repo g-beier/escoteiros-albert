@@ -19,6 +19,9 @@ import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { EntryAttachments } from "@/components/finance/entries/entry-attachments";
 import { ReviewEntryNotice } from "@/components/finance/entries/review-entry";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
+import { EntryReceipts } from "@/components/finance/receipts/receipts";
+import { receiptDefaults } from "@/lib/finance/receipts";
+import * as receiptsData from "@/lib/server/finance/receipts";
 import { describeHistory, type HistoryItem, type HistoryNames } from "@/lib/finance/entry-history";
 import type { Catalogs } from "@/components/finance/entries/entry-form";
 
@@ -163,13 +166,19 @@ export default async function EntryDetailPage({
   const [{ id }, { voltar }] = await Promise.all([params, searchParams]);
   if (!z.uuid().safeParse(id).success) notFound();
   const { member, db, canEdit, catalogs } = await loadEntryContext();
-  const [entry, statementLines, attachments, auditRows] = await Promise.all([
-    fetchEntry(db, id),
-    linkedStatementLines(db, id),
-    ATTACHMENTS_ENABLED ? attachmentsData.listForEntry(db, id) : Promise.resolve([]),
-    entryHistory(db, id),
-  ]);
+  const [entry, statementLines, attachments, auditRows, receipts, signature, waiver, pendingDonation] =
+    await Promise.all([
+      fetchEntry(db, id),
+      linkedStatementLines(db, id),
+      ATTACHMENTS_ENABLED ? attachmentsData.listForEntry(db, id) : Promise.resolve([]),
+      entryHistory(db, id),
+      receiptsData.listForEntry(db, id),
+      receiptsData.currentSignature(db, member.groupId),
+      receiptsData.waiverForEntry(db, id),
+      receiptsData.pendingForEntry(db, id),
+    ]);
   if (!entry) notFound();
+  const paymentMethodName = catalogs.paymentMethods.find((m) => m.id === entry.paymentMethodId)?.name ?? "";
   const backHref = listHref(voltar);
   const history = describeHistory(auditRows, historyNames(catalogs));
   const edited = entry.updatedAt.slice(0, 19) !== entry.createdAt.slice(0, 19);
@@ -204,6 +213,18 @@ export default async function EntryDetailPage({
         <SectionCard className="p-5">
           <EntryForm entry={entry} catalogs={catalogs} canEdit={canEdit} backHref={backHref} />
         </SectionCard>
+        {(entry.totalCents > 0 || receipts.length > 0 || waiver) && (
+          <EntryReceipts
+            entryId={id}
+            receipts={receipts}
+            canEdit={member.finance.canReview}
+            defaults={receiptDefaults(entry, paymentMethodName, receipts)}
+            signatureReady={signature !== null}
+            canSetSignature={member.finance.canAdmin}
+            waiver={waiver}
+            pending={pendingDonation}
+          />
+        )}
         {ATTACHMENTS_ENABLED && <EntryAttachments entryId={id} attachments={attachments} canEdit={canEdit} />}
         <History items={history} />
       </PageBody>

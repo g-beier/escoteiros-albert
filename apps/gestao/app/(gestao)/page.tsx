@@ -21,6 +21,8 @@ import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
+import { monthStart } from "@/lib/finance/receipts";
+import * as receiptsData from "@/lib/server/finance/receipts";
 import { dateBR, formatCents } from "@/lib/format";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
 import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
@@ -77,6 +79,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
     entriesReview,
     associatesReview,
     tasks,
+    donationsWithoutReceipt,
   ] = await Promise.all([
     finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
     finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
@@ -90,6 +93,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
     member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
     member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
     tasksOverview(member),
+    // ao fechar o mês, doação sem recibo vira pendência (o mês corrente só aparece na tela de recibos)
+    member.finance.canReview ? receiptsData.pendingBefore(db, groupId, monthStart(today)) : Promise.resolve(0),
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
@@ -131,6 +136,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
         count: pendingDocs,
         label: plural(pendingDocs, "lançamento sem documento na pasta", "lançamentos sem documento na pasta"),
         href: `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}`,
+      },
+      {
+        module: "financeiro",
+        count: donationsWithoutReceipt,
+        label: plural(
+          donationsWithoutReceipt,
+          "doação de mês fechado sem recibo",
+          "doações de meses fechados sem recibo",
+        ),
+        href: "/financeiro/recibos#sem-recibo",
       },
       {
         module: "financeiro",

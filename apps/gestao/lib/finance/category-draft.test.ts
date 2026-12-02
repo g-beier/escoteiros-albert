@@ -137,3 +137,19 @@ describe("venda de itens (Lojinha)", () => {
     expect(draftPayload(moved).nodes.find((node) => node.key === "x")?.sellsItems).toBe(false);
   });
 });
+
+describe("doação (recibo)", () => {
+  it("marca vale para as de baixo, só em receitas, e vai no payload", () => {
+    let draft = createDraft(saved);
+    [draft] = addNode(draft, "r1", "Doações de pais");
+    draft = updateNode(draft, "r1", { donation: true });
+    const rows = draftRows(draft);
+    expect(rows.filter((row) => row.donation).map((row) => row.node.name)).toEqual(["Mensalidades", "Doações de pais"]);
+    expect(rows.some((row) => row.sells)).toBe(false);
+    expect(draftChanges(draft, createDraft(saved)).toggled).toBe(1);
+    expect(draftPayload(draft).nodes.find((node) => node.key === "r1")?.donation).toBe(true);
+    const expense = updateNode(createDraft(saved), "x", { donation: true });
+    expect(draftRows(expense).find((row) => row.node.key === "x")?.donation).toBe(false);
+    expect(draftPayload(expense).nodes.find((node) => node.key === "x")?.donation).toBe(false);
+  });
+});

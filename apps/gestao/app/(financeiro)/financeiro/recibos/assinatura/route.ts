@@ -1,0 +1,15 @@
+import { NextResponse } from "next/server";
+import { errorResponse } from "@/lib/finance/export/route-helpers";
+import * as receipts from "@/lib/server/finance/receipts";
+import { financeEditorOrError } from "@/lib/server/session";
+
+/** GET /financeiro/recibos/assinatura: a imagem atual da assinatura do presidente (prévia em Configurações › Recibos). */
+export async function GET() {
+  const member = await financeEditorOrError();
+  if ("error" in member) return errorResponse(member.error, 403);
+  const png = await receipts.signatureImage(member.db, member.groupId);
+  if (!png) return errorResponse("Sem assinatura cadastrada.", 404);
+  return new NextResponse(new Uint8Array(png), {
+    headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" },
+  });
+}

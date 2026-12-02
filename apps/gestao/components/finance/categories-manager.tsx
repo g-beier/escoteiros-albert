@@ -8,6 +8,7 @@ import {
   IconDeviceFloppy,
   IconDots,
   IconPackage,
+  IconReceipt,
   IconExternalLink,
   IconEye,
   IconEyeOff,
@@ -329,7 +330,13 @@ type RowProps = {
   autoFocus: boolean;
   rowProps: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
   handleProps: HandleProps;
-  onChange: (patch: { name?: string; ledgerCode?: string | null; active?: boolean; sellsItems?: boolean }) => void;
+  onChange: (patch: {
+    name?: string;
+    ledgerCode?: string | null;
+    active?: boolean;
+    sellsItems?: boolean;
+    donation?: boolean;
+  }) => void;
   onAdd: () => void;
   onMove: () => void;
   onRemove: () => void;
@@ -468,6 +475,21 @@ function CategoryTableRow({
               {node.sellsItems ? "Venda de itens" : "Venda (herdada)"}
             </span>
           )}
+          {row.donation && (
+            <span
+              className={cn(
+                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                node.donation ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+              )}
+              title={
+                node.donation
+                  ? "Doação: o que entra nesta rubrica e nas de baixo precisa de recibo (exceto doação de empresa)"
+                  : "Doação: herdado da rubrica de cima"
+              }
+            >
+              {node.donation ? "Doação" : "Doação (herdada)"}
+            </span>
+          )}
           {!node.active && (
             <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
               Inativa
@@ -499,6 +521,11 @@ function CategoryTableRow({
                         <DropdownMenuItem onClick={() => onChange({ sellsItems: !node.sellsItems })}>
                           <IconPackage />{" "}
                           {node.sellsItems ? "Desmarcar venda de itens" : "Marcar venda de itens (Lojinha)"}
+                        </DropdownMenuItem>
+                      )}
+                      {row.kind === "receita" && (
+                        <DropdownMenuItem onClick={() => onChange({ donation: !node.donation })}>
+                          <IconReceipt /> {node.donation ? "Desmarcar doação" : "Marcar doação (pede recibo)"}
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem onClick={() => onChange({ active: !node.active })}>

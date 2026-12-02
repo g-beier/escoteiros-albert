@@ -21,6 +21,11 @@ const sections = [
     label: "Mensalidades",
     match: (path: string) => path.startsWith("/financeiro/mensalidades"),
   },
+  {
+    href: "/financeiro/recibos",
+    label: "Recibos",
+    match: (path: string) => path.startsWith("/financeiro/recibos"),
+  },
 ];
 
 export const isSettingsPath = (path: string) => path.startsWith("/financeiro/configuracoes");

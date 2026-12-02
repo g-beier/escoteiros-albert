@@ -180,6 +180,29 @@ function describe(row: AuditRow, names: HistoryNames): { title: string; changes:
       return { title: "Marcado como revisado", changes: [] };
     case "reconciliation.suggestion_rejected":
       return { title: "Sugestão de conciliação recusada", changes: [] };
+    case "ledger_entry.receipt_issued":
+      return {
+        title: `Recibo de doação nº ${details.number}/${details.year} emitido`,
+        changes: [
+          { label: "Doador", after: text(details.donor_name) },
+          ...(typeof details.amount_cents === "number" ? [{ label: "Valor", after: cents(details.amount_cents) }] : []),
+        ],
+      };
+    case "ledger_entry.receipt_canceled":
+      return {
+        title: `Recibo de doação nº ${details.number}/${details.year} cancelado`,
+        changes: [{ label: "Motivo", after: text(details.reason) }],
+      };
+    case "ledger_entry.receipt_waived":
+      return {
+        title: "Recibo de doação dispensado (doação de empresa)",
+        changes: [{ label: "Empresa", after: text(details.donor_name) }],
+      };
+    case "ledger_entry.receipt_waiver_removed":
+      return {
+        title: "Dispensa de recibo desfeita",
+        changes: [{ label: "Empresa", before: text(details.donor_name) }],
+      };
     default:
       return { title: row.action, changes: [] };
   }
