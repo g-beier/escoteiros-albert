@@ -58,7 +58,7 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await dialog.getByLabel("Nome do evento").fill("E2E Acampamento de teste");
   await dialog.getByLabel("Nome curto").fill("E2E Acamp");
   await dialog.getByLabel("Data (ou início)").fill(eventDate);
-  await dialog.getByLabel("Responsáveis").fill("DME");
+  await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await dialog.getByLabel("Origem").fill("059; calendário");
   await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
@@ -142,7 +142,7 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   // o tipo só mostra o que vale para ele: sem campo de mês nem de meses na "uma vez"
   await expect(dialog.getByLabel("Mês", { exact: true })).toHaveCount(0);
   await dialog.getByLabel("Descrição da ação").fill("E2E Inventário por seção");
-  await dialog.getByLabel("Responsáveis").fill("DME");
+  await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await chooseOption(page, "Acompanhar por", "Por seção", dialog);
   await dialog.getByRole("checkbox", { name: "Incluir uma linha para o grupo ou a Diretoria" }).check();
@@ -166,7 +166,7 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   dialog = page.getByRole("dialog", { name: "Novo cadastro" });
   await dialog.getByRole("radio", { name: /^Ação do mês/ }).click();
   await dialog.getByLabel("Descrição da ação").fill("E2E Inscrição no curso");
-  await dialog.getByLabel("Responsáveis").fill("DME");
+  await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await chooseOption(page, "Acompanhar por", "Por pessoa", dialog);
   await dialog.getByLabel("Pessoas acompanhadas").fill(NICK);
