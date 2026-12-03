@@ -1,4 +1,5 @@
-import { IconFileTypePdf } from "@tabler/icons-react";
+import type { ReactNode } from "react";
+import { IconFileTypePdf, IconLayoutList, IconLayoutRows } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
@@ -25,7 +26,7 @@ type Period = "ano" | "1s" | "2s";
 export default async function TimelinePage({
   searchParams,
 }: {
-  searchParams: Promise<{ ano?: string; periodo?: string; minhas?: string }>;
+  searchParams: Promise<{ ano?: string; periodo?: string; minhas?: string; recolher?: string }>;
 }) {
   const search = await searchParams;
   const { user, member } = await pageSession();
@@ -38,7 +39,7 @@ export default async function TimelinePage({
     );
     return `/acoes/linha-do-tempo${params.size ? `?${params}` : ""}`;
   };
-  const header = (
+  const header = (extra?: ReactNode) => (
     <PageHeader
       title={ctx.plan ? `Calendário – ${ctx.plan.title}` : "Calendário"}
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Calendário" }]}
@@ -68,11 +69,14 @@ export default async function TimelinePage({
       }
       description="Cada coluna representa uma semana, identificada pelo sábado. O evento fica na semana do início (o curso com partes, da primeira à última). A barra clara indica a preparação, “!” marca o fim das inscrições, o sábado em negrito com moldura é supersábado e o vermelho tracejado está a definir. Selecione um evento para ver os detalhes."
     >
-      <OwnershipFilter
-        checked={search.minhas === "1"}
-        href={query({ minhas: search.minhas === "1" ? undefined : "1" })}
-        label="Só os meus eventos"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <OwnershipFilter
+          checked={search.minhas === "1"}
+          href={query({ minhas: search.minhas === "1" ? undefined : "1" })}
+          label="Só os meus eventos"
+        />
+        {extra}
+      </div>
     </PageHeader>
   );
   if (!ctx.plan) {
@@ -80,7 +84,7 @@ export default async function TimelinePage({
       <div className="shell">
         <AppHeader current="/acoes/linha-do-tempo" member={member} />
         <PageBody>
-          {header}
+          {header()}
           <NoPlan canManage={member.tasks.canReview} />
         </PageBody>
       </div>
@@ -137,11 +141,31 @@ export default async function TimelinePage({
       ]),
   );
   const todayColumn = columnOf(columns, ctx.today);
+  // órgãos reduzidos a uma linha (`recolher` = ids ou "todos"); só os que têm mais de uma faixa
+  const stacked = rows.filter((row) => row.lanes.length > 1).map((row) => row.organizer.id);
+  const collapsedIds = new Set(search.recolher === "todos" ? stacked : (search.recolher?.split(",") ?? []));
+  const collapseHref = (ids: string[]) =>
+    query({ recolher: !ids.length ? undefined : ids.length === stacked.length ? "todos" : ids.join(",") });
   return (
     <div className="shell">
       <AppHeader current="/acoes/linha-do-tempo" member={member} />
       <PageBody>
-        {header}
+        {header(
+          stacked.length > 0 && (
+            <Link
+              href={collapseHref(collapsedIds.size === stacked.length ? [] : stacked)}
+              scroll={false}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {collapsedIds.size === stacked.length ? (
+                <IconLayoutRows data-icon="inline-start" aria-hidden />
+              ) : (
+                <IconLayoutList data-icon="inline-start" aria-hidden />
+              )}
+              {collapsedIds.size === stacked.length ? "Mostrar todas as linhas" : "Uma linha por órgão"}
+            </Link>
+          ),
+        )}
         {rows.length === 0 && trackingIds.size === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento ou ação no período.</p>
         ) : (
@@ -156,6 +180,12 @@ export default async function TimelinePage({
               year={plan.year}
               today={ctx.today}
               notes={notes}
+              collapsed={(id) => collapsedIds.has(id)}
+              toggleHref={(id) =>
+                collapseHref(
+                  stacked.filter((other) => (other === id ? !collapsedIds.has(id) : collapsedIds.has(other))),
+                )
+              }
             />
           </TimelineTracking>
         )}

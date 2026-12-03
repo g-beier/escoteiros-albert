@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
+import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName } from "@/lib/tasks/dates";
 import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
@@ -33,7 +35,13 @@ export function Timeline({
   year,
   today,
   notes,
+  collapsed,
+  toggleHref,
 }: {
+  /** Órgãos reduzidos a uma linha só (a primeira faixa; as outras viram "+N" no rótulo). */
+  collapsed: (organizerId: string) => boolean;
+  /** Link que recolhe ou expande as faixas de um órgão. */
+  toggleHref: (organizerId: string) => string;
   year: number;
   today: string;
   /** Faixa "Ações do mês" por mês (1º dia). */
@@ -49,8 +57,15 @@ export function Timeline({
   const bands = monthBands(columns, months);
   const supers = superSaturdays(rows);
   // linhas da grade: 1 meses, 2 sábados, 3 seção de serviço; cada órgão ocupa uma linha por faixa
-  const heights = rows.map((row) => Math.max(1, row.lanes.length));
-  const placed = rows.map((row, i) => ({ row, first: 4 + heights.slice(0, i).reduce((a, b) => a + b, 0) }));
+  // recolhido: só a primeira faixa do órgão
+  const shown = rows.map((row) => (collapsed(row.organizer.id) ? row.lanes.slice(0, 1) : row.lanes));
+  const heights = shown.map((lanes) => Math.max(1, lanes.length));
+  const placed = rows.map((row, i) => ({
+    row,
+    lanes: shown[i],
+    hidden: row.lanes.slice(shown[i].length).flat(),
+    first: 4 + heights.slice(0, i).reduce((a, b) => a + b, 0),
+  }));
   const notesLine = 4 + heights.reduce((a, b) => a + b, 0);
   const hasNotes = [...notes.values()].some((n) => n.length > 0);
   const lastLine = notesLine + (hasNotes ? 1 : 0);
@@ -140,16 +155,43 @@ export function Timeline({
             {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
           </div>
         ))}
-        {placed.map(({ row, first }) => (
+        {placed.map(({ row, lanes, hidden, first }) => (
           <Fragment key={row.organizer.id}>
             <div
-              className="sticky left-0 z-40 flex items-start border-t border-r bg-card px-2 py-1 font-semibold"
-              style={{ gridColumn: LABEL, gridRow: `${first} / span ${Math.max(1, row.lanes.length)}` }}
+              className="sticky left-0 z-40 flex items-start gap-1 border-t border-r bg-card px-1 py-1 font-semibold"
+              style={{ gridColumn: LABEL, gridRow: `${first} / span ${Math.max(1, lanes.length)}` }}
               role="rowheader"
             >
-              {row.organizer.name}
+              {row.lanes.length > 1 ? (
+                <Link
+                  href={toggleHref(row.organizer.id)}
+                  scroll={false}
+                  className="-my-0.5 grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={
+                    hidden.length
+                      ? `Mostrar todas as linhas de ${row.organizer.name}`
+                      : `Reduzir ${row.organizer.name} a uma linha`
+                  }
+                  title={hidden.length ? "Mostrar todas as linhas" : "Reduzir a uma linha"}
+                >
+                  {hidden.length ? <IconChevronRight className="size-3.5" /> : <IconChevronDown className="size-3.5" />}
+                </Link>
+              ) : (
+                <span aria-hidden className="size-5 shrink-0" />
+              )}
+              <span className="grid">
+                {row.organizer.name}
+                {hidden.length > 0 && (
+                  <span
+                    className="font-normal text-muted-foreground"
+                    title={hidden.map((item) => item.title).join(" · ")}
+                  >
+                    +{hidden.length} {hidden.length === 1 ? "evento" : "eventos"}
+                  </span>
+                )}
+              </span>
             </div>
-            {row.lanes.map((lane, laneIndex) =>
+            {lanes.map((lane, laneIndex) =>
               lane.map((item) => {
                 const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
                 const gridRow = first + laneIndex;
