@@ -11,7 +11,7 @@
     "dev:institucional": "npm run dev --workspace=@geas/institucional",
     "dev:gestao": "npm run dev --workspace=@geas/gestao",
     "build": "npm run build --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present && npm run lint:eslint --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",

@@ -1,61 +1,37 @@
+import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import eslintPluginAstro from 'eslint-plugin-astro';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
-import astroEslintParser from 'astro-eslint-parser';
-import typescriptParser from '@typescript-eslint/parser';
-
-export default [
+// Same shape as apps/gestao/eslint.config.mjs (flat config with defineConfig + globalIgnores, `npm run lint` =
+// `eslint .`, errors only), with the Astro presets instead of Next's: recommended rules, TypeScript, and the
+// jsx-a11y rules on .astro templates (the gestao gets them from eslint-config-next/core-web-vitals).
+export default defineConfig([
   js.configs.recommended,
-  ...eslintPluginAstro.configs['flat/recommended'],
   ...tseslint.configs.recommended,
+  ...eslintPluginAstro.configs['flat/recommended'],
+  ...eslintPluginAstro.configs['flat/jsx-a11y-recommended'],
   {
     languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
+      globals: { ...globals.browser, ...globals.node },
     },
   },
   {
-    files: ['**/*.astro'],
-    languageOptions: {
-      parser: astroEslintParser,
-      parserOptions: {
-        parser: '@typescript-eslint/parser',
-        extraFileExtensions: ['.astro'],
-      },
-    },
-  },
-  {
-    files: ['**/*.{js,jsx,astro}'],
-    rules: {
-      'no-mixed-spaces-and-tabs': ['error', 'smart-tabs'],
-    },
-  },
-  {
-    // Define the configuration for `<script>` tag.
-    // Script in `<script>` is assigned a virtual file name with the `.js` extension.
+    // TypeScript files and the <script> tags of .astro files (linted as virtual `.astro/*.js` files).
     files: ['**/*.{ts,tsx}', '**/*.astro/*.js'],
-    languageOptions: {
-      parser: typescriptParser,
-    },
+    languageOptions: { parser: tseslint.parser },
+  },
+  {
     rules: {
-      // Note: you must disable the base rule as it can report incorrect errors
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
-        {
-          argsIgnorePattern: '^_',
-          destructuredArrayIgnorePattern: '^_',
-        },
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
       ],
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-empty-object-type': 'off',
     },
   },
-  {
-    ignores: ['dist', 'node_modules', '.github', 'types.generated.d.ts', '.astro'],
-  },
-];
+  globalIgnores(['dist/**', '.astro/**', 'node_modules/**', 'public/~partytown/**', 'src/data/prestacao-contas/**']),
+]);
