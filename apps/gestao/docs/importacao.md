@@ -45,7 +45,34 @@ Na mesma tela dá para baixar o **modelo vazio** de cada arquivo e os **dados at
 - **Nomes de seção, patrulha, divisão e família** que não existem são criados; a pré-visualização mostra cada um como
   "nova seção…" para pegar erros de digitação antes de gravar.
 - **Dados pessoais:** só nomes, datas e vínculos. Nada de CPF, RG, endereço, telefone, e-mail ou saúde (ficam no Paxtu).
-- Os CSVs são dados do grupo (com menores): não os guarde no repositório nem em pastas compartilhadas abertas.
+- Guarde as fontes e os CSVs do grupo em `import/input/` e `import/output/`, que estão no `.gitignore`.
+
+## Gerar CSVs de uma pasta local
+
+Coloque em `import/input/` os arquivos exportados com estes nomes:
+
+| Módulo | Arquivos na pasta |
+|---|---|
+| Associados | `Doc 10.xlsx`, `Doc 13.xlsx`, `Doc 14.xlsx`, `Doc 22.xlsx` |
+| Inventário | `Doc 31.xlsx` |
+| Financeiro | `Movimentacao Financeira.csv` (exportação da aba Movimentação Financeira) |
+
+Execute na raiz do repositório. O caminho de entrada é opcional e pode apontar para uma subpasta de `import/input/`.
+
+```sh
+npm run import:csv
+```
+
+O comando converte os módulos presentes. Para Associados, inclua os quatro documentos no mesmo lote.
+Os resultados ficam em `import/output/`, numa pasta por módulo. Rodar novamente atualiza esses CSVs.
+Revise a saída dos conversores antes de enviar os CSVs pela tela **Importar**.
+Ações e Vida Escoteira ainda usam CSVs preparados conforme o contrato abaixo. Reserve `Linha do Tempo.xlsx` em
+`import/input/` para a futura conversão de Vida Escoteira.
+
+Os scripts locais estão em `import/script/`. A partir de `apps/gestao`, a prévia com o banco local pode ser executada com
+`TSX_TSCONFIG_PATH=tsconfig.json node --import tsx ../../import/script/importar.mts preview associates inventory finance`.
+O relatório da prévia fica em `import/log/`. O script `amostra-acoes.mts` usa o cadastro intermediário de 2027 e gera
+uma amostra em `import/output/actions/`.
 
 ## De onde vem cada arquivo
 

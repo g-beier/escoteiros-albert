@@ -43,3 +43,8 @@ playwright-report/
 
 # Planilhas e CSVs locais do Gestão
 /importacao-local/
+/import/*
+!/import/script/
+/import/script/*
+!/import/script/*.mjs
+!/import/script/*.mts

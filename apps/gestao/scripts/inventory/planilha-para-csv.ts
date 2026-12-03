@@ -46,8 +46,8 @@ const SHEETS: Record<string, string> = {
   "COZINHA E DESPENSA": "Cozinha e despensa",
 };
 const UNITS_SHEET = "BARRACAS";
-const HEADER_ROW = 3;
-const FIRST_ROW = 5;
+const HEADER_ROWS = [3, 2];
+const REQUIRED_HEADERS = ["QUANTIDADE", "ESTADO", "VALOR UNIT."];
 const LOJINHA = new Set(["Lenços", "Camisetas", "Moletons"]);
 const SUBDIVISION: Record<string, string> = {
   // subtítulos que viram mais de um nível
@@ -133,10 +133,16 @@ async function main() {
     splits: string[] = [];
   for (const [sheet, division] of Object.entries(SHEETS)) {
     const ws = wb.getWorksheet(sheet)!;
-    const head: Record<string, number> = {};
-    ws.getRow(HEADER_ROW).eachCell((c, col) => {
-      if (!c.isMerged || c.master.address === c.address) head[text(c).toUpperCase()] = col;
+    const headers = HEADER_ROWS.map((row) => {
+      const columns: Record<string, number> = {};
+      ws.getRow(row).eachCell((c, col) => {
+        if (!c.isMerged || c.master.address === c.address) columns[text(c).toUpperCase()] = col;
+      });
+      return { row, columns };
     });
+    const header = headers.find(({ columns }) => REQUIRED_HEADERS.every((name) => columns[name]));
+    if (!header) fail(`Aba ${sheet}: cabeçalho nas linhas 2 ou 3 deve conter ${REQUIRED_HEADERS.join(", ")}.`);
+    const head = header.columns;
     const col = {
       qtd: head["QUANTIDADE"],
       estado: head["ESTADO"],
@@ -144,13 +150,9 @@ async function main() {
       valor: head["VALOR UNIT."],
       obs: head["OBSERVAÇÕES"],
     };
-    const absent = (["qtd", "estado", "valor"] as const).filter((k) => !col[k]);
-    if (absent.length)
-      fail(
-        `Aba ${sheet}: cabeçalho da linha ${HEADER_ROW} sem ${absent.map((k) => ({ qtd: "QUANTIDADE", estado: "ESTADO", valor: "VALOR UNIT." })[k]).join(", ")} (achei: ${Object.keys(head).join(", ")}).`,
-      );
     let group = "";
-    for (let r = FIRST_ROW; r <= ws.rowCount; r++) {
+    // A linha logo abaixo do cabeçalho identifica os anos das contagens.
+    for (let r = header.row + 2; r <= ws.rowCount; r++) {
       const row = ws.getRow(r);
       const item = text(row.getCell(1));
       if (!item || /^(sub)?total/i.test(item)) continue;

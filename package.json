@@ -21,6 +21,7 @@
     "infra:reset": "npm run infra:reset --workspace=@geas/gestao",
     "test:db": "npm run test:db --workspace=@geas/gestao",
     "test:e2e": "npm run test:e2e --workspace=@geas/gestao",
+    "import:csv": "node import/script/convert.mjs",
     "prepare": "husky",
     "format:check": "prettier --check ."
   },
