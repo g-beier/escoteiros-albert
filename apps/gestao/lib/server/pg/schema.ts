@@ -903,6 +903,10 @@ export type Tables = {
     updated_at: string;
     associate_id: string | null;
     stage_id: string | null;
+    review_status: string;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+    planned: boolean;
   };
   task_display_settings: {
     group_id: string;
@@ -952,6 +956,8 @@ export type Tables = {
     pending_fields: string[] | null;
     alternatives: Json | null;
     parts: Json | null;
+    review_status: string | null;
+    outcome: string | null;
   };
   task_event_sections: {
     event_id: string;
@@ -979,6 +985,12 @@ export type Tables = {
     created_at: string;
     updated_at: string;
     pending_fields: string[];
+    review_status: string;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+    outcome: string | null;
+    outcome_by: string | null;
+    outcome_at: string | null;
   };
   task_organizers: {
     id: string;
@@ -1070,6 +1082,7 @@ export type Tables = {
     event_pending_fields: string[] | null;
     event_alternatives: Json | null;
     event_parts: Json | null;
+    review_status: string | null;
   };
   task_sections: {
     task_id: string;
@@ -1130,6 +1143,9 @@ export type Tables = {
     group_line: boolean;
     due_kind: string;
     pending_fields: string[];
+    review_status: string;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
   };
 };
 
@@ -1417,11 +1433,13 @@ export type Functions = {
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
   task_booking_save: { Args: { p_group_id: string; p_booking_id: string; p_space_id: string; p_booked_on: string; p_starts_at: string; p_ends_at: string; p_event_id: string; p_section_id: string; p_area_id: string; p_notes: string }; Returns: string };
   task_booking_set_status: { Args: { p_booking_id: string; p_status: string }; Returns: undefined };
-  task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string }; Returns: undefined };
+  task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };
   task_event_delete: { Args: { p_event_id: string }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
+  task_event_is_mine: { Args: { p_event_id: string }; Returns: boolean };
+  task_event_outcome_set: { Args: { p_event_id: string; p_outcome: string }; Returns: undefined };
   task_event_parts_set: { Args: { p_event_id: string; p_parts: Json }; Returns: undefined };
   task_event_save: { Args: { p_group_id: string; p_event_id: string; p_plan_id: string; p_organizer_id: string; p_title: string; p_short: string; p_starts_on: string; p_ends_on: string; p_time_text: string; p_location: string; p_theme: string; p_highlight: boolean; p_registration_until: string; p_link: string; p_attendance: boolean; p_notes: string; p_section_ids: string[] }; Returns: string };
   task_event_snapshot: { Args: { p_event_id: string }; Returns: Json };
@@ -1446,6 +1464,7 @@ export type Functions = {
   tasks_my_associate: { Args: { p_group_id: string }; Returns: string };
   tasks_order: { Args: { p_group_id: string; p_kind: string; p_ids: string[] }; Returns: undefined };
   tasks_require_manage: { Args: { p_group_id: string }; Returns: undefined };
+  tasks_review: { Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] }; Returns: number };
   tasks_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };

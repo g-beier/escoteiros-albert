@@ -38,7 +38,10 @@ export function MonthBoard({
   events = context.events,
   emptyMessage = "Nenhuma ação neste mês.",
   userId,
+  canReview = false,
 }: {
+  /** Editor das Ações: revisa marcas para revisar direto na caixa. */
+  canReview?: boolean;
   blocks: BoardBlock[];
   context: TaskFormContext;
   canCreate: boolean;
@@ -88,6 +91,7 @@ export function MonthBoard({
                 key={card.task.id}
                 card={card}
                 userId={userId}
+                canReview={canReview}
                 showPlan={Boolean(plans && plans.length > 1)}
                 onEdit={() => setEditing(card.task)}
               />
@@ -121,7 +125,9 @@ function Card({
   onEdit,
   showPlan,
   userId,
+  canReview,
 }: {
+  canReview: boolean;
   card: TaskCard;
   onEdit: () => void;
   showPlan: boolean;
@@ -189,7 +195,7 @@ function Card({
           {card.origin || "—"}
         </div>
       </div>
-      <CheckGrid card={card} canMark={card.canMark} userId={userId} />
+      <CheckGrid card={card} canMark={card.canMark} canReview={canReview} userId={userId} />
     </article>
   );
 }

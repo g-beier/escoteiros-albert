@@ -241,9 +241,13 @@ export type TaskRow = {
   eventAlternatives: DateOption[];
   /** Partes EAD / Presencial do evento dela. */
   eventParts: EventPart[];
+  /** Gravada ou alterada por Colaborador, esperando um Editor revisar (050). */
+  toReview: boolean;
 };
 
 export type TaskCheck = {
+  /** Id da marca (para revisar); vazio nas marcas montadas na tela (fila sem sinal). */
+  id?: string;
   taskId: string;
   /** 1º dia do mês (mensal, contínua); nulo na única e nas etapas. */
   period: string | null;
@@ -256,6 +260,10 @@ export type TaskCheck = {
   note: string | null;
   /** Dia em que a marca foi gravada (São Paulo); não aparece, só diz até que mês uma ação feita sem data aparece. */
   markedOn: string;
+  /** Data futura quando gravada: prevista, a confirmar depois do dia (050). */
+  planned?: boolean;
+  /** Gravada por Colaborador ou pela fila sem sinal, esperando um Editor revisar (050). */
+  toReview?: boolean;
 };
 
 export type TaskPlan = {
@@ -320,7 +328,14 @@ export type EventRow = {
   alternatives: DateOption[];
   /** Partes EAD / Presencial (045), por início; vazio = evento sem partes. */
   parts: EventPart[];
+  /** Gravado ou alterado por Colaborador, esperando um Editor revisar (050). */
+  toReview: boolean;
+  /** Realização confirmada depois da data (050); null = previsto. */
+  outcome: EventOutcome | null;
 };
+
+export type EventOutcome = "realizado" | "cancelado";
+export const EVENT_OUTCOME_LABELS: Record<EventOutcome, string> = { realizado: "Realizado", cancelado: "Cancelado" };
 
 export const PART_MODES = ["ead", "presencial"] as const;
 export type PartMode = (typeof PART_MODES)[number];

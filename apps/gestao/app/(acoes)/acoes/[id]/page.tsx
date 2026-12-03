@@ -89,6 +89,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           }
         />
         <MonthBoard
+          canReview={member.tasks.canReview}
           userId={member.user.id}
           blocks={[{ label: "Acompanhamento", cards: [card] }]}
           context={context}

@@ -47,6 +47,8 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   pendingFields: [],
   alternatives: [],
   parts: [],
+  toReview: false,
+  outcome: null,
 });
 
 const plan = { year: 2027, startsOn: "2026-11-01" };

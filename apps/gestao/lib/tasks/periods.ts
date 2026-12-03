@@ -136,8 +136,9 @@ export function indexChecks(checks: TaskCheck[]): Map<string, TaskCheck> {
 }
 
 /** Marca conta como feita: OK, "-----" (não se aplica) ou data feita. */
+/** Feita: OK, ----- ou com data; a marca prevista (data futura, 050) ainda não conta até ser confirmada. */
 export const isDone = (check: TaskCheck | undefined) =>
-  !!check && (check.value === "ok" || check.value === "na" || check.doneOn !== null);
+  !!check && !check.planned && (check.value === "ok" || check.value === "na" || check.doneOn !== null);
 
 const cellCheck = (task: Task, period: Period, unit: Unit, index: Map<string, TaskCheck>) =>
   index.get(
