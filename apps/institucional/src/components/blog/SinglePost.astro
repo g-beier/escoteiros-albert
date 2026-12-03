@@ -15,6 +15,12 @@ export interface Props {
 }
 
 const { post, url } = Astro.props;
+
+// Only show the update when it falls on a later day than the publication.
+const updated =
+  post.updateDate && getFormattedDate(post.updateDate) !== getFormattedDate(post.publishDate)
+    ? post.updateDate
+    : undefined;
 ---
 
 <section class="mx-auto py-8 sm:py-16 lg:py-20 print:block">
@@ -23,7 +29,20 @@ const { post, url } = Astro.props;
       <div class="mx-auto mt-0 mb-2 flex max-w-3xl flex-col justify-between px-4 sm:flex-row sm:items-center sm:px-6">
         <p>
           <Icon name="tabler:clock" class="-mt-0.5 inline-block h-4 w-4" />
-          <time datetime={String(post.publishDate)} class="inline-block">{getFormattedDate(post.publishDate)}</time>
+          <time datetime={post.publishDate.toISOString()} class="inline-block"
+            >{getFormattedDate(post.publishDate)}</time
+          >
+          {
+            updated && (
+              <>
+                {' '}
+                ·{' '}
+                <span class="inline-block">
+                  atualizado em <time datetime={updated.toISOString()}>{getFormattedDate(updated)}</time>
+                </span>
+              </>
+            )
+          }
           {
             post.author && (
               <>

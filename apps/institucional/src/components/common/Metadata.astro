@@ -18,6 +18,7 @@ const {
   description,
   openGraph = {},
   twitter = {},
+  article,
 } = Astro.props;
 
 const seoProps = merge(
@@ -64,6 +65,32 @@ const openGraphData = await adaptOpenGraphImages(seoProps.openGraph, Astro.site)
 
 const finalTitle =
   seoProps.titleTemplate && seoProps.title ? seoProps.titleTemplate.replace('%s', seoProps.title) : seoProps.title;
+
+const iso = (date?: Date) => (date ? date.toISOString() : undefined);
+const publishedTime = iso(article?.publishedTime);
+const modifiedTime = iso(article?.modifiedTime);
+const publisherName = openGraphData?.site_name || SITE?.name;
+
+const articleJsonLd = article
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: title,
+      description: seoProps.description,
+      url: seoProps.canonical,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': seoProps.canonical },
+      image: openGraphData?.images?.map((img) => img.url).filter(Boolean),
+      datePublished: publishedTime,
+      dateModified: modifiedTime || publishedTime,
+      inLanguage: openGraphData?.locale,
+      articleSection: article.section,
+      keywords: article.tags?.length ? article.tags.join(', ') : undefined,
+      author: article.author
+        ? { '@type': 'Person', name: article.author }
+        : { '@type': 'Organization', name: publisherName, url: Astro.site?.href },
+      publisher: { '@type': 'Organization', name: publisherName, url: Astro.site?.href },
+    }
+  : undefined;
 ---
 
 <title>{finalTitle}</title>
@@ -96,6 +123,15 @@ const finalTitle =
     </>
   ))
 }
+
+{publishedTime && <meta property="article:published_time" content={publishedTime} />}
+{modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+{modifiedTime && <meta property="og:updated_time" content={modifiedTime} />}
+{article?.author && <meta property="article:author" content={article.author} />}
+{article?.section && <meta property="article:section" content={article.section} />}
+{article?.tags?.map((tag) => <meta property="article:tag" content={tag} />)}
+
+{articleJsonLd && <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />}
 
 <!-- Twitter -->
 <meta name="twitter:card" content={seoProps.twitter?.cardType || 'summary'} />

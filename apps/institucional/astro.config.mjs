@@ -31,10 +31,53 @@ import { fileURLToPath } from 'url';
 import partytown from '@astrojs/partytown';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const SITE_URL = 'https://escoteirosalbert.com.br';
+const OUT_DIR = path.join(__dirname, 'dist');
+
+/**
+ * Sitemap <lastmod> only where the date is real: Google ignores lastmod once it proves
+ * inaccurate (the build date on every page is). Posts use their own article:modified_time
+ * (updateDate) or article:published_time, read from the built HTML so the date matches what
+ * the page itself says; the blog list's first page uses the newest publication (updating an
+ * old post does not change the list). Other pages omit it. Runs at astro:build:done, after
+ * the pages are written.
+ */
+/** @type {Map<string, string> | undefined} */
+let postDates;
+const loadPostDates = () => {
+  if (postDates) return postDates;
+  /** @type {Map<string, string>} */
+  const dates = new Map();
+  let newestPublished = '';
+  /** @param {string} dir */
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.html')) {
+        const html = fs.readFileSync(full, 'utf8');
+        const meta = (/** @type {string} */ name) =>
+          html.match(new RegExp(`<meta property="article:${name}" content="([^"]+)"`))?.[1];
+        const published = meta('published_time');
+        const date = meta('modified_time') || published;
+        if (!date) continue;
+        const rel = path.relative(OUT_DIR, full).split(path.sep).join('/');
+        dates.set('/' + rel.replace(/(^|\/)index\.html$/, '').replace(/\.html$/, ''), date);
+        if (published && published > newestPublished) newestPublished = published;
+      }
+    }
+  };
+  if (fs.existsSync(OUT_DIR)) walk(OUT_DIR);
+  if (newestPublished) dates.set(`/${blogConfig?.list?.pathname || 'blog'}`, newestPublished);
+  postDates = dates;
+  return dates;
+};
+
 // https://astro.build/config
 
 export default defineConfig({
-  site: 'https://escoteirosalbert.com.br',
+  site: SITE_URL,
   output: 'static',
   integrations: [
     astrowind({ config: './src/config.yaml' }),
@@ -42,7 +85,9 @@ export default defineConfig({
     sitemap({
       filter: (page) => !noindexPathPrefixes.some((prefix) => new URL(page).pathname.startsWith(prefix)),
       serialize(item) {
-        return { ...item, lastmod: new Date().toISOString().split('T')[0] };
+        const pathname = new URL(item.url).pathname.replace(/\/$/, '') || '/';
+        const lastmod = loadPostDates().get(pathname);
+        return lastmod ? { ...item, lastmod } : item;
       },
     }),
     mdx(),
