@@ -4,7 +4,10 @@ import type { DocumentProps } from "@react-pdf/renderer";
 import { Doc10Report } from "@/components/associates/reports/doc10-report";
 import { Doc13Report } from "@/components/associates/reports/doc13-report";
 import { Doc14Report } from "@/components/associates/reports/doc14-report";
+import { Doc22Report } from "@/components/associates/reports/doc22-report";
 import { LifeReportDocument } from "@/components/associates/reports/life-report";
+import { PendingReportDocument } from "@/components/associates/reports/pending-report";
+import { hiddenDirectorates } from "@/lib/associates/controls";
 import { reportBySlug, reportFilename, reportFooterName, type ReportInfo } from "@/lib/associates/reports";
 import { todayISO } from "@/lib/associates/model";
 import { errorResponse } from "@/lib/finance/export/route-helpers";
@@ -13,7 +16,8 @@ import * as reports from "@/lib/server/associates/reports";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { associatesReaderOrError } from "@/lib/server/session";
 
-type Context = { db: Db; groupId: string; report: ReportInfo; issuedOn: string };
+/** `search`: a query string (ex.: `ocultar=` do controle de dados, as diretorias escondidas na tela). */
+type Context = { db: Db; groupId: string; report: ReportInfo; issuedOn: string; search: URLSearchParams };
 type Builder = (context: Context) => Promise<ReactElement<DocumentProps>>;
 
 /** Montador de cada relatório (slug do catálogo `REPORTS`). */
@@ -54,10 +58,28 @@ const BUILDERS: Record<string, Builder> = {
         issuedOn={issuedOn}
       />
     ) as ReactElement<DocumentProps>,
+  "doc-22": async ({ db, groupId, report, issuedOn, search }) =>
+    (
+      <Doc22Report
+        doc={await reports.doc22(db, groupId, issuedOn, hiddenDirectorates(search.get("ocultar")))}
+        title={report.title}
+        footerName={reportFooterName(report)}
+        issuedOn={issuedOn}
+      />
+    ) as ReactElement<DocumentProps>,
+  pendencias: async ({ db, groupId, report, issuedOn, search }) =>
+    (
+      <PendingReportDocument
+        doc={await reports.pendingReport(db, groupId, issuedOn, hiddenDirectorates(search.get("ocultar")))}
+        title={report.title}
+        footerName={reportFooterName(report)}
+        issuedOn={issuedOn}
+      />
+    ) as ReactElement<DocumentProps>,
 };
 
 /**
- * GET /associados/relatorios/<relatorio>[?baixar=1]: o relatório em PDF (A4, layout comum de components/reports/).
+ * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias>]: o relatório em PDF (A4, layout comum de components/reports/).
  * Qualquer membro do grupo (é leitura, sob RLS). Abre no navegador; `baixar=1` baixa o arquivo.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ relatorio: string }> }) {
@@ -69,7 +91,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const issuedOn = todayISO();
   try {
-    const pdf = await renderReport(await build({ db: member.db, groupId: member.groupId, report, issuedOn }));
+    const pdf = await renderReport(
+      await build({ db: member.db, groupId: member.groupId, report, issuedOn, search: request.nextUrl.searchParams }),
+    );
     return pdfResponse(pdf, reportFilename(report, issuedOn), request.nextUrl.searchParams.get("baixar") === "1");
   } catch (error) {
     console.error("relatório", report.slug, error);

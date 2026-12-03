@@ -43,6 +43,20 @@ export const REPORTS: ReportInfo[] = [
     description:
       "Jovens e adultos escotistas ou dirigentes: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
   },
+  {
+    slug: "doc-22",
+    number: "22",
+    title: "Controle de dados",
+    description:
+      "A matriz inteira do controle de dados em A4 paisagem: jovens e responsáveis, depois adultos, item por item.",
+  },
+  {
+    slug: "pendencias",
+    number: null,
+    title: "Relatório de pendências",
+    description:
+      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e responsáveis), adultos por função.",
+  },
 ];
 
 export const reportBySlug = (slug: string) => REPORTS.find((report) => report.slug === slug) ?? null;

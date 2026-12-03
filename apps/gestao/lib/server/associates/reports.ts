@@ -1,3 +1,11 @@
+import {
+  buildDoc22,
+  buildPendingReport,
+  type ControlReportInput,
+  type Doc22,
+  type PendingReport,
+} from "@/lib/associates/control-reports";
+import type { Directorate } from "@/lib/associates/controls";
 import { buildDoc10, type Doc10 } from "@/lib/associates/doc10";
 import { buildDoc13, type Doc13 } from "@/lib/associates/doc13";
 import { buildDoc14, type Doc14 } from "@/lib/associates/doc14";
@@ -74,4 +82,36 @@ export async function lifeReport(db: Db, groupId: string, today: string): Promis
     exclusions: data.exclusions,
     today,
   });
+}
+
+async function controlInput(
+  db: Db,
+  groupId: string,
+  today: string,
+  hidden: readonly Directorate[],
+): Promise<ControlReportInput> {
+  const [people, fns, catalog, links, items, statuses] = await Promise.all([
+    associates.list(db, groupId),
+    functions.list(db, groupId),
+    sections.catalog(db, groupId),
+    relatives.links(db, groupId),
+    controls.items(db, groupId),
+    controls.statuses(db, groupId),
+  ]);
+  return { associates: people, functions: fns, sections: catalog.sections, links, items, statuses, hidden, today };
+}
+
+/** Doc 22 – Controle de dados (a matriz inteira). `hidden`: diretorias ocultas na tela. */
+export async function doc22(db: Db, groupId: string, today: string, hidden: readonly Directorate[]): Promise<Doc22> {
+  return buildDoc22(await controlInput(db, groupId, today, hidden));
+}
+
+/** Relatório de pendências do controle de dados. */
+export async function pendingReport(
+  db: Db,
+  groupId: string,
+  today: string,
+  hidden: readonly Directorate[],
+): Promise<PendingReport> {
+  return buildPendingReport(await controlInput(db, groupId, today, hidden));
 }

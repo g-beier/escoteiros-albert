@@ -14,10 +14,23 @@ import {
 import { REPORTS, reportFooterName } from "@/lib/associates/reports";
 
 /**
- * Relatórios em PDF do Associados (A4, layout comum), num diálogo da lista de associados: abrir no navegador ou
- * baixar. Os PDFs saem de /associados/relatorios/<slug>. `toReview`: cadastros para revisar, que saem em vermelho.
+ * Relatórios em PDF do Associados (layout comum), num diálogo: abrir no navegador ou baixar. Os PDFs saem de
+ * /associados/relatorios/<slug>. `toReview`: cadastros para revisar, que saem em vermelho. `slugs`: só estes
+ * relatórios (padrão: todos); `query`: levada a cada PDF (ex.: `?ocultar=` do controle de dados), com `note` dizendo
+ * o que ela faz.
  */
-export function ReportsDialog({ toReview }: { toReview: number }) {
+export function ReportsDialog({
+  toReview = 0,
+  slugs,
+  query = "",
+  note,
+}: {
+  toReview?: number;
+  slugs?: string[];
+  query?: string;
+  note?: string;
+}) {
+  const reports = slugs ? REPORTS.filter((report) => slugs.includes(report.slug)) : REPORTS;
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="outline" size="lg" />}>
@@ -26,7 +39,9 @@ export function ReportsDialog({ toReview }: { toReview: number }) {
       <DialogContent className="w-[min(40rem,calc(100%-2rem))]">
         <DialogHeader>
           <DialogTitle>Relatórios</DialogTitle>
-          <DialogDescription>Documentos do grupo em PDF (A4), gerados com os dados de hoje.</DialogDescription>
+          <DialogDescription>
+            Documentos do grupo em PDF (A4), gerados com os dados de hoje.{note ? ` ${note}` : ""}
+          </DialogDescription>
         </DialogHeader>
         {toReview > 0 && (
           <p
@@ -44,8 +59,9 @@ export function ReportsDialog({ toReview }: { toReview: number }) {
           </p>
         )}
         <ul className="m-0 list-none surface p-0">
-          {REPORTS.map((report) => {
+          {reports.map((report) => {
             const href = `/associados/relatorios/${report.slug}`;
+            const params = new URLSearchParams(query);
             const name = reportFooterName(report);
             return (
               <li key={report.slug} className="flex flex-wrap items-center gap-3 border-t px-3 py-2.5 first:border-t-0">
@@ -56,7 +72,7 @@ export function ReportsDialog({ toReview }: { toReview: number }) {
                 </div>
                 <div className="flex gap-1.5">
                   <a
-                    href={href}
+                    href={params.size ? `${href}?${params}` : href}
                     target="_blank"
                     rel="noopener"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -65,7 +81,7 @@ export function ReportsDialog({ toReview }: { toReview: number }) {
                     Abrir PDF
                   </a>
                   <a
-                    href={`${href}?baixar=1`}
+                    href={`${href}?${new URLSearchParams([...params, ["baixar", "1"]])}`}
                     className={buttonVariants({ variant: "ghost", size: "sm" })}
                     aria-label={`Baixar ${name}`}
                   >

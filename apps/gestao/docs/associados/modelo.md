@@ -111,6 +111,15 @@ vigente) e **Doc 14a – Datas de promessa** (por mês da promessa, por dia,
 ano e nome, data curta "17/1/26" e cor do ramo ou função; na página seguinte, "Sem promessa": ativos sem data
 registrada, para conferir).
 
+Do controle de dados (também pelo botão **Relatórios** da tela Controle de dados, só com estes dois, que leva as
+diretorias ocultas na tela): **Doc 22 – Controle de dados** (A4 paisagem, a matriz inteira dos ativos: parte Jovens e
+responsáveis, por seção, cada jovem com os responsáveis logo abaixo; parte Adultos, por função (escotista, dirigente,
+outras, sem função); nome do item girado no cabeçalho, repetido em toda página; família não se parte; última linha =
+OK / a quem se aplica) e **Relatório de pendências** (A4 retrato, as mesmas partes e grupos, só quem tem pendência,
+uma linha por pendência com o item, a situação e uma célula OK em branco para marcar à mão quando resolvida, linha grossa entre um associado (com os seus responsáveis) e o seguinte; o jovem em dia aparece quando um responsável tem pendência; no fim de cada
+parte, os desligados com itens "a remover"). Pendência = pendente, desatualizado, a verificar, a remover ou sem
+registro, como a contagem da tela.
+
 Doc 10, regras:
 - Parte 1, por seção (ramos na ordem, depois nome): escotistas da seção × jovens com registro definitivo e provisório
   (campo **Registro** do cadastro; novos começam provisórios). Depois: total de escotistas, Diretoria (eleitos em

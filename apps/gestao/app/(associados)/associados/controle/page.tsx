@@ -2,32 +2,27 @@ import { Link } from "@geas/ui/components/link";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
+import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { ControlFilters } from "@/components/associates/control-filters";
 import { ControlLegend, ControlMatrix, type MatrixRow } from "@/components/associates/control-matrix";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesQuery } from "@/lib/associates/list";
+import { controlBlocks } from "@/lib/associates/control-rows";
 import {
-  activeFunctionKinds,
-  associateAudiences,
   audienceFromSlug,
   audienceLabels,
   audienceSlugs,
   filterBlocks,
-  FUNCTION_KINDS,
-  functionKindLabels,
   hiddenDirectorates,
+  hiddenParam,
   MATRIX_AUDIENCES,
   matrixGroups,
   pendingCount,
   relativesOnce,
   rowHasPending,
-  scouterSections,
   statusMap,
-  type MatrixBlock,
-  type MatrixPerson,
 } from "@/lib/associates/controls";
-import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows } from "@/lib/associates/relatives";
-import { branchLabels, todayISO } from "@/lib/associates/model";
+import { todayISO } from "@/lib/associates/model";
 import * as associatesData from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as functionsData from "@/lib/server/associates/functions";
@@ -63,39 +58,20 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   ]);
   const groups = matrixGroups(allItems, audience, hidden);
   const items = groups.flatMap((group) => group.items);
-  const kinds = activeFunctionKinds(functions, today);
-  const scouterOf = scouterSections(functions, today);
   const map = statusMap(statuses);
   const itemIds = new Set(items.map((item) => item.id));
   const withRecord = new Set(
     statuses.flatMap((row) => (row.associate_id && itemIds.has(row.item_id) ? [row.associate_id] : [])),
   );
-  const linksOf = linksByAssociate(links);
-  const activeAssociates = new Set(associates.filter((a) => a.active).map((a) => a.id));
-  const activeRelatives = activeRelativeIds(links, activeAssociates);
-
-  const blocks: MatrixBlock[] = associates
-    .map((a): MatrixPerson => {
-      const own = kinds.get(a.id);
-      const detail =
-        a.branch === "adulto"
-          ? own
-            ? FUNCTION_KINDS.filter((k) => own.has(k))
-                .map((k) =>
-                  k === "escotista" && scouterOf.has(a.id)
-                    ? `${functionKindLabels[k]} (${scouterOf.get(a.id)!.join(", ")})`
-                    : functionKindLabels[k],
-                )
-                .join(" · ")
-            : "Sem função"
-          : (a.section ?? branchLabels[a.branch]);
-      return { id: a.id, name: a.name, active: a.active, audiences: associateAudiences(a.branch), detail };
-    })
-    .filter((p) => p.audiences.includes(audience) && (p.active || (search.desligados === "1" && withRecord.has(p.id))))
-    .map((person) => ({
-      person,
-      relatives: relativeRows(linksOf.get(person.id) ?? [], activeRelatives, activeAssociates),
-    }));
+  // casa de cada responsável na ordem da lista inteira (antes dos filtros): legal, depois mãe/pai, depois o primeiro
+  const { blocks, homes } = controlBlocks({
+    associates,
+    functions,
+    links,
+    audience,
+    today,
+    include: (p) => p.active || (search.desligados === "1" && withRecord.has(p.id)),
+  });
   const pendingCells = pendingCount(
     blocks.flatMap((b) => [b.person, ...b.relatives]),
     items,
@@ -104,8 +80,6 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const pendingOnly = search.pendencias === "1";
   // filtra e só então tira o responsável repetido (fica sob o primeiro irmão mostrado); com "só pendências", sai o
   // irmão que só entrava pela pendência do responsável já mostrado acima
-  // casa de cada responsável na ordem da lista inteira (antes dos filtros): legal, depois mãe/pai, depois o primeiro
-  const homes = relativeHomes(links, new Map(blocks.map((block, index) => [block.person.id, index])));
   const shown = relativesOnce(
     filterBlocks(blocks, items, map, { matches: (name) => matchesQuery(name, search.q), pendingOnly }),
     homes,
@@ -141,6 +115,9 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     active: a === audience,
   }));
   const canEdit = member.associates.canWrite;
+  // PDFs com as mesmas diretorias ocultas da tela (os dois públicos, sempre só os ativos)
+  const pdfQuery = hidden.length ? `ocultar=${hiddenParam(hidden)}` : "";
+
   const audienceText = audienceLabels[audience].toLowerCase();
 
   return (
@@ -151,6 +128,13 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           title="Controle de dados"
           crumbs={[{ label: "Associados", href: "/associados" }, { label: "Controle de dados" }]}
           tabs={<SectionTabs label="Público" tabs={tabs} />}
+          actions={
+            <ReportsDialog
+              slugs={["doc-22", "pendencias"]}
+              query={pdfQuery}
+              note={hidden.length ? "Sem as diretorias ocultas na tela." : undefined}
+            />
+          }
           description={
             <>
               Acompanhamento dos registros individuais (Paxtu, fichas, canais):{" "}
