@@ -6,7 +6,7 @@ import { Link } from "@geas/ui/components/link";
 import { CheckGrid } from "@/components/tasks/check-grid";
 import type { MonthCard } from "@/lib/tasks/monthly";
 
-export type TimelineTrackingCard = { card: MonthCard; canMark: boolean };
+export type TimelineTrackingCard = { card: MonthCard; canMark: boolean; canReview?: boolean };
 
 const OpenTracking = createContext<(taskId: string, returnTo: HTMLButtonElement | null) => void>(() => {});
 
@@ -47,7 +47,12 @@ export function TimelineTracking({
                 </DialogDescription>
               </DialogHeader>
               <div className="min-w-0">
-                <CheckGrid key={selected.card.task.id} card={selected.card} canMark={selected.canMark} />
+                <CheckGrid
+                  key={selected.card.task.id}
+                  card={selected.card}
+                  canMark={selected.canMark}
+                  canReview={selected.canReview}
+                />
               </div>
               <Link
                 href={`/acoes/${selected.card.task.id}`}

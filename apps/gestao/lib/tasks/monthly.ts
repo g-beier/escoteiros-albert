@@ -59,6 +59,8 @@ export type MonthCard = {
   /** cells[linha][coluna] */
   cells: GridCellView[][];
   state: TaskState;
+  /** Hoje (São Paulo) no servidor: a caixa decide "prevista" / "a confirmar" (050). */
+  today: string;
 };
 
 /** Texto da célula: a data feita ("4.4"), senão a marca, senão "-----" quando não se aplica. */
@@ -140,6 +142,7 @@ export function monthCard(input: {
     origin: originsLabel(task.origins),
     ...gridView(),
     state: taskState(task, checks, plan, today),
+    today,
   };
 }
 

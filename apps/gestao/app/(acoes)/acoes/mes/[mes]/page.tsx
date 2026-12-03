@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { AppHeader } from "@/components/tasks/app-header";
+import { ReviewNotices } from "@/components/tasks/review-notices";
+import { reviewQueue } from "@/lib/tasks/review";
 import { MonthPicker } from "@/components/tasks/month-picker";
 import { MonthBoard, type BoardBlock } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
@@ -103,6 +105,16 @@ export default async function MonthPage({
     return text ? `?${text}` : "";
   };
   const title = `Acompanhamento – ${monthTitle(month)}`;
+  // a confirmar e para revisar do plano do mês (050)
+  const queue = reviewQueue({
+    tasks: allTasks.filter((task) => task.planId === plan.id),
+    events: ctx.events,
+    checks: checks.filter((check) => allTasks.some((task) => task.id === check.taskId && task.planId === plan.id)),
+    today: ctx.today,
+    commemorative: new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id)),
+    sectionName: () => "",
+    canReview: member.tasks.canReview,
+  });
   const context = {
     plan,
     areas: ctx.areas,
@@ -120,6 +132,15 @@ export default async function MonthPage({
         <PageHeader
           title={title}
           crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Acompanhamento" }, { label: monthTitle(month) }]}
+          notices={
+            queue.toReview.length + queue.confirmEvents.length + queue.confirmChecks.length > 0 && (
+              <ReviewNotices
+                year={plan.year}
+                toConfirm={queue.confirmEvents.length + queue.confirmChecks.length}
+                toReview={queue.toReview.length}
+              />
+            )
+          }
           tabs={
             <SectionTabs
               label="Agrupar"
@@ -165,6 +186,7 @@ export default async function MonthPage({
           </p>
         ) : (
           <MonthBoard
+            canReview={member.tasks.canReview}
             userId={member.user.id}
             blocks={blocks}
             context={context}

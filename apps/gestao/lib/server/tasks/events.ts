@@ -10,6 +10,7 @@ import {
   isPartMode,
   type EventPendingField,
   type EventRow,
+  type EventOutcome,
 } from "@/lib/tasks/model";
 
 // Eventos (do grupo e de outros órgãos), previsão de presença e reservas de espaço (032).
@@ -40,6 +41,8 @@ type Raw = {
   pending_fields: string[];
   alternatives: { starts_on: string; ends_on: string | null }[];
   parts: PartRow[];
+  review_status: string;
+  outcome: EventOutcome | null;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -75,6 +78,8 @@ const toEvent = (e: Raw): EventRow => ({
   pendingFields: (e.pending_fields ?? []).filter(isEventPendingField),
   alternatives: (e.alternatives ?? []).map((a) => ({ startsOn: a.starts_on, endsOn: a.ends_on })),
   parts: toParts(e.parts),
+  toReview: e.review_status === "para_revisar",
+  outcome: e.outcome,
 });
 
 export async function list(
@@ -263,3 +268,8 @@ export async function saveBooking(db: Db, groupId: string, b: BookingInput) {
 export const setBookingStatus = (db: Db, id: string, status: "pedido" | "confirmado") =>
   rpc(db, "task_booking_set_status", { p_booking_id: id, p_status: status });
 export const removeBooking = (db: Db, id: string) => rpc(db, "task_booking_delete", { p_booking_id: id });
+
+/** Realização do evento depois da data (050): realizado, cancelado ou de volta a previsto. */
+export async function setOutcome(db: Db, eventId: string, outcome: EventOutcome | null) {
+  await rpc(db, "task_event_outcome_set", { p_event_id: eventId, p_outcome: outcome });
+}

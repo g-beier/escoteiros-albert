@@ -64,6 +64,7 @@ type Raw = {
   event_pending_fields: string[];
   event_alternatives: { starts_on: string; ends_on: string | null }[];
   event_parts: PartRow[];
+  review_status: string;
 };
 
 function toOrigin(o: Raw["origins"][number]): TaskOrigin {
@@ -117,6 +118,7 @@ const toTask = (r: Raw): TaskRow => ({
   eventPendingFields: (r.event_pending_fields ?? []).filter(isEventPendingField),
   eventAlternatives: (r.event_alternatives ?? []).map((a) => ({ startsOn: a.starts_on, endsOn: a.ends_on })),
   eventParts: toParts(r.event_parts),
+  toReview: r.review_status === "para_revisar",
 });
 
 /** Ações de um plano (ou de todos os planos do grupo), na ordem do cadastro. Busca: todas as palavras. */
@@ -137,7 +139,7 @@ export async function list(
     select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
-      pending_fields, event_pending_fields, event_alternatives, event_parts
+      pending_fields, event_pending_fields, event_alternatives, event_parts, review_status
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -168,10 +170,13 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     done_on: string | null;
     note: string | null;
     marked_on: string;
+    id: string;
+    planned: boolean;
+    review_status: string;
   }>(
     db,
     (sql) => sql`
-    select c.task_id, c.period, c.stage_id, c.section_id, c.associate_id, c.value, c.done_on, c.note,
+    select c.id, c.planned, c.review_status, c.task_id, c.period, c.stage_id, c.section_id, c.associate_id, c.value, c.done_on, c.note,
       (c.updated_at at time zone 'America/Sao_Paulo')::date::text as marked_on
     from public.task_checks c
     ${where(sql, [
@@ -190,6 +195,9 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     doneOn: c.done_on,
     note: c.note,
     markedOn: c.marked_on,
+    id: c.id,
+    planned: c.planned,
+    toReview: c.review_status === "para_revisar",
   }));
 }
 
@@ -262,6 +270,8 @@ export async function setCheck(
     value: CheckValue | null;
     doneOn: string | null;
     note: string | null;
+    /** Veio da fila sem sinal: fica para revisar mesmo gravada por Editor (050). */
+    quick?: boolean;
   },
 ) {
   await rpc(db, "task_check_set", {
@@ -273,7 +283,20 @@ export async function setCheck(
     p_note: check.note,
     p_associate_id: check.associateId,
     p_stage_id: check.stageId,
+    p_quick: check.quick ?? false,
   });
+}
+
+/** Editor revisa ações, eventos e marcas (050); devolve quantos mudaram. */
+export async function review(db: Db, groupId: string, ids: { tasks: string[]; events: string[]; checks: string[] }) {
+  return Number(
+    await rpc(db, "tasks_review", {
+      p_group_id: groupId,
+      p_task_ids: ids.tasks,
+      p_event_ids: ids.events,
+      p_check_ids: ids.checks,
+    }),
+  );
 }
 
 /**

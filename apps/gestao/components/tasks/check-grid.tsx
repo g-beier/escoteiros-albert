@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/pop
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
 import { RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
-import { setCheck } from "@/app/(acoes)/acoes/actions";
+import { reviewItems, setCheck } from "@/app/(acoes)/acoes/actions";
+import { useToday } from "@/components/shell/use-today";
 import {
   enqueue,
   isConnectionError,
@@ -22,6 +23,7 @@ import {
 import { normalizeCheck, type CheckState } from "@/lib/tasks/checks";
 import { cellText, type GridCellView, type MonthCard } from "@/lib/tasks/monthly";
 import { CHECK_HELP, CHECK_LABELS, CHECK_VALUES, type CheckValue } from "@/lib/tasks/model";
+import { checkConfirmable, checkToConfirm } from "@/lib/tasks/review";
 
 type CellKey = {
   taskId: string;
@@ -84,8 +86,20 @@ function useQueuedMarks(userId: string | undefined) {
  * Sem sinal (com `userId`), a marca vai para a fila do aparelho (lib/offline-queue.ts, `kind: "marca"`, com a marca
  * que a pessoa viu como `base`) e a caixa mostra o valor da fila com contorno tracejado até ser enviada.
  */
-export function CheckGrid({ card, canMark, userId }: { card: MonthCard; canMark: boolean; userId?: string }) {
+export function CheckGrid({
+  card,
+  canMark,
+  canReview = false,
+  userId,
+}: {
+  card: MonthCard;
+  canMark: boolean;
+  /** Editor das Ações: revisa a marca gravada por Colaborador ou pela fila (050). */
+  canReview?: boolean;
+  userId?: string;
+}) {
   const { columns, rows, cells } = card;
+  const today = useToday(card.today);
   const queued = useQueuedMarks(userId);
   const hasHeader = columns.some((c) => c.label);
   const hasRowLabels = rows.some((r) => r.label);
@@ -158,6 +172,8 @@ export function CheckGrid({ card, canMark, userId }: { card: MonthCard; canMark:
                     cell={cells[r][i]}
                     label={[row.label, c.label].filter(Boolean).join(", ") || card.task.title}
                     canMark={canMark && !cells[r][i].na}
+                    canReview={canReview}
+                    today={today}
                   />
                 </td>
               ))}
@@ -180,7 +196,11 @@ function Cell({
   cell,
   label,
   canMark,
+  canReview,
+  today,
 }: {
+  canReview: boolean;
+  today: string;
   userId?: string;
   queued: QueuedMark | null;
   card: MonthCard;
@@ -198,27 +218,49 @@ function Cell({
   const check: CheckState | null = queued ? queued.check : cell.check;
   const [doneOn, setDoneOn] = useState(check?.doneOn ?? "");
   const [note, setNote] = useState(check?.note ?? "");
+  // prevista = gravada com data futura; passado o dia, a confirmar (só a marca do servidor: a da fila ainda não foi)
+  const server = queued ? null : cell.check;
+  const planned = !!server?.planned;
+  const toConfirm = checkToConfirm(server, today);
+  const confirmable = checkConfirmable(server, today);
+  const toReview = !!server?.toReview;
   const tone = cn(
     "block min-h-7 w-full px-1 py-1 num text-sm font-semibold whitespace-nowrap text-foreground",
     check?.value === "nao" && "text-destructive",
+    planned && "font-normal italic",
+    toConfirm && "text-attention-soft-foreground underline decoration-dotted underline-offset-2",
     queued && "outline-2 -outline-offset-4 outline-foreground/50 outline-dashed",
   );
   const text = queued ? cellText({ check: queued.check, na: cell.na }) : cell.text;
-  const queuedNote = queued ? " (na fila para enviar)" : "";
+  const status = [
+    queued && "na fila para enviar",
+    planned && (toConfirm ? "prevista, a confirmar se aconteceu" : "prevista"),
+    toReview && "para revisar",
+  ].filter(Boolean) as string[];
+  const queuedNote = status.length ? ` (${status.join(", ")})` : "";
+  const title = [check?.note, ...status].filter(Boolean).join(" · ") || undefined;
   // canto marcado quando há observação (como o comentário da planilha)
-  const noteMark = check?.note ? (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute top-0 right-0 size-0 border-t-[6px] border-l-[6px] border-t-foreground/60 border-l-transparent"
-    />
-  ) : null;
+  const noteMark = (
+    <>
+      {check?.note && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-0 right-0 size-0 border-t-[6px] border-l-[6px] border-t-foreground/60 border-l-transparent"
+        />
+      )}
+      {/* para revisar: ponto no canto de baixo, como o "para revisar" das outras listas */}
+      {toReview && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-0.5 left-0.5 size-1.5 rounded-full bg-caution"
+        />
+      )}
+    </>
+  );
   if (!canMark)
     return (
       <>
-        <span
-          className={tone}
-          title={[check?.note, queued && "Na fila para enviar"].filter(Boolean).join(" · ") || undefined}
-        >
+        <span className={tone} title={title}>
           {text}
           {queued && <span className="sr-only">{queuedNote}</span>}
         </span>
@@ -269,6 +311,16 @@ function Cell({
     toast.info("Sem sinal: marca guardada na fila. Vai sozinha quando a conexão voltar.");
     setOpen(false);
   };
+  const review = () => {
+    if (!server?.id) return;
+    const data = new FormData();
+    data.set("check", server.id);
+    start(async () => {
+      const result = await reviewItems({}, data);
+      if (result.error) toast.error(result.error);
+      else setOpen(false);
+    });
+  };
   const id = `check-${card.task.id}-${period ?? stageId ?? "u"}-${sectionId ?? associateId ?? "g"}`;
   // clique direito: as marcas sem abrir o editor (data e observação continuam no clique normal)
   const quick: RowActionGroups = [
@@ -277,6 +329,15 @@ function Cell({
       disabled: pending || check?.value === v,
       onSelect: () => save(v, v === "na" ? "" : (check?.doneOn ?? ""), check?.note ?? ""),
     })),
+    [
+      confirmable && {
+        label: "Aconteceu",
+        disabled: pending,
+        onSelect: () => save("ok", server?.doneOn ?? "", check?.note ?? ""),
+      },
+      confirmable && { label: "Não aconteceu", disabled: pending, onSelect: () => save("nao", "", check?.note ?? "") },
+    ],
+    [canReview && toReview && { label: "Marcar revisada", disabled: pending, onSelect: review }],
     [check && { label: "Limpar", disabled: pending, onSelect: () => save(null, "", "") }],
   ];
   return (
@@ -303,7 +364,7 @@ function Cell({
                 pending && "opacity-50",
               )}
               aria-label={`${label}: ${text || "sem marca"}${check?.note ? `, ${check.note}` : ""}${queuedNote}`}
-              title={[check?.note, queued && "Na fila para enviar"].filter(Boolean).join(" · ") || undefined}
+              title={title}
             />
           }
         >
@@ -311,6 +372,35 @@ function Cell({
         </PopoverTrigger>
         <PopoverContent className="w-72 gap-2.5">
           <p className="m-0 text-xs font-semibold">{label}</p>
+          {planned && (
+            <div className="grid gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs">
+              <p className="m-0">
+                {confirmable
+                  ? `Prevista para ${cell.text}. Aconteceu?`
+                  : `Prevista para ${cell.text}. Depois do dia, confirme se aconteceu.`}
+              </p>
+              {confirmable && (
+                <div className="flex gap-1">
+                  <Button size="sm" disabled={pending} onClick={() => save("ok", server?.doneOn ?? "", note)}>
+                    Aconteceu
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => save("nao", "", note)}>
+                    Não aconteceu
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          {toReview && (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-caution-soft px-2 py-1.5 text-xs">
+              <span>Para revisar</span>
+              {canReview && (
+                <Button size="sm" variant="outline" disabled={pending} onClick={review}>
+                  Marcar revisada
+                </Button>
+              )}
+            </div>
+          )}
           <ToggleGroup
             variant="outline"
             aria-label="Marca"
@@ -335,6 +425,7 @@ function Cell({
           </ToggleGroup>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-done`}>Feita em</Label>
+            <p className="m-0 text-[11px] text-muted-foreground">Data futura fica prevista, para confirmar depois.</p>
             <div className="flex gap-1">
               <Input
                 id={`${id}-done`}

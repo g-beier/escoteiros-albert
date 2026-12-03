@@ -105,6 +105,7 @@ describe("acompanhamento mensal", () => {
     eventPendingFields: [],
     eventAlternatives: [],
     eventParts: [],
+    toReview: false,
     kind: "sem_data",
     cadence: "unica",
     unit: "secao",
