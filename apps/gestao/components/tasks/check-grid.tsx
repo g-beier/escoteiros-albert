@@ -6,7 +6,9 @@ import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
+import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
+import { RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { setCheck } from "@/app/(acoes)/acoes/actions";
 import {
   enqueue,
@@ -268,8 +270,17 @@ function Cell({
     setOpen(false);
   };
   const id = `check-${card.task.id}-${period ?? stageId ?? "u"}-${sectionId ?? associateId ?? "g"}`;
+  // clique direito: as marcas sem abrir o editor (data e observação continuam no clique normal)
+  const quick: RowActionGroups = [
+    CHECK_VALUES.map((v) => ({
+      label: CHECK_LABELS[v],
+      disabled: pending || check?.value === v,
+      onSelect: () => save(v, v === "na" ? "" : (check?.doneOn ?? ""), check?.note ?? ""),
+    })),
+    [check && { label: "Limpar", disabled: pending, onSelect: () => save(null, "", "") }],
+  ];
   return (
-    <>
+    <RowContextMenu groups={quick} render={<span className="contents" />}>
       {noteMark}
       <Popover
         open={open}
@@ -300,20 +311,28 @@ function Cell({
         </PopoverTrigger>
         <PopoverContent className="w-72 gap-2.5">
           <p className="m-0 text-xs font-semibold">{label}</p>
-          <div className="flex flex-wrap gap-1">
+          <ToggleGroup
+            variant="outline"
+            aria-label="Marca"
+            value={check?.value ? [check.value] : []}
+            disabled={pending}
+            // a marca já escolhida não se desmarca por aqui (há Limpar)
+            onValueChange={(next) => {
+              const v = next[0] as CheckValue | undefined;
+              if (v) save(v, v === "na" ? "" : doneOn, note);
+            }}
+          >
             {CHECK_VALUES.map((v) => (
-              <Button
+              <ToggleGroupItem
                 key={v}
-                size="sm"
-                variant={check?.value === v ? "default" : "outline"}
+                value={v}
                 title={CHECK_HELP[v]}
-                disabled={pending}
-                onClick={() => save(v, v === "na" ? "" : doneOn, note)}
+                className={cn("min-w-12", v === "nao" && "text-destructive")}
               >
                 {CHECK_LABELS[v]}
-              </Button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-done`}>Feita em</Label>
             <div className="flex gap-1">
@@ -360,6 +379,6 @@ function Cell({
           </div>
         </PopoverContent>
       </Popover>
-    </>
+    </RowContextMenu>
   );
 }

@@ -15,11 +15,12 @@ import {
 import { FilterOptionsProvider, type FilterOption } from "@/components/finance/entries/filter-options";
 import { MultiFilter } from "@/components/finance/entries/multi-filter";
 import { OptionSelect } from "@geas/ui/components/option-controls";
+import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { FeeCell, FeeMark, STATE_LABELS, type CellChange } from "@/components/finance/fees/fee-cell";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
-import { Checkbox } from "@geas/ui/components/checkbox";
+import { Toggle } from "@geas/ui/components/toggle";
 import {
   Dialog,
   DialogContent,
@@ -59,6 +60,7 @@ import {
   type FeeRow,
   type FeeSplit,
   type FeeSuggestion,
+  type FeeStatus,
 } from "@/lib/finance/fees";
 import { normalizeText } from "@/lib/finance/statement-import";
 import { dateBR, money } from "@/lib/format";
@@ -208,6 +210,36 @@ export function FeeGrid({
     [year, addOptimistic],
   );
 
+  // clique direito numa caixinha (tesouraria): os mesmos status do popover, sem abri-lo
+  const cellActions = useCallback(
+    (value: string): RowActionGroups => {
+      const [associateId, monthText] = value.split(":");
+      const row = rows.find((r) => r.associate.id === associateId);
+      const cell = row?.cells.find((c) => c.month === Number(monthText));
+      if (!row || !cell) return [];
+      const keep = {
+        note: cell.record?.note ?? cell.suggestion?.note ?? "",
+        splitIds: cell.record?.splitIds ?? (cell.suggestion ? [cell.suggestion.splitId] : []),
+      };
+      const set = (status: FeeStatus) => () => void change(row, cell.month, { status, ...keep });
+      return [
+        [
+          { label: "Pago", onSelect: set("pago") },
+          { label: "Atenção", onSelect: set("atencao") },
+          { label: "Não pago", onSelect: set("nao_pago") },
+          { label: "Isento", onSelect: set("isento") },
+        ],
+        [
+          cell.record && {
+            label: "Limpar",
+            onSelect: () => void change(row, cell.month, { status: null, splitIds: [] }),
+          },
+        ],
+      ];
+    },
+    [rows, change],
+  );
+
   const action = useCallback(
     (kind: RowAction, row: FeeRow) => {
       if (kind === "price") setPricing(row);
@@ -293,9 +325,9 @@ export function FeeGrid({
             <MultiFilter filterKey="secao" />
           </FilterOptionsProvider>
         )}
-        <Label className="font-normal">
-          <Checkbox checked={bySection} onCheckedChange={(v) => setBySection(v === true)} /> Agrupar por seção
-        </Label>
+        <Toggle variant="outline" pressed={bySection} onPressedChange={setBySection}>
+          Agrupar por seção
+        </Toggle>
         {bySection && groups.length > 1 && (
           <Button
             variant="ghost"
@@ -305,15 +337,18 @@ export function FeeGrid({
             {collapsed.size ? "Expandir todas" : "Recolher todas"}
           </Button>
         )}
-        <Label className="font-normal">
-          <Checkbox checked={onlyOverdue} onCheckedChange={(v) => setOnlyOverdue(v === true)} /> Só com atrasos (
-          {overdueCount})
-        </Label>
+        <Toggle variant="outline" pressed={onlyOverdue} onPressedChange={setOnlyOverdue}>
+          Só com atrasos ({overdueCount})
+        </Toggle>
         {hiddenCount > 0 && (
-          <Label className="font-normal" title="Isentos no ano e quem está fora do grupo o ano todo (saídas, evasões)">
-            <Checkbox checked={showHidden} onCheckedChange={(v) => setShowHidden(v === true)} /> Mostrar ocultos (
-            {hiddenCount})
-          </Label>
+          <Toggle
+            variant="outline"
+            pressed={showHidden}
+            onPressedChange={setShowHidden}
+            title="Isentos no ano e quem está fora do grupo o ano todo (saídas, evasões)"
+          >
+            Mostrar ocultos ({hiddenCount})
+          </Toggle>
         )}
         {canEdit && suggestions.length > 0 && (
           <Button className="ml-auto" disabled={pending} onClick={confirmAll}>
@@ -339,7 +374,11 @@ export function FeeGrid({
           )}
         </div>
       ) : (
-        <div ref={scroller} className="overflow-auto surface md:min-h-0" data-slot="fees-scroller">
+        <DelegatedContextMenu
+          attr="data-fee-cell"
+          groupsFor={cellActions}
+          render={<div ref={scroller} className="overflow-auto surface md:min-h-0" data-slot="fees-scroller" />}
+        >
           <table
             className="w-full min-w-[60rem] table-fixed border-separate border-spacing-0 text-xs"
             aria-rowcount={virtual ? lines.length + 3 : undefined}
@@ -452,7 +491,7 @@ export function FeeGrid({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </DelegatedContextMenu>
       )}
 
       <MovementsDialog row={moving} onClose={() => setMoving(null)} />
@@ -725,7 +764,11 @@ const FeeLine = memo(function FeeLine({
         </span>
       </th>
       {row.cells.map((cell, i) => (
-        <td key={cell.month} className="px-1 py-1 text-center">
+        <td
+          key={cell.month}
+          className="px-1 py-1 text-center"
+          data-fee-cell={canEdit ? `${row.associate.id}:${cell.month}` : undefined}
+        >
           <FeeCell
             name={row.associate.name}
             month={cell.month}

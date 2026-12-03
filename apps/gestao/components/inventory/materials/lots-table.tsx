@@ -2,17 +2,9 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
-import { IconDots, IconMinus, IconPlus, IconShoppingBag } from "@tabler/icons-react";
+import { IconMinus, IconPlus, IconShoppingBag } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { Button } from "@geas/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
 import type { Option } from "@geas/ui/components/option-controls";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -26,6 +18,7 @@ import {
 } from "@/app/(inventario)/inventario/materiais/actions";
 import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, ORIGIN_LABELS, dateBR, daysUntil } from "@/lib/inventory/vocabulary";
 import { formatCents } from "@/lib/format";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import {
   ConditionField,
@@ -107,6 +100,26 @@ export function LotsTable({
   };
   const lot = active?.lot;
   const hidden: Record<string, string> = lot ? { materialId, lotId: lot.id } : {};
+  /** Ações do lote: no ⋯ e no clique direito da linha (a principal, Consumir/Dar baixa, fica à vista). */
+  const lotActions = (row: LotRow): RowActionGroups =>
+    canEdit
+      ? [
+          [
+            { label: "Transferir", onSelect: () => setActive({ mode: "transfer", lot: row }) },
+            { label: "Mudar condição", onSelect: () => setActive({ mode: "condition", lot: row }) },
+            { label: "Editar dados de entrada", onSelect: () => setActive({ mode: "edit", lot: row }) },
+            canSell && {
+              label: row.for_sale ? "Lojinha: preço ou tirar da venda…" : "Pôr à venda na Lojinha…",
+              onSelect: () => setActive({ mode: "sale", lot: row }),
+            },
+            consumable && {
+              label: "Dar baixa (perda, descarte…)",
+              onSelect: () => setActive({ mode: "writeOff", lot: row }),
+            },
+          ],
+          [{ label: "Corrigir contagem…", onSelect: () => setActive({ mode: "adjust", lot: row }) }],
+        ]
+      : [];
 
   if (lots.length === 0) return <EmptyState title="Nenhum lote com unidades." />;
   return (
@@ -131,101 +144,67 @@ export function LotsTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {lots.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell className={cn("whitespace-normal")}>
-                  {row.path}
-                  {row.variant && (
-                    <span className="block text-[11px] text-muted-foreground">Variação: {row.variant}</span>
-                  )}
-                  {row.for_sale && (
-                    <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary">
-                      <IconShoppingBag className="size-3.5" aria-hidden /> À venda ·{" "}
-                      {row.sale_price_cents != null ? (
-                        <span className="num">{formatCents(row.sale_price_cents)}</span>
-                      ) : (
-                        "sem preço"
-                      )}
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className={cn("text-right num font-semibold")}>{row.quantity}</TableCell>
-                <TableCell>
-                  <ConditionPill condition={row.condition} />
-                </TableCell>
-                <TableCell className={cn("text-right num")}>
-                  {row.unit_value_cents != null ? (
-                    formatCents(row.unit_value_cents)
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Expiry date={row.expires_on} />
-                </TableCell>
-                <TableCell>
-                  {ORIGIN_LABELS[row.origin]}
-                  {row.acquired_on && (
-                    <span className="block num text-[11px] text-muted-foreground">{dateBR(row.acquired_on)}</span>
-                  )}
-                </TableCell>
-                <TableCell className={cn("max-w-72 whitespace-normal text-muted-foreground")}>
-                  {[row.notes, row.supplier, row.invoice && `NF ${row.invoice}`].filter(Boolean).join(" · ") || "—"}
-                </TableCell>
-                {canEdit && (
-                  <TableCell>
-                    <span className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setActive({ mode: "writeOff", lot: row })}
-                        aria-label={`${withdrawLabel(consumable)} do lote em ${row.path}`}
-                      >
-                        <IconMinus data-icon="inline-start" /> {withdrawLabel(consumable)}
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button variant="ghost" size="icon-sm" aria-label={`Mais ações do lote em ${row.path}`}>
-                              <IconDots />
-                            </Button>
-                          }
-                        />
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "transfer", lot: row })}>
-                              Transferir
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "condition", lot: row })}>
-                              Mudar condição
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "edit", lot: row })}>
-                              Editar dados de entrada
-                            </DropdownMenuItem>
-                            {canSell && (
-                              <DropdownMenuItem onClick={() => setActive({ mode: "sale", lot: row })}>
-                                {row.for_sale ? "Lojinha: preço ou tirar da venda…" : "Pôr à venda na Lojinha…"}
-                              </DropdownMenuItem>
-                            )}
-                            {consumable && (
-                              <DropdownMenuItem onClick={() => setActive({ mode: "writeOff", lot: row })}>
-                                Dar baixa (perda, descarte…)
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "adjust", lot: row })}>
-                              Corrigir contagem…
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </span>
+            {lots.map((row) => {
+              const actions = lotActions(row);
+              return (
+                <RowContextMenu key={row.id} groups={actions} render={<TableRow />}>
+                  <TableCell className={cn("whitespace-normal")}>
+                    {row.path}
+                    {row.variant && (
+                      <span className="block text-[11px] text-muted-foreground">Variação: {row.variant}</span>
+                    )}
+                    {row.for_sale && (
+                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary">
+                        <IconShoppingBag className="size-3.5" aria-hidden /> À venda ·{" "}
+                        {row.sale_price_cents != null ? (
+                          <span className="num">{formatCents(row.sale_price_cents)}</span>
+                        ) : (
+                          "sem preço"
+                        )}
+                      </span>
+                    )}
                   </TableCell>
-                )}
-              </TableRow>
-            ))}
+                  <TableCell className={cn("text-right num font-semibold")}>{row.quantity}</TableCell>
+                  <TableCell>
+                    <ConditionPill condition={row.condition} />
+                  </TableCell>
+                  <TableCell className={cn("text-right num")}>
+                    {row.unit_value_cents != null ? (
+                      formatCents(row.unit_value_cents)
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Expiry date={row.expires_on} />
+                  </TableCell>
+                  <TableCell>
+                    {ORIGIN_LABELS[row.origin]}
+                    {row.acquired_on && (
+                      <span className="block num text-[11px] text-muted-foreground">{dateBR(row.acquired_on)}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className={cn("max-w-72 whitespace-normal text-muted-foreground")}>
+                    {[row.notes, row.supplier, row.invoice && `NF ${row.invoice}`].filter(Boolean).join(" · ") || "—"}
+                  </TableCell>
+                  {canEdit && (
+                    <TableCell>
+                      <span className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActive({ mode: "writeOff", lot: row })}
+                          aria-label={`${withdrawLabel(consumable)} do lote em ${row.path}`}
+                        >
+                          <IconMinus data-icon="inline-start" /> {withdrawLabel(consumable)}
+                        </Button>
+                        <RowActionsButton groups={actions} label={`Mais ações do lote em ${row.path}`} />
+                      </span>
+                    </TableCell>
+                  )}
+                </RowContextMenu>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

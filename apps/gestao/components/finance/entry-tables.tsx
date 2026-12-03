@@ -1,9 +1,11 @@
+import { DelegatedContextMenu } from "@/components/shell/row-actions";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
   EntryCard,
   EntryLink,
   EntryRow,
   EntryRowActions,
+  useEntryActionGroups,
   FolderStatus,
   ReviewMark,
   useEntrySelection,
@@ -385,6 +387,7 @@ const stripe = (index: number) => index % 2 === 1 && "bg-muted/40";
 type Scroller = { scroller: React.RefObject<HTMLElement | null> };
 
 export function LedgerTable({ rows, filtered, scroller }: { rows: LedgerRow[]; filtered: boolean } & Sort & Scroller) {
+  const entryActions = useEntryActionGroups();
   const { canBulk: canEdit } = useEntrySelection();
   const { virtual, indexes, top, bottom, measure } = useVirtualRows(
     rows.map((row) => row.entry_id),
@@ -394,12 +397,21 @@ export function LedgerTable({ rows, filtered, scroller }: { rows: LedgerRow[]; f
   const visible = useVisibleColumns(LEDGER_COLUMNS, canEdit, rows, tableWidth);
   const columns = visible.columns.length + (canEdit ? 2 : 1);
   return (
-    <Table
-      ref={tableRef}
-      className="table-fixed"
-      style={{ minWidth: visible.minWidth }}
-      containerClassName="overflow-visible"
-      aria-rowcount={virtual ? rows.length + 1 : undefined}
+    <DelegatedContextMenu
+      attr="data-entry-menu"
+      groupsFor={(value) => {
+        const [id, filed] = value.split(":");
+        return entryActions(id, filed === "1");
+      }}
+      render={
+        <Table
+          ref={tableRef}
+          className="table-fixed"
+          style={{ minWidth: visible.minWidth }}
+          containerClassName="overflow-visible"
+          aria-rowcount={virtual ? rows.length + 1 : undefined}
+        />
+      }
     >
       <TableCaption className="sr-only">
         Um lançamento por linha. Selecione uma linha para ver os detalhes e o rateio.
@@ -427,7 +439,7 @@ export function LedgerTable({ rows, filtered, scroller }: { rows: LedgerRow[]; f
         ))}
         <Spacer height={bottom} columns={columns} />
       </TableBody>
-    </Table>
+    </DelegatedContextMenu>
   );
 }
 
@@ -445,6 +457,7 @@ const LedgerLine = memo(function LedgerLine({
   return (
     <EntryRow
       entryId={row.entry_id}
+      data-entry-menu={`${row.entry_id}:${row.document_filed ? 1 : 0}`}
       ref={measure}
       data-index={index}
       aria-rowindex={virtual ? index + 2 : undefined}
@@ -509,6 +522,7 @@ const SplitLine = memo(function SplitLine({
     <EntryRow
       entryId={row.entry_id}
       data-entry-id={row.entry_id}
+      data-entry-menu={`${row.entry_id}:${row.document_filed ? 1 : 0}`}
       ref={measure}
       data-index={index}
       aria-rowindex={virtual ? index + 2 : undefined}
@@ -571,6 +585,7 @@ const SplitLine = memo(function SplitLine({
 });
 
 export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; filtered: boolean } & Sort & Scroller) {
+  const entryActions = useEntryActionGroups();
   const { canBulk: canEdit } = useEntrySelection();
   const { virtual, indexes, top, bottom, measure } = useVirtualRows(
     rows.map((row) => row.split_id),
@@ -580,12 +595,21 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
   const visible = useVisibleColumns(SPLIT_COLUMNS, canEdit, rows, tableWidth);
   const columns = visible.columns.length + (canEdit ? 2 : 1);
   return (
-    <Table
-      ref={tableRef}
-      className="table-fixed"
-      style={{ minWidth: visible.minWidth }}
-      containerClassName="overflow-visible"
-      aria-rowcount={virtual ? rows.length + 1 : undefined}
+    <DelegatedContextMenu
+      attr="data-entry-menu"
+      groupsFor={(value) => {
+        const [id, filed] = value.split(":");
+        return entryActions(id, filed === "1");
+      }}
+      render={
+        <Table
+          ref={tableRef}
+          className="table-fixed"
+          style={{ minWidth: visible.minWidth }}
+          containerClassName="overflow-visible"
+          aria-rowcount={virtual ? rows.length + 1 : undefined}
+        />
+      }
     >
       <TableCaption className="sr-only">
         Um rateio por linha, repetindo os dados do lançamento de origem. Selecione uma linha para ver o lançamento.
@@ -614,7 +638,7 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
         ))}
         <Spacer height={bottom} columns={columns} />
       </TableBody>
-    </Table>
+    </DelegatedContextMenu>
   );
 }
 

@@ -97,7 +97,7 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await dialog.getByRole("button", { name: "Salvar situação" }).click();
   await expect(page.getByText("Situação salva: OK.")).toBeVisible();
   await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: OK$`));
-  await expect(page.getByRole("checkbox", { name: "Só pendências" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Só pendências" })).toBeVisible();
 
   // ocultar a Comunicação esconde as colunas dela e fica na URL, mantendo a busca
   const hide = page.getByRole("group", { name: "Ocultar diretoria" });
@@ -127,9 +127,9 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await expect(page.getByText("Associado desligado.")).toBeVisible();
   await page.goto(matrixUrl("jovens", youth));
   await expect(matrixCell(page, youth)).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Incluir desligados" }).click();
+  await page.getByRole("button", { name: "Incluir desligados" }).click();
   await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: A remover$`));
-  await page.getByRole("checkbox", { name: "Só pendências" }).click();
+  await page.getByRole("button", { name: "Só pendências" }).click();
   await expect(matrixCell(page, youth)).toBeVisible();
 });
 
