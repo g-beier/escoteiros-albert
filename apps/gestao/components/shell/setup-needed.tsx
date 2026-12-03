@@ -1,14 +1,36 @@
+import { Button } from "@geas/ui/components/button";
+import { logout } from "@/app/(gestao)/login/actions";
+import { StatusPage } from "@/components/shell/status-page";
+
+/**
+ * Conta autenticada sem grupo: saiu do último grupo (o administrador tirou o acesso a todos os módulos) ou o banco
+ * ainda não tem grupo. Diz qual conta entrou, para quem usa mais de um e-mail Google, e deixa sair para trocar.
+ */
 export function SetupNeeded({ email }: { email: string }) {
   return (
-    <main className="mx-auto max-w-[1180px] px-6 pt-[52px] pb-[78px] max-[760px]:pt-7">
-      <span className="text-[11px] font-bold tracking-[.12em] text-primary uppercase">Configuração inicial</span>
-      <h1 className="mt-2 mb-2.5 text-[clamp(40px,5vw,60px)] leading-[.98] font-bold tracking-[-.055em]">
-        Falta criar o grupo
-      </h1>
-      <p className="m-0 max-w-[680px] leading-[1.55] text-muted-foreground">
-        A conta {email} foi autenticada, mas ainda não pertence a um grupo. Peça a um administrador para convidá-la em
-        Usuários. Na configuração inicial, execute <code>admin_bootstrap_group</code> no SQL Editor, conforme o README.
-      </p>
-    </main>
+    <StatusPage
+      state="de-fora"
+      title="Seu acesso ao Gestão não está liberado"
+      description={
+        <>
+          Você entrou como <strong className="text-foreground">{email}</strong>, mas este e-mail não tem acesso a nenhum
+          módulo do grupo. Se usa outro e-mail Google, saia e entre com ele; senão, peça a um administrador do Gestão
+          para liberar este em Usuários.
+          {process.env.NODE_ENV !== "production" && (
+            <>
+              {" "}
+              Banco local sem grupo: rode <code>npm run infra:reset</code> (cria o grupo e o administrador).
+            </>
+          )}
+        </>
+      }
+      actions={
+        <form action={logout}>
+          <Button type="submit" size="lg">
+            Sair e entrar com outro e-mail
+          </Button>
+        </form>
+      }
+    />
   );
 }

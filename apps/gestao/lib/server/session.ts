@@ -117,10 +117,11 @@ export const moduleAccess = (member: Member | null): ModuleAccess => ({
   acoes: member?.tasks.canRead ?? false,
 });
 
-/** Layout de um módulo: quem não tem acesso a ele volta para o Início (o banco já não deixaria ler os dados). */
+/** Layout de um módulo: quem não tem acesso a ele volta para o Início (o banco já não deixaria ler os dados), que
+ * explica o motivo (`?sem-acesso=<módulo>`) em vez de só trocar de tela. */
 export async function requireModule(module: keyof ModuleAccess): Promise<void> {
   const { member } = await pageSession();
-  if (!moduleAccess(member)[module]) redirect("/");
+  if (!moduleAccess(member)[module]) redirect(`/?sem-acesso=${module}`);
 }
 
 type Guard = Member | { error: string };

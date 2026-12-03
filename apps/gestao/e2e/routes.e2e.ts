@@ -36,6 +36,16 @@ test("URL sem rota mostra o 404 global", async ({ page }) => {
   const response = await page.goto("/nao-existe");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
-  await page.getByRole("link", { name: "Voltar ao Início" }).click();
+  await page.getByRole("link", { name: "Ir para o Início" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
+});
+
+test("registro inexistente num módulo mostra o não encontrado do módulo, com o cabeçalho", async ({ page }) => {
+  const response = await page.goto("/inventario/materiais/00000000-0000-0000-0000-000000000000");
+  expect(response?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("data-app", "inventario");
+  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar ao Inventário" }).click();
+  await expect(page).toHaveURL((url) => url.pathname.startsWith("/inventario"));
 });
