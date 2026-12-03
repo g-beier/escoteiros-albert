@@ -15,6 +15,8 @@ Versão para os voluntários: `docs/estimativa-azure.md`.
 
 **Resumo:** custo de ~US$ 64/mês (~US$ 765/ano, 38% do crédito de US$ 2.000), quase todo fixo. O volume de uso
 praticamente não muda a conta. O que consome cota é o tempo com réplica ligada, não o número de requisições.
+Revisão 3 (2026-12-02, módulos Ações, Registro rápido/PWA, recibos, Job `purge`): ~82 h/mês ligado (era 58; franquia
+100 h), ~5.250 requisições/mês; custo igual. Detalhe em `docs/estimativa-azure.md` (versão 4).
 
 ## 2. Requirements
 
@@ -83,7 +85,21 @@ Aplicadas e medidas na cópia isolada:
 
 Não aplicadas: `staleTimes` (dado velho no financeiro), cache de páginas (RLS por pessoa), paginação de Materiais.
 
-Inventário não tem importação em produção (`importar-planilha.mjs` é só local): ~43 h de digitação ou um importador.
+Inventário e associados entram por CSV em `/importar` (conversores `inventory:csv`, `associates:csv`): sem as ~43 h de digitação em janeiro.
+
+### 4.4 Revisão 3 (2026-12-02)
+
+| Mudança | Efeito no custo |
+|---|---|
+| Módulo Ações (~52 acessos/mês) | +17 h ligado; PDFs A3 da linha do tempo: medir memória em 1 GiB na etapa 4 |
+| Registro rápido / app instalável (~40 registros/mês) | +7 h ligado |
+| Pré-carga do service worker (`aquecer`: 4 telas do `/rapido` + mês das Ações, até a cada 15 min por aparelho, em todo carregamento completo) | ~1.600 requisições/mês e alguns segundos de CPU dentro de sessões já ligadas; não acorda a réplica sozinha |
+| Fila sem sinal (reenvio a cada 30 s) | só com itens esperando e `navigator.onLine`; sem efeito |
+| Job agendado `purge` (diário, 0,25 vCPU / 0,5 GiB) | < 1 min/dia, ~0,3% da franquia de vCPU-s |
+| Recibos (assinaturas em `bytea`), Ações, `client_submissions` (sem limpeza) | banco +1 a 2 MB/ano; disco de 32 GB sobra |
+
+Total: ~82 h/mês, folga de ~18 h na franquia; cenários acima disso: US$ 0,054 por hora extra (0,5 vCPU + 1 GiB).
+Melhoria barata se a folga apertar: pré-carregar só no app instalado (`display-mode: standalone`) ou só para quem tem as telas.
 
 ### 4.5 Custo fixo
 
@@ -130,9 +146,9 @@ Não usar 0,5 GiB: o processo já passa disso com heap limitado. Réplica máxim
 |---|---|
 | B1ms indisponível em brazilsouth (tabela da Microsoft ambígua) | **maior risco de custo:** conferir na etapa 2. D2s v3 em São Paulo = US$ 206,84/mês (124% do crédito); B1ms em eastus2 = US$ 47,31 (também a confirmar, dados fora do país). Alternativas no Brasil e ordem de decisão: `docs/azure-alternativas-banco.md` (plano por `POSTGRES_SKU`/`POSTGRES_TIER` no azd). Decisão do usuário |
 | Robôs impedem escala a zero | alerta de horas ligado; teto já calculado (+US$ 34,52/mês) |
-| Partida a frio de vários segundos (não medida no Azure) | medir na etapa 4; réplica mínima 1 é alternativa paga |
+| Partida a frio de vários segundos (não medida no Azure) | medir na etapa 4; réplica mínima 1 elimina, por ~US$ 10/mês (memória 1 GiB × 730 h e vCPU ociosa acima da franquia; total ~US$ 74, 44%) |
 | PDF e Início mais lentos em 0,5 vCPU | medir na etapa 4 |
-| Crédito vence em 12 meses e cobra no cartão | orçamento de US$ 90/mês com alertas em 80% e 100%; lembrete 30 dias antes |
+| Crédito vence em 12 meses e cobra no cartão | orçamento de US$ 110/mês (cobre o pior caso de US$ 98,18, sempre ocupado) com alertas em 80% e 100%; lembrete 30 dias antes |
 | Subnet não muda depois | tamanhos acima já comportam 0–1 réplica com folga |
 | Um único servidor, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
 

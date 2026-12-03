@@ -63,8 +63,8 @@ export function NewTaskButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
-        <IconPlus aria-hidden /> {label}
+      <Button variant={variant} size="lg" onClick={() => setOpen(true)}>
+        <IconPlus data-icon="inline-start" aria-hidden /> {label}
       </Button>
       {open && <NewDialog open onOpenChange={setOpen} context={context} defaultKind={defaultKind} />}
     </>

@@ -153,7 +153,7 @@ export default async function Movements({
                             </TableCell>
                           )}
                           <TableCell className={cn("num text-muted-foreground")}>{timestampBR(m.created_at)}</TableCell>
-                          <TableCell className={cn("font-semibold")}>
+                          <TableCell className={cn("max-w-72 font-semibold whitespace-normal")}>
                             <Link href={`/inventario/materiais/${m.material_id}`} className="hover:underline">
                               {m.material_name}
                             </Link>
@@ -223,7 +223,9 @@ export default async function Movements({
 
 /** O que mudou: condição com as pills (de → para), ajuste e edição com antes → depois; peça identificada pela etiqueta. */
 function Detail({ row, dash }: { row: MovementListRow; dash: React.ReactNode }) {
-  const unit = row.unit_label && <span className="mr-1.5 num text-muted-foreground">{row.unit_label}</span>;
+  const unit = row.unit_label && (
+    <span className="mr-1.5 num whitespace-nowrap text-muted-foreground">{row.unit_label}</span>
+  );
   if (row.kind === "condicao") {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">

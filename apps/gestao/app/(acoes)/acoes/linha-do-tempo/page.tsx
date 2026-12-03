@@ -58,10 +58,10 @@ export default async function TimelinePage({
             <PlanSelect plans={ctx.plans} current={ctx.plan.year} href={(year) => query({ ano: String(year) })} />
             <Link
               href={`/acoes/relatorios/programa?ano=${ctx.plan.year}${period === "ano" ? "" : `&periodo=${period}`}`}
-              className={buttonVariants({ variant: "outline" })}
+              className={buttonVariants({ variant: "outline", size: "lg" })}
               target="_blank"
             >
-              <IconFileTypePdf aria-hidden /> PDF
+              <IconFileTypePdf data-icon="inline-start" aria-hidden /> PDF
             </Link>
           </>
         ) : undefined

@@ -5,8 +5,13 @@ import { IconCheck, IconPlus } from "@tabler/icons-react";
 import {
   createPatrol,
   createSection,
+  deleteSection,
   updateSectionOrPatrol,
 } from "@/app/(associados)/associados/configuracoes/secoes/actions";
+import { ActionDialog } from "@/components/shell/action-dialog";
+import { sectionLinkItems, type SectionDeletePreview, type SectionFunctionsMode } from "@/lib/associates/section-links";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@geas/ui/components/field";
+import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Button } from "@geas/ui/components/button";
@@ -39,9 +44,12 @@ export function SectionsManager({
   patrols,
   counts,
   canEdit,
+  deletePreview,
 }: {
   sections: SectionItem[];
   patrols: PatrolItem[];
+  /** Para Editores: o que cada seção leva ao ser excluída e as marcas descartadas por destino. */
+  deletePreview?: SectionDeletePreview;
   /** Jovens ativos por seção e por equipe; escotistas ativos por seção (id → quantidade). */
   counts: { youth: Record<string, number>; scouters: Record<string, number> };
   canEdit: boolean;
@@ -106,7 +114,7 @@ export function SectionsManager({
                 <TableHead className={cn("w-24 text-right")}>Escotistas</TableHead>
                 <TableHead className={cn("w-24")}>Status</TableHead>
                 {canEdit && (
-                  <TableHead className={cn("w-36")}>
+                  <TableHead className={cn("w-56")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -128,6 +136,17 @@ export function SectionsManager({
                         count={counts.youth[section.id] ?? 0}
                         scouters={counts.scouters[section.id] ?? 0}
                         canEdit={canEdit}
+                        remove={
+                          deletePreview && (
+                            <DeleteSectionButton
+                              section={section}
+                              preview={deletePreview}
+                              targets={sections
+                                .filter((t) => t.branch === section.branch && t.active && t.id !== section.id)
+                                .sort(byName)}
+                            />
+                          )
+                        }
                       />
                       {patrols
                         .filter((p) => p.sectionId === section.id)
@@ -163,6 +182,7 @@ function NameRow({
   scouters,
   sectionName,
   canEdit,
+  remove,
 }: {
   kind: "section" | "patrol";
   item: { id: string; name: string; active: boolean };
@@ -170,6 +190,7 @@ function NameRow({
   scouters?: number;
   sectionName?: string;
   canEdit: boolean;
+  remove?: React.ReactNode;
 }) {
   if (!canEdit)
     return (
@@ -189,7 +210,16 @@ function NameRow({
         </TableCell>
       </TableRow>
     );
-  return <EditableNameRow kind={kind} item={item} count={count} scouters={scouters} sectionName={sectionName} />;
+  return (
+    <EditableNameRow
+      kind={kind}
+      item={item}
+      count={count}
+      scouters={scouters}
+      sectionName={sectionName}
+      remove={remove}
+    />
+  );
 }
 
 const StatusPill = ({ active }: { active: boolean }) => (
@@ -204,12 +234,14 @@ function EditableNameRow({
   count,
   scouters,
   sectionName,
+  remove,
 }: {
   kind: "section" | "patrol";
   item: { id: string; name: string; active: boolean };
   count: number;
   scouters?: number;
   sectionName?: string;
+  remove?: React.ReactNode;
 }) {
   const [state, save, saving] = useActionState(updateSectionOrPatrol, initial);
   const [toggleState, toggle, toggling] = useActionState(updateSectionOrPatrol, initial);
@@ -271,6 +303,7 @@ function EditableNameRow({
               {item.active ? "Inativar" : "Reativar"}
             </Button>
           </form>
+          {remove}
         </div>
       </TableCell>
     </TableRow>
@@ -314,5 +347,143 @@ function NewPatrolRow({ section }: { section: SectionItem }) {
         </Button>
       </TableCell>
     </TableRow>
+  );
+}
+
+/**
+ * Excluir seção (049): sem vínculos, só confirma; com vínculos, escolhe a seção do mesmo ramo que recebe tudo e vê
+ * o que vai junto (e quantas marcas das Ações se perdem por já existirem no destino).
+ */
+function DeleteSectionButton({
+  section,
+  preview,
+  targets,
+}: {
+  section: SectionItem;
+  preview: SectionDeletePreview;
+  targets: SectionItem[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState("");
+  const [functions, setFunctions] = useState<SectionFunctionsMode | "">("");
+  const items = sectionLinkItems(preview.links[section.id]);
+  // Quem ficaria com duas funções na seção de destino: a exclusão pergunta o que fazer.
+  const doubled = target ? (preview.function_conflicts[`${section.id}:${target}`] ?? []) : [];
+  const needsTarget = items.length > 0;
+  const discarded = target ? (preview.conflicts[`${section.id}:${target}`] ?? 0) : 0;
+  const targetName = targets.find((t) => t.id === target)?.name;
+  const fieldId = `section-${section.id}-target`;
+  return (
+    <>
+      <Button type="button" variant="destructive" size="sm" onClick={() => setOpen(true)}>
+        Excluir
+      </Button>
+      {open && (
+        <ActionDialog
+          open
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) {
+              setTarget("");
+              setFunctions("");
+            }
+          }}
+          title={`Excluir ${section.name}?`}
+          description={
+            needsTarget
+              ? `A seção tem vínculos. Eles passam para a seção escolhida, do ramo ${branchLabels[section.branch]}.`
+              : "A seção não tem nenhum vínculo e será apagada."
+          }
+          action={deleteSection}
+          submitLabel="Excluir seção"
+          destructive
+          submitDisabled={(needsTarget && !target) || (doubled.length > 0 && !functions)}
+          hidden={{
+            id: section.id,
+            name: section.name,
+            ...(target ? { targetId: target } : {}),
+            ...(doubled.length > 0 && functions ? { functions } : {}),
+          }}
+        >
+          {needsTarget ? (
+            targets.length === 0 ? (
+              <p className="m-0 text-sm text-destructive sm:col-span-2">
+                Não há outra seção ativa do ramo {branchLabels[section.branch]} para receber os vínculos. Cadastre ou
+                reative uma antes.
+              </p>
+            ) : (
+              <>
+                <div className="grid content-start gap-1.5">
+                  <Label htmlFor={fieldId}>Transferir para</Label>
+                  <OptionSelect
+                    id={fieldId}
+                    value={target}
+                    onValueChange={setTarget}
+                    options={targets.map((t) => ({ value: t.id, label: t.name }))}
+                  />
+                </div>
+                <div className="grid gap-1 text-sm sm:col-span-2">
+                  <p className="m-0 font-medium">{targetName ? `Vai para ${targetName}:` : "Vai junto:"}</p>
+                  <ul className="m-0 grid list-disc gap-0.5 pl-5 text-muted-foreground">
+                    {items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  {doubled.length > 0 && (
+                    <fieldset className="m-0 mt-2 grid gap-1.5 border-0 p-0">
+                      <legend className="mb-1.5 text-sm font-medium">
+                        {doubled.length === 1
+                          ? `${doubled[0]} já tem função em ${targetName} e ficaria com duas.`
+                          : `${doubled.join(", ")} já têm função em ${targetName} e ficariam com duas.`}
+                      </legend>
+                      <RadioGroup
+                        value={functions}
+                        onValueChange={(next) => setFunctions(next as SectionFunctionsMode)}
+                        aria-label="Funções repetidas"
+                        className="grid gap-2 sm:grid-cols-2"
+                      >
+                        {(
+                          [
+                            [
+                              "anterior",
+                              "Só a anterior",
+                              `Fica a função que já está em ${targetName}; a que vem desta seção é removida.`,
+                            ],
+                            ["ambas", "Manter as duas", `As duas funções ficam em ${targetName}.`],
+                          ] as const
+                        ).map(([value, title, help]) => (
+                          <FieldLabel
+                            key={value}
+                            htmlFor={`${fieldId}-functions-${value}`}
+                            className="has-data-checked:border-primary"
+                          >
+                            <Field orientation="horizontal">
+                              <FieldContent>
+                                <FieldTitle>{title}</FieldTitle>
+                                <FieldDescription>{help}</FieldDescription>
+                              </FieldContent>
+                              <RadioGroupItem value={value} id={`${fieldId}-functions-${value}`} />
+                            </Field>
+                          </FieldLabel>
+                        ))}
+                      </RadioGroup>
+                    </fieldset>
+                  )}
+                  {discarded > 0 && (
+                    <p className="m-0 mt-1 text-caution">
+                      {discarded} {discarded === 1 ? "marca" : "marcas"} das Ações{" "}
+                      {discarded === 1 ? "será descartada" : "serão descartadas"}: {targetName} já tem marca no mesmo
+                      período, e fica a dela.
+                    </p>
+                  )}
+                </div>
+              </>
+            )
+          ) : (
+            <span className="sr-only">Confirme para excluir.</span>
+          )}
+        </ActionDialog>
+      )}
+    </>
   );
 }

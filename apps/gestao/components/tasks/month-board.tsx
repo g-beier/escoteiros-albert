@@ -37,6 +37,7 @@ export function MonthBoard({
   plans,
   events = context.events,
   emptyMessage = "Nenhuma ação neste mês.",
+  userId,
 }: {
   blocks: BoardBlock[];
   context: TaskFormContext;
@@ -45,6 +46,8 @@ export function MonthBoard({
   plans?: TaskFormContext["plan"][];
   events?: TaskFormContext["events"];
   emptyMessage?: string;
+  /** Quem está logado: com ele, a marca feita sem sinal vai para a fila do aparelho. */
+  userId?: string;
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
@@ -84,6 +87,7 @@ export function MonthBoard({
               <Card
                 key={card.task.id}
                 card={card}
+                userId={userId}
                 showPlan={Boolean(plans && plans.length > 1)}
                 onEdit={() => setEditing(card.task)}
               />
@@ -112,7 +116,17 @@ export function MonthBoard({
   );
 }
 
-function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; showPlan: boolean }) {
+function Card({
+  card,
+  onEdit,
+  showPlan,
+  userId,
+}: {
+  card: TaskCard;
+  onEdit: () => void;
+  showPlan: boolean;
+  userId?: string;
+}) {
   const { task } = card;
   const badge = STATE_BADGE[card.state];
   const pending = taskPendingFields(task);
@@ -144,7 +158,7 @@ function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; 
       </div>
       <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
         <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-          <h3 className="m-0 min-w-0 text-[15px] font-bold text-primary italic">{task.title}</h3>
+          <h3 className="m-0 min-w-0 text-base font-bold text-primary italic">{task.title}</h3>
           {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
           {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
           {card.canEdit && (
@@ -175,7 +189,7 @@ function Card({ card, onEdit, showPlan }: { card: TaskCard; onEdit: () => void; 
           {card.origin || "—"}
         </div>
       </div>
-      <CheckGrid card={card} canMark={card.canMark} />
+      <CheckGrid card={card} canMark={card.canMark} userId={userId} />
     </article>
   );
 }

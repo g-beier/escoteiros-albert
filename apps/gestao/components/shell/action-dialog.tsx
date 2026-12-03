@@ -33,6 +33,7 @@ export function ActionDialog({
   children,
   destructive,
   footerStart,
+  submitDisabled,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +45,8 @@ export function ActionDialog({
   children: ReactNode;
   destructive?: boolean;
   footerStart?: ReactNode;
+  /** Desabilita o envio (ex.: falta escolher algo obrigatório que não é campo do formulário). */
+  submitDisabled?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
     const result = await action(previous, formData);
@@ -73,7 +76,11 @@ export function ActionDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending}>
+              <Button
+                type="submit"
+                variant={destructive ? "destructive" : "default"}
+                disabled={pending || submitDisabled}
+              >
                 {pending ? "Salvando…" : submitLabel}
               </Button>
             </div>

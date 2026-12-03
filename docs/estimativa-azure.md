@@ -1,12 +1,14 @@
 # Gestão do Grupo Escoteiro Albert Schweitzer: hospedagem, uso e custo previsto
 
-Estimativa de 22/11/2026, **versão 3**, para os voluntários do grupo.
+Estimativa de 02/12/2026, **versão 4**, para os voluntários do grupo.
 
-> **O que mudou na versão 3:** o sistema ficou mais leve (cerca de 99% menos requisições e 85% menos tráfego) e o documento passou a mostrar quanto custa se o banco pequeno não estiver disponível em São Paulo. O custo previsto continua o mesmo.
+> **O que mudou na versão 4:** entraram o módulo Ações (Programa de Grupo), o Registro rápido pelo celular (app instalável, que também funciona sem sinal), os recibos de doação e a exclusão automática de associados após a quarentena. O tempo com o sistema ligado sobe de cerca de 58 para cerca de 82 horas por mês, ainda dentro da franquia gratuita de 100 horas, e o inventário e os associados agora entram por planilha (CSV), sem digitação em janeiro. **O custo previsto continua o mesmo.**
+>
+> Versão 3 (22/11/2026): o sistema ficou mais leve (cerca de 99% menos requisições e 85% menos tráfego) e o documento passou a mostrar quanto custa se o banco pequeno não estiver disponível em São Paulo.
 
 ## Em resumo
 
-- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário e Associados. Hoje ele está em desenvolvimento e **ainda não está no ar**.
+- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário, Associados e Ações. Hoje ele está em desenvolvimento e **ainda não está no ar**.
 - **Onde ficaria:** na nuvem da Microsoft (Azure), com os dados em São Paulo.
 - **Quando começa:** todos os dados começam em **2027**. Não serão importados anos anteriores.
 - **Quanto custa:** cerca de **US$ 64 por mês**, ou **US$ 765 por ano**.
@@ -20,6 +22,8 @@ Estimativa de 22/11/2026, **versão 3**, para os voluntários do grupo.
 | Financeiro | Lançamentos, extrato bancário, mensalidades, prestação de contas |
 | Inventário | Materiais do grupo, onde estão, em que estado e o que entrou ou saiu |
 | Associados | Jovens, adultos e responsáveis, controle de pendências e relatórios |
+| Ações | Programa de Grupo: eventos, ações do ano, acompanhamento mês a mês, linha do tempo |
+| Registro rápido | Telas de celular para lançar despesa, retirar material, cadastrar material ou associado e marcar o acompanhamento das ações; sem sinal, o registro fica no aparelho e é enviado quando a conexão volta |
 
 Contatos, documentos e fichas de saúde **continuam no Paxtu**. O Gestão guarda nomes, datas, vínculos, situação de cada pendência e os dados financeiros do grupo.
 
@@ -77,6 +81,9 @@ Se o banco pequeno não estiver disponível, a decisão volta à diretoria antes
 - 1.000 movimentações de material por ano, já com os acertos da conferência anual.
 - 240 alterações de associados por ano.
 - A lista de Movimentações do Financeiro é rolada até o fim 800 vezes por ano.
+- Ações: 12 chefes e dirigentes marcam o acompanhamento uma vez por semana (cerca de 52 acessos por mês, 5 telas cada).
+- Registro rápido: 40 registros por mês pelo celular, acessos curtos (cerca de 10 minutos ligados cada).
+- Os usuários de Ações e do Registro rápido estão entre os mesmos 20 (se forem mais, ver "E se usarmos mais?").
 
 ### Requisições por mês
 
@@ -87,9 +94,12 @@ Uma requisição é cada pedido que o navegador faz ao sistema. Cada tela gera c
 | Financeiro | 567 | 1.375 |
 | Inventário | 417 | 521 |
 | Associados | 152 | 190 |
+| Ações | 260 | 325 |
+| Registro rápido | 80 | 100 |
 | Início e login | 347 | 434 |
 | Arquivos do sistema (cada pessoa baixa uma vez por mês) | | 700 |
-| **Total** | **cerca de 1.482** | **3.220** |
+| App instalável: pré-carga das telas que abrem sem sinal (até 6 por acesso, no máximo a cada 15 minutos) | | 1.600 |
+| **Total** | **cerca de 1.822** | **cerca de 5.250** |
 
 O tráfego de internet de todos os usuários caiu de cerca de 390 MB para cerca de 60 MB por mês.
 
@@ -97,20 +107,20 @@ O tráfego de internet de todos os usuários caiu de cerca de 390 MB para cerca 
 
 | Item | Uso previsto | Grátis por mês | Quanto usamos |
 |---|--:|--:|--:|
-| Requisições | 3.220 | 2.000.000 | 0,2% |
-| Tempo com o sistema ligado | 58 horas | 100 horas | 58% |
+| Requisições | 5.250 | 2.000.000 | 0,3% |
+| Tempo com o sistema ligado | 82 horas | 100 horas | 82% |
 
-O primeiro limite a ser atingido é o de **tempo ligado**. Cada acesso foi contado como 15 minutos de uso mais 5 até o sistema desligar, sem descontar pessoas usando ao mesmo tempo.
+O primeiro limite a ser atingido é o de **tempo ligado**. Cada acesso foi contado como 15 minutos de uso mais 5 até o sistema desligar (Registro rápido: 5 + 5), sem descontar pessoas usando ao mesmo tempo. Financeiro, Inventário, Associados e Início somam 58 horas; Ações, 17; Registro rápido, 7. A folga até a franquia caiu de 42 para cerca de 18 horas por mês. A exclusão diária de associados em quarentena roda à parte, por menos de 1 minuto por dia, com gasto desprezível.
 
 ## Como será 2027
 
 | Período | O que muda | Horas ligado no mês | Custo no mês |
 |---|---|--:|--:|
-| Janeiro | Saldos iniciais e digitação de todos os cadastros | cerca de 106 | 64,09 |
-| Fevereiro a dezembro | Uso normal (mensalidades de março a dezembro) | cerca de 58 | 63,76 |
+| Janeiro | Saldos iniciais, cadastros por planilha (CSV) e plano de ações | cerca de 90 | 63,76 |
+| Fevereiro a dezembro | Uso normal (mensalidades de março a dezembro) | cerca de 82 | 63,76 |
 | **Ano de 2027** | | | **cerca de 765** |
 
-**Atenção ao inventário:** o sistema ainda não importa a planilha em produção (o importador atual só funciona em desenvolvimento). Digitar as 1.300 linhas, a 2 minutos cada, são cerca de **43 horas de trabalho voluntário**.
+**Inventário e associados:** a planilha do inventário (Doc 31) e as dos associados (Docs 10, 13, 14 e 22) agora entram pela tela Importar, em CSV, sem digitar as 1.300 linhas (eram cerca de 43 horas de trabalho voluntário e de sistema ligado em janeiro). Se alguma parte for digitada, janeiro pode passar de 100 horas, com acréscimo de cerca de US$ 0,05 por hora.
 
 Cada mês em que os serviços ficarem criados antes de janeiro de 2027 acrescenta cerca de US$ 64.
 
@@ -134,13 +144,14 @@ O disco de 32 GB sobra por muitos anos.
 
 | Cenário | Horas ligado por mês | Por mês | Por ano | Parte do crédito |
 |---|--:|--:|--:|--:|
-| 20 pessoas, 2 vezes por semana (previsto) | 58 | 63,76 | 765 | 38% |
-| 20 pessoas, 3 vezes por semana | 87 | 63,76 | 765 | 38% |
-| 20 pessoas, 5 vezes por semana | 144 | 66,16 | 794 | 40% |
-| 20 pessoas, todos os dias | 200 | 69,16 | 830 | 42% |
-| Sistema ligado o tempo todo (por exemplo, robôs da internet acessando) | 730 | 98,18 | 1.178 | 59% |
+| 20 pessoas, 2 vezes por semana (previsto) | 82 | 63,76 | 765 | 38% |
+| 20 pessoas, 3 vezes por semana | 111 | 64,35 | 772 | 39% |
+| 20 pessoas, 5 vezes por semana | 168 | 67,43 | 809 | 40% |
+| 20 pessoas, todos os dias | 224 | 70,46 | 846 | 42% |
+| Sistema sempre ligado, sem esperar no primeiro acesso (uso previsto; ocioso no resto do tempo) | 730 | cerca de 74 | cerca de 890 | 44% |
+| Sistema ocupado o tempo todo (por exemplo, robôs da internet acessando) | 730 | 98,18 | 1.178 | 59% |
 
-Com o banco pequeno, mesmo o último cenário cabe no crédito anual.
+Com o banco pequeno, mesmo o último cenário cabe no crédito anual. Deixar o sistema sempre ligado acaba com a espera de alguns segundos no primeiro acesso depois de uma pausa; parado, ele cobra um preço menor, e por isso fica em cerca de US$ 10 a mais por mês (a confirmar no primeiro mês).
 
 ## Escolhas feitas
 
@@ -158,14 +169,15 @@ Com o banco pequeno, mesmo o último cenário cabe no crédito anual.
 - Depois de oferecido, o crédito tem **90 dias para ser ativado**, e só o contato principal pode ativar.
 - Ele vale por 12 meses e a **renovação é manual**. Se vencer, **a cobrança vai para o cartão cadastrado**.
 - O saldo não passa de um ano para o outro e não paga planos de suporte.
-- Será preciso criar um alerta de orçamento (sugestão: US$ 90 por mês) e um lembrete 30 dias antes do vencimento. O alerta avisa, mas não interrompe a cobrança.
+- Será preciso criar um alerta de orçamento (sugestão: US$ 110 por mês, acima do pior caso de US$ 98,18) e um lembrete 30 dias antes do vencimento. O alerta avisa, mas não interrompe a cobrança.
 
 ## O que precisamos dos voluntários
 
 | Quem | O que confirmar |
 |---|---|
 | Tesouraria | Contas, saldos de abertura, linhas de extrato por ano, mensalidade e isenções |
-| Responsável pelo material | Movimentações por ano e se a planilha será digitada ou se precisamos de um importador |
+| Responsável pelo material | Movimentações por ano e a planilha de inventário atualizada para importar |
+| Coordenação do Programa de Grupo | Quantos chefes e dirigentes vão marcar o acompanhamento das ações, e com que frequência |
 | Secretaria | Lista de ativos, seções e responsáveis |
 | Diretoria | Quem serão os até 20 usuários, o contato do crédito e o cartão a cadastrar |
 | Responsável pelo site | Quem administra o endereço `escoteirosalbert.com.br` |
@@ -174,6 +186,6 @@ Com o banco pequeno, mesmo o último cenário cabe no crédito anual.
 
 - **Preços:** tabela pública do Azure para a região Brazil South, consultada em 21/11/2026, com mês de 730 horas. Não incluem impostos, IOF, câmbio nem reajustes. Para converter em reais, multiplique pela cotação do dia.
 - **Medição:** o sistema foi executado num computador de desenvolvimento, com cinco anos de dados fictícios. Foram medidas 13 telas, as listas roladas até o fim, 20 acessos simultâneos (sem falhas) e 3 relatórios (requisições, memória e crescimento do banco).
-- **Contas:** Financeiro = 4 telas por lançamento, 1,5 por linha de extrato, 1 por mensalidade e 800 consultas. Inventário = 4 por movimentação e 1.000 consultas. Associados = 3 por alteração e 1.100 consultas. Início = 2 por acesso. Janeiro soma 2 minutos para cada uma das 1.300 linhas de inventário e 150 pessoas.
+- **Contas:** Financeiro = 4 telas por lançamento, 1,5 por linha de extrato, 1 por mensalidade e 800 consultas. Inventário = 4 por movimentação e 1.000 consultas. Associados = 3 por alteração e 1.100 consultas. Início = 2 por acesso. Ações = 5 por acesso. Registro rápido = 2 por registro. Janeiro soma o lançamento dos saldos, a conferência das planilhas importadas e o cadastro do plano de ações.
 - **Limites:** gravações foram estimadas, não medidas. A velocidade no Azure não foi medida. Volume mensal de tráfego e registros de erro foram estimados dentro das franquias.
 - **Referências da Microsoft:** [cobrança do Container Apps](https://learn.microsoft.com/azure/container-apps/billing), [custos da rede privada](https://learn.microsoft.com/azure/container-apps/custom-virtual-networks#managed-resources), [banco por região](https://learn.microsoft.com/azure/postgresql/overview#azure-regions), [renovação do crédito](https://learn.microsoft.com/industry/nonprofit/microsoft-for-nonprofits/renew-azure-grant) e [calculadora de preços](https://azure.microsoft.com/pricing/calculator/).

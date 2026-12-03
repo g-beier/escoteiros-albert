@@ -46,8 +46,16 @@ export async function openStatementLines(db: Db, groupId: string): Promise<numbe
   );
 }
 
-/** Últimos lançamentos: hoje e os 7 dias anteriores, mais o último dia com movimento antes disso. */
-export async function recentEntries(db: Db, groupId: string, today: string, limit = 300): Promise<LedgerRow[]> {
+/**
+ * Últimos lançamentos: hoje e os 7 dias anteriores, mais o último dia com movimento antes disso; e sempre pelo menos
+ * `minimum` (os mais recentes), para a lista do Resumo não ficar com duas linhas numa semana parada.
+ */
+export async function recentEntries(
+  db: Db,
+  groupId: string,
+  today: string,
+  { minimum = 30, limit = 300 }: { minimum?: number; limit?: number } = {},
+): Promise<LedgerRow[]> {
   const windowStart = recentWindowStart(today);
   const previous = await one<{ entry_date: string }>(
     db,
@@ -58,8 +66,12 @@ export async function recentEntries(db: Db, groupId: string, today: string, limi
     db,
     (sql) => sql`
     select entry_id, entry_date, name, account_name, payment_method_name, document, document_filed, total_cents, external_ids
-    from public.ledger_entry_rows where group_id = ${groupId} and entry_date >= ${recentListStart(windowStart, previous?.entry_date)}
-    order by entry_date desc, created_at desc limit ${limit}`,
+    from (
+      select *, row_number() over (order by entry_date desc, created_at desc) as position
+      from public.ledger_entry_rows where group_id = ${groupId}
+    ) ranked
+    where entry_date >= ${recentListStart(windowStart, previous?.entry_date)} or position <= ${minimum}
+    order by position limit ${limit}`,
   );
 }
 

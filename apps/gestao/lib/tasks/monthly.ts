@@ -62,7 +62,7 @@ export type MonthCard = {
 };
 
 /** Texto da célula: a data feita ("4.4"), senão a marca, senão "-----" quando não se aplica. */
-export function cellText(cell: { check: TaskCheck | null; na: boolean }): string {
+export function cellText(cell: { check: Pick<TaskCheck, "doneOn" | "value"> | null; na: boolean }): string {
   if (cell.check?.doneOn) return dayMonth(cell.check.doneOn);
   if (cell.check?.value) return CHECK_LABELS[cell.check.value];
   return cell.na ? CHECK_LABELS.na : "";

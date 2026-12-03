@@ -208,6 +208,7 @@ export default async function TasksListPage({
           </p>
         ) : annualKind ? (
           <MonthBoard
+            userId={member.user.id}
             blocks={[
               { label: annualKind === "continua" ? "Ações contínuas" : "Ações sem data fixa", cards: annualCards },
             ]}

@@ -19,8 +19,8 @@ export function DeleteTaskButton({ taskId, title, back }: { taskId: string; titl
     >
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="voltar" value={back} />
-      <Button type="submit" variant="outline" disabled={pending}>
-        <IconTrash aria-hidden /> {pending ? "Excluindo…" : "Excluir ação"}
+      <Button type="submit" variant="destructive" disabled={pending}>
+        <IconTrash data-icon="inline-start" aria-hidden /> {pending ? "Excluindo…" : "Excluir ação"}
       </Button>
     </form>
   );

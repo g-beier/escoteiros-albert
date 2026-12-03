@@ -160,12 +160,7 @@ export function AssociateFunctions({
               fn={open.fn}
               footerStart={
                 <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-destructive"
-                    onClick={() => setOpen({ kind: "apagar", fn: open.fn })}
-                  >
+                  <Button type="button" variant="destructive" onClick={() => setOpen({ kind: "apagar", fn: open.fn })}>
                     Apagar
                   </Button>
                   {!open.fn.ended_on && (

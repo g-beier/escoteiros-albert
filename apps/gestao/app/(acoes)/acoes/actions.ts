@@ -8,6 +8,7 @@ import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
 import { tasksEditorOrError, tasksReaderOrError, tasksWriterOrError } from "@/lib/server/session";
+import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
 import { parseOrigins } from "@/lib/tasks/labels";
 import {
   ALERT_SCOPES,
@@ -195,27 +196,45 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
   return result;
 }
 
-/** Marca do acompanhamento (OK, NÃO, —, data feita, observação). A data só é gravada quando informada. */
-export async function setCheck(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksWriterOrError, async ({ db }) => {
+/**
+ * Marca uma caixa do acompanhamento. Vindo da fila sem sinal (lib/offline-queue.ts), traz `base` (a marca que a
+ * pessoa viu ao marcar): se a caixa mudou no servidor desde então, recusa com `conflict` (a fila oferece "Enviar por
+ * cima", que manda `force=1`); se já tem o que se quer (reenvio depois de resposta perdida), responde como gravado.
+ */
+export async function setCheck(
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult & { conflict?: boolean }> {
+  let conflict = false;
+  const result = await runAction(tasksWriterOrError, async ({ db }) => {
     const valueText = text(formData, "value");
     if (valueText && !isCheckValue(valueText)) throw new InputError("Marca inválida.");
     const value = valueText && isCheckValue(valueText) ? valueText : null;
     const doneOn = date(formData, "doneOn", "a data feita");
     const note = notes(formData, "note", 500, "Observação");
-    await tasks.setCheck(db, {
+    const key = {
       taskId: id(formData, "taskId"),
       period: date(formData, "period", "o mês"),
       stageId: optionalId(formData, "stageId"),
       sectionId: optionalId(formData, "sectionId"),
       associateId: optionalId(formData, "associateId"),
-      value,
-      doneOn,
-      note,
-    });
+    };
+    const done = { success: value || doneOn || note ? "Marcado." : "Marca apagada.", tone: "neutral" as const };
+    const base = text(formData, "base");
+    if (base && text(formData, "force") !== "1") {
+      const current = await tasks.currentCheck(db, key);
+      const decision = replayDecision(parseCheckBase(base), normalizeCheck({ value, doneOn, note }), current);
+      if (decision === "igual") return done;
+      if (decision === "conflito") {
+        conflict = true;
+        return { error: `A caixa mudou desde que foi marcada sem sinal (agora: ${describeCheck(current)}).` };
+      }
+    }
+    await tasks.setCheck(db, { ...key, value, doneOn, note });
     revalidate();
-    return { success: value || doneOn || note ? "Marcado." : "Marca apagada.", tone: "neutral" };
+    return done;
   });
+  return conflict ? { ...result, conflict } : result;
 }
 
 // Eventos ------------------------------------------------------------------------------------------------------------

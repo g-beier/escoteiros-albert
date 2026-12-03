@@ -141,6 +141,9 @@ Trocar o plano não mexe no código: são as variáveis `POSTGRES_SKU` e `POSTGR
 - Preços de varejo em dólar, pagamento por uso, consultados em 22/11/2026 na API pública de preços do Azure
   (`https://prices.azure.com/api/retail/prices`) para `brazilsouth`, `brazilsoutheast` e `eastus2`; mês de 730 h.
   Sem impostos, IOF nem câmbio.
+- Totais com o app desligando sem uso: ~82 h ligado por mês (revisão de 02/12/2026, com Ações e Registro rápido),
+  dentro da franquia de 100 h. Mantendo 1 réplica sempre ligada (sem partida a frio), somar ~US$ 10/mês em São Paulo
+  (~US$ 24 no Rio, onde o Container Apps custa 2,3 vezes mais). Alerta de orçamento sugerido: US$ 110/mês com o plano A.
 - Disco do banco: 32 GB a US$ 0,2185/GB em São Paulo e US$ 0,299/GB no Rio. Backup de 7 dias incluído até o tamanho
   do disco.
 - Azure SQL em São Paulo: Basic US$ 0,1948/dia, S0 US$ 0,5855/dia, S1 US$ 1,171/dia, serverless US$ 0,99134 por

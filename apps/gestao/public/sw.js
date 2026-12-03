@@ -8,6 +8,9 @@
  *   cache deste aparelho, nunca em cache compartilhado, e são apagadas ao sair da conta ou ao abrir o login. Com rede,
  *   sempre a versão do servidor (e a cópia é atualizada); sem rede, a cópia. O app pede para pré-carregar (mensagem
  *   "aquecer", components/shell/service-worker.tsx) no máximo a cada 15 min, junto com os arquivos que cada tela usa.
+ * - as páginas de mês do acompanhamento das Ações (/acoes/mes/aaaa-mm): a do mês que /acoes/mes abre hoje
+ *   (pré-carregada, com o marcador CURRENT_MONTH para o link do /rapido abrir sem sinal) e as últimas abertas com
+ *   sinal, no máximo MAX_MONTHS. Sem sinal, a marca feita nelas vai para a fila.
  * As demais páginas, os dados (RSC, /busca), as Server Actions e os downloads passam direto pela rede. Sem rede, abrir
  * outra página mostra /offline.html, que lista o que espera na fila de envio (lib/offline-queue.ts).
  * Registrado como `/sw.js?modo=dev` (next dev com NEXT_PUBLIC_PWA=on), não guarda telas (sem o servidor, o Turbopack do
@@ -23,6 +26,12 @@ const SHELL = ["/offline.html", "/icons/icon-192.png"];
 /** Telas que abrem sem sinal (as que registram pela fila). */
 // No dev (`modo=dev`), nenhuma: o carregador do Turbopack precisa do servidor e a tela abriria sem funcionar.
 const PAGES = DEV ? [] : ["/rapido", "/rapido/lancamento", "/rapido/inventario/novo", "/rapido/associado"];
+/** Páginas de mês do acompanhamento das Ações: a do mês atual (pré-carregada) e as últimas abertas com sinal. */
+const MONTH = /^\/acoes\/mes\/\d{4}-\d{2}$/;
+const MONTH_INDEX = "/acoes/mes";
+const MAX_MONTHS = 4;
+/** Caminho do mês que `/acoes/mes` abriu no último pré-carregamento (para abrir sem sinal pelo link do /rapido). */
+const CURRENT_MONTH = "/__geas-mes-atual";
 /** Marca de quando as telas foram pré-carregadas (dentro do cache das páginas: sai junto com elas). */
 const WARM_MARK = "/__geas-aquecido";
 const WARM_EVERY = 15 * 60 * 1000;
@@ -87,18 +96,46 @@ const offlineResponse = async () =>
   (await caches.match("/offline.html", { cacheName: STATIC_CACHE })) ??
   new Response("Sem conexão.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
-/** Páginas: sempre a rede; as do registro rápido ficam guardadas e abrem do cache sem sinal. */
+const isMonth = (path) => !DEV && MONTH.test(path);
+
+/** Guarda uma página de mês (a mais recente vai para o fim) e apaga as mais antigas além de MAX_MONTHS. */
+async function keepMonth(path, response) {
+  const cache = await caches.open(PAGES_CACHE);
+  await cache.delete(path);
+  await cache.put(path, response);
+  const months = (await cache.keys()).filter((key) => MONTH.test(new URL(key.url).pathname));
+  for (const key of months.slice(0, Math.max(0, months.length - MAX_MONTHS))) await cache.delete(key);
+}
+
+/** Sem rede, `/acoes/mes` vai para o mês guardado no último pré-carregamento. */
+async function currentMonthRedirect() {
+  if (DEV) return null;
+  const mark = await caches.match(CURRENT_MONTH, { cacheName: PAGES_CACHE });
+  if (!mark) return null;
+  const path = await mark.text();
+  return (await caches.match(path, { cacheName: PAGES_CACHE })) ? Response.redirect(path, 302) : null;
+}
+
+/** Páginas: sempre a rede; as do registro rápido e os meses do acompanhamento ficam guardados e abrem sem sinal. */
 async function page(request, url) {
   const path = pagePath(url);
   const kept = PAGES.includes(path);
+  const month = isMonth(path);
   try {
     const response = await fetch(request);
-    if (kept && cleanUrl(url) && storable(response)) await (await caches.open(PAGES_CACHE)).put(path, response.clone());
+    if (cleanUrl(url) && storable(response)) {
+      if (kept) await (await caches.open(PAGES_CACHE)).put(path, response.clone());
+      else if (month) await keepMonth(path, response.clone());
+    }
     return response;
   } catch {
-    if (kept) {
+    if (kept || month) {
       const cached = await caches.match(path, { cacheName: PAGES_CACHE });
       if (cached) return cached;
+    }
+    if (path === MONTH_INDEX) {
+      const redirect = await currentMonthRedirect();
+      if (redirect) return redirect;
     }
     return offlineResponse();
   }
@@ -147,7 +184,32 @@ async function warm() {
     stored += 1;
     await warmAssets([...assetsIn(html)]);
   }
+  if (!(await warmMonth(cache))) return;
   if (stored) await cache.put(WARM_MARK, new Response(String(Date.now())));
+}
+
+/** Pré-carrega o mês que `/acoes/mes` abre hoje; devolve false se a rede caiu no meio. */
+async function warmMonth(cache) {
+  if (DEV) return true;
+  let response;
+  try {
+    response = await fetch(MONTH_INDEX, { credentials: "same-origin" });
+  } catch {
+    return false;
+  }
+  const path = response.redirected ? pagePath(new URL(response.url)) : "";
+  if (!response.ok || response.type !== "basic" || !MONTH.test(path) || !cleanUrl(new URL(response.url))) {
+    // sem acesso às Ações (foi para Início ou para o login): não fica marcador
+    await cache.delete(CURRENT_MONTH);
+    return true;
+  }
+  const html = await response.clone().text();
+  // cópia sem a marca de "redirecionada": o navegador recusa servir uma resposta redirecionada a uma navegação
+  const { status, statusText, headers } = response;
+  await keepMonth(path, new Response(html, { status, statusText, headers }));
+  await cache.put(CURRENT_MONTH, new Response(path));
+  await warmAssets([...assetsIn(html)]);
+  return true;
 }
 
 self.addEventListener("message", (event) => {

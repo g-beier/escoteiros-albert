@@ -149,17 +149,14 @@ function Row({
   hint?: React.ReactNode;
 }) {
   return (
-    <li className={cn("grid gap-1 border-b px-3 py-2 last:border-b-0", checked && "bg-primary/5")}>
-      <div className="flex items-center gap-2.5">
+    // As ações ficam na mesma linha, depois do valor (antes tomavam uma linha só delas); em coluna estreita descem.
+    <li className={cn("grid gap-1 border-b px-3 py-1.5 last:border-b-0", checked && "bg-primary/5")}>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         {onToggle && <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={label} />}
-        {children}
+        <div className="flex min-w-60 flex-1 items-center">{children}</div>
+        {actions && <div className="ml-auto flex shrink-0 gap-1">{actions}</div>}
       </div>
-      {(actions || hint) && (
-        <div className={cn("flex flex-wrap items-center gap-1", onToggle && "pl-6.5")}>
-          {hint && <span className="mr-auto text-xs text-muted-foreground">{hint}</span>}
-          {actions && <div className="ml-auto flex flex-wrap gap-1">{actions}</div>}
-        </div>
-      )}
+      {hint && <span className={cn("text-xs text-muted-foreground", onToggle && "pl-6.5")}>{hint}</span>}
     </li>
   );
 }
@@ -304,7 +301,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
   const allColumnLinesSelected = columnLines.length > 0 && columnLines.every((l) => selectedLines.has(l.id));
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 text-sm">
       {data.truncated && (
         <Alert className="border-0 bg-secondary px-3 py-2">
           <AlertDescription className="text-foreground">
@@ -735,7 +732,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
 
 function ClosingCard({ closing }: { closing: Closing }) {
   return (
-    <section aria-label="Fechamento do período" className="surface px-3 py-2.5">
+    <section aria-label="Fechamento do período" className="surface px-3 py-2.5 text-sm">
       <h2 className="m-0 mb-1.5 text-sm font-semibold">Fechamento</h2>
       {!closing.ok ? (
         <p className="m-0 text-muted-foreground">Não dá para conferir o saldo. {closing.reason}</p>

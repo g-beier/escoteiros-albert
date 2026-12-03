@@ -211,7 +211,7 @@ export function ControlMatrix({
                       </Link>
                     )}
                     {sub && (
-                      <span className="block truncate text-[10px] font-normal text-muted-foreground" title={sub}>
+                      <span className="block truncate text-[11px] font-normal text-muted-foreground" title={sub}>
                         {sub}
                       </span>
                     )}

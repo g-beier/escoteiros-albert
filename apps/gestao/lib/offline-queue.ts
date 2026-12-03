@@ -1,7 +1,7 @@
 // Fila do registro rápido sem sinal (app instalável): o que foi digitado fica guardado neste aparelho (IndexedDB,
 // banco `geas-fila`, o mesmo que public/offline.html lê) e o `OfflineQueue` (components/shell/offline-queue.tsx) envia
-// quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Material novo e o Associado novo
-// (as telas que o service worker guarda para abrir sem sinal); o comprovante continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
+// quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Material novo, o Associado novo
+// e as marcas do acompanhamento das Ações (as telas que o service worker guarda para abrir sem sinal); o comprovante continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
 // de uma resposta perdida não grava duas vezes. Só roda no navegador.
 
 const DB_NAME = "geas-fila";
@@ -29,13 +29,18 @@ export type QueuedItem = {
   createdAt: number;
   /** Recusado pelo servidor (não é falta de sinal): fica até a pessoa tentar de novo ou descartar. */
   error?: string;
+  /** Recusado porque a marca do acompanhamento mudou no servidor desde que foi feita: dá para enviar por cima. */
+  conflict?: boolean;
 } & (
   | { kind: "lancamento"; payload: QueuedEntry }
   /** Campos do formulário, como a Server Action recebe (sem a chave). */
   | { kind: "retirada" | "material" | "associado"; payload: [string, string][] }
+  /** Marca do acompanhamento: campos do `setCheck`, com `base` (a marca que a pessoa viu) para detectar conflito. */
+  | { kind: "marca"; payload: [string, string][] }
 );
 
-export type NewQueuedItem = Omit<QueuedItem, "key" | "createdAt" | "error"> & Partial<Pick<QueuedItem, "key">>;
+export type NewQueuedItem = Omit<QueuedItem, "key" | "createdAt" | "error" | "conflict"> &
+  Partial<Pick<QueuedItem, "key">>;
 
 export const offlineQueueAvailable = () => typeof indexedDB !== "undefined";
 
@@ -94,7 +99,7 @@ export async function removeQueued(key: string) {
 }
 
 /** Marca (ou limpa, com `undefined`) o erro de um registro recusado pelo servidor. */
-export async function setQueuedError(key: string, error: string | undefined) {
+export async function setQueuedError(key: string, error: string | undefined, conflict?: boolean) {
   const db = await open();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -102,7 +107,7 @@ export async function setQueuedError(key: string, error: string | undefined) {
       const store = tx.objectStore(STORE);
       const read = store.get(key);
       read.onsuccess = () => {
-        if (read.result) store.put({ ...read.result, error });
+        if (read.result) store.put({ ...read.result, error, conflict: error ? conflict || undefined : undefined });
       };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);

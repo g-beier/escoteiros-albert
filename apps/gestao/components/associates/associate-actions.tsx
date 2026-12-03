@@ -75,7 +75,7 @@ export function AssociateActions({
         </Button>
       )}
       {canDelete && (
-        <Button variant="outline" size="lg" className="text-destructive" onClick={() => setOpen("excluir")}>
+        <Button variant="destructive" size="lg" onClick={() => setOpen("excluir")}>
           <IconTrash data-icon="inline-start" /> Excluir
         </Button>
       )}

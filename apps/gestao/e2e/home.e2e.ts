@@ -34,7 +34,7 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
   // o rótulo do módulo leva ao Resumo; o logo volta ao Início
   await page.getByRole("link", { name: "Grupo Escoteiro Albert Schweitzer — Início" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  await page.getByRole("region", { name: "Financeiro" }).getByRole("link", { name: "Resumo do financeiro" }).click();
+  await page.getByRole("region", { name: "Financeiro" }).getByRole("link", { name: "Resumo", exact: true }).click();
   await expect(page).toHaveURL(/\/financeiro$/);
 });
 

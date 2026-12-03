@@ -58,8 +58,8 @@ export function EventsTable({
     <>
       {canCreate && (
         <div className="mb-3 flex justify-end">
-          <Button onClick={() => setCreating(true)}>
-            <IconPlus aria-hidden /> Novo
+          <Button size="lg" onClick={() => setCreating(true)}>
+            <IconPlus data-icon="inline-start" aria-hidden /> Novo
           </Button>
         </div>
       )}
