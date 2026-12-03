@@ -54,6 +54,7 @@ Coloque em `import/input/` os arquivos exportados com estes nomes:
 | Módulo | Arquivos na pasta |
 |---|---|
 | Associados | `Doc 10.xlsx`, `Doc 13.xlsx`, `Doc 14.xlsx`, `Doc 22.xlsx` |
+| Vida Escoteira | `Linha do Tempo.xlsx` (aba Resgates) |
 | Inventário | `Doc 31.xlsx` |
 | Financeiro | `Movimentacao Financeira.csv` (exportação da aba Movimentação Financeira) |
 
@@ -66,11 +67,19 @@ npm run import:csv
 O comando converte os módulos presentes. Para Associados, inclua os quatro documentos no mesmo lote.
 Os resultados ficam em `import/output/`, numa pasta por módulo. Rodar novamente atualiza esses CSVs.
 Revise a saída dos conversores antes de enviar os CSVs pela tela **Importar**.
-Ações e Vida Escoteira ainda usam CSVs preparados conforme o contrato abaixo. Reserve `Linha do Tempo.xlsx` em
-`import/input/` para a futura conversão de Vida Escoteira.
+Ações ainda usa CSVs preparados conforme o contrato abaixo.
+
+O CSV de Vida Escoteira fica em `import/output/life/`. As cores dos ramos formam os períodos. Uma data de passagem no
+primeiro mês define o início exato do novo período. No último mês, se vem outro ramo, a data vira um evento de passagem
+e o mês permanece no ramo anterior. Se vem uma lacuna, o período termina na véspera da data. Atividades sem nome
+ficam de fora. Textos de resgate e faixas cinzas de honoríficos
+viram anotações. As contagens de estrelas da planilha ficam de fora.
+
+Revise a prévia com os associados cadastrados antes de importar. O CSV identifica a pessoa pelo nome, e cada tipo de
+histórico presente substitui os registros daquele tipo para a mesma pessoa.
 
 Os scripts locais estão em `import/script/`. A partir de `apps/gestao`, a prévia com o banco local pode ser executada com
-`TSX_TSCONFIG_PATH=tsconfig.json node --import tsx ../../import/script/importar.mts preview associates inventory finance`.
+`TSX_TSCONFIG_PATH=tsconfig.json node --import tsx ../../import/script/importar.mts preview associates life inventory finance`.
 O relatório da prévia fica em `import/log/`. O script `amostra-acoes.mts` usa o cadastro intermediário de 2027 e gera
 uma amostra em `import/output/actions/`.
 
@@ -82,7 +91,7 @@ uma amostra em `import/output/actions/`.
 | Doc 13 – Controle de idade | `pessoas.csv` (nascimento) |
 | Doc 14a – Datas de promessa | `pessoas.csv` (promessa) |
 | Doc 22 – Controle de fluxo de dados pessoais | `controle.csv` (uma coluna por item; `NÃO`, `OK`, `DESAT.`, `ANTIGA`, `VER`, `TEM?`, `CONV.`, `XXX` são aceitos como estão; célula cinza = deixar vazia), `itens-controle.csv` só se houver coluna que não existe no app |
-| Linha do tempo (vida escoteira) | `vida-escoteira.csv`: cada sequência de meses pintados da mesma cor vira uma linha `período` (cor do ramo = ramo; azul = `adulto`); meses em branco entre elas são lacunas (não gerar linha); anotações viram `anotação` ou, com data, `evento` |
+| Linha do tempo (Vida Escoteira) | `vida-escoteira.csv`, gerado a partir da aba Resgates pelas regras acima |
 | Financeiro GEAS (aba Movimentação Financeira, baixada como CSV) | `lancamentos.csv`: `npm run finance:csv --workspace=@geas/gestao -- <planilha.csv> <pasta>` converte (conta pela forma de pagamento: PIX/boleto/depósito/cartão → Mercado Pago, "PIX - Cora" → Cora, dinheiro → Caixa, vazia → A definir); caixinhas e transferências entre contas próprias ficam de fora (não são lançamento). Uma linha vira um lançamento; agrupe no Detalhamento o que for um pagamento só |
 | Doc 31 – Inventário | `inventario-lotes.csv` (uma linha por material × divisão × condição; aba = divisão, subtítulo = subdivisão `Aba › Subtítulo`; colunas de quantidade por ano = `contagem AAAA`; estado em texto livre = `condição` + `observação`; validade escrita no estado vai para `validade`; "a adquirir" não entra), `inventario-pecas.csv` (aba BARRACAS: uma linha por barraca etiquetada). O script `apps/gestao/scripts/inventory/planilha-para-csv.ts` já faz essa conversão e confere o resultado com a mesma pré-visualização da tela (`npm run inventory:csv --workspace=@geas/gestao -- <planilha.xlsx> <pasta>`) |
 

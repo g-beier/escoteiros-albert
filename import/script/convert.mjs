@@ -3,7 +3,7 @@ import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repo = fileURLToPath(new URL("../../", import.meta.url));
+const repo = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const local = path.join(repo, "import");
 const [folder = path.join(local, "input")] = process.argv.slice(2);
 
@@ -28,6 +28,7 @@ const modules = [
     script: "associates:csv",
     files: ["Doc 10.xlsx", "Doc 13.xlsx", "Doc 14.xlsx", "Doc 22.xlsx"],
   },
+  { name: "life", script: "scout-life:csv", files: ["Linha do Tempo.xlsx"] },
   { name: "inventory", script: "inventory:csv", files: ["Doc 31.xlsx"] },
   { name: "finance", script: "finance:csv", files: ["Movimentacao Financeira.csv"] },
 ];
@@ -56,6 +57,7 @@ for (const { name, script, files } of batches) {
   const output = path.join(local, "output", name);
   const outputs = {
     associates: ["pessoas.csv", "funcoes.csv", "responsaveis.csv", "controle.csv"],
+    life: ["vida-escoteira.csv"],
     inventory: ["inventario-lotes.csv", "inventario-pecas.csv"],
     finance: ["lancamentos.csv"],
   };

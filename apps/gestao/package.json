@@ -24,6 +24,7 @@
     "import:doc": "tsx scripts/import-doc.ts",
     "inventory:csv": "node --import tsx scripts/inventory/planilha-para-csv.ts",
     "associates:csv": "node --import tsx scripts/associates/planilhas-para-csv.ts",
+    "scout-life:csv": "node --import tsx scripts/scout-life/planilha-para-csv.ts",
     "finance:csv": "node --import tsx scripts/finance/planilha-para-csv.ts"
   },
   "dependencies": {
