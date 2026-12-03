@@ -20,6 +20,7 @@ import {
   type EventRow,
   type Organizer,
   type TaskRow,
+  EVENT_OUTCOME_LABELS,
 } from "@/lib/tasks/model";
 
 /** `past`: já passou (tachado; datas comemorativas nunca). */
@@ -128,6 +129,12 @@ export function EventsTable({
                         )}
                         {e.highlight && <Badge variant="info">Supersábado</Badge>}
                         {e.attendance && <Badge variant="muted">Presença</Badge>}
+                        {e.outcome && (
+                          <Badge variant={e.outcome === "cancelado" ? "destructive" : "muted"}>
+                            {EVENT_OUTCOME_LABELS[e.outcome]}
+                          </Badge>
+                        )}
+                        {e.toReview && <Badge variant="caution">Para revisar</Badge>}
                         {e.link && (
                           <a
                             href={e.link}

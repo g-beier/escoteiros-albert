@@ -230,7 +230,8 @@ export async function setCheck(
         return { error: `A caixa mudou desde que foi marcada sem sinal (agora: ${describeCheck(current)}).` };
       }
     }
-    await tasks.setCheck(db, { ...key, value, doneOn, note });
+    // da fila sem sinal (traz `base`): fica para revisar, mesmo de Editor
+    await tasks.setCheck(db, { ...key, value, doneOn, note, quick: Boolean(base) });
     revalidate();
     return done;
   });
@@ -617,5 +618,41 @@ export async function saveAlertPrefs(_previous: ActionResult, formData: FormData
     await catalog.saveAlertPrefs(db, groupId, { scope: scope as AlertScope, windowDays });
     revalidatePath("/");
     return { success: "Avisos ajustados.", tone: "neutral" };
+  });
+}
+
+// Revisão e realização (050) ----------------------------------------------------------------------------------------
+
+/** Editor marca como revisados os itens escolhidos na tela de pendências (campos `task`, `event`, `check`). */
+export async function reviewItems(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ids = (name: string) =>
+      formData
+        .getAll(name)
+        .map(String)
+        .filter((v) => uuid.test(v));
+    const picked = { tasks: ids("task"), events: ids("event"), checks: ids("check") };
+    if (!picked.tasks.length && !picked.events.length && !picked.checks.length) {
+      throw new InputError("Escolha o que revisar.");
+    }
+    const total = await tasks.review(db, groupId, picked);
+    revalidate();
+    return `${total} ${total === 1 ? "item revisado" : "itens revisados"}.`;
+  });
+}
+
+/** Realização de um evento do grupo depois da data: realizado, cancelado ou previsto de novo. */
+export async function setEventOutcome(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(tasksWriterOrError, async ({ db }) => {
+    const raw = text(formData, "outcome");
+    const outcome = raw === "realizado" || raw === "cancelado" ? raw : null;
+    await events.setOutcome(db, id(formData, "eventId"), outcome);
+    revalidate();
+    return outcome === "realizado"
+      ? "Evento realizado."
+      : outcome === "cancelado"
+        ? "Evento cancelado."
+        : "Evento previsto.";
   });
 }

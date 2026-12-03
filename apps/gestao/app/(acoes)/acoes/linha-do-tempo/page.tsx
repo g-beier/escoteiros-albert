@@ -137,6 +137,7 @@ export default async function TimelinePage({
             scouterBranchOf: ctx.scouterBranchOf,
           }),
           canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
+          canReview: member.tasks.canReview,
         },
       ]),
   );

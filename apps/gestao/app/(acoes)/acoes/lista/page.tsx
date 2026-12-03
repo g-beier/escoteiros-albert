@@ -13,6 +13,7 @@ import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { TaskFilters } from "@/components/tasks/task-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
+import { ReviewNotices } from "@/components/tasks/review-notices";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
@@ -20,6 +21,7 @@ import { monthOf, monthTitle } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
 import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskRow } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
+import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
 
 type View = "mes" | "tipo" | "responsavel";
@@ -158,7 +160,25 @@ export default async function TasksListPage({
   const pendingCount = list.filter(
     (task) => (!annualKind || task.kind === annualKind) && (!mine || task.mine) && taskPendingFields(task).size > 0,
   ).length;
-  const notices =
+  const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
+  const queue = reviewQueue({
+    tasks: list,
+    events: ctx.events,
+    checks,
+    today: ctx.today,
+    commemorative,
+    sectionName: () => "",
+    canReview: member.tasks.canReview,
+  });
+  const hasReview = queue.toReview.length + queue.confirmEvents.length + queue.confirmChecks.length > 0;
+  const reviewNotices = (
+    <ReviewNotices
+      year={plan.year}
+      toConfirm={queue.confirmEvents.length + queue.confirmChecks.length}
+      toReview={queue.toReview.length}
+    />
+  );
+  const definirNotice =
     pendingCount > 0 || toDefine ? (
       <AttentionLink
         href={keep({ definir: toDefine ? undefined : "1" })}
@@ -168,6 +188,13 @@ export default async function TasksListPage({
       >
         {pendingCount} a definir
       </AttentionLink>
+    ) : null;
+  const notices =
+    definirNotice || hasReview ? (
+      <>
+        {definirNotice}
+        {reviewNotices}
+      </>
     ) : undefined;
 
   const names = new Map(ctx.sections.map((section) => [section.id, section.name]));
@@ -208,6 +235,7 @@ export default async function TasksListPage({
           </p>
         ) : annualKind ? (
           <MonthBoard
+            canReview={member.tasks.canReview}
             userId={member.user.id}
             blocks={[
               { label: annualKind === "continua" ? "Ações contínuas" : "Ações sem data fixa", cards: annualCards },

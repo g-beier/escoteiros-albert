@@ -118,11 +118,12 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
   await expect(page.getByText("1 registro da fila enviado.")).toBeVisible();
   await expect(queueButton).toHaveCount(0);
   expect(value()).toBe("nao");
-  await expect(card.getByRole("button", { name: /: NÃO, Local reservado$/ })).toHaveCount(1);
+  // marca que veio da fila fica para um Editor revisar (050), mesmo gravada por Editor
+  await expect(card.getByRole("button", { name: /: NÃO, Local reservado \(para revisar\)$/ })).toHaveCount(1);
 
   // conflito: outra pessoa mudou a caixa enquanto esta estava sem sinal
   await context.setOffline(true);
-  await card.getByRole("button", { name: /: NÃO, Local reservado$/ }).click();
+  await card.getByRole("button", { name: /: NÃO, Local reservado \(para revisar\)$/ }).click();
   await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(queueButton).toHaveText("1 na fila");
   psql(`
