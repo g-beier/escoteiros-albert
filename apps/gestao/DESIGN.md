@@ -231,6 +231,7 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - O raio-base é de 10px, em uma escala de 6, 8, 10, 14 e 18px. Os cartões usam 14px (`rounded-xl`, via `surface`), campos 8px, popovers e menus 10px.
 - Botões, abas em pílula, pílulas de situação e chips são totalmente arredondados. Essa é a assinatura "amigável" do sistema.
 - A moldura das telas autenticadas tem os recortes geométricos da marca: um quarto de círculo laranja à esquerda e um quadrado verde à direita, fixos e atrás do conteúdo.
+- As telas de status (não encontrada, erro, sem acesso) escrevem o código (404, 500, 403) com as peças da marca em grade, peças justapostas, sem vão, e boa parte dos quadrados com um triângulo ou quarto de círculo de outra cor por cima (a sobreposição das artes do grupo), cada peça numa cor do manual sem vizinhas iguais; peças que caíram ficam no chão e o lugar delas, tracejado (`BrandMosaic`). É o único lugar do app em que as formas viram figura central.
 - As divisórias internas são `border-b` de 1px. Grades densas, como a matriz de controle, desenham as linhas com sombra interna para evitar chanfro nos cantos.
 
 ## Components

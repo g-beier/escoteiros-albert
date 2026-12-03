@@ -1,7 +1,16 @@
 import { Link } from "@geas/ui/components/link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
-import { IconAward, IconExternalLink, IconCake, IconCircleCheck, IconPlus, IconStar } from "@tabler/icons-react";
+import {
+  IconAward,
+  IconExternalLink,
+  IconCake,
+  IconCircleCheck,
+  IconLock,
+  IconPlus,
+  IconStar,
+} from "@tabler/icons-react";
+import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Badge } from "@geas/ui/components/badge";
@@ -11,6 +20,7 @@ import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { STATUS_MODULES, type StatusModule } from "@/components/shell/status-page";
 import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { monthStart } from "@/lib/finance/receipts";
@@ -49,8 +59,14 @@ const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
  * Início geral: o que precisa de atenção nos módulos (só o que tem algo a fazer), os vencimentos de registro, as datas e
  * transições dos associados e um cartão por módulo com os números principais. Os detalhes ficam no Resumo de cada módulo (/financeiro, /inventario).
  */
-export default async function Home({ searchParams }: { searchParams: Promise<{ avisos?: string }> }) {
-  const { avisos } = await searchParams;
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ avisos?: string; "sem-acesso"?: string }>;
+}) {
+  const { avisos, "sem-acesso": deniedParam } = await searchParams;
+  // veio de um módulo que o papel não abre (requireModule): explica em vez de só trocar de tela
+  const denied = deniedParam && deniedParam in STATUS_MODULES ? STATUS_MODULES[deniedParam as StatusModule] : null;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
@@ -356,6 +372,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
             </>
           }
         />
+
+        {denied && (
+          <Alert className="mb-5 px-3 py-2">
+            <IconLock aria-hidden />
+            <AlertTitle>Você não tem acesso {denied.to}</AlertTitle>
+            <AlertDescription>
+              Por isso voltou ao Início. Se precisa dele, peça a um administrador {denied.of} para liberar o seu e-mail
+              em Usuários.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Mosaico: cada cartão com a altura que precisa, encaixado na coluna (3 em tela larga, 2 no tablet, 1 no celular). */}
         <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">

@@ -113,11 +113,13 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     );
   });
 
-  await test.step("módulos sem acesso voltam para o Início", async () => {
+  await test.step("módulos sem acesso voltam para o Início, que explica o motivo", async () => {
     await page.goto("/financeiro/lancamentos/movimentacoes");
     await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByRole("alert").filter({ hasText: "Você não tem acesso ao Financeiro" })).toBeVisible();
     await page.goto("/associados");
     await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByRole("alert").filter({ hasText: "Você não tem acesso ao Associados" })).toBeVisible();
     const report = await page.request.get("/associados/relatorios/doc-10");
     expect(report.status()).toBe(403);
   });

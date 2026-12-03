@@ -1,6 +1,7 @@
-import { Link } from "@geas/ui/components/link";
+import { AppBrand, AppHeader } from "@geas/ui";
 import type { Metadata } from "next";
 import { RootHtml } from "@/components/shell/root-layout";
+import { HomeLink, StatusPage } from "@/components/shell/status-page";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,20 +9,22 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** 404 de URL sem rota: com vários layouts raiz (um por módulo) não há um layout comum para o not-found. */
+/**
+ * 404 de URL sem rota: com vários layouts raiz (um por módulo) não há um layout comum para o not-found. O Next
+ * responde esta página sem passar por layout nem sessão: o cabeçalho leva só a marca (sem módulos nem conta).
+ */
 export default function GlobalNotFound() {
   return (
     <RootHtml module="gestao">
-      <main id="conteudo" tabIndex={-1} className="geas-page geas-page--narrow">
-        <div className="geas-page-header">
-          <div className="geas-page-header__row">
-            <h1>Página não encontrada</h1>
-          </div>
-          <p>
-            O endereço não existe ou mudou. <Link href="/">Voltar ao Início</Link>.
-          </p>
-        </div>
-      </main>
+      <div className="shell">
+        <AppHeader brand={<AppBrand current="gestao" currentHref="/" homeHref="/" />} navigation={[]} account={null} />
+        <StatusPage
+          state="faltando"
+          title="Página não encontrada"
+          description="Este endereço não existe no Gestão: pode ter sido digitado errado ou vir de um link antigo. Pelo Início você chega a todos os módulos do seu acesso."
+          actions={<HomeLink primary />}
+        />
+      </div>
     </RootHtml>
   );
 }
