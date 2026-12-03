@@ -1,0 +1,74 @@
+// Linhas da matriz do controle de dados (/associados/controle) e dos seus relatórios (Doc 22, pendências): cada
+// associado do público com o detalhe (seção do jovem; funções do adulto) e, na aba Jovens, os seus responsáveis logo
+// abaixo. Puro.
+
+import {
+  activeFunctionKinds,
+  associateAudiences,
+  FUNCTION_KINDS,
+  functionKindLabels,
+  scouterSections,
+  type AssociateFunction,
+  type MatrixAudience,
+  type MatrixBlock,
+  type MatrixPerson,
+} from "./controls";
+import { branchLabels, type AssociateProfile } from "./model";
+import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows, type RelativeLink } from "./relatives";
+
+export type ControlBlocksInput = {
+  /** Na ordem da lista (por nome). */
+  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section">[];
+  functions: AssociateFunction[];
+  /** Vínculos jovem × responsável (só usados na aba Jovens). */
+  links: RelativeLink[];
+  audience: MatrixAudience;
+  today: string;
+  /** Quem entra, além do público (padrão: só os ativos). */
+  include?: (person: MatrixPerson) => boolean;
+};
+
+/**
+ * Blocos da matriz (pessoa e responsáveis, ainda com o responsável compartilhado sob cada irmão) e a "casa" de cada
+ * responsável (`relativeHomes`, pela ordem da lista inteira), para `relativesOnce` depois dos filtros.
+ */
+export function controlBlocks({
+  associates,
+  functions,
+  links,
+  audience,
+  today,
+  include = (person) => person.active,
+}: ControlBlocksInput): { blocks: MatrixBlock[]; homes: Map<string, string> } {
+  const kinds = activeFunctionKinds(functions, today);
+  const scouterOf = scouterSections(functions, today);
+  const youthLinks = audience === "jovem" ? links : [];
+  const linksOf = linksByAssociate(youthLinks);
+  const activeAssociates = new Set(associates.filter((a) => a.active).map((a) => a.id));
+  const activeRelatives = activeRelativeIds(youthLinks, activeAssociates);
+
+  const blocks: MatrixBlock[] = associates
+    .map((a): MatrixPerson => {
+      const own = kinds.get(a.id);
+      const detail =
+        a.branch === "adulto"
+          ? own
+            ? FUNCTION_KINDS.filter((k) => own.has(k))
+                .map((k) =>
+                  k === "escotista" && scouterOf.has(a.id)
+                    ? `${functionKindLabels[k]} (${scouterOf.get(a.id)!.join(", ")})`
+                    : functionKindLabels[k],
+                )
+                .join(" · ")
+            : "Sem função"
+          : (a.section ?? branchLabels[a.branch]);
+      return { id: a.id, name: a.name, active: a.active, audiences: associateAudiences(a.branch), detail };
+    })
+    .filter((p) => p.audiences.includes(audience) && include(p))
+    .map((person) => ({
+      person,
+      relatives: relativeRows(linksOf.get(person.id) ?? [], activeRelatives, activeAssociates),
+    }));
+  const homes = relativeHomes(youthLinks, new Map(blocks.map((block, index) => [block.person.id, index])));
+  return { blocks, homes };
+}
