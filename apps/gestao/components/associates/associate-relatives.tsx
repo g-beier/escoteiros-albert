@@ -134,9 +134,8 @@ export function AssociateRelatives({
                           <IconPencil data-icon="inline-start" /> Editar
                         </Button>
                         <Button
-                          variant="ghost"
+                          variant="destructive"
                           size="sm"
-                          className="text-destructive"
                           onClick={() => setOpen({ kind: "desvincular", link })}
                           aria-label={`Desvincular ${link.relative_name}`}
                         >

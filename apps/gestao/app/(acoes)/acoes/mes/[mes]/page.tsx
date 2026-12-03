@@ -165,6 +165,7 @@ export default async function MonthPage({
           </p>
         ) : (
           <MonthBoard
+            userId={member.user.id}
             blocks={blocks}
             context={context}
             plans={monthPlans}

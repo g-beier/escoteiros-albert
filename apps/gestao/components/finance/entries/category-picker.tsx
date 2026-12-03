@@ -134,10 +134,10 @@ export function CategoryPicker({
                 </span>
                 <span className={cn("truncate", item.isGroup && "font-semibold")}>{item.name}</span>
                 {item.isGroup && (
-                  <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">grupo</span>
+                  <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">grupo</span>
                 )}
                 {!item.active && (
-                  <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">inativa</span>
+                  <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">inativa</span>
                 )}
                 {item.depth >= 1 && (
                   <span className="ml-auto hidden truncate text-[11px] text-muted-foreground sm:inline">

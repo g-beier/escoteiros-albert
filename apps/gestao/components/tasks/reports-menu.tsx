@@ -17,8 +17,9 @@ export function ReportsMenu({ query }: { query: Partial<Record<(typeof TASK_REPO
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline">
-            <IconFileTypePdf aria-hidden /> Relatórios <IconChevronDown aria-hidden />
+          <Button variant="outline" size="lg">
+            <IconFileTypePdf data-icon="inline-start" aria-hidden /> Relatórios{" "}
+            <IconChevronDown data-icon="inline-end" aria-hidden />
           </Button>
         }
       />

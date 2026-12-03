@@ -38,7 +38,7 @@ export function UndoImport({
     });
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="destructive" size="sm" onClick={() => setOpen(true)}>
         <IconArrowBackUp data-icon="inline-start" /> Desfazer
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

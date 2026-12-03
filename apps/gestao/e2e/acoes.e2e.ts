@@ -93,6 +93,54 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   }
 });
 
+test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para enviar por cima", async ({
+  page,
+  context,
+}) => {
+  const value = () =>
+    psql(`
+      select coalesce(c.value, '') from public.task_checks c join public.tasks t on t.id = c.task_id
+      where t.group_id = ${group} and t.title = 'E2E Acampamento de teste' and c.period = '${month}-01';`);
+  const queueButton = page.getByRole("button", { name: /na fila$/ });
+  await page.goto(`/acoes/mes/${month}`);
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  await expect(card.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
+
+  // sem sinal: NÃO fica na fila (caixa tracejada) e vai sozinha quando a conexão volta
+  await context.setOffline(true);
+  await card.getByRole("button", { name: /: OK, Local reservado$/ }).click();
+  await page.getByRole("button", { name: "NÃO", exact: true }).click();
+  await expect(page.getByText("Sem sinal: marca guardada na fila.")).toBeVisible();
+  await expect(card.getByRole("button", { name: /: NÃO, Local reservado \(na fila para enviar\)$/ })).toHaveCount(1);
+  await expect(queueButton).toHaveText("1 na fila");
+  expect(value()).toBe("ok");
+  await context.setOffline(false);
+  await expect(page.getByText("1 registro da fila enviado.")).toBeVisible();
+  await expect(queueButton).toHaveCount(0);
+  expect(value()).toBe("nao");
+  await expect(card.getByRole("button", { name: /: NÃO, Local reservado$/ })).toHaveCount(1);
+
+  // conflito: outra pessoa mudou a caixa enquanto esta estava sem sinal
+  await context.setOffline(true);
+  await card.getByRole("button", { name: /: NÃO, Local reservado$/ }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(queueButton).toHaveText("1 na fila");
+  psql(`
+    update public.task_checks c set value = 'na' from public.tasks t
+    where t.id = c.task_id and t.group_id = ${group} and t.title = 'E2E Acampamento de teste' and c.period = '${month}-01';`);
+  await context.setOffline(false);
+  await expect(page.getByText(/^Não enviado: Acompanhamento: E2E Acampamento de teste/)).toBeVisible();
+  expect(value()).toBe("na");
+  await queueButton.click();
+  await expect(page.getByRole("list", { name: "Registros na fila" })).toContainText(
+    "A caixa mudou desde que foi marcada sem sinal (agora: -----",
+  );
+  await page.getByRole("button", { name: "Enviar por cima" }).click();
+  await expect(page.getByText(/^Enviado: Acompanhamento: E2E Acampamento de teste/)).toBeVisible();
+  expect(value()).toBe("ok");
+  await expect(queueButton).toHaveCount(0);
+});
+
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
   await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");

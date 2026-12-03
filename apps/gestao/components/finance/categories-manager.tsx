@@ -384,7 +384,7 @@ function CategoryTableRow({
               {row.code ?? "—"}
             </span>
             {row.moved && (
-              <span className="num text-[10px] text-muted-foreground line-through" title="Código gravado">
+              <span className="num text-[11px] text-muted-foreground line-through" title="Código gravado">
                 {node.savedCode ?? "—"}
               </span>
             )}

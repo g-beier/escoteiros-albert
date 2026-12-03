@@ -1,19 +1,11 @@
 import { Link } from "@geas/ui/components/link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
-import {
-  IconArrowRight,
-  IconAward,
-  IconExternalLink,
-  IconCake,
-  IconCircleCheck,
-  IconPlus,
-  IconStar,
-} from "@tabler/icons-react";
+import { IconAward, IconExternalLink, IconCake, IconCircleCheck, IconPlus, IconStar } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Badge } from "@geas/ui/components/badge";
-import { ListCard, StatCard } from "@geas/ui/components/stat-card";
+import { ListCard } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
@@ -365,17 +357,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                 {alerts.map((alert) => (
                   <li key={alert.label} className="border-t first:border-t-0">
                     <Link href={alert.href} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted">
-                      <span className="min-w-8 rounded-full bg-caution-soft px-2 py-0.5 text-center num text-xs font-bold text-caution">
+                      <span className="w-11 shrink-0 rounded-full bg-caution-soft px-1 py-0.5 text-center num text-xs font-bold text-caution">
                         {alert.count}
                       </span>
-                      <span className="min-w-0 flex-1">{alert.label}</span>
-                      <span
-                        className={cn(
-                          "shrink-0 text-[11px] font-bold tracking-wider uppercase",
-                          "text-muted-foreground",
-                        )}
-                      >
-                        {MODULE_LABEL[alert.module]}
+                      {/* Celular: o módulo vai para baixo do texto, que assim não quebra em duas linhas. */}
+                      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                        <span className="min-w-0 sm:flex-1">{alert.label}</span>
+                        <span className="shrink-0 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                          {MODULE_LABEL[alert.module]}
+                        </span>
                       </span>
                     </Link>
                   </li>
@@ -385,7 +375,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
           </ListCard>
 
           {tasks && (
-            <ListCard title="Ações: próximos prazos" titleId="tasks-title" href="/acoes/mes" linkLabel="Mês">
+            <ListCard title="Ações: próximos prazos" titleId="tasks-title" href="/acoes/mes" linkLabel="Acompanhar mês">
               <div className="flex items-center justify-between gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground">
                 <span>
                   {ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos {tasks.prefs.windowDays} dias
@@ -594,32 +584,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
             </section>
           )}
           {finance && (
-            <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo do financeiro">
+            <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
               {financeEmpty ? (
                 <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
               ) : (
-                <>
-                  <StatCard
+                <Figures>
+                  <Figure
                     label="Saldo nas contas hoje"
                     value={formatCents(inAccounts)}
                     tone={inAccounts < 0 ? "destructive" : "neutral"}
                   />
-                  <StatCard
+                  <Figure
                     label={`Resultado de ${year}`}
                     value={formatCents(income - expense)}
                     tone={income - expense < 0 ? "destructive" : "neutral"}
                   />
-                  <StatCard label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
-                  <StatCard label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
-                </>
+                  <Figure label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
+                  <Figure label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+                </Figures>
               )}
             </ModuleCard>
           )}
           {member.inventory.canRead && (
-            <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais do inventário">
+            <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
               {inventory.materials === 0 ? (
                 <EmptyState
-                  className="col-span-2 py-4"
+                  className="py-6"
                   title="Nenhum material cadastrado ainda."
                   description={
                     member.inventory.canWrite
@@ -639,21 +629,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                   }
                 />
               ) : (
-                <>
-                  <StatCard label="Materiais" value={inventory.materials} href="/inventario/materiais" />
-                  <StatCard label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-                  <StatCard
+                <Figures>
+                  <Figure label="Materiais" value={inventory.materials} href="/inventario/materiais" />
+                  <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+                  <Figure
                     label="Abaixo do mínimo"
                     value={inventory.belowMinimum}
                     tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
+                    href={inventory.belowMinimum > 0 ? "/inventario/materiais?alerta=1" : undefined}
                   />
-                  <StatCard
+                  <Figure
                     label="Lotes vencidos"
                     value={inventory.expired}
                     tone={inventory.expired > 0 ? "destructive" : "neutral"}
                     href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
                   />
-                </>
+                </Figures>
               )}
             </ModuleCard>
           )}
@@ -698,7 +689,7 @@ function PersonLink({ href, className, children }: { href?: string; className: s
   );
 }
 
-/** Cartão de um módulo: nome na cor do módulo, quatro indicadores e o link para o Resumo dele. */
+/** Cartão de um módulo: o mesmo cabeçalho das listas, com o link para a tela principal dele, e os números principais. */
 function ModuleCard({
   module,
   href,
@@ -710,19 +701,57 @@ function ModuleCard({
   linkLabel: string;
   children: ReactNode;
 }) {
-  const titleId = `${module}-card-title`;
   return (
-    <section aria-labelledby={titleId} className="grid gap-3 surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className={"m-0 text-sm font-bold tracking-[.16em] text-muted-foreground uppercase"}>
-          {MODULE_LABEL[module]}
-        </h2>
-        <Link href={href} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-          {linkLabel} <IconArrowRight className="size-3.5" aria-hidden />
-        </Link>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">{children}</div>
-    </section>
+    <ListCard title={MODULE_LABEL[module]} titleId={`${module}-card-title`} href={href} linkLabel={linkLabel}>
+      {children}
+    </ListCard>
+  );
+}
+
+const FIGURE_TONES = {
+  neutral: "text-foreground",
+  success: "text-success",
+  destructive: "text-destructive",
+  warning: "text-caution",
+} as const;
+
+/** Números de um módulo: grade 2 × 2 dentro do cartão, separada por linhas finas (sem cartão dentro de cartão). */
+function Figures({ children }: { children: ReactNode }) {
+  return (
+    <dl className="m-0 grid grid-cols-2 [&>*]:border-b [&>*:nth-child(odd)]:border-r [&>*:nth-last-child(-n+2)]:border-b-0">
+      {children}
+    </dl>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  tone = "neutral",
+  href,
+}: {
+  label: string;
+  value: ReactNode;
+  tone?: keyof typeof FIGURE_TONES;
+  href?: string;
+}) {
+  // `dl` só aceita `div` em volta de dt/dd: o link fica no rótulo e cobre a célula inteira (after:inset-0).
+  return (
+    <div className={cn("relative grid content-start gap-0.5 px-4 py-3", href && "hover:bg-muted")}>
+      <dt className="text-xs text-muted-foreground">
+        {href ? (
+          <Link
+            href={href}
+            className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          >
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className={cn("m-0 num text-xl font-bold", FIGURE_TONES[tone])}>{value}</dd>
+    </div>
   );
 }
 
@@ -731,20 +760,20 @@ function FinanceFirstStep({ hasAccounts, canWrite }: { hasAccounts: boolean; can
   if (!canWrite)
     return (
       <EmptyState
-        className="col-span-2 py-4"
+        className="py-6"
         title="Ainda não há lançamentos."
         description="Quando houver, o saldo e o resultado do ano aparecem aqui."
       />
     );
   return hasAccounts ? (
     <EmptyState
-      className="col-span-2 py-4"
+      className="py-6"
       title="Ainda não há lançamentos neste ano."
       description="Registre a primeira receita ou despesa em Novo lançamento; o saldo e o resultado aparecem aqui."
     />
   ) : (
     <EmptyState
-      className="col-span-2 py-4"
+      className="py-6"
       title="Nenhuma conta cadastrada."
       description="Comece pelas contas do grupo (banco, caixa); depois os lançamentos entram nelas."
       action={

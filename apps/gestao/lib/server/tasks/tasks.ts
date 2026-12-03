@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/server/db";
-import { rows, rpc, where } from "@/lib/server/pg/db";
+import { one, rows, rpc, where } from "@/lib/server/pg/db";
 import { toParts, type PartRow } from "@/lib/server/tasks/events";
 import {
   isAreaColor,
@@ -274,4 +274,34 @@ export async function setCheck(
     p_associate_id: check.associateId,
     p_stage_id: check.stageId,
   });
+}
+
+/**
+ * A marca gravada hoje numa caixa (ou null), com o período normalizado como `task_check_set` (mês; nulo na única e
+ * nas etapas). Usada pelo envio da fila sem sinal para ver se a caixa mudou desde que foi marcada.
+ */
+export async function currentCheck(
+  db: Db,
+  key: {
+    taskId: string;
+    period: string | null;
+    stageId: string | null;
+    sectionId: string | null;
+    associateId: string | null;
+  },
+) {
+  const row = await one<{ value: CheckValue | null; done_on: string | null; note: string | null }>(
+    db,
+    (sql) => sql`
+    select c.value, c.done_on::text as done_on, c.note
+    from public.task_checks c
+    join public.tasks t on t.id = c.task_id
+    where c.task_id = ${key.taskId}
+      and c.period is not distinct from (case when t.cadence in ('unica', 'etapas') then null
+        else date_trunc('month', ${key.period}::date)::date end)
+      and c.stage_id is not distinct from ${key.stageId}::uuid
+      and c.section_id is not distinct from ${key.sectionId}::uuid
+      and c.associate_id is not distinct from ${key.associateId}::uuid`,
+  );
+  return row ? { value: row.value, doneOn: row.done_on, note: row.note } : null;
 }

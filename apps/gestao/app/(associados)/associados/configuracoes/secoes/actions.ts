@@ -72,3 +72,27 @@ export async function createPatrol(_previous: ActionResult, formData: FormData):
     return `Equipe “${name}” cadastrada.`;
   });
 }
+
+/** Exclui a seção (049); com vínculos, `targetId` (mesmo ramo, ativa) recebe tudo. */
+export async function deleteSection(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(editor, async ({ db }) => {
+    const id = valid(z.uuid().safeParse(formData.get("id")), "Seção inválida. Recarregue a página.");
+    const name = String(formData.get("name") ?? "");
+    const rawTarget = formData.get("targetId");
+    const targetId = rawTarget
+      ? valid(z.uuid().safeParse(rawTarget), "Escolha a seção que vai receber os vínculos.")
+      : null;
+    // Escotista com função nas duas seções: o diálogo pergunta (manter as duas ou só a anterior, a do destino).
+    const functions = formData.get("functions") === "anterior" ? "anterior" : "ambas";
+    const result = await sections.deleteSection(db, id, targetId, functions);
+    revalidatePath("/associados", "layout");
+    revalidatePath("/acoes", "layout");
+    const notes = [
+      result.dropped_functions > 0 &&
+        `${result.dropped_functions} ${result.dropped_functions === 1 ? "função repetida removida" : "funções repetidas removidas"}`,
+      result.discarded_checks > 0 &&
+        `${result.discarded_checks} ${result.discarded_checks === 1 ? "marca repetida descartada" : "marcas repetidas descartadas"} nas Ações`,
+    ].filter(Boolean);
+    return `Seção “${name}” excluída.${notes.length ? ` ${notes.join("; ")}.` : ""}`;
+  });
+}

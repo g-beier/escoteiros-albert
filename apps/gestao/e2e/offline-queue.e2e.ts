@@ -186,18 +186,30 @@ async function worker(page: Page) {
   });
 }
 
-/** Espera o worker pré-carregar as 4 telas do registro rápido (mais a marca da hora). */
+/** Espera o worker pré-carregar as 4 telas do registro rápido, o mês das Ações e as marcas (hora e mês atual). */
 async function waitForCachedScreens(page: Page) {
   await expect
     .poll(
       () =>
         page.evaluate(async () => {
           const name = (await caches.keys()).find((key) => key.endsWith("-paginas"));
-          return name ? (await (await caches.open(name)).keys()).length : 0;
+          if (!name) return [];
+          const paths = (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname);
+          return paths.map((path) => (/^\/acoes\/mes\/\d{4}-\d{2}$/.test(path) ? "/acoes/mes/<mês>" : path)).sort();
         }),
       { timeout: 30_000 },
     )
-    .toBe(5);
+    .toEqual(
+      [
+        "/__geas-aquecido",
+        "/__geas-mes-atual",
+        "/acoes/mes/<mês>",
+        "/rapido",
+        "/rapido/associado",
+        "/rapido/inventario/novo",
+        "/rapido/lancamento",
+      ].sort(),
+    );
 }
 
 test("build de produção: as telas do registro rápido abrem sem sinal e saem do aparelho no login", async ({
@@ -219,6 +231,11 @@ test("build de produção: as telas do registro rápido abrem sem sinal e saem d
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   }
+  // o acompanhamento das Ações: /acoes/mes (link do /rapido) vai para o mês guardado
+  await page.goto("/acoes/mes");
+  await expect(page).toHaveURL(/\/acoes\/mes\/\d{4}-\d{2}$/);
+  await expect(page.getByRole("heading", { name: /^Acompanhamento/, level: 1 })).toBeVisible();
+  await page.goto("/rapido?origem=app");
   // sem sinal, a busca espera a conexão; os links do menu abrem as telas guardadas
   await expect(page.getByText("Sem sinal: a busca volta com a conexão.")).toBeVisible();
   await page.getByRole("link", { name: /Lançamento financeiro/ }).click();
@@ -239,6 +256,8 @@ test("build de produção: as telas do registro rápido abrem sem sinal e saem d
   await page.goto("/login");
   await context.setOffline(true);
   await page.goto("/rapido/lancamento");
+  await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
+  await page.goto("/acoes/mes");
   await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
   await context.setOffline(false);
 });

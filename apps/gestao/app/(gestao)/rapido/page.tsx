@@ -43,8 +43,9 @@ export default async function QuickHome({
     financeiro: member.finance.canWrite,
     inventario: member.inventory.canWrite,
     associados: member.associates.canWrite,
+    acoes: member.tasks.canWrite,
   };
-  if (!can.financeiro && !can.inventario && !can.associados) redirect("/");
+  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes) redirect("/");
   const find = { materiais: can.inventario, associados: member.associates.canRead };
   const found = await searchAll(member.db, member.groupId, q, {
     materials: find.materiais,
@@ -137,6 +138,13 @@ export default async function QuickHome({
                 href="/rapido/inventario/novo"
                 title="Material novo"
                 text="Cadastro com a primeira entrada; para um material que já existe, busque acima."
+              />
+            )}
+            {can.acoes && (
+              <RegisterLink
+                href="/acoes/mes"
+                title="Acompanhamento das ações"
+                text="Marque o que foi feito no mês; sem sinal, a marca vai para a fila."
               />
             )}
           </ul>

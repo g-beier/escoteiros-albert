@@ -1189,7 +1189,7 @@ function Figure({ label, value, className }: { label: string; value: string; cla
   return (
     <div className="grid min-w-36 gap-0.5 px-5 py-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("m-0 num text-lg leading-tight font-bold", className)}>{value}</dd>
+      <dd className={cn("m-0 num text-xl leading-tight font-bold", className)}>{value}</dd>
     </div>
   );
 }

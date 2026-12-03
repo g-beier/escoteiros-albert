@@ -1,4 +1,5 @@
 import { scouterCounts, type AssociateFunction } from "@/lib/associates/controls";
+import type { SectionDeletePreview, SectionFunctionsMode, SectionLinkCounts } from "@/lib/associates/section-links";
 import { todayISO, type PatrolItem, type ScoutBranch, type SectionItem } from "@/lib/associates/model";
 import type { Db } from "@/lib/server/db";
 import { rpc, run } from "@/lib/server/pg/db";
@@ -66,4 +67,18 @@ export async function createPatrol(db: Db, sectionId: string, name: string) {
 }
 export async function updatePatrol(db: Db, id: string, name: string, active: boolean | null) {
   await rpc(db, "update_patrol", { p_patrol_id: id, p_name: name, p_active: active });
+}
+
+/** Para o diálogo de exclusão (Editor): o que cada seção leva e as marcas descartadas por destino (049). */
+export async function deletePreview(db: Db, groupId: string): Promise<SectionDeletePreview> {
+  return (await rpc(db, "section_delete_preview", { p_group_id: groupId })) as unknown as SectionDeletePreview;
+}
+
+/** Exclui a seção; com vínculos, transfere tudo para `targetId` (mesmo ramo). Devolve as contagens transferidas. */
+export async function deleteSection(db: Db, id: string, targetId: string | null, functions: SectionFunctionsMode) {
+  return (await rpc(db, "section_delete", {
+    p_section_id: id,
+    ...(targetId ? { p_target_id: targetId } : {}),
+    p_functions: functions,
+  })) as unknown as SectionLinkCounts & { discarded_checks: number; dropped_functions: number };
 }

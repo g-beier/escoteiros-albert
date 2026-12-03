@@ -236,14 +236,7 @@ function StatusForm({
         </div>
         <DialogFooter className="sm:justify-between">
           {row ? (
-            <Button
-              type="submit"
-              name="acao"
-              value="apagar"
-              variant="ghost"
-              className="text-destructive"
-              disabled={clearing || saving}
-            >
+            <Button type="submit" name="acao" value="apagar" variant="destructive" disabled={clearing || saving}>
               Apagar situação
             </Button>
           ) : (

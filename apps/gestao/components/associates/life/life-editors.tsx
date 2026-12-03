@@ -99,7 +99,7 @@ function EventDialog({
       hidden={{ associateId, eventId: event?.id ?? "" }}
       footerStart={
         event && (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirm(true)}>
+          <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
             Apagar
           </Button>
         )
@@ -213,7 +213,7 @@ function PeriodDialog({
       hidden={{ associateId, periodId: period?.id ?? "", branch }}
       footerStart={
         period && (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirm(true)}>
+          <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
             Apagar
           </Button>
         )
@@ -450,7 +450,7 @@ function ExclusionDialog({
       hidden={{ associateId, exclusionId: exclusion?.id ?? "", reason }}
       footerStart={
         exclusion && (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirm(true)}>
+          <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
             Apagar
           </Button>
         )

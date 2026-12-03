@@ -36,7 +36,7 @@ const APPS: Record<GeasApp, { label: string }> = {
 };
 
 /** Ordem dos módulos no seletor (sempre a mesma, para a mão aprender onde fica cada um). */
-const MODULES: GeasModule[] = ["financeiro", "inventario", "associados", "acoes"];
+const MODULES: GeasModule[] = ["acoes", "associados", "financeiro", "inventario"];
 
 /**
  * Identidade comum e seletor de módulo: o logo leva ao Início; o nome do módulo é um botão com menu (Início e os

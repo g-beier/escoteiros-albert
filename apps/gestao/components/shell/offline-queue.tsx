@@ -6,6 +6,7 @@ import { IconAlertTriangle, IconCloudUpload, IconLoader2 } from "@tabler/icons-r
 import { Button } from "@geas/ui/components/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
+import { setCheck } from "@/app/(acoes)/acoes/actions";
 import { quickEntry, replayAssociate, replayInventory } from "@/app/(gestao)/rapido/actions";
 import {
   isConnectionError,
@@ -22,16 +23,26 @@ const RETRY_MS = 30_000;
 
 type Outcome = "sent" | "refused" | "offline";
 
-async function send(item: QueuedItem): Promise<Outcome> {
+/** Marca do acompanhamento como a Server Action recebe; `force` envia por cima de uma marca que mudou no servidor. */
+function checkForm(payload: [string, string][], force: boolean) {
+  const data = new FormData();
+  for (const [key, value] of payload) data.append(key, value);
+  if (force) data.set("force", "1");
+  return data;
+}
+
+async function send(item: QueuedItem, force = false): Promise<Outcome> {
   try {
-    const result =
+    const result: { error?: string; conflict?: boolean } =
       item.kind === "lancamento"
         ? await quickEntry({ ...item.payload, clientKey: item.key })
         : item.kind === "associado"
           ? await replayAssociate([...item.payload, ["clientKey", item.key]])
-          : await replayInventory([...item.payload, ["clientKey", item.key]]);
+          : item.kind === "marca"
+            ? await setCheck({}, checkForm(item.payload, force))
+            : await replayInventory([...item.payload, ["clientKey", item.key]]);
     if (result.error) {
-      await setQueuedError(item.key, result.error);
+      await setQueuedError(item.key, result.error, result.conflict);
       return "refused";
     }
     await removeQueued(item.key);
@@ -112,7 +123,10 @@ export function OfflineQueue({ userId }: { userId: string }) {
   if (!items.length) return null;
   const refused = items.length - waiting;
 
-  /** Tenta só este registro, na hora: o botão mostra "Enviando…" e o resultado vem num aviso. */
+  /**
+   * Tenta só este registro, na hora: o botão mostra "Enviando…" e o resultado vem num aviso. Numa marca recusada por
+   * conflito, envia por cima (`force`).
+   */
   async function retry(item: QueuedItem) {
     if (busy.current) {
       toast.info("Já há um envio da fila em andamento. Tente de novo em instantes.");
@@ -121,7 +135,7 @@ export function OfflineQueue({ userId }: { userId: string }) {
     busy.current = true;
     setRetrying(item.key);
     try {
-      const outcome = navigator.onLine ? await send(item) : "offline";
+      const outcome = navigator.onLine ? await send(item, Boolean(item.conflict)) : "offline";
       if (outcome === "sent") toast.success(`Enviado: ${item.label}.`);
       else if (outcome === "offline")
         toast.error("Ainda sem conexão. O registro continua na fila; tente quando o sinal voltar.");
@@ -194,6 +208,8 @@ export function OfflineQueue({ userId }: { userId: string }) {
                         <IconLoader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
                         Enviando…
                       </>
+                    ) : item.conflict ? (
+                      "Enviar por cima"
                     ) : (
                       "Tentar de novo"
                     )}
