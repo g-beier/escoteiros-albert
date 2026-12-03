@@ -95,6 +95,17 @@ export interface MetaData {
 
   openGraph?: MetaDataOpenGraph;
   twitter?: MetaDataTwitter;
+
+  /** Open Graph article:* tags and BlogPosting JSON-LD, only for blog posts. */
+  article?: MetaDataArticle;
+}
+
+export interface MetaDataArticle {
+  publishedTime?: Date;
+  modifiedTime?: Date;
+  author?: string;
+  section?: string;
+  tags?: Array<string>;
 }
 
 export interface MetaDataRobots {

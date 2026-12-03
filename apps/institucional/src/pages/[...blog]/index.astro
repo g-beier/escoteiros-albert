@@ -40,6 +40,13 @@ const metadata = merge(
         ? { images: [{ url: image, width: (image as ImageMetadata)?.width, height: (image as ImageMetadata)?.height }] }
         : {}),
     },
+    article: {
+      publishedTime: post.publishDate,
+      modifiedTime: post.updateDate,
+      author: post.author,
+      section: post.category?.title,
+      tags: post.tags?.map((tag) => tag.title),
+    },
   },
   { ...(post?.metadata ? { ...post.metadata, canonical: post.metadata?.canonical || url } : {}) }
 ) as MetaData;
