@@ -245,7 +245,7 @@ test("venda com rateio sem associado: itens = recebido + dívida adicionada à m
 });
 
 test("lotes à venda em lote, ícone na linha e filtro Só à venda", async ({ page }) => {
-  const sale = page.getByRole("checkbox", { name: "Só à venda" });
+  const sale = page.getByRole("button", { name: "Só à venda" });
   const bar = page.getByRole("region", { name: "Ações com os materiais selecionados" });
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(scarf)}`);
   await expect(page.getByTitle(/^À venda na Lojinha/)).toHaveCount(1);

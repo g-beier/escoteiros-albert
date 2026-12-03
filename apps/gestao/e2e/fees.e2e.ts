@@ -75,7 +75,7 @@ test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isenta
   await page.getByRole("dialog").getByRole("button", { name: "Isentar" }).click();
   await expect(page.getByText("Isenção registrada.")).toBeVisible();
   await expect(cell(page, "abril")).toHaveCount(0);
-  await page.getByRole("checkbox", { name: /^Mostrar ocultos/ }).click();
+  await page.getByRole("button", { name: /^Mostrar ocultos/ }).click();
   await expect(page.getByRole("rowheader", { name: new RegExp(associate) })).toContainText("isento: Bolsa");
   await page.getByRole("button", { name: `Ações de ${associate}` }).click();
   await page.getByRole("menuitem", { name: `Remover isenção de ${YEAR}` }).click();

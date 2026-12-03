@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconFilterOff, IconSearch } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { cn } from "@geas/ui/lib/utils";
 import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
@@ -94,14 +94,13 @@ export function TaskFilters({
           />
         </div>
       )}
-      <div className="flex items-center gap-2 pb-1.5">
-        <Checkbox
-          id="task-filter-mine"
-          checked={mine}
-          onCheckedChange={(checked) => apply({ q: text.trim(), minhas: checked === true ? "1" : "" })}
-        />
-        <Label htmlFor="task-filter-mine">Só as minhas</Label>
-      </div>
+      <Toggle
+        variant="outline"
+        pressed={mine}
+        onPressedChange={(pressed) => apply({ q: text.trim(), minhas: pressed ? "1" : "" })}
+      >
+        Só as minhas
+      </Toggle>
       {active && (
         <Button
           variant="ghost"

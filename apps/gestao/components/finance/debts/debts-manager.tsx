@@ -7,7 +7,6 @@ import type { FieldIds } from "@geas/ui/lib/field-error";
 import { showActionError } from "@geas/ui/lib/use-action-toast";
 import {
   IconChevronRight,
-  IconDots,
   IconNote,
   IconPackage,
   IconPencil,
@@ -34,7 +33,7 @@ import {
 } from "@/lib/finance/debts";
 import type { SaleLot } from "@/lib/finance/sales";
 import { Button } from "@geas/ui/components/button";
-import { Checkbox } from "@geas/ui/components/checkbox";
+import { Toggle } from "@geas/ui/components/toggle";
 import {
   Dialog,
   DialogContent,
@@ -43,13 +42,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@geas/ui/components/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
@@ -59,6 +51,7 @@ import { StatCard } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { Textarea } from "@geas/ui/components/textarea";
 import { Badge } from "@geas/ui/components/badge";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { cn } from "@geas/ui/lib/utils";
 
 type AssociateOption = { value: string; label: string; active: boolean };
@@ -156,10 +149,9 @@ export function DebtsManager({
           }
         >
           {paidCount > 0 && (
-            <Label className="text-xs font-normal">
-              <Checkbox checked={showPaid} onCheckedChange={(checked) => setShowPaid(checked === true)} />
+            <Toggle variant="outline" pressed={showPaid} onPressedChange={setShowPaid}>
               Mostrar quitadas ({paidCount})
-            </Label>
+            </Toggle>
           )}
           <SectionCount>
             {totals.openCount} em aberto de {debts.length}
@@ -320,8 +312,42 @@ function AccountRow({
   onAgreement: () => void;
 }) {
   const status: DebtStatus = group.openCents === 0 ? "quitada" : group.paidCents > 0 ? "parcial" : "aberta";
+  const actions: RowActionGroups =
+    canEdit && group.associateId
+      ? [
+          [
+            group.openCents > 0 && {
+              label: (
+                <>
+                  <IconReceipt /> Receber…
+                </>
+              ),
+              href: receiveHref(group.associateId),
+            },
+            {
+              label: (
+                <>
+                  <IconPlus /> Nova dívida
+                </>
+              ),
+              onSelect: onAdd,
+            },
+            {
+              label: (
+                <>
+                  <IconNote /> Acordo de pagamento…
+                </>
+              ),
+              onSelect: onAgreement,
+            },
+          ],
+        ]
+      : [];
   return (
-    <TableRow className={cn("bg-muted/40 hover:bg-muted", open && "bg-muted")}>
+    <RowContextMenu
+      groups={actions}
+      render={<TableRow className={cn("bg-muted/40 hover:bg-muted", open && "bg-muted")} />}
+    >
       <TableHead scope="rowgroup" colSpan={2} className="h-auto p-0 font-normal">
         <button
           type="button"
@@ -362,33 +388,10 @@ function AccountRow({
       </TableCell>
       {canEdit && (
         <TableCell>
-          {group.associateId && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label={`Ações de ${group.label}`} />}
-              >
-                <IconDots />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuGroup>
-                  {group.openCents > 0 && (
-                    <DropdownMenuItem render={<Link href={receiveHref(group.associateId)} />}>
-                      <IconReceipt /> Receber…
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={onAdd}>
-                    <IconPlus /> Nova dívida
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onAgreement}>
-                    <IconNote /> Acordo de pagamento…
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <RowActionsButton groups={actions} label={`Ações de ${group.label}`} />
         </TableCell>
       )}
-    </TableRow>
+    </RowContextMenu>
   );
 }
 
@@ -404,8 +407,40 @@ function LineRow({
   onRemove: () => void;
 }) {
   const status = debtStatus(debt);
+  const actions: RowActionGroups = canEdit
+    ? [
+        [
+          status !== "quitada" &&
+            debt.associateId && {
+              label: (
+                <>
+                  <IconReceipt /> Receber só esta…
+                </>
+              ),
+              href: receiveHref(debt.associateId, debt.id),
+            },
+          {
+            label: (
+              <>
+                <IconPencil /> Editar
+              </>
+            ),
+            onSelect: onEdit,
+          },
+          debt.origin !== "mensalidade" && {
+            label: (
+              <>
+                <IconTrash /> Excluir
+              </>
+            ),
+            destructive: true,
+            onSelect: onRemove,
+          },
+        ],
+      ]
+    : [];
   return (
-    <TableRow className="align-top">
+    <RowContextMenu groups={actions} render={<TableRow className="align-top" />}>
       <TableCell className="pl-9 num">{dateBR(debt.date)}</TableCell>
       <TableCell>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -469,39 +504,10 @@ function LineRow({
       </TableCell>
       {canEdit && (
         <TableCell>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Ações da dívida de ${dateBR(debt.date)}: ${debt.description}`}
-                />
-              }
-            >
-              <IconDots />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                {status !== "quitada" && debt.associateId && (
-                  <DropdownMenuItem render={<Link href={receiveHref(debt.associateId, debt.id)} />}>
-                    <IconReceipt /> Receber só esta…
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={onEdit}>
-                  <IconPencil /> Editar
-                </DropdownMenuItem>
-                {debt.origin !== "mensalidade" && (
-                  <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                    <IconTrash /> Excluir
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowActionsButton groups={actions} label={`Ações da dívida de ${dateBR(debt.date)}: ${debt.description}`} />
         </TableCell>
       )}
-    </TableRow>
+    </RowContextMenu>
   );
 }
 

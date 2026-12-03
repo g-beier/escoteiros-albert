@@ -98,7 +98,7 @@ test("devedores: nova dívida com duas linhas, acordo da conta, receber uma e ex
     await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
     await expect(page.getByText("Dívida excluída.")).toBeVisible();
     await expect(accountRow).toHaveCount(0);
-    await page.getByRole("checkbox", { name: /^Mostrar quitadas/ }).click();
+    await page.getByRole("button", { name: /^Mostrar quitadas/ }).click();
     if ((await account.getAttribute("aria-expanded")) === "false") await account.click();
     await expect(page.getByRole("row").filter({ hasText: description })).toContainText("Pago em");
   });

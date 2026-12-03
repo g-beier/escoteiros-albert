@@ -7,6 +7,7 @@ import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { dateBR, money } from "@/lib/format";
 import {
@@ -265,49 +266,40 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
             .
           </p>
         )}
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Status">
-          <Button
-            size="sm"
-            variant={chosen === "pago" ? "default" : "outline"}
-            aria-pressed={chosen === "pago"}
-            onClick={() => apply("pago")}
-          >
-            <IconCheck data-icon="inline-start" /> Pago
-          </Button>
-          <Button
-            size="sm"
+        <div className="flex flex-wrap gap-2">
+          <ToggleGroup
             variant="outline"
-            aria-pressed={chosen === "atencao"}
-            className={cn(
-              chosen === "atencao" &&
-                "border-attention-strong bg-attention text-attention-foreground hover:bg-attention",
-            )}
-            onClick={() => apply("atencao")}
+            aria-label="Status"
+            value={chosen ? [chosen] : []}
+            // clicar no status já escolhido não desmarca (para limpar há o botão Limpar)
+            onValueChange={(next) => next[0] && apply(next[0] as FeeStatus)}
+            className="flex-wrap"
           >
-            <IconAlertTriangle data-icon="inline-start" /> Atenção
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={chosen === "nao_pago"}
-            className={cn(
-              "text-destructive",
-              chosen === "nao_pago" &&
-                "border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground",
-            )}
-            onClick={() => apply("nao_pago")}
-          >
-            <IconX data-icon="inline-start" /> Não pago
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={chosen === "isento"}
-            className={cn("text-success", chosen === "isento" && "border-success/40 bg-success/10 hover:bg-success/15")}
-            onClick={() => apply("isento")}
-          >
-            <IconCircleCheck data-icon="inline-start" /> Isento
-          </Button>
+            <ToggleGroupItem
+              value="pago"
+              className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90"
+            >
+              <IconCheck data-icon="inline-start" /> Pago
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="atencao"
+              className="aria-pressed:border-attention-strong aria-pressed:bg-attention aria-pressed:text-attention-foreground aria-pressed:hover:bg-attention"
+            >
+              <IconAlertTriangle data-icon="inline-start" /> Atenção
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="nao_pago"
+              className="text-destructive aria-pressed:border-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive/90"
+            >
+              <IconX data-icon="inline-start" /> Não pago
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="isento"
+              className="text-success aria-pressed:border-success/40 aria-pressed:bg-success/10 aria-pressed:text-success aria-pressed:hover:bg-success/15"
+            >
+              <IconCircleCheck data-icon="inline-start" /> Isento
+            </ToggleGroupItem>
+          </ToggleGroup>
           {(record || chosen) && (
             <Button size="sm" variant="ghost" onClick={() => apply(null)}>
               Limpar
