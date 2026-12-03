@@ -2,17 +2,9 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
-import { IconDots, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { Button } from "@geas/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
 import type { Option } from "@geas/ui/components/option-controls";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -34,6 +26,7 @@ import {
   writeOffOptions,
 } from "@/lib/inventory/vocabulary";
 import { formatCents } from "@/lib/format";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { ConditionField, EntryFields, Field, LocationField, NotesField, SelectField } from "./fields";
 
@@ -162,6 +155,21 @@ export function UnitsTable({
     if (!open) setActive(null);
   };
   const unit = active?.unit;
+  /** Ações da unidade: no ⋯ e no clique direito da linha. */
+  const unitActions = (row: UnitRow): RowActionGroups =>
+    canEdit
+      ? [
+          [
+            { label: "Transferir", onSelect: () => setActive({ mode: "transfer", unit: row }) },
+            { label: "Mudar condição", onSelect: () => setActive({ mode: "condition", unit: row }) },
+            {
+              label: row.tag ? "Editar dados" : "Editar e etiquetar",
+              onSelect: () => setActive({ mode: "edit", unit: row }),
+            },
+          ],
+          [{ label: "Dar baixa", destructive: true, onSelect: () => setActive({ mode: "writeOff", unit: row }) }],
+        ]
+      : [];
   const hidden: Record<string, string> = unit ? { materialId, unitId: unit.id } : {};
   const current = units.filter((row) => !row.written_off_at);
   const writtenOff = units.filter((row) => row.written_off_at);
@@ -192,7 +200,7 @@ export function UnitsTable({
             </TableHeader>
             <TableBody>
               {current.map((row) => (
-                <TableRow key={row.id}>
+                <RowContextMenu key={row.id} groups={unitActions(row)} render={<TableRow />}>
                   <TableCell className={cn("num font-semibold")}>
                     {row.tag ?? <span className="font-normal text-muted-foreground">sem etiqueta</span>}
                   </TableCell>
@@ -222,40 +230,10 @@ export function UnitsTable({
                   </TableCell>
                   {canEdit && (
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button variant="ghost" size="icon-sm" aria-label={`Ações da ${label(row)}`}>
-                              <IconDots />
-                            </Button>
-                          }
-                        />
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "transfer", unit: row })}>
-                              Transferir
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "condition", unit: row })}>
-                              Mudar condição
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setActive({ mode: "edit", unit: row })}>
-                              {row.tag ? "Editar dados" : "Editar e etiquetar"}
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() => setActive({ mode: "writeOff", unit: row })}
-                            >
-                              Dar baixa
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />
                     </TableCell>
                   )}
-                </TableRow>
+                </RowContextMenu>
               ))}
             </TableBody>
           </Table>

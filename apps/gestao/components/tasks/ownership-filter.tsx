@@ -1,24 +1,24 @@
 "use client";
 
-import { useId, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Checkbox } from "@geas/ui/components/checkbox";
-import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
 
+/** Filtro de um clique ("Só as minhas"): troca a URL sem rolar a página. */
 export function OwnershipFilter({ checked, href, label }: { checked: boolean; href: string; label: string }) {
-  const id = useId();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   return (
     <section aria-label="Filtros" aria-busy={pending} className="flex items-center gap-2">
-      <Checkbox
-        id={id}
-        checked={checked}
+      <Toggle
+        variant="outline"
+        pressed={checked}
         disabled={pending}
-        onCheckedChange={() => startTransition(() => router.replace(href, { scroll: false }))}
-      />
-      <Label htmlFor={id}>{label}</Label>
+        onPressedChange={() => startTransition(() => router.replace(href, { scroll: false }))}
+      >
+        {label}
+      </Toggle>
     </section>
   );
 }

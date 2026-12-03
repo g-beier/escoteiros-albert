@@ -171,10 +171,12 @@ function periodDoneMonth(task: Task, period: Period, units: Unit[], index: Map<s
 /**
  * O período aparece na página do mês `month`?
  * - mês (mensal, contínua): só no próprio mês e nos seguintes como histórico (`visibleIn` decide pela ação);
- * - etapa e única: do início do período até o mês em que ficou feito; sem marca, continua aparecendo (atrasado).
+ * - etapa e única: em todos os meses do período, feito ou não (etapa "fev-mar" aparece em fevereiro e em março, mesmo
+ *   com tudo OK em fevereiro); depois do fim, só se ficou sem marca (atrasado) ou até o mês em que ficou feito.
  */
 function spanVisible(task: Task, period: Period, units: Unit[], index: Map<string, TaskCheck>, month: string) {
   if (month < period.start) return false;
+  if (month <= period.end) return true;
   if (periodDone(task, period, units, index)) return month <= periodDoneMonth(task, period, units, index);
   return true;
 }
@@ -183,7 +185,7 @@ function spanVisible(task: Task, period: Period, units: Unit[], index: Map<strin
  * A ação aparece na página do mês `month`?
  * - mensal: do mês de início ao mês da data;
  * - contínua: no ano do plano, a partir do primeiro mês que se aplica;
- * - etapas e única: enquanto algum período começou e não ficou feito (feito, até o mês em que ficou).
+ * - etapas e única: nos meses de cada período; depois do fim, enquanto não ficou feito (feito, até o mês em que ficou).
  */
 export function visibleIn(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan): boolean {
   if (month < monthOf(plan.startsOn) || month > planEndMonth(plan)) return false;

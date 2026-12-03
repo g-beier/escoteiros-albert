@@ -22,16 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@geas/ui/components/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@geas/ui/components/dropdown-menu";
 import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
+import { RowActionsButton, type RowActionGroups } from "@/components/shell/row-actions";
 
 /**
  * Mudanças já gravadas que a lista mostra sem recarregar as páginas carregadas. Chave: id do lançamento (campos do
@@ -393,37 +386,46 @@ export function EntryRowActions({ entryId, filed }: { entryId: string; filed: bo
   return <EntryRowMenu entryId={entryId} filed={filed} />;
 }
 
-function EntryRowMenu({ entryId, filed }: { entryId: string; filed: boolean }) {
+/** Ações de um lançamento na lista: as mesmas no ⋯ e no clique direito da linha (tabelas de Movimentações e
+ * Detalhamento). */
+export function useEntryActionGroups() {
   const { canEdit, detailHref, requestDelete, toggleFiled } = useList();
   const router = useRouter();
-  return (
-    <DropdownMenu defaultOpen>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Ações do lançamento" />}>
-        <IconDots />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => router.push(detailHref(entryId))}>
-            <IconFileDescription /> {canEdit ? "Detalhes e edição" : "Detalhes"}
-          </DropdownMenuItem>
-          {canEdit && (
-            <DropdownMenuItem onClick={() => toggleFiled(entryId, !filed)}>
-              {filed ? <IconFolderExclamation /> : <IconFolderCheck />}{" "}
-              {filed ? "Marcar documento como pendente" : "Marcar documento como arquivado"}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        {canEdit && (
+  return (entryId: string, filed: boolean): RowActionGroups => [
+    [
+      {
+        label: (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem variant="destructive" onClick={() => requestDelete(entryId)}>
-                <IconTrash /> Excluir
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
+            <IconFileDescription /> {canEdit ? "Detalhes e edição" : "Detalhes"}
           </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+        ),
+        onSelect: () => router.push(detailHref(entryId)),
+      },
+      canEdit && {
+        label: (
+          <>
+            {filed ? <IconFolderExclamation /> : <IconFolderCheck />}{" "}
+            {filed ? "Marcar documento como pendente" : "Marcar documento como arquivado"}
+          </>
+        ),
+        onSelect: () => toggleFiled(entryId, !filed),
+      },
+    ],
+    [
+      canEdit && {
+        label: (
+          <>
+            <IconTrash /> Excluir
+          </>
+        ),
+        destructive: true,
+        onSelect: () => requestDelete(entryId),
+      },
+    ],
+  ];
+}
+
+function EntryRowMenu({ entryId, filed }: { entryId: string; filed: boolean }) {
+  const groups = useEntryActionGroups()(entryId, filed);
+  return <RowActionsButton groups={groups} label="Ações do lançamento" defaultOpen />;
 }

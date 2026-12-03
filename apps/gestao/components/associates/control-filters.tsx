@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconEye, IconEyeOff, IconSearch } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
-import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
 import { directorateLabels, DIRECTORATES, hiddenParam, type Directorate } from "@/lib/associates/controls";
 
@@ -36,14 +35,6 @@ export function ControlFilters({ hidden }: { hidden: Directorate[] }) {
   };
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const toggleHidden = (directorate: Directorate) =>
-    apply({
-      ocultar:
-        hiddenParam(
-          hidden.includes(directorate) ? hidden.filter((d) => d !== directorate) : [...hidden, directorate],
-        ) || null,
-    });
-
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
@@ -61,48 +52,51 @@ export function ControlFilters({ hidden }: { hidden: Directorate[] }) {
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2 pb-1.5">
-          <Checkbox
-            id="filter-pending"
-            checked={params.get("pendencias") === "1"}
-            onCheckedChange={(checked) => apply({ pendencias: checked === true ? "1" : null })}
-          />
-          <Label htmlFor="filter-pending">Só pendências</Label>
-        </div>
-        <div className="flex items-center gap-2 pb-1.5">
-          <Checkbox
-            id="filter-inactive"
-            checked={params.get("desligados") === "1"}
-            onCheckedChange={(checked) => apply({ desligados: checked === true ? "1" : null })}
-          />
-          <Label htmlFor="filter-inactive">Incluir desligados</Label>
-        </div>
+        <Toggle
+          variant="outline"
+          pressed={params.get("pendencias") === "1"}
+          onPressedChange={(pressed) => apply({ pendencias: pressed ? "1" : null })}
+        >
+          Só pendências
+        </Toggle>
+        <Toggle
+          variant="outline"
+          pressed={params.get("desligados") === "1"}
+          onPressedChange={(pressed) => apply({ desligados: pressed ? "1" : null })}
+        >
+          Incluir desligados
+        </Toggle>
       </div>
-      <div role="group" aria-labelledby="filter-hide-label" className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span id="filter-hide-label" className="mr-1 text-xs font-medium text-muted-foreground">
           Ocultar diretoria
         </span>
-        {DIRECTORATES.map((directorate) => {
-          const off = hidden.includes(directorate);
-          return (
-            <Button
-              key={directorate}
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={off}
-              onClick={() => toggleHidden(directorate)}
-              className={cn("rounded-full", off && "border-dashed text-muted-foreground line-through")}
-            >
-              {off ? (
-                <IconEyeOff data-icon="inline-start" aria-hidden />
-              ) : (
-                <IconEye data-icon="inline-start" aria-hidden />
-              )}
-              {directorateLabels[directorate]}
-            </Button>
-          );
-        })}
+        <ToggleGroup
+          multiple
+          variant="outline"
+          aria-labelledby="filter-hide-label"
+          value={hidden}
+          onValueChange={(next) => apply({ ocultar: hiddenParam(next as Directorate[]) || null })}
+          className="flex-wrap"
+        >
+          {DIRECTORATES.map((directorate) => {
+            const off = hidden.includes(directorate);
+            return (
+              <ToggleGroupItem
+                key={directorate}
+                value={directorate}
+                className={cn(off && "text-muted-foreground line-through")}
+              >
+                {off ? (
+                  <IconEyeOff data-icon="inline-start" aria-hidden />
+                ) : (
+                  <IconEye data-icon="inline-start" aria-hidden />
+                )}
+                {directorateLabels[directorate]}
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
       </div>
     </div>
   );

@@ -42,7 +42,7 @@ for (const grouped of [false, true]) {
     seed();
     await page.goto("/financeiro/mensalidades/controle");
     await expect(page.locator(`${SCROLLER} tbody tr`).first()).toBeVisible();
-    if (grouped) await page.getByRole("checkbox", { name: "Agrupar por seção" }).click();
+    if (grouped) await page.getByRole("button", { name: "Agrupar por seção" }).click();
     await page.waitForTimeout(500);
     await measureScrolling(page, { name, selector: SCROLLER, items: `${SCROLLER} tbody tr`, extra: { rows: ROWS } });
   });

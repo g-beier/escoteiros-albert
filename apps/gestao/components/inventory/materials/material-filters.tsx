@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconColumns3, IconSearch, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { Checkbox } from "@geas/ui/components/checkbox";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,6 +14,7 @@ import {
 } from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { cn } from "@geas/ui/lib/utils";
 import { COLUMNS_COOKIE, type ColumnId } from "@/lib/inventory/material-list";
@@ -111,30 +111,27 @@ export function MaterialFilters({
           className="w-52"
         />
       </div>
-      <div className="flex items-center gap-2 pb-1.5">
-        <Checkbox
-          id="filter-alert"
-          checked={params.get("alerta") === "1"}
-          onCheckedChange={(checked) => apply({ alerta: checked === true ? "1" : null })}
-        />
-        <Label htmlFor="filter-alert">Só com alerta</Label>
-      </div>
-      <div className="flex items-center gap-2 pb-1.5">
-        <Checkbox
-          id="filter-sale"
-          checked={params.get("venda") === "1"}
-          onCheckedChange={(checked) => apply({ venda: checked === true ? "1" : null })}
-        />
-        <Label htmlFor="filter-sale">Só à venda</Label>
-      </div>
-      <div className="flex items-center gap-2 pb-1.5">
-        <Checkbox
-          id="filter-inactive"
-          checked={params.get("inativos") === "1"}
-          onCheckedChange={(checked) => apply({ inativos: checked === true ? "1" : null })}
-        />
-        <Label htmlFor="filter-inactive">Mostrar inativos</Label>
-      </div>
+      <Toggle
+        variant="outline"
+        pressed={params.get("alerta") === "1"}
+        onPressedChange={(pressed) => apply({ alerta: pressed ? "1" : null })}
+      >
+        Só com alerta
+      </Toggle>
+      <Toggle
+        variant="outline"
+        pressed={params.get("venda") === "1"}
+        onPressedChange={(pressed) => apply({ venda: pressed ? "1" : null })}
+      >
+        Só à venda
+      </Toggle>
+      <Toggle
+        variant="outline"
+        pressed={params.get("inativos") === "1"}
+        onPressedChange={(pressed) => apply({ inativos: pressed ? "1" : null })}
+      >
+        Mostrar inativos
+      </Toggle>
       <div className="ml-auto flex items-center gap-2">
         {active && (
           <Button variant="ghost" onClick={clear}>

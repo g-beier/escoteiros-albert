@@ -1,0 +1,171 @@
+"use client";
+
+import { cloneElement, Fragment, useState, type ReactElement, type ReactNode } from "react";
+import { IconDots } from "@tabler/icons-react";
+import { Button } from "@geas/ui/components/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@geas/ui/components/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@geas/ui/components/dropdown-menu";
+import { Link } from "@geas/ui/components/link";
+
+/**
+ * Ações de uma linha (ou célula), descritas uma vez e mostradas em dois lugares: o botão ⋯ (o caminho de sempre, que
+ * funciona no toque e no teclado) e o clique direito na linha (atalho no computador). O menu de contexto nunca é o
+ * único caminho para uma ação.
+ */
+export type RowAction = {
+  label: ReactNode;
+  onSelect?: () => void;
+  href?: string;
+  destructive?: boolean;
+  disabled?: boolean;
+};
+
+/** Grupos de ações, separados por uma linha; `false`/`null` somem (ações que dependem de permissão ou estado). */
+export type RowActionGroups = (RowAction | false | null | undefined | "")[][];
+
+const clean = (groups: RowActionGroups) =>
+  groups.map((group) => group.filter((a): a is RowAction => Boolean(a))).filter((group) => group.length > 0);
+
+function Items({ groups, kind }: { groups: RowActionGroups; kind: "dropdown" | "context" }) {
+  const [Group, Item, Separator] =
+    kind === "dropdown"
+      ? [DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator]
+      : [ContextMenuGroup, ContextMenuItem, ContextMenuSeparator];
+  return clean(groups).map((group, index) => (
+    <Fragment key={index}>
+      {index > 0 && <Separator />}
+      <Group>
+        {group.map((action, i) => (
+          <Item
+            key={i}
+            variant={action.destructive ? "destructive" : "default"}
+            disabled={action.disabled}
+            onClick={action.onSelect}
+            render={action.href ? <Link href={action.href} /> : undefined}
+          >
+            {action.label}
+          </Item>
+        ))}
+      </Group>
+    </Fragment>
+  ));
+}
+
+/** Botão ⋯ com as ações da linha. */
+export function RowActionsButton({
+  groups,
+  label,
+  defaultOpen,
+}: {
+  groups: RowActionGroups;
+  /** Nome acessível do botão, ex.: "Mais ações do lote em Sede › Almoxarifado". */
+  label: string;
+  defaultOpen?: boolean;
+}) {
+  if (!clean(groups).length) return null;
+  return (
+    <DropdownMenu defaultOpen={defaultOpen}>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" size="icon-sm" aria-label={label}>
+            <IconDots />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end">
+        <Items groups={groups} kind="dropdown" />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Campo, link ou botão: o clique direito ali fica com o navegador (colar, abrir em nova aba…). */
+const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
+
+/**
+ * Clique direito em `render` (a linha da tabela, a célula) abre as mesmas ações. Sem ações, só devolve o elemento.
+ * Com o teclado ou no toque, use o botão ⋯ (`RowActionsButton`) da mesma linha.
+ */
+export function RowContextMenu({
+  groups,
+  render,
+  children,
+}: {
+  groups: RowActionGroups;
+  render: ReactElement<Record<string, unknown>>;
+  children?: ReactNode;
+}) {
+  if (!clean(groups).length) {
+    return cloneElement(render, undefined, children);
+  }
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={render}
+        onContextMenu={(event) => {
+          if ((event.target as Element).closest(NATIVE_MENU)) event.preventBaseUIHandler();
+        }}
+      >
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <Items groups={groups} kind="context" />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/**
+ * Um só menu de contexto para uma grade inteira (centenas de células: um menu por célula pesaria). O clique direito
+ * numa célula marcada com `attr` (ex.: `data-fee-cell="<id>:<mês>"`) pede as ações dela a `groupsFor`; fora das
+ * células, ou sem ações, fica o menu do navegador. As mesmas ações continuam no clique normal da célula.
+ */
+export function DelegatedContextMenu({
+  attr,
+  groupsFor,
+  render,
+  children,
+}: {
+  attr: string;
+  groupsFor: (value: string) => RowActionGroups;
+  render: ReactElement<Record<string, unknown>>;
+  children?: ReactNode;
+}) {
+  const [groups, setGroups] = useState<RowAction[][]>([]);
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={render}
+        onContextMenu={(event) => {
+          const target = event.target as Element;
+          const cell = target.closest(NATIVE_MENU) ? null : target.closest(`[${attr}]`);
+          const next = cell ? clean(groupsFor(cell.getAttribute(attr) ?? "")) : [];
+          if (!next.length) {
+            event.preventBaseUIHandler();
+            return;
+          }
+          setGroups(next);
+        }}
+      >
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <Items groups={groups} kind="context" />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}

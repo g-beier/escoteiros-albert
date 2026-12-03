@@ -226,6 +226,7 @@ export function ExportMenu({
             {(mode === "fluxo" || mode === "contabil") && (
               <>
                 <ToggleGroup
+                  variant="pill"
                   aria-label="Período"
                   value={[preset]}
                   onValueChange={(next) => {
@@ -240,11 +241,7 @@ export function ExportMenu({
                       ["personalizado", "Personalizado"],
                     ] as const
                   ).map(([value, label]) => (
-                    <ToggleGroupItem
-                      key={value}
-                      value={value}
-                      className="h-auto rounded-full px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background"
-                    >
+                    <ToggleGroupItem key={value} value={value}>
                       {label}
                     </ToggleGroupItem>
                   ))}

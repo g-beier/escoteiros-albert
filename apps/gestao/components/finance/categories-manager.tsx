@@ -39,7 +39,7 @@ import { isLedgerCode } from "@/lib/finance/ledger-code";
 import { OptionCombobox } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Button } from "@geas/ui/components/button";
-import { Checkbox } from "@geas/ui/components/checkbox";
+import { Toggle } from "@geas/ui/components/toggle";
 import {
   Dialog,
   DialogContent,
@@ -145,10 +145,9 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
           description="Arraste pela alça (ou use as setas com ela em foco) para reordenar ou pôr dentro de outra; renomeie, crie e exclua à vontade. Nada é gravado até salvar, e os códigos se recalculam na hora. Excluir leva os rateios para a rubrica de cima."
         >
           {missing > 0 && (
-            <Label className="text-xs font-normal">
-              <Checkbox checked={onlyMissing} onCheckedChange={(checked) => setOnlyMissing(checked === true)} />
+            <Toggle variant="outline" pressed={onlyMissing} onPressedChange={setOnlyMissing}>
               Só sem conta contábil ({missing})
-            </Label>
+            </Toggle>
           )}
           <SectionCount>
             {rows.filter((row) => row.node.active).length} ativas de {rows.length}

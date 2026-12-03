@@ -29,6 +29,7 @@ import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { Badge } from "@geas/ui/components/badge";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
+import { Toggle } from "@geas/ui/components/toggle";
 import {
   Dialog,
   DialogContent,
@@ -1079,10 +1080,9 @@ function BulkCreateForm({
           >
             Aplicar a todas
           </Button>
-          <Label className="ml-auto h-7 items-center font-normal">
-            <Checkbox checked={showAll} onCheckedChange={(value) => setShowAll(value === true)} /> Mostrar também as
-            prontas
-          </Label>
+          <Toggle variant="outline" className="ml-auto" pressed={showAll} onPressedChange={setShowAll}>
+            Mostrar também as prontas
+          </Toggle>
         </div>
       </div>
       {rows.length > 0 ? (

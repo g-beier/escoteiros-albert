@@ -346,7 +346,7 @@ describe("etapas, única por seção e nominal", () => {
     expect(grid.cells[0].map((c) => c.check?.value ?? null)).toEqual(["ok", null]);
   });
 
-  it("primeiro semestre: some depois que todas as seções marcaram", () => {
+  it("primeiro semestre: fica até o fim do semestre mesmo feito, e some depois", () => {
     const task = {
       ...base,
       cadence: "etapas" as const,
@@ -359,8 +359,25 @@ describe("etapas, única por seção e nominal", () => {
       check({ stageId: "s1", sectionId: "b", doneOn: "2027-06-11" }),
     ]);
     expect(visibleIn(task, "2027-06-01", all, plan)).toBe(true);
-    expect(visibleIn(task, "2027-07-01", all, plan)).toBe(false);
+    expect(visibleIn(task, "2027-07-01", all, plan)).toBe(true);
+    expect(visibleIn(task, "2027-08-01", all, plan)).toBe(false);
     expect(taskState(task, all, plan, "2027-07-01")).toBe("feita");
+  });
+
+  it("etapa fev-mar: aparece em fevereiro e em março, mesmo com tudo OK em fevereiro", () => {
+    const task = {
+      ...base,
+      cadence: "etapas" as const,
+      stages: [{ id: "fm", label: "fev-mar", startsOn: "2027-02-01", endsOn: "2027-03-01" }],
+      unit: "grupo" as const,
+    };
+    const done = indexChecks([check({ stageId: "fm", value: "ok", doneOn: "2027-02-10" })]);
+    expect(visibleIn(task, "2027-01-01", done, plan)).toBe(false);
+    expect(visibleIn(task, "2027-02-01", done, plan)).toBe(true);
+    expect(visibleIn(task, "2027-03-01", done, plan)).toBe(true);
+    expect(visibleIn(task, "2027-04-01", done, plan)).toBe(false);
+    // sem marca, segue aparecendo depois do fim (atrasada)
+    expect(visibleIn(task, "2027-04-01", indexChecks([]), plan)).toBe(true);
   });
 
   it("até abril, uma vez por seção: atrasa só a seção sem data", () => {
