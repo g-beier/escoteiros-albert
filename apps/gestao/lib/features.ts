@@ -15,3 +15,10 @@ export const ATTACHMENTS_DISABLED_MESSAGE = "Os comprovantes estão desativados 
  * Ligar com `NEXT_PUBLIC_FEATURE_FILHOTES=on`.
  */
 export const FILHOTES_ENABLED = process.env.NEXT_PUBLIC_FEATURE_FILHOTES === "on";
+
+/**
+ * "Revisar sugestões" nas Mensalidades (068): o botão que confirma em lote os meses sugeridos pelos pagamentos. As
+ * sugestões ainda acertam pouco, então o botão fica oculto; as caixinhas "a confirmar" continuam na grade e cada uma
+ * se confirma no próprio popover. Ligar com `NEXT_PUBLIC_FEATURE_FEE_SUGGESTIONS=on`.
+ */
+export const FEE_SUGGESTIONS_ENABLED = process.env.NEXT_PUBLIC_FEATURE_FEE_SUGGESTIONS === "on";

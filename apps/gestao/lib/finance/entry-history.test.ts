@@ -95,7 +95,7 @@ describe("describeHistory", () => {
       "Conciliação desfeita",
       "Documento arquivado",
     ]);
-    expect(items[0].changes).toContainEqual({ label: "Histórico", after: "Papelaria" });
+    expect(items[0].changes).toContainEqual({ label: "Nome do lançamento", after: "Papelaria" });
     expect(items[1].changes).toEqual([{ label: "Conta", before: "A definir", after: "Cora" }]);
     expect(items[3].changes).toEqual([{ label: "Motivo", after: "valor ou conta do lançamento alterados" }]);
     expect(items[4].actor).toBe("Sistema");

@@ -35,6 +35,7 @@ import type { RegistrationDraft } from "@/lib/finance/registration";
 import type { CategoryItem } from "@/lib/finance/categories";
 import { categorySellsItems, saleBalance, type SaleLot } from "@/lib/finance/sales";
 import { CategoryPicker } from "./category-picker";
+import { EntryNameLabel } from "./entry-name-label";
 import { SaleItemsEditor, itemDraftsTotal, toItemDrafts, type SaleItemDraft } from "./sale-items";
 
 export type CatalogItem = { id: string; name: string; active: boolean };
@@ -671,11 +672,11 @@ export function EntryForm({
           </div>
           {!onlyDebt && (
             <div className="grid gap-1.5">
-              <Label htmlFor="entry-name">Histórico</Label>
+              <EntryNameLabel htmlFor="entry-name" />
               <Input
                 id="entry-name"
                 maxLength={200}
-                placeholder="Quem pagou ou recebeu, emitente da nota…"
+                placeholder="Ex.: Mercado Bom Preço"
                 value={draft.name}
                 onChange={(e) => update({ name: e.target.value })}
                 required

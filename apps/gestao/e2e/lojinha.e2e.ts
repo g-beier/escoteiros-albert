@@ -78,7 +78,7 @@ test("venda com itens dá baixa no inventário e a exclusão devolve", async ({ 
   await test.step("lança a venda com o item; o valor da rubrica vem dos itens", async () => {
     await page.goto("/financeiro/lancamentos/novo");
     await page.getByRole("radio", { name: "Entrada (receita)" }).click();
-    await page.getByLabel("Histórico").fill(entry);
+    await page.getByLabel("Nome do lançamento").fill(entry);
     await page.getByLabel(/^Valor total/).fill("50,00");
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
@@ -152,7 +152,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
 
   await test.step("2 lenços (R$ 50) pagos com R$ 10: o resto vira linha de dívida", async () => {
     const split = await saleSplit(creditSale, "2");
-    await page.getByLabel("Histórico").fill(creditSale);
+    await page.getByLabel("Nome do lançamento").fill(creditSale);
     await page.getByLabel(/^Valor total/).fill("10,00");
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
@@ -177,7 +177,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
     await page
       .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s25,00\\) de ${buyer}`) })
       .click();
-    await expect(page.getByLabel("Histórico")).toHaveCount(0);
+    await expect(page.getByLabel("Nome do lançamento")).toHaveCount(0);
     await page.getByRole("button", { name: "Lançar dívida" }).click();
     await expect(page.getByText("Dívida lançada em Devedores (nada entrou no caixa).")).toBeVisible();
     expect(stock()).toBe(2);
@@ -195,7 +195,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
     await page.getByRole("button", { name: `Ações de ${buyer}` }).click();
     await page.getByRole("menuitem", { name: "Receber…" }).click();
     await expect(page.getByRole("heading", { name: "Receber dívida" })).toBeVisible();
-    await expect(page.getByLabel("Histórico")).toHaveValue(buyer);
+    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(buyer);
     await expect(page.getByLabel(/^Valor total/)).toHaveValue("65,00");
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
@@ -213,7 +213,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
 test("venda com rateio sem associado: itens = recebido + dívida adicionada à mão", async ({ page }) => {
   await page.goto("/financeiro/lancamentos/novo");
   await page.getByRole("radio", { name: "Entrada (receita)" }).click();
-  await page.getByLabel("Histórico").fill(creditSale);
+  await page.getByLabel("Nome do lançamento").fill(creditSale);
   await page.getByLabel(/^Valor total/).fill("5,00");
   await chooseOption(page, "Forma de pagamento", "PIX");
   await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);

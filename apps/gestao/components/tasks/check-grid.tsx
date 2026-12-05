@@ -237,7 +237,7 @@ function Cell({
   const dateError = value === "nao" && draftDone > today ? "NÃO não leva data futura." : null;
   const unsaved = open && draftKey !== lastSent && !dateError;
   /**
-   * Grava sozinho: a marca e a data depois de 300 ms (cliques seguidos viram um envio só), a observação 800 ms depois da
+   * Grava com debounce: a marca e a data depois de 300 ms (cliques seguidos viram um envio só), a observação 800 ms depois da
    * última tecla. Fechar o editor grava na hora o que faltar. Cada gravação recarrega a tela do mês, por isso a espera.
    */
   useEffect(() => {
@@ -485,7 +485,11 @@ function Cell({
                   key={v}
                   value={v}
                   title={CHECK_HELP[v]}
-                  className={cn("min-w-12", v === "nao" && "text-destructive")}
+                  className={cn(
+                    "min-w-12",
+                    v === "nao" &&
+                      "text-destructive aria-pressed:border-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive/90 aria-pressed:hover:text-destructive-foreground",
+                  )}
                 >
                   {CHECK_LABELS[v]}
                 </ToggleGroupItem>
@@ -537,8 +541,8 @@ function Cell({
               </Button>
               <div className="flex items-center gap-2">
                 <span role="status" className="text-[11px] text-muted-foreground">
-                  {/* "Salvando…" só com o envio em andamento; durante a espera (digitando), nada; "Salvo" quando tudo foi */}
-                  {pending ? "Salvando…" : unsaved ? "" : sentOnce ? "Salvo" : "Grava sozinho"}
+                  {/* "Salvando…" só com o envio em andamento; durante a espera (digitando) e antes do 1º envio, nada; "Salvo!" quando tudo foi */}
+                  {pending ? "Salvando…" : unsaved ? "" : sentOnce ? "Salvo!" : ""}
                 </span>
                 <Button type="submit" size="sm" variant="outline">
                   Fechar

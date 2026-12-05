@@ -32,12 +32,12 @@ test("lançamento rápido: forma de pagamento sem escolha marca o campo e manté
   const name = uniqueName("Rápido sem forma");
   await page.goto("/rapido/lancamento");
   await page.getByLabel("Valor").fill("1250");
-  await page.getByLabel("Histórico").fill(name);
+  await page.getByLabel("Nome do lançamento").fill(name);
   await page.getByRole("button", { name: "Registrar" }).click();
 
   const payment = page.getByRole("combobox", { name: "Forma de pagamento" });
   await expectFieldError(payment, "Escolha a forma de pagamento.");
-  await expect(page.getByLabel("Histórico")).toHaveValue(name);
+  await expect(page.getByLabel("Nome do lançamento")).toHaveValue(name);
   await expect(page.getByLabel("Valor")).toHaveValue("1.250,00");
 
   // escolher a forma tira a marca
@@ -49,7 +49,7 @@ test("lançamento: conta sem escolha marca o campo no formulário e mantém o pr
   const name = uniqueName("Lançamento sem conta");
   await page.goto("/financeiro/lancamentos/novo");
   await page.getByRole("radio", { name: "Saída (despesa)" }).click();
-  await page.getByLabel("Histórico").fill(name);
+  await page.getByLabel("Nome do lançamento").fill(name);
   await page.getByLabel(/^Valor total/).fill("1000");
   await chooseOption(page, "Forma de pagamento", "PIX");
   // a forma pode preencher a conta padrão: volta para vazio não dá, então só segue se a conta ficou vazia
@@ -61,7 +61,7 @@ test("lançamento: conta sem escolha marca o campo no formulário e mantém o pr
   await page.getByRole("button", { name: "Salvar lançamento" }).click();
 
   await expectFieldError(account, "Escolha a conta.");
-  await expect(page.getByLabel("Histórico")).toHaveValue(name);
+  await expect(page.getByLabel("Nome do lançamento")).toHaveValue(name);
   await expect(split.getByLabel("Descrição")).toHaveValue("teste de erro");
 });
 

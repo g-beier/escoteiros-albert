@@ -21,6 +21,7 @@ import { Label } from "@geas/ui/components/label";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
+import { EntryNameLabel } from "@/components/finance/entries/entry-name-label";
 import { quickEntry } from "@/app/(gestao)/rapido/actions";
 import { upload } from "@/components/finance/entries/entry-attachments";
 import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/finance/attachments";
@@ -187,7 +188,8 @@ export function QuickEntryForm({
           />
         </Field>
       </div>
-      <Field id="quick-name" label="Histórico">
+      <div className="grid gap-1.5">
+        <EntryNameLabel htmlFor="quick-name" detail="descricao" />
         <Input
           id="quick-name"
           name="name"
@@ -198,7 +200,7 @@ export function QuickEntryForm({
           autoComplete="off"
           className={BIG}
         />
-      </Field>
+      </div>
       <Field id="quick-payment" label="Forma de pagamento">
         <OptionSelect
           id="quick-payment"

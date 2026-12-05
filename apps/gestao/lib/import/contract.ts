@@ -681,7 +681,7 @@ export const FILES: readonly FileSpec[] = [
         header: "financeiro",
         aliases: ["responsavel financeiro"],
         type: { kind: "sim_nao" },
-        help: "Responsável financeiro. Na criação, vazio = não.",
+        help: "Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro responsável do jovem já entra como financeiro.",
         example: "sim",
       },
       {

@@ -22,7 +22,7 @@ export function DeletedEntryDetails({ deleted, names }: { deleted: DeletedEntry;
   const total = snapshot.total_cents ?? 0;
   const fields: [string, string][] = [
     ["Data", snapshot.entry_date ? dateBR(snapshot.entry_date) : "—"],
-    ["Histórico", snapshot.name ?? "—"],
+    ["Nome do lançamento", snapshot.name ?? "—"],
     ["Conta", nameOf(names.accounts, snapshot.account_id)],
     ["Forma de pagamento", nameOf(names.paymentMethods, snapshot.payment_method_id)],
     ["Documento", snapshot.document?.trim() || "—"],

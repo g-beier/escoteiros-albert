@@ -90,6 +90,27 @@ do $$ begin
   if (select monthly_cents::text || '/' || annual_discount_pct from public.fee_year_settings) <> '6000/10.00' then raise exception 'FALHOU: valor do ano'; end if;
 end $$;
 
+\echo '--- desfazer sugestão confirmada (068): só limpa o mês que continua como a sugestão gravou'
+select public.set_fee_record(:'ana', 2026, 7, 'pago', null, array[:'s_ana']::uuid[]);
+do $$ begin
+  -- julho foi marcado com outra nota e status: não é a sugestão, fica
+  if public.undo_fee_suggestions(jsonb_build_array(jsonb_build_object('associateId', (select id from public.associates where name = 'Ana'),
+    'year', 2026, 'month', 7, 'splitId', (select split_id from public.fee_split_candidates where associate_id = (select id from public.associates where name = 'Ana')),
+    'status', 'atencao', 'note', 'outra'))) <> 0 then raise exception 'FALHOU: desfez mês alterado'; end if;
+  if not exists (select 1 from public.fee_records where month = 7) then raise exception 'FALHOU: julho sumiu'; end if;
+end $$;
+do $$
+declare
+  ana uuid := (select id from public.associates where name = 'Ana');
+begin
+  if public.undo_fee_suggestions(jsonb_build_array(jsonb_build_object('associateId', ana, 'year', 2026, 'month', 6,
+    'splitId', (select split_id from public.fee_split_candidates where associate_id = ana),
+    'status', 'atencao', 'note', 'pagou R$ 30,00 de R$ 60,00'))) <> 1 then raise exception 'FALHOU: desfazer não contou junho'; end if;
+  if exists (select 1 from public.fee_records where month = 6) then raise exception 'FALHOU: junho continua marcado'; end if;
+end $$;
+select public.set_fee_record(:'ana', 2026, 7, null, null, '{}');
+select public.confirm_fee_suggestions(jsonb_build_array(jsonb_build_object('associateId', :'ana', 'year', 2026, 'month', 6, 'splitId', :'s_ana', 'status', 'atencao', 'note', 'pagou R$ 30,00 de R$ 60,00')));
+
 \echo '--- valor individual'
 select public.set_fee_associate_price(:'bia', 2026, 4000, 'Irmãos');
 do $$ begin
@@ -114,6 +135,40 @@ select public.delete_ledger_entry(:'e1');
 do $$ begin
   if (select count(*) from public.fee_records r join public.associates a on a.id = r.associate_id where a.name = 'Ana') <> 4 then raise exception 'FALHOU: registros sumiram'; end if;
   if exists (select 1 from public.fee_record_splits) then raise exception 'FALHOU: vínculo ficou'; end if;
+end $$;
+
+\echo '--- desconto de irmãos e adulto isento por padrão (070)'
+select public.set_fee_year_settings(:'gid', 2027, 6000, 0, null, 25, 2);
+select public.associates_create(:'gid', 'Caio', 'escoteiro', null, null, '2012-04-01', null, null, null) as caio \gset
+select public.associates_create(:'gid', 'Duda', 'lobinho', null, null, '2016-09-01', null, null, null) as duda \gset
+select public.relatives_create(:'caio', 'Mãe Teste', 'mae', null, true, false, null) as mae \gset
+select public.relatives_link(:'duda', :'mae', 'mae', null, true, false);
+select public.set_fee_record(:'duda', 2027, 3, 'nao_pago', null, '{}');
+do $$
+declare
+  caio uuid := (select id from public.associates where name = 'Caio');
+  duda uuid := (select id from public.associates where name = 'Duda');
+begin
+  if public.fee_month_cents(caio, 2027) <> 6000 then raise exception 'FALHOU: o mais velho paga cheio'; end if;
+  if public.fee_month_cents(duda, 2027) <> 4500 then raise exception 'FALHOU: 2º irmão com 25%%'; end if;
+  if (select amount_cents from public.debts where associate_id = duda) <> 4500 then raise exception 'FALHOU: dívida sem o desconto'; end if;
+  perform public.set_fee_exemption(caio, 2027, 'bolsa');
+  if public.fee_month_cents(duda, 2027) <> 6000 then raise exception 'FALHOU: irmão isento não conta'; end if;
+  perform public.set_fee_exemption(caio, 2027, null);
+  perform public.set_fee_associate_price(duda, 2027, 3000, 'Combinado');
+  if public.fee_month_cents(duda, 2027) <> 3000 then raise exception 'FALHOU: individual vale por cima'; end if;
+  perform public.set_fee_associate_price(duda, 2027, null, '');
+  perform public.set_fee_record(duda, 2027, 3, null, null, '{}');
+end $$;
+select public.associates_create(:'gid', 'Edu', 'adulto', null, null, null, null, null, null) as edu \gset
+select public.set_fee_adult_pays(:'edu', 2027, true);
+do $$ begin
+  if (select count(*) from public.fee_adult_payers) <> 1 then raise exception 'FALHOU: adulto que paga'; end if;
+  perform public.set_fee_adult_pays((select id from public.associates where name = 'Edu'), 2027, false);
+  if exists (select 1 from public.fee_adult_payers) then raise exception 'FALHOU: voltar a ser isento'; end if;
+  perform public.set_fee_adult_pays((select id from public.associates where name = 'Caio'), 2027, true);
+  raise exception 'FALHOU: jovem marcado como adulto que paga';
+exception when raise_exception then if sqlerrm not like 'Só adultos%' then raise; end if;
 end $$;
 
 \echo '--- consulta lê, não grava'

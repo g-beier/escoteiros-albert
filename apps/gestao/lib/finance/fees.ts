@@ -167,7 +167,14 @@ export type FeeSplit = {
 };
 
 /** Valor do ano: mensal e desconto percentual para o pagamento integral (10 meses) até a data-limite. */
-export type FeePrice = { monthlyCents: number; discountPct: number; deadline: string | null };
+export type FeePrice = {
+  monthlyCents: number;
+  discountPct: number;
+  deadline: string | null;
+  /** Desconto de irmãos (070): percentual e a partir de qual irmão vale (2 = do segundo em diante). */
+  siblingDiscountPct?: number;
+  siblingDiscountFrom?: number;
+};
 
 export function annualAmounts(price: FeePrice) {
   const full = price.monthlyCents * FEE_MONTHS.length;
@@ -208,7 +215,14 @@ const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "c
  * - senão, um mês por mensalidade inteira paga; o que sobrar vira Atenção ("pagou R$ 30,00 de R$ 60,00").
  */
 /** Valor que vale para o associado: o individual (se houver) com o desconto do ano, senão o do ano. */
-export function priceForAssociate(base: FeePrice | null, individualCents: number | undefined): FeePrice | null {
+export function priceForAssociate(
+  base: FeePrice | null,
+  individualCents: number | undefined,
+  siblingCents?: number,
+): FeePrice | null {
+  // o individual vale por cima de tudo; senão, o desconto de irmão (o desconto do integral continua valendo sobre ele)
+  if (individualCents === undefined && siblingCents !== undefined && base)
+    return { ...base, monthlyCents: siblingCents };
   if (individualCents === undefined) return base;
   return { monthlyCents: individualCents, discountPct: base?.discountPct ?? 0, deadline: base?.deadline ?? null };
 }
@@ -255,6 +269,59 @@ export function suggestFeeMonths(
       push(ordered[whole], { status: "atencao", note: `pagou ${brl(rest)} de ${brl(own.monthlyCents)}` });
   }
   return result;
+}
+
+/** Sugestões de um mesmo pagamento (rateio), para revisar antes de confirmar. */
+export type FeeSuggestionGroup = { split: FeeSplit; months: FeeSuggestion[] };
+
+/**
+ * Junta as sugestões por rateio, na ordem da data do lançamento; os meses em ordem. Sugestões sem rateio conhecido
+ * (não deveria acontecer) ficam de fora.
+ */
+export function groupFeeSuggestions(
+  suggestions: FeeSuggestion[],
+  splitsByAssociate: Record<string, FeeSplit[]>,
+): FeeSuggestionGroup[] {
+  const splits = new Map(Object.values(splitsByAssociate).flatMap((list) => list.map((s) => [s.splitId, s] as const)));
+  const groups = new Map<string, FeeSuggestionGroup>();
+  for (const suggestion of suggestions) {
+    const split = splits.get(suggestion.splitId);
+    if (!split) continue;
+    const group = groups.get(split.splitId) ?? { split, months: [] };
+    group.months.push(suggestion);
+    groups.set(split.splitId, group);
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, months: g.months.toSorted((a, b) => a.month - b.month) }))
+    .sort(
+      (a, b) => a.split.entryDate.localeCompare(b.split.entryDate) || a.split.splitId.localeCompare(b.split.splitId),
+    );
+}
+
+/** Responsável financeiro de quem tem mensalidade: os irmãos têm o mesmo `key` (o id do responsável). */
+export type FeePayer = { key: string; name: string };
+
+/** Vínculo jovem × responsável financeiro (`relative_link_rows` com `financial`; um por jovem, 069). */
+export type FinancialLink = {
+  associateId: string;
+  relativeId: string;
+  relativeName: string;
+  /** O responsável também é associado (ex.: mãe escotista): a mensalidade dele entra na mesma família. */
+  relativeAssociateId: string | null;
+};
+
+/**
+ * Quem paga por quem: cada jovem fica com o seu responsável financeiro; o associado que é ele mesmo o responsável
+ * financeiro de algum jovem (a mãe escotista) entra na família. Quem não aparece não tem responsável financeiro.
+ */
+export function feePayers(links: FinancialLink[]): Record<string, FeePayer> {
+  const payers: Record<string, FeePayer> = {};
+  for (const link of links) {
+    const payer = { key: link.relativeId, name: link.relativeName };
+    payers[link.associateId] = payer;
+    if (link.relativeAssociateId) payers[link.relativeAssociateId] ??= payer;
+  }
+  return payers;
 }
 
 export type FeeBalance = { expected: number; received: number; open: number; integral: boolean };
@@ -319,7 +386,70 @@ export type FeeAssociate = {
   patrol?: string | null;
   active: boolean;
 };
-export type FeeExemption = { associateId: string; reason: string };
+/** Isenção no ano; `automatic` = adulto isento por padrão (070), que sai marcando "paga mensalidade". */
+export type FeeExemption = { associateId: string; reason: string; automatic?: boolean };
+
+export const ADULT_EXEMPTION_REASON = "adulto (isento por padrão)";
+
+/**
+ * Adultos são isentos por padrão (070): cada adulto ativo sem isenção registrada e que não escolheu pagar no ano ganha
+ * uma isenção automática.
+ */
+export function withAdultExemptions(
+  associates: Pick<FeeAssociate, "id" | "branch" | "active">[],
+  exemptions: FeeExemption[],
+  adultPayers: Set<string>,
+): FeeExemption[] {
+  const exempt = new Set(exemptions.map((e) => e.associateId));
+  const automatic = associates
+    // só os ativos: um adulto que saiu não volta à grade só por causa da isenção automática
+    .filter((a) => a.active && a.branch === "adulto" && !exempt.has(a.id) && !adultPayers.has(a.id))
+    .map((a) => ({ associateId: a.id, reason: ADULT_EXEMPTION_REASON, automatic: true }));
+  return [...exemptions, ...automatic];
+}
+
+/** Valor com desconto de irmão: posição entre os irmãos (1 = o mais velho) e o valor do mês. */
+export type SiblingPrice = { rank: number; monthlyCents: number };
+
+/**
+ * Desconto de irmãos (mesma conta de `fee_month_cents`, 070): irmãos = jovens ativos com o mesmo responsável
+ * financeiro, sem os isentos no ano, do mais velho para o mais novo (sem nascimento por último, depois nome); do
+ * irmão `siblingDiscountFrom` em diante o mês sai com `siblingDiscountPct` de desconto (arredondado ao centavo).
+ */
+export function siblingPrices(
+  associates: (Pick<FeeAssociate, "id" | "name" | "branch" | "active"> & { birthDate?: string | null })[],
+  payers: Record<string, FeePayer>,
+  exemptions: FeeExemption[],
+  price: FeePrice | null,
+): Record<string, SiblingPrice> {
+  const pct = price?.siblingDiscountPct ?? 0;
+  if (!price || pct <= 0) return {};
+  const from = price.siblingDiscountFrom ?? 2;
+  const exempt = new Set(exemptions.map((e) => e.associateId));
+  const families = new Map<string, typeof associates>();
+  for (const a of associates) {
+    const payer = payers[a.id];
+    if (!payer || a.branch === "adulto" || !a.active || exempt.has(a.id)) continue;
+    const family = families.get(payer.key) ?? [];
+    family.push(a);
+    families.set(payer.key, family);
+  }
+  const result: Record<string, SiblingPrice> = {};
+  const discounted = Math.round((price.monthlyCents * (100 - pct)) / 100);
+  for (const family of families.values()) {
+    family
+      .toSorted(
+        (a, b) =>
+          (a.birthDate ?? "9999").localeCompare(b.birthDate ?? "9999") ||
+          (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+          (a.id < b.id ? -1 : 1),
+      )
+      .forEach((a, index) => {
+        if (index + 1 >= from) result[a.id] = { rank: index + 1, monthlyCents: discounted };
+      });
+  }
+  return result;
+}
 
 export type FeeRow = {
   associate: FeeAssociate;

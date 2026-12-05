@@ -152,4 +152,16 @@ describe("responsaveis.csv", () => {
     expect(file.rows[5]!.errors).toEqual(["parentesco outro: informe a descrição (ex.: avó, tia)"]);
     expect(file.rows[6]!.errors).toEqual(["só jovens têm responsáveis"]);
   });
+
+  it("recusa dois responsáveis financeiros para o mesmo jovem", () => {
+    const file = plan({
+      "responsaveis.csv": [
+        "jovem;responsável;parentesco;descrição do parentesco;legal;financeiro;associado",
+        "Lia Lima;Marta Lima;mãe;;sim;sim;",
+        "Lia Lima;Paulo Lima;pai;;sim;sim;",
+      ].join("\n"),
+    }).files[0]!;
+    expect(file.rows.map((row) => row.action)).toEqual(["nova", "erro"]);
+    expect(file.rows[1]!.errors).toEqual(["só um responsável financeiro por jovem (já marcado na linha 2)"]);
+  });
 });

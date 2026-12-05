@@ -1,7 +1,7 @@
 import type { EntryView } from "@/lib/finance/entry-rows";
 
 /**
- * Colunas que cada usuário mostra ou oculta nas listas de lançamentos (como Materiais no Inventário). Data, Histórico
+ * Colunas que cada usuário mostra ou oculta nas listas de lançamentos (como Materiais no Inventário). Data, Lançamento
  * e Valor são fixas. A escolha fica num cookie por visão, lido pela página no servidor (sem pulo ao carregar); filtro
  * de coluna oculta continua valendo (o chip do filtro aparece na linha de filtros).
  */

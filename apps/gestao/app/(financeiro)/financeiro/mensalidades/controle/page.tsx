@@ -88,7 +88,10 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           rows={rows}
           suggestions={suggestions}
           splitsByAssociate={data.splitsByAssociate}
+          payers={data.payers}
+          siblingPrices={data.siblingPrices}
           canEdit={member.finance.canReview}
+          canSeeAssociates={member.associates.canRead}
           price={data.price}
           individualPrices={data.individualPrices}
           onlyOverdue={params.atrasados === "1"}

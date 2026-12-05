@@ -275,8 +275,8 @@ const mergeSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Informe o histórico (2 a 200 caracteres).")
-    .max(200, "Histórico: no máximo 200 caracteres."),
+    .min(2, "Informe o nome do lançamento (2 a 200 caracteres).")
+    .max(200, "Nome do lançamento: no máximo 200 caracteres."),
   accountId: z.uuid("Escolha a conta."),
   paymentMethodId: z.uuid("Escolha a forma de pagamento."),
   document: z.string().trim().max(60, "Documento: no máximo 60 caracteres."),

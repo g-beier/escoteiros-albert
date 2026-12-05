@@ -6,6 +6,9 @@ import {
   buildFeeRows,
   DEFAULT_FEE_SETTINGS,
   priceForAssociate,
+  feePayers,
+  siblingPrices,
+  withAdultExemptions,
   suggestFeeMonths,
   todayInSaoPaulo,
   type AssociateMovement,
@@ -17,6 +20,8 @@ import {
   type FeeRow,
   type FeeSettings,
   type FeeSplit,
+  type FeePayer,
+  type SiblingPrice,
   type FeeSuggestion,
 } from "@/lib/finance/fees";
 
@@ -53,10 +58,13 @@ export async function fetchFeePrices(db: Db, groupId: string): Promise<Record<nu
     monthly_cents: number;
     annual_discount_pct: number;
     annual_deadline: string | null;
+    sibling_discount_pct: number;
+    sibling_discount_from: number;
   }>(
     db,
     (sql) => sql`
-    select year, monthly_cents, annual_discount_pct, annual_deadline from public.fee_year_settings where group_id = ${groupId}`,
+    select year, monthly_cents, annual_discount_pct, annual_deadline, sibling_discount_pct, sibling_discount_from
+    from public.fee_year_settings where group_id = ${groupId}`,
   );
   const prices: Record<number, FeePrice> = {};
   for (const row of data) {
@@ -64,6 +72,8 @@ export async function fetchFeePrices(db: Db, groupId: string): Promise<Record<nu
       monthlyCents: Number(row.monthly_cents),
       discountPct: Number(row.annual_discount_pct),
       deadline: row.annual_deadline,
+      siblingDiscountPct: Number(row.sibling_discount_pct),
+      siblingDiscountFrom: Number(row.sibling_discount_from),
     };
   }
   return prices;
@@ -80,6 +90,10 @@ export type FeeYear = {
   suggestions: FeeSuggestion[];
   /** Rateios de mensalidade do ano (e os ligados a caixinhas do ano), por associado. */
   splitsByAssociate: Record<string, FeeSplit[]>;
+  /** Responsável financeiro por associado (agrupa os irmãos; 069). */
+  payers: Record<string, FeePayer>;
+  /** Valor com desconto de irmão, por associado (070; o individual vale por cima). */
+  siblingPrices: Record<string, SiblingPrice>;
   error?: string;
 };
 
@@ -89,20 +103,26 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
     fetchFeeSettings(db, groupId),
     fetchFeePrices(db, groupId),
     run(db, async (sql) => {
-      const [individual, movements, associates, records, exemptions, splits] = await Promise.all([
-        sql`select associate_id, monthly_cents, reason from public.fee_associate_prices
+      const [individual, movements, associates, records, exemptions, splits, financial, adultPayers] =
+        await Promise.all([
+          sql`select associate_id, monthly_cents, reason from public.fee_associate_prices
             where group_id = ${groupId} and year = ${year} order by associate_id`,
-        sql`select id, associate_id, movement_date, kind, reason from public.associate_movements
+          sql`select id, associate_id, movement_date, kind, reason from public.associate_movements
             where group_id = ${groupId} order by movement_date, id`,
-        sql`select id, name, branch, section, patrol, active from public.associate_rows where group_id = ${groupId} order by name, id`,
-        sql`select r.associate_id, r.month, r.status, r.note,
+          sql`select r.id, r.name, r.branch, r.section, r.patrol, r.active, a.birth_date
+            from public.associate_rows r join public.associates a on a.id = r.id
+            where r.group_id = ${groupId} order by r.name, r.id`,
+          sql`select r.associate_id, r.month, r.status, r.note,
               coalesce((select json_agg(json_build_object('split_id', s.split_id)) from public.fee_record_splits s where s.fee_record_id = r.id), '[]') as fee_record_splits
             from public.fee_records r where r.group_id = ${groupId} and r.year = ${year} order by r.associate_id, r.month`,
-        sql`select associate_id, reason from public.fee_exemptions where group_id = ${groupId} and year = ${year} order by associate_id`,
-        sql`select split_id, associate_id, entry_id, entry_date, amount_cents, description, linked_periods from public.fee_split_candidates
+          sql`select associate_id, reason from public.fee_exemptions where group_id = ${groupId} and year = ${year} order by associate_id`,
+          sql`select split_id, associate_id, entry_id, entry_date, amount_cents, description, linked_periods from public.fee_split_candidates
             where group_id = ${groupId} and entry_date >= ${`${year - 1}-01-01`} and entry_date <= ${`${year + 1}-12-31`}
             order by entry_date, split_id`,
-      ]);
+          sql`select associate_id, relative_id, relative_name, relative_associate_id from public.relative_link_rows
+            where group_id = ${groupId} and financial order by relative_name, associate_id`,
+          sql`select associate_id from public.fee_adult_payers where group_id = ${groupId} and year = ${year}`,
+        ]);
       return {
         individual: {
           data: [...individual] as unknown as { associate_id: string; monthly_cents: number; reason: string }[],
@@ -116,10 +136,19 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
             reason: string | null;
           }[],
         },
-        associates: { data: [...associates] as unknown as FeeAssociate[] },
+        associates: { data: [...associates] as unknown as (FeeAssociate & { birth_date: string | null })[] },
         records: { data: [...records] as unknown as RecordRow[] },
         exemptions: { data: [...exemptions] as unknown as { associate_id: string; reason: string }[] },
         splits: { data: [...splits] as unknown as SplitRow[] },
+        financial: {
+          data: [...financial] as unknown as {
+            associate_id: string;
+            relative_id: string;
+            relative_name: string;
+            relative_associate_id: string | null;
+          }[],
+        },
+        adultPayers: { data: [...adultPayers] as unknown as { associate_id: string }[] },
       };
     })
       .then((data) => ({ ...data, error: undefined as string | undefined }))
@@ -130,10 +159,12 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
         records: { data: [] },
         exemptions: { data: [] },
         splits: { data: [] },
+        financial: { data: [] },
+        adultPayers: { data: [] },
         error: error.message,
       })),
   ]);
-  const { individual, movements, associates, records, exemptions, splits, error } = lists;
+  const { individual, movements, associates, records, exemptions, splits, financial, adultPayers, error } = lists;
   const feeRecords: FeeRecord[] = records.data.map((r) => ({
     associateId: r.associate_id,
     month: r.month,
@@ -158,10 +189,29 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
   const individualPrices: FeeYear["individualPrices"] = {};
   for (const row of individual.data)
     individualPrices[row.associate_id] = { monthlyCents: Number(row.monthly_cents), reason: row.reason };
-  const suggestions = suggestFeeMonths(year, relevant, feeRecords, (associateId) =>
-    priceForAssociate(price, individualPrices[associateId]?.monthlyCents),
+  const payers = feePayers(
+    financial.data.map((l) => ({
+      associateId: l.associate_id,
+      relativeId: l.relative_id,
+      relativeName: l.relative_name,
+      relativeAssociateId: l.relative_associate_id,
+    })),
   );
-  const fees: FeeExemption[] = exemptions.data.map((e) => ({ associateId: e.associate_id, reason: e.reason }));
+  // adulto é isento por padrão (070), a não ser que tenha escolhido pagar no ano
+  const fees: FeeExemption[] = withAdultExemptions(
+    associates.data,
+    exemptions.data.map((e) => ({ associateId: e.associate_id, reason: e.reason })),
+    new Set(adultPayers.data.map((p) => p.associate_id)),
+  );
+  const siblings = siblingPrices(
+    associates.data.map((a) => ({ ...a, birthDate: a.birth_date })),
+    payers,
+    fees,
+    price,
+  );
+  const suggestions = suggestFeeMonths(year, relevant, feeRecords, (associateId) =>
+    priceForAssociate(price, individualPrices[associateId]?.monthlyCents, siblings[associateId]?.monthlyCents),
+  );
   const splitsByAssociate: Record<string, FeeSplit[]> = {};
   for (const split of relevant) (splitsByAssociate[split.associateId] ??= []).push(split);
   return {
@@ -171,6 +221,8 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
     individualPrices,
     suggestions,
     splitsByAssociate,
+    payers,
+    siblingPrices: siblings,
     error,
     rows: buildFeeRows({
       year,
@@ -261,6 +313,26 @@ export async function confirmSuggestions(
   return Number(await rpc(db, "confirm_fee_suggestions", { p_items: items as never }));
 }
 
+/** Desfaz sugestões confirmadas: limpa os meses que continuam como a sugestão gravou; devolve quantos. */
+export async function undoSuggestions(
+  db: Db,
+  items: {
+    associateId: string;
+    year: number;
+    month: number;
+    splitId: string;
+    status: "pago" | "atencao";
+    note?: string;
+  }[],
+): Promise<number> {
+  return Number(await rpc(db, "undo_fee_suggestions", { p_items: items as never }));
+}
+
+/** Adulto que paga mensalidade no ano (`true`) ou volta a ser isento por padrão (`false`; 070). */
+export async function setAdultPays(db: Db, associateId: string, year: number, pays: boolean) {
+  await rpc(db, "set_fee_adult_pays", { p_associate_id: associateId, p_year: year, p_pays: pays });
+}
+
 /** Isenta no ano (com motivo) ou remove a isenção (`null`). */
 export async function setExemption(db: Db, associateId: string, year: number, reason: string | null) {
   await rpc(db, "set_fee_exemption", { p_associate_id: associateId, p_year: year, p_reason: reason });
@@ -282,9 +354,17 @@ export async function saveBillingSettings(
       await sql`select public.set_fee_settings(${groupId}::uuid, ${dueRule}::public.fee_due_rule,
         ${dueDay}::integer, ${categoryId}::uuid)`;
     }
-    for (const { year, monthlyCents, discountPct, deadline } of changes.years) {
+    for (const {
+      year,
+      monthlyCents,
+      discountPct,
+      deadline,
+      siblingDiscountPct,
+      siblingDiscountFrom,
+    } of changes.years) {
       await sql`select public.set_fee_year_settings(${groupId}::uuid, ${year}::integer,
-        ${monthlyCents}::bigint, ${discountPct}::numeric, ${deadline}::date)`;
+        ${monthlyCents}::bigint, ${discountPct}::numeric, ${deadline}::date,
+        ${siblingDiscountPct ?? 0}::numeric, ${siblingDiscountFrom ?? 2}::integer)`;
     }
     if (changes.registration) {
       const { amountCents, expenseCategoryId, incomeCategoryId } = changes.registration;

@@ -56,7 +56,7 @@ async function fillEntry(page: Page, name: string) {
   await page.goto("/rapido/lancamento");
   await page.getByRole("radio", { name: /Despesa/ }).click();
   await page.getByLabel("Valor", { exact: true }).fill("7,50");
-  await page.getByLabel("Histórico").fill(name);
+  await page.getByLabel("Nome do lançamento").fill(name);
   await chooseOption(page, "Forma de pagamento", "PIX");
 }
 
@@ -67,7 +67,7 @@ test("lançamento sem sinal: vai para a fila e é enviado uma vez quando a conex
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByText("Sem sinal: lançamento guardado na fila.")).toBeVisible();
   // o formulário volta limpo para o próximo registro
-  await expect(page.getByLabel("Histórico")).toHaveValue("");
+  await expect(page.getByLabel("Nome do lançamento")).toHaveValue("");
   await expect(queueButton(page)).toHaveText("1 na fila");
   await queueButton(page).click();
   const queued = page.getByRole("list", { name: "Registros na fila" }).getByRole("listitem");
@@ -244,7 +244,7 @@ test("build de produção: as telas do registro rápido abrem sem sinal e saem d
   const name = uniqueName("Fila cache");
   await page.getByRole("radio", { name: /Despesa/ }).click();
   await page.getByLabel("Valor", { exact: true }).fill("3,00");
-  await page.getByLabel("Histórico").fill(name);
+  await page.getByLabel("Nome do lançamento").fill(name);
   await chooseOption(page, "Forma de pagamento", "PIX");
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByText("Sem sinal: lançamento guardado na fila.")).toBeVisible();

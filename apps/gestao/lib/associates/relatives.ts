@@ -30,9 +30,9 @@ export type RelativeLink = {
 export const kinshipText = (link: Pick<RelativeLink, "kinship" | "kinship_note">) =>
   link.kinship === "outro" ? link.kinship_note?.trim() || kinshipLabels.outro : kinshipLabels[link.kinship];
 
-/** Papéis do vínculo: "responsável legal", "financeiro". */
-export function roleText(link: Pick<RelativeLink, "legal" | "financial">): string {
-  return [link.legal && "responsável legal", link.financial && "financeiro"].filter(Boolean).join(" · ");
+/** Papel do vínculo na coluna Papel: "responsável legal" (o financeiro é o "$" ao lado, um só por jovem; 069). */
+export function roleText(link: Pick<RelativeLink, "legal">): string {
+  return link.legal ? "responsável legal" : "";
 }
 
 export const siblingText = (count: number) =>

@@ -432,6 +432,13 @@ export type Tables = {
     associate_id: string | null;
     debt_id: string | null;
   };
+  fee_adult_payers: {
+    group_id: string;
+    associate_id: string;
+    year: number;
+    updated_by: string | null;
+    updated_at: string;
+  };
   fee_associate_prices: {
     id: string;
     group_id: string;
@@ -493,6 +500,8 @@ export type Tables = {
     annual_deadline: string | null;
     updated_by: string | null;
     updated_at: string;
+    sibling_discount_pct: number;
+    sibling_discount_from: number;
   };
   groups: {
     id: string;
@@ -1303,7 +1312,9 @@ export type Functions = {
   entry_external_ids: { Args: { p_entry_id: string }; Returns: string[] };
   fallback_account: { Args: { p_group_id: string }; Returns: string };
   fee_category_ids: { Args: { p_group_id: string }; Returns: string[] };
+  fee_month_cents: { Args: { p_associate_id: string; p_year: number }; Returns: number };
   fee_record_snapshot: { Args: { p_record_id: string }; Returns: Json };
+  fee_sibling_rank: { Args: { p_associate_id: string; p_year: number }; Returns: number };
   finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
   flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
@@ -1411,6 +1422,7 @@ export type Functions = {
   receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
   receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
   reject_reconciliation_suggestion: { Args: { p_statement_line_id: string; p_ledger_entry_id: string }; Returns: undefined };
+  relative_financial_candidate: { Args: { p_associate_id: string; p_except: string }; Returns: string };
   relative_link_snapshot: { Args: { p_link_id: string }; Returns: Json };
   relatives_check_associate: { Args: { p_associate_id: string }; Returns: string };
   relatives_check_details: { Args: { p_group_id: string; p_name: string; p_relative_associate_id: string; p_notes: string }; Returns: string };
@@ -1419,6 +1431,7 @@ export type Functions = {
   relatives_insert_link: { Args: { p_group_id: string; p_associate_id: string; p_relative_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: string };
   relatives_link: { Args: { p_associate_id: string; p_relative_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: string };
   relatives_rename: { Args: { p_relative_id: string; p_name: string; p_relative_associate_id: string; p_notes: string }; Returns: undefined };
+  relatives_set_financial: { Args: { p_link_id: string }; Returns: undefined };
   relatives_unlink: { Args: { p_link_id: string }; Returns: undefined };
   relatives_update_link: { Args: { p_link_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: undefined };
   rename_import_profile: { Args: { p_profile_id: string; p_name: string }; Returns: undefined };
@@ -1443,11 +1456,12 @@ export type Functions = {
   set_entries_document_filed: { Args: { p_group_id: string; p_entry_ids: string[]; p_filed: boolean }; Returns: number };
   set_entries_payment_method: { Args: { p_group_id: string; p_entry_ids: string[]; p_payment_method_id: string }; Returns: number };
   set_entry_document_filed: { Args: { p_entry_id: string; p_filed: boolean }; Returns: undefined };
+  set_fee_adult_pays: { Args: { p_associate_id: string; p_year: number; p_pays: boolean }; Returns: undefined };
   set_fee_associate_price: { Args: { p_associate_id: string; p_year: number; p_monthly_cents: number; p_reason: string }; Returns: undefined };
   set_fee_exemption: { Args: { p_associate_id: string; p_year: number; p_reason: string }; Returns: undefined };
   set_fee_record: { Args: { p_associate_id: string; p_year: number; p_month: number; p_status: Enums["fee_status"]; p_note: string; p_split_ids: string[] }; Returns: undefined };
   set_fee_settings: { Args: { p_group_id: string; p_due_rule: Enums["fee_due_rule"]; p_due_day: number; p_category_id: string }; Returns: undefined };
-  set_fee_year_settings: { Args: { p_group_id: string; p_year: number; p_monthly_cents: number; p_discount_pct: number; p_deadline: string }; Returns: undefined };
+  set_fee_year_settings: { Args: { p_group_id: string; p_year: number; p_monthly_cents: number; p_discount_pct: number; p_deadline: string; p_sibling_pct?: number; p_sibling_from?: number }; Returns: undefined };
   set_ledger_entry_account: { Args: { p_entry_id: string; p_account_id: string }; Returns: undefined };
   set_ledger_entry_outside_statement: { Args: { p_entry_id: string; p_outside: boolean }; Returns: undefined };
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
@@ -1505,6 +1519,7 @@ export type Functions = {
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };
   tasks_today: { Args: Record<string, never>; Returns: string };
+  undo_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   unlink_reconciliation: { Args: { p_statement_line_id: string }; Returns: undefined };
   update_account: { Args: { p_account_id: string; p_name: string; p_kind: Enums["account_kind"]; p_bank: string; p_branch: string; p_number: string; p_opening_balance_cents: number; p_opening_date: string; p_ledger_code: string }; Returns: undefined };
   update_category: { Args: { p_category_id: string; p_parent_id: string; p_name: string; p_ledger_code: string }; Returns: undefined };

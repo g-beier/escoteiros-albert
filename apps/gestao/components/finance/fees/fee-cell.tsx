@@ -87,8 +87,10 @@ export function FeeMark({
 
 export type CellChange = { status: FeeStatus | null; note?: string; splitIds: string[] };
 
-/** Espera depois da última tecla antes de gravar a observação. */
-const NOTE_DEBOUNCE_MS = 400;
+// mesmo ritmo da marca das Ações (check-grid): status e vínculos 300 ms depois do último clique, observação 800 ms
+// depois da última tecla; fechar o popover grava na hora o que faltar
+const CLICK_DEBOUNCE_MS = 300;
+const NOTE_DEBOUNCE_MS = 800;
 
 /** Caixinha de um mês: botão com rótulo acessível; tesouraria edita no popover. */
 type CellProps = {
@@ -199,7 +201,19 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
     await onChange({ status, note: nextNote, splitIds: [...nextLinked] });
     setSaveState("saved");
   };
-  // escolher o status grava e mantém o popover aberto para a observação; Limpar apaga e fecha
+  /** Agenda a gravação (substitui a que estava esperando); enquanto espera, o aviso fica vazio. */
+  const schedule = (run: () => void, ms: number) => {
+    cancelPending();
+    setSaveState("idle");
+    pendingSave.current = {
+      timer: setTimeout(() => {
+        pendingSave.current = null;
+        run();
+      }, ms),
+      run,
+    };
+  };
+  // escolher o status grava (com debounce) e mantém o popover aberto para a observação; Limpar apaga e fecha
   const apply = (status: FeeStatus | null) => {
     cancelPending();
     if (!status) {
@@ -209,23 +223,13 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
       return;
     }
     setChosen(status);
-    void save(status, note, linked);
+    schedule(() => void save(status, note, linked), CLICK_DEBOUNCE_MS);
   };
   const editNote = (value: string) => {
     setNote(value);
     if (!chosen) return;
-    cancelPending();
     const status = chosen;
-    const run = () => {
-      void save(status, value, linked);
-    };
-    pendingSave.current = {
-      timer: setTimeout(() => {
-        pendingSave.current = null;
-        run();
-      }, NOTE_DEBOUNCE_MS),
-      run,
-    };
+    schedule(() => void save(status, value, linked), NOTE_DEBOUNCE_MS);
   };
   const toggle = (id: string) => {
     const next = new Set(linked);
@@ -233,8 +237,8 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
     else next.add(id);
     setLinked(next);
     if (chosen) {
-      cancelPending();
-      void save(chosen, note, next);
+      const status = chosen;
+      schedule(() => void save(status, note, next), CLICK_DEBOUNCE_MS);
     }
   };
   const noteId = `fee-note-${month}-${name.replace(/\W+/g, "-")}`;
@@ -310,7 +314,7 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
           <div className="flex items-baseline justify-between gap-2">
             <Label htmlFor={noteId}>Observação</Label>
             <span className="text-[11px] text-muted-foreground" aria-live="polite">
-              {saveState === "saving" ? "Salvando…" : saveState === "saved" ? "Salvo" : chosen ? "Grava sozinho" : ""}
+              {saveState === "saving" ? "Salvando…" : saveState === "saved" ? "Salvo!" : ""}
             </span>
           </div>
           <Input

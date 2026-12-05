@@ -10,17 +10,22 @@ import {
   deleteAssociateMovement,
   setFeeAssociatePrice,
   setFeeExemption,
+  setFeeAdultPays,
   setFeeRecord,
+  undoFeeSuggestions,
 } from "@/app/(financeiro)/financeiro/mensalidades/actions";
 import { FilterOptionsProvider, type FilterOption } from "@/components/finance/entries/filter-options";
 import { MultiFilter } from "@/components/finance/entries/multi-filter";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { FeeCell, FeeMark, STATE_LABELS, type CellChange } from "@/components/finance/fees/fee-cell";
+import { FeeSuggestionsDialog } from "@/components/finance/fees/suggestions-dialog";
+import { FEE_SUGGESTIONS_ENABLED } from "@/lib/features";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { Toggle } from "@geas/ui/components/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +39,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
@@ -60,6 +66,8 @@ import {
   type FeeRow,
   type FeeSplit,
   type FeeSuggestion,
+  type FeePayer,
+  type SiblingPrice,
   type FeeStatus,
 } from "@/lib/finance/fees";
 import { normalizeText } from "@/lib/finance/statement-import";
@@ -76,7 +84,10 @@ export function FeeGrid({
   rows,
   suggestions,
   splitsByAssociate,
+  payers = {},
+  siblingPrices = {},
   canEdit,
+  canSeeAssociates = false,
   price,
   individualPrices,
   onlyOverdue: initialOnlyOverdue = false,
@@ -86,7 +97,13 @@ export function FeeGrid({
   rows: FeeRow[];
   suggestions: FeeSuggestion[];
   splitsByAssociate: Record<string, FeeSplit[]>;
+  /** Responsável financeiro por associado: "Agrupar por responsável" junta os irmãos (069). */
+  payers?: Record<string, FeePayer>;
+  /** Valor com desconto de irmão por associado (070). */
+  siblingPrices?: Record<string, SiblingPrice>;
   canEdit: boolean;
+  /** Quem vê o Associados ganha "Ver associado" no menu da linha. */
+  canSeeAssociates?: boolean;
   /** Valor do ano (nulo = não configurado: sem previsto/em aberto). */
   price: FeePrice | null;
   /** Valores individuais do ano por associado. */
@@ -100,11 +117,11 @@ export function FeeGrid({
   const [query, setQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [moving, setMoving] = useState<FeeRow | null>(null);
-  const [bySection, setBySection] = useState(false);
+  // agrupar a grade: por seção ou por responsável financeiro (irmãos juntos); vazio = lista corrida
+  const [groupBy, setGroupBy] = useState<"" | "secao" | "responsavel">("");
   const [onlyOverdue, setOnlyOverdue] = useState(initialOnlyOverdue);
   // seções recolhidas (accordion) na visão agrupada
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const sectionKey = (section: string | null | undefined) => section ?? NO_SECTION;
   const toggleSection = useCallback(
     (key: string) =>
       setCollapsed((set) => {
@@ -131,9 +148,11 @@ export function FeeGrid({
       (row) =>
         (showHidden || !row.hidden) &&
         (!onlyOverdue || (!row.hidden && row.overdue > 0)) &&
-        (!q || normalizeText(row.associate.name).includes(q)),
+        (!q ||
+          normalizeText(row.associate.name).includes(q) ||
+          normalizeText(payers[row.associate.id]?.name ?? "").includes(q)),
     );
-  }, [rows, query, showHidden, onlyOverdue]);
+  }, [rows, query, showHidden, onlyOverdue, payers]);
   const overdueCount = rows.filter((r) => !r.exemption && r.overdue > 0).length;
   const stateOf = (row: FeeRow, index: number) =>
     optimistic[`${row.associate.id}:${FEE_MONTHS[index]}`] ?? row.cells[index].state;
@@ -159,40 +178,49 @@ export function FeeGrid({
             row,
             splitsByAssociate[row.associate.id] ?? [],
             year,
-            priceForAssociate(price, individualPrices[row.associate.id]?.monthlyCents),
+            priceForAssociate(
+              price,
+              individualPrices[row.associate.id]?.monthlyCents,
+              siblingPrices[row.associate.id]?.monthlyCents,
+            ),
           ),
         ]),
       ),
-    [visible, splitsByAssociate, year, price, individualPrices],
+    [visible, splitsByAssociate, year, price, individualPrices, siblingPrices],
   );
   const expectedTotal = [...balances.values()].reduce((sum, b) => sum + b.expected, 0);
   const openTotal = [...balances.values()].reduce((sum, b) => sum + b.open, 0);
   const hasPrices = Boolean(price) || Object.keys(individualPrices).length > 0;
   const extra = hasPrices ? 1 : 0;
-  const groups = useMemo(() => {
-    if (!bySection) return [{ section: undefined as string | null | undefined, rows: visible }];
-    const sections = sectionsOf(visible.map((r) => r.associate));
-    return sections.map((section) => ({
-      section,
-      rows: visible.filter((r) => (r.associate.section?.trim() || null) === section),
-    }));
-  }, [visible, bySection]);
+  const groups = useMemo((): { key: string; label: string; rows: FeeRow[] }[] => {
+    if (groupBy === "secao")
+      return sectionsOf(visible.map((r) => r.associate)).map((section) => ({
+        key: section ?? NO_SECTION,
+        label: section ?? NO_SECTION,
+        rows: visible.filter((r) => (r.associate.section?.trim() || null) === section),
+      }));
+    if (groupBy === "responsavel") return payerGroups(visible, payers);
+    return [{ key: "", label: "", rows: visible }];
+  }, [visible, groupBy, payers]);
 
   const columns = FEE_MONTHS.length + (canEdit ? 4 : 3) + extra;
   // linhas da tabela na ordem da tela: cabeçalho de cada seção (na visão agrupada) e os associados das abertas
   const lines = useMemo(
     () =>
       groups.flatMap((group): Line[] => {
-        if (!bySection) return group.rows.map((row) => ({ kind: "row", row }));
-        const key = sectionKey(group.section);
-        const open = !collapsed.has(key);
+        if (!groupBy) return group.rows.map((row) => ({ kind: "row", row }));
+        const open = !collapsed.has(group.key);
         const late = group.rows.filter((r) => !r.exemption && r.overdue > 0).length;
+        const openCents =
+          groupBy === "responsavel" && hasPrices
+            ? group.rows.reduce((sum, r) => sum + (balances.get(r.associate.id)?.open ?? 0), 0)
+            : undefined;
         return [
-          { kind: "group", key, count: group.rows.length, late, open },
+          { kind: "group", key: group.key, label: group.label, count: group.rows.length, late, openCents, open },
           ...(open ? group.rows.map((row): Line => ({ kind: "row", row })) : []),
         ];
       }),
-    [groups, bySection, collapsed],
+    [groups, groupBy, collapsed, hasPrices, balances],
   );
   const virtual = lines.length >= VIRTUALIZE_FROM;
 
@@ -245,6 +273,12 @@ export function FeeGrid({
       if (kind === "price") setPricing(row);
       else if (kind === "move") setMoving(row);
       else if (kind === "exempt") setExempting(row);
+      else if (kind === "pays" || kind === "unpays")
+        startTransition(async () => {
+          const r = await setFeeAdultPays(row.associate.id, year, kind === "pays");
+          if (r.error) toast.error(r.error);
+          else toast.success(r.success);
+        });
       else
         startTransition(async () => {
           const r = await setFeeExemption(row.associate.id, year, "");
@@ -255,11 +289,25 @@ export function FeeGrid({
     [year],
   );
 
-  function confirmAll() {
+  const [reviewing, setReviewing] = useState(false);
+  const names = useMemo(() => new Map(rows.map((r) => [r.associate.id, r.associate.name])), [rows]);
+  function undo(items: { associateId: string; year: number; month: number; splitId: string }[]) {
     startTransition(async () => {
-      const result = await confirmFeeSuggestions(suggestions.map((s) => ({ ...s, year })));
+      const result = await undoFeeSuggestions(items);
       if (result.error) toast.error(result.error);
       else toast.success(result.success);
+    });
+  }
+  function confirmChosen(chosen: FeeSuggestion[]) {
+    const items = chosen.map((s) => ({ ...s, year }));
+    startTransition(async () => {
+      const result = await confirmFeeSuggestions(items);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      setReviewing(false);
+      toast.success(result.success, { duration: 10_000, action: { label: "Desfazer", onClick: () => undo(items) } });
     });
   }
 
@@ -325,16 +373,28 @@ export function FeeGrid({
             <MultiFilter filterKey="secao" />
           </FilterOptionsProvider>
         )}
-        <Toggle variant="outline" pressed={bySection} onPressedChange={setBySection}>
-          Agrupar por seção
-        </Toggle>
-        {bySection && groups.length > 1 && (
+        <ToggleGroup
+          variant="outline"
+          aria-label="Agrupar"
+          value={groupBy ? [groupBy] : []}
+          // escolher de novo o agrupamento escolhido volta para a lista corrida
+          onValueChange={(next) => {
+            setGroupBy((next[0] as "secao" | "responsavel" | undefined) ?? "");
+            setCollapsed(new Set());
+          }}
+        >
+          <ToggleGroupItem value="secao">Agrupar por seção</ToggleGroupItem>
+          <ToggleGroupItem value="responsavel" title="Irmãos juntos, pelo responsável financeiro">
+            Agrupar por responsável
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {groupBy && groups.length > 1 && (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => sectionKey(g.section))))}
+            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.key)))}
           >
-            {collapsed.size ? "Expandir todas" : "Recolher todas"}
+            {collapsed.size ? "Expandir todos" : "Recolher todos"}
           </Button>
         )}
         <Toggle variant="outline" pressed={onlyOverdue} onPressedChange={setOnlyOverdue}>
@@ -350,9 +410,9 @@ export function FeeGrid({
             Mostrar ocultos ({hiddenCount})
           </Toggle>
         )}
-        {canEdit && suggestions.length > 0 && (
-          <Button className="ml-auto" disabled={pending} onClick={confirmAll}>
-            <IconCheck data-icon="inline-start" /> Confirmar sugestões ({suggestions.length})
+        {FEE_SUGGESTIONS_ENABLED && canEdit && suggestions.length > 0 && (
+          <Button className="ml-auto" disabled={pending} onClick={() => setReviewing(true)}>
+            <IconCheck data-icon="inline-start" /> Revisar sugestões ({suggestions.length})
           </Button>
         )}
       </div>
@@ -438,10 +498,12 @@ export function FeeGrid({
               columns={columns}
               year={year}
               canEdit={canEdit}
+              canSeeAssociates={canSeeAssociates}
               hasPrices={hasPrices}
               optimistic={optimistic}
               splitsByAssociate={splitsByAssociate}
               individualPrices={individualPrices}
+              siblingPrices={siblingPrices}
               received={amounts.byAssociate}
               balances={balances}
               onChange={change}
@@ -494,6 +556,17 @@ export function FeeGrid({
         </DelegatedContextMenu>
       )}
 
+      {FEE_SUGGESTIONS_ENABLED && canEdit && suggestions.length > 0 && (
+        <FeeSuggestionsDialog
+          open={reviewing}
+          onOpenChange={setReviewing}
+          suggestions={suggestions}
+          splitsByAssociate={splitsByAssociate}
+          names={names}
+          pending={pending}
+          onConfirm={confirmChosen}
+        />
+      )}
       <MovementsDialog row={moving} onClose={() => setMoving(null)} />
       <PriceDialog
         row={pricing}
@@ -535,8 +608,31 @@ export function FeeGrid({
   );
 }
 
-type Line = { kind: "row"; row: FeeRow } | { kind: "group"; key: string; count: number; late: number; open: boolean };
-type RowAction = "price" | "move" | "exempt" | "unexempt";
+type Line =
+  | { kind: "row"; row: FeeRow }
+  | { kind: "group"; key: string; label: string; count: number; late: number; openCents?: number; open: boolean };
+
+/** Grupos por responsável financeiro (nome), depois adultos sem família no grupo e, por último, jovens sem responsável. */
+function payerGroups(rows: FeeRow[], payers: Record<string, FeePayer>) {
+  const families = new Map<string, { key: string; label: string; rows: FeeRow[] }>();
+  const adults: FeeRow[] = [];
+  const missing: FeeRow[] = [];
+  for (const row of rows) {
+    const payer = payers[row.associate.id];
+    if (payer) {
+      const family = families.get(payer.key) ?? { key: `resp:${payer.key}`, label: payer.name, rows: [] };
+      family.rows.push(row);
+      families.set(payer.key, family);
+    } else if (row.associate.branch === "adulto") adults.push(row);
+    else missing.push(row);
+  }
+  return [
+    ...[...families.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
+    ...(adults.length ? [{ key: "adultos", label: "Adultos", rows: adults }] : []),
+    ...(missing.length ? [{ key: "sem-responsavel", label: "Sem responsável financeiro", rows: missing }] : []),
+  ];
+}
+type RowAction = "price" | "move" | "exempt" | "unexempt" | "pays" | "unpays";
 const NO_SPLITS: FeeSplit[] = [];
 
 /** A partir de quantas linhas (associados e cabeçalhos de seção) a grade monta só as que estão perto da tela. */
@@ -563,14 +659,15 @@ function FeeBody({
   onToggle: (key: string) => void;
 } & Omit<
   LineProps,
-  "row" | "index" | "virtual" | "measure" | "splits" | "receivedCents" | "balance" | "individualPrice"
+  "row" | "index" | "virtual" | "measure" | "splits" | "receivedCents" | "balance" | "individualPrice" | "siblingPrice"
 > & {
     splitsByAssociate: Record<string, FeeSplit[]>;
     individualPrices: Record<string, { monthlyCents: number; reason: string }>;
+    siblingPrices: Record<string, SiblingPrice>;
     received: Record<string, number>;
     balances: Map<string, FeeBalance>;
   }) {
-  const { splitsByAssociate, individualPrices, received, balances, onToggle, ...rest } = props;
+  const { splitsByAssociate, individualPrices, siblingPrices, received, balances, onToggle, ...rest } = props;
   const virtual = lines.length >= VIRTUALIZE_FROM;
   // as linhas começam abaixo do cabeçalho fixo, dentro da área que rola
   const [headHeight, setHeadHeight] = useState(36);
@@ -634,6 +731,7 @@ function FeeBody({
             {...rest}
             splits={splitsByAssociate[id] ?? NO_SPLITS}
             individualPrice={individualPrices[id]}
+            siblingPrice={siblingPrices[id]}
             receivedCents={received[id]}
             balance={balances.get(id)}
           />
@@ -682,11 +780,16 @@ const GroupLine = memo(function GroupLine({
           className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left hover:bg-muted"
         >
           <IconChevronRight className={cn("size-4 transition-transform", line.open && "rotate-90")} aria-hidden />
-          {line.key}{" "}
+          {line.label}{" "}
           <span className="font-normal text-muted-foreground">
             ({line.count}
             {line.late > 0 && `, ${line.late} com atraso`})
           </span>
+          {line.openCents !== undefined && line.openCents > 0 && (
+            <span className="ml-auto pr-2 font-normal text-destructive">
+              em aberto <span className="num">{money(line.openCents / 100)}</span>
+            </span>
+          )}
         </button>
       </th>
     </tr>
@@ -697,11 +800,14 @@ type LineProps = Positioned & {
   row: FeeRow;
   year: number;
   canEdit: boolean;
+  /** Tem acesso ao Associados ("Ver associado" no menu da linha). */
+  canSeeAssociates: boolean;
   hasPrices: boolean;
   /** Estado otimista das caixinhas (`<associado>:<mês>`), até o servidor responder. */
   optimistic: Record<string, CellState | null>;
   splits: FeeSplit[];
   individualPrice?: { monthlyCents: number; reason: string };
+  siblingPrice?: SiblingPrice;
   receivedCents?: number;
   balance?: FeeBalance;
   onChange: (row: FeeRow, month: number, value: CellChange) => Promise<void>;
@@ -716,10 +822,12 @@ const FeeLine = memo(function FeeLine({
   measure,
   year,
   canEdit,
+  canSeeAssociates,
   hasPrices,
   optimistic,
   splits,
   individualPrice,
+  siblingPrice,
   receivedCents,
   balance,
   onChange,
@@ -758,6 +866,12 @@ const FeeLine = memo(function FeeLine({
             <span className="text-foreground">
               {" "}
               · {money(individualPrice.monthlyCents / 100)}/mês ({individualPrice.reason})
+            </span>
+          )}
+          {!individualPrice && siblingPrice && (
+            <span className="text-foreground">
+              {" "}
+              · {siblingPrice.rank}º irmão: {money(siblingPrice.monthlyCents / 100)}/mês
             </span>
           )}
           {!row.associate.active && " · inativo"}
@@ -810,6 +924,8 @@ const FeeLine = memo(function FeeLine({
             year={year}
             exempt={exempt}
             hasIndividualPrice={Boolean(individualPrice)}
+            adult={row.associate.branch === "adulto"}
+            canSeeAssociates={canSeeAssociates}
             onAction={onAction}
           />
         </td>
@@ -827,12 +943,18 @@ function RowActions({
   year,
   exempt,
   hasIndividualPrice,
+  adult,
+  canSeeAssociates,
   onAction,
 }: {
   row: FeeRow;
   year: number;
   exempt: boolean;
   hasIndividualPrice: boolean;
+  /** Adulto: isento por padrão; o menu troca isentar/remover por "Paga mensalidade" / "Volta a ser isento" (070). */
+  adult: boolean;
+  /** Tem acesso ao Associados: o menu abre o cadastro do associado. */
+  canSeeAssociates: boolean;
   onAction: (kind: RowAction, row: FeeRow) => void;
 }) {
   const [active, setActive] = useState(false);
@@ -856,13 +978,27 @@ function RowActions({
         <IconDots />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {canSeeAssociates && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href={`/associados/${row.associate.id}`} />}>
+                Ver associado
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => onAction("price", row)}>
             {hasIndividualPrice ? "Alterar valor individual…" : `Valor individual em ${year}…`}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onAction("move", row)}>Entradas e saídas…</DropdownMenuItem>
-          {exempt ? (
+          {row.exemption?.automatic ? (
+            <DropdownMenuItem onClick={() => onAction("pays", row)}>Paga mensalidade em {year}</DropdownMenuItem>
+          ) : exempt ? (
             <DropdownMenuItem onClick={() => onAction("unexempt", row)}>Remover isenção de {year}</DropdownMenuItem>
+          ) : adult ? (
+            <DropdownMenuItem onClick={() => onAction("unpays", row)}>Volta a ser isento em {year}</DropdownMenuItem>
           ) : (
             <DropdownMenuItem onClick={() => onAction("exempt", row)}>Isentar em {year}…</DropdownMenuItem>
           )}

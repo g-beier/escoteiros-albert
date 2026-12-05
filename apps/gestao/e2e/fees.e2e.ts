@@ -2,9 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { cleanupE2eGroup, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
+import { FEE_SUGGESTIONS_ENABLED } from "../lib/features";
 
 // Mensalidades › Controle (018–022): rubrica de mensalidade em Configurações, pagamento lançado com o associado
-// vira sugestão, confirmar sugestões, marcar e limpar uma caixinha, isentar e remover a isenção.
+// vira sugestão, revisar e confirmar sugestões (e desfazer), marcar e limpar uma caixinha, isentar e remover a isenção.
 // Usa um ano antigo (sem valor configurado: um mês por rateio) para não cruzar com outros testes.
 const YEAR = 2002;
 const associate = uniqueName("Mensalista");
@@ -53,15 +54,43 @@ test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isenta
   await page.getByRole("searchbox", { name: "Buscar associado" }).fill(associate);
   await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pagamento a confirmar`);
 
-  await page.getByRole("button", { name: "Confirmar sugestões (1)" }).click();
-  await expect(page.getByText("1 mensalidade confirmada.")).toBeVisible();
-  await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pago`);
+  // agrupar por responsável financeiro: jovem sem responsável cadastrado fica no grupo próprio, no fim
+  await page.getByRole("button", { name: "Agrupar por responsável" }).click();
+  await expect(page.getByRole("button", { name: /^Sem responsável financeiro/ })).toBeVisible();
+  await page.getByRole("button", { name: "Agrupar por responsável" }).click();
+  await expect(page.getByRole("button", { name: /^Sem responsável financeiro/ })).toHaveCount(0);
+
+  if (FEE_SUGGESTIONS_ENABLED) {
+    // revisar antes de gravar: o diálogo mostra o pagamento e o mês; confirmar grava e o aviso oferece Desfazer
+    await page.getByRole("button", { name: "Revisar sugestões (1)" }).click();
+    const review = page.getByRole("dialog", { name: "Revisar sugestões" });
+    await expect(review.getByRole("checkbox", { name: associate })).toBeChecked();
+    await expect(review.getByRole("list", { name: "Meses que serão marcados" })).toContainText("Abr");
+    await review.getByRole("button", { name: "Confirmar 1 mensalidade" }).click();
+    await expect(page.getByText("1 mensalidade confirmada.")).toBeVisible();
+    await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pago`);
+    await page.getByRole("button", { name: "Desfazer" }).click();
+    await expect(page.getByText("1 mensalidade desfeita.")).toBeVisible();
+    await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pagamento a confirmar`);
+    await page.getByRole("button", { name: "Revisar sugestões (1)" }).click();
+    await review.getByRole("button", { name: "Confirmar 1 mensalidade" }).click();
+    await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pago`);
+  } else {
+    // botão em lote desligado (FEE_SUGGESTIONS_ENABLED): a sugestão se confirma na própria caixinha
+    await expect(page.getByRole("button", { name: /^Revisar sugestões/ })).toHaveCount(0);
+    await cell(page, "abril").click();
+    await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Pago", exact: true }).click();
+    await expect(page.getByText("Salvo!", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("group", { name: "Status" })).toHaveCount(0);
+    await expect(cell(page, "abril")).toHaveAccessibleName(`${associate}, abril: pago`);
+  }
 
   // março: ano encerrado sem registro fica atrasado; marcar Não pago grava na hora e Limpar volta
   await expect(cell(page, "março")).toHaveAccessibleName(`${associate}, março: atrasado`);
   await cell(page, "março").click();
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Não pago" }).click();
-  await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+  await expect(page.getByText("Salvo!", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(cell(page, "março")).toHaveAccessibleName(`${associate}, março: não pago`);
   await page.reload();
@@ -72,7 +101,12 @@ test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isenta
   await expect(cell(page, "março")).toHaveAccessibleName(`${associate}, março: atrasado`);
 
   // isentar tira da grade (só aparece com os ocultos); remover a isenção traz de volta
+  // menu da linha: "Ver associado" abre o cadastro no Associados
   await page.getByRole("button", { name: `Ações de ${associate}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Ver associado" })).toHaveAttribute(
+    "href",
+    /^\/associados\/[0-9a-f-]{36}$/,
+  );
   await page.getByRole("menuitem", { name: `Isentar em ${YEAR}…` }).click();
   await page.getByRole("dialog").getByLabel("Motivo").fill("Bolsa");
   await page.getByRole("dialog").getByRole("button", { name: "Isentar" }).click();

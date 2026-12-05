@@ -33,8 +33,8 @@ describe("responsáveis", () => {
     expect(kinshipText(link("a", "r"))).toBe("Mãe");
     expect(kinshipText(link("a", "r", { kinship: "outro", kinship_note: "Irmã" }))).toBe("Irmã");
     expect(kinshipText(link("a", "r", { kinship: "outro" }))).toBe("Outro");
-    expect(roleText({ legal: true, financial: true })).toBe("responsável legal · financeiro");
-    expect(roleText({ legal: false, financial: false })).toBe("");
+    expect(roleText({ legal: true })).toBe("responsável legal");
+    expect(roleText({ legal: false })).toBe("");
     expect(siblingText(1)).toBe("compartilhado com 1 irmão");
     expect(siblingText(2)).toBe("compartilhado com 2 irmãos");
   });

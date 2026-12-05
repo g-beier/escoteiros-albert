@@ -77,11 +77,11 @@ test("devedores: nova dívida com duas linhas, acordo da conta, receber uma e ex
     await row.getByRole("button", { name: /^Ações da dívida/ }).click();
     await page.getByRole("menuitem", { name: "Receber só esta…" }).click();
     await expect(page.getByRole("heading", { name: "Receber dívida" })).toBeVisible();
-    await expect(page.getByLabel("Histórico")).toHaveValue(associate);
+    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(associate);
     await expect(page.getByRole("group", { name: "Rubrica 1" }).getByLabel("Paga a dívida (opcional)")).toContainText(
       description,
     );
-    await page.getByLabel("Histórico").fill(uniqueName("Recebimento"));
+    await page.getByLabel("Nome do lançamento").fill(uniqueName("Recebimento"));
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
     await page.getByRole("button", { name: "Receber", exact: true }).click();
@@ -109,7 +109,7 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
   await test.step("recebeu R$ 60 de R$ 100: R$ 40 ficam na conta", async () => {
     await page.goto("/financeiro/lancamentos/novo");
     await page.getByRole("radio", { name: "Entrada (receita)" }).click();
-    await page.getByLabel("Histórico").fill(name);
+    await page.getByLabel("Nome do lançamento").fill(name);
     await page.getByLabel(/^Valor total/).fill("60,00");
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
@@ -154,7 +154,7 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
     await dialog.getByLabel("Valor recebido", { exact: true }).fill("30,00");
     await expect(dialog).toContainText("Repartido: R$ 30,00");
     await dialog.getByRole("button", { name: "Adicionar ao lançamento" }).click();
-    await page.getByLabel("Histórico").fill(receipt);
+    await page.getByLabel("Nome do lançamento").fill(receipt);
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
     await expect(page.getByText("✓ Valores conferem")).toBeVisible();

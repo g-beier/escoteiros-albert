@@ -53,7 +53,7 @@ export function SortSection({
             key={value}
             value={value}
             onClick={() => onSort(value)}
-            className="h-auto justify-start gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal hover:bg-muted aria-pressed:bg-transparent aria-pressed:font-semibold aria-pressed:hover:bg-muted"
+            className="h-auto justify-start gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal hover:bg-muted aria-pressed:bg-transparent aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:hover:bg-muted aria-pressed:hover:text-foreground"
           >
             {value === "asc" ? (
               <IconArrowUp className="size-3.5" aria-hidden />
@@ -144,7 +144,7 @@ function useRangeFilter(range: ColumnRange | undefined, id: string): DraftFilter
 }
 
 /**
- * Menu de coluna com ordenar (Data, Histórico, Valor) e, com `range` (Valor) ou `period` (Data), uma seção de
+ * Menu de coluna com ordenar (Data, Lançamento, Valor) e, com `range` (Valor) ou `period` (Data), uma seção de
  * filtro de/até como nos Materiais: a ordem vale na hora; o filtro, ao Aplicar (ou Enter).
  */
 export function SortMenu({
