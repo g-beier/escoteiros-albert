@@ -6,24 +6,29 @@ import { uniqueName } from "./support/entries";
 
 // Recibos de doação (046, 048): assinatura do presidente em Configurações › Recibos, aviso de doação sem recibo
 // (rubrica de doação), emissão na página do lançamento, PDF, cancelamento, dispensa por CNPJ (doação de empresa) e a
-// lista /financeiro/recibos. Regras de numeração e permissão: db/tests/donation_receipts.test.sql.
+// lista /financeiro/recibos. Recibo de pagamento (062) numa despesa: emissão, número na observação, PDF e
+// cancelamento. Regras de numeração e permissão: db/tests/donation_receipts.test.sql e payment_receipts.test.sql.
 test.describe.configure({ mode: "serial" });
 
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 const entryName = uniqueName("Doação");
+const expenseName = uniqueName("Oficina");
 let entryId = "";
+let expenseId = "";
 let startedAt = "";
 
 test.beforeAll(() => {
   startedAt = psql("select now()::text;");
   const gid = literal(psql(`select ${group};`));
   const userId = psql(`select id from auth.users where email = ${literal(E2E_ADMIN_EMAIL)};`);
-  const [pix, category, account] = psql(`
+  const [pix, category, account, expenseCategory] = psql(`
     select (select id from public.payment_methods where group_id = ${gid} and name = 'PIX') || '|' ||
       (select id from public.categories where group_id = ${gid} and kind = 'receita' and donation and active
         order by code limit 1) || '|' ||
-      (select id from public.accounts where group_id = ${gid} and name = ${literal(E2E_ACCOUNTS[0])});`).split("|");
+      (select id from public.accounts where group_id = ${gid} and name = ${literal(E2E_ACCOUNTS[0])}) || '|' ||
+      (select id from public.categories where group_id = ${gid} and kind = 'despesa' and parent_id is not null
+        and active order by code limit 1);`).split("|");
   entryId = psql(`
     begin;
     select set_config('request.jwt.claims', json_build_object('sub', ${literal(userId)}, 'role', 'authenticated')::text, true) \\g /dev/null
@@ -31,6 +36,14 @@ test.beforeAll(() => {
     select public.create_ledger_entry(${gid}, '2026-11-28', ${literal(entryName)}, ${literal(pix)}, null, false, 15000,
       jsonb_build_array(jsonb_build_object('category_id', ${literal(category)}, 'amount_cents', 15000, 'description', 'doação')),
       ${literal(account)});
+    commit;`);
+  expenseId = psql(`
+    begin;
+    select set_config('request.jwt.claims', json_build_object('sub', ${literal(userId)}, 'role', 'authenticated')::text, true) \\g /dev/null
+    set local role authenticated;
+    select public.create_ledger_entry(${gid}, '2026-11-29', ${literal(expenseName)}, ${literal(pix)}, null, false, -8000,
+      jsonb_build_array(jsonb_build_object('category_id', ${literal(expenseCategory)}, 'amount_cents', -8000, 'description', 'oficina')),
+      ${literal(account)}, 'Pago na hora');
     commit;`);
 });
 
@@ -54,20 +67,24 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
     await expect(page.getByRole("img", { name: "Assinatura atual do presidente" })).toBeVisible();
   });
 
-  await test.step("emite na página do lançamento", async () => {
-    await page.goto(`/financeiro/lancamentos/${entryId}`);
-    const section = page.getByRole("region", { name: "Recibos de doação" });
-    await expect(section.getByRole("status")).toContainText("Doação sem recibo");
-    await section.getByRole("button", { name: "Emitir recibo" }).click();
+  await test.step("emite pelo menu do rateio de doação no Detalhamento", async () => {
+    await page.goto(`/financeiro/lancamentos/detalhamento?de=tudo&q=${encodeURIComponent(entryName)}`);
+    const row = page.getByRole("row").filter({ hasText: entryName });
+    await row.getByRole("button", { name: "Ações do lançamento" }).click();
+    await page.getByRole("menuitem", { name: "Emitir recibo…" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Valor")).toHaveValue("150,00");
     await dialog.getByLabel("Nome completo do doador").fill("Doadora Fictícia");
     await dialog.getByLabel("CPF ou CNPJ do doador").fill("529.982.247-24");
     await dialog.getByRole("button", { name: "Emitir recibo" }).click();
-    await expect(dialog.getByText("Doador: CPF ou CNPJ inválido.")).toBeVisible();
+    await expect(dialog.getByText("CPF ou CNPJ inválido.")).toBeVisible();
     await dialog.getByLabel("CPF ou CNPJ do doador").fill("529.982.247-25");
     await dialog.getByRole("button", { name: "Emitir recibo" }).click();
     await expect(page.getByText("Recibo emitido.")).toBeVisible();
+    await row.getByRole("button", { name: "Ações do lançamento" }).click();
+    await page.getByRole("menuitem", { name: "Ver recibos" }).click();
+    await expect(page).toHaveURL(/#recibos$/);
+    const section = page.getByRole("region", { name: "Recibos de doação" });
     await expect(section.getByRole("row").filter({ hasText: "Doadora Fictícia" })).toContainText("Válido");
     await expect(section.getByRole("status")).toHaveCount(0);
     // coberto o total, não há mais o que emitir
@@ -96,24 +113,94 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
 
   await test.step("doação de empresa: dispensa com CNPJ", async () => {
     await page.goto("/financeiro/recibos");
-    await expect(page.getByRole("region", { name: "Doações sem recibo" })).toContainText(entryName);
-    await page.goto(`/financeiro/lancamentos/${entryId}`);
-    const section = page.getByRole("region", { name: "Recibos de doação" });
-    await section.getByRole("button", { name: "Doação de empresa…" }).click();
+    const row = page
+      .getByRole("region", { name: "Doações sem recibo" })
+      .getByRole("row")
+      .filter({ hasText: entryName });
+    await row.getByRole("button", { name: "Emitir recibo…" }).click();
+    await expect(page.getByRole("dialog").getByLabel("Valor")).toHaveValue("150,00");
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+    await row.getByRole("button", { name: `Ações da doação: ${entryName}` }).click();
+    await page.getByRole("menuitem", { name: "Doação de empresa…" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nome da empresa").fill("Empresa Fictícia Ltda");
     await dialog.getByLabel("CNPJ").fill("11222333000181");
     await expect(dialog.getByLabel("CNPJ")).toHaveValue("11.222.333/0001-81");
     await dialog.getByRole("button", { name: "Dispensar recibo" }).click();
     await expect(page.getByText("Recibo dispensado: doação de empresa.")).toBeVisible();
-    await expect(section).toContainText("Empresa Fictícia Ltda");
-    await expect(section.getByRole("status")).toHaveCount(0);
-    await expect(section.getByRole("button", { name: "Emitir recibo" })).toHaveCount(0);
+    await expect(row).toHaveCount(0);
   });
 
   await test.step("lista de recibos do ano", async () => {
     await page.goto("/financeiro/recibos?ano=2026");
     await expect(page.getByRole("row").filter({ hasText: "Doadora Fictícia" }).first()).toContainText(entryName);
     await expect(page.getByRole("region", { name: "Doações sem recibo" }).getByText(entryName)).toHaveCount(0);
+  });
+});
+
+test("recibo de pagamento: emissão numa despesa, número na observação, PDF e cancelamento", async ({ page }) => {
+  await page.goto(`/financeiro/lancamentos/${expenseId}`);
+  const section = page.getByRole("region", { name: "Recibos de pagamento" });
+  const notes = page.getByLabel("Observações (opcional)");
+  let number = "";
+
+  await test.step("emite pela página do lançamento", async () => {
+    await section.getByRole("button", { name: "Emitir recibo" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Valor")).toHaveValue("80,00");
+    await expect(dialog.getByLabel("Referente a")).toHaveValue(expenseName);
+    await dialog.getByLabel("Referente a").fill("oficina de nós do acampamento.");
+    // a frase do recibo aparece completa, sem o ponto digitado repetido
+    await expect(dialog.locator("#receipt-description-preview")).toContainText(
+      "a importância de R$ 80,00 (oitenta reais), referente a oficina de nós do acampamento.”",
+    );
+    await dialog.getByLabel("Nome completo de quem recebeu").fill("Pessoa Fictícia");
+    await dialog.getByLabel("CPF ou CNPJ de quem recebeu").fill("529.982.247-25");
+    await dialog.getByRole("button", { name: "Emitir recibo" }).click();
+    await expect(page.getByText("Recibo emitido.")).toBeVisible();
+    const row = section.getByRole("row").filter({ hasText: "Pessoa Fictícia" });
+    await expect(row).toContainText("Válido");
+    await expect(row).toContainText("oficina de nós do acampamento");
+    number = (await row.getByRole("cell").first().textContent())!.trim();
+    await expect(notes).toHaveValue(`Pago na hora\nRecibo de pagamento nº ${number}`);
+    await expect(section.getByRole("button", { name: "Emitir recibo" })).toHaveCount(0);
+  });
+
+  await test.step("PDF", async () => {
+    const link = section.getByRole("link", { name: /^Abrir o recibo .* em PDF$/ });
+    const response = await page.request.get((await link.getAttribute("href"))!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-disposition"]).toContain("recibo-pagamento-");
+    expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  await test.step("cancela: a linha da observação fica marcada", async () => {
+    await section.getByRole("button", { name: /^Cancelar o recibo/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Motivo").fill("teste automatizado");
+    await dialog.getByRole("button", { name: "Cancelar recibo" }).click();
+    await expect(page.getByText("Recibo cancelado.")).toBeVisible();
+    await expect(notes).toHaveValue(`Pago na hora\nRecibo de pagamento nº ${number} (cancelado)`);
+  });
+
+  await test.step("excluído o lançamento, o id leva à página de lançamento excluído", async () => {
+    await page.goto(`/financeiro/lancamentos/${expenseId}`);
+    await page.getByRole("button", { name: "Excluir lançamento" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }).click();
+    await expect(page).not.toHaveURL(new RegExp(`/financeiro/lancamentos/${expenseId}$`));
+    await page.goto(`/financeiro/lancamentos/${expenseId}`);
+    await expect(page.getByRole("status").filter({ hasText: "foi excluído" })).toBeVisible();
+    await expect(page.getByText("oficina de nós do acampamento")).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "Pessoa Fictícia" })).toContainText("Cancelado");
+  });
+
+  await test.step("lista de recibos do ano", async () => {
+    await page.goto(`/financeiro/recibos?ano=${number.split("/")[1]}`);
+    await expect(
+      page
+        .getByRole("region", { name: "Recibos de pagamento" })
+        .getByRole("row")
+        .filter({ hasText: "Pessoa Fictícia" }),
+    ).toContainText(expenseName);
   });
 });

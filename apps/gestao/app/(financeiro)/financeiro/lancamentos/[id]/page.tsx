@@ -17,12 +17,14 @@ import { loadEntryContext } from "../context";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { EntryAttachments } from "@/components/finance/entries/entry-attachments";
-import { ReviewEntryNotice } from "@/components/finance/entries/review-entry";
+import { FlagReviewButton, ReviewEntryNotice } from "@/components/finance/entries/review-entry";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { EntryReceipts } from "@/components/finance/receipts/receipts";
-import { receiptDefaults } from "@/lib/finance/receipts";
+import { receiptDefaults, receiptKindOf } from "@/lib/finance/receipts";
 import * as receiptsData from "@/lib/server/finance/receipts";
-import { describeHistory, type HistoryItem, type HistoryNames } from "@/lib/finance/entry-history";
+import { deletedEntry, describeHistory, type HistoryItem, type HistoryNames } from "@/lib/finance/entry-history";
+import { DeletedEntryDetails } from "@/components/finance/entries/deleted-entry";
+import { ReceiptsTable } from "@/components/finance/receipts/receipts";
 import type { Catalogs } from "@/components/finance/entries/entry-form";
 
 /** Linhas do extrato (OFX) vinculadas: o "fato" do banco por trás deste lançamento. */
@@ -177,7 +179,43 @@ export default async function EntryDetailPage({
       receiptsData.waiverForEntry(db, id),
       receiptsData.pendingForEntry(db, id),
     ]);
-  if (!entry) notFound();
+  if (!entry) {
+    // excluído ou agrupado (063): o id ainda vale, por exemplo pelo QR code de um recibo cancelado
+    const deleted = deletedEntry(auditRows);
+    if (!deleted) notFound();
+    const names = historyNames(catalogs);
+    const title = deleted.snapshot.name ?? "Lançamento excluído";
+    const backHref = listHref(voltar);
+    return (
+      <div className="shell">
+        <AppHeader member={member} current={`/financeiro/lancamentos/${id}`} />
+        <PageBody>
+          <PageHeader
+            title={title}
+            crumbs={[{ label: "Lançamentos", href: backHref }, { label: title }]}
+            description={deleted.reason === "agrupado" ? "Lançamento agrupado em outro" : "Lançamento excluído"}
+          />
+          <DeletedEntryDetails deleted={deleted} names={names} />
+          {receipts.length > 0 && (
+            <SectionCard aria-labelledby="receipts-title">
+              <SectionHeader
+                title="Recibos"
+                titleId="receipts-title"
+                description="Recibos emitidos neste lançamento (cancelados antes da exclusão)."
+              />
+              <ReceiptsTable
+                kind={receipts[0].kind}
+                receipts={receipts}
+                canEdit={false}
+                caption="Recibos do lançamento excluído"
+              />
+            </SectionCard>
+          )}
+          <History items={describeHistory(auditRows, names)} />
+        </PageBody>
+      </div>
+    );
+  }
   const paymentMethodName = catalogs.paymentMethods.find((m) => m.id === entry.paymentMethodId)?.name ?? "";
   const backHref = listHref(voltar);
   const history = describeHistory(auditRows, historyNames(catalogs));
@@ -190,6 +228,7 @@ export default async function EntryDetailPage({
         <PageHeader
           title={entry.name}
           crumbs={[{ label: "Lançamentos", href: backHref }, { label: entry.name }]}
+          actions={!entry.toReview && member.finance.canWrite ? <FlagReviewButton entryId={id} /> : undefined}
           description={
             <>
               <span className="num">{dateBR(entry.date)}</span> ·{" "}
@@ -208,23 +247,25 @@ export default async function EntryDetailPage({
             </>
           }
         />
-        {entry.toReview && <ReviewEntryNotice entryId={id} canEdit={member.finance.canReview} />}
+        {entry.toReview && (
+          <ReviewEntryNotice entryId={id} note={entry.reviewNote} canEdit={member.finance.canReview} />
+        )}
         {statementLines.length > 0 && <StatementLines lines={statementLines} />}
         <SectionCard className="p-5">
-          <EntryForm entry={entry} catalogs={catalogs} canEdit={canEdit} backHref={backHref} />
+          {/* recibo de pagamento escreve na observação: a chave traz o formulário de volta ao que está gravado */}
+          <EntryForm key={entry.updatedAt} entry={entry} catalogs={catalogs} canEdit={canEdit} backHref={backHref} />
         </SectionCard>
-        {(entry.totalCents > 0 || receipts.length > 0 || waiver) && (
-          <EntryReceipts
-            entryId={id}
-            receipts={receipts}
-            canEdit={member.finance.canReview}
-            defaults={receiptDefaults(entry, paymentMethodName, receipts)}
-            signatureReady={signature !== null}
-            canSetSignature={member.finance.canAdmin}
-            waiver={waiver}
-            pending={pendingDonation}
-          />
-        )}
+        <EntryReceipts
+          entryId={id}
+          kind={receiptKindOf(entry.totalCents)}
+          receipts={receipts}
+          canEdit={member.finance.canReview}
+          defaults={receiptDefaults(entry, paymentMethodName, receipts)}
+          signatureReady={signature !== null}
+          canSetSignature={member.finance.canAdmin}
+          waiver={waiver}
+          pending={pendingDonation}
+        />
         {ATTACHMENTS_ENABLED && <EntryAttachments entryId={id} attachments={attachments} canEdit={canEdit} />}
         <History items={history} />
       </PageBody>

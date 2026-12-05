@@ -13,8 +13,10 @@ export type EditableEntry = {
   totalCents: number;
   createdAt: string;
   updatedAt: string;
-  /** Veio do registro rápido e ainda não foi revisado (049). */
+  /** Para revisar: veio do registro rápido, de um Colaborador ou foi sinalizado (049, 065). */
   toReview?: boolean;
+  /** Motivo de quem sinalizou para revisar (065); some quando é revisado. */
+  reviewNote?: string | null;
   splits: {
     categoryId: string;
     amountCents: number;

@@ -1,11 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import {
-  saveFeeSettings,
-  saveFeeYearSettings,
-  type FeeSettingsState,
-} from "@/app/(financeiro)/financeiro/mensalidades/actions";
+import { saveBillingSettings, type BillingSettingsState } from "@/app/(financeiro)/financeiro/mensalidades/actions";
 import { CategoryPicker } from "@/components/finance/entries/category-picker";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -13,12 +9,14 @@ import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { MoneyInput } from "@geas/ui/components/money-input";
 import { Label } from "@geas/ui/components/label";
+import { ActionForm } from "@geas/ui/components/action-form";
+import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import type { CategoryItem } from "@/lib/finance/categories";
+import type { RegistrationSettings } from "@/lib/finance/registration";
 import { centsToInput, dateBR, money } from "@/lib/format";
 import { parseMoneyToCents } from "@/lib/money";
 import {
   annualAmounts,
-  DUE_RULE_LABELS,
   dueDate,
   FEE_MONTH_LABELS,
   FEE_MONTHS,
@@ -26,212 +24,250 @@ import {
   type FeePrice,
   type FeeSettings,
 } from "@/lib/finance/fees";
-import { useActionToast } from "@geas/ui/lib/use-action-toast";
-import { ActionForm } from "@geas/ui/components/action-form";
+import { RegistrationSettingsFields, type RegistrationSettingsDraft } from "./registration-settings-form";
 
-const initial: FeeSettingsState = {};
-const ruleOptions = (Object.keys(DUE_RULE_LABELS) as DueRule[]).map((value) => ({
-  value,
-  label: DUE_RULE_LABELS[value],
-}));
+const ruleOptions = [
+  { value: "dia_fixo", label: "Dia fixo do mês" },
+  { value: "dia_util", label: "Dia útil do mês" },
+  { value: "fim_do_mes", label: "Último dia do mês" },
+];
 
-/** Configurações › Mensalidades: regra de vencimento (com prévia das datas) e rubrica de mensalidade. */
-export function FeeSettingsForm({
+type YearDraft = { monthly: string; discount: string; deadline: string };
+
+function yearDraft(year: number, price?: FeePrice): YearDraft {
+  return {
+    monthly: price ? centsToInput(price.monthlyCents) : "",
+    discount: price ? String(price.discountPct).replace(".", ",") : "0",
+    deadline: price ? (price.deadline ?? "") : `${year}-03-31`,
+  };
+}
+
+function registrationDraft(settings: RegistrationSettings): RegistrationSettingsDraft {
+  return {
+    amount: settings.amountCents === null ? "" : centsToInput(settings.amountCents),
+    expense: settings.expenseCategoryId ?? "",
+    income: settings.incomeCategoryId ?? "",
+  };
+}
+
+export function BillingSettingsForm({
   settings,
   categories,
-  year,
+  prices,
+  registration,
+  currentYear,
 }: {
   settings: FeeSettings;
   categories: CategoryItem[];
-  year: number;
+  prices: Record<number, FeePrice>;
+  registration: RegistrationSettings;
+  currentYear: number;
 }) {
-  const [state, action, pending] = useActionState(saveFeeSettings, initial);
-  useActionToast(state);
-  const [rule, setRule] = useState<DueRule>(settings.dueRule);
+  const [rule, setRule] = useState(settings.dueRule);
   const [day, setDay] = useState(String(settings.dueDay));
   const [categoryId, setCategoryId] = useState(settings.categoryId ?? "");
-  const dayNumber = Number(day);
-  const maxDay = rule === "dia_util" ? 20 : 28;
-  const validDay = rule === "fim_do_mes" || (Number.isInteger(dayNumber) && dayNumber >= 1 && dayNumber <= maxDay);
-  const preview = validDay
-    ? FEE_MONTHS.map((month) => ({ month, date: dueDate(year, month, { dueRule: rule, dueDay: dayNumber || 10 }) }))
-    : [];
+  const [reg, setReg] = useState(() => registrationDraft(registration));
+  const [year, setYear] = useState(currentYear);
+  const [drafts, setDrafts] = useState<Record<number, YearDraft>>({});
+  const [state, action, pending] = useActionState(async (previous: BillingSettingsState, data: FormData) => {
+    const result = await saveBillingSettings(previous, data);
+    if (result.editYear) setYear(result.editYear);
+    if (result.success) setDrafts({});
+    return result;
+  }, {});
+  useActionToast(state);
 
-  return (
-    <SectionCard aria-labelledby="fee-settings-title">
-      <SectionHeader
-        title="Mensalidades"
-        titleId="fee-settings-title"
-        description="Vencimento usado para marcar as mensalidades atrasadas e rubrica cujos rateios com associado viram sugestão de pagamento."
-      />
-      <ActionForm action={action} result={state} className="grid gap-3 p-3">
-        <input type="hidden" name="dueRule" value={rule} />
-        <input type="hidden" name="categoryId" value={categoryId} />
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="fee-rule">Vencimento</Label>
-            <OptionSelect
-              id="fee-rule"
-              value={rule}
-              onValueChange={(value) => setRule(value as DueRule)}
-              options={ruleOptions}
-            />
-          </div>
-          {rule !== "fim_do_mes" && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="fee-day">{rule === "dia_util" ? "Dia útil (1 a 20)" : "Dia do mês (1 a 28)"}</Label>
-              <Input
-                id="fee-day"
-                name="dueDay"
-                type="number"
-                min={1}
-                max={maxDay}
-                value={day}
-                onChange={(e) => setDay(e.target.value)}
-                className="w-28 num"
-                required
-                aria-invalid={!validDay || undefined}
-              />
-            </div>
-          )}
-          {rule === "fim_do_mes" && <input type="hidden" name="dueDay" value="10" />}
-        </div>
-        {rule === "dia_util" && (
-          <p className="m-0 text-xs text-muted-foreground">
-            Dias úteis: segunda a sexta, sem os feriados nacionais (inclusive Carnaval, Sexta-feira Santa e Corpus
-            Christi).
-          </p>
-        )}
-        {preview.length > 0 && (
-          <p className="m-0 text-xs">
-            <span className="text-muted-foreground">Vencimentos de {year}: </span>
-            {preview.map((p, i) => (
-              <span key={p.month} className="num">
-                {FEE_MONTH_LABELS[p.month]} {dateBR(p.date).slice(0, 5)}
-                {i < preview.length - 1 ? " · " : ""}
-              </span>
-            ))}
-          </p>
-        )}
-        <div className="grid gap-1.5">
-          <Label htmlFor="fee-category">Rubrica de mensalidade</Label>
-          <div className="max-w-md">
-            <CategoryPicker
-              id="fee-category"
-              value={categoryId}
-              onChange={setCategoryId}
-              categories={categories}
-              preferredKind="receita"
-              usedIds={[]}
-              placeholder="Buscar rubrica…"
-            />
-          </div>
-          <p className="m-0 text-xs text-balance text-muted-foreground">
-            Rateios nesta rubrica (e nas de baixo dela) com associado aparecem como sugestão na grade.
-            {!categoryId && " Sem rubrica escolhida, a grade não sugere pagamentos."}
-          </p>
-        </div>
-        <Button type="submit" className="w-fit" disabled={pending || !validDay}>
-          {pending ? "Salvando…" : "Salvar"}
-        </Button>
-      </ActionForm>
-    </SectionCard>
-  );
-}
-
-/** Valor da mensalidade por ano e desconto do pagamento integral (10 meses de uma vez) até a data-limite. */
-export function FeeYearForm({ prices, currentYear }: { prices: Record<number, FeePrice>; currentYear: number }) {
   const years = [...new Set([currentYear - 1, currentYear, currentYear + 1, ...Object.keys(prices).map(Number)])].sort(
     (a, b) => b - a,
   );
-  const [year, setYear] = useState(currentYear);
-  return (
-    <SectionCard aria-labelledby="fee-year-title">
-      <SectionHeader
-        title="Valores por ano"
-        titleId="fee-year-title"
-        description="Mensalidade de março a dezembro e desconto para quem paga os 10 meses de uma vez até a data-limite. Usados no previsto × recebido e para reconhecer pagamentos nas sugestões."
-      />
-      <SectionBody>
-        <div className="grid w-fit gap-1.5">
-          <Label htmlFor="fee-year">Ano</Label>
-          <OptionSelect
-            id="fee-year"
-            value={String(year)}
-            onValueChange={(value) => setYear(Number(value))}
-            options={years.map((y) => ({ value: String(y), label: prices[y] ? String(y) : `${y} (sem valor)` }))}
-          />
-        </div>
-        <FeeYearFields key={year} year={year} price={prices[year]} />
-      </SectionBody>
-    </SectionCard>
-  );
-}
+  const annual = drafts[year] ?? yearDraft(year, prices[year]);
+  const updateAnnual = (patch: Partial<YearDraft>) =>
+    setDrafts((previous) => ({ ...previous, [year]: { ...annual, ...patch } }));
+  const editedYears = Object.entries(drafts).flatMap(([key, draft]) => {
+    const editedYear = Number(key);
+    const original = yearDraft(editedYear, prices[editedYear]);
+    return draft.monthly !== original.monthly ||
+      draft.discount !== original.discount ||
+      draft.deadline !== original.deadline
+      ? [{ year: editedYear, ...draft }]
+      : [];
+  });
+  const dayNumber = rule === "fim_do_mes" ? 10 : Number(day);
+  const maxDay = rule === "dia_util" ? 20 : 28;
+  const validDay = Number.isInteger(dayNumber) && dayNumber >= 1 && dayNumber <= maxDay;
+  const feesChanged =
+    rule !== settings.dueRule || dayNumber !== settings.dueDay || categoryId !== (settings.categoryId ?? "");
+  const originalReg = registrationDraft(registration);
+  const registrationChanged =
+    reg.amount !== originalReg.amount || reg.expense !== originalReg.expense || reg.income !== originalReg.income;
+  const dirty = feesChanged || registrationChanged || editedYears.length > 0;
 
-function FeeYearFields({ year, price }: { year: number; price?: FeePrice }) {
-  const [state, action, pending] = useActionState(saveFeeYearSettings, initial);
-  useActionToast(state);
-  const [monthly, setMonthly] = useState(price ? centsToInput(price.monthlyCents) : "");
-  const [discount, setDiscount] = useState(price ? String(price.discountPct).replace(".", ",") : "0");
-  const [deadline, setDeadline] = useState(price?.deadline ?? `${year}-03-31`);
-  const monthlyCents = parseMoneyToCents(monthly);
-  const discountPct = Number(discount.replace(",", ".")) || 0;
+  const monthlyCents = parseMoneyToCents(annual.monthly);
+  const discountPct = Number(annual.discount.replace(",", ".")) || 0;
   const preview =
-    monthlyCents && monthlyCents > 0 ? annualAmounts({ monthlyCents, discountPct, deadline: deadline || null }) : null;
+    monthlyCents && monthlyCents > 0
+      ? annualAmounts({ monthlyCents, discountPct, deadline: annual.deadline || null })
+      : null;
+
   return (
-    <ActionForm action={action} result={state} className="grid gap-3">
-      <input type="hidden" name="year" value={year} />
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="fee-monthly">Mensalidade</Label>
-          <MoneyInput
-            id="fee-monthly"
-            name="monthly"
-            value={monthly}
-            onValueChange={setMonthly}
-            groupClassName="w-32"
-            required
+    <ActionForm action={action} result={state} className="grid gap-4">
+      <input type="hidden" name="saveFees" value={feesChanged ? "1" : "0"} />
+      <input type="hidden" name="saveRegistration" value={registrationChanged ? "1" : "0"} />
+      <input type="hidden" name="yearDrafts" value={JSON.stringify(editedYears)} />
+      <fieldset disabled={pending} className="m-0 grid min-w-0 gap-4 border-0 p-0">
+        <legend className="sr-only">Configurações de mensalidade e registro</legend>
+        <SectionCard aria-labelledby="fee-settings-title">
+          <SectionHeader title="Vencimento e rubrica da mensalidade" titleId="fee-settings-title" />
+          <SectionBody>
+            <input type="hidden" name="dueRule" value={rule} />
+            <input type="hidden" name="categoryId" value={categoryId} />
+            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,0.55fr)_minmax(0,1.4fr)]">
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-rule">Regra de vencimento</Label>
+                <OptionSelect
+                  id="fee-rule"
+                  value={rule}
+                  onValueChange={(value) => setRule(value as DueRule)}
+                  options={ruleOptions}
+                />
+              </div>
+              {rule !== "fim_do_mes" ? (
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="fee-day">{rule === "dia_util" ? "Dia útil (1 a 20)" : "Dia do mês (1 a 28)"}</Label>
+                  <Input
+                    id="fee-day"
+                    name="dueDay"
+                    type="number"
+                    min={1}
+                    max={maxDay}
+                    value={day}
+                    onChange={(event) => setDay(event.target.value)}
+                    className="num"
+                    required
+                    aria-invalid={!validDay || undefined}
+                  />
+                </div>
+              ) : (
+                <input type="hidden" name="dueDay" value="10" />
+              )}
+              <div className="grid min-w-0 gap-1.5 sm:col-span-2 lg:col-span-1 lg:col-start-3">
+                <Label htmlFor="fee-category">Rubrica de mensalidade</Label>
+                <CategoryPicker
+                  id="fee-category"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  categories={categories}
+                  preferredKind="receita"
+                  usedIds={[]}
+                  placeholder="Buscar rubrica…"
+                />
+              </div>
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">
+              {categoryId
+                ? "A grade sugere pagamentos a partir de rateios vinculados a um associado nesta rubrica ou em suas subrubricas."
+                : "Escolha uma rubrica para a grade sugerir pagamentos de mensalidade."}
+            </p>
+            {validDay && (
+              <div className="grid gap-1 rounded-md bg-muted px-3 py-2 text-xs">
+                <span className="font-medium">Vencimentos de {currentYear}</span>
+                <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
+                  {FEE_MONTHS.map((month) => (
+                    <li key={month} className="num">
+                      {FEE_MONTH_LABELS[month]}{" "}
+                      {dateBR(dueDate(currentYear, month, { dueRule: rule, dueDay: dayNumber })).slice(0, 5)}
+                    </li>
+                  ))}
+                </ul>
+                {rule === "dia_util" && (
+                  <p className="m-0 text-muted-foreground">
+                    A contagem considera segunda a sexta e exclui feriados nacionais, Carnaval, Sexta-feira Santa e
+                    Corpus Christi.
+                  </p>
+                )}
+              </div>
+            )}
+          </SectionBody>
+        </SectionCard>
+
+        <SectionCard aria-labelledby="fee-year-title">
+          <SectionHeader
+            title="Valor e desconto por ano"
+            titleId="fee-year-title"
+            description="As mensalidades vão de março a dezembro. O desconto vale para quem paga as 10 de uma vez até a data escolhida."
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="fee-discount">Desconto do integral (%)</Label>
-          <Input
-            id="fee-discount"
-            name="discount"
-            inputMode="decimal"
-            value={discount}
-            onChange={(e) => setDiscount(e.target.value)}
-            className="w-28 text-right num"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="fee-deadline">Pagando até</Label>
-          <Input
-            id="fee-deadline"
-            name="deadline"
-            type="date"
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-            required={discountPct > 0}
-            className="num"
-          />
-        </div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Salvando…" : `Salvar ${year}`}
+          <SectionBody>
+            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-year">Ano</Label>
+                <OptionSelect
+                  id="fee-year"
+                  value={String(year)}
+                  onValueChange={(value) => setYear(Number(value))}
+                  options={years.map((y) => ({
+                    value: String(y),
+                    label: prices[y] ? String(y) : `${y} (sem valor definido)`,
+                  }))}
+                />
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-monthly">Valor mensal</Label>
+                <MoneyInput
+                  id="fee-monthly"
+                  name="monthly"
+                  value={annual.monthly}
+                  onValueChange={(monthly) => updateAnnual({ monthly })}
+                />
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-discount">Desconto no pagamento integral (%)</Label>
+                <Input
+                  id="fee-discount"
+                  name="discount"
+                  inputMode="decimal"
+                  value={annual.discount}
+                  onChange={(event) => updateAnnual({ discount: event.target.value })}
+                  className="num"
+                />
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-deadline">Prazo para o desconto</Label>
+                <Input
+                  id="fee-deadline"
+                  name="deadline"
+                  type="date"
+                  value={annual.deadline}
+                  onChange={(event) => updateAnnual({ deadline: event.target.value })}
+                  className="num"
+                />
+              </div>
+            </div>
+            {preview && (
+              <p className="m-0 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                Total sem desconto: <strong className="num text-foreground">{money(preview.full / 100)}</strong>
+                {discountPct > 0 && annual.deadline && (
+                  <>
+                    {" "}
+                    · com desconto até <span className="num">{dateBR(annual.deadline)}</span>:{" "}
+                    <strong className="num text-success">{money(preview.discounted / 100)}</strong>
+                  </>
+                )}
+              </p>
+            )}
+          </SectionBody>
+        </SectionCard>
+
+        <RegistrationSettingsFields draft={reg} onChange={setReg} categories={categories} />
+      </fieldset>
+
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-3">
+        <span role="status" className="text-xs text-muted-foreground">
+          {dirty && !pending ? "Alterações não salvas" : ""}
+        </span>
+        <Button type="submit" disabled={!dirty || pending || !validDay}>
+          {pending ? "Salvando…" : "Salvar alterações"}
         </Button>
       </div>
-      {preview && (
-        <p className="m-0 text-xs text-muted-foreground">
-          Ano completo: <strong className="num text-foreground">{money(preview.full / 100)}</strong>
-          {discountPct > 0 && deadline && (
-            <>
-              {" "}
-              · integral até <span className="num">{dateBR(deadline)}</span>:{" "}
-              <strong className="num text-success">{money(preview.discounted / 100)}</strong>
-            </>
-          )}
-        </p>
-      )}
     </ActionForm>
   );
 }

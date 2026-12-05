@@ -91,73 +91,98 @@ export async function setFeeExemption(associateId: unknown, yearValue: unknown, 
   return error ? { error } : done(parsed.data.reason ? "Isenção registrada." : "Isenção removida.");
 }
 
-export type FeeSettingsState = { error?: string; success?: string };
+export type BillingSettingsState = FeeResult & { editYear?: number };
 
-/** Configurações › Mensalidades: regra de vencimento e rubrica. */
-export async function saveFeeSettings(_previous: FeeSettingsState, formData: FormData): Promise<FeeSettingsState> {
-  const parsed = z
-    .object({
-      dueRule: z.enum(["dia_fixo", "dia_util", "fim_do_mes"], { message: "Escolha a regra de vencimento." }),
-      dueDay: z.coerce.number().int().min(1).max(28).catch(10),
-      categoryId: z.union([z.uuid(), z.literal("")]).transform((v) => v || null),
-    })
-    .safeParse({
-      dueRule: formData.get("dueRule"),
-      dueDay: formData.get("dueDay"),
-      categoryId: formData.get("categoryId") ?? "",
-    });
-  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
-  const error = await write(SETTINGS, (db, groupId) => fees.saveSettings(db, groupId, parsed.data));
-  if (error) return { error };
-  revalidatePath("/financeiro/configuracoes", "layout");
-  done();
-  return { success: "Configurações de mensalidade salvas." };
-}
+const optionalCategory = z.union([z.uuid(), z.literal("")]).transform((value) => value || null);
+const feeSettingsSchema = z.object({
+  dueRule: z.enum(["dia_fixo", "dia_util", "fim_do_mes"], { message: "Escolha a regra de vencimento." }),
+  dueDay: z.coerce.number().int().min(1).max(28),
+  categoryId: optionalCategory,
+});
+const registrationCategoriesSchema = z.object({
+  expenseCategoryId: optionalCategory,
+  incomeCategoryId: optionalCategory,
+});
+const yearSettingsSchema = z.object({
+  year,
+  monthly: z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      const cents = parseMoneyToCents(value);
+      if (cents === null || cents <= 0) {
+        ctx.addIssue({ code: "custom", message: "Informe um valor mensal maior que zero, como 60,00." });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+  discount: z
+    .string()
+    .trim()
+    .transform((value) => Number(value.replace(",", ".")))
+    .pipe(
+      z
+        .number({ message: "Informe o desconto como percentual, por exemplo, 10 para 10%." })
+        .min(0, "Informe um desconto entre 0 e 100%.")
+        .max(100, "Informe um desconto entre 0 e 100%."),
+    ),
+  deadline: z
+    .union([z.iso.date({ message: "Informe uma data válida para o fim do desconto." }), z.literal("")])
+    .transform((value) => value || null),
+});
 
-/** Valor da mensalidade do ano e desconto do pagamento integral até a data-limite. */
-export async function saveFeeYearSettings(_previous: FeeSettingsState, formData: FormData): Promise<FeeSettingsState> {
-  const parsed = z
-    .object({
-      year,
-      monthly: z
-        .string()
-        .trim()
-        .transform((value, ctx) => {
-          const cents = parseMoneyToCents(value);
-          if (cents === null || cents <= 0) {
-            ctx.addIssue({ code: "custom", message: "Informe o valor da mensalidade (ex.: 60,00)." });
-            return z.NEVER;
-          }
-          return cents;
-        }),
-      discount: z
-        .string()
-        .trim()
-        .transform((value) => Number(value.replace(",", ".")))
-        .pipe(
-          z
-            .number({ message: "Desconto inválido." })
-            .min(0, "Desconto entre 0 e 100%.")
-            .max(100, "Desconto entre 0 e 100%."),
-        ),
-      deadline: z.union([z.iso.date({ message: "Data-limite inválida." }), z.literal("")]).transform((v) => v || null),
-    })
-    .safeParse({
-      year: Number(formData.get("year")),
-      monthly: formData.get("monthly") ?? "",
-      discount: formData.get("discount") || "0",
-      deadline: formData.get("deadline") ?? "",
-    });
-  if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
-  if (parsed.data.discount > 0 && !parsed.data.deadline) return { error: "Informe a data-limite do desconto." };
-  const { year: settingsYear, monthly, discount, deadline } = parsed.data;
-  const error = await write(SETTINGS, (db, groupId) =>
-    fees.saveYearSettings(db, groupId, { year: settingsYear, monthlyCents: monthly, discountPct: discount, deadline }),
-  );
+export async function saveBillingSettings(
+  _previous: BillingSettingsState,
+  formData: FormData,
+): Promise<BillingSettingsState> {
+  const changes: Parameters<typeof fees.saveBillingSettings>[2] = { years: [] };
+  if (formData.get("saveFees") === "1") {
+    const parsed = feeSettingsSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return zodFailure(parsed.error, "Confira o vencimento e a rubrica da mensalidade.");
+    if (parsed.data.dueRule === "dia_util" && parsed.data.dueDay > 20) {
+      return { error: "Informe um dia útil de 1 a 20.", field: "dueDay" };
+    }
+    changes.fees = parsed.data;
+  }
+  if (formData.get("saveRegistration") === "1") {
+    const raw = String(formData.get("amount") ?? "").trim();
+    const amountCents = raw ? parseMoneyToCents(raw) : null;
+    if (raw && (amountCents === null || amountCents <= 0 || amountCents > 2147483647)) {
+      return { error: "Informe um valor maior que zero, como 83,50, ou deixe o campo em branco.", field: "amount" };
+    }
+    const parsed = registrationCategoriesSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return zodFailure(parsed.error, "Escolha novamente as rubricas de renovação e recebimento.");
+    changes.registration = { ...parsed.data, amountCents };
+  }
+
+  let candidates: unknown;
+  try {
+    candidates = JSON.parse(String(formData.get("yearDrafts") ?? "[]"));
+  } catch {
+    return { error: "Confira os valores das mensalidades por ano." };
+  }
+  const drafts = z.array(z.object({ year }).passthrough()).max(101).safeParse(candidates);
+  if (!drafts.success) return { error: "Confira os anos das mensalidades." };
+  for (const draft of drafts.data) {
+    const parsed = yearSettingsSchema.safeParse(draft);
+    if (!parsed.success) return { ...zodFailure(parsed.error, "Confira os valores do ano."), editYear: draft.year };
+    const { year: settingsYear, monthly, discount, deadline } = parsed.data;
+    if (discount > 0 && !deadline) {
+      return {
+        error: "Informe até que data o pagamento integral tem desconto.",
+        field: "deadline",
+        editYear: settingsYear,
+      };
+    }
+    changes.years.push({ year: settingsYear, monthlyCents: monthly, discountPct: discount, deadline });
+  }
+  if (!changes.fees && !changes.registration && !changes.years.length) return {};
+
+  const error = await write(SETTINGS, (db, groupId) => fees.saveBillingSettings(db, groupId, changes));
   if (error) return { error };
-  revalidatePath("/financeiro/configuracoes", "layout");
-  done();
-  return { success: `Valores de ${settingsYear} salvos.` };
+  revalidatePath("/financeiro/configuracoes/mensalidades");
+  revalidatePath("/financeiro/lancamentos/novo");
+  return done("Configurações salvas.");
 }
 
 /** Valor individual da mensalidade do associado no ano (vazio remove e volta ao valor do ano). */

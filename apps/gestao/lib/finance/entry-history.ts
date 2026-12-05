@@ -1,4 +1,5 @@
 import { dateBR, money } from "@/lib/format";
+import { receiptNumber } from "./receipts";
 
 /** Linha devolvida por `ledger_entry_history` (023). */
 export type AuditRow = {
@@ -20,8 +21,8 @@ export type HistoryNames = {
   associates: Map<string, string>;
 };
 
-type Split = { category_id?: string; amount_cents?: number; description?: string; associate_id?: string | null };
-type Snapshot = {
+export type Split = { category_id?: string; amount_cents?: number; description?: string; associate_id?: string | null };
+export type Snapshot = {
   entry_date?: string;
   name?: string;
   account_id?: string;
@@ -45,6 +46,11 @@ const name = (map: Map<string, string>, id: unknown) =>
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : "—");
 const cents = (value: unknown) => (typeof value === "number" ? money(value / 100) : "—");
 const date = (value: unknown) => (typeof value === "string" && value ? dateBR(value) : "—");
+/** "003/2027" a partir do evento de recibo. */
+const numberOf = (details: Record<string, unknown>) =>
+  typeof details.number === "number"
+    ? receiptNumber(details.number, Number(details.year))
+    : `${details.number}/${details.year}`;
 const filed = (value: unknown) => (value ? "Arquivado" : "Pendente");
 
 function splitText(split: Split, names: HistoryNames) {
@@ -102,7 +108,8 @@ export function snapshotChanges(before: Snapshot, after: Snapshot, names: Histor
   return [...changes, ...splitChanges(before.splits ?? [], after.splits ?? [], names)];
 }
 
-function describe(row: AuditRow, names: HistoryNames): { title: string; changes: HistoryChange[] } {
+/** Título e mudanças de um evento do lançamento (ou da conciliação), também usado no histórico do Financeiro. */
+export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title: string; changes: HistoryChange[] } {
   const details = (row.details ?? {}) as Record<string, unknown>;
   switch (row.action) {
     case "ledger_entry.created": {
@@ -174,23 +181,46 @@ function describe(row: AuditRow, names: HistoryNames): { title: string; changes:
         changes: [{ label: "Rubrica", before: from, after: label(details.to) }],
       };
     }
+    case "ledger_entry.deleted":
+      return { title: "Lançamento excluído", changes: [] };
+    case "ledger_entry.merged":
+      return { title: "Agrupado em outro lançamento (este deixou de existir)", changes: [] };
     case "ledger_entry.quick":
       return { title: "Registrado pelo registro rápido (para revisar)", changes: [] };
     case "ledger_entry.reviewed":
-      return { title: "Marcado como revisado", changes: [] };
-    case "reconciliation.suggestion_rejected":
-      return { title: "Sugestão de conciliação recusada", changes: [] };
-    case "ledger_entry.receipt_issued":
       return {
-        title: `Recibo de doação nº ${details.number}/${details.year} emitido`,
+        title: "Marcado como revisado",
+        changes: typeof details.note === "string" ? [{ label: "Motivo", before: details.note }] : [],
+      };
+    case "ledger_entry.flagged":
+      return {
+        title: details.bulk ? "Sinalizado para revisar (em lote)" : "Sinalizado para revisar",
         changes: [
-          { label: "Doador", after: text(details.donor_name) },
-          ...(typeof details.amount_cents === "number" ? [{ label: "Valor", after: cents(details.amount_cents) }] : []),
+          {
+            label: "Motivo",
+            ...(typeof details.previous_note === "string" && { before: details.previous_note }),
+            after: text(details.reason),
+          },
         ],
       };
+    case "reconciliation.suggestion_rejected":
+      return { title: "Sugestão de conciliação recusada", changes: [] };
+    case "ledger_entry.receipt_issued": {
+      const payment = details.kind === "pagamento";
+      return {
+        title: `Recibo de ${payment ? "pagamento" : "doação"} nº ${numberOf(details)} emitido`,
+        changes: [
+          { label: payment ? "Recebido por" : "Doador", after: text(details.donor_name) },
+          ...(typeof details.amount_cents === "number" ? [{ label: "Valor", after: cents(details.amount_cents) }] : []),
+          ...(typeof details.notes_line === "string"
+            ? [{ label: "Observação", after: `+ ${details.notes_line}` }]
+            : []),
+        ],
+      };
+    }
     case "ledger_entry.receipt_canceled":
       return {
-        title: `Recibo de doação nº ${details.number}/${details.year} cancelado`,
+        title: `Recibo de ${details.kind === "pagamento" ? "pagamento" : "doação"} nº ${numberOf(details)} cancelado`,
         changes: [{ label: "Motivo", after: text(details.reason) }],
       };
     case "ledger_entry.receipt_waived":
@@ -214,6 +244,31 @@ export function describeHistory(rows: AuditRow[], names: HistoryNames): HistoryI
     id: row.id,
     at: row.created_at,
     actor: row.actor_email ?? "Sistema",
-    ...describe(row, names),
+    ...describeEntryEvent(row, names),
   }));
+}
+
+/** Lançamento que não existe mais, como a auditoria o guardou no momento em que saiu (063). */
+export type DeletedEntry = {
+  /** `excluido` = apagado; `agrupado` = juntado em outro (`into`). */
+  reason: "excluido" | "agrupado";
+  at: string;
+  actor: string;
+  into: string | null;
+  snapshot: Snapshot;
+};
+
+/** O evento mais recente de exclusão ou agrupamento do histórico, ou nulo (o lançamento existe ou nunca existiu). */
+export function deletedEntry(rows: AuditRow[]): DeletedEntry | null {
+  const row = rows.find((item) => item.action === "ledger_entry.deleted" || item.action === "ledger_entry.merged");
+  if (!row) return null;
+  const details = (row.details ?? {}) as Record<string, unknown>;
+  const merged = row.action === "ledger_entry.merged";
+  return {
+    reason: merged ? "agrupado" : "excluido",
+    at: row.created_at,
+    actor: row.actor_email ?? "Sistema",
+    into: merged && typeof details.into === "string" ? details.into : null,
+    snapshot: ((merged ? details.snapshot : details.before) ?? {}) as Snapshot,
+  };
 }

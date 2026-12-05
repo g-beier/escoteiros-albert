@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { pageMember } from "@/lib/server/session";
 import { AppHeader } from "@/components/finance/app-header";
-import { FeeSettingsForm, FeeYearForm } from "@/components/finance/fees/fee-settings-form";
+import { BillingSettingsForm } from "@/components/finance/fees/fee-settings-form";
+import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { fetchFeePrices, fetchFeeSettings } from "@/lib/server/finance/fees";
 import { currentYear } from "@/lib/finance/filters";
 import { PageBody, PageHeader, settingsCrumbs, SettingsTabs } from "@/components/finance/nav/page-header";
@@ -27,7 +28,7 @@ const TABS = {
     "Como o dinheiro foi pago ou recebido (Pix, dinheiro, cartão…); a conta padrão é sugerida nos novos lançamentos.",
   perfis:
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
-  mensalidades: "Regra de vencimento das mensalidades e rubrica usada para sugerir pagamentos.",
+  mensalidades: "Defina os vencimentos e valores das mensalidades e os dados sugeridos nos lançamentos de registro.",
   recibos: "Nome, CPF e assinatura do presidente impressos nos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
@@ -42,13 +43,19 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
   const canEdit = membership.finance.canReview;
   if (!canEdit) notFound();
 
-  const [{ categories, paymentMethods: paymentMethodItems, accounts }, feeSettings, feePrices, signature] =
-    await Promise.all([
-      registry.settingsCatalogs(db, groupId),
-      fetchFeeSettings(db, groupId),
-      fetchFeePrices(db, groupId),
-      tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
-    ]);
+  const [
+    { categories, paymentMethods: paymentMethodItems, accounts },
+    feeSettings,
+    feePrices,
+    signature,
+    registration,
+  ] = await Promise.all([
+    registry.settingsCatalogs(db, groupId),
+    fetchFeeSettings(db, groupId),
+    fetchFeePrices(db, groupId),
+    tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
+    tab === "mensalidades" ? fetchRegistrationSettings(db, groupId) : null,
+  ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
 
   let profileItems: ProfileItem[] = [];
@@ -116,11 +123,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
             accounts={accountOptions}
           />
         )}
-        {tab === "mensalidades" && (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <FeeYearForm prices={feePrices} currentYear={currentYear()} />
-            <FeeSettingsForm settings={feeSettings} categories={tree} year={currentYear()} />
-          </div>
+        {tab === "mensalidades" && registration && (
+          <BillingSettingsForm
+            settings={feeSettings}
+            categories={tree}
+            prices={feePrices}
+            registration={registration}
+            currentYear={currentYear()}
+          />
         )}
         {tab === "recibos" && (
           <div className="max-w-3xl">

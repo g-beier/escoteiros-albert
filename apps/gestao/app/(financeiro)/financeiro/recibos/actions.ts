@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction, zodInputError } from "@/lib/action";
-import { cnpjValid, cpfDigits, cpfValid, documentValid, PAYMENT_KINDS } from "@/lib/finance/receipts";
+import { cnpjValid, cpfDigits, cpfValid, documentValid, PAYMENT_KINDS, paymentReference } from "@/lib/finance/receipts";
 import { parseMoneyToCents } from "@/lib/money";
 import * as receipts from "@/lib/server/finance/receipts";
 import { financeAdminOrError, financeEditorOrError } from "@/lib/server/session";
@@ -21,20 +21,19 @@ const cpf = (label: string) =>
 const issueSchema = z
   .object({
     entryId: z.uuid(),
-    donorName: z.string().trim().min(3, "Informe o nome completo do doador.").max(160),
-    donorDocument: z
-      .string()
-      .trim()
-      .transform(cpfDigits)
-      .refine(documentValid, { message: "Doador: CPF ou CNPJ inválido." }),
+    kind: z.enum(["doacao", "pagamento"]).default("doacao"),
+    donorName: z.string().trim().min(3, "Informe o nome completo.").max(160),
+    donorDocument: z.string().trim().transform(cpfDigits).refine(documentValid, { message: "CPF ou CNPJ inválido." }),
     amount: z.string().transform((value, ctx) => {
       const cents = parseMoneyToCents(value);
       if (cents === null || cents <= 0) {
-        ctx.addIssue({ code: "custom", message: "Informe o valor da doação." });
+        ctx.addIssue({ code: "custom", message: "Informe o valor." });
         return z.NEVER;
       }
       return cents;
     }),
+    // o recibo fecha a frase com ponto final: grava sem a pontuação do fim
+    description: z.string().max(300, "No máximo 300 caracteres.").default("").transform(paymentReference),
     receivedOn: z.iso.date({ message: "Informe a data do recebimento." }),
     paymentKind: z.enum(PAYMENT_KINDS, { message: "Escolha a forma de pagamento." }),
     paymentOther: z.string().trim().max(60).default(""),
@@ -42,9 +41,13 @@ const issueSchema = z
   .refine((data) => data.paymentKind !== "outra" || data.paymentOther.length >= 2, {
     message: "Especifique a outra forma de pagamento.",
     path: ["paymentOther"],
+  })
+  .refine((data) => data.kind !== "pagamento" || data.description.length >= 3, {
+    message: "Informe a que se refere o pagamento.",
+    path: ["description"],
   });
 
-/** Emite o recibo de doação de um lançamento de receita (Editor do Financeiro). */
+/** Emite o recibo de doação (lançamento de receita) ou de pagamento (despesa) (Editor do Financeiro). */
 export async function issueReceipt(_previous: ReceiptResult, formData: FormData): Promise<ReceiptResult> {
   let receiptId: string | undefined;
   const result = await runAction(
@@ -53,7 +56,7 @@ export async function issueReceipt(_previous: ReceiptResult, formData: FormData)
       const parsed = issueSchema.safeParse(Object.fromEntries(formData));
       if (!parsed.success) throw zodInputError(parsed.error);
       const data = parsed.data;
-      receiptId = await receipts.issue(db, {
+      const input = {
         entryId: data.entryId,
         donorName: data.donorName,
         donorDocument: data.donorDocument,
@@ -61,7 +64,11 @@ export async function issueReceipt(_previous: ReceiptResult, formData: FormData)
         receivedOn: data.receivedOn,
         paymentKind: data.paymentKind,
         paymentOther: data.paymentKind === "outra" ? data.paymentOther : null,
-      });
+      };
+      receiptId =
+        data.kind === "pagamento"
+          ? await receipts.issuePayment(db, { ...input, description: data.description })
+          : await receipts.issue(db, input);
       revalidatePath(`/financeiro/lancamentos/${data.entryId}`);
       revalidatePath("/financeiro/recibos");
       return "Recibo emitido.";

@@ -25,11 +25,15 @@ import { centsToInput, dateBR, formatCents } from "@/lib/format";
 import {
   formatCnpj,
   formatDocument,
+  moneyInWords,
   PAYMENT_KIND_LABELS,
+  paymentReference,
   PAYMENT_KINDS,
+  RECEIPT_KIND_TITLES,
   receiptNumber,
   type DonationReceipt,
   type PaymentKind,
+  type ReceiptKind,
   type PendingDonation,
   type ReceiptDefaults,
   type ReceiptWaiver,
@@ -68,13 +72,15 @@ function Field({
 
 const pdfHref = (id: string, download = false) => `/financeiro/recibos/${id}${download ? "?baixar=1" : ""}`;
 
-/** Recibos numa tabela: número, doador, valor, situação, PDF e cancelar. */
+/** Recibos numa tabela: número, doador (ou quem recebeu), valor, situação, PDF e cancelar. */
 export function ReceiptsTable({
+  kind,
   receipts,
   canEdit,
   showEntry = false,
   caption,
 }: {
+  kind: ReceiptKind;
   receipts: DonationReceipt[];
   canEdit: boolean;
   /** Coluna com o link do lançamento (lista de recibos). */
@@ -91,7 +97,7 @@ export function ReceiptsTable({
             <TableRow>
               <TableHead className="w-20">Nº</TableHead>
               <TableHead className="w-24">Recebido</TableHead>
-              <TableHead>Doador</TableHead>
+              <TableHead>{kind === "pagamento" ? "Recebido por" : "Doador"}</TableHead>
               <TableHead className="w-40">CPF/CNPJ</TableHead>
               <TableHead className="w-28 text-right">Valor</TableHead>
               {showEntry && <TableHead>Lançamento</TableHead>}
@@ -108,7 +114,12 @@ export function ReceiptsTable({
                 <TableRow key={receipt.id} className={canceled ? "text-muted-foreground" : undefined}>
                   <TableCell className="num font-semibold">{receiptNumber(receipt.number, receipt.year)}</TableCell>
                   <TableCell className="num">{dateBR(receipt.receivedOn)}</TableCell>
-                  <TableCell className="whitespace-normal">{receipt.donorName}</TableCell>
+                  <TableCell className="whitespace-normal">
+                    {receipt.donorName}
+                    {receipt.description && (
+                      <span className="block text-xs text-muted-foreground">{receipt.description}</span>
+                    )}
+                  </TableCell>
                   <TableCell className="num">{formatDocument(receipt.donorDocument)}</TableCell>
                   <TableCell className={cn("text-right num font-semibold", canceled && "line-through")}>
                     {formatCents(receipt.amountCents)}
@@ -172,7 +183,11 @@ export function ReceiptsTable({
           open
           onOpenChange={(open) => !open && setCanceling(null)}
           title={`Cancelar o recibo nº ${receiptNumber(canceling.number, canceling.year)}`}
-          description="O número não volta a ser usado: a 2ª via sai marcada como cancelada, com o motivo. Para corrigir, emita outro recibo."
+          description={
+            canceling.kind === "pagamento"
+              ? "O número não volta a ser usado: a 2ª via sai marcada como cancelada, com o motivo, e a linha do recibo na observação do lançamento ganha “(cancelado)”. Para corrigir, emita outro recibo."
+              : "O número não volta a ser usado: a 2ª via sai marcada como cancelada, com o motivo. Para corrigir, emita outro recibo."
+          }
           action={cancelReceipt}
           submitLabel="Cancelar recibo"
           destructive
@@ -189,39 +204,116 @@ export function ReceiptsTable({
 
 const kindOptions = PAYMENT_KINDS.map((kind) => ({ value: kind, label: PAYMENT_KIND_LABELS[kind] }));
 
-/** Diálogo "Emitir recibo de doação" (dados do lançamento sugeridos; doador e CPF/CNPJ digitados). */
-function IssueDialog({
+/**
+ * Diálogo "Emitir recibo de doação" ou "de pagamento" (dados do lançamento sugeridos; nome e CPF/CNPJ digitados).
+ * O de pagamento pede também a que se refere ("referente a …").
+ */
+export function IssueDialog({
   entryId,
   defaults,
+  entryName,
   onClose,
+  onIssued,
 }: {
   entryId: string;
   defaults: ReceiptDefaults;
+  entryName?: string;
   onClose: () => void;
+  onIssued?: () => void;
 }) {
   const [kind, setKind] = useState<PaymentKind>(defaults.paymentKind);
+  const payment = defaults.kind === "pagamento";
+  const [description, setDescription] = useState(defaults.description);
+  const [amountCents, setAmountCents] = useState(defaults.amountCents);
+  const reference = paymentReference(description);
   return (
     <ActionDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Emitir recibo de doação"
-      description="O recibo sai numerado no ano do recebimento, com a assinatura do presidente. Confira nome e CPF/CNPJ: depois de emitido, só cancelando."
-      action={issueReceipt}
+      title={`Emitir ${RECEIPT_KIND_TITLES[defaults.kind].toLowerCase()}`}
+      description={
+        <>
+          {entryName && (
+            <>
+              <strong>{entryName}</strong>.{" "}
+            </>
+          )}
+          {payment
+            ? "O recibo sai numerado no ano do recebimento, para quem recebeu assinar; o número entra numa linha da observação do lançamento. Confira nome e CPF/CNPJ. Depois de emitido, só é possível cancelar."
+            : "O recibo sai numerado no ano do recebimento, com a assinatura do presidente. Confira nome e CPF/CNPJ. Depois de emitido, só é possível cancelar."}
+        </>
+      }
+      action={async (previous, data) => {
+        const result = await issueReceipt(previous, data);
+        if (result.success) onIssued?.();
+        return result;
+      }}
       submitLabel="Emitir recibo"
-      hidden={{ entryId, paymentKind: kind }}
+      hidden={{ entryId, kind: defaults.kind, paymentKind: kind }}
     >
-      <Field id="receipt-donor" name="donorName" label="Nome completo do doador" className="sm:col-span-2">
+      <Field
+        id="receipt-donor"
+        name="donorName"
+        label={payment ? "Nome completo de quem recebeu" : "Nome completo do doador"}
+        className="sm:col-span-2"
+      >
         <Input id="receipt-donor" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
       </Field>
-      <Field id="receipt-document" name="donorDocument" label="CPF ou CNPJ do doador">
+      <Field
+        id="receipt-document"
+        name="donorDocument"
+        label={payment ? "CPF ou CNPJ de quem recebeu" : "CPF ou CNPJ do doador"}
+      >
         <DocumentInput accept="cpf-cnpj" id="receipt-document" name="donorDocument" required className="num" />
       </Field>
       <Field id="receipt-amount" name="amount" label="Valor">
-        <MoneyInput id="receipt-amount" name="amount" defaultValue={centsToInput(defaults.amountCents)} required />
+        <MoneyInput
+          id="receipt-amount"
+          name="amount"
+          defaultValue={centsToInput(defaults.amountCents)}
+          onValueChange={(_, cents) => setAmountCents(cents ?? 0)}
+          required
+        />
       </Field>
       <Field id="receipt-date" name="receivedOn" label="Data do recebimento">
         <Input id="receipt-date" name="receivedOn" type="date" defaultValue={defaults.receivedOn} required />
       </Field>
+      {payment && (
+        <Field
+          id="receipt-description"
+          name="description"
+          label="Referente a"
+          hint="Complete a frase do recibo com a atividade, o período, a parcela ou o documento de referência. O ponto final já vem no recibo."
+          className="sm:col-span-2"
+        >
+          <Input
+            id="receipt-description"
+            name="description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            required
+            minLength={3}
+            maxLength={300}
+            placeholder="Ex.: oficina de primeiros socorros do acampamento de julho"
+            aria-describedby="receipt-description-preview"
+          />
+          <p
+            id="receipt-description-preview"
+            className="m-0 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
+            aria-live="polite"
+          >
+            <span className="font-medium text-foreground">No recibo:</span> “… a importância de{" "}
+            <span className="num">{formatCents(amountCents)}</span>
+            {amountCents > 0 && ` (${moneyInWords(amountCents)})`}, referente a{" "}
+            {reference ? (
+              <mark className="rounded-sm bg-brand-yellow-soft px-0.5 text-foreground">{reference}</mark>
+            ) : (
+              "______"
+            )}
+            .”
+          </p>
+        </Field>
+      )}
       <Field id="receipt-kind" name="paymentKind" label="Forma de pagamento">
         <OptionSelect
           id="receipt-kind"
@@ -247,7 +339,7 @@ function IssueDialog({
 }
 
 /** Diálogo "Doação de empresa": dispensa o recibo com nome e CNPJ. */
-function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: () => void }) {
+export function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: () => void }) {
   return (
     <ActionDialog
       open
@@ -268,9 +360,13 @@ function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: () => voi
   );
 }
 
-/** Página do lançamento: recibos de doação emitidos e o botão para emitir outro. */
+/**
+ * Página do lançamento: recibos emitidos e o botão para emitir outro. Receita → recibo de doação (com a assinatura do
+ * presidente e a dispensa de empresa); despesa → recibo de pagamento (assina quem recebeu).
+ */
 export function EntryReceipts({
   entryId,
+  kind,
   receipts,
   canEdit,
   defaults,
@@ -280,6 +376,7 @@ export function EntryReceipts({
   pending,
 }: {
   entryId: string;
+  kind: ReceiptKind;
   receipts: DonationReceipt[];
   canEdit: boolean;
   /** Sugestões do lançamento; `null` quando não cabe mais recibo (já coberto). */
@@ -292,16 +389,19 @@ export function EntryReceipts({
   pending: PendingDonation | null;
 }) {
   const [dialog, setDialog] = useState<"emitir" | "empresa" | "desfazer" | null>(null);
-  const canIssue = canEdit && signatureReady && defaults !== null && !waiver;
+  const payment = kind === "pagamento";
+  const canIssue = canEdit && (payment || signatureReady) && defaults !== null && !waiver;
   const hasValid = receipts.some((r) => !r.canceledAt);
   const missing = pending ? pending.donationCents - pending.receiptedCents : 0;
   return (
-    <SectionCard aria-labelledby="receipts-title">
+    <SectionCard id="recibos" aria-labelledby="receipts-title">
       <SectionHeader
-        title="Recibos de doação"
+        title={payment ? "Recibos de pagamento" : "Recibos de doação"}
         titleId="receipts-title"
         description={
-          canEdit && !signatureReady ? (
+          payment ? (
+            "Recibo para quem recebeu o pagamento assinar, com nome, CPF ou CNPJ e a que se refere. O número entra na observação do lançamento."
+          ) : canEdit && !signatureReady ? (
             canSetSignature ? (
               <>
                 Antes do primeiro recibo, cadastre a assinatura do presidente em{" "}
@@ -352,7 +452,12 @@ export function EntryReceipts({
         </div>
       )}
       {receipts.length > 0 ? (
-        <ReceiptsTable receipts={receipts} canEdit={canEdit} caption="Recibos de doação deste lançamento" />
+        <ReceiptsTable
+          kind={kind}
+          receipts={receipts}
+          canEdit={canEdit}
+          caption={`${payment ? "Recibos de pagamento" : "Recibos de doação"} deste lançamento`}
+        />
       ) : (
         !waiver && <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum recibo emitido.</p>
       )}

@@ -159,11 +159,6 @@ export function InfiniteEntries({
           ...(override?.accountName !== undefined && { account_name: override.accountName }),
           ...(override?.reconciled !== undefined && { reconciled: override.reconciled }),
           ...(override?.paymentMethodName !== undefined && { payment_method_name: override.paymentMethodName }),
-          ...(split?.category && {
-            category_name: split.category.name,
-            category_code: split.category.code,
-            category_kind: split.category.kind,
-          }),
           ...(split?.associateName !== undefined && { associate_name: split.associateName }),
         };
       });

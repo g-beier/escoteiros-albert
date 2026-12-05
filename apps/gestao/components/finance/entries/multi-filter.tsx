@@ -112,8 +112,9 @@ export function MultiFilter({
       return next;
     });
 
-  function submit() {
-    const selected = all.filter((v) => checked.has(v));
+  function submit(only?: Set<string>) {
+    const selected = all.filter((v) => (only ?? checked).has(v));
+    if (!selected.length) return;
     const encoded = dimension.hierarchy ? encodeCategorySelection(selected, dimension.hierarchy) : selected;
     apply({ [filterKey]: selected.length === all.length ? null : encoded.join(",") });
     setOpen(false);
@@ -170,6 +171,15 @@ export function MultiFilter({
                 className="pl-7"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                // Enter aplica; com busca, só os resultados dela (os marcados entre eles, ou todos se nenhum estiver)
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                  e.preventDefault();
+                  if (!search.trim()) return submit();
+                  const shown = visible.flatMap((o) => group(o.value));
+                  const marked = shown.filter((v) => checked.has(v));
+                  submit(new Set(marked.length ? marked : shown));
+                }}
               />
             </div>
           )}
@@ -244,7 +254,7 @@ export function MultiFilter({
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancelar
           </Button>
-          <Button onClick={submit} disabled={checked.size === 0}>
+          <Button onClick={() => submit()} disabled={checked.size === 0}>
             Aplicar
           </Button>
         </div>

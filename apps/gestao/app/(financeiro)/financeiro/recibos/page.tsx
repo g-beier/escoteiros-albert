@@ -3,7 +3,7 @@ import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { PendingDonations } from "@/components/finance/receipts/pending-donations";
 import { ReceiptsTable } from "@/components/finance/receipts/receipts";
 import { YearSelect } from "@/components/shell/year-select";
-import { SectionCard } from "@geas/ui/components/section-card";
+import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { formatCents } from "@/lib/format";
@@ -13,7 +13,10 @@ import { notFound } from "next/navigation";
 
 export const metadata = { title: "Recibos · GEAS Financeiro" };
 
-/** Recibos de doação do ano (`?ano=`), numerados; emitidos na página de cada lançamento de receita. */
+/**
+ * Recibos do ano (`?ano=`): de doação (emitidos em lançamentos de receita) e de pagamento (em despesas), cada tipo com a
+ * própria numeração.
+ */
 export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const member = await pageMember();
   if (!member.finance.canRead) notFound();
@@ -21,21 +24,25 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const thisYear = currentYear();
   const requested = Number((await searchParams).ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
-  const [list, withReceipts, pending] = await Promise.all([
+  const [list, withReceipts, pending, signature] = await Promise.all([
     receipts.listForYear(db, groupId, year),
     receipts.years(db, groupId),
     receipts.pending(db, groupId),
+    member.finance.canReview ? receipts.currentSignature(db, groupId) : null,
   ]);
   const years = [...new Set([thisYear, year, ...withReceipts])].sort((a, b) => b - a);
-  const valid = list.filter((r) => !r.canceledAt);
-  const total = valid.reduce((sum, r) => sum + r.amountCents, 0);
+  const kinds = (["doacao", "pagamento"] as const).map((kind) => {
+    const ofKind = list.filter((r) => r.kind === kind);
+    const valid = ofKind.filter((r) => !r.canceledAt);
+    return { kind, list: ofKind, valid: valid.length, total: valid.reduce((sum, r) => sum + r.amountCents, 0) };
+  });
 
   return (
     <div className="shell">
       <AppHeader member={member} current="/financeiro/recibos" />
       <PageBody className="gap-4">
         <PageHeader
-          title="Recibos de doação"
+          title="Recibos"
           crumbs={[{ label: "Recibos" }]}
           actions={
             <YearSelect
@@ -46,33 +53,46 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
               }))}
             />
           }
-          description={
-            <>
-              Emita o recibo na página do lançamento de receita (botão “Emitir recibo”). Numeração por ano do
-              recebimento; um recibo errado é cancelado, e o número não volta.
-              {list.length > 0 && (
-                <>
-                  {" "}
-                  {valid.length} {valid.length === 1 ? "válido" : "válidos"} em {year}, total{" "}
-                  <span className="num font-semibold text-foreground">{formatCents(total)}</span>.
-                </>
-              )}
-            </>
-          }
+          description="Recibos de doação saem de lançamentos de receita; recibos de pagamento, de despesas. Cada tipo é numerado por ano do recebimento, e o número de um recibo cancelado fica reservado."
         />
-        {pending.length > 0 && <PendingDonations items={pending} today={todayInSaoPaulo()} />}
-        <SectionCard>
-          {list.length > 0 ? (
-            <ReceiptsTable
-              receipts={list}
-              canEdit={member.finance.canReview}
-              showEntry
-              caption={`Recibos de doação de ${year}`}
-            />
-          ) : (
-            <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum recibo emitido em {year}.</p>
-          )}
-        </SectionCard>
+        {pending.length > 0 && (
+          <PendingDonations
+            items={pending}
+            today={todayInSaoPaulo()}
+            canEdit={member.finance.canReview}
+            signatureReady={signature !== null}
+          />
+        )}
+        {kinds.map(({ kind, list: ofKind, valid, total }) => {
+          const title = kind === "pagamento" ? "Recibos de pagamento" : "Recibos de doação";
+          return (
+            <SectionCard key={kind} aria-labelledby={`recibos-${kind}`}>
+              <SectionHeader
+                title={title}
+                titleId={`recibos-${kind}`}
+                description={
+                  ofKind.length > 0 ? (
+                    <>
+                      {valid} {valid === 1 ? "válido" : "válidos"} em {year}, total{" "}
+                      <span className="num font-semibold text-foreground">{formatCents(total)}</span>.
+                    </>
+                  ) : undefined
+                }
+              />
+              {ofKind.length > 0 ? (
+                <ReceiptsTable
+                  kind={kind}
+                  receipts={ofKind}
+                  canEdit={member.finance.canReview}
+                  showEntry
+                  caption={`${title} de ${year}`}
+                />
+              ) : (
+                <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum recibo emitido em {year}.</p>
+              )}
+            </SectionCard>
+          );
+        })}
       </PageBody>
     </div>
   );

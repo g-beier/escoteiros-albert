@@ -522,7 +522,7 @@ const SplitLine = memo(function SplitLine({
     <EntryRow
       entryId={row.entry_id}
       data-entry-id={row.entry_id}
-      data-entry-menu={`${row.entry_id}:${row.document_filed ? 1 : 0}`}
+      data-split-menu={row.split_id}
       ref={measure}
       data-index={index}
       aria-rowindex={virtual ? index + 2 : undefined}
@@ -578,7 +578,9 @@ const SplitLine = memo(function SplitLine({
         </TableCell>
       )}
       <TableCell className="px-1 py-0.5 align-middle">
-        {!continued && <EntryRowActions entryId={row.entry_id} filed={row.document_filed} />}
+        {(!continued || row.receiptActions) && (
+          <EntryRowActions entryId={row.entry_id} filed={row.document_filed} split={row} />
+        )}
       </TableCell>
     </EntryRow>
   );
@@ -586,6 +588,7 @@ const SplitLine = memo(function SplitLine({
 
 export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; filtered: boolean } & Sort & Scroller) {
   const entryActions = useEntryActionGroups();
+  const bySplit = useMemo(() => new Map(rows.map((row) => [row.split_id, row])), [rows]);
   const { canBulk: canEdit } = useEntrySelection();
   const { virtual, indexes, top, bottom, measure } = useVirtualRows(
     rows.map((row) => row.split_id),
@@ -596,10 +599,10 @@ export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; fil
   const columns = visible.columns.length + (canEdit ? 2 : 1);
   return (
     <DelegatedContextMenu
-      attr="data-entry-menu"
-      groupsFor={(value) => {
-        const [id, filed] = value.split(":");
-        return entryActions(id, filed === "1");
+      attr="data-split-menu"
+      groupsFor={(id) => {
+        const row = bySplit.get(id);
+        return row ? entryActions(row.entry_id, row.document_filed, row) : [];
       }}
       render={
         <Table
@@ -909,7 +912,9 @@ const SplitCard = memo(function SplitCard({
           </div>
         )}
       </div>
-      {!continued && <EntryRowActions entryId={row.entry_id} filed={row.document_filed} />}
+      {(!continued || row.receiptActions) && (
+        <EntryRowActions entryId={row.entry_id} filed={row.document_filed} split={row} />
+      )}
     </EntryCard>
   );
 });

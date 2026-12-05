@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   IconArrowsExchange,
@@ -10,6 +10,7 @@ import {
   IconChecks,
   IconChevronDown,
   IconCreditCard,
+  IconFlag,
   IconFolderCheck,
   IconFolderExclamation,
   IconUser,
@@ -26,6 +27,7 @@ import {
   setSplitsCategory,
   splitSplitEntries,
 } from "@/app/actions";
+import { FlagReviewDialog } from "@/components/finance/entries/review-entry";
 import { Button } from "@geas/ui/components/button";
 import {
   Dialog,
@@ -51,7 +53,7 @@ import { CategoryPicker } from "./category-picker";
 import { useEntrySelection, type SelectedEntry } from "./entry-editor";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-type Dialogs = "conta" | "forma" | "rubrica" | "associado" | "agrupar" | "desagrupar" | null;
+type Dialogs = "conta" | "forma" | "rubrica" | "associado" | "agrupar" | "desagrupar" | "sinalizar" | null;
 
 /** Barra em lote, acima da lista: contagem, ações e limpar. */
 function Bar({
@@ -124,15 +126,24 @@ function BulkDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">{children}</div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={onConfirm} disabled={disabled || pending}>
-            {pending ? "Salvando…" : confirm}
-          </Button>
-        </DialogFooter>
+        {/* formulário: Enter num campo e Ctrl+Enter confirmam */}
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!disabled && !pending) onConfirm();
+          }}
+        >
+          <div className="grid gap-1.5">{children}</div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={disabled || pending}>
+              {pending ? "Salvando…" : confirm}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -140,7 +151,8 @@ function BulkDialog({
 
 /**
  * Movimentações: com lançamentos marcados, mover de conta (conciliados em outra conta perdem o vínculo), trocar a
- * forma de pagamento, marcar documentos arquivados ou pendentes e marcar revisados os do registro rápido.
+ * forma de pagamento, marcar documentos arquivados ou pendentes, marcar revisados os do registro rápido e sinalizar
+ * para revisar com um motivo (065).
  */
 export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[]; paymentMethods: Option[] }) {
   const { canBulk, selected, clearSelection, override } = useEntrySelection();
@@ -148,6 +160,8 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
   const [accountId, setAccountId] = useState("");
   const [methodId, setMethodId] = useState("");
   const [pending, startTransition] = useTransition();
+  // sinalizar: a seleção sai só quando o diálogo fecha (antes, a barra sumiria com ele e o aviso de sucesso)
+  const flagged = useRef(false);
   if (!canBulk || selected.size === 0) return null;
 
   const entries = [...selected.entries()];
@@ -261,6 +275,24 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
       <Button variant="outline" onClick={review} disabled={pending}>
         <IconChecks data-icon="inline-start" /> Marcar revisados
       </Button>
+      <Button variant="outline" onClick={() => setDialog("sinalizar")} disabled={pending}>
+        <IconFlag data-icon="inline-start" /> Sinalizar para revisar…
+      </Button>
+      <FlagReviewDialog
+        entryIds={ids}
+        open={dialog === "sinalizar"}
+        onOpenChange={(open) => {
+          setDialog(open ? "sinalizar" : null);
+          if (!open && flagged.current) {
+            flagged.current = false;
+            clearSelection();
+          }
+        }}
+        onFlagged={() => {
+          for (const id of ids) override(id, { reviewed: false });
+          flagged.current = true;
+        }}
+      />
 
       <BulkDialog
         open={dialog === "conta"}
@@ -361,8 +393,7 @@ export function BulkSplitBar({
         toast.error(result.error);
         return;
       }
-      for (const id of ids)
-        override(id, { category: { name: category.name, code: category.code, kind: category.kind } });
+      if (result.changed) reloadList();
       toast.success(
         result.changed
           ? `Rubrica trocada em ${plural(result.changed, "lançamento", "lançamentos")}.`
@@ -597,94 +628,107 @@ function MergeDialog({
             junto). Preencha os dados do lançamento que resulta. Lançamentos conciliados não agrupam.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid items-start gap-3 sm:grid-cols-2">
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="merge-source">Copiar dados de</Label>
-            <OptionSelect
-              id="merge-source"
-              value={source}
-              onValueChange={(id) => {
-                setSource(id);
-                setData((current) => ({ ...fromChoice(choices.find((c) => c.id === id)), notes: current.notes }));
-              }}
-              options={choices.map((choice) => ({ value: choice.id, label: label(choice) }))}
-            />
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (ready && !pending) onConfirm(data);
+          }}
+        >
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="merge-source">Copiar dados de</Label>
+              <OptionSelect
+                id="merge-source"
+                value={source}
+                onValueChange={(id) => {
+                  setSource(id);
+                  setData((current) => ({ ...fromChoice(choices.find((c) => c.id === id)), notes: current.notes }));
+                }}
+                options={choices.map((choice) => ({ value: choice.id, label: label(choice) }))}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="merge-date">Data</Label>
+              <Input
+                id="merge-date"
+                type="date"
+                value={data.date}
+                onChange={(e) => set({ date: e.target.value })}
+                className="num"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="merge-total">Total (soma dos rateios)</Label>
+              <Input
+                id="merge-total"
+                value={(total / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                readOnly
+                className="num"
+              />
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="merge-name">Histórico</Label>
+              <Input
+                id="merge-name"
+                value={data.name}
+                maxLength={200}
+                onChange={(e) => set({ name: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="merge-account">Conta</Label>
+              <OptionSelect
+                id="merge-account"
+                value={data.accountId}
+                onValueChange={(accountId) => set({ accountId })}
+                options={accounts}
+                placeholder="Escolha a conta…"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="merge-method">Forma de pagamento</Label>
+              <OptionSelect
+                id="merge-method"
+                value={data.paymentMethodId}
+                onValueChange={(paymentMethodId) => set({ paymentMethodId })}
+                options={paymentMethods}
+                placeholder="Escolha a forma…"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="merge-document">Documento</Label>
+              <Input
+                id="merge-document"
+                value={data.document}
+                maxLength={60}
+                onChange={(e) => set({ document: e.target.value })}
+              />
+            </div>
+            <Label htmlFor="merge-filed" className="gap-2 self-end pb-2 font-normal">
+              <Checkbox id="merge-filed" checked={data.filed} onCheckedChange={(on) => set({ filed: on === true })} />{" "}
+              Documentos arquivados na pasta
+            </Label>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="merge-notes">Observações</Label>
+              <Textarea
+                id="merge-notes"
+                value={data.notes}
+                maxLength={2000}
+                rows={2}
+                onChange={(e) => set({ notes: e.target.value })}
+              />
+            </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="merge-date">Data</Label>
-            <Input
-              id="merge-date"
-              type="date"
-              value={data.date}
-              onChange={(e) => set({ date: e.target.value })}
-              className="num"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="merge-total">Total (soma dos rateios)</Label>
-            <Input
-              id="merge-total"
-              value={(total / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-              readOnly
-              className="num"
-            />
-          </div>
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="merge-name">Histórico</Label>
-            <Input id="merge-name" value={data.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="merge-account">Conta</Label>
-            <OptionSelect
-              id="merge-account"
-              value={data.accountId}
-              onValueChange={(accountId) => set({ accountId })}
-              options={accounts}
-              placeholder="Escolha a conta…"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="merge-method">Forma de pagamento</Label>
-            <OptionSelect
-              id="merge-method"
-              value={data.paymentMethodId}
-              onValueChange={(paymentMethodId) => set({ paymentMethodId })}
-              options={paymentMethods}
-              placeholder="Escolha a forma…"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="merge-document">Documento</Label>
-            <Input
-              id="merge-document"
-              value={data.document}
-              maxLength={60}
-              onChange={(e) => set({ document: e.target.value })}
-            />
-          </div>
-          <Label htmlFor="merge-filed" className="gap-2 self-end pb-2 font-normal">
-            <Checkbox id="merge-filed" checked={data.filed} onCheckedChange={(on) => set({ filed: on === true })} />{" "}
-            Documentos arquivados na pasta
-          </Label>
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="merge-notes">Observações</Label>
-            <Textarea
-              id="merge-notes"
-              value={data.notes}
-              maxLength={2000}
-              rows={2}
-              onChange={(e) => set({ notes: e.target.value })}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={() => onConfirm(data)} disabled={!ready || pending}>
-            {pending ? "Agrupando…" : "Agrupar"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!ready || pending}>
+              {pending ? "Agrupando…" : "Agrupar"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

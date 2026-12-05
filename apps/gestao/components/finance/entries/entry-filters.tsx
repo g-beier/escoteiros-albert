@@ -123,7 +123,7 @@ function useActiveFilters(): ChipItem[] {
 /** Abaixo de `lg`: os filtros das colunas da tela num diálogo, um botão por filtro (abre o mesmo menu da coluna). */
 function FiltersDialog({ view, count }: { view: EntryView; count: number }) {
   return (
-    <Dialog>
+    <Dialog confirmDiscard={false}>
       <DialogTrigger render={<Button variant="outline" className="lg:hidden" />}>
         <IconAdjustmentsHorizontal data-icon="inline-start" /> Filtros
         {count > 0 && <span className="num"> ({count})</span>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmSubmit } from "@geas/ui/components/confirm-dialog";
 import { useActionState, useEffect, useState } from "react";
 import { Link } from "@geas/ui/components/link";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
@@ -149,17 +150,20 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
             <IconPencil />
           </Button>
           <form
-            action={remove}
             onSubmit={(event) => {
               const warning = current.length
-                ? ` É o perfil atual de ${current.map((use) => use.accountName).join(", ")}: a próxima importação começa com sugestões.`
+                ? `É o perfil atual de ${current.map((use) => use.accountName).join(", ")}: a próxima importação começa com sugestões. `
                 : "";
-              if (
-                !window.confirm(
-                  `Excluir o perfil “${profile.name}”?${warning} As importações feitas com ele continuam.`,
-                )
-              )
-                event.preventDefault();
+              confirmSubmit(
+                event,
+                {
+                  title: `Excluir o perfil “${profile.name}”?`,
+                  description: `${warning}As importações feitas com ele continuam.`,
+                  confirmLabel: "Excluir perfil",
+                  destructive: true,
+                },
+                remove,
+              );
             }}
           >
             <input type="hidden" name="id" value={profile.id} />

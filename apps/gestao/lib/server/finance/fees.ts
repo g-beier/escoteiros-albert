@@ -1,3 +1,4 @@
+import type { RegistrationSettings } from "@/lib/finance/registration";
 import type { Db } from "@/lib/server/db";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";
 import { exportYears } from "@/lib/finance/export/period";
@@ -265,30 +266,31 @@ export async function setExemption(db: Db, associateId: string, year: number, re
   await rpc(db, "set_fee_exemption", { p_associate_id: associateId, p_year: year, p_reason: reason });
 }
 
-export async function saveSettings(
+/** Salva os blocos editados juntos, pelas mesmas funções auditadas dos cadastros. */
+export async function saveBillingSettings(
   db: Db,
   groupId: string,
-  input: { dueRule: DueRule; dueDay: number; categoryId: string | null },
+  changes: {
+    fees?: { dueRule: DueRule; dueDay: number; categoryId: string | null };
+    registration?: RegistrationSettings;
+    years: (FeePrice & { year: number })[];
+  },
 ) {
-  await rpc(db, "set_fee_settings", {
-    p_group_id: groupId,
-    p_due_rule: input.dueRule,
-    p_due_day: input.dueDay,
-    p_category_id: input.categoryId,
-  });
-}
-
-export async function saveYearSettings(
-  db: Db,
-  groupId: string,
-  input: { year: number; monthlyCents: number; discountPct: number; deadline: string | null },
-) {
-  await rpc(db, "set_fee_year_settings", {
-    p_group_id: groupId,
-    p_year: input.year,
-    p_monthly_cents: input.monthlyCents,
-    p_discount_pct: input.discountPct,
-    p_deadline: input.deadline,
+  await run(db, async (sql) => {
+    if (changes.fees) {
+      const { dueRule, dueDay, categoryId } = changes.fees;
+      await sql`select public.set_fee_settings(${groupId}::uuid, ${dueRule}::public.fee_due_rule,
+        ${dueDay}::integer, ${categoryId}::uuid)`;
+    }
+    for (const { year, monthlyCents, discountPct, deadline } of changes.years) {
+      await sql`select public.set_fee_year_settings(${groupId}::uuid, ${year}::integer,
+        ${monthlyCents}::bigint, ${discountPct}::numeric, ${deadline}::date)`;
+    }
+    if (changes.registration) {
+      const { amountCents, expenseCategoryId, incomeCategoryId } = changes.registration;
+      await sql`select public.set_registration_settings(${groupId}::uuid, ${amountCents}::integer,
+        ${expenseCategoryId}::uuid, ${incomeCategoryId}::uuid)`;
+    }
   });
 }
 

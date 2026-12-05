@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import type { ComponentProps } from "react";
 import path from "node:path";
-import { Document, Image, Line, Page, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Line, Page, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import QRCode from "qrcode";
 import { REPORT_FONT } from "@/components/reports/fonts";
 import { DOCUMENT_FONT, registerDocumentFonts } from "@/components/reports/document-fonts";
 import { MM } from "@/components/reports/report-document";
@@ -15,13 +16,16 @@ import {
   moneyInWords,
   PAYMENT_KIND_LABELS,
   PAYMENT_KINDS,
+  paymentReference,
+  RECEIPT_KIND_TITLES,
   receiptNumber,
   type DonationReceipt,
 } from "@/lib/finance/receipts";
 
-// Recibo de doação em PDF, no layout dos modelos de documento do GEAS ("Recibo de pagamento.docx"): A4, logo do
-// grupo no alto à esquerda, rodapé cinza com os dados do grupo e o logo da UEB, corpo em serifada (Caladea no lugar
-// da Cambria) e a assinatura do presidente (PNG) sobre o nome, sem linha (a imagem nunca cai certo sobre ela).
+// Recibos em PDF, no layout dos modelos de documento do GEAS ("Recibo de pagamento.docx"): A4, logo do grupo no alto
+// à esquerda, rodapé cinza com os dados do grupo e o logo da UEB, corpo em serifada (Caladea no lugar da Cambria).
+// Doação: o grupo declara que recebeu, com a assinatura do presidente (PNG) sobre o nome, sem linha (a imagem nunca
+// cai certo sobre ela). Pagamento: quem recebeu declara, e assina à mão na linha "Assinatura de quem recebeu".
 
 const FOOTER_GRAY = "#63626B";
 const NBSP = "\u00a0";
@@ -71,8 +75,21 @@ const styles = StyleSheet.create({
   signature: { alignItems: "center", marginTop: 2 * MM },
   signatureImage: { height: 20 * MM, maxWidth: 70 * MM, objectFit: "contain", marginBottom: 1.5 * MM },
   signer: { textAlign: "center" },
-  internal: { marginTop: 14 * MM, borderTopWidth: 0.5, borderColor: FOOTER_GRAY, paddingTop: 3 * MM, fontSize: 10 },
-  internalTitle: { fontWeight: 700, marginBottom: 1.5 * MM },
+  signLine: { alignItems: "center", marginTop: 12 * MM },
+  signLineRule: { width: 95 * MM, borderBottomWidth: 0.75, borderColor: "#000", marginBottom: 1.5 * MM },
+  payee: { alignItems: "center", marginTop: 3 * MM },
+  internal: {
+    marginTop: 14 * MM,
+    borderTopWidth: 0.5,
+    borderColor: FOOTER_GRAY,
+    paddingTop: 3 * MM,
+    fontSize: 9,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  qr: { width: 24 * MM, height: 24 * MM, marginRight: 4 * MM },
+  internalText: { flex: 1, color: FOOTER_GRAY },
+  internalTitle: { fontWeight: 700, marginBottom: 1 * MM },
   canceled: {
     position: "absolute",
     top: 120 * MM,
@@ -105,36 +122,80 @@ const styles = StyleSheet.create({
 const localDate = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
-export function DonationReceiptPdf({
+/** "inscrito(a) no CPF sob o nº 529.982.247-25" / "inscrita no CNPJ sob o nº …" */
+const registered = (document: string) =>
+  `${documentKind(document) === "CNPJ" ? "inscrita" : "inscrito(a)"} no ${documentKind(document)} sob o nº${NBSP}${formatDocument(document)}`;
+
+/**
+ * QR code em vetor: cada sequência de módulos escuros de uma linha vira um retângulo (nítido em qualquer impressão).
+ * Margem de 2 módulos (a borda branca do papel completa a zona de silêncio).
+ */
+function QrCode({ value, style }: { value: string; style: ComponentProps<typeof Svg>["style"] }) {
+  const { modules } = QRCode.create(value, { errorCorrectionLevel: "M" });
+  const quiet = 2;
+  const runs: { x: number; y: number; w: number }[] = [];
+  for (let y = 0; y < modules.size; y++) {
+    for (let x = 0; x < modules.size;) {
+      if (!modules.get(y, x)) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < modules.size && modules.get(y, x)) x++;
+      runs.push({ x: start, y, w: x - start });
+    }
+  }
+  const side = modules.size + quiet * 2;
+  return (
+    <Svg viewBox={`0 0 ${side} ${side}`} style={style}>
+      {runs.map((run) => (
+        <Rect key={`${run.y}-${run.x}`} x={run.x + quiet} y={run.y + quiet} width={run.w} height={1.02} fill="#000" />
+      ))}
+    </Svg>
+  );
+}
+
+export function ReceiptPdf({
   receipt,
-  presidentName,
-  presidentCpf,
-  signature,
+  president,
+  entryUrl,
 }: {
   receipt: DonationReceipt;
-  presidentName: string;
-  presidentCpf: string;
-  signature: Buffer;
+  /** Assinatura usada na emissão (só recibo de doação). */
+  president: { name: string; cpf: string; signature: Buffer } | null;
+  /** Endereço do lançamento no Gestão (o QR code do bloco interno); vale mesmo com o lançamento excluído. */
+  entryUrl: string | null;
 }) {
   registerDocumentFonts();
   const { geas, ueb } = loadLogos();
   const number = receiptNumber(receipt.number, receipt.year);
+  const payment = receipt.kind === "pagamento";
+  const title = RECEIPT_KIND_TITLES[receipt.kind];
+  const amount = `a importância de R$${NBSP}${centsToInput(receipt.amountCents)} (${moneyInWords(receipt.amountCents)})`;
 
   return (
-    <Document title={`Recibo de doação nº ${number}`} author={GROUP_INFO.name} language="pt-BR">
+    <Document title={`${title} nº ${number}`} author={GROUP_INFO.name} language="pt-BR">
       <Page size="A4" style={styles.page}>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
         <Image src={geas} style={styles.geas} fixed />
 
-        <T style={styles.title}>{`RECIBO DE DOAÇÃO Nº ${number}`}</T>
+        <T style={styles.title}>{`${title.toUpperCase()} Nº ${number}`}</T>
 
-        <T style={styles.paragraph}>
-          {`O ${GROUP_INFO.name}, inscrito no CNPJ sob o nº${NBSP}${GROUP_INFO.cnpj}, declara que recebeu de `}
-          <T style={{ fontWeight: 700 }}>{`${receipt.donorName},`}</T>
-          {` ${documentKind(receipt.donorDocument) === "CNPJ" ? "inscrita" : "inscrito(a)"} no ${documentKind(receipt.donorDocument)} sob o nº${NBSP}${formatDocument(receipt.donorDocument)}, em ${longDate(receipt.receivedOn)}, ` +
-            `a importância de R$${NBSP}${centsToInput(receipt.amountCents)} ` +
-            `(${moneyInWords(receipt.amountCents)}), a título de doação.`}
-        </T>
+        {payment ? (
+          <T style={styles.paragraph}>
+            {"Eu, "}
+            <T style={{ fontWeight: 700 }}>{`${receipt.donorName},`}</T>
+            {` ${registered(receipt.donorDocument)}, declaro que recebi, em ${longDate(receipt.receivedOn)}, ` +
+              `do ${GROUP_INFO.name}, inscrito no CNPJ sob o nº${NBSP}${GROUP_INFO.cnpj}, ${amount}, ` +
+              `referente a ${paymentReference(receipt.description ?? "")}.`}
+          </T>
+        ) : (
+          <T style={styles.paragraph}>
+            {`O ${GROUP_INFO.name}, inscrito no CNPJ sob o nº${NBSP}${GROUP_INFO.cnpj}, declara que recebeu de `}
+            <T style={{ fontWeight: 700 }}>{`${receipt.donorName},`}</T>
+            {` ${registered(receipt.donorDocument)}, em ${longDate(receipt.receivedOn)}, ${amount}, a título de doação.`}
+          </T>
+        )}
 
         <T style={styles.label}>Forma de pagamento:</T>
         <View style={styles.options}>
@@ -157,26 +218,53 @@ export function DonationReceiptPdf({
           ))}
         </View>
 
-        <T style={styles.paragraph}>Damos quitação exclusivamente do valor recebido e da doação acima descrita.</T>
+        <T style={styles.paragraph}>
+          {payment
+            ? "Dou quitação exclusivamente do valor recebido e do pagamento acima descrito."
+            : "Damos quitação exclusivamente do valor recebido e da doação acima descrita."}
+        </T>
 
-        <T style={styles.place}>{`${GROUP_INFO.city}, ${longDate(localDate(receipt.issuedAt))}.`}</T>
+        {/* pagamento: quem recebe assina no dia do recebimento; doação: o presidente, na emissão */}
+        <T style={styles.place}>
+          {`${GROUP_INFO.city}, ${longDate(payment ? receipt.receivedOn : localDate(receipt.issuedAt))}.`}
+        </T>
 
-        <View style={styles.signature} wrap={false}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
-          <Image src={{ data: signature, format: "png" }} style={styles.signatureImage} />
-          <T style={styles.signer}>{presidentName}</T>
-          <T style={styles.signer}>Diretor-Presidente</T>
-          <T style={styles.signer}>{`CPF nº${NBSP}${formatCpf(presidentCpf)}`}</T>
-        </View>
+        {payment ? (
+          <View wrap={false}>
+            <View style={styles.signLine}>
+              <View style={styles.signLineRule} />
+              <T style={styles.signer}>Assinatura de quem recebeu</T>
+            </View>
+            <View style={styles.payee}>
+              <T style={styles.signer}>{receipt.donorName}</T>
+              <T style={styles.signer}>
+                {`${documentKind(receipt.donorDocument)} nº${NBSP}${formatDocument(receipt.donorDocument)}`}
+              </T>
+            </View>
+          </View>
+        ) : (
+          president && (
+            <View style={styles.signature} wrap={false}>
+              {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
+              <Image src={{ data: president.signature, format: "png" }} style={styles.signatureImage} />
+              <T style={styles.signer}>{president.name}</T>
+              <T style={styles.signer}>Diretor-Presidente</T>
+              <T style={styles.signer}>{`CPF nº${NBSP}${formatCpf(president.cpf)}`}</T>
+            </View>
+          )
+        )}
 
+        {/* uso interno: o QR code abre o lançamento no Gestão (pede login), mesmo depois de excluído (063) */}
         <View style={styles.internal} wrap={false}>
-          <T style={styles.internalTitle}>USO INTERNO DO GEAS</T>
-          <T>{`Referência do lançamento ou da prestação de contas: ${receipt.entryReference}`}</T>
-          {receipt.canceledAt && (
-            <T style={styles.canceledNote}>
-              {`Recibo cancelado em ${longDate(localDate(receipt.canceledAt))}: ${receipt.cancelReason}`}
-            </T>
-          )}
+          {entryUrl && <QrCode value={entryUrl} style={styles.qr} />}
+          <View style={styles.internalText}>
+            <T style={styles.internalTitle}>USO INTERNO DO GEAS</T>
+            {receipt.canceledAt && (
+              <T style={styles.canceledNote}>
+                {`Recibo cancelado em ${longDate(localDate(receipt.canceledAt))}: ${receipt.cancelReason}`}
+              </T>
+            )}
+          </View>
         </View>
 
         {receipt.canceledAt && (

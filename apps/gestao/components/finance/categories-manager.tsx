@@ -1,5 +1,6 @@
 "use client";
 
+import { moveInColumnOnEnter } from "@geas/ui/lib/grid-keys";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
 import {
@@ -222,7 +223,12 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
                 <Button variant="outline" disabled={saving} onClick={() => setDraft(saved)}>
                   Descartar
                 </Button>
-                <Button disabled={saving} onClick={() => (draft.deleted.length ? setReviewing(true) : save())}>
+                <Button
+                  data-ctrl-enter
+                  aria-keyshortcuts="Control+Enter Meta+Enter"
+                  disabled={saving}
+                  onClick={() => (draft.deleted.length ? setReviewing(true) : save())}
+                >
                   <IconDeviceFloppy data-icon="inline-start" /> {saving ? "Salvando…" : "Salvar alterações"}
                 </Button>
               </>
@@ -401,6 +407,7 @@ function CategoryTableRow({
                 autoFocus={autoFocus}
                 onFocus={autoFocus ? (event) => event.currentTarget.select() : undefined}
                 onChange={(event) => onChange({ name: event.target.value })}
+                onKeyDown={moveInColumnOnEnter}
                 aria-invalid={node.name.trim().length < 2 || undefined}
                 className={cn(
                   "max-w-md",

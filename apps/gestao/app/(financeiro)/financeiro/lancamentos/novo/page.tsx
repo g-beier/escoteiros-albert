@@ -3,12 +3,19 @@ import { notFound } from "next/navigation";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
-import { EntryForm, type DebtReceivePrefill, type StatementLinePrefill } from "@/components/finance/entries/entry-form";
+import {
+  EntryForm,
+  type DebtReceivePrefill,
+  type RegistrationEntryPrefill,
+  type StatementLinePrefill,
+} from "@/components/finance/entries/entry-form";
 import { listHref } from "@/lib/finance/entries";
 import { dateBR, money } from "@/lib/format";
 import { guessPaymentMethod, safeReconciliationHref, suggestedEntryName } from "@/lib/finance/reconciliation";
 import { statementLine, type StatementLine } from "@/lib/server/finance/statements";
 import { receivable } from "@/lib/server/finance/debts";
+import { registrationDraft } from "@/lib/finance/registration";
+import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { loadEntryContext } from "../context";
 
 export const metadata = { title: "Novo lançamento · GEAS Financeiro" };
@@ -20,9 +27,16 @@ const DEBTS_HREF = "/financeiro/mensalidades/devedores";
 export default async function NewEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ voltar?: string; linha?: string; receber?: string; divida?: string }>;
+  searchParams: Promise<{
+    voltar?: string;
+    linha?: string;
+    receber?: string;
+    divida?: string;
+    registro?: string;
+    direcao?: string;
+  }>;
 }) {
-  const { voltar, linha, receber, divida } = await searchParams;
+  const { voltar, linha, receber, divida, registro, direcao } = await searchParams;
   const { member, db, canEdit, catalogs } = await loadEntryContext();
   if (!canEdit) notFound();
 
@@ -40,7 +54,23 @@ export default async function NewEntryPage({
       (await receivable(db, member.groupId, receber, divida && UUID.test(divida) ? divida : undefined)) ?? undefined;
     if (!receive) notFound();
   }
-  const backHref = line ? safeReconciliationHref(voltar) : receive ? DEBTS_HREF : listHref(voltar);
+  let registration: RegistrationEntryPrefill | undefined;
+  if (registro && !line && !receive) {
+    if (!UUID.test(registro) || (direcao !== "entrada" && direcao !== "saida")) notFound();
+    const associate = catalogs.associates.find((person) => person.id === registro && person.active);
+    if (!associate) notFound();
+    const settings = await fetchRegistrationSettings(db, member.groupId);
+    const draft = registrationDraft(registro, direcao, settings, catalogs.categories);
+    registration = { ...draft, direction: direcao, name: `${draft.description} — ${associate.name}`.slice(0, 200) };
+  }
+  const title = receive
+    ? "Receber dívida"
+    : registration
+      ? registration.direction === "saida"
+        ? "Registrar renovação"
+        : "Receber pagamento"
+      : "Novo lançamento";
+  const backHref = line ? safeReconciliationHref(voltar) : receive ? DEBTS_HREF : registration ? "/" : listHref(voltar);
   const fromLine: StatementLinePrefill | undefined = line
     ? {
         id: line.id,
@@ -57,7 +87,7 @@ export default async function NewEntryPage({
       <AppHeader member={member} current="/financeiro/lancamentos/novo" />
       <PageBody>
         <PageHeader
-          title={receive ? "Receber dívida" : "Novo lançamento"}
+          title={title}
           crumbs={
             line
               ? [
@@ -71,7 +101,7 @@ export default async function NewEntryPage({
                     { label: "Devedores", href: DEBTS_HREF },
                     { label: "Receber dívida" },
                   ]
-                : [{ label: "Lançamentos", href: backHref }, { label: "Novo lançamento" }]
+                : [{ label: registration ? "Início" : "Lançamentos", href: backHref }, { label: title }]
           }
           description={
             receive ? (
@@ -88,6 +118,12 @@ export default async function NewEntryPage({
                 <span className="num">{dateBR(line.line_date)}</span>,{" "}
                 <span className="num">{money(Number(line.amount_cents) / 100)}</span>. Valor e conta vêm da linha;
                 distribua o valor entre as rubricas. Ao salvar, o lançamento já fica conciliado.
+              </>
+            ) : registration ? (
+              <>
+                Confira o valor e a rubrica do registro. Informe a conta e a forma de pagamento.
+                {(registration.amountCents === null || !registration.categoryId) &&
+                  " Preencha os campos em branco. Os padrões ficam em Configurações › Mensalidades."}
               </>
             ) : (
               "Informe o histórico, a conta e a forma de pagamento e distribua o valor total entre as rubricas, cada uma com sua descrição."
@@ -112,6 +148,8 @@ export default async function NewEntryPage({
               backHref={backHref}
               fromLine={fromLine}
               receive={receive}
+              registration={registration}
+              key={registration && `${registration.associateId}:${registration.direction}`}
             />
           </SectionCard>
         )}

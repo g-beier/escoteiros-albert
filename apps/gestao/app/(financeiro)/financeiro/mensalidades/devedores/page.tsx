@@ -7,11 +7,14 @@ import { listForPicker } from "@/lib/server/finance/associates";
 import { entryCatalogs } from "@/lib/server/finance/registry";
 import { categoryLabel, sortCategories } from "@/lib/finance/categories";
 import { categorySellsItems } from "@/lib/finance/sales";
+import { registrationDraft } from "@/lib/finance/registration";
+import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { pageSession } from "@/lib/server/session";
 
 export const metadata = { title: "Devedores · GEAS Financeiro" };
 
-export default async function DebtsPage() {
+export default async function DebtsPage({ searchParams }: { searchParams: Promise<{ registro?: string }> }) {
+  const { registro } = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const [{ debts, error }, associates, catalogs] = await Promise.all([
@@ -28,6 +31,16 @@ export default async function DebtsPage() {
   const sellIds = (catalogs?.categories ?? [])
     .filter((c) => categorySellsItems(c.id, catalogs!.categories))
     .map((c) => c.id);
+
+  const registration =
+    registro && associates.some((a) => a.id === registro && a.active) && catalogs
+      ? registrationDraft(
+          registro,
+          "entrada",
+          await fetchRegistrationSettings(member.db, member.groupId),
+          catalogs.categories,
+        )
+      : undefined;
 
   return (
     <div className="shell">
@@ -49,6 +62,8 @@ export default async function DebtsPage() {
           </p>
         )}
         <DebtsManager
+          key={registration?.associateId}
+          registration={registration}
           debts={debts}
           canEdit={member.finance.canReview}
           categories={categories}
