@@ -3,7 +3,7 @@
 -- Responsáveis e valor inicial no cadastro: associates_relatives.test.sql.
 -- Rode com `npm run test:db`.
 begin;
-select plan(104);
+select plan(109);
 \ir _fixture.psql
 
 -- Itens iniciais ------------------------------------------------------------------------------
@@ -92,6 +92,13 @@ select is((select count(*)::int from public.control_item_audiences where item_id
 select is((select directorate || '|' || position || '|' || active from public.control_items where id = :'site'), 'metodos_educativos|15|true', 'vai para o fim da nova diretoria e continua ativo');
 select is((select string_agg(position::text, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'comunicacao'),
   '1,2,3,4,5,6,7', 'diretoria antiga renumerada');
+select lives_ok(format($$select public.control_item_place(%L, 2, 'financeira')$$, :'site'), 'arrasta para outra diretoria');
+select is((select directorate || '|' || position from public.control_items where id = :'site'), 'financeira|1', 'entra na diretoria vazia, na posição 1');
+select is((select string_agg(position::text, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'metodos_educativos'),
+  '1,2,3,4,5,6,7,8,9,10,11,12,13,14', 'diretoria de origem renumerada');
+select lives_ok(format($$select public.control_item_place(%L, 1, 'comunicacao')$$, :'site'), 'volta para o começo de outra diretoria');
+select is((select string_agg(name, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'comunicacao' and position <= 2),
+  'Site do grupo,Contatos no e-mail do GEAS', 'entra no começo e empurra os outros');
 
 -- Situações -----------------------------------------------------------------------------------
 select id as ficha from public.control_items where group_id = :'gid_a' and name = 'Ficha médica impressa' \gset
@@ -197,7 +204,7 @@ select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a'
   and action in ('associate.function_added', 'associate.function_ended', 'associate.function_deleted', 'control_item.created', 'control_item.updated',
-    'control_item.placed', 'control_items.seeded', 'control_status.set', 'control_status.cleared')), 28, 'funções, itens e situações auditados');
+    'control_item.placed', 'control_items.seeded', 'control_status.set', 'control_status.cleared')), 30, 'funções, itens e situações auditados');
 
 select * from finish();
 rollback;

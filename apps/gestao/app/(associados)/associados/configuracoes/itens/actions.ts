@@ -90,12 +90,12 @@ export async function toggleControlItem(itemId: string, active: boolean): Promis
   });
 }
 
-/** Reordenar arrastando: grava a nova posição do item. */
-export async function placeControlItem(itemId: string, position: number): Promise<ActionResult> {
+/** Reordenar arrastando: grava a nova posição do item, na mesma diretoria ou em outra. */
+export async function placeControlItem(itemId: string, position: number, directorate: string): Promise<ActionResult> {
   return runAction(editor, async ({ db }) => {
-    if (!/^[0-9a-f-]{36}$/i.test(itemId) || !Number.isInteger(position) || position < 0)
+    if (!/^[0-9a-f-]{36}$/i.test(itemId) || !Number.isInteger(position) || position < 0 || !isDirectorate(directorate))
       throw new InputError("Posição inválida. Recarregue a página.");
-    await controls.placeItem(db, itemId, position);
+    await controls.placeItem(db, itemId, position, directorate);
     revalidate();
   });
 }
