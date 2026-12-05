@@ -8,7 +8,7 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as eventsData from "@/lib/server/tasks/events";
 import { eventDatesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
-import { AREA_COLOR_FILL } from "@/lib/tasks/model";
+import { AREA_COLOR_FILL, personShortName } from "@/lib/tasks/model";
 
 /**
  * Previsão de presença dos adultos nos eventos que pedem presença: escotistas por seção (cor do ramo), depois a
@@ -73,7 +73,7 @@ export default async function AttendancePage({
   const canMine = member.tasks.canWrite;
   const column = (a: (typeof ctx.adults)[number]) => ({
     id: a.id,
-    label: a.nickname ?? a.name.split(" ")[0],
+    label: personShortName(a.name, a.nickname),
     name: a.name,
     editable: canAll || (canMine && a.id === me),
   });

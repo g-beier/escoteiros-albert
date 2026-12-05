@@ -10,9 +10,16 @@ import { saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
 import { StagesEditor } from "@/components/tasks/stages-editor";
-import { CheckList, Field, MultiPicker, PendingToggle, responsibleOptions } from "@/components/tasks/fields";
+import {
+  adultOption,
+  CheckList,
+  Field,
+  MultiPicker,
+  PendingToggle,
+  responsibleOptions,
+} from "@/components/tasks/fields";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
-import { eventDatesLabel, originsInput, shortTitle } from "@/lib/tasks/labels";
+import { eventDatesLabel, eventThemeLabel, originsInput, shortTitle } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
   DEFAULT_LEAD_MONTHS,
@@ -34,6 +41,7 @@ import {
   type TaskPlan,
   type TaskRow,
   type TaskUnit,
+  responsibleRef,
 } from "@/lib/tasks/model";
 
 export type TaskFormContext = {
@@ -61,7 +69,17 @@ const TITLE_EXAMPLE: Record<TaskKind, string> = {
  * tipo: o mês na ação do mês; uma vez com prazo "até", etapas ou mês a mês na sem data fixa; os meses na contínua),
  * por onde acompanhar e a origem. O resto fica em "Mais opções". Os campos ocultos vão junto (o diálogo não os conhece).
  */
-export function TaskFields({ context, task, kind }: { context: TaskFormContext; task?: TaskRow; kind: TaskKind }) {
+export function TaskFields({
+  context,
+  task,
+  kind,
+  initialEventId,
+}: {
+  context: TaskFormContext;
+  task?: TaskRow;
+  kind: TaskKind;
+  initialEventId?: string;
+}) {
   const { plan, areas, adults, sections, events } = context;
   const rules = KIND_RULES[kind];
   const [more, setMore] = useState(false);
@@ -70,9 +88,10 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
   const cadence = chosenCadence && rules.cadences.includes(chosenCadence) ? chosenCadence : DEFAULT_CADENCE[kind];
   const [unit, setUnit] = useState<TaskUnit | "">(task?.unit ?? "");
   const effectiveUnit = unit || DEFAULT_UNIT[kind];
-  const [eventId, setEventId] = useState(task?.eventId ?? "");
+  const [eventId, setEventId] = useState(task?.eventId ?? initialEventId ?? "");
   const [startsOn, setStartsOn] = useState<string | null>(task ? (task.startsOn ?? "") : null);
   const isEvent = kind === "evento";
+  const detached = isEvent && task?.kind === "evento" && !task.eventId;
   const chosenEvent = events.find((e) => e.id === eventId);
   const suggestedStart = isEvent && chosenEvent ? addMonths(monthOf(chosenEvent.startsOn), -DEFAULT_LEAD_MONTHS) : "";
   const firstMonth = Math.max(1, plan.startsOn.startsWith(String(plan.year)) ? Number(plan.startsOn.slice(5, 7)) : 1);
@@ -82,12 +101,13 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
   }));
   const eventOptions = events.map((e) => ({
     value: e.id,
-    label: shortTitle(e),
-    detail: eventDatesLabel(e, plan.year),
+    label: [shortTitle(e), eventThemeLabel(e.theme, e.pendingFields), eventDatesLabel(e, plan.year)]
+      .filter(Boolean)
+      .join(" · "),
   }));
   // ação de outro tipo ligada a um evento (asterisco na linha do tempo): aparece logo se já existe, senão em "Mais
   // opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
-  const showLink = !isEvent && (more || !!task?.eventId);
+  const showLink = !isEvent && (more || Boolean(task?.eventId || initialEventId));
   const sameKind = task?.kind === kind;
   const id = (name: string) => `task-${task?.id ?? "new"}-${name}`;
 
@@ -103,6 +123,7 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
         <Input
           id={id("title")}
           name="title"
+          data-autofocus
           defaultValue={task?.title}
           className="placeholder:text-muted-foreground/85"
           placeholder={TITLE_EXAMPLE[kind]}
@@ -130,7 +151,7 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
           id={id("responsible")}
           name="responsible"
           options={responsibleOptions(areas, adults)}
-          defaultValue={task?.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)) ?? []}
+          defaultValue={task?.responsibles.map(responsibleRef) ?? []}
           placeholder="Buscar área ou pessoa…"
         />
       </Field>
@@ -197,14 +218,29 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
           />
         </Field>
       )}
+      {kind === "sem_data" && cadence === "unica" && (
+        <>
+          <CheckList
+            key="meses-uma-vez"
+            name="month"
+            legend="Meses acompanhados"
+            hint="A ação tem uma única marca. Depois do mês do prazo, aparece nos meses marcados enquanto estiver pendente. Sem seleção, segue o período padrão."
+            className="sm:col-span-2"
+            options={monthOptions.filter((o) => Number(o.value) >= firstMonth)}
+            defaultValue={sameKind && task?.cadence === "unica" ? task.months.map(String) : []}
+          />
+          {sameKind && task?.startsOn && <input type="hidden" name="startsOn" value={task.startsOn} />}
+        </>
+      )}
       {cadence === "continua" && (
         <CheckList
+          key="meses-continuos"
           name="month"
           legend={kind === "continua" ? "Meses da obrigação" : "Meses acompanhados"}
           className="sm:col-span-2"
           options={monthOptions}
           defaultValue={
-            task?.months.length
+            sameKind && task?.cadence === "continua" && task.months.length
               ? task.months.map(String)
               : monthOptions.filter((o) => Number(o.value) >= firstMonth).map((o) => o.value)
           }
@@ -213,21 +249,27 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
       {cadence === "etapas" && <StagesEditor plan={plan} initial={task?.stages ?? []} />}
       {isEvent && (
         <>
-          <Field id={id("event")} name="eventId" label="Evento" className="sm:col-span-2">
-            <input type="hidden" name="eventId" value={eventId} />
-            <OptionSelect
-              id={id("event")}
-              value={eventId}
-              onValueChange={setEventId}
-              options={eventOptions}
-              placeholder={eventOptions.length ? "Escolha o evento" : "Cadastre o evento primeiro (Eventos)"}
-            />
-          </Field>
+          {detached ? (
+            <Field id={id("detached-due")} name="dueOn" label="Fim do acompanhamento">
+              <Input id={id("detached-due")} name="dueOn" type="date" defaultValue={task.dueOn ?? ""} required />
+            </Field>
+          ) : (
+            <Field id={id("event")} name="eventId" label="Evento" className="sm:col-span-2">
+              <input type="hidden" name="eventId" value={eventId} />
+              <OptionSelect
+                id={id("event")}
+                value={eventId}
+                onValueChange={setEventId}
+                options={eventOptions}
+                placeholder={eventOptions.length ? "Escolha o evento" : "Cadastre o evento primeiro (Eventos)"}
+              />
+            </Field>
+          )}
           <Field
             id={id("starts")}
             label="Acompanhar a partir de"
             name="startsOn"
-            hint={`Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`}
+            hint={detached ? undefined : `Sugerimos começar ${DEFAULT_LEAD_MONTHS} meses antes do evento.`}
           >
             <Input
               id={id("starts")}
@@ -278,9 +320,7 @@ export function TaskFields({ context, task, kind }: { context: TaskFormContext; 
           <MultiPicker
             id={id("person")}
             name="person"
-            options={adults
-              .filter((a) => a.active)
-              .map((a) => ({ value: a.id, label: a.nickname ?? a.name, detail: a.nickname ? a.name : undefined }))}
+            options={adults.filter((a) => a.active).map((a) => adultOption(a))}
             defaultValue={task?.people.map((p) => p.associateId) ?? []}
             placeholder="Buscar pessoa…"
           />

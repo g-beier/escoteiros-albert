@@ -143,6 +143,8 @@ export type StateTaskEvent = {
   link: string | null;
   attendance: boolean;
   notes: string | null;
+  /** Código da planilha de origem (chave da reimportação). */
+  importCode: string | null;
 };
 export type StateTask = {
   id: string;
@@ -159,8 +161,12 @@ export type StateTask = {
   sectionIds: string[];
   remindDays: number | null;
   notes: string | null;
-  /** `r:<área>` ou `a:<adulto>`, na ordem. */
+  /** `r:<área>`, `a:<adulto>` ou `s:servico` (seção de serviço), na ordem. */
   responsibles: string[];
+  /** Responsável marcado "a definir". */
+  responsiblePending: boolean;
+  /** Código da planilha de origem (chave da reimportação). */
+  importCode: string | null;
   unit: string;
   groupLine: boolean;
   /** Etapas (por etapas), com os ids para manter as marcas ao reimportar. */
@@ -175,11 +181,15 @@ export type StateTasks = {
   plans: { id: string; year: number }[];
   organizers: { id: string; name: string; short: string | null }[];
   areas: { id: string; short: string; name: string }[];
-  adults: { id: string; name: string; nickname: string | null }[];
+  adults: { id: string; name: string; nickname: string | null; active: boolean }[];
   indicators: string[];
   events: StateTaskEvent[];
   tasks: StateTask[];
+  /** Vínculos guardados: texto da planilha (chave `nameKey`) → responsáveis ou "a definir". */
+  aliases: StateResponsibleAlias[];
 };
+/** Vínculo de um texto de responsável da planilha (`task_responsible_aliases`). */
+export type StateResponsibleAlias = { key: string; source: string; refs: string[]; pending: boolean };
 export const EMPTY_TASKS: StateTasks = {
   plans: [],
   organizers: [],
@@ -188,6 +198,7 @@ export const EMPTY_TASKS: StateTasks = {
   indicators: [],
   events: [],
   tasks: [],
+  aliases: [],
 };
 
 export type ImportState = {

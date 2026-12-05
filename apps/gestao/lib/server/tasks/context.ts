@@ -2,18 +2,20 @@ import { todayInSaoPaulo } from "@/lib/finance/fees";
 import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
+import { serviceResolver } from "@/lib/tasks/labels";
 
 /** O que quase toda tela das Ações precisa: o plano escolhido (`?ano=`), os cadastros e os eventos do plano. */
 export async function tasksContext(member: Member, year?: string | null) {
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
-  const [plans, areas, adults, sections, organizers, groupRowColor] = await Promise.all([
+  const [plans, areas, adults, sections, organizers, groupRowColor, serviceMonths] = await Promise.all([
     catalog.plans(db, groupId),
     catalog.areas(db, groupId),
     catalog.adults(db, groupId),
     catalog.sections(db, groupId),
     catalog.organizers(db, groupId),
     catalog.groupRowColor(db, groupId),
+    catalog.serviceMonths(db, groupId),
   ]);
   const wanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
   const plan = catalog.choosePlan(plans, today, wanted);
@@ -38,6 +40,8 @@ export async function tasksContext(member: Member, year?: string | null) {
     events: planEvents,
     branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
     scouterBranchOf: (associateId: string) => scouterBranches.get(associateId) ?? null,
+    /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
+    service: serviceResolver(serviceMonths, areas),
   };
 }
 

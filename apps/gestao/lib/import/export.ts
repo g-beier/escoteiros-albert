@@ -18,6 +18,8 @@ import {
 import type { ImportState, StateStatus, StateTasks } from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
 import { writeImportCsv } from "@/lib/import/read";
+import { nameKey } from "@/lib/import/values";
+import { SERVICE_REF } from "@/lib/tasks/model";
 
 /**
  * "Baixar dados atuais" e modelos: o mesmo formato do contrato, para conferir, corrigir numa planilha e reimportar
@@ -461,6 +463,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       e.link,
       yesNo(e.attendance),
       e.notes,
+      e.importCode,
     ]),
   );
 }
@@ -475,12 +478,21 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
     header("acoes"),
     tasks.tasks.map((t) => {
       const e = t.eventId ? event.get(t.eventId) : undefined;
-      // nome curto só se identifica o evento no ano; senão o nome
+      // nome curto só se identifica o evento no ano; senão o nome (e a data, se outro evento tem o mesmo nome)
       const eventName = e
         ? e.short && tasks.events.filter((x) => x.year === e.year && x.short === e.short).length === 1
           ? e.short
           : e.title
         : "";
+      const sameName = e
+        ? tasks.events.filter((x) => x.year === e.year && nameKey(x.title) === nameKey(e.title)).length > 1
+        : false;
+      const responsibles = t.responsibles.map((r) =>
+        r === SERVICE_REF
+          ? "seção de serviço"
+          : ((r.startsWith("r:") ? area.get(r.slice(2)) : adult.get(r.slice(2))) ?? ""),
+      );
+      if (t.responsiblePending) responsibles.push("a definir");
       return [
         t.id,
         String(t.year),
@@ -488,7 +500,7 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.title,
         t.short,
         eventName,
-        t.responsibles.map((r) => (r.startsWith("r:") ? area.get(r.slice(2)) : adult.get(r.slice(2))) ?? "").join("; "),
+        responsibles.join("; "),
         TASK_CADENCE_TEXT[t.cadence] ?? t.cadence,
         showDate(t.startsOn),
         showDate(t.dueOn),
@@ -503,6 +515,8 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.cadence === "etapas" ? stagesText(t.stages, t.year) : "",
         t.people.map((id) => adult.get(id) ?? "").join("; "),
         t.dueKind === "ate" ? "até" : t.dueKind === "mes" ? "no mês" : "na data",
+        e && sameName && !(e.short && eventName === e.short) ? showDate(e.startsOn) : "",
+        t.importCode,
       ];
     }),
   );

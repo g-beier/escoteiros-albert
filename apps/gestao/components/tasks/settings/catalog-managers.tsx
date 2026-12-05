@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmSubmit } from "@geas/ui/components/confirm-dialog";
 import { useActionState, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
@@ -8,7 +9,6 @@ import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
-import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { DragHandle, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
@@ -25,10 +25,10 @@ import {
   saveSpace,
 } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
-import { Field, MultiPicker } from "@/components/tasks/fields";
+import { ColorSwatches } from "@/components/tasks/color-swatches";
+import { adultOption, Field, MultiPicker } from "@/components/tasks/fields";
 import { areaFill } from "@/lib/tasks/labels";
 import {
-  AREA_COLORS,
   AREA_COLOR_FILL,
   AREA_COLOR_LABELS,
   type Adult,
@@ -37,6 +37,7 @@ import {
   type Organizer,
   type SectionInfo,
   type Space,
+  personShortName,
 } from "@/lib/tasks/model";
 
 type Kind = "orgaos" | "areas" | "espacos";
@@ -83,10 +84,9 @@ function DeleteButton({
   useActionToast(state);
   return (
     <form
-      action={formAction}
-      onSubmit={(e) => {
-        if (!confirm(`Apagar ${label}?`)) e.preventDefault();
-      }}
+      onSubmit={(e) =>
+        confirmSubmit(e, { title: `Apagar ${label}?`, confirmLabel: "Apagar", destructive: true }, formAction)
+      }
     >
       <input type="hidden" name={name} value={value} />
       <Button type="submit" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Apagar ${label}`}>
@@ -288,14 +288,7 @@ function GroupRowColorDialog({ initialColor, onClose }: { initialColor: AreaColo
       submitLabel="Salvar cor"
       hidden={{ color }}
     >
-      <Field id="group-row-color" name="color" label="Cor">
-        <OptionSelect
-          id="group-row-color"
-          value={color}
-          onValueChange={setColor}
-          options={AREA_COLORS.map((value) => ({ value, label: AREA_COLOR_LABELS[value] }))}
-        />
-      </Field>
+      <ColorSwatches legend="Cor" value={color} onChange={setColor} />
     </ActionDialog>
   );
 }
@@ -313,7 +306,7 @@ export function AreasManager({
 }) {
   const { ordered, drag, placing } = useFlatOrder("areas", areas, (a) => a.name);
   const [editing, setEditing] = useState<Area | null | "new">(null);
-  const adultName = new Map(adults.map((a) => [a.id, a.nickname ?? a.name]));
+  const adultName = new Map(adults.map((a) => [a.id, personShortName(a.name, a.nickname)]));
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
   return (
     <ListCard
@@ -397,13 +390,31 @@ export function AreasManager({
         </TableBody>
       </Table>
       {editing && (
-        <AreaDialog area={editing === "new" ? null : editing} adults={adults} onClose={() => setEditing(null)} />
+        <AreaDialog
+          area={editing === "new" ? null : editing}
+          adults={adults}
+          branchFill={
+            editing !== "new" && editing.sectionId ? areaFill(null, branchOf.get(editing.sectionId)) : undefined
+          }
+          onClose={() => setEditing(null)}
+        />
       )}
     </ListCard>
   );
 }
 
-function AreaDialog({ area, adults, onClose }: { area: Area | null; adults: Adult[]; onClose: () => void }) {
+function AreaDialog({
+  area,
+  adults,
+  branchFill,
+  onClose,
+}: {
+  area: Area | null;
+  adults: Adult[];
+  /** Área de seção: a cor do ramo, que vale sem escolha. */
+  branchFill?: string;
+  onClose: () => void;
+}) {
   const [color, setColor] = useState<string>(area?.color ?? (area?.sectionId ? "" : "azul"));
   return (
     <ActionDialog
@@ -418,15 +429,12 @@ function AreaDialog({ area, adults, onClose }: { area: Area | null; adults: Adul
       <Field id="area-short" name="short" label="Sigla" hint="Como aparece: DME, DF, Presidente, chefias.">
         <Input id="area-short" name="short" defaultValue={area?.short} maxLength={16} required />
       </Field>
-      <Field id="area-color" name="color" label="Cor">
-        <OptionSelect
-          id="area-color"
-          value={color}
-          onValueChange={setColor}
-          options={AREA_COLORS.map((c: AreaColor) => ({ value: c, label: AREA_COLOR_LABELS[c] }))}
-          emptyLabel={area?.sectionId ? "A do ramo" : undefined}
-        />
-      </Field>
+      <ColorSwatches
+        legend="Cor"
+        value={color}
+        onChange={setColor}
+        automatic={branchFill ? { label: "Do ramo", fill: branchFill } : undefined}
+      />
       <Field id="area-name" name="name" label="Nome" className="sm:col-span-2">
         <Input id="area-name" name="name" defaultValue={area?.name} maxLength={60} required />
       </Field>
@@ -441,9 +449,7 @@ function AreaDialog({ area, adults, onClose }: { area: Area | null; adults: Adul
           <MultiPicker
             id="area-members"
             name="member"
-            options={adults
-              .filter((a) => a.active)
-              .map((a) => ({ value: a.id, label: a.nickname ?? a.name, detail: a.nickname ? a.name : undefined }))}
+            options={adults.filter((a) => a.active).map((a) => adultOption(a))}
             defaultValue={area?.memberIds ?? []}
             placeholder="Buscar adulto…"
           />

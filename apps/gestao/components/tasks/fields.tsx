@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useFieldError } from "@geas/ui/components/action-form";
 import {
   Combobox,
@@ -17,7 +17,14 @@ import {
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
 import { cn } from "@geas/ui/lib/utils";
-import type { Adult, Area, PendingField } from "@/lib/tasks/model";
+import {
+  SERVICE_LABEL,
+  SERVICE_REF,
+  type Adult,
+  type Area,
+  type PendingField,
+  personShortName,
+} from "@/lib/tasks/model";
 
 /**
  * Campo com rótulo visível, dica opcional e o erro da ação (ActionForm, `data-field`). `inline`: a partir de `sm`, o
@@ -133,13 +140,33 @@ export function PendingToggle({
 
 type PickOption = { value: string; label: string; detail?: string };
 
-/** Opções de responsável: áreas (pela sigla) e adultos ativos (pelo apelido), como `r:<id>` e `a:<id>`. */
-export function responsibleOptions(areas: Area[], adults: Adult[]): PickOption[] {
+/**
+ * Adulto numa lista de escolha: o apelido (ou o primeiro nome) no rótulo e no chip, o nome completo ao lado quando é
+ * outro; a busca acha pelos dois.
+ */
+export function adultOption(a: { id: string; name: string; nickname?: string | null }, prefix = ""): PickOption {
+  const label = personShortName(a.name, a.nickname);
+  return { value: `${prefix}${a.id}`, label, detail: label === a.name.trim() ? undefined : a.name };
+}
+
+const searchKey = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/**
+ * Opções de responsável: a seção de serviço (do mês, pelo plano), áreas (pela sigla) e adultos ativos (pelo apelido),
+ * como `s:servico`, `r:<id>` e `a:<id>`.
+ */
+export function responsibleOptions(
+  areas: Pick<Area, "id" | "short" | "name">[],
+  adults: Pick<Adult, "id" | "name" | "nickname" | "active">[],
+): PickOption[] {
   return [
+    { value: SERVICE_REF, label: SERVICE_LABEL, detail: "A seção de serviço de cada mês (Plano do ano)" },
     ...areas.map((a) => ({ value: `r:${a.id}`, label: a.short, detail: a.short === a.name ? undefined : a.name })),
-    ...adults
-      .filter((a) => a.active)
-      .map((a) => ({ value: `a:${a.id}`, label: a.nickname ?? a.name, detail: a.nickname ? a.name : undefined })),
+    ...adults.filter((a) => a.active).map((a) => adultOption(a, "a:")),
   ];
 }
 
@@ -183,6 +210,10 @@ export function MultiPicker({
           onChange?.(next.map((o) => o.value));
         }}
         itemToStringLabel={(item: PickOption) => item.label}
+        // acha pelo rótulo curto e pelo detalhe (nome completo, nome da área)
+        filter={(item: PickOption, query: string) =>
+          searchKey(`${item.label} ${item.detail ?? ""}`).includes(searchKey(query.trim()))
+        }
         isItemEqualToValue={(a: PickOption, b: PickOption) => a.value === b.value}
       >
         <ComboboxChips ref={anchor}>
@@ -217,19 +248,27 @@ export function MultiPicker({
 export function CheckList({
   name,
   legend,
+  hint,
   options,
   defaultValue = [],
   className,
 }: {
   name: string;
   legend: string;
+  hint?: string;
   options: { value: string; label: string }[];
   defaultValue?: string[];
   className?: string;
 }) {
   const { error } = useFieldError(name);
+  const hintId = useId();
   return (
-    <fieldset className={cn("m-0 grid gap-1.5 border-0 p-0", className)} data-field={name} data-field-managed="">
+    <fieldset
+      className={cn("m-0 grid gap-1.5 border-0 p-0", className)}
+      aria-describedby={hint ? hintId : undefined}
+      data-field={name}
+      data-field-managed=""
+    >
       <legend className="mb-1.5 text-xs font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-3 gap-y-1.5">
         {options.map((o) => (
@@ -246,6 +285,11 @@ export function CheckList({
           </div>
         ))}
       </div>
+      {hint && (
+        <p id={hintId} className="m-0 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && <p className="m-0 text-xs font-medium text-destructive">{error}</p>}
     </fieldset>
   );

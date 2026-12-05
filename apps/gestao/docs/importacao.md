@@ -11,7 +11,11 @@ não as edite à mão.
 1. Gere um ou mais arquivos desta lista. Nenhum é obrigatório; mande só o que tiver.
 2. Em **Importar**, envie os arquivos juntos (o tipo vem do nome do arquivo, ou do cabeçalho se o nome for outro).
 3. Confira a pré-visualização: cada linha aparece como nova, atualiza (com o que muda), igual, aviso ou erro, e as
-   seções, patrulhas, divisões e famílias que serão criadas.
+   seções, patrulhas, divisões e famílias que serão criadas. Use **Corrigir** junto à linha para ajustar nomes e
+   parentesco no lote. **Aplicar à prévia** recalcula o resultado. Se mudar um nome, confira as linhas dos outros
+   arquivos que citam essa pessoa.
+   Para lançamentos, use **Mapear rubricas do CSV** para selecionar uma rubrica ativa do sistema. A escolha vale para
+   todos os rateios do envio com a mesma rubrica de origem e determina se o valor é receita ou despesa.
 4. Importe. Linhas com erro ficam de fora e continuam listadas: corrija o CSV e envie de novo. Reenviar o mesmo arquivo
    não duplica nada (tudo aparece como "igual").
 
@@ -57,6 +61,7 @@ Coloque em `import/input/` os arquivos exportados com estes nomes:
 | Vida Escoteira | `Linha do Tempo.xlsx` (aba Resgates) |
 | Inventário | `Doc 31.xlsx` |
 | Financeiro | `Movimentacao Financeira.csv` (exportação da aba Movimentação Financeira) |
+| Ações | `Doc 04 - CADASTRO 2027.csv` (aba CADASTRO do Doc 04 – Programa de Grupo, baixada como CSV) |
 
 Execute na raiz do repositório. O caminho de entrada é opcional e pode apontar para uma subpasta de `import/input/`.
 
@@ -67,11 +72,22 @@ npm run import:csv
 O comando converte os módulos presentes. Para Associados, inclua os quatro documentos no mesmo lote.
 Os resultados ficam em `import/output/`, numa pasta por módulo. Rodar novamente atualiza esses CSVs.
 Revise a saída dos conversores antes de enviar os CSVs pela tela **Importar**.
-Ações ainda usa CSVs preparados conforme o contrato abaixo.
+
+Os CSVs de Ações ficam em `import/output/actions/`. Os responsáveis seguem como o texto da planilha e são lidos em
+partes ("Presidente, DRI e chefias de seção – Alcateia" = Presidente, DRI, Alcateia; "Giba e Gustav" = Giba, Gustav).
+Nomes iguais aos de uma área ou de um adulto entram direto; na prévia de **Importar**, a lista "Responsáveis da
+planilha" mostra os outros nomes com a sugestão (nome parecido, ou "área nova" para uma sigla) ou "sem vínculo". Escolha
+áreas, pessoas, "Seção de serviço", "A definir" ou "Criar área" (a área nasce ao importar, com a sigla como nome; os
+membros ficam para Ações › Configurações › Áreas). A escolha vale para todas as linhas com o mesmo nome e fica guardada
+no grupo, então a próxima importação já vem vinculada. O Código da planilha é a chave:
+reimportar atualiza a mesma ação ou evento, mesmo com o nome mudado. Sem plano do ano, a importação cria o plano em rascunho
+(acompanhamento desde novembro do ano anterior); depois confira a seção de serviço de cada mês em Ações › Configurações
+› Plano do ano.
 
 O CSV de Vida Escoteira fica em `import/output/life/`. As cores dos ramos formam os períodos. Uma data de passagem no
-primeiro mês define o início exato do novo período. No último mês, se vem outro ramo, a data vira um evento de passagem
-e o mês permanece no ramo anterior. Se vem uma lacuna, o período termina na véspera da data. Atividades sem nome
+primeiro mês define o início exato do novo período. Quando os ramos são consecutivos, o anterior conta até a véspera
+da passagem. Uma data no último mês do ramo antigo vira um evento de passagem e o mês permanece no ramo anterior
+quando o novo ramo começa no mês seguinte. Se vem uma lacuna, o período termina na véspera da data. Atividades sem nome
 ficam de fora. Textos de resgate e faixas cinzas de honoríficos
 viram anotações. As contagens de estrelas da planilha ficam de fora.
 
@@ -79,9 +95,10 @@ Revise a prévia com os associados cadastrados antes de importar. O CSV identifi
 histórico presente substitui os registros daquele tipo para a mesma pessoa.
 
 Os scripts locais estão em `import/script/`. A partir de `apps/gestao`, a prévia com o banco local pode ser executada com
-`TSX_TSCONFIG_PATH=tsconfig.json node --import tsx ../../import/script/importar.mts preview associates life inventory finance`.
-O relatório da prévia fica em `import/log/`. O script `amostra-acoes.mts` usa o cadastro intermediário de 2027 e gera
-uma amostra em `import/output/actions/`.
+`TSX_TSCONFIG_PATH=tsconfig.json node --import tsx ../../import/script/importar.mts preview associates life inventory finance actions`.
+O relatório da prévia fica em `import/log/` (para Ações, com os responsáveis e o vínculo de cada texto). Os vínculos
+escolhidos fora da tela vão em `import/input/acoes-responsaveis.json`: `{"<nome em minúsculas sem acento>": {"refs":
+["r:<área>", "a:<adulto>", "s:servico", "n:<sigla da área nova>"], "pending": false}}`.
 
 ## De onde vem cada arquivo
 
@@ -93,6 +110,7 @@ uma amostra em `import/output/actions/`.
 | Doc 22 – Controle de fluxo de dados pessoais | `controle.csv` (uma coluna por item; `NÃO`, `OK`, `DESAT.`, `ANTIGA`, `VER`, `TEM?`, `CONV.`, `XXX` são aceitos como estão; célula cinza = deixar vazia), `itens-controle.csv` só se houver coluna que não existe no app |
 | Linha do tempo (Vida Escoteira) | `vida-escoteira.csv`, gerado a partir da aba Resgates pelas regras acima |
 | Financeiro GEAS (aba Movimentação Financeira, baixada como CSV) | `lancamentos.csv`: `npm run finance:csv --workspace=@geas/gestao -- <planilha.csv> <pasta>` converte (conta pela forma de pagamento: PIX/boleto/depósito/cartão → Mercado Pago, "PIX - Cora" → Cora, dinheiro → Caixa, vazia → A definir); caixinhas e transferências entre contas próprias ficam de fora (não são lançamento). Uma linha vira um lançamento; agrupe no Detalhamento o que for um pagamento só |
+| Doc 04 – Programa de Grupo (aba CADASTRO, baixada como CSV) | `acoes-eventos.csv` + `acoes.csv`: `npm run tasks:csv --workspace=@geas/gestao -- <CADASTRO.csv> <pasta> [--ano 2027]` converte. Datas com Âmbito → evento (Grupo → GEAS, CML e entorno → Comunidade e entorno; fim lido da DATA) e, com meses de preparação, a ação do evento desde o 1º mês; Datas sem Âmbito (apoio de seção) → ação do mês ligada ao evento; Ações por mês → ação do mês (um mês) ou contínua (vários); Contínuas → contínua; Sem data fixa → por etapas (linhas do mesmo Código com Etapa, ou meses com intervalo) ou uma vez até o último mês; Por seção = Sim → todas as seções; título acima de 160 letras vai inteiro para a observação; Cor, Valor inicial e Responsável nominal ficam de fora |
 | Doc 31 – Inventário | `inventario-lotes.csv` (uma linha por material × divisão × condição; aba = divisão, subtítulo = subdivisão `Aba › Subtítulo`; colunas de quantidade por ano = `contagem AAAA`; estado em texto livre = `condição` + `observação`; validade escrita no estado vai para `validade`; "a adquirir" não entra), `inventario-pecas.csv` (aba BARRACAS: uma linha por barraca etiquetada). O script `apps/gestao/scripts/inventory/planilha-para-csv.ts` já faz essa conversão e confere o resultado com a mesma pré-visualização da tela (`npm run inventory:csv --workspace=@geas/gestao -- <planilha.xlsx> <pasta>`) |
 
 Docs 10, 13, 14 e 22 de uma vez: `npm run associates:csv --workspace=@geas/gestao -- <pasta com os .xlsx> <pasta de saída>`
@@ -405,7 +423,7 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 ### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)
 
 - **Uma linha por:** evento (do grupo ou de outro órgão).
-- **Identificação:** `id` do evento; sem ele, ano + nome do evento + início.
+- **Identificação:** `id` do evento; sem ele, o `código`; sem ele, ano + nome do evento + início.
 - **Reimportar:** Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.
 - Apagar um evento é só na tela (apaga também a ação dele).
 
@@ -427,19 +445,20 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
 | `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
+| `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha o evento pelo código mesmo com o nome mudado. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
 
 - **Uma linha por:** ação.
-- **Identificação:** `id` da ação; sem ele, ano + tipo + o que é + evento.
+- **Identificação:** `id` da ação; sem ele, o `código`; sem ele, ano + tipo + o que é + evento.
 - **Reimportar:** Cria as ações que não existem e atualiza as que mudaram (responsáveis e origens são substituídos pelos da linha); nunca apaga. O acompanhamento (OK/NÃO) não entra pelo CSV.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
@@ -450,13 +469,13 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
 | `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
 | `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
-| `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. | Presidente; DME; chefias |
+| `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações. | Presidente; DME; chefias |
 | `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; uma vez para ação do mês e sem data fixa; todo mês do ano para contínua). `mensal` só vale para evento; `por etapas` e `todo mês do ano` em sem data fixa. |  |
 | `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). | 01/02/2027 |
 | `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). |  |
-| `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 40) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
-| `meses` | se contínua | texto (até 60) | Meses acompanhados (contínua): `3;4;5` ou `mar;abr;mai`. |  |
-| `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`. |  |
+| `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 120) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
+| `meses` | se contínua | texto (até 60) | Meses acompanhados (contínua ou sem data fixa com acompanhamento uma vez): `3;4;5` ou `mar;abr;mai`. |  |
+| `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens. |  |
 | `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
 | `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
@@ -465,15 +484,17 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `etapas` (ou `semestres`) | se por etapas | texto (até 600) | Por etapas: nome e meses de cada etapa, separadas por `;`: `Escolha: jan-jul; Realização 1º sem: jan-jul; Realização 2º sem: ago-dez` (um mês só: `1º ciclo: jul`; mês do ano anterior: `nov/26`). `1;2`, `1` ou `2` = os semestres (1º jan–jul, 2º ago–dez). |  |
 | `pessoas` (ou `nominal`, `inscritos`) | se por pessoa | texto (até 1000) | Pessoas acompanhadas (não precisam ser os responsáveis), por apelido ou nome, separadas por `;`. |  |
 | `prazo` |  | `na data`, `até`, `no mês` | Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data. |  |
+| `data do evento` |  | data dd/mm/aaaa | Início do evento, quando há mais de um evento com o mesmo nome no ano (ex.: dois Almoços). |  |
+| `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;até
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;no mês
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;até;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;no mês;;
 ```
 
 Situações aceitas nas células de `controle.csv` (e como valor inicial em `itens-controle.csv`):

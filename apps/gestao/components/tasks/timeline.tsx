@@ -70,7 +70,7 @@ export function Timeline({
   const hasNotes = [...notes.values()].some((n) => n.length > 0);
   const lastLine = notesLine + (hasNotes ? 1 : 0);
   return (
-    <div className="scroll-x-reserved surface">
+    <div className="overflow-clip surface">
       <div
         className="grid w-max min-w-full text-[11px]"
         style={{
@@ -84,77 +84,79 @@ export function Timeline({
           <div
             aria-hidden
             className="pointer-events-none z-0 border-x border-primary/40 bg-primary/5"
-            style={{ gridColumn: col(todayColumn), gridRow: `1 / ${lastLine}` }}
+            style={{ gridColumn: col(todayColumn), gridRow: `4 / ${Math.max(5, lastLine)}` }}
           />
         )}
-        {/* meses */}
-        <div
-          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
-          style={{ gridColumn: LABEL, gridRow: 1 }}
-          role="columnheader"
-        >
-          Mês
-        </div>
-        {spans.map((s) => (
+        <div className="sticky top-0 z-50 col-span-full row-span-3 row-start-1 grid grid-cols-subgrid grid-rows-subgrid bg-card">
+          {/* meses */}
           <div
-            key={s.month}
-            className={cn(
-              "border-b border-l bg-muted px-1 py-1 text-center font-semibold uppercase",
-              monthStruck(s.month, today) && "text-muted-foreground line-through",
-            )}
-            style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: 1 }}
+            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
+            style={{ gridColumn: LABEL, gridRow: 1 }}
             role="columnheader"
           >
-            {monthName(s.month)}
+            Mês
           </div>
-        ))}
-        {/* sábados */}
-        <div
-          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-0.5 text-muted-foreground"
-          style={{ gridColumn: LABEL, gridRow: 2 }}
-        >
-          Sábados
-        </div>
-        {columns.map((c, i) => {
-          const events = supers.get(i);
-          return (
+          {spans.map((s) => (
             <div
-              key={c.saturday}
+              key={s.month}
               className={cn(
-                "relative border-b border-l py-0.5 text-center num text-muted-foreground",
-                // supersábado: negrito, fundo neutro e moldura escura (hoje continua roxo)
-                events && "z-10 bg-muted font-bold text-foreground shadow-[inset_0_0_0_2px_var(--color-foreground)]",
-                todayColumn === i && "font-bold text-primary",
+                "border-b border-l bg-muted px-1 py-1 text-center font-semibold uppercase",
+                monthStruck(s.month, today) && "text-muted-foreground line-through",
               )}
-              style={{ gridColumn: col(i), gridRow: 2 }}
-              title={events ? `Supersábado: ${events.join(", ")}` : undefined}
+              style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: 1 }}
+              role="columnheader"
             >
-              {Number(c.saturday.slice(8, 10))}
-              {events && <span className="sr-only"> (supersábado: {events.join(", ")})</span>}
+              {monthName(s.month)}
             </div>
-          );
-        })}
-        {/* seção de serviço */}
-        <div
-          className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
-          style={{ gridColumn: LABEL, gridRow: 3 }}
-        >
-          Seção de serviço
-        </div>
-        {bands.map((b) => (
+          ))}
+          {/* sábados */}
           <div
-            key={b.month}
-            className="truncate border-b border-l px-1 py-1 text-center"
-            style={{
-              gridColumn: `${col(b.start)} / span ${b.span}`,
-              gridRow: 3,
-              background: b.serviceSectionId ? sectionFill(b.serviceSectionId) : undefined,
-            }}
-            title={b.serviceSectionId ? sectionName(b.serviceSectionId) : undefined}
+            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-0.5 text-muted-foreground"
+            style={{ gridColumn: LABEL, gridRow: 2 }}
           >
-            {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
+            Sábados
           </div>
-        ))}
+          {columns.map((c, i) => {
+            const events = supers.get(i);
+            return (
+              <div
+                key={c.saturday}
+                className={cn(
+                  "relative border-b border-l py-0.5 text-center num text-muted-foreground",
+                  // supersábado: negrito, fundo neutro e moldura escura (hoje continua roxo)
+                  events && "z-10 bg-muted font-bold text-foreground shadow-[inset_0_0_0_2px_var(--color-foreground)]",
+                  todayColumn === i && "border-x border-x-primary/40 bg-primary/5 font-bold text-primary",
+                )}
+                style={{ gridColumn: col(i), gridRow: 2 }}
+                title={events ? `Supersábado: ${events.join(", ")}` : undefined}
+              >
+                {Number(c.saturday.slice(8, 10))}
+                {events && <span className="sr-only"> (supersábado: {events.join(", ")})</span>}
+              </div>
+            );
+          })}
+          {/* seção de serviço */}
+          <div
+            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
+            style={{ gridColumn: LABEL, gridRow: 3 }}
+          >
+            Seção de serviço
+          </div>
+          {bands.map((b) => (
+            <div
+              key={b.month}
+              className="truncate border-b border-l px-1 py-1 text-center"
+              style={{
+                gridColumn: `${col(b.start)} / span ${b.span}`,
+                gridRow: 3,
+                background: b.serviceSectionId ? sectionFill(b.serviceSectionId) : undefined,
+              }}
+              title={b.serviceSectionId ? sectionName(b.serviceSectionId) : undefined}
+            >
+              {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
+            </div>
+          ))}
+        </div>
         {placed.map(({ row, lanes, hidden, first }) => (
           <Fragment key={row.organizer.id}>
             <div

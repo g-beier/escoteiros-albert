@@ -50,13 +50,35 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(page).toHaveURL(`/acoes/configuracoes/plano?ano=${year}`);
   await expect(page.getByRole("heading", { name: `Plano de ${year}` })).toBeVisible();
 
+  // os meses do plano são um rascunho: altera-se mais de um e salva-se de uma vez
+  // como numa planilha: Enter desce para o mês seguinte; Ctrl/⌘+Enter grava o rascunho
+  await page.getByLabel(/^Observação de janeiro/i).fill("Reunião de pais");
+  await page.getByLabel(/^Observação de janeiro/i).press("Enter");
+  await expect(page.getByLabel(/^Observação de fevereiro/i)).toBeFocused();
+  await page.keyboard.type("Volta às atividades");
+  await expect(page.getByText("2 meses alterados, ainda não salvos.")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText("2 meses salvos.").last()).toBeVisible();
+  await expect(page.getByText("Nenhuma alteração.")).toBeVisible();
+  await expect(page.getByLabel(/^Observação de fevereiro/i)).toHaveValue("Volta às atividades");
+
   await page.goto("/acoes/eventos");
   // "Novo" na tela de Eventos abre o cadastro único já em "Evento"
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Novo cadastro" });
   await expect(dialog.getByRole("radio", { name: /^Evento/ })).toBeChecked();
+  // abre com o foco no primeiro campo
+  await expect(dialog.getByLabel("Nome do evento")).toBeFocused();
   await dialog.getByLabel("Nome do evento").fill("E2E Acampamento de teste");
   await dialog.getByLabel("Nome curto").fill("E2E Acamp");
+  await dialog.getByLabel("Tema", { exact: true }).fill("Florestas em ação");
+  // Esc depois de digitar pergunta antes de descartar; "Continuar editando" (o foco inicial) mantém tudo
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("alertdialog", { name: "Descartar o que foi digitado?" });
+  await expect(discard.getByRole("button", { name: "Continuar editando" })).toBeFocused();
+  await discard.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(discard).toHaveCount(0);
+  await expect(dialog.getByLabel("Nome curto")).toHaveValue("E2E Acamp");
   await dialog.getByLabel("Data (ou início)").fill(eventDate);
   await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
@@ -71,15 +93,19 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(card).toBeVisible();
   await expect(card).toContainText("DME");
   await expect(card).toContainText("(059) · (calendário)");
-  // a célula do mês abre o editor: OK e a observação gravam na hora (sem toast; só erro avisa): confere recarregando
+  // a célula do mês abre o editor: marca, data e observação gravam sozinhas (espera curta; sem toast, só erro avisa) e
+  // o editor não fecha ao escolher a marca; Enter ou "Fechar" fecham gravando o que faltar. Confere recarregando
   await card
     .getByRole("button", { name: /: sem marca$/ })
     .last()
     .click();
   await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(page.getByLabel("Observação")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await card.getByRole("button", { name: /: OK$/ }).last().click();
   await page.getByLabel("Observação").fill("Local reservado");
-  await page.getByRole("button", { name: "Salvar observação" }).click();
+  await page.getByLabel("Observação").press("Enter");
   await expect(async () => {
     await page.reload();
     await expect(card.getByRole("button", { name: /: OK, Local reservado$/ })).toHaveCount(1);
@@ -110,6 +136,7 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
   await context.setOffline(true);
   await card.getByRole("button", { name: /: OK, Local reservado$/ }).click();
   await page.getByRole("button", { name: "NÃO", exact: true }).click();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.getByText("Sem sinal: marca guardada na fila.")).toBeVisible();
   await expect(card.getByRole("button", { name: /: NÃO, Local reservado \(na fila para enviar\)$/ })).toHaveCount(1);
   await expect(queueButton).toHaveText("1 na fila");
@@ -125,6 +152,7 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
   await context.setOffline(true);
   await card.getByRole("button", { name: /: NÃO, Local reservado \(para revisar\)$/ }).click();
   await page.getByRole("button", { name: "OK", exact: true }).click();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(queueButton).toHaveText("1 na fila");
   psql(`
     update public.task_checks c set value = 'na' from public.tasks t
@@ -149,15 +177,115 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
   await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
   await expect(page.getByText("Preparação:")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Acompanhar ação", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Acompanhar ação", exact: true }).click();
+  // a janela pede o cartão ao abrir: o mesmo cartão do Acompanhamento, com o menu ⋯ e a grade
+  const dialog = page.getByRole("dialog");
+  const trackingCard = dialog.getByRole("article", { name: "E2E Acampamento de teste" });
+  await expect(trackingCard).toBeVisible();
+  await expect(trackingCard.getByText("Florestas em ação", { exact: true })).toBeVisible();
+  await expect(trackingCard.getByRole("button", { name: "Mais ações de E2E Acampamento de teste" })).toBeVisible();
+  await expect(dialog.getByRole("table", { name: "Acompanhamento: E2E Acampamento de teste" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
   await page.getByRole("link", { name: "Ver evento" }).click();
   await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
   await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
+  await page.goto(`/acoes/lista?ano=${year}&q=florestas+em+acao`);
+  const action = page.getByRole("link", { name: "E2E Acampamento de teste" });
+  await expect(action).toBeVisible();
+  await action.click();
+  await expect(page.getByRole("link", { name: /E2E Acampamento de teste · Florestas em ação/ })).toBeVisible();
   const response = await request.get(`/acoes/relatorios/mes?mes=${month}`);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/pdf");
+});
+
+test("o calendário mantém as três linhas do cabeçalho durante a rolagem", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
+    const calendar = page.getByRole("table", { name: "Calendário" });
+    const organizer = calendar.getByRole("rowheader").first();
+    // Dá altura à faixa do evento do cenário para exercitar a rolagem vertical.
+    await organizer.evaluate((element) => {
+      element.style.minHeight = "800px";
+    });
+    const month = calendar.getByRole("columnheader", { name: "Mês", exact: true });
+    const saturdays = calendar.getByText("Sábados", { exact: true });
+    const service = calendar.getByText("Seção de serviço", { exact: true });
+    const scroller = page.locator(".shell");
+    await scroller.evaluate((element) => element.scrollTo(400, 0));
+    const appHeader = page.getByRole("banner");
+    expect((await appHeader.boundingBox())!.x).toBeCloseTo(0);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 400;
+    });
+    const [monthBox, saturdaysBox, serviceBox, organizerBox, appBox] = await Promise.all(
+      [month, saturdays, service, organizer, appHeader].map((locator) => locator.boundingBox()),
+    );
+    expect(monthBox!.y).toBeCloseTo(0);
+    expect(saturdaysBox!.y).toBeCloseTo(monthBox!.height);
+    expect(serviceBox!.y).toBeCloseTo(saturdaysBox!.y + saturdaysBox!.height);
+    expect(monthBox!.x).toBeCloseTo(0);
+    expect(organizerBox!.x).toBeCloseTo(0);
+    expect(organizerBox!.y).toBeLessThan(serviceBox!.y);
+    expect(appBox!.y + appBox!.height).toBeLessThan(0);
+    const cookieName = `geas-calendar-scroll-${year}-ano`;
+    await expect
+      .poll(async () => (await page.context().cookies(page.url())).find((cookie) => cookie.name === cookieName)?.value)
+      .toBe("400:400");
+    await page.reload();
+    await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBe(400);
+    await page.goto(`/acoes/linha-do-tempo?ano=${year}&periodo=1s`);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBe(0);
+  }
+});
+
+test("filtra eventos por texto, órgão e datas", async ({ page }) => {
+  await page.goto(`/acoes/eventos?ano=${year}`);
+  const event = page.getByRole("row", { name: /E2E Acampamento de teste/ });
+  const organizer = (await event.getByRole("cell").nth(3).innerText()).trim();
+  const filters = page.getByRole("search", { name: "Filtros de eventos" });
+  const filterButton = filters.getByRole("button", { name: "Filtrar", exact: true });
+  const newButton = filters.getByRole("button", { name: "Novo", exact: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [applyBox, newBox] = await Promise.all([filterButton.boundingBox(), newButton.boundingBox()]);
+  expect(newBox!.y).toBeCloseTo(applyBox!.y);
+  expect(newBox!.height).toBeCloseTo(applyBox!.height);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await filters.evaluate((form) => form.scrollWidth)).toBeLessThanOrEqual(
+    await filters.evaluate((form) => form.clientWidth),
+  );
+  await expect(newButton).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await filters.getByLabel("Buscar evento").fill("é2e acamp");
+  const organizerFilter = filters.getByRole("combobox", { name: "Órgãos", exact: true });
+  await organizerFilter.click();
+  const options = page.getByRole("listbox").getByRole("option");
+  await options.getByText(organizer, { exact: true }).click();
+  await options.filter({ hasNotText: organizer }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(organizerFilter).toContainText("2 órgãos");
+  await filters.getByLabel("De", { exact: true }).fill(eventDate);
+  await filters.getByLabel("Até", { exact: true }).fill(eventDate);
+  await filters.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page).toHaveURL(/de=\d{4}-\d{2}-\d{2}/);
+  expect(new URL(page.url()).searchParams.getAll("orgao")).toHaveLength(2);
+  await expect(event).toBeVisible();
+  await page.reload();
+  await expect(filters.getByLabel("Buscar evento")).toHaveValue("é2e acamp");
+  await expect(organizerFilter).toContainText("2 órgãos");
+  await filters.getByLabel("De", { exact: true }).fill(`${eventMonth}-21`);
+  await filters.getByLabel("Até", { exact: true }).fill("");
+  await filters.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page.getByText("Nenhum evento encontrado com esses filtros.")).toBeVisible();
+  await filters.getByRole("link", { name: "Limpar filtros" }).click();
+  await expect(event).toBeVisible();
+  await expect(filters.getByLabel("Buscar evento")).toHaveValue("");
+  await expect(organizerFilter).toContainText("Todos os órgãos");
 });
 
 test("quem só consulta as Ações não cadastra nem marca", async ({ browser }) => {
@@ -175,6 +303,39 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   await page.context().close();
 });
 
+test("ação com uma marca aparece apenas nos meses selecionados", async ({ page }) => {
+  await page.goto(`/acoes/mes/${year}-01?ano=${year}`);
+  await page.getByRole("button", { name: "Novo", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo cadastro" });
+  await dialog.getByRole("radio", { name: /^Sem data fixa/ }).click();
+  await dialog.getByLabel("Descrição da ação").fill("E2E Síntese do Fórum de Jovens");
+  await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
+  await page.getByRole("option", { name: /^DME/ }).click();
+  await chooseOption(page, "Acompanhar por", "Grupo (uma linha)", dialog);
+  await dialog.getByLabel("Prazo: até (opcional)").fill(`${year}-02-20`);
+  const months = dialog.getByRole("group", { name: "Meses acompanhados" });
+  await months.getByRole("checkbox", { name: /^jan$/i }).check();
+  await months.getByRole("checkbox", { name: /^mar$/i }).check();
+  await dialog.getByRole("button", { name: "Cadastrar sem data fixa" }).click();
+  await expect(page.getByText("Ação cadastrada.").last()).toBeVisible();
+  const card = page.getByRole("article", { name: "E2E Síntese do Fórum de Jovens" });
+  await expect(card).toBeVisible();
+  await page.goto(`/acoes/mes/${year}-02?ano=${year}`);
+  await expect(card).toHaveCount(0);
+  await page.goto(`/acoes/mes/${year}-03?ano=${year}`);
+  await expect(card).toBeVisible();
+  const tracking = card.getByRole("table", { name: "Acompanhamento: E2E Síntese do Fórum de Jovens" });
+  await expect(tracking.getByRole("columnheader", { name: "JAN · MAR" })).toBeVisible();
+  const mark = tracking.getByRole("button", { name: /sem marca/ });
+  await expect(mark).toHaveCount(1);
+  await mark.click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.goto(`/acoes/mes/${year}-01?ano=${year}`);
+  await expect(card).toBeVisible();
+});
+
 test("ação por seção com a linha do grupo e ação por pessoa", async ({ page }) => {
   psql(`
     insert into public.sections(group_id, branch, name) values (${group}, 'escoteiro', ${literal(TROOP)});
@@ -188,7 +349,7 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   await page.getByRole("button", { name: "Novo", exact: true }).first().click();
   let dialog = page.getByRole("dialog", { name: "Novo cadastro" });
   await dialog.getByRole("radio", { name: /^Sem data fixa/ }).click();
-  // o tipo só mostra o que vale para ele: sem campo de mês nem de meses na "uma vez"
+  // a data é um prazo; os meses de acompanhamento são opcionais
   await expect(dialog.getByLabel("Mês", { exact: true })).toHaveCount(0);
   await dialog.getByLabel("Descrição da ação").fill("E2E Inventário por seção");
   await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
@@ -204,6 +365,7 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   await expect(bySection.getByRole("button", { name: "Grupo: sem marca" })).toBeVisible();
   await bySection.getByRole("button", { name: `${TROOP}: sem marca` }).click();
   await page.getByRole("button", { name: "OK", exact: true }).click();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(async () => {
     await page.reload();
     await expect(bySection.getByRole("button", { name: `${TROOP}: sem marca` })).toHaveCount(0);
@@ -228,4 +390,93 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   const byPerson = dates.getByRole("article", { name: "E2E Inscrição no curso" });
   await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca` })).toBeVisible();
   await expect(byPerson.getByRole("button", { name: /^DME: / })).toHaveCount(0);
+
+  // excluir direto do Acompanhamento, pelo menu ⋯ do cartão (com confirmação), sem sair da página
+  await byPerson.getByRole("button", { name: "Mais ações de E2E Inscrição no curso" }).click();
+  await page.getByRole("menuitem", { name: "Excluir ação…" }).click();
+  // confirmação do app: o foco começa em Cancelar (Enter não apaga sem querer)
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Excluir ação" }).click();
+  await expect(page.getByText("Ação excluída.").last()).toBeVisible();
+  await expect(dates.getByRole("article", { name: "E2E Inscrição no curso" })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/acoes/mes/${month}$`));
+});
+
+test("excluir evento permite desvincular uma ação e excluir outra", async ({ page }) => {
+  await page.goto(`/acoes/eventos?ano=${year}`);
+  const event = page.getByRole("row", { name: /E2E Acampamento de teste/ });
+  const menu = event.getByRole("button", { name: "Mais ações de E2E Acampamento de teste" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Criar ação vinculada…" }).click();
+  const create = page.getByRole("dialog", { name: "Criar ação vinculada" });
+  await expect(create.getByRole("combobox", { name: "Evento ligado (opcional)" })).toContainText("E2E Acamp");
+  await create.getByLabel("Descrição da ação").fill("E2E Síntese do acampamento");
+  await create.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
+  await page.getByRole("option", { name: /^DME/ }).click();
+  await chooseOption(page, "Acompanhar por", "Grupo (uma linha)", create);
+  await create.getByRole("button", { name: "Cadastrar sem data fixa" }).click();
+  await expect(create).toHaveCount(0);
+  await expect(page.getByText("Ação cadastrada.").last()).toBeVisible();
+
+  await event.getByText("E2E Acampamento de teste", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Ações de E2E Acampamento de teste" });
+  const prep = await panel.getByRole("link", { name: "Acompanhar preparação" }).getAttribute("href");
+  const linkedAction = panel.getByRole("link", { name: "E2E Síntese do acampamento" });
+  await expect(linkedAction).toBeVisible();
+  const linked = await linkedAction.getAttribute("href");
+  await panel.getByRole("button", { name: "Fechar", exact: true }).click();
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Excluir evento…" }).click();
+  const confirm = page.getByRole("dialog", { name: /Excluir o evento/ });
+  await expect(confirm.getByText("E2E Síntese do acampamento", { exact: true })).toBeVisible();
+  await expect(confirm.getByText("E2E Acampamento de teste", { exact: true })).toBeVisible();
+  const keep = confirm.getByRole("group", { name: "Destino de E2E Acampamento de teste" });
+  await expect(keep.getByRole("button", { name: "Desvincular", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const remove = confirm.getByRole("group", { name: "Destino de E2E Síntese do acampamento" });
+  await remove.getByRole("button", { name: "Excluir também", exact: true }).click();
+  await expect(remove.getByRole("button", { name: "Excluir também", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await confirm.getByRole("button", { name: "Excluir evento", exact: true }).click();
+  await expect(event).toHaveCount(0);
+  expect(psql(`select count(*) from public.tasks where id = ${literal(linked!.split("/").at(-1)!)};`).trim()).toBe("0");
+  await page.goto(prep!);
+  await expect(page.getByRole("heading", { level: 1, name: "E2E Acampamento de teste", exact: true })).toBeVisible();
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  await card.getByRole("button", { name: "Mais ações de E2E Acampamento de teste" }).click();
+  await page.getByRole("menuitem", { name: "Editar…", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Editar ação" });
+  await expect(edit.getByLabel("Fim do acompanhamento")).toHaveValue(eventDate);
+  await edit.getByLabel("Descrição da ação").fill("E2E Preparação preservada");
+  await edit.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E Preparação preservada", exact: true })).toBeVisible();
+});
+
+test("excluir acompanhamento conserva o evento", async ({ page }) => {
+  await page.goto(`/acoes/eventos?ano=${year}`);
+  await page.getByRole("button", { name: "Novo", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Novo cadastro" });
+  await create.getByLabel("Nome do evento").fill("E2E Evento preservado");
+  await create.getByLabel("Data (ou início)").fill(eventDate);
+  await create.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
+  await page.getByRole("option", { name: /^DME/ }).click();
+  await create.getByRole("button", { name: "Cadastrar evento" }).click();
+  await expect(create).toHaveCount(0);
+  const event = page.getByRole("row", { name: /E2E Evento preservado/ });
+  const menu = event.getByRole("button", { name: "Mais ações de E2E Evento preservado" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Excluir acompanhamento…" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir acompanhamento", exact: true }).click();
+  await expect(page.getByText("Ação excluída.").last()).toBeVisible();
+  await expect(event).toBeVisible();
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Iniciar acompanhamento…" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Ações de E2E Evento preservado" })).toContainText(
+    "Este evento ainda não tem ações vinculadas.",
+  );
 });

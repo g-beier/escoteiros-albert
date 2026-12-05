@@ -7,6 +7,13 @@ import type { ReadFile, ReadRow, Values } from "@/lib/import/read";
 import type { StateTask, StateTaskEvent, StateTasks } from "@/lib/import/state";
 import { nameKey } from "@/lib/import/values";
 import type { Change, PlannedFile, PlannedRow, RowAction } from "@/lib/import/plan";
+import {
+  refPayload,
+  resolveResponsibles,
+  responsibleRefLabel,
+  type ResponsibleChoice,
+  type ResponsibleForm,
+} from "@/lib/import/task-responsibles";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
@@ -26,8 +33,12 @@ export type PlannedTaskEvent = { id?: string; year: number; title: string; short
 
 type Ctx = {
   tasks: StateTasks | undefined;
-  sections: { id?: string; name: string; branch: string }[];
+  sections: { id?: string; name: string; branch: string; active?: boolean }[];
   plannedEvents: PlannedTaskEvent[];
+  /** Escolhas da prévia para os textos de responsável (chave `nameKey` do texto). */
+  responsibleChoices?: Record<string, ResponsibleChoice>;
+  /** Textos de responsável que passaram pela conciliação (preenchido pelo plano de acoes.csv). */
+  responsibleForms: Map<string, ResponsibleForm>;
 };
 
 const str = (v: Values, k: string) => (typeof v[k] === "string" ? (v[k] as string) : undefined);
@@ -78,6 +89,9 @@ function diff(
 }
 
 function sectionIds(ctx: Ctx, names: string[], errors: string[]) {
+  // `todas` = as seções ativas de jovens
+  if (names.length === 1 && nameKey(names[0]) === "todas")
+    return ctx.sections.filter((s) => s.branch !== "adulto" && s.active !== false && s.id).map((s) => s.id!);
   return names.flatMap((name) => {
     const found = ctx.sections.filter((s) => s.branch !== "adulto" && nameKey(s.name) === nameKey(name));
     if (found.length !== 1 || !found[0].id) {
@@ -107,7 +121,18 @@ const EVENT_LABELS: Record<string, string> = {
   link: "link",
   attendance: "presença",
   notes: "observação",
+  importCode: "código",
 };
+
+/**
+ * Ano sem Programa de Grupo: a importação cria o plano (rascunho, acompanhamento desde novembro do ano anterior, como
+ * `import_task_plans` no banco). Avisado uma vez por arquivo em "cria".
+ */
+function newPlan(state: NonNullable<Ctx["tasks"]>, year: number, plan: PlannedFile) {
+  if (state.plans.some((p) => p.year === year)) return;
+  const text = `Programa de Grupo ${year} (rascunho; acompanhamento desde nov./${year - 1}; confira a seção de serviço de cada mês em Ações › Configurações › Plano do ano)`;
+  if (!plan.creations.includes(text)) plan.creations.push(text);
+}
 
 export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
   const plan = emptyPlan(file);
@@ -124,16 +149,22 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     const title = str(v, "title");
     const label = title ?? `linha ${row.line}`;
     const year = num(v, "year");
-    if (year && !state.plans.some((p) => p.year === year))
-      errors.push(`não há Programa de Grupo de ${year} (crie em Ações › Configurações)`);
+    if (year) newPlan(state, year, plan);
     const id = str(v, "id");
+    const code = str(v, "importCode");
     let current: StateTaskEvent | undefined;
     if (id) {
       current = state.events.find((e) => e.id === id);
       if (!current) errors.push(`id ${id} não encontrado no app`);
+    } else if (year && code && state.events.some((e) => e.year === year && sameCode(e.importCode, code))) {
+      current = state.events.find((e) => e.year === year && sameCode(e.importCode, code));
     } else if (year && title && str(v, "startsOn")) {
       current = state.events.find(
-        (e) => e.year === year && nameKey(e.title) === nameKey(title) && e.startsOn === str(v, "startsOn"),
+        (e) =>
+          e.year === year &&
+          nameKey(e.title) === nameKey(title) &&
+          e.startsOn === str(v, "startsOn") &&
+          (!code || !e.importCode),
       );
     }
     const key = current?.id ?? `${year}|${nameKey(title ?? "")}|${str(v, "startsOn")}`;
@@ -173,6 +204,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       link: pick(str(v, "link"), current?.link),
       attendance: bool(v, "attendance") ?? current?.attendance ?? false,
       notes: pick(str(v, "notes"), current?.notes),
+      importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
@@ -202,6 +234,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         link: merged.link,
         attendance: merged.attendance,
         notes: merged.notes,
+        import_code: merged.importCode,
       });
   }
   return plan;
@@ -229,7 +262,10 @@ const TASK_LABELS: Record<string, string> = {
   stages: "etapas",
   people: "pessoas",
   dueKind: "prazo",
+  importCode: "código",
 };
+
+const sameCode = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 
 /** Pessoas do CSV (apelido ou nome, separados por `;`) → ids dos adultos. */
 function adultIds(state: StateTasks, text: string, errors: string[]): string[] {
@@ -268,29 +304,11 @@ export function parseMonths(text: string): number[] | null {
   return [...out].sort((a, b) => a - b);
 }
 
-/** Responsáveis do CSV: sigla/nome de área ou apelido/nome de adulto (único). */
-function responsibles(state: StateTasks, text: string, errors: string[]): string[] {
-  return list(text).flatMap((part) => {
-    const key = nameKey(part);
-    const area = state.areas.filter((a) => nameKey(a.short) === key || nameKey(a.name) === key);
-    if (area.length === 1) return [`r:${area[0].id}`];
-    const adults = state.adults.filter((a) => (a.nickname && nameKey(a.nickname) === key) || nameKey(a.name) === key);
-    if (adults.length === 1) return [`a:${adults[0].id}`];
-    errors.push(
-      adults.length > 1
-        ? `há ${adults.length} adultos "${part}": use o nome completo`
-        : `responsável "${part}" não encontrado (área ou adulto)`,
-    );
-    return [];
-  });
-}
-
-const responsibleLabel = (state: StateTasks, ref: string) => {
-  const id = ref.slice(2);
-  if (ref.startsWith("r:")) return state.areas.find((a) => a.id === id)?.short ?? "?";
-  const adult = state.adults.find((a) => a.id === id);
-  return adult?.nickname ?? adult?.name ?? "?";
-};
+/** Rótulos dos responsáveis na prévia, com "a definir" no fim quando marcado. */
+const responsibleLabels = (state: StateTasks, refs: string[], pending: boolean) => [
+  ...refs.map((r) => responsibleRefLabel(state, r)),
+  ...(pending ? ["a definir"] : []),
+];
 
 export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
   const plan = emptyPlan(file);
@@ -311,8 +329,8 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     const title = str(v, "title");
     const label = title ?? `linha ${row.line}`;
     const year = num(v, "year");
-    if (year && !state.plans.some((p) => p.year === year))
-      errors.push(`não há Programa de Grupo de ${year} (crie em Ações › Configurações)`);
+    // já avisado em acoes-eventos.csv do mesmo envio
+    if (year && !ctx.plannedEvents.some((e) => e.year === year)) newPlan(state, year, plan);
     const kindValue = str(v, "kind");
     const kind: TaskKind | undefined = isTaskKind(kindValue) ? kindValue : undefined;
 
@@ -331,42 +349,69 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
             e.year === year &&
             (nameKey(e.title) === nameKey(eventName) || (e.short && nameKey(e.short) === nameKey(eventName))),
         );
-      if (found.length === 1) event = found[0];
+      // mais de um evento com o nome: a data do evento escolhe
+      const eventStart = str(v, "eventStartsOn");
+      const byDate = eventStart ? found.filter((e) => e.startsOn === eventStart) : found;
+      if (byDate.length === 1) event = byDate[0];
       else
         errors.push(
-          found.length > 1
-            ? `há ${found.length} eventos "${eventName}" em ${year}: use o nome completo`
-            : `evento "${eventName}" não encontrado em ${year}`,
+          byDate.length > 1
+            ? `há ${byDate.length} eventos "${eventName}" em ${year}: informe a data do evento`
+            : eventStart && found.length
+              ? `evento "${eventName}" de ${eventStart.split("-").reverse().join("/")} não encontrado`
+              : `evento "${eventName}" não encontrado em ${year}`,
         );
     }
 
     const id = str(v, "id");
+    const code = str(v, "importCode");
     let current: StateTask | undefined;
     if (id) {
       current = state.tasks.find((t) => t.id === id);
       if (!current) errors.push(`id ${id} não encontrado no app`);
+    } else if (year && code && state.tasks.some((t) => t.year === year && sameCode(t.importCode, code))) {
+      current = state.tasks.find((t) => t.year === year && sameCode(t.importCode, code));
     } else if (year && kind && title) {
       current = state.tasks.find(
         (t) =>
           t.year === year &&
           t.kind === kind &&
           nameKey(t.title) === nameKey(title) &&
-          (t.eventId ?? null) === (event?.id ?? null),
+          (t.eventId ?? null) === (event?.id ?? null) &&
+          (!code || !t.importCode),
       );
     }
-    const key = current?.id ?? `${year}|${kind}|${nameKey(title ?? "")}|${event?.title ?? ""}`;
+    const key =
+      current?.id ??
+      (code
+        ? `${year}|código|${code.toLowerCase()}`
+        : `${year}|${kind}|${nameKey(title ?? "")}|${event?.title ?? ""}|${event?.startsOn ?? ""}`);
     if (seen.has(key)) errors.push(`repetida no arquivo (linha ${seen.get(key)})`);
     seen.set(key, row.line);
 
     const finalKind = kind ?? (current?.kind as TaskKind | undefined);
     if (!finalKind) errors.push("informe o tipo");
     const cadence = str(v, "cadence") ?? current?.cadence ?? (finalKind ? DEFAULT_CADENCE[finalKind] : undefined);
-    if (finalKind === "evento" && !event && !current?.eventId) errors.push("evento precisa do evento");
-    const refs =
-      str(v, "responsibles") !== undefined
-        ? responsibles(state, str(v, "responsibles")!, errors)
-        : current?.responsibles;
-    if (!refs || refs.length === 0) errors.push("informe os responsáveis");
+    if (finalKind === "evento" && !event && !current?.eventId && !(current?.kind === "evento" && current.dueOn))
+      errors.push("evento precisa do evento");
+    const responsiblesText = str(v, "responsibles");
+    const resolved =
+      responsiblesText !== undefined
+        ? resolveResponsibles({
+            state,
+            text: responsiblesText,
+            line: row.line,
+            choices: ctx.responsibleChoices,
+            forms: ctx.responsibleForms,
+            errors,
+          })
+        : current
+          ? { refs: current.responsibles, pending: current.responsiblePending }
+          : undefined;
+    const refs = resolved?.refs;
+    const responsiblePending = resolved?.pending ?? false;
+    if ((!refs || refs.length === 0) && !responsiblePending && !errors.some((e) => e.includes("sem vínculo")))
+      errors.push("informe os responsáveis");
     const monthsText = str(v, "months");
     const months = monthsText !== undefined ? parseMonths(monthsText) : (current?.months ?? []);
     if (months === null) errors.push(`meses "${monthsText}" não reconhecidos (use 3;4;5 ou mar;abr;mai)`);
@@ -417,7 +462,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       title,
       short: pick(str(v, "short"), current?.short),
       event: event ? (event.short ?? event.title) : eventLabel(eventId),
-      responsibles: refs.map((r) => responsibleLabel(state, r)),
+      responsibles: responsibleLabels(state, refs, responsiblePending),
       startsOn: pick(str(v, "startsOn"), current?.startsOn),
       dueOn: pick(str(v, "dueOn"), current?.dueOn),
       dateText: pick(str(v, "dateText"), current?.dateText),
@@ -431,6 +476,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       stages: cadence === "etapas" && year ? stagesText(stages, year) : "",
       people: unit === "pessoa" ? people.map((id) => personLabel(state, id)) : [],
       dueKind,
+      importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
     };
     const before = current
       ? {
@@ -439,7 +485,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           title: current.title,
           short: current.short,
           event: eventLabel(current.eventId),
-          responsibles: current.responsibles.map((r) => responsibleLabel(state, r)),
+          responsibles: responsibleLabels(state, current.responsibles, current.responsiblePending),
           startsOn: current.startsOn,
           dueOn: current.dueOn,
           dateText: current.dateText,
@@ -453,6 +499,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           stages: current.cadence === "etapas" ? stagesText(current.stages, current.year) : "",
           people: current.people.map((id) => personLabel(state, id)),
           dueKind: current.dueKind,
+          importCode: current.importCode,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
@@ -485,7 +532,9 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         due_kind: dueKind,
         remind_days: merged.remindDays,
         notes: merged.notes,
-        responsibles: refs.map((r) => (r.startsWith("r:") ? { area_id: r.slice(2) } : { associate_id: r.slice(2) })),
+        responsibles: refs.map(refPayload),
+        ...(responsiblesText !== undefined ? { responsible_pending: responsiblePending } : {}),
+        import_code: merged.importCode,
         origins,
       });
   }

@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { planBatch, planTotals } from "../../apps/gestao/lib/import/plan";
 import { readImportFile } from "../../apps/gestao/lib/import/read";
+import { responsibleRefLabel } from "../../apps/gestao/lib/import/task-responsibles";
 import { FILHOTES_ENABLED } from "../../apps/gestao/lib/features";
 import { todayISO } from "../../apps/gestao/lib/associates/model";
 import * as imports from "../../apps/gestao/lib/server/import";
@@ -42,12 +43,24 @@ try {
       });
     const state = await imports.state(db, groupId);
     if (module === "actions") state.tasks = await imports.tasksState(db, groupId);
-    const plan = planBatch(files, state, { filhotes: FILHOTES_ENABLED, today: todayISO() });
+    // vínculos dos responsáveis das Ações (texto da planilha → refs), como na prévia de /importar
+    const choicesFile = resolve(directory, "input", "acoes-responsaveis.json");
+    const responsibleChoices =
+      module === "actions" && existsSync(choicesFile) ? JSON.parse(readFileSync(choicesFile, "utf8")) : undefined;
+    const plan = planBatch(files, state, { filhotes: FILHOTES_ENABLED, today: todayISO(), responsibleChoices });
     writeFileSync(
       resolve(directory, "log", `revisao-${module}-${mode}.json`),
       JSON.stringify(
         {
           errors: plan.errors,
+          responsibles: plan.responsibles.map(({ key, source, lines, status, refs, pending }) => ({
+            key,
+            source,
+            lines: lines.length,
+            status,
+            refs: refs.map((ref) => (state.tasks ? responsibleRefLabel(state.tasks, ref) : ref)),
+            pending,
+          })),
           files: plan.files.map((file) => ({
             kind: file.kind,
             creations: file.creations,
@@ -62,7 +75,7 @@ try {
     console.log(module, JSON.stringify(plan.files.map((file) => [file.kind, planTotals(file), file.payload.length])));
     if (plan.errors.length) throw new Error(`Revisão com erros bloqueantes em ${module}.`);
     if (mode === "apply") {
-      const saved = await imports.save(db, groupId, plan.files);
+      const saved = await imports.save(db, groupId, plan.files, plan.responsibleAliases);
       console.log("Gravado", module, JSON.stringify(saved));
     }
   }

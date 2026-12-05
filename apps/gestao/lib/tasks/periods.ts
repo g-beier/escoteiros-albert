@@ -24,15 +24,27 @@ export const planEndMonth = (plan: Pick<TaskPlan, "year">) => `${plan.year}-12-0
 /** Meses do plano: do início do acompanhamento (pode ser no ano anterior, a "transição") a dezembro. */
 export const planMonths = (plan: Plan) => monthRange(plan.startsOn, planEndMonth(plan));
 
-/** Data da ação: o prazo; senão o fim (ou início) do evento (a ação do evento vai até o mês dele). */
-export const taskDate = (task: Pick<Task, "dueOn" | "eventEndsOn" | "eventStartsOn">) =>
-  task.dueOn ?? task.eventEndsOn ?? task.eventStartsOn ?? null;
+function hasSingleMonths(task: Pick<Task, "kind" | "cadence" | "months">) {
+  return task.kind === "sem_data" && task.cadence === "unica" && task.months.length > 0;
+}
+
+/** Data da ação: prazo explícito, ou data do evento quando ela define a duração do acompanhamento. */
+export const taskDate = (task: Task) =>
+  task.dueOn ?? (hasSingleMonths(task) ? null : (task.eventEndsOn ?? task.eventStartsOn ?? null));
 
 /** Mês em que a ação começa a ser acompanhada. */
 export function startMonth(task: Task, plan: Plan): string {
   if (task.dueKind === "mes" && task.dueOn) return monthOf(task.dueOn);
   const start = task.startsOn ? monthOf(task.startsOn) : monthOf(plan.startsOn);
   return start < monthOf(plan.startsOn) ? monthOf(plan.startsOn) : start;
+}
+
+/** Meses selecionados para uma ação com uma única marca, como datas do ano do plano. */
+export function selectedSingleMonths(task: Task, plan: Plan): string[] {
+  if (!hasSingleMonths(task)) return [];
+  return monthRange(`${plan.year}-01-01`, planEndMonth(plan)).filter(
+    (month) => month >= monthOf(plan.startsOn) && task.months.includes(Number(month.slice(5, 7))),
+  );
 }
 
 // Períodos (colunas) ---------------------------------------------------------------------------------------------------
@@ -88,6 +100,10 @@ export function taskPeriods(task: Task, plan: Plan): Period[] {
       end: st.endsOn,
       na: false,
     }));
+  }
+  const selected = selectedSingleMonths(task, plan);
+  if (selected.length) {
+    return [{ key: null, stageId: null, kind: "unico", start: selected[0], end: selected.at(-1)!, na: false }];
   }
   const date = taskDate(task);
   const start = startMonth(task, plan);
@@ -186,10 +202,17 @@ function spanVisible(task: Task, period: Period, units: Unit[], index: Map<strin
  * A ação aparece na página do mês `month`?
  * - mensal: do mês de início ao mês da data;
  * - contínua: no ano do plano, a partir do primeiro mês que se aplica;
+ * - única com meses selecionados: só nos meses escolhidos; após o mês do prazo, apenas enquanto pendente;
  * - etapas e única: nos meses de cada período; depois do fim, enquanto não ficou feito (feito, até o mês em que ficou).
  */
 export function visibleIn(task: Task, month: string, checks: Map<string, TaskCheck>, plan: Plan): boolean {
   if (month < monthOf(plan.startsOn) || month > planEndMonth(plan)) return false;
+  const selected = selectedSingleMonths(task, plan);
+  if (selected.length) {
+    if (!selected.includes(month)) return false;
+    if (!task.dueOn || month <= monthOf(task.dueOn)) return true;
+    return !periodDone(task, taskPeriods(task, plan)[0], taskUnits(task), checks);
+  }
   const periods = taskPeriods(task, plan);
   if (task.cadence === "mensal") return periods.length > 0 && month >= periods[0].start && month <= periods.at(-1)!.end;
   if (task.cadence === "continua") {

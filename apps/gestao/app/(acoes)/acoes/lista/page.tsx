@@ -18,7 +18,7 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, taskDateLabel, taskFill } from "@/lib/tasks/labels";
+import { originsLabel, responsiblesLabel, taskDateLabel, taskEventContext, taskFill } from "@/lib/tasks/labels";
 import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskRow } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
@@ -211,6 +211,8 @@ export default async function TasksListPage({
           groupRowColor: ctx.groupRowColor,
           scouterBranchOf: ctx.scouterBranchOf,
           currentMonth: monthOf(ctx.today),
+          service: ctx.service,
+          serviceLabel: false,
         }),
         canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
         canEdit: member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id)),
@@ -264,6 +266,7 @@ export default async function TasksListPage({
                       {rows.map((t) => {
                         const state = taskState(t, index, plan, ctx.today);
                         const pending = taskPendingFields(t);
+                        const eventContext = taskEventContext(t);
                         return (
                           <TableRow key={t.id}>
                             <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
@@ -271,6 +274,7 @@ export default async function TasksListPage({
                               <Link href={`/acoes/${t.id}`} className="font-medium hover:underline">
                                 {t.title}
                               </Link>
+                              {eventContext && <div className="text-xs text-muted-foreground">{eventContext}</div>}
                             </TableCell>
                             <TableCell>
                               <span

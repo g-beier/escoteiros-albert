@@ -3,7 +3,15 @@
 
 import { compareSections } from "@/lib/associates/model";
 import { dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, sectionFill, taskDateLabel, taskFill } from "@/lib/tasks/labels";
+import {
+  originsLabel,
+  resolveService,
+  responsiblesLabel,
+  sectionFill,
+  taskDateLabel,
+  taskFill,
+  type ServiceResolver,
+} from "@/lib/tasks/labels";
 import {
   AREA_COLOR_FILL,
   type AreaColor,
@@ -12,8 +20,17 @@ import {
   type TaskCheck,
   type TaskPlan,
   type TaskRow,
+  personShortName,
 } from "@/lib/tasks/model";
-import { indexChecks, planMonths, taskGrid, taskState, visibleIn, type TaskState } from "@/lib/tasks/periods";
+import {
+  indexChecks,
+  planMonths,
+  selectedSingleMonths,
+  taskGrid,
+  taskState,
+  visibleIn,
+  type TaskState,
+} from "@/lib/tasks/periods";
 
 /** Coluna da grade: "FEVEREIRO", "NOV/26", a etapa ("1º SEMESTRE", com os meses em `sub`: "JAN–JUL") ou vazio (única). */
 export type GridColumn = {
@@ -24,6 +41,11 @@ export type GridColumn = {
   sub?: string;
   current: boolean;
   na: boolean;
+  /**
+   * Cor das caixas da coluna quando o responsável é a seção de serviço: a área da seção de serviço daquele mês (cada mês
+   * com a sua), sobre a cor do cartão; a seção vai em `sub`.
+   */
+  fill?: string;
 };
 
 const shortMonth = (month: string) => monthName(month).slice(0, 3).toUpperCase();
@@ -84,31 +106,57 @@ export function monthCard(input: {
   groupRowColor?: AreaColor;
   scouterBranchOf?: (associateId: string) => string | null;
   currentMonth?: string;
+  /**
+   * Seção de serviço de cada mês: as colunas do responsável "Seção de serviço" levam a cor (e o nome) da seção do seu
+   * mês; o cabeçalho do cartão, a do mês da página.
+   */
+  service?: ServiceResolver;
+  /** Falso na visão do ano (página da ação, lista anual, Calendário): o cabeçalho fica "Seção de serviço". */
+  serviceLabel?: boolean;
 }): MonthCard {
   const { task, month, checks, plan, today } = input;
+  const byService = task.responsibles.some((r) => r.service);
+  const responsibles =
+    input.serviceLabel === false
+      ? task.responsibles
+      : resolveService(task.responsibles, input.service?.(task.planId, month) ?? null);
+  /** Área da seção de serviço do mês da coluna (etapa: o mês final, o prazo). */
+  const serviceOf = (columnMonth: string | null) => {
+    if (!byService || !input.service || !columnMonth) return null;
+    const area = input.service(task.planId, columnMonth);
+    return area ? { fill: taskFill(resolveService(task.responsibles, area), input.branchOf), label: area.label } : null;
+  };
   const gridView = () => {
     const sections = task.sectionIds
       .map((id) => ({ id, branch: input.branchOf(id), name: input.sectionName(id) }))
       .sort(compareSections);
     const grid = taskGrid({ ...task, sectionIds: sections.map((section) => section.id) }, month, checks, plan, today);
-    const person = new Map(
-      task.people.map((p) => [p.associateId, p.nickname?.trim() || p.name.trim().split(/\s+/)[0]]),
-    );
+    const selected = selectedSingleMonths(task, plan);
+    const selectedLabel = selected.length > 1 ? selected.map((m) => monthHeading(m).slice(0, 3)).join(" · ") : "";
+    const person = new Map(task.people.map((p) => [p.associateId, personShortName(p.name, p.nickname)]));
     return {
-      columns: grid.columns.map((c) => ({
-        key: c.key ?? c.stageId ?? "unico",
-        period: c.key,
-        stageId: c.stageId,
-        label:
-          c.kind === "mes"
-            ? monthHeading(c.key!, c.key! < `${plan.year}-01-01`)
-            : c.kind === "etapa"
-              ? (c.label ?? "").toUpperCase()
-              : "",
-        sub: c.kind === "etapa" ? stageWindow(c.start, c.end) : undefined,
-        current: input.currentMonth ? c.start <= input.currentMonth && input.currentMonth <= c.end : c.current,
-        na: c.na,
-      })),
+      columns: grid.columns.map((c) => {
+        const service = serviceOf(c.kind === "mes" ? c.key : c.kind === "etapa" ? c.end : null);
+        return {
+          key: c.key ?? c.stageId ?? "unico",
+          period: c.key,
+          stageId: c.stageId,
+          label:
+            c.kind === "mes"
+              ? monthHeading(c.key!, c.key! < `${plan.year}-01-01`)
+              : c.kind === "etapa"
+                ? (c.label ?? "").toUpperCase()
+                : "",
+          sub: c.kind === "etapa" ? stageWindow(c.start, c.end) : selectedLabel || service?.label,
+          current: selected.length
+            ? selected.includes(input.currentMonth ?? month)
+            : input.currentMonth
+              ? c.start <= input.currentMonth && input.currentMonth <= c.end
+              : c.current,
+          na: c.na,
+          fill: service?.fill,
+        };
+      }),
       rows: grid.rows.map((u) => {
         const scouterBranch = u.associateId ? input.scouterBranchOf?.(u.associateId) : null;
         return {
@@ -136,8 +184,8 @@ export function monthCard(input: {
   };
   return {
     task,
-    fill: taskFill(task.responsibles, input.branchOf),
-    responsible: responsiblesLabel(task.responsibles),
+    fill: taskFill(responsibles, input.branchOf),
+    responsible: responsiblesLabel(responsibles),
     date: taskDateLabel(task, plan.year),
     origin: originsLabel(task.origins),
     ...gridView(),
@@ -172,6 +220,7 @@ export function monthBlocks(input: {
   branchOf: (id: string) => string | null;
   groupRowColor?: AreaColor;
   scouterBranchOf?: (associateId: string) => string | null;
+  service?: ServiceResolver;
   onlyMine?: boolean;
   byResponsible?: boolean;
 }): MonthBlock[] {

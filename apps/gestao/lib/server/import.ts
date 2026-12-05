@@ -3,7 +3,9 @@ import * as taskCatalog from "@/lib/server/tasks/catalog";
 import * as taskEvents from "@/lib/server/tasks/events";
 import * as taskList from "@/lib/server/tasks/tasks";
 import { originsInput } from "@/lib/tasks/labels";
+import { SERVICE_REF, responsibleRef } from "@/lib/tasks/model";
 import type { PlannedFile } from "@/lib/import/plan";
+import type { ResponsibleAliasRow } from "@/lib/import/task-responsibles";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 import type { Json } from "@/lib/server/pg/schema";
@@ -115,7 +117,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
 
 /** Ações para acoes-eventos.csv e acoes.csv (só para quem edita as Ações). */
 export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
-  const [plans, organizers, areas, adults, indicators, events, tasks] = await Promise.all([
+  const [plans, organizers, areas, adults, indicators, events, tasks, codes, aliases] = await Promise.all([
     taskCatalog.plans(db, groupId),
     taskCatalog.organizers(db, groupId),
     taskCatalog.areas(db, groupId),
@@ -123,12 +125,28 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
     taskCatalog.indicators(db),
     taskEvents.list(db, groupId),
     taskList.list(db, groupId),
+    rows<{ id: string; import_code: string; event: boolean }>(
+      db,
+      (sql) => sql`
+      select id, import_code, false as event from public.tasks where group_id = ${groupId} and import_code is not null
+      union all
+      select id, import_code, true from public.task_events where group_id = ${groupId} and import_code is not null`,
+    ),
+    rows<{ source_key: string; source: string; refs: Json; pending: boolean }>(
+      db,
+      (sql) => sql`
+      select source_key, source, refs, pending from public.task_responsible_aliases where group_id = ${groupId}
+      order by source`,
+    ),
   ]);
+  const codeOf = new Map(codes.map((c) => [c.id, c.import_code]));
+  const refOf = (r: { area_id?: string; associate_id?: string; service?: boolean }) =>
+    r.service ? SERVICE_REF : r.area_id ? `r:${r.area_id}` : `a:${r.associate_id}`;
   return {
     plans: plans.map((p) => ({ id: p.id, year: p.year })),
     organizers: organizers.map((o) => ({ id: o.id, name: o.name, short: o.short })),
     areas: areas.map((a) => ({ id: a.id, short: a.short, name: a.name })),
-    adults: adults.map((a) => ({ id: a.id, name: a.name, nickname: a.nickname })),
+    adults: adults.map((a) => ({ id: a.id, name: a.name, nickname: a.nickname, active: a.active })),
     indicators: indicators.map((i) => i.code),
     events: events.map((e) => ({
       id: e.id,
@@ -147,6 +165,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       link: e.link,
       attendance: e.attendance,
       notes: e.notes,
+      importCode: codeOf.get(e.id) ?? null,
     })),
     tasks: tasks.map((t) => ({
       id: t.id,
@@ -163,7 +182,9 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       sectionIds: t.sectionIds,
       remindDays: t.remindDays,
       notes: t.notes,
-      responsibles: t.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)),
+      responsibles: t.responsibles.map(responsibleRef),
+      responsiblePending: t.pendingFields.includes("responsavel"),
+      importCode: codeOf.get(t.id) ?? null,
       unit: t.unit,
       groupLine: t.groupLine,
       stages: t.stages,
@@ -171,14 +192,31 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       dueKind: t.dueKind,
       origins: originsInput(t.origins),
     })),
+    aliases: aliases.map((a) => ({
+      key: a.source_key,
+      source: a.source,
+      refs: (a.refs as { area_id?: string; associate_id?: string; service?: boolean }[]).map(refOf),
+      pending: a.pending,
+    })),
   };
 }
 
 export type BatchResult = Record<string, Record<string, number>>;
 
-/** Grava os arquivos planejados (só as linhas novas e alteradas), na ordem do plano. */
-export async function save(db: Db, groupId: string, files: PlannedFile[]): Promise<BatchResult> {
-  const payload = files.filter((file) => file.payload.length).map((file) => ({ kind: file.kind, rows: file.payload }));
+/**
+ * Grava os arquivos planejados (só as linhas novas e alteradas), na ordem do plano; os vínculos de responsáveis das
+ * Ações escolhidos na prévia vão no mesmo lote, antes.
+ */
+export async function save(
+  db: Db,
+  groupId: string,
+  files: PlannedFile[],
+  responsibleAliases: ResponsibleAliasRow[] = [],
+): Promise<BatchResult> {
+  const payload = [
+    ...(responsibleAliases.length ? [{ kind: "acoes-responsaveis", rows: responsibleAliases as unknown[] }] : []),
+    ...files.filter((file) => file.payload.length).map((file) => ({ kind: file.kind, rows: file.payload })),
+  ];
   if (!payload.length) return {};
   const data = await rpc(db, "import_batch", { p_group_id: groupId, p_files: payload as Json });
   return (data ?? {}) as BatchResult;

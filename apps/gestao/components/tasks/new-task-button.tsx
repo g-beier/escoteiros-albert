@@ -7,7 +7,7 @@ import { saveEvent, saveTask } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { EventFields } from "@/components/tasks/event-dialog";
 import { KindChoice } from "@/components/tasks/kind-choice";
-import { TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
+import { TASK_ONLY_KINDS, TaskFields, type TaskFormContext } from "@/components/tasks/task-dialog";
 import { TASK_KINDS, TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
 
 /**
@@ -20,29 +20,36 @@ export function NewDialog({
   onOpenChange,
   context,
   defaultKind = "evento",
+  linkedEventId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   context: TaskFormContext;
   defaultKind?: TaskKind;
+  linkedEventId?: string;
 }) {
-  const [kind, setKind] = useState<TaskKind>(defaultKind);
+  const [kind, setKind] = useState<TaskKind>(linkedEventId ? "sem_data" : defaultKind);
   const isEvent = kind === "evento";
   return (
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Novo cadastro"
+      title={linkedEventId ? "Criar ação vinculada" : "Novo cadastro"}
       action={isEvent ? saveEvent : saveTask}
       submitLabel={isEvent ? "Cadastrar evento" : `Cadastrar ${TASK_KIND_LABELS[kind].toLowerCase()}`}
       hidden={{}}
     >
-      <KindChoice value={kind} onValueChange={setKind} kinds={TASK_KINDS} idPrefix="new" />
+      <KindChoice
+        value={kind}
+        onValueChange={setKind}
+        kinds={linkedEventId ? TASK_ONLY_KINDS : TASK_KINDS}
+        idPrefix="new"
+      />
       {/* trocar entre evento e ação recomeça os campos (são formulários diferentes); entre ações, eles ficam */}
       {isEvent ? (
         <EventFields key="evento" context={context} organizers={context.organizers} />
       ) : (
-        <TaskFields key="acao" context={context} kind={kind} />
+        <TaskFields key="acao" context={context} kind={kind} initialEventId={linkedEventId} />
       )}
     </ActionDialog>
   );
@@ -54,16 +61,18 @@ export function NewTaskButton({
   defaultKind,
   label = "Novo",
   variant = "default",
+  size = "lg",
 }: {
   context: TaskFormContext;
   defaultKind?: TaskKind;
   label?: string;
   variant?: "default" | "outline";
+  size?: "default" | "lg";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} size="lg" onClick={() => setOpen(true)}>
+      <Button type="button" variant={variant} size={size} onClick={() => setOpen(true)}>
         <IconPlus data-icon="inline-start" aria-hidden /> {label}
       </Button>
       {open && <NewDialog open onOpenChange={setOpen} context={context} defaultKind={defaultKind} />}

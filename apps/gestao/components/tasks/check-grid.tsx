@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
@@ -91,17 +91,20 @@ export function CheckGrid({
   canMark,
   canReview = false,
   userId,
+  onSaved,
 }: {
   card: MonthCard;
   canMark: boolean;
   /** Editor das Ações: revisa a marca gravada por Colaborador ou pela fila (050). */
   canReview?: boolean;
   userId?: string;
+  /** Depois de cada gravação com sinal (a janela do Calendário pede o cartão de novo). */
+  onSaved?: () => void;
 }) {
   const { columns, rows, cells } = card;
   const today = useToday(card.today);
   const queued = useQueuedMarks(userId);
-  const hasHeader = columns.some((c) => c.label);
+  const hasHeader = columns.some((c) => c.label || c.sub);
   const hasRowLabels = rows.some((r) => r.label);
   return (
     <div className="overflow-x-auto px-3 pt-1 pb-3">
@@ -149,10 +152,11 @@ export function CheckGrid({
                     r === 0 && "border-t",
                     i === columns.length - 1 && "border-r",
                   )}
-                  style={{ background: row.fill ?? card.fill }}
+                  style={{ background: row.fill ?? c.fill ?? card.fill }}
                 >
                   <Cell
                     userId={userId}
+                    onSaved={onSaved}
                     queued={
                       queued.get(
                         keyOf({
@@ -198,9 +202,11 @@ function Cell({
   canMark,
   canReview,
   today,
+  onSaved,
 }: {
   canReview: boolean;
   today: string;
+  onSaved?: () => void;
   userId?: string;
   queued: QueuedMark | null;
   card: MonthCard;
@@ -216,8 +222,33 @@ function Cell({
   const [pending, start] = useTransition();
   // a marca na fila (sem sinal) vale sobre a da tela até ser enviada
   const check: CheckState | null = queued ? queued.check : cell.check;
+  // rascunho do editor: marca, data e observação, gravadas sozinhas (com espera curta) e ao fechar
+  const [value, setValue] = useState<CheckValue | null>(check?.value ?? null);
   const [doneOn, setDoneOn] = useState(check?.doneOn ?? "");
   const [note, setNote] = useState(check?.note ?? "");
+  /** O último conteúdo enviado (ou o que a caixa tinha ao abrir): igual a ele, não se envia de novo. */
+  const [lastSent, setLastSent] = useState("");
+  const [sentOnce, setSentOnce] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushRef = useRef<() => void>(() => {});
+  const draftDone = value === "na" ? "" : doneOn;
+  const draftKey = JSON.stringify([value, draftDone, note.trim()]);
+  // NÃO com data futura: o banco recusa (só OK ou a data sozinha ficam previstas)
+  const dateError = value === "nao" && draftDone > today ? "NÃO não leva data futura." : null;
+  const unsaved = open && draftKey !== lastSent && !dateError;
+  /**
+   * Grava sozinho: a marca e a data depois de 300 ms (cliques seguidos viram um envio só), a observação 800 ms depois da
+   * última tecla. Fechar o editor grava na hora o que faltar. Cada gravação recarrega a tela do mês, por isso a espera.
+   */
+  useEffect(() => {
+    if (!open || !canMark || !unsaved) return;
+    const [, , sentNote] = JSON.parse(lastSent || '[null,"",""]') as [unknown, string, string];
+    timer.current = setTimeout(() => flushRef.current(), note.trim() !== sentNote ? 800 : 300);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [open, canMark, unsaved, draftKey, note, lastSent]);
   // prevista = gravada com data futura; passado o dia, a confirmar (só a marca do servidor: a da fila ainda não foi)
   const server = queued ? null : cell.check;
   const planned = !!server?.planned;
@@ -257,18 +288,7 @@ function Cell({
       )}
     </>
   );
-  if (!canMark)
-    return (
-      <>
-        <span className={tone} title={title}>
-          {text}
-          {queued && <span className="sr-only">{queuedNote}</span>}
-        </span>
-        {noteMark}
-      </>
-    );
-
-  const save = (value: CheckValue | null, nextDone: string, nextNote: string) => {
+  const save = (value: CheckValue | null, nextDone: string, nextNote: string, close = true) => {
     const data = new FormData();
     data.set("taskId", card.task.id);
     if (period) data.set("period", period);
@@ -286,11 +306,12 @@ function Cell({
         else {
           // gravou com sinal: uma marca antiga desta caixa na fila não vale mais
           if (queued) await removeQueued(queued.key).catch(() => {});
-          setOpen(false);
+          onSaved?.();
+          if (close) setOpen(false);
         }
       } catch (error) {
         if (!userId || !offlineQueueAvailable() || !isConnectionError(error)) throw error;
-        await queue(data, value, nextDone, nextNote);
+        await queue(data, value, nextDone, nextNote, close);
       }
     });
   };
@@ -299,7 +320,13 @@ function Cell({
    * Sem sinal: guarda na fila com a marca que a tela mostra do servidor (`base`), trocando uma marca anterior desta
    * caixa que ainda não foi (a fila manda só a última).
    */
-  const queue = async (data: FormData, value: CheckValue | null, nextDone: string, nextNote: string) => {
+  const queue = async (
+    data: FormData,
+    value: CheckValue | null,
+    nextDone: string,
+    nextNote: string,
+    close: boolean,
+  ) => {
     if (!userId) return;
     const base = normalizeCheck(cell.check);
     const payload = [...data.entries()].map(([k, v]) => [k, String(v)] as [string, string]);
@@ -308,8 +335,9 @@ function Cell({
     const what = shown.doneOn || shown.value ? cellText({ check: shown, na: false }) : "limpar";
     if (queued) await removeQueued(queued.key);
     await enqueue({ kind: "marca", userId, label: `Acompanhamento: ${card.task.title} · ${label}: ${what}`, payload });
-    toast.info("Sem sinal: marca guardada na fila. Vai sozinha quando a conexão voltar.");
-    setOpen(false);
+    // gravações seguidas da mesma caixa trocam a da fila: avisa uma vez só
+    if (!queued) toast.info("Sem sinal: marca guardada na fila. Vai sozinha quando a conexão voltar.");
+    if (close) setOpen(false);
   };
   const review = () => {
     if (!server?.id) return;
@@ -318,9 +346,37 @@ function Cell({
     start(async () => {
       const result = await reviewItems({}, data);
       if (result.error) toast.error(result.error);
-      else setOpen(false);
+      else {
+        onSaved?.();
+        setOpen(false);
+      }
     });
   };
+  /** Envia o rascunho se mudou desde o último envio (sem fechar o editor). */
+  const flush = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (dateError || draftKey === lastSent) return;
+    setLastSent(draftKey);
+    setSentOnce(true);
+    save(value, draftDone, note.trim(), false);
+  };
+  // o temporizador chama sempre o flush da última renderização
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+
+  if (!canMark)
+    return (
+      <>
+        <span className={tone} title={title}>
+          {text}
+          {queued && <span className="sr-only">{queuedNote}</span>}
+        </span>
+        {noteMark}
+      </>
+    );
+
   const id = `check-${card.task.id}-${period ?? stageId ?? "u"}-${sectionId ?? associateId ?? "g"}`;
   // clique direito: as marcas sem abrir o editor (data e observação continuam no clique normal)
   const quick: RowActionGroups = [
@@ -348,9 +404,12 @@ function Cell({
         onOpenChange={(next) => {
           // ao abrir, parte da marca atual (a tela pode ter mudado desde a última vez: Limpar, outra pessoa, data gravada)
           if (next) {
+            setValue(check?.value ?? null);
             setDoneOn(check?.doneOn ?? "");
             setNote(check?.note ?? "");
-          }
+            setLastSent(JSON.stringify([check?.value ?? null, check?.doneOn ?? "", check?.note ?? ""]));
+            setSentOnce(false);
+          } else flush();
           setOpen(next);
         }}
       >
@@ -401,73 +460,92 @@ function Cell({
               )}
             </div>
           )}
-          <ToggleGroup
-            variant="outline"
-            aria-label="Marca"
-            value={check?.value ? [check.value] : []}
-            disabled={pending}
-            // a marca já escolhida não se desmarca por aqui (há Limpar)
-            onValueChange={(next) => {
-              const v = next[0] as CheckValue | undefined;
-              if (v) save(v, v === "na" ? "" : doneOn, note);
+          <form
+            className="grid gap-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              // Enter: grava o que faltar e fecha
+              flush();
+              setOpen(false);
             }}
           >
-            {CHECK_VALUES.map((v) => (
-              <ToggleGroupItem
-                key={v}
-                value={v}
-                title={CHECK_HELP[v]}
-                className={cn("min-w-12", v === "nao" && "text-destructive")}
-              >
-                {CHECK_LABELS[v]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <div className="grid gap-1">
-            <Label htmlFor={`${id}-done`}>Feita em</Label>
-            <p className="m-0 text-[11px] text-muted-foreground">Data futura fica prevista, para confirmar depois.</p>
-            <div className="flex gap-1">
+            <ToggleGroup
+              variant="outline"
+              aria-label="Marca"
+              value={value ? [value] : []}
+              // escolher de novo a marca escolhida a desmarca (fica só a data, ou nada)
+              onValueChange={(next) => {
+                const v = (next[0] as CheckValue | undefined) ?? null;
+                setValue(v);
+                if (v === "na") setDoneOn("");
+              }}
+            >
+              {CHECK_VALUES.map((v) => (
+                <ToggleGroupItem
+                  key={v}
+                  value={v}
+                  title={CHECK_HELP[v]}
+                  className={cn("min-w-12", v === "nao" && "text-destructive")}
+                >
+                  {CHECK_LABELS[v]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <div className="grid gap-1">
+              <Label htmlFor={`${id}-done`}>Feita em</Label>
               <Input
                 id={`${id}-done`}
                 type="date"
                 value={doneOn}
+                disabled={value === "na"}
                 onChange={(e) => setDoneOn(e.target.value)}
-                className="h-7 num"
+                aria-describedby={`${id}-done-help`}
+                aria-invalid={dateError ? true : undefined}
+                className="h-8 num"
               />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pending || !doneOn}
-                onClick={() => save(null, doneOn, note)}
+              <p
+                id={`${id}-done-help`}
+                className={cn("m-0 text-[11px]", dateError ? "font-medium text-destructive" : "text-muted-foreground")}
               >
-                Salvar
-              </Button>
+                {dateError ??
+                  (value === "na" ? "“-----” não leva data." : "Data futura fica prevista, para confirmar depois.")}
+              </p>
             </div>
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor={`${id}-note`}>Observação</Label>
-            <Input
-              id={`${id}-note`}
-              value={note}
-              maxLength={500}
-              onChange={(e) => setNote(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && save(check?.value ?? null, doneOn, note)}
-              className="h-7"
-            />
-          </div>
-          <div className="flex justify-between gap-2 border-t pt-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={pending || (!check && !note && !doneOn)}
-              onClick={() => save(null, "", "")}
-            >
-              Limpar
-            </Button>
-            <Button size="sm" disabled={pending} onClick={() => save(check?.value ?? null, doneOn, note)}>
-              {pending ? "Salvando…" : "Salvar observação"}
-            </Button>
-          </div>
+            <div className="grid gap-1">
+              <Label htmlFor={`${id}-note`}>Observação</Label>
+              <Input
+                id={`${id}-note`}
+                value={note}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+                className="h-8"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t pt-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending || !check}
+                onClick={() => {
+                  setLastSent(JSON.stringify([null, "", ""]));
+                  save(null, "", "");
+                }}
+                title="Apaga a marca, a data e a observação"
+              >
+                Limpar
+              </Button>
+              <div className="flex items-center gap-2">
+                <span role="status" className="text-[11px] text-muted-foreground">
+                  {/* "Salvando…" só com o envio em andamento; durante a espera (digitando), nada; "Salvo" quando tudo foi */}
+                  {pending ? "Salvando…" : unsaved ? "" : sentOnce ? "Salvo" : "Grava sozinho"}
+                </span>
+                <Button type="submit" size="sm" variant="outline">
+                  Fechar
+                </Button>
+              </div>
+            </div>
+          </form>
         </PopoverContent>
       </Popover>
     </RowContextMenu>

@@ -26,6 +26,7 @@ import {
   type TaskReportSlug,
 } from "@/lib/tasks/reports";
 import { monthNotes, monthSpans, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
+import { personShortName } from "@/lib/tasks/model";
 
 type Built = { document: ReactElement<DocumentProps>; file: string };
 type Input = { member: Member; ctx: TasksContext; params: URLSearchParams; issuedOn: string };
@@ -70,6 +71,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
             branchOf: ctx.branchOf,
             groupRowColor: ctx.groupRowColor,
             scouterBranchOf: ctx.scouterBranchOf,
+            service: ctx.service,
             onlyMine: params.get("minhas") === "1",
             byResponsible: params.get("agrupar") === "responsavel",
           })}
@@ -165,11 +167,11 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
         .flatMap((s) =>
           active
             .filter((a) => a.scouterSectionIds.includes(s.id) && !placed.has(a.id) && placed.add(a.id))
-            .map((a) => ({ key: a.id, label: a.nickname ?? a.name.split(" ")[0], fill: sectionFill(s.branch) })),
+            .map((a) => ({ key: a.id, label: personShortName(a.name, a.nickname), fill: sectionFill(s.branch) })),
         ),
       ...active
         .filter((a) => !placed.has(a.id))
-        .map((a) => ({ key: a.id, label: a.nickname ?? a.name.split(" ")[0], fill: DIRECTORS_FILL })),
+        .map((a) => ({ key: a.id, label: personShortName(a.name, a.nickname), fill: DIRECTORS_FILL })),
     ];
     const lines = events.map((e) => ({
       key: e.id,

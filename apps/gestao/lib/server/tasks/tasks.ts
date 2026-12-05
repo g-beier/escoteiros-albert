@@ -32,6 +32,7 @@ type Raw = {
   event_id: string | null;
   event_title: string | null;
   event_short: string | null;
+  event_theme: string | null;
   event_starts_on: string | null;
   event_ends_on: string | null;
   event_registration_until: string | null;
@@ -47,6 +48,7 @@ type Raw = {
   responsibles: {
     associate_id: string | null;
     area_id: string | null;
+    service?: boolean | null;
     label: string | null;
     name: string | null;
     color: string | null;
@@ -76,6 +78,7 @@ function toOrigin(o: Raw["origins"][number]): TaskOrigin {
 const toResponsible = (r: Raw["responsibles"][number]): Responsible => ({
   associateId: r.associate_id,
   areaId: r.area_id,
+  service: !!r.service,
   label: r.label ?? "?",
   name: r.name ?? "?",
   color: isAreaColor(r.color) ? r.color : null,
@@ -93,6 +96,7 @@ const toTask = (r: Raw): TaskRow => ({
   eventId: r.event_id,
   eventTitle: r.event_title,
   eventShort: r.event_short,
+  eventTheme: r.event_theme,
   eventStartsOn: r.event_starts_on,
   eventEndsOn: r.event_ends_on,
   eventRegistrationUntil: r.event_registration_until,
@@ -125,7 +129,7 @@ const toTask = (r: Raw): TaskRow => ({
 export async function list(
   db: Db,
   groupId: string,
-  filter: { planId?: string | null; planIds?: string[]; q?: string | null; ids?: string[] } = {},
+  filter: { planId?: string | null; planIds?: string[]; q?: string | null; ids?: string[]; eventIds?: string[] } = {},
 ): Promise<TaskRow[]> {
   const words = (filter.q ?? "")
     .normalize("NFD")
@@ -136,7 +140,7 @@ export async function list(
   const raw = await rows<Raw>(
     db,
     (sql) => sql`
-    select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_starts_on,
+    select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_theme, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
       pending_fields, event_pending_fields, event_alternatives, event_parts, review_status
@@ -146,6 +150,7 @@ export async function list(
       filter.planId ? sql`plan_id = ${filter.planId}` : null,
       filter.planIds ? sql`plan_id = any(${filter.planIds}::uuid[])` : null,
       filter.ids ? sql`id = any(${filter.ids}::uuid[])` : null,
+      filter.eventIds ? sql`event_id = any(${filter.eventIds}::uuid[])` : null,
       ...words.map((w) => sql`search_text like ${`%${w}%`}`),
     ])}
     order by position, created_at`,
@@ -221,7 +226,7 @@ export type TaskInput = {
   dueKind: DueKind;
   remindDays: number | null;
   notes: string;
-  responsibles: ({ associateId: string } | { areaId: string })[];
+  responsibles: ({ associateId: string } | { areaId: string } | { service: true })[];
   origins: TaskOrigin[];
   /** Campos a definir; nulo mantém os de antes. */
   pendingFields: TaskPendingField[] | null;
@@ -245,7 +250,7 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
     p_remind_days: task.remindDays,
     p_notes: task.notes,
     p_responsibles: task.responsibles.map((r) =>
-      "associateId" in r ? { associate_id: r.associateId } : { area_id: r.areaId },
+      "associateId" in r ? { associate_id: r.associateId } : "areaId" in r ? { area_id: r.areaId } : { service: true },
     ),
     p_origins: task.origins,
     p_unit: task.unit,

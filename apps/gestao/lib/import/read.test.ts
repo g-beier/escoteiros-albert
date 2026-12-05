@@ -37,6 +37,21 @@ describe("readImportFile", () => {
     expect(readImportFile("funcoes.csv", "pessoa;cargo\nAna;Chefe\n").error).toContain("falta a coluna tipo");
   });
 
+  it("valida correções de uma linha mantendo a numeração e as outras células", () => {
+    const csv = "jovem;responsável;parentesco;legal\nBruno;Marta;pai;sim\n\nAna;Clara;inválido;não\n";
+    const result = readImportFile("responsaveis.csv", csv, undefined, {
+      2: { relative: "Marta Lima", kinship: "mãe" },
+      4: { kinship: "outro", kinshipNote: "tia" },
+    });
+    expect(result.file?.rows.map(({ values, errors }) => ({ values, errors }))).toEqual([
+      { values: { person: "Bruno", relative: "Marta Lima", kinship: "mae", legal: true }, errors: [] },
+      { values: { person: "Ana", relative: "Clara", kinship: "outro", kinshipNote: "tia", legal: false }, errors: [] },
+    ]);
+    expect(result.file?.rows[0]?.editable?.kinship).toBe("pai");
+    expect(readImportFile("responsaveis.csv", csv, undefined, { 2: { personId: "outro" } }).error).toContain("linha 2");
+    expect(readImportFile("responsaveis.csv", csv, undefined, { 3: { kinship: "pai" } }).error).toContain("linha 3");
+  });
+
   it("colunas dinâmicas: itens do controle e contagens do inventário", () => {
     const controle = readImportFile("controle.csv", "público;pessoa;Ficha de saúde;Paxtu\njovem;Ana;OK;\n").file!;
     expect(controle.dynamicColumns).toEqual(["Ficha de saúde", "Paxtu"]);

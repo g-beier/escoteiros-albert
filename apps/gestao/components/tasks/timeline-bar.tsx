@@ -167,7 +167,7 @@ export function TimelineBar({
               type="button"
               className="pointer-events-auto absolute inset-y-0 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               style={hitArea(firstSegment)}
-              aria-label={`${item.title}, ${dates}${item.prepLabel ? `, preparação: ${item.prepLabel}` : ""}${pendingText ? `, a definir: ${pendingText}` : ""}`}
+              aria-label={`${item.title}, ${dates}${item.theme ? `, tema: ${item.theme}` : ""}${item.prepLabel ? `, preparação: ${item.prepLabel}` : ""}${pendingText ? `, a definir: ${pendingText}` : ""}`}
             />
           }
         />

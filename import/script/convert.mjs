@@ -31,6 +31,7 @@ const modules = [
   { name: "life", script: "scout-life:csv", files: ["Linha do Tempo.xlsx"] },
   { name: "inventory", script: "inventory:csv", files: ["Doc 31.xlsx"] },
   { name: "finance", script: "finance:csv", files: ["Movimentacao Financeira.csv"] },
+  { name: "actions", script: "tasks:csv", files: ["Doc 04 - CADASTRO 2027.csv"] },
 ];
 
 // Também verifica os pais existentes para manter entradas e saídas na pasta selecionada.
@@ -60,6 +61,7 @@ for (const { name, script, files } of batches) {
     life: ["vida-escoteira.csv"],
     inventory: ["inventario-lotes.csv", "inventario-pecas.csv"],
     finance: ["lancamentos.csv"],
+    actions: ["acoes-eventos.csv", "acoes.csv"],
   };
   for (const file of outputs[name]) checkPath(path.join(output, file), repo);
   const source = name === "associates" ? input : path.join(input, files[0]);

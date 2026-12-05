@@ -391,7 +391,7 @@ export function monthNotes(input: {
       notes.get(month)!.push({
         taskId: t.id,
         mark,
-        title: t.title,
+        title: t.title === e.title ? shortTitle(e) : shortTitle(t),
         responsible,
         origin,
         struck: (e.endsOn ?? e.startsOn) < input.today,
@@ -408,7 +408,7 @@ export function monthNotes(input: {
     notes.get(month)!.push({
       taskId: t.id,
       mark: "",
-      title: t.title,
+      title: shortTitle(t),
       responsible,
       origin,
       struck: t.dueOn < input.today || !!input.done?.(t),

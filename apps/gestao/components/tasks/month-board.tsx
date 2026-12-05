@@ -1,28 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
-import { Badge } from "@geas/ui/components/badge";
+import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { cn } from "@geas/ui/lib/utils";
-import { EventDialog } from "@/components/tasks/event-dialog";
 import { NewDialog } from "@/components/tasks/new-task-button";
-import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
-import type { MonthCard } from "@/lib/tasks/monthly";
-import { CheckGrid } from "@/components/tasks/check-grid";
-import type { TaskState } from "@/lib/tasks/periods";
-import { MONTH_BLOCKS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
+import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { TaskCardView, TaskEditDialog, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
+import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
-/** Cartão da página do mês, com o que quem está logado pode fazer nele. */
-export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
+export type { TaskCard };
 
 export type BoardBlock = { label: string; cards: TaskCard[] };
-
-const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>> = {
-  atrasada: { label: "Atrasada", variant: "destructive" },
-  sem_marca: { label: "Mês sem marca", variant: "caution" },
-  feita: { label: "Feita", variant: "success" },
-};
 
 /**
  * Página do mês como a planilha: blocos por tipo (ou por responsável), um cartão por ação com responsável colorido,
@@ -54,12 +42,7 @@ export function MonthBoard({
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
-  const editingEvent =
-    editing?.kind === "evento" && editing.eventId ? events.find((e) => e.id === editing.eventId) : undefined;
-  const editingPlan = editing && plans?.find((plan) => plan.id === editing.planId);
-  const editContext = editingPlan
-    ? { ...context, plan: editingPlan, events: events.filter((event) => event.planId === editingPlan.id) }
-    : context;
+  const { onDelete, removing } = useDeleteTask();
   return (
     <div className="grid gap-6">
       {blocks.map((block) => (
@@ -87,115 +70,31 @@ export function MonthBoard({
             <p className="m-0 text-xs text-muted-foreground">{emptyMessage}</p>
           ) : (
             block.cards.map((card) => (
-              <Card
+              <TaskCardView
                 key={card.task.id}
                 card={card}
                 userId={userId}
                 canReview={canReview}
                 showPlan={Boolean(plans && plans.length > 1)}
                 onEdit={() => setEditing(card.task)}
+                onDelete={removing ? undefined : () => onDelete(card.task)}
               />
             ))
           )}
         </section>
       ))}
-      {/* o evento é a ação: a ação de um evento se edita (e um evento novo se cadastra) no diálogo do evento */}
-      {editing && editingEvent && (
-        <EventDialog
-          open
-          onOpenChange={(open) => !open && setEditing(null)}
-          context={editContext}
-          organizers={editContext.organizers}
-          event={editingEvent}
+      {editing && (
+        <TaskEditDialog
           task={editing}
+          context={context}
+          plans={plans}
+          events={events}
+          onClose={() => setEditing(null)}
         />
-      )}
-      {editing && !editingEvent && (
-        <TaskDialog open onOpenChange={(open) => !open && setEditing(null)} context={editContext} task={editing} />
       )}
       {creating && (
         <NewDialog open onOpenChange={(open) => !open && setCreating(null)} context={context} defaultKind={creating} />
       )}
     </div>
-  );
-}
-
-function Card({
-  card,
-  onEdit,
-  showPlan,
-  userId,
-  canReview,
-}: {
-  canReview: boolean;
-  card: TaskCard;
-  onEdit: () => void;
-  showPlan: boolean;
-  userId?: string;
-}) {
-  const { task } = card;
-  const badge = STATE_BADGE[card.state];
-  const pending = taskPendingFields(task);
-  return (
-    <article className="overflow-hidden surface" aria-label={task.title}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-        <div className="flex min-w-0 items-stretch">
-          <span className="flex items-center bg-muted px-3 text-[11px] font-semibold text-muted-foreground uppercase">
-            Responsável
-          </span>
-          <span
-            className={cn(
-              "flex min-w-0 items-center px-3 py-1.5 text-sm font-bold",
-              pending.has("responsavel") && "text-destructive",
-            )}
-            style={{ background: card.fill }}
-            title={pending.has("responsavel") ? "Responsável a definir" : undefined}
-          >
-            <span className="truncate">{card.responsible}</span>
-            {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
-          </span>
-        </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Data
-        </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Origem
-        </div>
-      </div>
-      <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-        <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-          <h3 className="m-0 min-w-0 text-base font-bold text-primary italic">{task.title}</h3>
-          {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
-          {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-          {card.canEdit && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="ml-auto shrink-0"
-              onClick={onEdit}
-              aria-label={`Editar ${task.title}`}
-            >
-              <IconPencil aria-hidden />
-            </Button>
-          )}
-        </div>
-        <div className="flex items-center px-3 pb-2 num text-sm font-semibold text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Data: </span>
-          {/* rótulos longos ("A cada ciclo de programa") quebram em duas linhas: juntas e centralizadas */}
-          <span
-            className={cn("text-center leading-tight", pending.has("data") && "text-destructive")}
-            title={pending.has("data") ? "Data a definir" : undefined}
-          >
-            {card.date || "—"}
-            {pending.has("data") && <span className="sr-only"> (a definir)</span>}
-          </span>
-        </div>
-        <div className="flex items-center px-3 pb-2 text-sm text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Origem: </span>
-          {card.origin || "—"}
-        </div>
-      </div>
-      <CheckGrid card={card} canMark={card.canMark} canReview={canReview} userId={userId} />
-    </article>
   );
 }
