@@ -42,7 +42,7 @@ export default async function PlanSettingsPage({
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs("plano")}
-          tabs={<SettingsTabs current="plano" />}
+          tabs={<SettingsTabs current="plano" canReview={member.tasks.canReview} />}
           description={canManage ? undefined : "Você pode consultar as configurações do plano."}
         >
           {yearTabs.length > 0 && <SectionTabs label="Plano" tabs={yearTabs} />}

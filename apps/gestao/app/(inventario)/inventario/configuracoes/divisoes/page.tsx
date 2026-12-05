@@ -17,7 +17,7 @@ export default async function LocationsPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="divisoes" />}
+          tabs={<SettingsTabs current="divisoes" canReview={member.inventory.canReview} />}
           crumbs={settingsCrumbs("divisoes")}
           description={
             member.inventory.canReview

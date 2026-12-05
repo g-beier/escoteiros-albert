@@ -70,7 +70,8 @@ select throws_like(format($$select public.admin_set_module_role(%L, '00000000-00
 
 -- ================================================================ tesouraria (Editor no Financeiro)
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select is((select count(*)::int from public.audit_events), 0, 'tesouraria não lê audit_events');
+select is((select count(*)::int from public.audit_events where public.audit_module(action) not in ('financeiro', 'associados')), 0,
+  'tesouraria lê só o histórico dos módulos em que é Editor (067)');
 select lives_ok(format($$select public.create_ledger_entry(%L, '2026-03-15', 'Tesouraria', %L, null, false, 100,
   '[{"category_id":"%s","amount_cents":100,"description":"material"}]', %L)$$, :'gid_a', :'pix_a', :'cat_a', :'acc_a'),
   'tesouraria cria lançamento');

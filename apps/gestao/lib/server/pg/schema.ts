@@ -334,7 +334,7 @@ export type Tables = {
     year: number;
     number: number;
     entry_id: string | null;
-    signature_id: string;
+    signature_id: string | null;
     donor_name: string;
     donor_document: string;
     amount_cents: number;
@@ -347,6 +347,8 @@ export type Tables = {
     canceled_at: string | null;
     canceled_by: string | null;
     cancel_reason: string | null;
+    kind: string;
+    description: string | null;
   };
   donation_signatures: {
     id: string;
@@ -687,6 +689,7 @@ export type Tables = {
     review_status: string;
     reviewed_by: string | null;
     reviewed_at: string | null;
+    review_note: string | null;
   };
   ledger_entry_rows: {
     entry_id: string | null;
@@ -779,6 +782,12 @@ export type Tables = {
     ledger_entry_id: string;
     rejected_by: string | null;
     rejected_at: string;
+  };
+  registration_settings: {
+    group_id: string;
+    amount_cents: number | null;
+    expense_category_id: string | null;
+    income_category_id: string | null;
   };
   relative_link_rows: {
     id: string | null;
@@ -991,6 +1000,7 @@ export type Tables = {
     outcome: string | null;
     outcome_by: string | null;
     outcome_at: string | null;
+    import_code: string | null;
   };
   task_organizers: {
     id: string;
@@ -1034,6 +1044,14 @@ export type Tables = {
     created_at: string;
     updated_at: string;
   };
+  task_responsible_aliases: {
+    group_id: string;
+    source_key: string;
+    source: string;
+    refs: Json;
+    pending: boolean;
+    updated_at: string;
+  };
   task_responsibles: {
     id: string;
     task_id: string;
@@ -1041,6 +1059,7 @@ export type Tables = {
     associate_id: string | null;
     area_id: string | null;
     position: number;
+    service: boolean;
   };
   task_rows: {
     id: string | null;
@@ -1083,6 +1102,7 @@ export type Tables = {
     event_alternatives: Json | null;
     event_parts: Json | null;
     review_status: string | null;
+    event_theme: string | null;
   };
   task_sections: {
     task_id: string;
@@ -1146,6 +1166,7 @@ export type Tables = {
     review_status: string;
     reviewed_by: string | null;
     reviewed_at: string | null;
+    import_code: string | null;
   };
 };
 
@@ -1170,6 +1191,7 @@ export type Functions = {
   associates_check_details: { Args: { p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
   associates_check_function_section: { Args: { p_group_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_current: string }; Returns: undefined };
   associates_check_placement: { Args: { p_group_id: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string }; Returns: undefined };
+  associates_correct_entry: { Args: { p_associate_id: string; p_date: string }; Returns: undefined };
   associates_create: { Args: { p_group_id: string; p_name: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
   associates_create_quick: { Args: { p_group_id: string; p_name: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
   associates_delete_function: { Args: { p_function_id: string }; Returns: undefined };
@@ -1193,6 +1215,10 @@ export type Functions = {
   associates_update: { Args: { p_associate_id: string; p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string; p_registration: Enums["associate_registration"]; p_nickname: string; p_branch?: Enums["scout_branch"]; p_section_id?: string; p_patrol_id?: string }; Returns: undefined };
   associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
+  audit_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
+  audit_actors: { Args: { p_group_id: string; p_module: string }; Returns: { actor_id: string; actor_label: string }[] };
+  audit_log: { Args: { p_group_id: string; p_module: string; p_entity_type?: string; p_entity_id?: string; p_actor?: string; p_from?: string; p_to?: string; p_before?: number; p_limit?: number }; Returns: { id: number; created_at: string; action: string; entity_type: string; entity_id: string; actor_id: string; actor_label: string; entity_label: string; entity_live: boolean; item_label: string; details: Json }[] };
+  audit_module: { Args: { p_action: string }; Returns: string };
   brl: { Args: { p_cents: number }; Returns: string };
   bulk_audit_entries: { Args: { p_group_id: string; p_before: Json }; Returns: number };
   bulk_ids: { Args: { p_ids: string[]; p_what: string }; Returns: string[] };
@@ -1207,6 +1233,7 @@ export type Functions = {
   can_manage_tasks: { Args: { p_group_id: string }; Returns: boolean };
   can_read_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_read_attachment_object: { Args: { p_name: string }; Returns: boolean };
+  can_read_audit: { Args: { p_group_id: string; p_module: string }; Returns: boolean };
   can_read_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_read_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_read_tasks: { Args: { p_group_id: string }; Returns: boolean };
@@ -1228,7 +1255,7 @@ export type Functions = {
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
   control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };
   control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"] }; Returns: string };
-  control_item_place: { Args: { p_item_id: string; p_position: number }; Returns: undefined };
+  control_item_place: { Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] }; Returns: undefined };
   control_item_save_audiences: { Args: { p_item_id: string; p_group_id: string; p_audiences: Json }; Returns: undefined };
   control_item_snapshot: { Args: { p_item_id: string }; Returns: Json };
   control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"] }; Returns: undefined };
@@ -1279,6 +1306,7 @@ export type Functions = {
   fee_record_snapshot: { Args: { p_record_id: string }; Returns: Json };
   finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
+  flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
   group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; finance_role: Enums["module_role"]; inventory_role: Enums["module_role"]; associates_role: Enums["module_role"]; tasks_role: Enums["module_role"]; associate_id: string }[] };
   ignore_statement_line: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
@@ -1308,6 +1336,9 @@ export type Functions = {
   import_sections: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_statement_lines: { Args: { p_account_id: string; p_profile_id: string; p_profile_settings: Json; p_file_name: string; p_period_from: string; p_period_to: string; p_opening_balance_cents: number; p_closing_balance_cents: number; p_lines: Json }; Returns: Json };
   import_task_events: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_task_new_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_task_plans: { Args: { p_group_id: string; p_rows: Json }; Returns: number };
+  import_task_responsible_aliases: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_tasks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_text: { Args: { p_row: Json; p_key: string }; Returns: string };
   inventory_add_lot: { Args: { p_material_id: string; p_location_id: string; p_quantity: number; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string; p_for_sale?: boolean; p_sale_price_cents?: number }; Returns: string };
@@ -1374,8 +1405,11 @@ export type Functions = {
   next_category_position: { Args: { p_parent_id: string }; Returns: number };
   open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
+  payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
   preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
   realized_by_month: { Args: { p_group_id: string; p_year: number }; Returns: { category_id: string; month: number; amount_cents: number }[] };
+  receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
+  receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
   reject_reconciliation_suggestion: { Args: { p_statement_line_id: string; p_ledger_entry_id: string }; Returns: undefined };
   relative_link_snapshot: { Args: { p_link_id: string }; Returns: Json };
   relatives_check_associate: { Args: { p_associate_id: string }; Returns: string };
@@ -1418,6 +1452,7 @@ export type Functions = {
   set_ledger_entry_outside_statement: { Args: { p_entry_id: string; p_outside: boolean }; Returns: undefined };
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
   set_payment_method_default_account: { Args: { p_payment_method_id: string; p_account_id: string }; Returns: undefined };
+  set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string }; Returns: undefined };
   set_splits_associate: { Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string }; Returns: number };
   set_splits_category: { Args: { p_group_id: string; p_split_ids: string[]; p_category_id: string }; Returns: number };
   split_ledger_entry_splits: { Args: { p_group_id: string; p_split_ids: string[] }; Returns: number };
@@ -1436,7 +1471,7 @@ export type Functions = {
   task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };
-  task_event_delete: { Args: { p_event_id: string }; Returns: undefined };
+  task_event_delete: { Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
   task_event_is_mine: { Args: { p_event_id: string }; Returns: boolean };
   task_event_outcome_set: { Args: { p_event_id: string; p_outcome: string }; Returns: undefined };
@@ -1451,6 +1486,7 @@ export type Functions = {
   task_pending_set: { Args: { p_kind: string; p_id: string; p_fields: string[] }; Returns: undefined };
   task_people_json: { Args: { p_task_id: string }; Returns: Json };
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string }; Returns: undefined };
+  task_plan_months_save: { Args: { p_plan_id: string; p_months: Json }; Returns: number };
   task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };
   task_responsibles_json: { Args: { p_task_id: string }; Returns: Json };
   task_save: { Args: { p_group_id: string; p_task_id: string; p_plan_id: string; p_kind: Enums["task_kind"]; p_cadence: Enums["task_cadence"]; p_title: string; p_short: string; p_event_id: string; p_starts_on: string; p_due_on: string; p_date_text: string; p_months: number[]; p_section_ids: string[]; p_remind_days: number; p_notes: string; p_responsibles: Json; p_origins: Json; p_unit?: string; p_group_line?: boolean; p_people?: string[]; p_due_kind?: string; p_stages?: Json; p_pending_fields?: string[] }; Returns: string };
