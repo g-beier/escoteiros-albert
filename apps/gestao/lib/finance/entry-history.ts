@@ -88,7 +88,7 @@ function splitChanges(before: Split[], after: Split[], names: HistoryNames): His
 
 const FIELDS: { key: keyof Snapshot; label: string; show: (value: unknown, names: HistoryNames) => string }[] = [
   { key: "entry_date", label: "Data", show: date },
-  { key: "name", label: "Histórico", show: text },
+  { key: "name", label: "Nome do lançamento", show: text },
   { key: "account_id", label: "Conta", show: (value, names) => name(names.accounts, value) },
   { key: "payment_method_id", label: "Forma de pagamento", show: (value, names) => name(names.paymentMethods, value) },
   { key: "document", label: "Documento", show: text },

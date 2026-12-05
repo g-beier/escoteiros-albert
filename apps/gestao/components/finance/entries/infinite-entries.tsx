@@ -39,7 +39,7 @@ function useNarrow() {
  */
 const SORT_NAMES = {
   data: "data",
-  historico: "histórico",
+  historico: "nome do lançamento",
   conta: "conta",
   forma: "forma de pagamento",
   valor: "valor",

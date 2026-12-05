@@ -35,7 +35,7 @@ export async function createEntry(page: Page, entry: NewEntry) {
     .getByRole("radio", { name: entry.direction === "entrada" ? "Entrada (receita)" : "Saída (despesa)" })
     .click();
   if (entry.date) await page.getByLabel("Data", { exact: true }).fill(entry.date);
-  await page.getByLabel("Histórico").fill(entry.name);
+  await page.getByLabel("Nome do lançamento").fill(entry.name);
   await page.getByLabel(/^Valor total/).fill(entry.total);
   await chooseOption(page, "Forma de pagamento", "PIX");
   await chooseOption(page, "Conta", entry.account);

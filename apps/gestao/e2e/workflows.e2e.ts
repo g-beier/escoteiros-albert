@@ -125,8 +125,8 @@ test("importar lancamentos.csv, agrupar no Detalhamento e desagrupar", async ({ 
   await bar.getByRole("button", { name: "Agrupar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   // o formulário começa com os dados do lançamento do primeiro rateio marcado; o histórico é escolhido aqui
-  await expect(dialog.getByLabel("Histórico")).toHaveValue(one);
-  await dialog.getByLabel("Histórico").fill(`${tag} junto`);
+  await expect(dialog.getByLabel("Nome do lançamento")).toHaveValue(one);
+  await dialog.getByLabel("Nome do lançamento").fill(`${tag} junto`);
   await dialog.getByRole("button", { name: "Agrupar", exact: true }).click();
   await expect(page.getByText("2 lançamentos agrupados em um só.")).toBeVisible();
   const merged = `${tag} junto`;
@@ -210,7 +210,7 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
     await line.getByRole("link", { name: "Criar lançamento" }).click();
     await expect(page).toHaveURL(/\/financeiro\/lancamentos\/novo\?linha=/);
     await expect(page.getByLabel(/^Valor total/)).toHaveValue("1.500,00");
-    await page.getByLabel("Histórico").fill(name);
+    await page.getByLabel("Nome do lançamento").fill(name);
     if (!(await page.getByLabel("Forma de pagamento", { exact: true }).textContent())?.includes("PIX"))
       await chooseOption(page, "Forma de pagamento", "PIX");
     const split = page.getByRole("group", { name: "Rubrica 1" });

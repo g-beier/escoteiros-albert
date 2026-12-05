@@ -2,17 +2,24 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
-import { useState } from "react";
-import { IconLink, IconPencil, IconPlus } from "@tabler/icons-react";
+import { startTransition, useActionState, useState } from "react";
+import { IconCoin, IconLink, IconPencil, IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
+import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { OptionCombobox, OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
-import { addRelative, unlinkRelative, updateRelative } from "@/app/(associados)/associados/actions";
+import {
+  addRelative,
+  setFinancialRelative,
+  unlinkRelative,
+  updateRelative,
+} from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import {
   KINSHIPS,
@@ -32,7 +39,8 @@ const kinshipOptions = KINSHIPS.map((value) => ({ value, label: kinshipLabels[va
 type Open = { kind: "novo" | "vincular" } | { kind: "editar" | "desvincular"; link: RelativeLink } | null;
 
 /**
- * Responsáveis do jovem: mãe, pai ou outro (irmã, avó…), com responsável legal e financeiro. Quem edita adiciona um
+ * Responsáveis do jovem: mãe, pai ou outro (irmã, avó…), com responsável legal e um único responsável financeiro (o "$",
+ * 069: as mensalidades se agrupam por ele; o primeiro cadastrado já é o financeiro). Quem edita adiciona um
  * novo, vincula um já cadastrado (ex.: a mãe do irmão), edita e desvincula. Um responsável compartilhado por irmãos
  * tem as mesmas situações no controle de dados em todos eles.
  */
@@ -62,7 +70,7 @@ export function AssociateRelatives({
       <SectionHeader
         title="Responsáveis"
         titleId="relatives-title"
-        description="Mãe, pai ou outra pessoa que acompanha o jovem. Irmãos compartilham o mesmo responsável: vincule o já cadastrado."
+        description="Mãe, pai ou outra pessoa que acompanha o jovem. Irmãos compartilham o mesmo responsável: vincule o já cadastrado. O $ marca o responsável financeiro, um só por jovem, que agrupa os irmãos nas mensalidades."
       >
         <SectionCount>
           {links.length} {links.length === 1 ? "responsável" : "responsáveis"}
@@ -81,7 +89,10 @@ export function AssociateRelatives({
         )}
       </SectionHeader>
       {ordered.length === 0 ? (
-        <EmptyState title="Nenhum responsável cadastrado." />
+        <EmptyState
+          title="Nenhum responsável cadastrado."
+          description="O primeiro responsável cadastrado já fica como responsável financeiro, usado nas mensalidades."
+        />
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[620px]">
@@ -90,6 +101,7 @@ export function AssociateRelatives({
               <TableRow className="hover:bg-transparent">
                 <TableHead>Nome</TableHead>
                 <TableHead className={cn("w-28")}>Parentesco</TableHead>
+                <TableHead className={cn("w-24")}>Financeiro</TableHead>
                 <TableHead>Papel</TableHead>
                 {canEdit && (
                   <TableHead className={cn("w-48")}>
@@ -119,6 +131,9 @@ export function AssociateRelatives({
                     )}
                   </TableCell>
                   <TableCell>{kinshipText(link)}</TableCell>
+                  <TableCell>
+                    <FinancialToggle link={link} canEdit={canEdit} />
+                  </TableCell>
                   <TableCell className={cn("whitespace-normal text-muted-foreground")}>
                     {roleText(link) || "—"}
                   </TableCell>
@@ -195,7 +210,52 @@ export function AssociateRelatives({
   );
 }
 
-/** Adicionar novo, vincular existente ou editar: parentesco (descrição quando "outro"), legal e financeiro. */
+/**
+ * "$" do responsável financeiro: marcado no atual; nos outros, clicar torna aquele o financeiro (o atual deixa de ser).
+ * Não desmarca: o jovem com responsável tem sempre um financeiro.
+ */
+function FinancialToggle({ link, canEdit }: { link: RelativeLink; canEdit: boolean }) {
+  const [state, formAction, pending] = useActionState<ActionResult, FormData>(setFinancialRelative, {});
+  useActionToast(state);
+  const label = `Responsável financeiro: ${link.relative_name}`;
+  if (link.financial)
+    return (
+      <Toggle
+        variant="outline"
+        size="sm"
+        pressed
+        aria-label={label}
+        title="É o responsável financeiro do jovem"
+        className="pointer-events-none"
+        tabIndex={-1}
+      >
+        <IconCoin aria-hidden />
+      </Toggle>
+    );
+  if (!canEdit) return <span className="sr-only">Não é o responsável financeiro</span>;
+  // Toggle (Base UI) é sempre type="button": envia pela própria action, sem formulário
+  const choose = () => {
+    const data = new FormData();
+    data.set("linkId", link.id);
+    startTransition(() => formAction(data));
+  };
+  return (
+    <Toggle
+      variant="outline"
+      size="sm"
+      pressed={false}
+      onPressedChange={choose}
+      disabled={pending}
+      aria-label={label}
+      title="Tornar este o responsável financeiro (o atual deixa de ser)"
+      className="text-muted-foreground"
+    >
+      <IconCoin aria-hidden />
+    </Toggle>
+  );
+}
+
+/** Adicionar novo, vincular existente ou editar: parentesco (descrição quando "outro") e legal. O financeiro é o "$". */
 function RelativeDialog({
   mode,
   associate,
@@ -218,9 +278,10 @@ function RelativeDialog({
   const [relativeAssociateId, setRelativeAssociateId] = useState(link?.relative_associate_id ?? "");
   const [kinship, setKinship] = useState<string>(link?.kinship ?? "mae");
   const [legal, setLegal] = useState(link?.legal ?? true);
-  const [financial, setFinancial] = useState(link?.financial ?? false);
   const others = associates.filter((a) => a.value !== associate.id);
-  const hidden: Record<string, string> = { kinship, legal: legal ? "on" : "", financial: financial ? "on" : "" };
+  // o financeiro não muda aqui (é o "$" da lista): a edição mantém o atual; novo/vincular deixa o banco decidir
+  // (o primeiro responsável do jovem já entra como financeiro)
+  const hidden: Record<string, string> = { kinship, legal: legal ? "on" : "", financial: link?.financial ? "on" : "" };
   if (mode === "editar")
     Object.assign(hidden, { linkId: link!.id, relativeId: link!.relative_id, relativeAssociateId });
   else
@@ -306,14 +367,7 @@ function RelativeDialog({
         <Checkbox id="relative-legal" checked={legal} onCheckedChange={(checked) => setLegal(checked === true)} />
         <Label htmlFor="relative-legal">Responsável legal</Label>
       </div>
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="relative-financial"
-          checked={financial}
-          onCheckedChange={(checked) => setFinancial(checked === true)}
-        />
-        <Label htmlFor="relative-financial">Responsável financeiro</Label>
-      </div>
+      <span aria-hidden className="hidden sm:block" />
       {mode !== "vincular" && (
         <Field
           id="relative-associate"

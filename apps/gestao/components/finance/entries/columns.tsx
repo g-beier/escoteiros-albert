@@ -51,7 +51,7 @@ export function useHiddenColumns(): ReadonlySet<EntryColumnId> {
   return useContext(ColumnsContext)?.hidden ?? ALL_VISIBLE;
 }
 
-/** Botão "Colunas" da linha de filtros: marca as colunas visíveis (Data, Histórico e Valor são fixas). */
+/** Botão "Colunas" da linha de filtros: marca as colunas visíveis (Data, Lançamento e Valor são fixas). */
 export function ColumnsMenu() {
   const api = useContext(ColumnsContext);
   if (!api) return null;

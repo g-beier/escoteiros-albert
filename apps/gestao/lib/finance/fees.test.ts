@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  annualAmounts,
   brazilHolidays,
   buildFeeRows,
   cellState,
   feeAmounts,
   feeBalance,
+  feePayers,
+  siblingPrices,
+  withAdultExemptions,
+  groupFeeSuggestions,
   monthsInGroup,
   priceForAssociate,
   dueDate,
@@ -85,6 +90,127 @@ describe("suggestFeeMonths", () => {
       { associateId: "a", month: 4, splitId: "s1", status: "pago" },
       { associateId: "a", month: 5, splitId: "s2", status: "pago" },
     ]);
+  });
+});
+
+describe("groupFeeSuggestions", () => {
+  const split = (splitId: string, entryDate: string): FeeSplit => ({
+    splitId,
+    associateId: "a",
+    entryId: `e-${splitId}`,
+    entryDate,
+    amountCents: 6000,
+    description: "Mensalidade",
+    linkedPeriods: [],
+  });
+  it("junta por rateio, na ordem da data, com os meses em ordem", () => {
+    const groups = groupFeeSuggestions(
+      [
+        { associateId: "a", month: 5, splitId: "s2", status: "pago" },
+        { associateId: "a", month: 4, splitId: "s2", status: "atencao", note: "pagou R$ 30,00 de R$ 60,00" },
+        { associateId: "a", month: 3, splitId: "s1", status: "pago" },
+        { associateId: "a", month: 6, splitId: "sumiu", status: "pago" },
+      ],
+      { a: [split("s2", "2026-04-02"), split("s1", "2026-03-05")] },
+    );
+    expect(groups.map((g) => [g.split.splitId, g.months.map((m) => m.month)])).toEqual([
+      ["s1", [3]],
+      ["s2", [4, 5]],
+    ]);
+  });
+});
+
+describe("feePayers", () => {
+  it("irmãos ficam com o mesmo responsável; a mãe associada entra na família", () => {
+    const payers = feePayers([
+      { associateId: "bruno", relativeId: "marta", relativeName: "Marta", relativeAssociateId: "marta-escotista" },
+      { associateId: "lia", relativeId: "marta", relativeName: "Marta", relativeAssociateId: "marta-escotista" },
+      { associateId: "caio", relativeId: "paulo", relativeName: "Paulo", relativeAssociateId: null },
+    ]);
+    expect(payers.bruno).toEqual({ key: "marta", name: "Marta" });
+    expect(payers.lia).toEqual(payers.bruno);
+    expect(payers["marta-escotista"]).toEqual(payers.bruno);
+    expect(payers.caio).toEqual({ key: "paulo", name: "Paulo" });
+    expect(payers.edu).toBeUndefined();
+  });
+});
+
+describe("desconto de irmãos e adulto isento (070)", () => {
+  const price = { monthlyCents: 6000, discountPct: 0, deadline: null, siblingDiscountPct: 25, siblingDiscountFrom: 2 };
+  const kid = (id: string, birthDate: string | null, extra = {}) => ({
+    id,
+    name: id,
+    branch: "escoteiro",
+    active: true,
+    birthDate,
+    ...extra,
+  });
+  const payers = {
+    ana: { key: "mae", name: "Mãe" },
+    bia: { key: "mae", name: "Mãe" },
+    caio: { key: "mae", name: "Mãe" },
+    davi: { key: "pai", name: "Pai" },
+  };
+  it("do 2º irmão em diante, do mais velho para o mais novo; sem nascimento por último", () => {
+    const result = siblingPrices(
+      [kid("bia", "2015-01-01"), kid("ana", "2012-05-01"), kid("caio", null), kid("davi", "2014-01-01")],
+      payers,
+      [],
+      price,
+    );
+    expect(result).toEqual({ bia: { rank: 2, monthlyCents: 4500 }, caio: { rank: 3, monthlyCents: 4500 } });
+  });
+  it("isento, inativo e adulto não contam; a partir do 3º", () => {
+    const result = siblingPrices(
+      [kid("ana", "2012-05-01"), kid("bia", "2015-01-01"), kid("caio", "2016-01-01")],
+      payers,
+      [{ associateId: "ana", reason: "bolsa" }],
+      { ...price, siblingDiscountFrom: 3 },
+    );
+    expect(result).toEqual({});
+  });
+  it("sem percentual, nada", () => {
+    expect(
+      siblingPrices([kid("ana", null), kid("bia", null)], payers, [], { ...price, siblingDiscountPct: 0 }),
+    ).toEqual({});
+  });
+  it("o individual vale por cima do desconto de irmão", () => {
+    expect(priceForAssociate(price, undefined, 4500)?.monthlyCents).toBe(4500);
+    expect(priceForAssociate(price, 3000, 4500)?.monthlyCents).toBe(3000);
+    expect(priceForAssociate(price, undefined, undefined)?.monthlyCents).toBe(6000);
+  });
+  it("anuidade do irmão: 10 mensalidades com o desconto de irmão e o integral reconhecido sobre elas", () => {
+    const own = priceForAssociate({ ...price, discountPct: 10, deadline: "2026-03-31" }, undefined, 4500)!;
+    expect(annualAmounts(own)).toEqual({ full: 45000, discounted: 40500 });
+    const split = {
+      splitId: "s",
+      associateId: "bia",
+      entryId: "e",
+      entryDate: "2026-03-10",
+      amountCents: 40500,
+      description: "anuidade",
+      linkedPeriods: [],
+    };
+    expect(suggestFeeMonths(2026, [split], [], own).filter((s) => s.integral)).toHaveLength(10);
+    expect(feeBalance({ exemption: null }, [split], 2026, own)).toMatchObject({
+      expected: 40500,
+      open: 0,
+      integral: true,
+    });
+  });
+  it("adulto ativo é isento por padrão, a não ser que pague", () => {
+    const people = [
+      { id: "edu", branch: "adulto", active: true },
+      { id: "fab", branch: "adulto", active: true },
+      { id: "gil", branch: "adulto", active: false },
+      { id: "ana", branch: "escoteiro", active: true },
+    ];
+    const result = withAdultExemptions(people, [{ associateId: "fab", reason: "diretoria" }], new Set(["hal"]));
+    expect(result.map((e) => `${e.associateId}:${e.automatic ? "auto" : e.reason}`)).toEqual([
+      "fab:diretoria",
+      "edu:auto",
+    ]);
+    expect(withAdultExemptions(people, [], new Set(["edu"])).map((e) => e.associateId)).toEqual(["fab"]);
   });
 });
 

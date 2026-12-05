@@ -254,7 +254,7 @@ pessoa id;pessoa;nascimento;tipo;cargo;seção;início;fim;eleito
 | `parentesco` | sim | `mãe`, `pai`, `outro` | mãe, pai ou outro. | mãe |
 | `descrição do parentesco` (ou `descricao`, `qual parentesco`) | se parentesco outro | texto (até 40) | Ex.: avó, tia, irmã. |  |
 | `legal` (ou `responsavel legal`) |  | sim/não | Responsável legal. Na criação, vazio = não. | sim |
-| `financeiro` (ou `responsavel financeiro`) |  | sim/não | Responsável financeiro. Na criação, vazio = não. | sim |
+| `financeiro` (ou `responsavel financeiro`) |  | sim/não | Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro responsável do jovem já entra como financeiro. | sim |
 | `associado` (ou `e associado`) |  | texto (até 120) | Se o responsável também é associado (adulto), o nome dele em pessoas.csv. |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 200) | Observação sobre o responsável. |  |
 

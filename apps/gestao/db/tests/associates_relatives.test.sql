@@ -2,7 +2,7 @@
 -- Valor inicial no cadastro, responsável compartilhado por irmãos, situações do responsável, "a remover"
 -- no desligamento, desvincular, permissões e isolamento entre grupos. Rode com `npm run test:db`.
 begin;
-select plan(79);
+select plan(87);
 \ir _fixture.psql
 
 select id as email from public.control_items where group_id = :'gid_a' and name = 'Contatos no e-mail do GEAS' \gset
@@ -100,6 +100,23 @@ select is((select kinship || '|' || kinship_note || '|' || legal || '|' || finan
 select lives_ok(format($$select public.relatives_update_link(%L, 'mae', 'ignorado?', true, false)$$, :'link_bia_mae'), 'volta para mãe');
 select throws_like(format($$select public.relatives_update_link(%L, 'outro', null, false, false)$$, :'link_bia_mae'), 'Descreva o parentesco%', 'outro sem descrição na edição');
 
+-- Um único responsável financeiro por jovem (069): o "$" marca um e desmarca o outro; desmarcar ou desvincular passa adiante.
+select is((select string_agg(relative_name || ':' || financial, ',' order by position) from public.relative_link_rows where associate_id = :'ana'),
+  'Mara Teste:true,Lu Teste:false', 'primeiro responsável já é o financeiro; o segundo não');
+select id as link_ana_irma from public.relative_links where relative_id = :'irma' \gset
+select lives_ok(format($$select public.relatives_set_financial(%L)$$, :'link_ana_irma'), '$ na irmã');
+select is((select string_agg(relative_name || ':' || financial, ',' order by position) from public.relative_link_rows where associate_id = :'ana'),
+  'Mara Teste:false,Lu Teste:true', 'a irmã passa a ser a financeira; a mãe deixa de ser');
+select is((select financial from public.relative_links where id = :'link_bia_mae'), true, 'na outra filha a mãe continua financeira');
+select lives_ok(format($$select public.relatives_update_link(%L, 'outro', 'irmã', false, false)$$, :'link_ana_irma'), 'desmarca a irmã no formulário');
+select is((select string_agg(relative_name || ':' || financial, ',' order by position) from public.relative_link_rows where associate_id = :'ana'),
+  'Mara Teste:true,Lu Teste:false', 'desmarcar passa a marca para a mãe (legal)');
+select public.associates_create(:'gid_a', 'Caio Teste', 'escoteiro', null, null, null, null, null, null) as caio \gset
+select public.relatives_create(:'caio', 'Tio Teste', 'outro', 'tio', false, false, null) as tio \gset
+select public.relatives_create(:'caio', 'Avó Teste', 'outro', 'avó', true, false, null) as avo \gset
+select lives_ok(format($$select public.relatives_unlink(%L)$$, (select id from public.relative_links where relative_id = :'tio')), 'desvincula o financeiro');
+select is((select relative_name || ':' || financial from public.relative_link_rows where associate_id = :'caio'), 'Avó Teste:true', 'o próximo responsável vira o financeiro');
+
 select lives_ok(format($$select public.relatives_rename(%L, 'Mara Teste', %L, null)$$, :'mae', :'edu'), 'vincula a mãe a um associado depois');
 select is((select count(*)::int from public.control_statuses where relative_id = :'mae'), 6, 'situações já gravadas ficam como estão');
 select lives_ok(format($$select public.relatives_rename(%L, 'Mara Teste Silva', null, ' mora perto ')$$, :'mae'), 'renomeia');
@@ -162,7 +179,7 @@ select throws_like(format($$select public.control_status_clear_relative(%L, %L)$
 select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a'
-  and action in ('relative.created', 'relative.linked', 'relative.link_updated', 'relative.unlinked', 'relative.updated')), 12, 'responsáveis auditados');
+  and action in ('relative.created', 'relative.linked', 'relative.link_updated', 'relative.unlinked', 'relative.updated')), 17, 'responsáveis auditados');
 
 select * from finish();
 rollback;

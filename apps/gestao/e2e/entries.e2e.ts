@@ -81,7 +81,7 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
     await search(page, tag);
     await entryRow(page, income).getByRole("link", { name: income }).click();
     await expect(page.getByRole("heading", { name: income })).toBeVisible();
-    await page.getByLabel("Histórico", { exact: true }).fill(`${income} editada`);
+    await page.getByLabel("Nome do lançamento", { exact: true }).fill(`${income} editada`);
     await page.getByLabel("Documento (opcional)").fill("Recibo 7");
     await page.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(page.getByText("Alterações salvas.")).toBeVisible();
@@ -114,7 +114,7 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
 test("o formulário não salva enquanto o rateio não confere", async ({ page }) => {
   await page.goto("/financeiro/lancamentos/novo");
   await page.getByRole("radio", { name: "Saída (despesa)" }).click();
-  await page.getByLabel("Histórico").fill(uniqueName("Rascunho"));
+  await page.getByLabel("Nome do lançamento").fill(uniqueName("Rascunho"));
   await page.getByLabel(/^Valor total/).fill("10,00");
   await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
   await page

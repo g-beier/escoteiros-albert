@@ -47,7 +47,7 @@ test("fluxo de caixa: XLSX e CSV com o lançamento do período", async ({ reques
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-type"]).toBe("text/csv; charset=utf-8");
   const text = await csv.text();
-  expect(text.split(/\r?\n/)[0]).toContain("Histórico");
+  expect(text.split(/\r?\n/)[0]).toContain("Lançamento");
   expect(text).toContain(name);
   expect(text).toContain("conta de março");
 

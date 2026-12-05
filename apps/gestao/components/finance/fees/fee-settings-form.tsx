@@ -32,15 +32,19 @@ const ruleOptions = [
   { value: "fim_do_mes", label: "Último dia do mês" },
 ];
 
-type YearDraft = { monthly: string; discount: string; deadline: string };
+type YearDraft = { monthly: string; discount: string; deadline: string; siblingDiscount: string; siblingFrom: string };
 
 function yearDraft(year: number, price?: FeePrice): YearDraft {
   return {
     monthly: price ? centsToInput(price.monthlyCents) : "",
     discount: price ? String(price.discountPct).replace(".", ",") : "0",
     deadline: price ? (price.deadline ?? "") : `${year}-03-31`,
+    siblingDiscount: String(price?.siblingDiscountPct ?? 0).replace(".", ","),
+    siblingFrom: String(price?.siblingDiscountFrom ?? 2),
   };
 }
+
+const SIBLING_FROM_OPTIONS = [2, 3, 4, 5].map((n) => ({ value: String(n), label: `A partir do ${n}º irmão` }));
 
 function registrationDraft(settings: RegistrationSettings): RegistrationSettingsDraft {
   return {
@@ -88,7 +92,9 @@ export function BillingSettingsForm({
     const original = yearDraft(editedYear, prices[editedYear]);
     return draft.monthly !== original.monthly ||
       draft.discount !== original.discount ||
-      draft.deadline !== original.deadline
+      draft.deadline !== original.deadline ||
+      draft.siblingDiscount !== original.siblingDiscount ||
+      draft.siblingFrom !== original.siblingFrom
       ? [{ year: editedYear, ...draft }]
       : [];
   });
@@ -104,6 +110,17 @@ export function BillingSettingsForm({
 
   const monthlyCents = parseMoneyToCents(annual.monthly);
   const discountPct = Number(annual.discount.replace(",", ".")) || 0;
+  const siblingPct = Number(annual.siblingDiscount.replace(",", ".")) || 0;
+  // anuidade do irmão com desconto: as 10 mensalidades com o desconto de irmão e, sobre elas, o desconto do integral
+  const siblingMonthly =
+    monthlyCents && monthlyCents > 0 && siblingPct > 0 ? Math.round((monthlyCents * (100 - siblingPct)) / 100) : null;
+  const siblingYear =
+    siblingMonthly !== null
+      ? {
+          monthly: siblingMonthly,
+          ...annualAmounts({ monthlyCents: siblingMonthly, discountPct, deadline: annual.deadline || null }),
+        }
+      : null;
   const preview =
     monthlyCents && monthlyCents > 0
       ? annualAmounts({ monthlyCents, discountPct, deadline: annual.deadline || null })
@@ -194,7 +211,7 @@ export function BillingSettingsForm({
           <SectionHeader
             title="Valor e desconto por ano"
             titleId="fee-year-title"
-            description="As mensalidades vão de março a dezembro. O desconto vale para quem paga as 10 de uma vez até a data escolhida."
+            description="As mensalidades vão de março a dezembro. O desconto do integral vale para quem paga as 10 de uma vez até a data escolhida. Adultos são isentos por padrão; quem quiser pagar é marcado no menu da linha, na grade."
           />
           <SectionBody>
             <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -242,6 +259,32 @@ export function BillingSettingsForm({
                 />
               </div>
             </div>
+            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-sibling-discount">Desconto de irmãos (%)</Label>
+                <Input
+                  id="fee-sibling-discount"
+                  name="siblingDiscount"
+                  inputMode="decimal"
+                  value={annual.siblingDiscount}
+                  onChange={(event) => updateAnnual({ siblingDiscount: event.target.value })}
+                  className="num"
+                />
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor="fee-sibling-from">Começa a contar</Label>
+                <OptionSelect
+                  id="fee-sibling-from"
+                  value={annual.siblingFrom}
+                  onValueChange={(siblingFrom) => updateAnnual({ siblingFrom })}
+                  options={SIBLING_FROM_OPTIONS}
+                />
+              </div>
+              <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+                Irmãos são os jovens com o mesmo responsável financeiro, contados do mais velho para o mais novo (os
+                isentos não contam). Um valor individual vale por cima do desconto.
+              </p>
+            </div>
             {preview && (
               <p className="m-0 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
                 Total sem desconto: <strong className="num text-foreground">{money(preview.full / 100)}</strong>
@@ -250,6 +293,21 @@ export function BillingSettingsForm({
                     {" "}
                     · com desconto até <span className="num">{dateBR(annual.deadline)}</span>:{" "}
                     <strong className="num text-success">{money(preview.discounted / 100)}</strong>
+                  </>
+                )}
+                {siblingYear && (
+                  <>
+                    <br />
+                    Irmão a partir do {annual.siblingFrom}º:{" "}
+                    <strong className="num text-success">{money(siblingYear.monthly / 100)}</strong>/mês · ano{" "}
+                    <strong className="num text-foreground">{money(siblingYear.full / 100)}</strong>
+                    {discountPct > 0 && annual.deadline && (
+                      <>
+                        {" "}
+                        · integral até <span className="num">{dateBR(annual.deadline)}</span>:{" "}
+                        <strong className="num text-success">{money(siblingYear.discounted / 100)}</strong>
+                      </>
+                    )}
                   </>
                 )}
               </p>

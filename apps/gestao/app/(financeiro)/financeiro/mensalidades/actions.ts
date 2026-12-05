@@ -54,28 +54,61 @@ export async function setFeeRecord(payload: unknown): Promise<FeeResult> {
   return error ? { error } : done();
 }
 
+const suggestionItems = z
+  .array(
+    z.object({
+      associateId: z.uuid(),
+      year,
+      month,
+      splitId: z.uuid(),
+      status: z.enum(["pago", "atencao"]).default("pago"),
+      note: z.string().max(200).optional(),
+    }),
+  )
+  .min(1)
+  .max(5000);
+
+const mensalidades = (count: number) => `${count} ${count === 1 ? "mensalidade" : "mensalidades"}`;
+
 /** Confirma sugestões (pago + vínculo ao rateio) em lote. */
 export async function confirmFeeSuggestions(items: unknown): Promise<FeeResult> {
-  const parsed = z
-    .array(
-      z.object({
-        associateId: z.uuid(),
-        year,
-        month,
-        splitId: z.uuid(),
-        status: z.enum(["pago", "atencao"]).default("pago"),
-        note: z.string().max(200).optional(),
-      }),
-    )
-    .min(1)
-    .max(5000)
-    .safeParse(items);
+  const parsed = suggestionItems.safeParse(items);
   if (!parsed.success) return { error: "Nenhuma sugestão para confirmar." };
   let count = 0;
   const error = await write(FEES, async (db) => {
     count = await fees.confirmSuggestions(db, parsed.data);
   });
-  return error ? { error } : done(`${count} ${count === 1 ? "mensalidade confirmada" : "mensalidades confirmadas"}.`);
+  return error ? { error } : done(`${mensalidades(count)} ${count === 1 ? "confirmada" : "confirmadas"}.`);
+}
+
+/** Desfaz sugestões recém-confirmadas (os meses mexidos depois ficam como estão). */
+export async function undoFeeSuggestions(items: unknown): Promise<FeeResult> {
+  const parsed = suggestionItems.safeParse(items);
+  if (!parsed.success) return { error: "Nada para desfazer." };
+  let count = 0;
+  const error = await write(FEES, async (db) => {
+    count = await fees.undoSuggestions(db, parsed.data);
+  });
+  if (error) return { error };
+  const kept = parsed.data.length - count;
+  return done(
+    `${mensalidades(count)} ${count === 1 ? "desfeita" : "desfeitas"}` +
+      (kept > 0
+        ? `; ${kept} já ${kept === 1 ? "tinha sido alterada e ficou" : "tinham sido alteradas e ficaram"}.`
+        : "."),
+  );
+}
+
+/** Adulto (isento por padrão, 070) passa a pagar mensalidade no ano, ou volta a ser isento. */
+export async function setFeeAdultPays(associateId: unknown, yearValue: unknown, pays: unknown): Promise<FeeResult> {
+  const parsed = z
+    .object({ associateId: z.uuid(), year, pays: z.boolean() })
+    .safeParse({ associateId, year: yearValue, pays });
+  if (!parsed.success) return { error: "Dados inválidos." };
+  const { associateId: id, year: y, pays: on } = parsed.data;
+  const error = await write(FEES, (db) => fees.setAdultPays(db, id, y, on));
+  if (error) return { error };
+  return done(on ? `Passa a pagar mensalidade em ${y}.` : `Volta a ser isento em ${y}.`);
 }
 
 /** Isenta o associado no ano (motivo) ou remove a isenção (motivo vazio). */
@@ -129,6 +162,23 @@ const yearSettingsSchema = z.object({
   deadline: z
     .union([z.iso.date({ message: "Informe uma data válida para o fim do desconto." }), z.literal("")])
     .transform((value) => value || null),
+  siblingDiscount: z
+    .string()
+    .trim()
+    .default("0")
+    .transform((value) => Number(value.replace(",", ".") || "0"))
+    .pipe(
+      z
+        .number({ message: "Informe o desconto de irmãos como percentual, por exemplo, 20 para 20%." })
+        .min(0, "Informe um desconto de irmãos entre 0 e 100%.")
+        .max(100, "Informe um desconto de irmãos entre 0 e 100%."),
+    ),
+  siblingFrom: z.coerce
+    .number()
+    .int()
+    .min(2, "O desconto de irmãos começa do 2º ao 10º irmão.")
+    .max(10, "O desconto de irmãos começa do 2º ao 10º irmão.")
+    .default(2),
 });
 
 export async function saveBillingSettings(
@@ -166,7 +216,7 @@ export async function saveBillingSettings(
   for (const draft of drafts.data) {
     const parsed = yearSettingsSchema.safeParse(draft);
     if (!parsed.success) return { ...zodFailure(parsed.error, "Confira os valores do ano."), editYear: draft.year };
-    const { year: settingsYear, monthly, discount, deadline } = parsed.data;
+    const { year: settingsYear, monthly, discount, deadline, siblingDiscount, siblingFrom } = parsed.data;
     if (discount > 0 && !deadline) {
       return {
         error: "Informe até que data o pagamento integral tem desconto.",
@@ -174,7 +224,14 @@ export async function saveBillingSettings(
         editYear: settingsYear,
       };
     }
-    changes.years.push({ year: settingsYear, monthlyCents: monthly, discountPct: discount, deadline });
+    changes.years.push({
+      year: settingsYear,
+      monthlyCents: monthly,
+      discountPct: discount,
+      deadline,
+      siblingDiscountPct: siblingDiscount,
+      siblingDiscountFrom: siblingFrom,
+    });
   }
   if (!changes.fees && !changes.registration && !changes.years.length) return {};
 

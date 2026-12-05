@@ -75,6 +75,11 @@ export async function updateLink(db: Db, linkId: string, input: LinkInput): Prom
   });
 }
 
+/** O "$": torna este o responsável financeiro do jovem (o anterior deixa de ser; 069). */
+export async function setFinancial(db: Db, linkId: string): Promise<void> {
+  await rpc(db, "relatives_set_financial", { p_link_id: linkId });
+}
+
 /** Nome, associado e observações do responsável (valem para todos os jovens ligados a ele). */
 export async function rename(
   db: Db,

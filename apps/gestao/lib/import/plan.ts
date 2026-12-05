@@ -654,12 +654,20 @@ function planFunctions(file: ReadFile, ctx: PlanContext): PlannedFile {
 function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
   const seen = new Map<string, number>();
+  // um único responsável financeiro por jovem (069): duas linhas "financeiro = sim" do mesmo jovem é erro
+  const financialLine = new Map<string, number>();
   for (const row of file.rows) {
     const v = row.values;
     const errors = [...row.errors];
     const warnings: string[] = [];
     const youth = citedPerson(ctx, v, errors);
     if (youth && youth.branch === "adulto") errors.push("só jovens têm responsáveis");
+    if (youth && v.financial === true) {
+      const youthKey = youth.id ?? `#${youth.line}`;
+      const other = financialLine.get(youthKey);
+      if (other !== undefined) errors.push(`só um responsável financeiro por jovem (já marcado na linha ${other})`);
+      else financialLine.set(youthKey, row.line);
+    }
     const name = str(v, "relative") ?? "";
     const kinship = str(v, "kinship");
     const note = str(v, "kinshipNote");

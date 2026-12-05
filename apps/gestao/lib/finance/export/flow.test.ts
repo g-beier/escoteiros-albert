@@ -37,7 +37,7 @@ it("fluxo, movimentações: datas, valores, ID OFX e totais", async () => {
 
 it("fluxo em CSV usa as mesmas colunas", () => {
   expect(toCsv(LEDGER_EXPORT_COLUMNS, [row("2026-03-01", -123456, ["FIT-1"])])).toBe(
-    "Data;Histórico;Conta;Forma pgto;Documento;Documentos;ID OFX;Valor\r\n" +
+    "Data;Lançamento;Conta;Forma pgto;Documento;Documentos;ID OFX;Valor\r\n" +
       "01/03/2026;Fulano;Conta corrente;PIX;;Pendente;FIT-1;-1234,56\r\n",
   );
 });

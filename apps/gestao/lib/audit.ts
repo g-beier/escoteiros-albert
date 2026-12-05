@@ -155,6 +155,7 @@ const ACTION_TITLES: Record<string, string> = {
   "fee.price_removed": "Tirou preço individual da mensalidade",
   "fee.settings_updated": "Alterou configurações das mensalidades",
   "fee.year_settings_updated": "Alterou mensalidades do ano",
+  "fee.adult_pays_set": "Mudou se o adulto paga mensalidade",
   "registration.settings_updated": "Alterou dados do registro anual",
   "donation_signature.updated": "Alterou a assinatura dos recibos",
   "payment_method.default_account_set": "Definiu a conta padrão",
@@ -279,6 +280,12 @@ const FIELD_LABELS: Record<string, string> = {
   elected: "Eleito",
   function_kind: "Função",
   section: "Seção",
+  monthly_cents: "Valor mensal (centavos)",
+  annual_discount_pct: "Desconto do integral (%)",
+  annual_deadline: "Prazo do desconto",
+  sibling_discount_pct: "Desconto de irmãos (%)",
+  sibling_discount_from: "Desconto a partir do irmão",
+  pays: "Paga mensalidade",
 };
 
 /** Valores de enumerações, por campo. */

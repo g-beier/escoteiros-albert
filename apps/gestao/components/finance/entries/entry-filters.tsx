@@ -190,9 +190,9 @@ export function EntryFilters({ view }: { view: EntryView }) {
         />
         <Input
           type="search"
-          aria-label="Buscar por histórico, descrição, associado ou ID OFX"
+          aria-label="Buscar por nome do lançamento, descrição, associado ou ID OFX"
           className={cn("h-7 pl-7", q.trim() && "border-primary")}
-          placeholder="Buscar histórico, descrição, associado ou ID OFX"
+          placeholder="Buscar nome, descrição, associado ou ID OFX"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
         />

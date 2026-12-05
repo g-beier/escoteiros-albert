@@ -62,7 +62,7 @@ export function DeleteEventDialog({
                     value="excluir"
                     disabled={!canDelete}
                     title={!canDelete ? "Você pode desvincular esta ação." : undefined}
-                    className="data-pressed:text-destructive"
+                    className="aria-pressed:border-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive/90 aria-pressed:hover:text-destructive-foreground"
                   >
                     Excluir também
                   </ToggleGroupItem>

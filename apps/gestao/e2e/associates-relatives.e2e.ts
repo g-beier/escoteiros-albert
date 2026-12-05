@@ -103,12 +103,17 @@ test("valor inicial, mãe compartilhada por irmãos e situação dela na matriz"
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nome").fill(mother);
   await expect(dialog.getByLabel("Qual parentesco")).toHaveCount(0);
-  await dialog.getByRole("checkbox", { name: "Responsável financeiro" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Responsável financeiro" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Adicionar responsável" }).click();
   await expect(page.getByText(`Responsável “${mother}” adicionado.`)).toBeVisible();
   const firstRow = relativesTable(page).getByRole("row").filter({ hasText: mother });
   await expect(firstRow).toContainText("Mãe");
-  await expect(firstRow).toContainText("responsável legal · financeiro");
+  await expect(firstRow).toContainText("responsável legal");
+  // o primeiro responsável já é o financeiro ("$" marcado)
+  await expect(firstRow.getByRole("button", { name: `Responsável financeiro: ${mother}` })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   // irmão: vincular a mesma mãe
   await createYouth(page, second);
@@ -165,6 +170,14 @@ test("valor inicial, mãe compartilhada por irmãos e situação dela na matriz"
     "href",
     new URL(fatherUrl).pathname,
   );
+  // "$": um único responsável financeiro; marcar o pai tira a marca da mãe
+  const financial = (name: string) =>
+    relativesTable(page).getByRole("button", { name: `Responsável financeiro: ${name}` });
+  await expect(financial(father)).toHaveAttribute("aria-pressed", "false");
+  await financial(father).click();
+  await expect(page.getByText("Responsável financeiro definido.")).toBeVisible();
+  await expect(financial(father)).toHaveAttribute("aria-pressed", "true");
+  await expect(financial(mother)).toHaveAttribute("aria-pressed", "false");
   const fatherCell = (item: string) => cell(page, item, `${father} (responsável de ${first})`);
   await page.goto(`/associados/controle?publico=jovens&q=${encodeURIComponent(first)}`);
   await expect(motherCell(page, shared, first)).toBeVisible();

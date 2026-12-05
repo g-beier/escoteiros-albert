@@ -299,6 +299,15 @@ export async function updateRelative(_previous: ActionResult, formData: FormData
   });
 }
 
+/** O "$" na lista de responsáveis: este passa a ser o responsável financeiro do jovem (único; o anterior deixa de ser). */
+export async function setFinancialRelative(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(associatesWriterOrError, async ({ db }) => {
+    await relatives.setFinancial(db, id(formData, "linkId"));
+    revalidate();
+    return "Responsável financeiro definido.";
+  });
+}
+
 export async function unlinkRelative(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesWriterOrError, async ({ db }) => {
     await relatives.unlink(db, id(formData, "linkId"));

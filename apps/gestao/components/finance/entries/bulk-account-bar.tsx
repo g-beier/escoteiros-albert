@@ -50,6 +50,7 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { OptionCombobox, OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import type { CategoryItem } from "@/lib/finance/categories";
 import { CategoryPicker } from "./category-picker";
+import { EntryNameLabel } from "./entry-name-label";
 import { useEntrySelection, type SelectedEntry } from "./entry-editor";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -493,7 +494,7 @@ export function BulkSplitBar({
         onConfirm={split}
         description={
           <>
-            Cada rateio marcado vira um lançamento próprio, com a data, o histórico, a conta, a forma e o documento do
+            Cada rateio marcado vira um lançamento próprio, com a data, o nome, a conta, a forma e o documento do
             lançamento de origem. Se todos os rateios de um lançamento forem marcados, o primeiro fica no original.
             Lançamento conciliado não muda.
           </>
@@ -668,7 +669,7 @@ function MergeDialog({
               />
             </div>
             <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="merge-name">Histórico</Label>
+              <EntryNameLabel htmlFor="merge-name" />
               <Input
                 id="merge-name"
                 value={data.name}

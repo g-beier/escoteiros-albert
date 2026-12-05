@@ -202,8 +202,8 @@ const quickEntrySchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Informe o histórico (quem pagou ou recebeu).")
-    .max(200, "Histórico: no máximo 200 caracteres."),
+    .min(2, "Informe o nome do lançamento (quem pagou ou recebeu).")
+    .max(200, "Nome do lançamento: no máximo 200 caracteres."),
   paymentMethodId: z.uuid("Escolha a forma de pagamento."),
   totalCents: z
     .number()

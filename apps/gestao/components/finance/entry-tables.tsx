@@ -58,7 +58,7 @@ const COLUMN_FILTERS: Record<string, FilterKey> = {
 
 export const COLUMN_SORTS: Record<string, ColumnSort> = {
   Data: { key: "data", labels: ["Mais antigas primeiro", "Mais recentes primeiro"] },
-  Histórico: { key: "historico", labels: ["A → Z", "Z → A"] },
+  Lançamento: { key: "historico", labels: ["A → Z", "Z → A"] },
   Conta: { key: "conta", labels: ["A → Z", "Z → A"] },
   "Forma pgto": { key: "forma", labels: ["A → Z", "Z → A"] },
   Valor: { key: "valor", labels: ["Menor → maior", "Maior → menor"] },
@@ -155,7 +155,7 @@ const HEAD_HELP: Record<string, string> = {
 
 const LEDGER_COLUMNS: Column[] = [
   { label: "Data", width: 96 },
-  { label: "Histórico", text: (row) => ("name" in row ? row.name : null) },
+  { label: "Lançamento", text: (row) => ("name" in row ? row.name : null) },
   { label: "Conta", width: 160, id: "conta" },
   { label: "Forma pgto", width: 136, id: "forma" },
   { label: "Documentos", width: 168, id: "documentos" },
@@ -164,7 +164,7 @@ const LEDGER_COLUMNS: Column[] = [
 ];
 const SPLIT_COLUMNS: Column[] = [
   { label: "Data", width: 96 },
-  { label: "Histórico", text: (row) => ("entry_name" in row ? row.entry_name : null) },
+  { label: "Lançamento", text: (row) => ("entry_name" in row ? row.entry_name : null) },
   { label: "Conta", width: 144, id: "conta" },
   { label: "Forma pgto", width: 128, id: "forma" },
   { label: "Documentos", width: 168, id: "documentos" },

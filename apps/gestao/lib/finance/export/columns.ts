@@ -20,7 +20,7 @@ export const ofxIds = (ids: string[] | null | undefined) => (ids ?? []).join(" "
 
 export const LEDGER_EXPORT_COLUMNS: Column<LedgerRow>[] = [
   { header: "Data", width: 12, type: "date", value: (r) => r.entry_date },
-  { header: "Histórico", width: 40, value: (r) => r.name },
+  { header: "Lançamento", width: 40, value: (r) => r.name },
   { header: "Conta", width: 22, value: (r) => r.account_name },
   { header: "Forma pgto", width: 18, value: (r) => r.payment_method_name },
   { header: "Documento", width: 16, value: (r) => r.document ?? "" },
@@ -31,7 +31,7 @@ export const LEDGER_EXPORT_COLUMNS: Column<LedgerRow>[] = [
 
 export const SPLIT_EXPORT_COLUMNS: Column<SplitRow>[] = [
   { header: "Data", width: 12, type: "date", value: (r) => r.entry_date },
-  { header: "Histórico", width: 34, value: (r) => r.entry_name },
+  { header: "Lançamento", width: 34, value: (r) => r.entry_name },
   { header: "Conta", width: 22, value: (r) => r.account_name },
   { header: "Forma pgto", width: 18, value: (r) => r.payment_method_name },
   { header: "Documento", width: 16, value: (r) => r.document ?? "" },

@@ -126,7 +126,7 @@ export default async function NewEntryPage({
                   " Preencha os campos em branco. Os padrões ficam em Configurações › Mensalidades."}
               </>
             ) : (
-              "Informe o histórico, a conta e a forma de pagamento e distribua o valor total entre as rubricas, cada uma com sua descrição."
+              "Informe o nome do lançamento, a conta e a forma de pagamento e distribua o valor total entre as rubricas, cada uma com sua descrição."
             )
           }
         />
