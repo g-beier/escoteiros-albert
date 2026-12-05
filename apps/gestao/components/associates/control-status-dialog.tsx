@@ -234,14 +234,9 @@ function StatusForm({
             </>
           )}
         </div>
-        <DialogFooter className="sm:justify-between">
-          {row ? (
-            <Button type="submit" name="acao" value="apagar" variant="destructive" disabled={clearing || saving}>
-              Apagar situação
-            </Button>
-          ) : (
-            <span />
-          )}
+        {/* "Salvar" vem antes no HTML: Enter num campo aciona o primeiro botão de envio (nunca o "Apagar"); a ordem
+            na tela fica a mesma pelo flex-row-reverse */}
+        <DialogFooter className="sm:flex-row-reverse sm:justify-between">
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
@@ -250,6 +245,13 @@ function StatusForm({
               {saving ? "Salvando…" : "Salvar situação"}
             </Button>
           </div>
+          {row ? (
+            <Button type="submit" name="acao" value="apagar" variant="destructive" disabled={clearing || saving}>
+              Apagar situação
+            </Button>
+          ) : (
+            <span />
+          )}
         </DialogFooter>
       </ActionForm>
     </>

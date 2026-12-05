@@ -19,12 +19,14 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
+  announce,
   DragHandle,
   DragHandleSpacer,
   DROP_CLASS,
   useTreeDrag,
   type DropPlace,
   type HandleProps,
+  type MoveKey,
 } from "@geas/ui/components/tree-drag";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { Badge } from "@geas/ui/components/badge";
@@ -60,47 +62,93 @@ const directorateOptions = DIRECTORATES.map((value) => ({ value, label: director
 const initialOptions = CONTROL_STATUSES.map((value) => ({ value, label: statusLabels[value] }));
 const valueKindOptions = CONTROL_VALUE_KINDS.map((value) => ({ value, label: valueKindLabels[value] }));
 
-/** Ordem local depois de soltar `id` antes/depois de `target` (mesma diretoria); posições 1..n como no banco. */
-function placeLocal(items: ControlItem[], id: string, target: string, place: DropPlace): ControlItem[] {
+/** Para onde vai um item: diretoria e índice (0..n) entre os outros itens dela. */
+type Destination = { directorate: Directorate; index: number };
+
+/** Chave da linha de cabeçalho de uma diretoria: soltar nela põe o item no começo (serve para diretoria vazia). */
+const headerKey = (directorate: Directorate) => `d:${directorate}`;
+const headerOf = (key: string) => (key.startsWith("d:") ? (key.slice(2) as Directorate) : null);
+
+const othersIn = (items: ControlItem[], directorate: Directorate, id: string) =>
+  orderedItems(items.filter((i) => i.directorate === directorate && i.id !== id));
+
+/** Destino de soltar `id` antes/depois de um item ou no cabeçalho de uma diretoria. */
+function dropDestination(items: ControlItem[], id: string, target: string, place: DropPlace): Destination | null {
+  const header = headerOf(target);
+  if (header) return { directorate: header, index: 0 };
+  const item = items.find((i) => i.id === target);
+  if (!item) return null;
+  const at = othersIn(items, item.directorate, id).findIndex((i) => i.id === target);
+  return { directorate: item.directorate, index: at + (place === "after" ? 1 : 0) };
+}
+
+/** Destino das setas: troca com o vizinho e, na ponta, passa para o fim da diretoria de cima ou o começo da de baixo. */
+function keyDestination(items: ControlItem[], id: string, move: MoveKey): Destination | null {
+  const item = items.find((i) => i.id === id);
+  if (!item || (move !== "up" && move !== "down")) return null;
+  const index = orderedItems(items.filter((i) => i.directorate === item.directorate)).findIndex((i) => i.id === id);
+  const others = othersIn(items, item.directorate, id);
+  const d = DIRECTORATES.indexOf(item.directorate);
+  if (move === "up") {
+    if (index > 0) return { directorate: item.directorate, index: index - 1 };
+    const above = DIRECTORATES[d - 1];
+    return above ? { directorate: above, index: othersIn(items, above, id).length } : null;
+  }
+  if (index < others.length) return { directorate: item.directorate, index: index + 1 };
+  const below = DIRECTORATES[d + 1];
+  return below ? { directorate: below, index: 0 } : null;
+}
+
+/** Itens depois de mover `id` para o destino; as duas diretorias ficam com posições 1..n, como no banco. */
+function placeLocal(items: ControlItem[], id: string, to: Destination): ControlItem[] {
   const moving = items.find((i) => i.id === id);
   if (!moving) return items;
-  const list = orderedItems(items.filter((i) => i.directorate === moving.directorate && i.id !== id));
-  const at = list.findIndex((i) => i.id === target) + (place === "after" ? 1 : 0);
-  list.splice(at, 0, moving);
-  const position = new Map(list.map((item, index) => [item.id, index + 1]));
-  return items.map((item) => (position.has(item.id) ? { ...item, position: position.get(item.id)! } : item));
+  const list = othersIn(items, to.directorate, id);
+  list.splice(to.index, 0, { ...moving, directorate: to.directorate });
+  const placed = new Map(list.map((item, index) => [item.id, { ...item, position: index + 1 }]));
+  if (moving.directorate !== to.directorate)
+    othersIn(items, moving.directorate, id).forEach((item, index) =>
+      placed.set(item.id, { ...item, position: index + 1 }),
+    );
+  return items.map((item) => placed.get(item.id) ?? item);
 }
 
 /**
  * Itens de controle por diretoria. Quem edita cria, edita (diálogo), desativa/reativa e reordena arrastando pela
- * alça dentro da diretoria (cada soltura grava na hora, control_item_place). Itens nunca se apagam.
+ * alça, também para outra diretoria (soltar no cabeçalho põe no começo dela; cada soltura grava na hora,
+ * control_item_place). Itens nunca se apagam.
  */
 export function ControlItemsManager({ items: saved, canEdit }: { items: ControlItem[]; canEdit: boolean }) {
   const [editing, setEditing] = useState<{ item: ControlItem | null; directorate: Directorate } | null>(null);
-  const [items, applyPlace] = useOptimistic(saved, (current, move: { id: string; target: string; place: DropPlace }) =>
-    placeLocal(current, move.id, move.target, move.place),
+  const [items, applyPlace] = useOptimistic(saved, (current, move: { id: string; to: Destination }) =>
+    placeLocal(current, move.id, move.to),
   );
   const [placing, startPlacing] = useTransition();
   const byId = new Map(items.map((i) => [i.id, i]));
+  const move = (id: string, to: Destination | null) => {
+    if (!to) return;
+    startPlacing(async () => {
+      applyPlace({ id, to });
+      const result = await placeControlItem(id, to.index + 1, to.directorate);
+      if (result.error) toast.error(result.error);
+    });
+  };
   const drag = useTreeDrag({
     order: DIRECTORATES.flatMap((directorate) =>
       orderedItems(items.filter((i) => i.directorate === directorate)).map((i) => i.id),
     ),
+    flat: true,
     labelOf: (id) => byId.get(id)?.name ?? "",
-    dropError: (id, target, place) => {
-      if (place === "inside" || id === target) return "";
-      return byId.get(id)?.directorate === byId.get(target)?.directorate
-        ? null
-        : "Arraste só dentro da mesma diretoria.";
-    },
-    onDrop: (id, target, place) =>
-      startPlacing(async () => {
-        const next = placeLocal(items, id, target, place);
-        applyPlace({ id, target, place });
-        const result = await placeControlItem(id, next.find((i) => i.id === id)!.position);
-        if (result.error) toast.error(result.error);
-      }),
+    dropError: (id, target) => (id === target ? "" : null),
+    onDrop: (id, target, place) => move(id, dropDestination(items, id, target, place)),
   });
+  /** Setas na alça: sobe/desce e, na ponta, passa para a diretoria vizinha. */
+  const keyMove = (id: string) => (key: MoveKey) => {
+    const to = keyDestination(items, id, key);
+    if (!to) return announce("Não dá para mover para lá.");
+    move(id, to);
+    announce(`${byId.get(id)?.name}: ${directorateLabels[to.directorate]}, posição ${to.index + 1}.`);
+  };
   const active = items.filter((i) => i.active).length;
   const columns = canEdit ? 7 : 6;
 
@@ -143,7 +191,10 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
               const group = orderedItems(items.filter((i) => i.directorate === directorate));
               return (
                 <Fragment key={directorate}>
-                  <TableRow className="hover:bg-transparent">
+                  <TableRow
+                    className={cn("hover:bg-transparent", drag.dropFor(headerKey(directorate)) && DROP_CLASS.inside)}
+                    {...(canEdit ? drag.rowProps(headerKey(directorate)) : {})}
+                  >
                     <TableHead
                       scope="colgroup"
                       colSpan={columns}
@@ -154,7 +205,10 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                     </TableHead>
                   </TableRow>
                   {group.length === 0 && (
-                    <TableRow className="hover:bg-transparent">
+                    <TableRow
+                      className={cn("hover:bg-transparent", drag.dropFor(headerKey(directorate)) && DROP_CLASS.inside)}
+                      {...(canEdit ? drag.rowProps(headerKey(directorate)) : {})}
+                    >
                       <TableCell colSpan={columns} className={cn("text-xs text-muted-foreground")}>
                         Nenhum item.
                       </TableCell>
@@ -165,12 +219,12 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                       key={item.id}
                       item={item}
                       canEdit={canEdit}
-                      draggable={canEdit && group.length > 1}
+                      draggable={canEdit && items.length > 1}
                       placing={placing}
                       dragging={drag.dragKey === item.id}
                       drop={drag.dropFor(item.id)}
                       rowProps={drag.rowProps(item.id)}
-                      handleProps={drag.handleProps(item.id)}
+                      handleProps={{ ...drag.handleProps(item.id), onKeyMove: keyMove(item.id) }}
                       onEdit={() => setEditing({ item, directorate: item.directorate })}
                     />
                   ))}
@@ -185,7 +239,9 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
           {drag.hint ? (
             <span className="text-destructive">{drag.hint}</span>
           ) : (
-            <span className="text-muted-foreground">Solte acima ou abaixo de outro item da mesma diretoria.</span>
+            <span className="text-muted-foreground">
+              Solte acima ou abaixo de outro item, ou no nome de uma diretoria para pôr no começo dela.
+            </span>
           )}
         </p>
       )}

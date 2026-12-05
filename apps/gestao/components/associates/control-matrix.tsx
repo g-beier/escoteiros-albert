@@ -83,7 +83,7 @@ export type MatrixRow = { key: string; person: MatrixPerson; parent?: string };
 /**
  * Matriz única pessoa × item: linhas = associados; colunas = itens, agrupados por diretoria (linha de cabeçalho com
  * o nome da diretoria, borda forte entre os grupos). Só a área dos itens rola na horizontal: a coluna do nome é
- * estreita e fixa (nome truncado, completo no título) e a página não rola de lado. Quem edita clica na célula
+ * estreita e fixa (nome truncado, completo no título) e a página não rola de lado; o cabeçalho fica no topo ao rolar. Quem edita clica na célula
  * (botão) e abre o diálogo da situação. Item fora do público da pessoa: célula cinza, sem texto.
  * Componente de servidor: as células não têm handler; quem edita ganha um só ouvinte delegado (`ControlMatrixEditor`).
  */
@@ -110,7 +110,12 @@ export function ControlMatrix({
     item.id === firstItem ? "none" : firstOfGroup.has(item.id) ? "strong" : "soft";
 
   const matrix = (
-    <div className="scroll-x-reserved w-full max-w-full" data-testid="control-matrix-scroll">
+    // Rola nos dois sentidos dentro de uma tela de altura: o cabeçalho (diretorias e itens) fica preso no topo e o nome
+    // à esquerda, como no Calendário das Ações. Com a rolagem lateral, o topo da página não serve de âncora.
+    <div
+      className="scroll-x-reserved max-h-[calc(100dvh-1rem)] w-full max-w-full overflow-y-auto"
+      data-testid="control-matrix-scroll"
+    >
       <table
         style={cvCols(["11rem", `repeat(${items.length}, 6rem)`])}
         className={cn(
@@ -129,7 +134,7 @@ export function ControlMatrix({
           ))}
         </colgroup>
         {/* Cabeçalho em duas linhas: as linhas viram `contents` na grade (`cv-table`) e as células ocupam as faixas. */}
-        <thead>
+        <thead className="sticky top-0 z-20">
           <tr className="contents!">
             <th scope="col" rowSpan={2} className={cn(HEAD, STICKY, LINE_B_STICKY, "z-20 row-span-2 px-2")}>
               Associado

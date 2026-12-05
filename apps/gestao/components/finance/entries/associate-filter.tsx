@@ -165,6 +165,12 @@ export function AssociateFilter({
               className="pl-7"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              // Enter aplica (Esc fecha sem aplicar)
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                e.preventDefault();
+                submit();
+              }}
             />
           </div>
           {!search.trim() && names.length > 0 && (

@@ -231,22 +231,26 @@ export function userInitials(email: string) {
 export type AdminLink = { href: string; label: string; active?: boolean };
 
 /**
- * Menu da conta: e-mail, papel, o grupo "Administração" (telas comuns a todos os módulos, como Usuários e Importar;
- * só os links que a pessoa pode abrir) e Sair. Fica destacado quando a tela atual é uma das de administração.
+ * Menu da conta: e-mail, papel, o grupo "Ajuda" (para todos, como os Procedimentos), o grupo "Administração" (telas
+ * comuns a todos os módulos, como Usuários e Importar; só os links que a pessoa pode abrir) e Sair. Fica destacado
+ * quando a tela atual é uma desses grupos.
  */
 export function UserMenu({
   email,
   role,
   logoutAction,
   adminLinks = [],
+  helpLinks = [],
 }: {
   email: string;
   /** Rótulo do papel (ex.: "Editor"). */ role?: string;
   logoutAction: () => Promise<void>;
   adminLinks?: AdminLink[];
+  helpLinks?: AdminLink[];
 }) {
+  const active = [...helpLinks, ...adminLinks].some((link) => link.active);
   return (
-    <details className="geas-user-menu" data-active={adminLinks.some((link) => link.active) || undefined}>
+    <details className="geas-user-menu" data-active={active || undefined}>
       <summary aria-label={`${userInitials(email)}: conta de ${email}`} title={email}>
         <span>{userInitials(email)}</span>
       </summary>
@@ -255,23 +259,29 @@ export function UserMenu({
           <strong>{email}</strong>
           {role && <small>{role}</small>}
         </div>
-        {adminLinks.length > 0 && (
-          <div role="group" aria-labelledby="geas-user-menu-admin" className="geas-user-menu__group">
-            <span id="geas-user-menu-admin" className="geas-user-menu__heading">
-              Administração
-            </span>
-            {adminLinks.map((link) => (
-              <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}>
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        )}
+        <MenuGroup id="geas-user-menu-help" heading="Ajuda" links={helpLinks} />
+        <MenuGroup id="geas-user-menu-admin" heading="Administração" links={adminLinks} />
         <form action={logoutAction}>
           <button type="submit">Sair</button>
         </form>
       </div>
     </details>
+  );
+}
+
+function MenuGroup({ id, heading, links }: { id: string; heading: string; links: AdminLink[] }) {
+  if (links.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={id} className="geas-user-menu__group">
+      <span id={id} className="geas-user-menu__heading">
+        {heading}
+      </span>
+      {links.map((link) => (
+        <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}>
+          {link.label}
+        </Link>
+      ))}
+    </div>
   );
 }
 

@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/tasks/app-header";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { OwnershipFilter } from "@/components/tasks/ownership-filter";
 import { PlanSelect } from "@/components/tasks/plan-select";
+import { TimelineScroll } from "@/components/tasks/timeline-scroll";
 import { TimelineTracking } from "@/components/tasks/timeline-tracking";
 import { Timeline } from "@/components/tasks/timeline";
 import { pageSession } from "@/lib/server/session";
@@ -16,9 +17,7 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { columnOf, monthNotes, monthSpans, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
 import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
-import { monthOf } from "@/lib/tasks/dates";
-import { monthCard } from "@/lib/tasks/monthly";
-import { indexChecks, planEndMonth, taskState } from "@/lib/tasks/periods";
+import { indexChecks, taskState } from "@/lib/tasks/periods";
 
 type Period = "ano" | "1s" | "2s";
 
@@ -114,33 +113,16 @@ export default async function TimelinePage({
   });
   const rows = timelineRows({ columns, organizers: ctx.organizers, events, tasks, today: ctx.today, marks });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  const trackingIds = new Set([
-    ...rows.flatMap((row) => row.lanes.flatMap((lane) => lane.map((item) => item.prepTaskId))),
-    ...[...notes.values()].flatMap((items) => items.map((note) => note.taskId)),
-  ]);
-  const cards = Object.fromEntries(
-    tasks
-      .filter((task) => trackingIds.has(task.id))
-      .map((task) => [
-        task.id,
-        {
-          card: monthCard({
-            task,
-            month: planEndMonth(plan),
-            checks: index,
-            plan,
-            today: ctx.today,
-            currentMonth: monthOf(ctx.today),
-            sectionName: (id) => sectionName.get(id) ?? "Seção",
-            branchOf: ctx.branchOf,
-            groupRowColor: ctx.groupRowColor,
-            scouterBranchOf: ctx.scouterBranchOf,
-          }),
-          canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
-          canReview: member.tasks.canReview,
-        },
-      ]),
-  );
+  // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
+  const context = {
+    plan,
+    areas: ctx.areas,
+    adults: ctx.adults,
+    sections: ctx.sections,
+    events: ctx.events,
+    organizers: ctx.organizers,
+    today: ctx.today,
+  };
   const todayColumn = columnOf(columns, ctx.today);
   // órgãos reduzidos a uma linha (`recolher` = ids ou "todos"); só os que têm mais de uma faixa
   const stacked = rows.filter((row) => row.lanes.length > 1).map((row) => row.organizer.id);
@@ -148,49 +130,55 @@ export default async function TimelinePage({
   const collapseHref = (ids: string[]) =>
     query({ recolher: !ids.length ? undefined : ids.length === stacked.length ? "todos" : ids.join(",") });
   return (
-    <div className="shell">
-      <AppHeader current="/acoes/linha-do-tempo" member={member} />
-      <PageBody>
-        {header(
-          stacked.length > 0 && (
-            <Link
-              href={collapseHref(collapsedIds.size === stacked.length ? [] : stacked)}
-              scroll={false}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {collapsedIds.size === stacked.length ? (
-                <IconLayoutRows data-icon="inline-start" aria-hidden />
-              ) : (
-                <IconLayoutList data-icon="inline-start" aria-hidden />
-              )}
-              {collapsedIds.size === stacked.length ? "Mostrar todas as linhas" : "Uma linha por órgão"}
-            </Link>
-          ),
-        )}
-        {rows.length === 0 && trackingIds.size === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento ou ação no período.</p>
-        ) : (
-          <TimelineTracking cards={cards}>
-            <Timeline
-              columns={columns}
-              rows={rows}
-              months={months}
-              sectionFill={(id) => sectionFill(ctx.branchOf(id))}
-              sectionName={(id) => sectionName.get(id) ?? ""}
-              todayColumn={todayColumn}
-              year={plan.year}
-              today={ctx.today}
-              notes={notes}
-              collapsed={(id) => collapsedIds.has(id)}
-              toggleHref={(id) =>
-                collapseHref(
-                  stacked.filter((other) => (other === id ? !collapsedIds.has(id) : collapsedIds.has(other))),
-                )
-              }
-            />
-          </TimelineTracking>
-        )}
-      </PageBody>
-    </div>
+    <TimelineScroll key={`${plan.year}-${period}`} year={plan.year} period={period}>
+      <div className="w-max min-w-full">
+        <div className="sticky left-0 z-[60] w-[100cqw] [&>.geas-header]:static">
+          <AppHeader current="/acoes/linha-do-tempo" member={member} />
+        </div>
+        <PageBody>
+          <div className="sticky left-4 w-[calc(100cqw-2rem)]">
+            {header(
+              stacked.length > 0 && (
+                <Link
+                  href={collapseHref(collapsedIds.size === stacked.length ? [] : stacked)}
+                  scroll={false}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {collapsedIds.size === stacked.length ? (
+                    <IconLayoutRows data-icon="inline-start" aria-hidden />
+                  ) : (
+                    <IconLayoutList data-icon="inline-start" aria-hidden />
+                  )}
+                  {collapsedIds.size === stacked.length ? "Mostrar todas as linhas" : "Uma linha por órgão"}
+                </Link>
+              ),
+            )}
+          </div>
+          {rows.length === 0 && notes.size === 0 ? (
+            <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento ou ação no período.</p>
+          ) : (
+            <TimelineTracking context={context} userId={member.user.id}>
+              <Timeline
+                columns={columns}
+                rows={rows}
+                months={months}
+                sectionFill={(id) => sectionFill(ctx.branchOf(id))}
+                sectionName={(id) => sectionName.get(id) ?? ""}
+                todayColumn={todayColumn}
+                year={plan.year}
+                today={ctx.today}
+                notes={notes}
+                collapsed={(id) => collapsedIds.has(id)}
+                toggleHref={(id) =>
+                  collapseHref(
+                    stacked.filter((other) => (other === id ? !collapsedIds.has(id) : collapsedIds.has(other))),
+                  )
+                }
+              />
+            </TimelineTracking>
+          )}
+        </PageBody>
+      </div>
+    </TimelineScroll>
   );
 }

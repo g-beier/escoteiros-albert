@@ -61,7 +61,7 @@ const until = (date: string | null) => (date ? dateBR(date) : "vigente");
 
 // Eventos ---------------------------------------------------------------------------------------------------------
 
-function EventDialog({
+export function EventDialog({
   associateId,
   event,
   today,
@@ -152,29 +152,9 @@ export function AddEventButton({ associateId, today }: { associateId: string; to
   );
 }
 
-export function EditEventButton({
-  associateId,
-  event,
-  today,
-}: {
-  associateId: string;
-  event: LifeEvent;
-  today: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="ghost" size="icon-sm" aria-label={`Corrigir ${event.title}`} onClick={() => setOpen(true)}>
-        <IconPencil />
-      </Button>
-      {open && <EventDialog associateId={associateId} event={event} today={today} onOpenChange={setOpen} />}
-    </>
-  );
-}
-
 // Períodos --------------------------------------------------------------------------------------------------------
 
-function PeriodDialog({
+export function PeriodDialog({
   associateId,
   period,
   today,
@@ -411,7 +391,7 @@ const REASON_HELP: Record<string, string> = {
   outro: "Descreva o motivo na observação.",
 };
 
-function ExclusionDialog({
+export function ExclusionDialog({
   associateId,
   exclusion,
   today,
@@ -496,31 +476,6 @@ function ExclusionDialog({
         />
       </Field>
     </ActionDialog>
-  );
-}
-
-export function EditExclusionButton({
-  associateId,
-  exclusion,
-  today,
-}: {
-  associateId: string;
-  exclusion: LifeExclusion;
-  today: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Corrigir período não contabilizado de ${dateBR(exclusion.started_on)}`}
-        onClick={() => setOpen(true)}
-      >
-        <IconPencil />
-      </Button>
-      {open && <ExclusionDialog associateId={associateId} exclusion={exclusion} today={today} onOpenChange={setOpen} />}
-    </>
   );
 }
 

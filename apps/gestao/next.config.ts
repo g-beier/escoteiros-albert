@@ -15,8 +15,12 @@ const nextConfig: NextConfig = {
   // porque @geas/ui e o node_modules ficam lá; o servidor sai em .next/standalone/apps/gestao/server.js.
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  // contrato da importação por CSV, servido em /importar/contrato
-  outputFileTracingIncludes: { "/importar/contrato": ["./docs/importacao.md"] },
+  // contrato da importação por CSV (/importar/contrato) e os procedimentos (POPs, /pops), lidos do disco
+  outputFileTracingIncludes: {
+    "/importar/contrato": ["./docs/importacao.md"],
+    "/pops": ["./content/pops/**/*.md"],
+    "/pops/[slug]": ["./content/pops/**/*.md"],
+  },
   // vários layouts raiz (um por módulo): o 404 de URL sem rota vem de app/global-not-found.tsx
   // importação por CSV (/importar): os arquivos vão inteiros para a Server Action, que lê e grava no servidor
   experimental: { globalNotFound: true, serverActions: { bodySizeLimit: "4mb" } },

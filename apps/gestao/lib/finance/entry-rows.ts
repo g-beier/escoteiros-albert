@@ -24,6 +24,12 @@ export type LedgerRow = {
   review_status?: string;
 };
 
+export type SplitReceiptActions = {
+  hasReceipts: boolean;
+  remainingCents: number;
+  signatureReady: boolean;
+};
+
 export type SplitRow = {
   split_id: string;
   entry_id: string;
@@ -39,6 +45,7 @@ export type SplitRow = {
   category_code: string | null;
   category_kind: "receita" | "despesa" | null;
   associate_name: string | null;
+  receiptActions?: SplitReceiptActions;
   category_ledger_code: string | null;
   account_ledger_code: string | null;
   external_ids: string[];

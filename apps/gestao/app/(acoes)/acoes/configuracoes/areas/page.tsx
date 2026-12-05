@@ -19,7 +19,11 @@ export default async function AreasSettingsPage() {
     <div className="shell">
       <AppHeader current="/acoes/configuracoes/areas" member={member} />
       <PageBody width="narrow">
-        <PageHeader title="Configurações" crumbs={settingsCrumbs("areas")} tabs={<SettingsTabs current="areas" />} />
+        <PageHeader
+          title="Configurações"
+          crumbs={settingsCrumbs("areas")}
+          tabs={<SettingsTabs current="areas" canReview={member.tasks.canReview} />}
+        />
         <GroupRowColorSettings color={groupRowColor} canManage={member.tasks.canReview} />
         <AreasManager areas={areas} adults={adults} sections={sections} canManage={member.tasks.canReview} />
       </PageBody>

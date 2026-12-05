@@ -7,6 +7,7 @@ import {
   type EntryView,
   type LedgerRow,
   type SplitRow,
+  type SplitReceiptActions,
 } from "@/lib/finance/entry-rows";
 import type { EditableEntry } from "@/lib/finance/entries";
 import { likePattern, type EntryFilters, type EntrySort, type EntrySortKey } from "@/lib/finance/filters";
@@ -124,11 +125,44 @@ export async function fetchEntryPage(
       return { data: [...page], total: counted ? Number(counted[0].n) : null };
     });
     return detail
-      ? { view, rows: await withAttachmentCounts(db, data as SplitRow[]), total }
+      ? {
+          view,
+          rows: await withAttachmentCounts(db, await withSplitReceiptActions(db, groupId, data as SplitRow[])),
+          total,
+        }
       : { view, rows: await withAttachmentCounts(db, data as LedgerRow[]), total };
   } catch (error) {
     return { view, rows: [], total: null, error: (error as Error).message };
   }
+}
+
+/** Opções de recibo só no rateio em rubrica de doação ou em uma filha dela (mesma regra da fila). */
+async function withSplitReceiptActions(db: Db, groupId: string, list: SplitRow[]) {
+  if (!list.length) return list;
+  const options = await rows<SplitReceiptActions & { splitId: string }>(
+    db,
+    (sql) => sql`
+      with recursive donation_categories as (
+        select id from public.categories where group_id = ${groupId} and donation and kind = 'receita'
+        union
+        select c.id from public.categories c join donation_categories d on c.parent_id = d.id
+        where c.group_id = ${groupId}
+      )
+      select s.id as "splitId",
+        exists(select 1 from public.donation_receipts r where r.entry_id = s.entry_id) as "hasReceipts",
+        coalesce(d.donation_cents - d.receipted_cents, 0)::int as "remainingCents",
+        exists(select 1 from public.donation_signatures sig where sig.group_id = ${groupId}) as "signatureReady"
+      from public.entry_splits s
+      join donation_categories c on c.id = s.category_id
+      left join public.donation_pending_rows d on d.entry_id = s.entry_id
+      where s.id = any(${list.map((row) => row.split_id)}::uuid[])
+    `,
+  );
+  const bySplit = new Map(options.map(({ splitId, ...actions }) => [splitId, actions]));
+  return list.map((row) => {
+    const receiptActions = bySplit.get(row.split_id);
+    return receiptActions ? { ...row, receiptActions } : row;
+  });
 }
 
 /**
@@ -177,12 +211,13 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     created_at: string;
     updated_at: string;
     review_status: string;
+    review_note: string | null;
     entry_splits: EntrySplitRow[];
   }>(
     db,
     (sql) => sql`
     select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.document, e.document_filed, e.notes, e.total_cents, e.created_at,
-      e.updated_at, e.review_status,
+      e.updated_at, e.review_status, e.review_note,
       coalesce((select json_agg(json_build_object('id', s.id, 'category_id', s.category_id, 'amount_cents', s.amount_cents,
         'description', s.description, 'associate_id', s.associate_id, 'created_at', s.created_at, 'debt_id', s.debt_id,
         'items', coalesce((select json_agg(json_build_object('lot_id', i.lot_id, 'quantity', i.quantity, 'unit_price_cents', i.unit_price_cents)
@@ -220,6 +255,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     toReview: data.review_status === "para_revisar",
+    reviewNote: data.review_note,
     splits: splits.map((s) => ({
       categoryId: s.category_id,
       amountCents: s.amount_cents,
@@ -376,6 +412,15 @@ export async function createQuick(db: Db, groupId: string, input: QuickEntryInpu
 /** Marca como revisados; devolve quantos estavam para revisar. */
 export async function review(db: Db, groupId: string, entryIds: string[]): Promise<number> {
   return (await rpc(db, "review_ledger_entries", { p_group_id: groupId, p_entry_ids: entryIds })) as number;
+}
+
+/** Devolve lançamentos à revisão com o motivo (065); devolve quantos mudaram. */
+export async function flagForReview(db: Db, groupId: string, entryIds: string[], reason: string): Promise<number> {
+  return (await rpc(db, "flag_ledger_entries_for_review", {
+    p_group_id: groupId,
+    p_entry_ids: entryIds,
+    p_reason: reason,
+  })) as number;
 }
 
 /** Move vários lançamentos para outra conta; conciliados perdem o vínculo. */

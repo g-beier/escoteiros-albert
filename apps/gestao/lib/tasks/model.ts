@@ -149,8 +149,15 @@ export type OriginKind = (typeof ORIGIN_KINDS)[number];
 export type TaskOrigin =
   { kind: "indicador"; code: string } | { kind: "calendario" } | { kind: "documento"; label: string };
 
-/** Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo). */
-export const AREA_COLORS = ["azul", "lilas", "laranja", "amarelo", "verde", "grena", "vermelho", "cinza"] as const;
+/** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
+export const personShortName = (name: string, nickname?: string | null) =>
+  nickname?.trim() || name.trim().split(/\s+/)[0] || name;
+
+/**
+ * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
+ * escoteiro, sênior, pioneiro), depois azul, lilás, laranja e cinza.
+ */
+export const AREA_COLORS = ["amarelo", "verde", "grena", "vermelho", "azul", "lilas", "laranja", "cinza"] as const;
 export type AreaColor = (typeof AREA_COLORS)[number];
 export const AREA_COLOR_LABELS: Record<AreaColor, string> = {
   azul: "Azul",
@@ -191,12 +198,34 @@ export const ALERT_SCOPE_LABELS: Record<AlertScope, string> = {
 export type Responsible = {
   associateId: string | null;
   areaId: string | null;
+  /** "Seção de serviço": em cada mês, a seção de serviço do plano (`resolveService` em labels.ts). */
+  service: boolean;
   /** Nome curto: sigla da área ou apelido (ou nome) do adulto. */
   label: string;
   name: string;
   color: AreaColor | null;
   sectionId: string | null;
 };
+
+/** Valor do responsável "Seção de serviço" nos campos e na importação (`r:<área>`, `a:<adulto>`, `s:servico`). */
+export const SERVICE_REF = "s:servico";
+export const SERVICE_LABEL = "Seção de serviço";
+
+/** Responsável → valor do campo (`r:<área>`, `a:<adulto>` ou `s:servico`). */
+export const responsibleRef = (r: Pick<Responsible, "areaId" | "associateId" | "service">) =>
+  r.service ? SERVICE_REF : r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`;
+
+/** Valor do campo → responsável para gravar; `null` se não for um valor válido. */
+export function parseResponsibleRef(
+  value: string,
+): { areaId: string } | { associateId: string } | { service: true } | null {
+  if (value === SERVICE_REF) return { service: true };
+  const [type, ref] = value.split(":");
+  if (!ref || !/^[0-9a-f-]{36}$/i.test(ref)) return null;
+  if (type === "r") return { areaId: ref };
+  if (type === "a") return { associateId: ref };
+  return null;
+}
 
 export type TaskRow = {
   id: string;
@@ -209,6 +238,7 @@ export type TaskRow = {
   eventId: string | null;
   eventTitle: string | null;
   eventShort: string | null;
+  eventTheme: string | null;
   eventStartsOn: string | null;
   eventEndsOn: string | null;
   eventRegistrationUntil: string | null;

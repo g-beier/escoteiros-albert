@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { RegistrationDraft } from "@/lib/finance/registration";
 import { Link } from "@geas/ui/components/link";
 import { toast } from "sonner";
 import type { FieldIds } from "@geas/ui/lib/field-error";
@@ -87,6 +89,7 @@ export function DebtsManager({
   categories,
   sellIds,
   saleLots,
+  registration,
 }: {
   debts: Debt[];
   canEdit: boolean;
@@ -94,9 +97,17 @@ export function DebtsManager({
   categories: Option[];
   sellIds: string[];
   saleLots: SaleLot[];
+  registration?: RegistrationDraft;
 }) {
   const [showPaid, setShowPaid] = useState(false);
-  const [creating, setCreating] = useState<{ associateId: string } | null>(null);
+  const router = useRouter();
+  const [creating, setCreating] = useState<{ associateId: string; registration?: RegistrationDraft } | null>(
+    registration ? { associateId: registration.associateId, registration } : null,
+  );
+  function closeCreation() {
+    if (creating?.registration) router.replace("/financeiro/mensalidades/devedores", { scroll: false });
+    setCreating(null);
+  }
   const [editing, setEditing] = useState<Debt | null>(null);
   const [agreement, setAgreement] = useState<DebtorGroup | null>(null);
   const [removing, setRemoving] = useState<Debt | null>(null);
@@ -225,18 +236,19 @@ export function DebtsManager({
         <Dialog
           open={creating !== null}
           onOpenChange={(open) => {
-            if (!open) setCreating(null);
+            if (!open) closeCreation();
           }}
         >
           <DialogContent className="w-[min(48rem,calc(100%-2rem))]">
             {creating && (
               <NewDebtForm
                 initialAssociateId={creating.associateId}
+                registration={creating.registration}
                 associates={associates}
                 categories={categories}
                 sellIds={sellIds}
                 saleLots={saleLots}
-                onDone={() => setCreating(null)}
+                onDone={closeCreation}
               />
             )}
           </DialogContent>
@@ -522,6 +534,7 @@ const cents = (value: string) => Math.abs(parseMoneyToCents(value) ?? 0);
  */
 function NewDebtForm({
   initialAssociateId,
+  registration,
   associates,
   categories,
   sellIds,
@@ -529,6 +542,7 @@ function NewDebtForm({
   onDone,
 }: {
   initialAssociateId: string;
+  registration?: RegistrationDraft;
   associates: AssociateOption[];
   categories: Option[];
   sellIds: string[];
@@ -538,7 +552,16 @@ function NewDebtForm({
   const [saving, startSaving] = useTransition();
   const [associateId, setAssociateId] = useState(initialAssociateId);
   const [date, setDate] = useState(todayInSaoPaulo());
-  const [lines, setLines] = useState<NewLine[]>([newLine()]);
+  const [lines, setLines] = useState<NewLine[]>(() => [
+    registration
+      ? {
+          ...newLine(),
+          categoryId: registration.categoryId,
+          description: registration.description,
+          amount: registration.amountCents === null ? "" : centsToInput(registration.amountCents),
+        }
+      : newLine(),
+  ]);
   const sells = new Set(sellIds);
   const set = (key: number, patch: Partial<NewLine>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));

@@ -8,12 +8,13 @@ import type {
   ReceiptWaiver,
 } from "@/lib/finance/receipts";
 
-// Recibos de doação (046): emissão e cancelamento pelas funções auditadas; a assinatura do presidente fica no banco
+// Recibos de doação (046) e de pagamento (062, mesma tabela, `kind`): emissão e cancelamento pelas funções
+// auditadas; a assinatura do presidente (só no de doação) fica no banco
 // (uma versão por troca), lida só para montar o PDF.
 
 const RECEIPT_COLUMNS = (sql: Tx) => sql`
-  id, year, number, entry_id as "entryId", donor_name as "donorName", donor_document as "donorDocument",
-  amount_cents::int as "amountCents", received_on::text as "receivedOn", payment_kind as "paymentKind",
+  id, kind, year, number, entry_id as "entryId", donor_name as "donorName", donor_document as "donorDocument",
+  amount_cents::int as "amountCents", received_on::text as "receivedOn", description, payment_kind as "paymentKind",
   payment_other as "paymentOther", entry_reference as "entryReference", to_json(issued_at) #>> '{}' as "issuedAt",
   to_json(canceled_at) #>> '{}' as "canceledAt", cancel_reason as "cancelReason"`;
 
@@ -80,6 +81,20 @@ export type IssueInput = {
   paymentOther: string | null;
 };
 
+/** Recibo de pagamento de um lançamento de despesa; o número entra na observação do lançamento. */
+export async function issuePayment(db: Db, input: IssueInput & { description: string }): Promise<string> {
+  return rpc(db, "payment_receipt_issue", {
+    p_entry_id: input.entryId,
+    p_payee_name: input.donorName,
+    p_payee_document: input.donorDocument,
+    p_amount_cents: input.amountCents,
+    p_received_on: input.receivedOn,
+    p_description: input.description,
+    p_payment_kind: input.paymentKind,
+    p_payment_other: input.paymentOther,
+  });
+}
+
 export async function issue(db: Db, input: IssueInput): Promise<string> {
   return rpc(db, "donation_receipt_issue", {
     p_entry_id: input.entryId,
@@ -117,12 +132,16 @@ export async function removeWaiver(db: Db, entryId: string): Promise<void> {
 }
 
 /** Doações (rateio em rubrica de doação) sem recibo válido nem dispensa, das mais antigas às mais novas. */
-export async function pending(db: Db, groupId: string): Promise<PendingDonation[]> {
-  return rows<PendingDonation>(
+export async function pending(db: Db, groupId: string) {
+  return rows<PendingDonation & { paymentMethodName: string }>(
     db,
-    (sql) => sql`select entry_id as "entryId", entry_date::text as date, name, donation_cents::int as "donationCents",
-        receipted_cents::int as "receiptedCents"
-      from public.donation_pending_rows where group_id = ${groupId} order by entry_date, name`,
+    (sql) => sql`select d.entry_id as "entryId", d.entry_date::text as date, d.name,
+        d.donation_cents::int as "donationCents", d.receipted_cents::int as "receiptedCents",
+        coalesce(m.name, '') as "paymentMethodName"
+      from public.donation_pending_rows d
+      join public.ledger_entries e on e.id = d.entry_id
+      left join public.payment_methods m on m.id = e.payment_method_id
+      where d.group_id = ${groupId} order by d.entry_date, d.name`,
   );
 }
 
@@ -149,23 +168,34 @@ export async function cancel(db: Db, receiptId: string, reason: string): Promise
   await rpc(db, "donation_receipt_cancel", { p_receipt_id: receiptId, p_reason: reason });
 }
 
-/** Tudo o que o PDF precisa: o recibo, a versão da assinatura usada na emissão e a imagem. */
+/** Tudo o que o PDF precisa: o recibo e, no de doação, a versão da assinatura usada na emissão e a imagem. */
 export async function forPdf(
   db: Db,
   receiptId: string,
-): Promise<{ receipt: DonationReceipt; presidentName: string; presidentCpf: string; signature: Buffer } | null> {
+): Promise<{
+  receipt: DonationReceipt;
+  president: { name: string; cpf: string; signature: Buffer } | null;
+} | null> {
   const row = await one<
-    DonationReceipt & { signature_id: string; presidentName: string; presidentCpf: string; png: Buffer }
+    DonationReceipt & {
+      signature_id: string | null;
+      presidentName: string | null;
+      presidentCpf: string | null;
+      png: Buffer | null;
+    }
   >(
     db,
     (sql) => sql`select r.*, s.president_name as "presidentName", s.president_cpf as "presidentCpf", s.png
       from (select ${RECEIPT_COLUMNS(sql)}, signature_id from public.donation_receipts where id = ${receiptId}) r
-      join public.donation_signatures s on s.id = r.signature_id`,
+      left join public.donation_signatures s on s.id = r.signature_id`,
   );
   if (!row) return null;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- só para tirar do recibo
   const { signature_id, presidentName, presidentCpf, png, ...receipt } = row;
-  return { receipt, presidentName, presidentCpf, signature: png };
+  return {
+    receipt,
+    president: presidentName && presidentCpf && png ? { name: presidentName, cpf: presidentCpf, signature: png } : null,
+  };
 }
 
 /** Imagem (PNG) da versão atual da assinatura. */

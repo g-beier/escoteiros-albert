@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmSubmit } from "@geas/ui/components/confirm-dialog";
 import { useActionState } from "react";
 import { IconTrash } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -12,10 +13,18 @@ export function DeleteTaskButton({ taskId, title, back }: { taskId: string; titl
   useActionToast(state);
   return (
     <form
-      action={action}
-      onSubmit={(e) => {
-        if (!confirm(`Excluir a ação “${title}” e todo o seu acompanhamento?`)) e.preventDefault();
-      }}
+      onSubmit={(e) =>
+        confirmSubmit(
+          e,
+          {
+            title: `Excluir a ação “${title}”?`,
+            description: "Todo o acompanhamento (marcas, datas e observações) vai junto.",
+            confirmLabel: "Excluir ação",
+            destructive: true,
+          },
+          action,
+        )
+      }
     >
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="voltar" value={back} />

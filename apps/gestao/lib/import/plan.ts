@@ -1,3 +1,9 @@
+import {
+  aliasRows,
+  type ResponsibleAliasRow,
+  type ResponsibleChoice,
+  type ResponsibleForm,
+} from "@/lib/import/task-responsibles";
 import { compareSections } from "@/lib/associates/model";
 import {
   AUDIENCE_INITIAL_CHOICES,
@@ -65,12 +71,27 @@ export type SectionSuggestion = {
   existing: { id: string; name: string }[];
 };
 
-export type BatchPlan = { files: PlannedFile[]; errors: string[]; sectionSuggestions: SectionSuggestion[] };
+export type BatchPlan = {
+  files: PlannedFile[];
+  errors: string[];
+  sectionSuggestions: SectionSuggestion[];
+  /** Textos de responsável de acoes.csv que passaram pela conciliação (lista da prévia). */
+  responsibles: ResponsibleForm[];
+  /** Vínculos novos ou alterados, gravados no mesmo lote (`acoes-responsaveis`). */
+  responsibleAliases: ResponsibleAliasRow[];
+};
 
 /** Item de controle conhecido durante o plano: do app ou criado por itens-controle.csv do mesmo envio. */
 type ItemRef = Omit<StateItem, "id"> & { id?: string };
 
-export type PlanOptions = { filhotes: boolean; today: string; sectionChoices?: Record<string, SectionChoice> };
+export type PlanOptions = {
+  filhotes: boolean;
+  today: string;
+  sectionChoices?: Record<string, SectionChoice>;
+  categoryChoices?: Record<string, string>;
+  /** Conciliação dos responsáveis de acoes.csv: texto (`nameKey`) → áreas/adultos/seção de serviço ou a definir. */
+  responsibleChoices?: Record<string, ResponsibleChoice>;
+};
 
 // Formatação para a pré-visualização ----------------------------------------------------------------------------------
 
@@ -127,6 +148,8 @@ export class PlanContext {
   readonly quarantined: Set<string>;
   /** Eventos das Ações vistos em acoes-eventos.csv (acoes.csv do mesmo envio aponta para eles). */
   readonly plannedTaskEvents: PlannedTaskEvent[] = [];
+  /** Textos de responsável de acoes.csv que passaram pela conciliação. */
+  readonly responsibleForms = new Map<string, ResponsibleForm>();
 
   readonly sectionSuggestions = new Map<string, SectionSuggestion>();
   readonly sectionErrors = new Map<string, string>();
@@ -1438,6 +1461,8 @@ const money = (cents: number) =>
 function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
   const finance = ctx.state.finance;
+  const categoriesById = new Map(finance.categories.map((category) => [category.id, category]));
+  const choices = ctx.options.categoryChoices ?? {};
   const byId = new Map(finance.entries.map((entry) => [entry.id, entry]));
   const remaining = new Map<string, number>();
   for (const entry of finance.entries) {
@@ -1484,9 +1509,13 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
       const text = str(r, "category");
       const amount = r.amount as number | undefined;
       if (!text || amount === undefined) continue;
-      const found = findCategory(finance.categories, text);
+      const key = nameKey(text);
+      const found = Object.hasOwn(choices, key)
+        ? { category: categoriesById.get(choices[key]!), error: undefined, warning: undefined }
+        : findCategory(finance.categories, text);
       if (found.error || !found.category) {
-        errors.push(rows.length > 1 ? `linha ${row.line}: ${found.error}` : found.error!);
+        const error = found.error ?? `a rubrica escolhida para "${text}" não existe no app`;
+        errors.push(rows.length > 1 ? `linha ${row.line}: ${error}` : error);
         continue;
       }
       if (found.warning) warnings.push(found.warning);
@@ -1591,6 +1620,8 @@ const tasksContext = (ctx: PlanContext) => ({
   tasks: ctx.state.tasks,
   sections: ctx.sections,
   plannedEvents: ctx.plannedTaskEvents,
+  responsibleChoices: ctx.options.responsibleChoices,
+  responsibleForms: ctx.responsibleForms,
 });
 
 const PLANNERS: Partial<Record<FileKind, Planner>> = {
@@ -1636,6 +1667,12 @@ export function planBatch(files: ReadFile[], state: ImportState, options: PlanOp
     files: planned,
     errors: [...errors, ...ctx.sectionErrors.values()],
     sectionSuggestions: [...ctx.sectionSuggestions.values()].sort(compareSections),
+    responsibles: [...ctx.responsibleForms.values()].sort(
+      (a, b) =>
+        // ordem fixa durante a escolha: os que chegaram sem vínculo primeiro (não `status`, que muda ao escolher)
+        Number(b.unlinked) - Number(a.unlinked) || a.source.localeCompare(b.source, "pt-BR"),
+    ),
+    responsibleAliases: aliasRows(ctx.responsibleForms.values()),
   };
 }
 

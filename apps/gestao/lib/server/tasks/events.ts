@@ -149,7 +149,8 @@ export async function save(db: Db, groupId: string, e: EventInput): Promise<stri
   });
 }
 
-export const remove = (db: Db, id: string) => rpc(db, "task_event_delete", { p_event_id: id });
+export const remove = (db: Db, id: string, deleteTaskIds: string[] = []) =>
+  rpc(db, "task_event_delete", { p_event_id: id, p_delete_task_ids: deleteTaskIds });
 
 /** Datas alternativas de um evento (substitui a lista; vazia = só a data do evento). */
 export const setAlternatives = (db: Db, id: string, dates: DateOption[]) =>

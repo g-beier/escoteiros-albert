@@ -1,4 +1,15 @@
-// Recibos de doação (046): regras puras usadas no formulário, na action e no PDF.
+// Recibos de doação (046) e de pagamento (062): regras puras usadas no formulário, na action e no PDF.
+
+/** Doação: o grupo recebe (lançamento de receita). Pagamento: alguém recebe do grupo (lançamento de despesa). */
+export type ReceiptKind = "doacao" | "pagamento";
+
+export const RECEIPT_KIND_TITLES: Record<ReceiptKind, string> = {
+  doacao: "Recibo de doação",
+  pagamento: "Recibo de pagamento",
+};
+
+/** Tipo de recibo que cabe no lançamento, pelo sinal do total. */
+export const receiptKindOf = (totalCents: number): ReceiptKind => (totalCents > 0 ? "doacao" : "pagamento");
 
 export type PaymentKind = "pix" | "transferencia" | "dinheiro" | "outra";
 
@@ -112,8 +123,17 @@ export function paymentKindOf(methodName: string): { kind: PaymentKind; other: s
   return { kind: "outra", other: methodName.trim() };
 }
 
-/** "Nº 3/2027" */
-export const receiptNumber = (number: number, year: number) => `${number}/${year}`;
+/**
+ * O "referente a …" do recibo de pagamento entra no meio da frase, que o recibo fecha com ponto final: sem espaços nem
+ * pontuação no fim ("Oficina de nós." → "Oficina de nós").
+ */
+export const paymentReference = (text: string) => text.trim().replace(/[\s.;:,]+$/u, "");
+
+/** Número com ao menos três algarismos: 3 → "003", 1234 → "1234" (mesma regra de `public.receipt_number`). */
+export const padReceiptNumber = (number: number) => String(number).padStart(3, "0");
+
+/** "003/2027" */
+export const receiptNumber = (number: number, year: number) => `${padReceiptNumber(number)}/${year}`;
 
 const UNITS = [
   "",
@@ -238,20 +258,29 @@ export function longDate(iso: string): string {
   return `${day} de ${MONTHS[month - 1]} de ${year}`;
 }
 
-/** Nome do arquivo do PDF: "recibo-doacao-3-2027.pdf" */
-export const receiptFilename = (number: number, year: number) => `recibo-doacao-${number}-${year}.pdf`;
+/** Nome do arquivo do PDF: "recibo-doacao-003-2027.pdf", "recibo-pagamento-003-2027.pdf" */
+export const receiptFilename = (kind: ReceiptKind, number: number, year: number) =>
+  `recibo-${kind}-${padReceiptNumber(number)}-${year}.pdf`;
+
+/** "Recibo de pagamento nº 003/2027": a linha que o recibo de pagamento deixa na observação (`receipt_notes_line`). */
+export const receiptNotesLine = (number: number, year: number) =>
+  `Recibo de pagamento nº ${receiptNumber(number, year)}`;
 
 /** Recibo emitido, como as telas e o PDF o leem. */
 export type DonationReceipt = {
   id: string;
+  kind: ReceiptKind;
   year: number;
   number: number;
   entryId: string | null;
+  /** Doador (doação) ou quem recebeu (pagamento). */
   donorName: string;
   /** CPF ou CNPJ, só dígitos. */
   donorDocument: string;
   amountCents: number;
   receivedOn: string;
+  /** "Referente a …" (só pagamento). */
+  description: string | null;
   paymentKind: PaymentKind;
   paymentOther: string | null;
   entryReference: string;
@@ -284,23 +313,34 @@ export type ReceiptSignature = { id: string; presidentName: string; presidentCpf
 
 /** Sugestões do formulário de emissão a partir do lançamento. */
 export type ReceiptDefaults = {
+  kind: ReceiptKind;
   /** O que ainda falta cobrir com recibo (total do lançamento menos os recibos válidos). */
   amountCents: number;
   receivedOn: string;
   paymentKind: PaymentKind;
   paymentOther: string;
+  /** "Referente a" sugerido (pagamento: o histórico do lançamento). */
+  description: string;
 };
 
-/** `null` quando o lançamento não é receita ou os recibos válidos já cobrem o total. */
+/** Receita → recibo de doação; despesa → recibo de pagamento. `null` quando os recibos válidos já cobrem o total. */
 export function receiptDefaults(
-  entry: { date: string; totalCents: number },
+  entry: { date: string; totalCents: number; name?: string },
   paymentMethodName: string,
   receipts: Pick<DonationReceipt, "amountCents" | "canceledAt">[],
 ): ReceiptDefaults | null {
-  if (entry.totalCents <= 0) return null;
+  if (entry.totalCents === 0) return null;
   const used = receipts.filter((r) => !r.canceledAt).reduce((sum, r) => sum + r.amountCents, 0);
-  const amountCents = entry.totalCents - used;
+  const amountCents = Math.abs(entry.totalCents) - used;
   if (amountCents <= 0) return null;
-  const { kind, other } = paymentKindOf(paymentMethodName);
-  return { amountCents, receivedOn: entry.date, paymentKind: kind, paymentOther: other };
+  const kind = receiptKindOf(entry.totalCents);
+  const payment = paymentKindOf(paymentMethodName);
+  return {
+    kind,
+    amountCents,
+    receivedOn: entry.date,
+    paymentKind: payment.kind,
+    paymentOther: payment.other,
+    description: kind === "pagamento" ? (entry.name ?? "").trim().slice(0, 300) : "",
+  };
 }

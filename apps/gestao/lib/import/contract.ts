@@ -1425,7 +1425,7 @@ export const FILES: readonly FileSpec[] = [
     title: "Ações: eventos do Programa de Grupo (aba Datas do Doc 04)",
     module: "acoes",
     row: "evento (do grupo ou de outro órgão)",
-    key: "`id` do evento; sem ele, ano + nome do evento + início",
+    key: "`id` do evento; sem ele, o `código`; sem ele, ano + nome do evento + início",
     reimport: "Cria os eventos que não existem e atualiza os que mudaram; nunca apaga.",
     columns: [
       { key: "id", header: "id", type: { kind: "id" }, help: "Id do evento no app (vem da exportação).", example: "" },
@@ -1537,6 +1537,14 @@ export const FILES: readonly FileSpec[] = [
         help: "Texto livre.",
         example: "",
       },
+      {
+        key: "importCode",
+        header: "código",
+        aliases: ["codigo", "cod"],
+        type: text(40, 1),
+        help: "Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha o evento pelo código mesmo com o nome mudado.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -1556,6 +1564,7 @@ export const FILES: readonly FileSpec[] = [
         "link",
         "presença",
         "observação",
+        "código",
       ],
       rows: [
         [
@@ -1575,6 +1584,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "sim",
           "",
+          "",
         ],
         [
           "",
@@ -1593,6 +1603,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "não",
           "",
+          "",
         ],
       ],
     },
@@ -1604,7 +1615,7 @@ export const FILES: readonly FileSpec[] = [
     title: "Ações: ações do Programa de Grupo",
     module: "acoes",
     row: "ação",
-    key: "`id` da ação; sem ele, ano + tipo + o que é + evento",
+    key: "`id` da ação; sem ele, o `código`; sem ele, ano + tipo + o que é + evento",
     reimport:
       "Cria as ações que não existem e atualiza as que mudaram (responsáveis e origens são substituídos pelos da linha); nunca apaga. O acompanhamento (OK/NÃO) não entra pelo CSV.",
     columns: [
@@ -1673,7 +1684,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["responsaveis", "responsável", "responsavel"],
         type: text(300, 1),
         required: "criacao",
-        help: "Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`.",
+        help: "Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações.",
         example: "Presidente; DME; chefias",
       },
       {
@@ -1715,7 +1726,7 @@ export const FILES: readonly FileSpec[] = [
         key: "dateText",
         header: "data em texto",
         aliases: ["frequência", "frequencia"],
-        type: text(40, 1),
+        type: text(120, 1),
         help: "Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`.",
         example: "",
       },
@@ -1724,7 +1735,7 @@ export const FILES: readonly FileSpec[] = [
         header: "meses",
         type: text(60, 1),
         required: "contínua",
-        help: "Meses acompanhados (contínua): `3;4;5` ou `mar;abr;mai`.",
+        help: "Meses acompanhados (contínua ou sem data fixa com acompanhamento uma vez): `3;4;5` ou `mar;abr;mai`.",
         example: "",
       },
       {
@@ -1733,7 +1744,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["secoes"],
         type: text(300, 1),
         required: "sem data fixa",
-        help: "Seções acompanhadas, separadas por `;`.",
+        help: "Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens.",
         example: "",
       },
       {
@@ -1814,6 +1825,21 @@ export const FILES: readonly FileSpec[] = [
         help: "Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data.",
         example: "",
       },
+      {
+        key: "eventStartsOn",
+        header: "data do evento",
+        type: { kind: "data" },
+        help: "Início do evento, quando há mais de um evento com o mesmo nome no ano (ex.: dois Almoços).",
+        example: "",
+      },
+      {
+        key: "importCode",
+        header: "código",
+        aliases: ["codigo", "cod"],
+        type: text(40, 1),
+        help: "Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -1838,6 +1864,8 @@ export const FILES: readonly FileSpec[] = [
         "etapas",
         "pessoas",
         "prazo",
+        "data do evento",
+        "código",
       ],
       rows: [
         [
@@ -1855,6 +1883,8 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "calendário",
+          "",
+          "",
           "",
           "",
           "",
@@ -1885,6 +1915,8 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
+          "",
         ],
         [
           "",
@@ -1908,6 +1940,8 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "até",
+          "",
+          "",
         ],
         [
           "",
@@ -1931,6 +1965,8 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "no mês",
+          "",
+          "",
         ],
       ],
     },

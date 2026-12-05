@@ -17,15 +17,26 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
   ];
 }
 
+/** Ajuda, para todo membro: os procedimentos operacionais padrão (`content/pops`, /pops). */
+export function helpLinks(current: string): AdminLink[] {
+  return [{ href: "/pops", label: "Procedimentos (POPs)", active: current.startsWith("/pops") }];
+}
+
 /**
- * Menu da conta de todos os cabeçalhos do Gestão: e-mail, papel, Administração e Sair. Antes dele, a fila do registro
+ * Menu da conta de todos os cabeçalhos do Gestão: e-mail, papel, Ajuda, Administração e Sair. Antes dele, a fila do registro
  * rápido sem sinal ("N na fila"), que só aparece com algo guardado e envia sozinha quando a conexão volta.
  */
 export function AccountMenu({ member, role, current }: { member: Member; role: string; current: string }) {
   return (
     <>
       <OfflineQueue userId={member.user.id} />
-      <UserMenu email={member.user.email} role={role} logoutAction={logout} adminLinks={adminLinks(member, current)} />
+      <UserMenu
+        email={member.user.email}
+        role={role}
+        logoutAction={logout}
+        adminLinks={adminLinks(member, current)}
+        helpLinks={helpLinks(current)}
+      />
     </>
   );
 }

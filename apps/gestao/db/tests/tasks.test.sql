@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(63);
+select plan(65);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -150,14 +150,21 @@ select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Reservar ônibus', null, :'agg', null,
   '2027-04-20', null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]', p_due_kind => 'ate') as onibus \gset
-select throws_like(format($$select public.task_event_delete(%L)$$, :'agg'),
-  'Há ações ligadas a este evento: “Reservar ônibus”%', 'não apaga evento com outras ações ligadas');
-select is((select count(*)::int from public.tasks where id = :'onibus'), 1, 'a outra ação fica');
-select lives_ok(format($$select public.task_delete(%L)$$, :'onibus'), 'exclui a outra ação');
-select lives_ok(format($$select public.task_event_delete(%L)$$, :'agg'), 'apaga o evento');
-select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.deleted'),
-  'exclusão da ação do evento auditada');
-select is((select count(*)::int from public.tasks where id = :'prep'), 0, 'e a preparação dele');
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Publicar programação', null, :'agg', null,
+  null, null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as divulgar \gset
+select throws_like(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'cont'),
+  'Uma ação selecionada não está mais vinculada ao evento%', 'recusa excluir ação de fora do evento');
+select lives_ok(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'divulgar'),
+  'apaga o evento e desvincula as ações não selecionadas');
+select ok(not exists(select 1 from public.tasks where id = :'divulgar'), 'exclui somente a ação escolhida');
+select ok(exists(select 1 from public.tasks where id = :'onibus' and event_id is null and due_on = '2027-04-20'),
+  'a ação vinculada fica com o prazo original');
+select ok(exists(select 1 from public.tasks where id = :'prep' and event_id is null and due_on is not null and cadence = 'mensal'),
+  'a preparação fica com sua data e o acompanhamento mensal');
+select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.updated'
+  and details->>'reason' = 'evento excluído'), 'desvinculação da ação auditada');
+select is((select count(*)::int from public.task_checks where task_id = :'prep'), 1, 'preserva a marca da preparação');
+select is((select count(*)::int from public.task_events where id = :'agg'), 0, 'só o evento foi excluído');
 
 select tests.logout();
 select lives_ok(format($$delete from public.task_plans where id = %L$$, :'plano'), 'apagar o plano leva eventos e ações em cascata');

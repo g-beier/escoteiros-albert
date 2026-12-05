@@ -17,7 +17,7 @@ export default async function FamiliesPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="familias" />}
+          tabs={<SettingsTabs current="familias" canReview={member.inventory.canReview} />}
           crumbs={settingsCrumbs("familias")}
           description={
             member.inventory.canReview

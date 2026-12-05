@@ -4,7 +4,10 @@ import { Suspense, type ReactNode } from "react";
 import favicon from "@/assets/images/favicon.png";
 import { NavigationProgress } from "@geas/ui/components/navigation-progress";
 import { Toaster } from "@geas/ui/components/sonner";
+import { ConfirmHost } from "@geas/ui/components/confirm-dialog";
+import { SubmitShortcut } from "@geas/ui/components/submit-shortcut";
 import { ServiceWorker } from "@/components/shell/service-worker";
+import { AppInteractions } from "@/components/shell/app-interactions";
 
 /** Módulo do Gestão: cada um tem o próprio layout raiz, que marca o <html> com a cor de destaque (`theme.css`). */
 export type GestaoModule = "gestao" | "financeiro" | "inventario" | "associados" | "acoes";
@@ -54,6 +57,9 @@ export function RootHtml({ module, children }: { module: GestaoModule; children:
         </Suspense>
         {children}
         <Toaster />
+        <ConfirmHost />
+        <SubmitShortcut />
+        <AppInteractions />
         <ServiceWorker />
       </body>
     </html>

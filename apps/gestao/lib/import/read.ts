@@ -19,6 +19,20 @@ import { normalizeText } from "@/lib/text";
  */
 
 export type Values = Record<string, string | number | boolean>;
+export type RowCorrections = Record<string, Record<string, string>>;
+
+const EDITABLE_KEYS: Partial<Record<FileKind, readonly string[]>> = {
+  pessoas: ["name", "nickname"],
+  funcoes: ["person"],
+  responsaveis: ["person", "relative", "kinship", "kinshipNote", "relativeAssociate"],
+  controle: ["person", "youth"],
+  "vida-escoteira": ["person"],
+};
+
+export function editableColumns(kind: FileKind) {
+  const keys = EDITABLE_KEYS[kind] ?? [];
+  return fileSpec(kind).columns.filter((column) => keys.includes(column.key));
+}
 
 export type ReadRow = {
   /** Linha no arquivo (1 = cabeçalho). */
@@ -28,6 +42,7 @@ export type ReadRow = {
   /** Colunas dinâmicas preenchidas (nome da coluna como veio → texto da célula). */
   dynamic: Record<string, string>;
   errors: string[];
+  editable?: Record<string, string>;
 };
 
 export type ReadFile = {
@@ -121,7 +136,7 @@ export function parseCell(column: Column, raw: string): Parsed<string | number |
 }
 
 /** Lê o texto (já decodificado) de um arquivo. `kind` força o tipo. */
-export function readImportFile(name: string, text: string, kind?: FileKind): ReadResult {
+export function readImportFile(name: string, text: string, kind?: FileKind, corrections?: RowCorrections): ReadResult {
   const clean = text.replace(/^﻿/, "");
   if (!clean.trim()) return { error: `${name}: arquivo vazio` };
   const table = readCsv(clean, { delimiter: delimiterOf(clean), headerRow: 1 });
@@ -156,26 +171,49 @@ export function readImportFile(name: string, text: string, kind?: FileKind): Rea
   if (records.length > MAX_ROWS)
     return { error: `${name}: no máximo ${MAX_ROWS.toLocaleString("pt-BR")} linhas por arquivo.` };
 
+  const editable = editableColumns(detected);
+  const editableKeys = new Set(editable.map(({ key }) => key));
+  const editableAt = new Map(
+    [...at].filter(([, column]) => editableKeys.has(column.key)).map(([index, column]) => [column.key, index]),
+  );
+  if (corrections) {
+    const lines = new Set(records.map(({ line }) => String(line)));
+    for (const [line, cells] of Object.entries(corrections)) {
+      if (!lines.has(line) || Object.keys(cells).some((key) => !editableKeys.has(key)))
+        return { error: `${name}: correção inválida na linha ${line}.` };
+    }
+  }
+
   const rows = records.map(({ record, line }): ReadRow => {
     const values: Values = {};
     const dynamic: Record<string, string> = {};
     const errors: string[] = [];
-    for (const [index, column] of at) {
-      const raw = cleanText(record[index] ?? "");
+    const overrides = corrections?.[line];
+    function parseValue(column: Column, input: string) {
+      const raw = cleanText(input);
       if (!raw) {
         if (column.required === "sempre") errors.push(`${column.header} vazio`);
-        continue;
+        return;
       }
       const parsed = parseCell(column, raw);
       if (parsed.error !== undefined)
         errors.push(parsed.error.startsWith(column.header) ? parsed.error : `${column.header}: ${parsed.error}`);
       else values[column.key] = parsed.value;
     }
+    for (const [index, column] of at) parseValue(column, overrides?.[column.key] ?? record[index] ?? "");
+    for (const column of editable) {
+      if (!editableAt.has(column.key) && overrides?.[column.key] !== undefined)
+        parseValue(column, overrides[column.key]);
+    }
     for (const [index, headerName] of dynamicAt) {
       const raw = cleanText(record[index] ?? "");
       if (raw) dynamic[headerName] = raw;
     }
-    return { line, values, dynamic, errors };
+    const original =
+      corrections && editable.length
+        ? Object.fromEntries(editable.map(({ key }) => [key, record[editableAt.get(key) ?? -1] ?? ""]))
+        : undefined;
+    return { line, values, dynamic, errors, ...(original && { editable: original }) };
   });
 
   return {

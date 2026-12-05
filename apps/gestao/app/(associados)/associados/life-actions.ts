@@ -5,6 +5,7 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import { ALL_SCOUT_BRANCHES, type ScoutBranch } from "@/lib/associates/model";
 import { EXCLUSION_REASONS, type ExclusionReason, type SuggestedPeriod } from "@/lib/associates/scout-life";
+import { correctEntry } from "@/lib/server/associates/associates";
 import * as life from "@/lib/server/associates/scout-life";
 import { associatesEditorOrError } from "@/lib/server/session";
 import { date, id, notes, optional, optionalId, text } from "./form-data";
@@ -29,6 +30,14 @@ function star(data: FormData) {
 function revalidate() {
   revalidatePath("/associados", "layout");
   revalidatePath("/");
+}
+
+export async function correctLifeEntry(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(associatesEditorOrError, async ({ db }) => {
+    await correctEntry(db, id(formData, "associateId"), date(formData, "date", "a data de entrada", true));
+    revalidate();
+    return "Data de entrada corrigida.";
+  });
 }
 
 export async function savePeriod(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

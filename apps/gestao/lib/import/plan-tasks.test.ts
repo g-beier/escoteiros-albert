@@ -13,10 +13,11 @@ const tasks: StateTasks = {
     { id: "a1", short: "DME", name: "Diretoria de Métodos Educativos" },
     { id: "a2", short: "Presidente", name: "Presidência" },
   ],
-  adults: [{ id: "ad1", name: "Pessoa Fictícia", nickname: "Fic" }],
+  adults: [{ id: "ad1", name: "Pessoa Fictícia", nickname: "Fic", active: true }],
   indicators: ["059", "069", "070", "124"],
   events: [],
   tasks: [],
+  aliases: [],
 };
 const state: ImportState = {
   ...EMPTY_STATE,
@@ -58,12 +59,14 @@ describe("importação das Ações", () => {
     expect(ac.rows[1].errors).toContain("contínua precisa dos meses");
   });
 
-  it("erros: plano inexistente, responsável e indicador desconhecidos", () => {
+  it("ano sem plano cria o plano; erros: responsável e indicador desconhecidos", () => {
     const list = read("acoes.csv", "ano;tipo;ação;responsáveis;origem\n2030;pontual;X;Ninguém;999\n");
-    const row = planBatch([list], state, options).files[0].rows[0];
+    const file = planBatch([list], state, options).files[0];
+    const row = file.rows[0];
+    expect(file.creations.join()).toMatch(/Programa de Grupo 2030 \(rascunho/);
     expect(row.action).toBe("erro");
-    expect(row.errors.join(" | ")).toMatch(/não há Programa de Grupo de 2030/);
-    expect(row.errors.join(" | ")).toMatch(/responsável "Ninguém" não encontrado/);
+    expect(row.errors.join(" | ")).not.toMatch(/Programa de Grupo/);
+    expect(row.errors.join(" | ")).toMatch(/responsável "Ninguém" sem vínculo/);
     expect(row.errors.join(" | ")).toMatch(/indicador 999/);
   });
 
@@ -114,6 +117,7 @@ describe("importação das Ações", () => {
             link: null,
             attendance: true,
             notes: null,
+            importCode: null,
           },
         ],
         tasks: [
@@ -139,6 +143,8 @@ describe("importação das Ações", () => {
             stages: [],
             people: ["ad1"],
             dueKind: "dia",
+            responsiblePending: false,
+            importCode: null,
           },
           {
             id: "00000000-0000-4000-8000-0000000000a2",
@@ -162,6 +168,8 @@ describe("importação das Ações", () => {
             stages: [],
             people: [],
             dueKind: "dia",
+            responsiblePending: false,
+            importCode: null,
           },
           {
             id: "00000000-0000-4000-8000-0000000000a3",
@@ -189,6 +197,8 @@ describe("importação das Ações", () => {
             ],
             people: [],
             dueKind: "dia",
+            responsiblePending: false,
+            importCode: null,
           },
         ],
       },
@@ -212,5 +222,186 @@ describe("importação das Ações", () => {
     expect(parseMonths("3;4;5")).toEqual([3, 4, 5]);
     expect(parseMonths("mar; abril, Maio")).toEqual([3, 4, 5]);
     expect(parseMonths("xyz")).toBeNull();
+  });
+});
+
+describe("importação das Ações: responsáveis, código e eventos com o mesmo nome", () => {
+  const rich: StateTasks = {
+    ...tasks,
+    areas: [
+      ...tasks.areas,
+      { id: "a3", short: "chefias", name: "Chefias de seção" },
+      { id: "a4", short: "DF", name: "Diretoria Financeira" },
+      { id: "a5", short: "Alcateia", name: "Alcateia" },
+    ],
+    adults: [...tasks.adults, { id: "ad2", name: "Outra Pessoa", nickname: "Outra", active: true }],
+  };
+  const base: ImportState = { ...state, tasks: rich };
+  const header = "ano;tipo;ação;responsáveis;meses;código\n";
+
+  it("palavras reservadas: seção de serviço e a definir", () => {
+    const list = read(
+      "acoes.csv",
+      header +
+        '2027;contínua;Quebra-gelo;"DME; Chefia da seção de serviço – {SERVIÇO}";2;q1\n' +
+        "2027;contínua;Almoço;A confirmar;2;q2\n",
+    );
+    const plan = planBatch([list], base, options);
+    const [a, b] = plan.files[0].payload as Record<string, unknown>[];
+    expect(plan.files[0].rows.map((r) => r.errors)).toEqual([[], []]);
+    expect(a.responsibles).toEqual([{ area_id: "a1" }, { service: true }]);
+    expect(a).toMatchObject({ responsible_pending: false, import_code: "q1" });
+    expect(b).toMatchObject({ responsibles: [], responsible_pending: true });
+  });
+
+  it("cada pedaço do texto é vinculado à parte: nomes exatos entram, parecidos e siglas são sugeridos", () => {
+    const list = read(
+      "acoes.csv",
+      header +
+        "2027;contínua;Palestras;DME e Chefia da Alcateia;2;\n" +
+        "2027;contínua;Reels;Fic e Ninguém;2;\n" +
+        "2027;contínua;Contas;Presidente e DA, com apoio da DF;2;\n" +
+        "2027;contínua;Mídia;Ninguém, DRI e Outra;2;\n",
+    );
+    const plan = planBatch([list], base, options);
+    const rows = plan.files[0].rows;
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[1].errors.join()).toMatch(/"Ninguém" sem vínculo/);
+    expect(rows[2].errors).toEqual([]);
+    expect(plan.files[0].payload[1]).toMatchObject({
+      responsibles: [{ area_id: "a2" }, { new_area: "DA" }, { area_id: "a4" }],
+    });
+    const forms = Object.fromEntries(plan.responsibles.map((f) => [f.source, f]));
+    expect(Object.keys(forms).sort()).toEqual(["Chefia da Alcateia", "DA", "DRI", "Ninguém"]);
+    expect(forms["Chefia da Alcateia"]).toMatchObject({ status: "sugerido", refs: ["r:a5"] });
+    expect(forms["DRI"]).toMatchObject({ status: "sugerido", refs: ["n:DRI"], lines: [5] });
+    expect(forms["Ninguém"]).toMatchObject({ status: "sem-vinculo", refs: [], lines: [3, 5] });
+    // sem vínculo primeiro na lista; sugestões aceitas vão para os vínculos a guardar
+    expect(plan.responsibles[0].status).toBe("sem-vinculo");
+    expect(plan.responsibleAliases.map((a) => a.source).sort()).toEqual(["Chefia da Alcateia", "DA", "DRI"]);
+  });
+
+  it("a escolha da prévia resolve o pedaço em todas as linhas e é guardada; o vínculo salvo vale na próxima vez", () => {
+    const list = read("acoes.csv", header + "2027;contínua;Reels;Fic e Ninguém;2;\n2027;contínua;Live;Ninguém;3;\n");
+    const chosen = planBatch([list], base, {
+      ...options,
+      responsibleChoices: { ninguem: { refs: ["a:ad2"], pending: false } },
+    });
+    expect(chosen.files[0].rows.map((r) => r.errors)).toEqual([[], []]);
+    expect(chosen.files[0].payload[0]).toMatchObject({
+      responsibles: [{ associate_id: "ad1" }, { associate_id: "ad2" }],
+    });
+    expect(chosen.files[0].payload[1]).toMatchObject({ responsibles: [{ associate_id: "ad2" }] });
+    expect(chosen.responsibleAliases).toEqual([
+      { source_key: "ninguem", source: "Ninguém", refs: [{ associate_id: "ad2" }], pending: false },
+    ]);
+    const saved = planBatch(
+      [list],
+      {
+        ...base,
+        tasks: { ...rich, aliases: [{ key: "ninguem", source: "Ninguém", refs: ["a:ad2"], pending: false }] },
+      },
+      options,
+    );
+    expect(saved.files[0].payload[0]).toMatchObject({
+      responsibles: [{ associate_id: "ad1" }, { associate_id: "ad2" }],
+    });
+    expect(saved.responsibles[0].status).toBe("salvo");
+    expect(saved.responsibleAliases).toEqual([]);
+  });
+
+  it("código acha a ação mesmo com o título mudado; seções todas", () => {
+    const current = {
+      id: "00000000-0000-4000-8000-0000000000b1",
+      year: 2027,
+      kind: "sem_data",
+      cadence: "unica",
+      title: "Título antigo",
+      short: null,
+      eventId: null,
+      startsOn: null,
+      dueOn: null,
+      dateText: null,
+      months: [],
+      sectionIds: ["s1"],
+      remindDays: null,
+      notes: null,
+      responsibles: ["r:a1"],
+      unit: "secao",
+      groupLine: false,
+      stages: [],
+      people: [],
+      dueKind: "dia",
+      origins: "",
+      responsiblePending: false,
+      importCode: "sdf9",
+    };
+    const list = read(
+      "acoes.csv",
+      "ano;tipo;ação;responsáveis;por;seções;código\n2027;sem data fixa;Título novo;DME;seção;todas;SDF9\n",
+    );
+    const plan = planBatch([list], { ...base, tasks: { ...rich, tasks: [current] } }, options);
+    const row = plan.files[0].rows[0];
+    expect(row.action).toBe("atualiza");
+    expect(row.changes.map((c) => c.field)).toEqual(["ação"]);
+    expect(plan.files[0].payload[0]).toMatchObject({ id: current.id, section_ids: ["s1"] });
+  });
+
+  it("dois eventos com o mesmo nome: a data do evento escolhe", () => {
+    const events = read(
+      "acoes-eventos.csv",
+      "ano;órgão;evento;início;código\n2027;GEAS;Almoço;20/02/2027;e1\n2027;GEAS;Almoço;11/12/2027;e2\n",
+    );
+    const list = read(
+      "acoes.csv",
+      "ano;tipo;ação;evento;data do evento;responsáveis;início;código\n" +
+        "2027;evento;Preparação do Almoço;Almoço;11/12/2027;DME;01/10/2027;e2\n" +
+        "2027;evento;Preparação do outro Almoço;Almoço;;DME;01/01/2027;e1\n",
+    );
+    const plan = planBatch([events, list], base, options);
+    const [, ac] = plan.files;
+    expect(plan.files[0].payload.map((p) => (p as { import_code: string }).import_code)).toEqual(["e1", "e2"]);
+    expect(ac.payload[0]).toMatchObject({ event_title: "Almoço", event_starts_on: "2027-12-11", import_code: "e2" });
+    expect(ac.rows[1].errors.join()).toMatch(/informe a data do evento/);
+  });
+
+  it("exportar e reimportar com seção de serviço, a definir e código dá tudo igual", () => {
+    const full: ImportState = {
+      ...base,
+      tasks: {
+        ...rich,
+        tasks: [
+          {
+            id: "00000000-0000-4000-8000-0000000000c1",
+            year: 2027,
+            kind: "continua",
+            cadence: "continua",
+            title: "Quebra-gelo",
+            short: null,
+            eventId: null,
+            startsOn: null,
+            dueOn: null,
+            dateText: "Mensalmente",
+            months: [2, 3],
+            sectionIds: [],
+            remindDays: null,
+            notes: null,
+            responsibles: ["s:servico", "r:a1"],
+            unit: "grupo",
+            groupLine: false,
+            stages: [],
+            people: [],
+            dueKind: "dia",
+            origins: "059",
+            responsiblePending: true,
+            importCode: "quebra",
+          },
+        ],
+      },
+    };
+    const plan = planBatch([read("acoes.csv", tasksCsv(full.tasks!, full.sections))], full, {
+      ...options,
+    });
+    expect(plan.files[0].rows.map((r) => [r.action, r.changes, r.errors])).toEqual([["igual", [], []]]);
   });
 });

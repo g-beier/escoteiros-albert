@@ -10,9 +10,13 @@ import {
 } from "@/lib/associates/alerts";
 import {
   associateAudiences,
+  itemApplies,
   matrixGroups,
   pendingCount,
+  statusKey,
   statusMap,
+  type ControlItem,
+  type ControlStatusRow,
   type MatrixAudience,
   type MatrixPerson,
 } from "@/lib/associates/controls";
@@ -29,13 +33,20 @@ import { ofGroup as lifeOfGroup, ofMySections as sectionLife, type StarLife } fr
 /** Estrela de atividade a entregar (aviso 15 dias antes, até a entrega). */
 export type StarDue = { associateId: string; name: string; star: Star };
 
+type ExpiryControl = { item: ControlItem; row?: ControlStatusRow };
+export type HomeExpiry = Expiry & {
+  isRegistration: boolean;
+  validity: ExpiryControl;
+  baseYear?: ExpiryControl;
+};
+
 export type AssociatesOverview = {
   dates: UpcomingDate[];
   transitions: Transition[];
   /** Pendências da matriz de controle (mesma conta da tela Controle), por aba. */
   pending: Record<MatrixAudience, number>;
   /** Registros de associados ativos vencidos ou com validade nos próximos dias. */
-  expiries: Expiry[];
+  expiries: HomeExpiry[];
   /** Estrelas de atividade a entregar, das mais antigas para as mais novas. */
   stars: StarDue[];
   /** Seções em que quem está logado é escotista hoje (vazio: não é escotista ou não tem associado ligado). */
@@ -94,16 +105,32 @@ export async function overview(
     return pendingCount(people, items, map);
   };
 
+  const activeItems = allItems.filter((item) => item.active);
+  const byItem = new Map(activeItems.map((item) => [item.id, item]));
+  const byAssociate = new Map(associates.map((associate) => [associate.id, associate]));
+  const isNamed = (item: ControlItem, name: string) =>
+    item.directorate === "administrativa" && item.name.trim().toLocaleLowerCase("pt-BR") === name;
+  const baseYear = activeItems.find((item) => item.value_kind === "ano" && isNamed(item, "ano-base do registro"));
+  const expiries = registrationExpiries(statuses, associates, activeItems, today).map((expiry): HomeExpiry => {
+    const item = byItem.get(expiry.itemId)!;
+    const isRegistration = item.value_kind === "data" && isNamed(item, "validade do registro");
+    const associate = byAssociate.get(expiry.associateId)!;
+    return {
+      ...expiry,
+      isRegistration,
+      validity: { item, row: map.get(statusKey(expiry.associateId, item.id)) },
+      baseYear:
+        isRegistration && baseYear && itemApplies(baseYear, associateAudiences(associate.branch))
+          ? { item: baseYear, row: map.get(statusKey(expiry.associateId, baseYear.id)) }
+          : undefined,
+    };
+  });
+
   return {
     dates: upcomingDates(people, today),
     transitions: transitions(people, today),
     pending: { jovem: pendingFor("jovem"), adulto: pendingFor("adulto") },
-    expiries: registrationExpiries(
-      statuses,
-      associates,
-      allItems.filter((item) => item.active),
-      today,
-    ),
+    expiries,
     stars: starsDue(people, life, today),
     sections,
     sectionOnly,

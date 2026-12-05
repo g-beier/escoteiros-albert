@@ -103,9 +103,12 @@ const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contentedit
 export function RowContextMenu({
   groups,
   render,
+  includeLinks = false,
   children,
 }: {
   groups: RowActionGroups;
+  /** Faz links da linha abrirem o menu de ações no clique direito. */
+  includeLinks?: boolean;
   render: ReactElement<Record<string, unknown>>;
   children?: ReactNode;
 }) {
@@ -117,7 +120,8 @@ export function RowContextMenu({
       <ContextMenuTrigger
         render={render}
         onContextMenu={(event) => {
-          if ((event.target as Element).closest(NATIVE_MENU)) event.preventBaseUIHandler();
+          const target = (event.target as Element).closest(NATIVE_MENU);
+          if (target && !(includeLinks && target.matches("a[href]"))) event.preventBaseUIHandler();
         }}
       >
         {children}

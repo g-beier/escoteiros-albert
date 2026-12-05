@@ -15,6 +15,11 @@ import {
   maskDocument,
   moneyInWords,
   paymentKindOf,
+  paymentReference,
+  receiptDefaults,
+  receiptFilename,
+  receiptNotesLine,
+  receiptNumber,
 } from "./receipts";
 
 describe("cpfValid", () => {
@@ -125,4 +130,59 @@ describe("paymentKindOf", () => {
 
 it("longDate", () => {
   expect(longDate("2026-03-01")).toBe("1 de março de 2026");
+});
+
+describe("receiptDefaults", () => {
+  it("receita sugere recibo de doação com o que falta", () => {
+    expect(
+      receiptDefaults({ date: "2027-03-02", totalCents: 10000, name: "Doação" }, "PIX", [
+        { amountCents: 4000, canceledAt: null },
+        { amountCents: 9000, canceledAt: "2027-03-03T10:00:00Z" },
+      ]),
+    ).toEqual({
+      kind: "doacao",
+      amountCents: 6000,
+      receivedOn: "2027-03-02",
+      paymentKind: "pix",
+      paymentOther: "",
+      description: "",
+    });
+  });
+
+  it("despesa sugere recibo de pagamento com o histórico como referência", () => {
+    expect(receiptDefaults({ date: "2027-04-10", totalCents: -25000, name: "Oficina de nós" }, "Dinheiro", [])).toEqual(
+      {
+        kind: "pagamento",
+        amountCents: 25000,
+        receivedOn: "2027-04-10",
+        paymentKind: "dinheiro",
+        paymentOther: "",
+        description: "Oficina de nós",
+      },
+    );
+  });
+
+  it("nada quando os recibos válidos já cobrem o total", () => {
+    expect(
+      receiptDefaults({ date: "2027-04-10", totalCents: -25000 }, "PIX", [{ amountCents: 25000, canceledAt: null }]),
+    ).toBeNull();
+  });
+});
+
+it("nome do arquivo e linha da observação", () => {
+  expect(receiptFilename("pagamento", 3, 2027)).toBe("recibo-pagamento-003-2027.pdf");
+  expect(receiptFilename("doacao", 1, 2027)).toBe("recibo-doacao-001-2027.pdf");
+  expect(receiptNotesLine(3, 2027)).toBe("Recibo de pagamento nº 003/2027");
+});
+
+it("paymentReference tira a pontuação do fim (o recibo fecha a frase)", () => {
+  expect(paymentReference(" oficina de nós. ")).toBe("oficina de nós");
+  expect(paymentReference("parcela 2/3;")).toBe("parcela 2/3");
+  expect(paymentReference("NF 123")).toBe("NF 123");
+});
+
+it("receiptNumber: três algarismos por padrão", () => {
+  expect(receiptNumber(3, 2027)).toBe("003/2027");
+  expect(receiptNumber(42, 2027)).toBe("042/2027");
+  expect(receiptNumber(1234, 2027)).toBe("1234/2027");
 });

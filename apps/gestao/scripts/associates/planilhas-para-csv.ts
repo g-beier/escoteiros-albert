@@ -49,7 +49,7 @@ function findDoc(n: number) {
   const files = fs
     .readdirSync(inDir)
     .filter((f) => new RegExp(`^Doc ${n}\\b.*\\.xlsx$`, "i").test(f) && !f.startsWith("~$"));
-  const file = files.find((f) => !/backup/i.test(f)) ?? files[0];
+  const file = files.find((f) => f === `Doc ${n}.xlsx`) ?? files.find((f) => !/backup/i.test(f)) ?? files[0];
   if (!file) fail(`Não achei o Doc ${n} (.xlsx) em ${inDir}. Exporte do Google Sheets como .xlsx para essa pasta.`);
   return path.join(inDir, file);
 }

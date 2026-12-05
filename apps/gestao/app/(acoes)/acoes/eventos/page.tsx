@@ -1,18 +1,32 @@
+import Form from "next/form";
 import { PageBody, PageHeader } from "@geas/ui";
+import { Button, buttonVariants } from "@geas/ui/components/button";
+import { Input } from "@geas/ui/components/input";
+import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
+import { EventOrganizerFilter } from "@/components/tasks/event-organizer-filter";
 import { EventsTable, type EventLine } from "@/components/tasks/events-table";
+import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { PlanSelect } from "@/components/tasks/plan-select";
+import { isIsoDate } from "@/lib/finance/export/period";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
+import type { TaskRow } from "@/lib/tasks/model";
+import { normalizeText } from "@/lib/text";
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
  * cursos), com o órgão, o prazo de inscrição (quando houver) e a ação que acompanha cada um.
  */
-export default async function EventsPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
+export default async function EventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ano?: string; q?: string; orgao?: string | string[]; de?: string; ate?: string }>;
+}) {
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -38,25 +52,57 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       </div>
     );
   }
-  const tasks = await tasksData.list(member.db, member.groupId, { planId: ctx.plan.id });
-  const counts = new Map<string, number>();
-  const mineByEvent = new Set<string>();
+  const query = typeof search.q === "string" ? search.q.trim() : "";
+  const terms = normalizeText(query).split(" ").filter(Boolean);
+  const requestedOrganizers = new Set(typeof search.orgao === "string" ? [search.orgao] : search.orgao);
+  const organizerIds = ctx.organizers.filter(({ id }) => requestedOrganizers.has(id)).map(({ id }) => id);
+  const from = isIsoDate(search.de) ? search.de : "";
+  const to = isIsoDate(search.ate) ? search.ate : "";
+  const invalidRange = Boolean(from && to && from > to);
+  const filtered = Boolean(query || organizerIds.length || from || to);
+  const planHref = `/acoes/eventos?ano=${ctx.plan.year}`;
+  const tasks = await tasksData.list(member.db, member.groupId, { eventIds: ctx.events.map(({ id }) => id) });
+  const tasksByEvent = new Map<string, TaskRow[]>();
   for (const t of tasks)
     if (t.eventId) {
-      counts.set(t.eventId, (counts.get(t.eventId) ?? 0) + 1);
-      if (t.mine) mineByEvent.add(t.eventId);
+      const linked = tasksByEvent.get(t.eventId);
+      if (linked) linked.push(t);
+      else tasksByEvent.set(t.eventId, [t]);
     }
   const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
+  const canDeleteAction = (task: TaskRow) =>
+    member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
   const rows: EventLine[] = [...ctx.events]
+    .filter((event) => {
+      if (organizerIds.length && !organizerIds.includes(event.organizerId)) return false;
+      if (!invalidRange && (from || to)) {
+        const dates = event.parts.length ? event.parts : [event, ...event.alternatives];
+        if (!dates.some(({ startsOn, endsOn }) => (!from || (endsOn ?? startsOn) >= from) && (!to || startsOn <= to)))
+          return false;
+      }
+      if (!terms.length) return true;
+      const text = normalizeText(
+        [event.title, event.short, event.theme, event.location, ...event.parts.map((part) => part.location)].join(" "),
+      );
+      return terms.every((term) => text.includes(term));
+    })
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-    .map((e) => ({
-      ...e,
-      taskCount: counts.get(e.id) ?? 0,
-      task: tasks.find((t) => t.kind === "evento" && t.eventId === e.id) ?? null,
-      past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
-      canEdit:
-        member.tasks.canReview || (member.tasks.canWrite && (e.createdBy === member.user.id || mineByEvent.has(e.id))),
-    }));
+    .map((e) => {
+      const linked = tasksByEvent.get(e.id) ?? [];
+      const task = linked.find((t) => t.kind === "evento") ?? null;
+      return {
+        ...e,
+        task,
+        linkedActions: linked
+          .filter((t) => t.id !== task?.id)
+          .map((t) => ({ id: t.id, title: t.title, canDelete: canDeleteAction(t) })),
+        past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
+        canEdit:
+          member.tasks.canReview ||
+          (member.tasks.canWrite && (e.createdBy === member.user.id || linked.some((t) => t.mine))),
+        canDeleteTracking: Boolean(task && canDeleteAction(task)),
+      };
+    });
   const context = {
     plan: ctx.plan,
     areas: ctx.areas,
@@ -71,12 +117,60 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
         {header}
+        <Form
+          key={JSON.stringify([ctx.plan.year, query, organizerIds, from, to])}
+          action="/acoes/eventos"
+          scroll={false}
+          role="search"
+          aria-label="Filtros de eventos"
+          className="flex flex-wrap items-end gap-3"
+        >
+          <input type="hidden" name="ano" value={ctx.plan.year} />
+          <div className="grid w-full gap-1.5 sm:w-auto sm:min-w-56 sm:flex-1 lg:max-w-sm">
+            <Label htmlFor="event-filter-query">Buscar evento</Label>
+            <Input
+              id="event-filter-query"
+              name="q"
+              type="search"
+              placeholder="Nome, tema ou local"
+              defaultValue={query}
+            />
+          </div>
+          <EventOrganizerFilter organizers={ctx.organizers} selected={organizerIds} />
+          <div className="grid gap-1.5">
+            <Label htmlFor="event-filter-from">De</Label>
+            <Input id="event-filter-from" type="date" name="de" defaultValue={from} aria-invalid={invalidRange} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="event-filter-to">Até</Label>
+            <Input id="event-filter-to" type="date" name="ate" defaultValue={to} aria-invalid={invalidRange} />
+          </div>
+          <Button type="submit" variant="outline">
+            Filtrar
+          </Button>
+          {filtered && (
+            <Link href={planHref} scroll={false} className={buttonVariants({ variant: "ghost" })}>
+              Limpar filtros
+            </Link>
+          )}
+          {member.tasks.canWrite && (
+            <div className="ml-auto shrink-0">
+              <NewTaskButton context={context} defaultKind="evento" size="default" />
+            </div>
+          )}
+          {invalidRange && (
+            <p role="alert" className="w-full text-sm text-destructive">
+              Informe uma data final igual ou posterior à inicial para filtrar por datas.
+            </p>
+          )}
+        </Form>
         <EventsTable
           events={rows}
           context={context}
           organizers={ctx.organizers}
           canCreate={member.tasks.canWrite}
           showRegistration={rows.some((e) => e.registrationUntil)}
+          filtered={filtered}
         />
       </PageBody>
     </div>

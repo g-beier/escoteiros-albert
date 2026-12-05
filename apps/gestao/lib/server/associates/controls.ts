@@ -94,9 +94,9 @@ export async function updateItem(db: Db, id: string, input: ItemInput & { active
   });
 }
 
-/** Põe o item na posição (os outros se ajustam na função SQL). */
-export async function placeItem(db: Db, id: string, position: number): Promise<void> {
-  await rpc(db, "control_item_place", { p_item_id: id, p_position: position });
+/** Põe o item na posição, na própria diretoria ou em outra (os outros se ajustam na função SQL). */
+export async function placeItem(db: Db, id: string, position: number, directorate?: Directorate): Promise<void> {
+  await rpc(db, "control_item_place", { p_item_id: id, p_position: position, p_directorate: directorate });
 }
 
 export type StatusInput = {

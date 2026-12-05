@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { FieldIds } from "@geas/ui/lib/field-error";
@@ -31,6 +31,7 @@ import { suggestAllocation, type OpenDebt } from "@/lib/finance/debts";
 import { centsToInput, dateBR, money } from "@/lib/format";
 import { parseMoneyToCents } from "@/lib/money";
 import { cn } from "@geas/ui/lib/utils";
+import type { RegistrationDraft } from "@/lib/finance/registration";
 import type { CategoryItem } from "@/lib/finance/categories";
 import { categorySellsItems, saleBalance, type SaleLot } from "@/lib/finance/sales";
 import { CategoryPicker } from "./category-picker";
@@ -48,6 +49,7 @@ export type Catalogs = {
   /** Linhas em aberto das contas a receber (023, 024): "Paga a dívida" e "Receber da conta". */
   openDebts: OpenDebt[];
 };
+export type RegistrationEntryPrefill = RegistrationDraft & { direction: Direction; name: string };
 type Direction = "entrada" | "saida";
 
 /**
@@ -119,7 +121,12 @@ const emptySplit = (): SplitDraft => ({
 });
 const today = () => new Date().toISOString().slice(0, 10);
 
-function toDraft(entry: EditableEntry | null, fromLine?: StatementLinePrefill, receive?: DebtReceivePrefill): Draft {
+function toDraft(
+  entry: EditableEntry | null,
+  fromLine?: StatementLinePrefill,
+  receive?: DebtReceivePrefill,
+  registration?: RegistrationEntryPrefill,
+): Draft {
   const base = {
     paymentMethodId: "",
     accountId: "",
@@ -155,6 +162,25 @@ function toDraft(entry: EditableEntry | null, fromLine?: StatementLinePrefill, r
       accountId: fromLine.accountId,
       splits: [emptySplit()],
     };
+  if (!entry && registration) {
+    const total = registration.amountCents === null ? "" : centsToInput(registration.amountCents);
+    return {
+      ...base,
+      direction: registration.direction,
+      date: today(),
+      name: registration.name,
+      total,
+      splits: [
+        {
+          ...emptySplit(),
+          associateId: registration.associateId,
+          categoryId: registration.categoryId,
+          description: registration.description,
+          amount: total,
+        },
+      ],
+    };
+  }
   if (!entry) return { ...base, direction: null, date: today(), name: "", total: "", splits: [emptySplit()] };
   return {
     direction: entry.totalCents < 0 ? "saida" : "entrada",
@@ -238,6 +264,7 @@ export function EntryForm({
   backHref,
   fromLine,
   receive,
+  registration,
 }: {
   entry: EditableEntry | null;
   catalogs: Catalogs;
@@ -246,11 +273,12 @@ export function EntryForm({
   fromLine?: StatementLinePrefill;
   /** "Receber" a conta de um associado em Devedores (024): rateios já ligados às linhas em aberto. */
   receive?: DebtReceivePrefill;
+  registration?: RegistrationEntryPrefill;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive));
-  const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
+  const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [receiving, setReceiving] = useState(false);
   const locked = Boolean(fromLine);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -610,7 +638,7 @@ export function EntryForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="grid gap-5">
+    <form ref={formRef} onSubmit={submit} onKeyDown={enterMovesOn} className="grid gap-5">
       <fieldset disabled={readOnly} className="grid gap-3">
         <legend className="mb-2 text-sm font-semibold">Linha do extrato</legend>
         <div role="radiogroup" aria-label="Tipo do lançamento" className="flex flex-wrap items-center gap-2">
@@ -759,6 +787,7 @@ export function EntryForm({
           <div
             key={split.key}
             role="group"
+            data-enter-next
             aria-label={`Rubrica ${index + 1}`}
             className="grid gap-2 rounded-lg bg-muted p-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_8rem_auto] sm:items-end"
           >
@@ -904,6 +933,7 @@ export function EntryForm({
           <div
             key={line.key}
             role="group"
+            data-enter-next
             aria-label={`Dívida ${index + 1}`}
             className="grid gap-2 rounded-lg border border-dashed border-destructive/40 bg-destructive/5 p-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_8rem_auto] sm:items-end"
           >
@@ -1320,4 +1350,25 @@ function stripKeys(draft: Draft) {
       line.amount,
     ]),
   };
+}
+
+const FOCUSABLE =
+  'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [role="combobox"]:not([aria-disabled="true"])';
+
+/**
+ * Nas linhas de rubrica e de dívida, Enter passa para o próximo campo (como Tab), em vez de salvar o lançamento pela
+ * metade; salvar é o botão ou Ctrl/⌘+Enter. Lista aberta de combobox fica com o Enter dela.
+ */
+function enterMovesOn(event: KeyboardEvent<HTMLFormElement>) {
+  if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+  const target = event.target as HTMLElement;
+  if (event.defaultPrevented || target.tagName !== "INPUT" || target.getAttribute("aria-expanded") === "true") return;
+  if (!target.closest("[data-enter-next]")) return;
+  event.preventDefault();
+  const fields = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (field) => field.tabIndex >= 0 && field.offsetParent !== null,
+  );
+  const next = fields[fields.indexOf(target) + (event.shiftKey ? -1 : 1)];
+  next?.focus();
+  if (next instanceof HTMLInputElement) next.select();
 }

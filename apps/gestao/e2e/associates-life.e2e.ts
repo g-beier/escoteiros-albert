@@ -76,11 +76,18 @@ test("linha do tempo: período antigo, evento e entrega do certificado", async (
   await expect(page.getByText("Evento incluído.")).toBeVisible();
   await expect(timeline.getByText("Cruzeiro do Sul")).toBeVisible();
 
-  // Entrega: quita a estrela e as anteriores.
-  const notice = page.getByRole("note", { name: "Estrela de atividade a entregar" });
-  await notice.getByRole("button", { name: "Certificado entregue" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Registrar entrega" }).click();
+  // Entrega na lista filtrada: quita a estrela e as anteriores.
+  await page.goto(`/associados/vida-escoteira?ver=entregar&q=${encodeURIComponent(person)}`);
+  await page.getByRole("button", { name: `Ações de ${person}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Ver associado" })).toHaveAttribute("href", `/associados/${id}`);
+  await page.getByRole("menuitem", { name: "Registrar entrega…" }).click();
+  const delivery = page.getByRole("dialog", { name: /Entrega da/ });
+  await expect(delivery.getByText(person)).toBeVisible();
+  await delivery.getByRole("button", { name: "Registrar entrega" }).click();
   await expect(page.getByText(/Certificado da \d+ª estrela entregue\./)).toBeVisible();
+  await expect(page.getByRole("link", { name: person })).toHaveCount(0);
+  await page.goto(`/associados/${id}/vida-escoteira`);
+  const notice = page.getByRole("note", { name: "Estrela de atividade a entregar" });
   await expect(notice).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Estrelas de atividade" }).getByText("entregue").first()).toBeVisible();
 });

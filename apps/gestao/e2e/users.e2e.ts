@@ -43,11 +43,10 @@ test("cadastrar, mudar papel e remover um usuário", async ({ page }) => {
   });
 
   await test.step("remover o acesso", async () => {
-    page.once("dialog", (dialog) => {
-      expect(dialog.message()).toContain(invited);
-      void dialog.accept();
-    });
     await row.getByRole("button", { name: `Remover acesso de ${invited}` }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText(invited);
+    await confirm.getByRole("button", { name: "Remover acesso" }).click();
     await expect(row).toHaveCount(0);
     // sem outro grupo, o cadastro fica bloqueado (o vínculo com o grupo some)
     await expect.poll(() => findUser(invited)?.banned).toBe(true);

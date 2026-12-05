@@ -17,7 +17,7 @@ export default async function SpacesSettingsPage() {
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs("espacos")}
-          tabs={<SettingsTabs current="espacos" />}
+          tabs={<SettingsTabs current="espacos" canReview={member.tasks.canReview} />}
         />
         <SpacesManager spaces={spaces} canManage={member.tasks.canReview} />
       </PageBody>

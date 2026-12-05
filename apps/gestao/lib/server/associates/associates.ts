@@ -56,7 +56,7 @@ export async function history(db: Db, id: string): Promise<{ moves: AssociateMov
       sql`select id, move_date, from_branch, to_branch, from_section_id, to_section_id, to_patrol_id, created_at
           from public.associate_moves where associate_id = ${id} order by move_date desc, created_at desc`,
       sql`select id, kind, movement_date, reason, created_at
-          from public.associate_movements where associate_id = ${id} order by movement_date desc, created_at desc`,
+          from public.associate_movements where associate_id = ${id} order by movement_date desc, created_at desc, id desc`,
     ]);
     return {
       moves: [...moves] as unknown as AssociateMove[],
@@ -155,6 +155,10 @@ export async function update(db: Db, input: UpdateInput): Promise<void> {
       p_patrol_id: input.placement.patrolId as string,
     }),
   });
+}
+
+export async function correctEntry(db: Db, id: string, date: string): Promise<void> {
+  await rpc(db, "associates_correct_entry", { p_associate_id: id, p_date: date });
 }
 
 /** Passagem: cerimônia que leva o jovem ao ramo seguinte (e à seção e equipe dele) numa data. */

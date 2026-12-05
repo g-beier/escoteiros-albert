@@ -87,6 +87,7 @@ export default async function MonthPage({
     branchOf: ctx.branchOf,
     groupRowColor: ctx.groupRowColor,
     scouterBranchOf: ctx.scouterBranchOf,
+    service: ctx.service,
     onlyMine,
     byResponsible,
   }).map((block) => ({

@@ -107,17 +107,28 @@ test("importar funções e responsáveis de pessoas do mesmo envio", async ({ pa
       name: "responsaveis.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(
-        `jovem;nascimento do jovem;responsável;parentesco;descrição do parentesco;legal;associado\r\n${names[0]};14/05/2013;${names[2]};outro;tia;sim;${names[2]}\r\n`,
+        `jovem;nascimento do jovem;responsável;parentesco;descrição do parentesco;legal;associado\r\n${names[0]};14/05/2013;${names[2]} (erro);pai;;sim;${names[2]}\r\n`,
         "utf8",
       ),
     },
   ]);
+  await page.getByRole("button", { name: "Corrigir linha 2 de responsaveis.csv" }).click();
+  const editor = page.getByRole("form", { name: "Corrigir linha da importação" });
+  await editor.getByLabel("Responsável", { exact: true }).fill(names[2]!);
+  await editor.getByRole("combobox", { name: "Parentesco", exact: true }).click();
+  await page.getByRole("option", { name: "mãe", exact: true }).click();
+  await editor.getByRole("button", { name: "Aplicar à prévia" }).click();
+  await expect(page.getByRole("row").filter({ hasText: `${names[0]} › ${names[2]}` })).toContainText("mãe");
   await page.getByRole("button", { name: "Importar 3 linhas" }).click();
   await expect(page.getByText(/^Importado\. /)).toBeVisible();
 
   await page.goto(`/associados?situacao=todos&q=${encodeURIComponent(names[0]!)}`);
   await page.getByRole("link", { name: names[0]! }).click();
   await expect(page.getByText(names[2]!).first()).toBeVisible();
+  expect(
+    psql(`select l.kinship from public.relative_links l join public.relatives r on r.id = l.relative_id
+    where r.group_id = ${group} and r.name = ${literal(names[2]!)}`),
+  ).toBe("mae");
 });
 
 test("importar item de controle e situações (Doc 22)", async ({ page }) => {

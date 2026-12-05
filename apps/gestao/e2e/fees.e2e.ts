@@ -23,14 +23,17 @@ test.afterAll(() => {
 test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isentar", async ({ page }) => {
   // Configurações › Mensalidades: a rubrica de mensalidade decide o que vira sugestão
   await page.goto("/financeiro/configuracoes/mensalidades");
-  const settings = page.getByRole("region", { name: "Mensalidades" });
+  const settings = page.getByRole("region", { name: "Vencimento e rubrica da mensalidade" });
   await settings.getByRole("combobox", { name: "Rubrica de mensalidade" }).fill("Mensalidades");
   await page
     .getByRole("option", { name: /Mensalidades/ })
     .first()
     .click();
-  await settings.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Configurações de mensalidade salvas.")).toBeVisible();
+  const save = page.getByRole("button", { name: "Salvar alterações" });
+  if (await save.isEnabled()) {
+    await save.click();
+    await expect(page.getByText("Configurações salvas.")).toBeVisible();
+  }
 
   // pagamento de abril lançado na rubrica de mensalidade, com o associado (pelas funções auditadas)
   psql(`

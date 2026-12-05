@@ -7,6 +7,7 @@ import { InputError, runAction } from "@/lib/action";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
 import * as tasks from "@/lib/server/tasks/tasks";
+import { trackingCard, type TrackingCard } from "@/lib/server/tasks/card";
 import { tasksEditorOrError, tasksReaderOrError, tasksWriterOrError } from "@/lib/server/session";
 import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
 import { parseOrigins } from "@/lib/tasks/labels";
@@ -32,6 +33,7 @@ import {
   type AttendanceAnswer,
   type PlanStatus,
   type TaskStage,
+  parseResponsibleRef,
 } from "@/lib/tasks/model";
 import { date, id, notes, optional, optionalId, text } from "./form-data";
 
@@ -63,16 +65,12 @@ const ids = (data: FormData, key: string) =>
 const flag = (data: FormData, key: string) => ["on", "true", "1"].includes(text(data, key));
 
 type ResponsibleRef = tasks.TaskInput["responsibles"][number];
-/** Responsáveis do campo múltiplo: `a:<associado>` ou `r:<área>`. */
+/** Responsáveis do campo múltiplo: `a:<associado>`, `r:<área>` ou `s:servico` (seção de serviço do mês). */
 function responsibles(data: FormData): ResponsibleRef[] {
-  const out: ResponsibleRef[] = [];
-  for (const value of data.getAll("responsible").map(String)) {
-    const [type, ref] = value.split(":");
-    if (!ref || !/^[0-9a-f-]{36}$/i.test(ref)) continue;
-    if (type === "r") out.push({ areaId: ref });
-    else if (type === "a") out.push({ associateId: ref });
-  }
-  return out;
+  return data
+    .getAll("responsible")
+    .map((value) => parseResponsibleRef(String(value)))
+    .filter((ref): ref is ResponsibleRef => ref !== null);
 }
 
 /** Campos marcados "a definir" no formulário (`name` repetido; o evento usa `pending`, a ação dele `taskPending`). */
@@ -411,7 +409,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
 
 export async function deleteEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const result = await runAction(tasksWriterOrError, async ({ db }) => {
-    await events.remove(db, id(formData, "eventId"));
+    await events.remove(db, id(formData, "eventId"), ids(formData, "deleteTaskId"));
     revalidate();
     return "Evento excluído.";
   });
@@ -512,14 +510,30 @@ export async function savePlan(_previous: ActionResult, formData: FormData): Pro
   return result;
 }
 
-export async function savePlanMonth(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Rascunho da tabela de meses do plano: `months` = JSON `[{month, serviceSectionId, notes}]` só com os alterados. */
+export async function savePlanMonths(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksEditorOrError, async ({ db }) => {
-    await catalog.savePlanMonth(db, id(formData, "planId"), date(formData, "month", "o mês", true), {
-      serviceSectionId: optionalId(formData, "serviceSectionId"),
-      notes: notes(formData, "notes", 1000) ?? "",
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text(formData, "months") || "[]");
+    } catch {
+      throw new InputError("Meses inválidos.");
+    }
+    if (!Array.isArray(raw) || raw.length > 24) throw new InputError("Meses inválidos.");
+    const months = raw.map((m: { month?: unknown; serviceSectionId?: unknown; notes?: unknown }) => {
+      const month = typeof m.month === "string" && /^\d{4}-\d{2}-01$/.test(m.month) ? m.month : null;
+      const section = m.serviceSectionId === null || m.serviceSectionId === "" ? null : m.serviceSectionId;
+      const note = typeof m.notes === "string" ? m.notes.trim() : "";
+      if (!month || (section !== null && (typeof section !== "string" || !UUID.test(section))) || note.length > 1000)
+        throw new InputError("Meses inválidos.");
+      return { month, serviceSectionId: section as string | null, notes: note };
     });
+    if (!months.length) throw new InputError("Nada para salvar.");
+    await catalog.savePlanMonths(db, id(formData, "planId"), months);
     revalidate();
-    return { success: "Mês salvo.", tone: "neutral" };
+    return months.length === 1 ? "Mês salvo." : `${months.length} meses salvos.`;
   });
 }
 
@@ -655,4 +669,21 @@ export async function setEventOutcome(_previous: ActionResult, formData: FormDat
         ? "Evento cancelado."
         : "Evento previsto.";
   });
+}
+
+/**
+ * Cartão de acompanhamento de uma ação, pedido ao abrir a janela "Acompanhar ação" do Calendário (e de novo depois de
+ * cada marca): a página não leva os cartões de todas as ações. Só leitura, sob RLS.
+ */
+export async function loadTrackingCard(taskId: string): Promise<{ card?: TrackingCard; error?: string }> {
+  if (typeof taskId !== "string" || !UUID.test(taskId)) return { error: "Ação inválida." };
+  const member = await tasksReaderOrError();
+  if ("error" in member) return { error: member.error };
+  try {
+    const card = await trackingCard(member, taskId);
+    return card ? { card } : { error: "Ação não encontrada." };
+  } catch (error) {
+    console.error("cartão de acompanhamento", error);
+    return { error: "Não foi possível abrir o acompanhamento. Tente de novo." };
+  }
 }

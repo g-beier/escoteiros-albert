@@ -310,7 +310,7 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
           <div className="flex items-baseline justify-between gap-2">
             <Label htmlFor={noteId}>Observação</Label>
             <span className="text-[11px] text-muted-foreground" aria-live="polite">
-              {saveState === "saving" ? "Salvando…" : saveState === "saved" ? "Salvo" : ""}
+              {saveState === "saving" ? "Salvando…" : saveState === "saved" ? "Salvo" : chosen ? "Grava sozinho" : ""}
             </span>
           </div>
           <Input
@@ -318,6 +318,13 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
             value={note}
             maxLength={200}
             onChange={(e) => editNote(e.target.value)}
+            // Enter grava o que falta e fecha, como a caixinha do acompanhamento das Ações
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              flushPending();
+              setOpen(false);
+            }}
             placeholder="Ex.: prometeu até dia 20; isento: bolsa"
           />
         </div>

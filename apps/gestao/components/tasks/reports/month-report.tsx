@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE } from "@/components/reports/blocks";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
+import { taskEventContext } from "@/lib/tasks/labels";
 import { taskPendingFields } from "@/lib/tasks/model";
 import type { MonthBlock, MonthCard } from "@/lib/tasks/monthly";
 
@@ -82,6 +83,7 @@ const titleWidth = CONTENT_WIDTH - W.date - W.origin;
 
 function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
   const pending = taskPendingFields(card.task);
+  const eventContext = taskEventContext(card.task);
   return (
     <View style={styles.card} wrap={false}>
       {blockLabel && <Text style={styles.blockTitle}>{blockLabel}</Text>}
@@ -104,6 +106,7 @@ function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
         <View style={styles.row}>
           <View style={[styles.title, { width: titleWidth }]}>
             <Text style={styles.titleText}>{card.task.title}</Text>
+            {eventContext && <Text style={styles.valueText}>{eventContext}</Text>}
           </View>
           <View style={[styles.value, { width: W.date, borderLeftWidth: LINE }]}>
             <Text style={[styles.valueText, pending.has("data") ? { color: RED } : {}]}>{card.date || "—"}</Text>
@@ -141,7 +144,7 @@ function Grid({ card }: { card: MonthCard }) {
     <View>
       {bands.map(({ start, columns }) => {
         const labelW = Math.min(W.rowLabelMax, CONTENT_WIDTH - columns.length * W.column);
-        const hasHeading = columns.some((col) => col.label);
+        const hasHeading = columns.some((col) => col.label || col.sub);
         const sharesCardBorder = start === 0 && !hasHeading;
         return (
           <View key={start} style={{ marginTop: start === 0 ? 0 : 2 * MM }}>
@@ -174,7 +177,7 @@ function Grid({ card }: { card: MonthCard }) {
                           borderTopWidth: sharesCardBorder && r === 0 ? 0 : LINE,
                           borderBottomWidth: r === card.rows.length - 1 ? LINE : 0,
                           borderLeftWidth: i === 0 ? LINE : 0,
-                          backgroundColor: row.fill ?? card.fill,
+                          backgroundColor: row.fill ?? col.fill ?? card.fill,
                         },
                       ]}
                     >

@@ -138,8 +138,8 @@ test("retirada sem sinal: a que cabe no estoque entra; a recusada fica na fila a
   await refused.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.getByText(/^Não enviado de novo: /)).toBeVisible();
   await expect(refused.getByRole("button", { name: "Tentar de novo" })).toBeEnabled();
-  page.once("dialog", (dialog) => void dialog.accept());
   await refused.getByRole("button", { name: "Descartar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
   await expect(page.getByText("Registro descartado.")).toBeVisible();
   await expect(queueButton(page)).toHaveCount(0);
 });

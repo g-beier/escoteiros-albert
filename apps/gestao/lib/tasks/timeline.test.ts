@@ -161,10 +161,11 @@ describe("tachado e ações do mês", () => {
   });
 
   it("asteriscos por mês para eventos com ações ligadas a indicadores; ações do mês sem asterisco", () => {
-    const linked = (id: string, eventId: string) =>
+    const linked = (id: string, eventId: string, title: string, short: string | null) =>
       ({
         id,
-        title: `Ação ${id}`,
+        title,
+        short,
         eventId,
         origins: [{ kind: "indicador", code: "127" }],
         dueKind: "dia",
@@ -172,7 +173,8 @@ describe("tachado e ações do mês", () => {
       }) as unknown as TaskRow;
     const monthTask = {
       id: "m",
-      title: "Fichas médicas",
+      title: "Atualizar fichas médicas",
+      short: "Fichas médicas",
       eventId: null,
       origins: [],
       dueKind: "mes",
@@ -181,15 +183,21 @@ describe("tachado e ações do mês", () => {
     const { notes, marks } = monthNotes({
       months: ["2027-05-01"],
       events: [event("a", "2027-05-09"), event("b", "2027-05-16")],
-      tasks: [linked("x", "a"), linked("y", "b"), monthTask],
+      tasks: [
+        linked("x", "a", "Evento a", "Outro nome"),
+        linked("y", "b", "Preparar materiais", null),
+        monthTask,
+        { ...monthTask, id: "n", title: "Revisar inventário", short: null },
+      ],
       today: "2027-05-12",
       label: () => ({ responsible: "DME", origin: "(127)" }),
     });
     expect(Object.fromEntries(marks)).toEqual({ a: "*", b: "**" });
     expect(notes.get("2027-05-01")!.map((n) => [n.mark, n.title, n.struck])).toEqual([
-      ["*", "Ação x", true],
-      ["**", "Ação y", false],
+      ["*", "A", true],
+      ["**", "Preparar materiais", false],
       ["", "Fichas médicas", false],
+      ["", "Revisar inventário", false],
     ]);
   });
 });

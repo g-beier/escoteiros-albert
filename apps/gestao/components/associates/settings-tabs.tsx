@@ -1,12 +1,13 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
 import { ASSOCIATES_SETTINGS_HOME } from "@/components/associates/app-header";
 
-export type SettingsTab = "secoes" | "itens" | "excluidos";
+export type SettingsTab = "secoes" | "itens" | "excluidos" | "historico";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   secoes: "Seções e equipes",
   itens: "Itens de controle",
   excluidos: "Excluídos",
+  historico: "Histórico",
 };
 
 /** Caminho das telas de Configurações: Início › Associados › Configurações › aba. */
@@ -20,12 +21,12 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
 
 /**
  * Configurações do Associados: Seções e equipes e Itens de controle para todos (quem edita altera); Excluídos
- * (quarentena, 018) só para o Editor (`canReview`). Importar é tela comum a todos os módulos, no menu da conta
+ * (quarentena, 018) e Histórico (067) só para o Editor (`canReview`). Importar é tela comum a todos os módulos, no menu da conta
  * (Administração).
  */
 export function SettingsTabs({ current, canReview = false }: { current: SettingsTab; canReview?: boolean }) {
   const tabs = (Object.keys(SETTINGS_LABELS) as SettingsTab[])
-    .filter((tab) => tab !== "excluidos" || canReview)
+    .filter((tab) => (tab !== "excluidos" && tab !== "historico") || canReview)
     .map((tab) => ({ href: `/associados/configuracoes/${tab}`, label: SETTINGS_LABELS[tab], active: tab === current }));
   return <SectionTabs label="Configurações" tabs={tabs} />;
 }

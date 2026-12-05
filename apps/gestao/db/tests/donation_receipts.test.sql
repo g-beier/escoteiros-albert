@@ -53,7 +53,7 @@ select is((select count(*)::int from public.ledger_entry_history(:'entry_a') whe
 
 -- Lançamento com recibo válido não é apagado
 select throws_ok($$select public.delete_ledger_entry(current_setting('test.entry_a')::uuid)$$, 'P0001',
-  'Lançamento com recibo de doação nº 1/2026 emitido: cancele o recibo antes', 'não apaga lançamento com recibo');
+  'Lançamento com recibo de doação nº 001/2026 emitido: cancele o recibo antes', 'não apaga lançamento com recibo');
 
 -- Cancelamento: número não volta
 select throws_ok(format('select public.donation_receipt_cancel(%L, %L)', :'r2', ''), 'P0001',

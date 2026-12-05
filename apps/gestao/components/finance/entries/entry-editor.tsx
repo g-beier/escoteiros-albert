@@ -24,6 +24,9 @@ import {
 } from "@geas/ui/components/dialog";
 import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
+import { IssueDialog } from "@/components/finance/receipts/receipts";
+import type { SplitRow } from "@/lib/finance/entry-rows";
+import { receiptDefaults, type ReceiptDefaults } from "@/lib/finance/receipts";
 import { RowActionsButton, type RowActionGroups } from "@/components/shell/row-actions";
 
 /**
@@ -37,7 +40,6 @@ export type EntryOverride = {
   reconciled?: boolean;
   reviewed?: boolean;
   paymentMethodName?: string;
-  category?: { name: string; code: string | null; kind: "receita" | "despesa" | null };
   associateName?: string | null;
 };
 /** Linha marcada para ação em lote (lançamento em Movimentações, rateio no Detalhamento), com o que a barra precisa. */
@@ -54,6 +56,8 @@ export type SelectedEntry = {
   filed?: boolean;
 };
 
+type ReceiptTarget = { entryId: string; entryName: string; defaults: ReceiptDefaults };
+
 type ListApi = {
   canEdit: boolean;
   /** Ações em lote (marcar linhas): só o Administrador do Financeiro (015). */
@@ -61,6 +65,7 @@ type ListApi = {
   overrides: Record<string, EntryOverride>;
   detailHref: (entryId: string) => string;
   requestDelete: (entryId: string) => void;
+  requestReceipt: (target: ReceiptTarget) => void;
   toggleFiled: (entryId: string, filed: boolean) => void;
   busyEntryId: string | null;
   /** Seleção para ações em lote (Editor ou mais): lançamentos em Movimentações, rateios no Detalhamento. */
@@ -96,6 +101,7 @@ export function EntryListProvider({
   returnHref: string;
   children: React.ReactNode;
 }) {
+  const [receipt, setReceipt] = useState<ReceiptTarget | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busyEntryId, setBusyEntryId] = useState<string | null>(null);
   const [overrides, setOverrides] = useState<Record<string, EntryOverride>>({});
@@ -118,6 +124,7 @@ export function EntryListProvider({
     detailHref: (entryId) =>
       `/financeiro/lancamentos/${entryId}${returnHref ? `?voltar=${encodeURIComponent(returnHref)}` : ""}`,
     requestDelete: (entryId) => setDeleteId(entryId),
+    requestReceipt: setReceipt,
     selected,
     setSelected: (entries, on) =>
       setSelection((current) => {
@@ -167,6 +174,7 @@ export function EntryListProvider({
   return (
     <ListContext.Provider value={api}>
       {children}
+      {canEdit && receipt && <IssueDialog {...receipt} onClose={() => setReceipt(null)} onIssued={api.reloadList} />}
       {canEdit && (
         <Dialog
           open={deleteId !== null}
@@ -296,16 +304,16 @@ export function EntryLink({
   );
 }
 
-/** Marca do lançamento que veio do registro rápido e ainda não foi revisado (some ao marcar revisado na lista). */
+/**
+ * Marca do lançamento para revisar (registro rápido, Colaborador ou sinalizado): some ao marcar revisado na lista e
+ * aparece ao sinalizar em lote, sem recarregar.
+ */
 export function ReviewMark({ entryId, status }: { entryId: string; status?: string }) {
   const { overrides } = useList();
-  if (status !== "para_revisar" || overrides[entryId]?.reviewed) return null;
+  const reviewed = overrides[entryId]?.reviewed ?? status !== "para_revisar";
+  if (reviewed) return null;
   return (
-    <Badge
-      variant="caution"
-      className="ml-1.5 align-middle"
-      title="Veio do registro rápido: confira e marque como revisado"
-    >
+    <Badge variant="caution" className="ml-1.5 align-middle" title="Para revisar: abra o lançamento para ver o motivo">
       Revisar
     </Badge>
   );
@@ -368,7 +376,7 @@ export function FolderStatus({
  * Menu ⋯ da linha/cartão. Até o primeiro clique é só o botão: o menu (Base UI) é montado aberto nessa hora, para as
  * linhas e cartões montados durante a rolagem (listas virtualizadas) saírem baratos.
  */
-export function EntryRowActions({ entryId, filed }: { entryId: string; filed: boolean }) {
+export function EntryRowActions({ entryId, filed, split }: { entryId: string; filed: boolean; split?: SplitRow }) {
   const [active, setActive] = useState(false);
   if (!active)
     return (
@@ -383,49 +391,64 @@ export function EntryRowActions({ entryId, filed }: { entryId: string; filed: bo
         <IconDots />
       </Button>
     );
-  return <EntryRowMenu entryId={entryId} filed={filed} />;
+  return <EntryRowMenu entryId={entryId} filed={filed} split={split} />;
 }
 
 /** Ações de um lançamento na lista: as mesmas no ⋯ e no clique direito da linha (tabelas de Movimentações e
  * Detalhamento). */
 export function useEntryActionGroups() {
-  const { canEdit, detailHref, requestDelete, toggleFiled } = useList();
+  const { canEdit, detailHref, requestDelete, requestReceipt, toggleFiled } = useList();
   const router = useRouter();
-  return (entryId: string, filed: boolean): RowActionGroups => [
-    [
-      {
-        label: (
-          <>
-            <IconFileDescription /> {canEdit ? "Detalhes e edição" : "Detalhes"}
-          </>
-        ),
-        onSelect: () => router.push(detailHref(entryId)),
-      },
-      canEdit && {
-        label: (
-          <>
-            {filed ? <IconFolderExclamation /> : <IconFolderCheck />}{" "}
-            {filed ? "Marcar documento como pendente" : "Marcar documento como arquivado"}
-          </>
-        ),
-        onSelect: () => toggleFiled(entryId, !filed),
-      },
-    ],
-    [
-      canEdit && {
-        label: (
-          <>
-            <IconTrash /> Excluir
-          </>
-        ),
-        destructive: true,
-        onSelect: () => requestDelete(entryId),
-      },
-    ],
-  ];
+  return (entryId: string, filed: boolean, split?: SplitRow): RowActionGroups => {
+    const options = split?.receiptActions;
+    const defaults =
+      canEdit && split && options?.signatureReady
+        ? receiptDefaults({ date: split.entry_date, totalCents: options.remainingCents }, split.payment_method_name, [])
+        : null;
+    return [
+      [
+        {
+          label: (
+            <>
+              <IconFileDescription /> {canEdit ? "Detalhes e edição" : "Detalhes"}
+            </>
+          ),
+          onSelect: () => router.push(detailHref(entryId)),
+        },
+        canEdit && {
+          label: (
+            <>
+              {filed ? <IconFolderExclamation /> : <IconFolderCheck />}{" "}
+              {filed ? "Marcar documento como pendente" : "Marcar documento como arquivado"}
+            </>
+          ),
+          onSelect: () => toggleFiled(entryId, !filed),
+        },
+      ],
+      [
+        options?.hasReceipts && { label: "Ver recibos", href: `${detailHref(entryId)}#recibos` },
+        defaults &&
+          split && {
+            label: "Emitir recibo…",
+            onSelect: () => requestReceipt({ entryId, entryName: split.entry_name, defaults }),
+          },
+      ],
+      [
+        canEdit && {
+          label: (
+            <>
+              <IconTrash /> Excluir
+            </>
+          ),
+          destructive: true,
+          onSelect: () => requestDelete(entryId),
+        },
+      ],
+    ];
+  };
 }
 
-function EntryRowMenu({ entryId, filed }: { entryId: string; filed: boolean }) {
-  const groups = useEntryActionGroups()(entryId, filed);
+function EntryRowMenu({ entryId, filed, split }: { entryId: string; filed: boolean; split?: SplitRow }) {
+  const groups = useEntryActionGroups()(entryId, filed, split);
   return <RowActionsButton groups={groups} label="Ações do lançamento" defaultOpen />;
 }

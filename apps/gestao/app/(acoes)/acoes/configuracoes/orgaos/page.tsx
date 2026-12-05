@@ -14,7 +14,11 @@ export default async function OrganizersSettingsPage() {
     <div className="shell">
       <AppHeader current="/acoes/configuracoes/orgaos" member={member} />
       <PageBody width="narrow">
-        <PageHeader title="Configurações" crumbs={settingsCrumbs("orgaos")} tabs={<SettingsTabs current="orgaos" />} />
+        <PageHeader
+          title="Configurações"
+          crumbs={settingsCrumbs("orgaos")}
+          tabs={<SettingsTabs current="orgaos" canReview={member.tasks.canReview} />}
+        />
         <OrganizersManager organizers={organizers} canManage={member.tasks.canReview} />
       </PageBody>
     </div>

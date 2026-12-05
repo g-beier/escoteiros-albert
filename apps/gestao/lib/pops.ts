@@ -1,0 +1,198 @@
+import { parse as parseYaml } from "yaml";
+import { z } from "zod";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
+import remarkRehype from "remark-rehype";
+import rehypeStringify from "rehype-stringify";
+
+/**
+ * Procedimentos operacionais padrão (POPs): um arquivo Markdown por procedimento em `content/pops/<slug>.md`, com
+ * frontmatter YAML (como as coleções do Astro). Aqui fica só o que é puro: ler o frontmatter, validar e gerar o HTML.
+ * A leitura dos arquivos está em `lib/server/pops.ts`.
+ */
+
+export const POP_MODULES = ["geral", "financeiro", "inventario", "associados", "acoes"] as const;
+export type PopModule = (typeof POP_MODULES)[number];
+
+export const POP_MODULE_LABELS: Record<PopModule, string> = {
+  geral: "Geral",
+  financeiro: "Financeiro",
+  inventario: "Inventário",
+  associados: "Associados",
+  acoes: "Ações",
+};
+
+const isoDate = (field: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `${field} deve ser AAAA-MM-DD`);
+
+const frontmatterSchema = z.object({
+  title: z.string().trim().min(1, "title é obrigatório"),
+  /** Número do POP no grupo (ex.: "POP 01"), mostrado antes do título. */
+  code: z.string().trim().min(1).optional(),
+  summary: z.string().trim().min(1).optional(),
+  module: z.enum(POP_MODULES).default("geral"),
+  /** Responsável (ex.: "DA (Diretoria Administrativa)", "Tesouraria"). */
+  owner: z.string().trim().min(1).optional(),
+  /** Quem executa os passos (ex.: "DA, DME, DF e chefia de seção"). */
+  execution: z.string().trim().min(1).optional(),
+  /** Onde se faz (ex.: "Atendimento administrativo do GEAS"). */
+  local: z.string().trim().min(1).optional(),
+  /** Criação do procedimento, AAAA-MM-DD. */
+  created: isoDate("created").optional(),
+  /** Data da versão atual do texto (revisão), AAAA-MM-DD. */
+  updated: isoDate("updated").optional(),
+  /** Normas e documentos de referência (texto corrido). */
+  references: z.string().trim().min(1).optional(),
+  /** Siglas usadas no texto (ex.: "DA: Diretoria Administrativa; DF: Diretoria Financeira"). */
+  glossary: z.string().trim().min(1).optional(),
+  /** Data de aprovação pela Diretoria de Grupo; sem ela, o POP aparece como "Aguardando aprovação". */
+  approved: isoDate("approved").optional(),
+  /** Posição dentro do módulo (menor primeiro); sem ela, ordem alfabética depois dos numerados. */
+  order: z.number().int().optional(),
+  /** Rascunho: não aparece na lista nem abre. */
+  draft: z.boolean().default(false),
+});
+
+export type PopMeta = z.infer<typeof frontmatterSchema> & { slug: string };
+export type Pop = PopMeta & { body: string };
+
+/** Nome do arquivo sem `.md`: letras minúsculas, números e hífens (vira a URL `/pops/<slug>`). */
+export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Separa e valida o frontmatter; o erro diz o arquivo e o campo, para quem escreveu corrigir. */
+export function parsePop(slug: string, source: string): Pop {
+  if (!SLUG.test(slug)) throw new Error(`POP "${slug}": nome do arquivo só com letras minúsculas, números e hífens`);
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(source);
+  if (!match) throw new Error(`POP "${slug}": falta o frontmatter (--- no início e no fim)`);
+  const data = frontmatterSchema.safeParse(parseYaml(match[1]) ?? {});
+  if (!data.success) {
+    const issue = data.error.issues[0];
+    throw new Error(`POP "${slug}": ${issue.path.join(".") || "frontmatter"}: ${issue.message}`);
+  }
+  return { ...data.data, slug, body: match[2] };
+}
+
+/**
+ * Ordem da lista: primeiro os procedimentos do grupo (com `code`), por `order` e código; depois os guias do Gestão
+ * (sem código), por módulo (na ordem de POP_MODULES), `order` e título.
+ */
+export function sortPops<T extends PopMeta>(pops: T[]): T[] {
+  const last = Number.MAX_SAFE_INTEGER;
+  return [...pops].sort(
+    (a, b) =>
+      Number(!a.code) - Number(!b.code) ||
+      (a.code ? 0 : POP_MODULES.indexOf(a.module) - POP_MODULES.indexOf(b.module)) ||
+      (a.order ?? last) - (b.order ?? last) ||
+      (a.code ?? "").localeCompare(b.code ?? "", "pt-BR", { numeric: true }) ||
+      a.title.localeCompare(b.title, "pt-BR"),
+  );
+}
+
+type MdNode = { type: string; url?: string; children?: MdNode[] };
+
+/** Link relativo para outro POP (`outro-pop.md`, `./outro-pop.md#passo`) vira `/pops/outro-pop`. */
+export function popHref(url: string): string {
+  const match = /^(?:\.\/)?([a-z0-9-]+)\.md(#.*)?$/.exec(url);
+  return match ? `/pops/${match[1]}${match[2] ?? ""}` : url;
+}
+
+function rewriteLinks() {
+  return (tree: MdNode) => {
+    const visit = (node: MdNode) => {
+      if ((node.type === "link" || node.type === "definition") && node.url) node.url = popHref(node.url);
+      node.children?.forEach(visit);
+    };
+    visit(tree);
+  };
+}
+
+export type PopTocItem = { id: string; text: string; depth: 2 | 3 };
+
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
+
+const hastText = (node: HastNode): string =>
+  node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(hastText).join("");
+
+/** Âncora legível e estável: "3. Modalidade de registro" → "3-modalidade-de-registro". */
+export function headingId(text: string): string {
+  return (
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "secao"
+  );
+}
+
+/**
+ * Depois do Markdown virar HTML: id em cada h2/h3 (índice "Nesta página" e links para um passo), link "Voltar ao
+ * índice" antes de cada seção a partir da segunda (só no celular, pelo CSS) e caixas do checklist só desenhadas
+ * (o `<input disabled>` do GFM era lido como "caixa de seleção indisponível" e não marcava nada).
+ */
+function decorate(toc: PopTocItem[]) {
+  return (tree: HastNode) => {
+    const used = new Map<string, number>();
+    const visit = (node: HastNode) => {
+      const children = node.children;
+      if (!children) return;
+      const next: HastNode[] = [];
+      for (const child of children) {
+        if (child.type === "element" && (child.tagName === "h2" || child.tagName === "h3")) {
+          const text = hastText(child).trim();
+          const base = headingId(text);
+          const count = (used.get(base) ?? 0) + 1;
+          used.set(base, count);
+          const id = count === 1 ? base : `${base}-${count}`;
+          child.properties = { ...child.properties, id };
+          if (child.tagName === "h2" && toc.some((item) => item.depth === 2))
+            next.push({
+              type: "element",
+              tagName: "a",
+              properties: { href: "#indice", className: ["geas-prose__top"] },
+              children: [{ type: "text", value: "Voltar ao índice" }],
+            });
+          toc.push({ id, text, depth: child.tagName === "h2" ? 2 : 3 });
+        }
+        if (child.type === "element" && child.tagName === "input" && child.properties?.type === "checkbox") {
+          next.push({
+            type: "element",
+            tagName: "span",
+            properties: { className: ["geas-prose__box"], ariaHidden: "true" },
+            children: [],
+          });
+          continue;
+        }
+        visit(child);
+        next.push(child);
+      }
+      node.children = next;
+    };
+    visit(tree);
+  };
+}
+
+/**
+ * Markdown → HTML (GFM: tabelas, listas de tarefas, riscado) e o índice dos títulos. HTML cru escrito no Markdown
+ * não passa (`remark-rehype` sem `allowDangerousHtml`): o texto é do repositório, mas a página não precisa dele.
+ */
+export function renderPop(body: string): { html: string; toc: PopTocItem[] } {
+  const toc: PopTocItem[] = [];
+  const html = String(
+    unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(rewriteLinks)
+      .use(remarkRehype)
+      .use(() => decorate(toc))
+      .use(rehypeStringify)
+      .processSync(body),
+  );
+  return { html, toc };
+}

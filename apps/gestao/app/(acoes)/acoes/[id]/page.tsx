@@ -9,7 +9,7 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf } from "@/lib/tasks/dates";
-import { eventDatesLabel } from "@/lib/tasks/labels";
+import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
@@ -44,6 +44,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       groupRowColor: ctx.groupRowColor,
       scouterBranchOf: ctx.scouterBranchOf,
       currentMonth: current,
+      service: ctx.service,
+      serviceLabel: false,
     }),
     canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
     canEdit,
@@ -80,7 +82,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                     href={`/acoes/eventos?ano=${plan.year}#evento-${event.id}`}
                     className="font-medium text-primary hover:underline"
                   >
-                    {event.title} ({eventDatesLabel(event, plan.year)})
+                    {[event.title, eventThemeLabel(event.theme, event.pendingFields)].filter(Boolean).join(" · ")} (
+                    {eventDatesLabel(event, plan.year)})
                   </Link>
                 </>
               )}

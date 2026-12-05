@@ -1,5 +1,6 @@
 "use client";
 
+import { moveInColumnOnEnter } from "@geas/ui/lib/grid-keys";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { Button } from "@geas/ui/components/button";
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@geas/ui/components/textarea";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
-import { savePlan, savePlanMonth } from "@/app/(acoes)/acoes/actions";
+import { savePlan, savePlanMonths } from "@/app/(acoes)/acoes/actions";
 import { Field } from "@/components/tasks/fields";
 import { monthHeading, monthName } from "@/lib/tasks/dates";
 import { PLAN_STATUSES, PLAN_STATUS_LABELS, type PlanMonth, type SectionInfo, type TaskPlan } from "@/lib/tasks/model";
@@ -107,130 +108,156 @@ export function PlanForm({ plan, canManage }: { plan: TaskPlan | null; canManage
 }
 
 /**
- * Seção de serviço de cada mês do plano, com observação. O tema da reunião do CDE fica no evento do CDE (campo Tema), não
- * no mês.
+ * Seção de serviço de cada mês do plano, com observação. A tabela inteira é um rascunho: muda-se o que for e salva-se
+ * de uma vez (os meses alterados vão juntos, numa transação). O tema da reunião do CDE fica no evento do CDE (campo
+ * Tema), não no mês.
  */
-export function PlanMonths({
-  plan,
-  months,
-  values,
-  sections,
-  canManage,
-}: {
+export function PlanMonths(props: {
   plan: TaskPlan;
   months: string[];
   values: PlanMonth[];
   sections: SectionInfo[];
   canManage: boolean;
 }) {
+  // a action fica fora do rascunho: ele remonta quando os valores voltam do servidor, e o aviso não pode sumir junto
+  const [state, action, pending] = useActionState(savePlanMonths, {});
+  useActionToast(state);
+  // depois de salvar, os valores voltam do servidor e o rascunho recomeça deles
+  const key = props.values.map((v) => `${v.month}:${v.serviceSectionId ?? ""}:${v.notes ?? ""}`).join("|");
+  return <PlanMonthsDraft key={key} {...props} action={action} pending={pending} />;
+}
+
+type MonthDraft = { section: string; notes: string };
+
+function PlanMonthsDraft({
+  plan,
+  months,
+  values,
+  sections,
+  canManage,
+  action,
+  pending,
+}: {
+  plan: TaskPlan;
+  months: string[];
+  values: PlanMonth[];
+  sections: SectionInfo[];
+  canManage: boolean;
+  action: (formData: FormData) => void;
+  pending: boolean;
+}) {
+  const saved = Object.fromEntries(
+    months.map((month) => {
+      const value = values.find((v) => v.month === month);
+      return [month, { section: value?.serviceSectionId ?? "", notes: value?.notes ?? "" }];
+    }),
+  ) as Record<string, MonthDraft>;
+  const [draft, setDraft] = useState(saved);
+  const changed = months.filter(
+    (m) => draft[m].section !== saved[m].section || draft[m].notes.trim() !== saved[m].notes,
+  );
+  const set = (month: string, patch: Partial<MonthDraft>) =>
+    setDraft((current) => ({ ...current, [month]: { ...current[month], ...patch } }));
+  const options = sections.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }));
+  const payload = JSON.stringify(
+    changed.map((month) => ({
+      month,
+      serviceSectionId: draft[month].section || null,
+      notes: draft[month].notes.trim(),
+    })),
+  );
+
   return (
     <SectionCard>
       <SectionHeader title="Seções de serviço" />
       <p className="m-0 border-b px-4 py-2 text-xs text-muted-foreground">
-        A seção de serviço de cada mês aparece no Calendário e no Acompanhamento. Altere a linha e salve.
+        A seção de serviço de cada mês aparece no Calendário e no Acompanhamento
+        {canManage ? ". Altere os meses que quiser e salve todos de uma vez." : "."}
       </p>
       <div className="overflow-x-auto">
         <Table className={cn(canManage && "min-w-[40rem]")}>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-28">Mês</TableHead>
+              <TableHead className="w-32">Mês</TableHead>
               <TableHead className="w-72">Seção de serviço</TableHead>
               <TableHead>Observação</TableHead>
-              {canManage && (
-                <TableHead className="w-24">
-                  <span className="sr-only">Salvar</span>
-                </TableHead>
-              )}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {months.map((month) => (
-              <MonthRow
-                key={month}
-                plan={plan}
-                month={month}
-                value={values.find((v) => v.month === month)}
-                sections={sections}
-                canManage={canManage}
-              />
-            ))}
+            {months.map((month) => {
+              const label = monthName(month);
+              const dirty = changed.includes(month);
+              return (
+                <TableRow key={month} className={cn(dirty && "bg-accent")}>
+                  <TableCell className="font-medium">
+                    {monthHeading(month, month < `${plan.year}-01-01`)}
+                    {dirty && <span className="ml-2 text-xs font-normal text-muted-foreground">alterado</span>}
+                  </TableCell>
+                  <TableCell>
+                    {canManage ? (
+                      <OptionSelect
+                        value={draft[month].section}
+                        onValueChange={(section) => set(month, { section })}
+                        options={options}
+                        emptyLabel="Nenhuma"
+                        disabled={pending}
+                        aria-label={`Seção de serviço em ${label}`}
+                      />
+                    ) : (
+                      (sections.find((s) => s.id === saved[month].section)?.name ?? "—")
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {canManage ? (
+                      <Input
+                        value={draft[month].notes}
+                        onChange={(e) => set(month, { notes: e.target.value })}
+                        onKeyDown={moveInColumnOnEnter}
+                        maxLength={1000}
+                        disabled={pending}
+                        aria-label={`Observação de ${label}`}
+                      />
+                    ) : (
+                      saved[month].notes
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
-    </SectionCard>
-  );
-}
-
-function MonthRow({
-  plan,
-  month,
-  value,
-  sections,
-  canManage,
-}: {
-  plan: TaskPlan;
-  month: string;
-  value: PlanMonth | undefined;
-  sections: SectionInfo[];
-  canManage: boolean;
-}) {
-  const [state, action, pending] = useActionState(savePlanMonth, {});
-  useActionToast(state);
-  const saved = { section: value?.serviceSectionId ?? "", notes: value?.notes ?? "" };
-  const [section, setSection] = useState(saved.section);
-  const [notes, setNotes] = useState(saved.notes);
-  // depois de salvar, `value` volta do servidor com o mesmo conteúdo (sem espaços nas pontas) e o botão some
-  const dirty = section !== saved.section || notes.trim() !== saved.notes;
-  const formId = `plan-month-${month}`;
-  const label = monthName(month);
-  const heading = monthHeading(month, month < `${plan.year}-01-01`);
-  return (
-    <TableRow>
-      <TableCell className="font-medium">{heading}</TableCell>
-      <TableCell>
-        {canManage ? (
-          <OptionSelect
-            value={section}
-            onValueChange={setSection}
-            options={sections.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))}
-            emptyLabel="Nenhuma"
-            aria-label={`Seção de serviço em ${label}`}
-          />
-        ) : (
-          (sections.find((s) => s.id === section)?.name ?? "—")
-        )}
-      </TableCell>
-      <TableCell>
-        {canManage ? (
-          <Input
-            form={formId}
-            name="notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={1000}
-            aria-label={`Observação de ${label}`}
-          />
-        ) : (
-          saved.notes
-        )}
-      </TableCell>
       {canManage && (
-        <TableCell>
-          <ActionForm id={formId} action={action} result={null}>
-            <input type="hidden" name="planId" value={plan.id} />
-            <input type="hidden" name="month" value={month} />
-            <input type="hidden" name="serviceSectionId" value={section} />
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={pending}
-              className={cn("w-full", !dirty && !pending && "invisible")}
-            >
-              {pending ? "Salvando…" : "Salvar"}
-            </Button>
-          </ActionForm>
-        </TableCell>
+        <ActionForm
+          action={action}
+          result={null}
+          className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-2.5"
+        >
+          <input type="hidden" name="planId" value={plan.id} />
+          <input type="hidden" name="months" value={payload} />
+          <p role="status" className="m-0 mr-auto text-sm text-muted-foreground">
+            {changed.length === 0
+              ? "Nenhuma alteração."
+              : `${changed.length} ${changed.length === 1 ? "mês alterado" : "meses alterados"}, ainda não salvos.`}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending || changed.length === 0}
+            onClick={() => setDraft(saved)}
+          >
+            Descartar
+          </Button>
+          <Button
+            type="submit"
+            data-ctrl-enter
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            disabled={pending || changed.length === 0}
+          >
+            {pending ? "Salvando…" : "Salvar seções de serviço"}
+          </Button>
+        </ActionForm>
       )}
-    </TableRow>
+    </SectionCard>
   );
 }

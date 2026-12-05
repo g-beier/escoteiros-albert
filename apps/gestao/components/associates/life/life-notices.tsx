@@ -58,29 +58,49 @@ export function StarNotice({
         </Button>
       )}
       {open && (
-        <ActionDialog
-          open
-          onOpenChange={setOpen}
-          title={`Entrega da ${star.n}ª estrela`}
-          action={deliverStar}
-          submitLabel="Registrar entrega"
-          hidden={{ associateId, star: String(star.n) }}
-          description="Registra a entrega do certificado. As estrelas anteriores ficam resolvidas junto."
-        >
-          <Field id="star-delivered" label="Data da entrega">
-            <Input
-              id="star-delivered"
-              name="date"
-              type="date"
-              required
-              max={today}
-              defaultValue={today}
-              className="num"
-            />
-          </Field>
-        </ActionDialog>
+        <StarDeliveryDialog associateId={associateId} star={star} today={today} onClose={() => setOpen(false)} />
       )}
     </div>
+  );
+}
+
+export function StarDeliveryDialog({
+  associateId,
+  name,
+  star,
+  today,
+  onClose,
+}: {
+  associateId: string;
+  name?: string;
+  star: Star;
+  today: string;
+  onClose: () => void;
+}) {
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Entrega da ${star.n}ª estrela`}
+      action={deliverStar}
+      submitLabel="Registrar entrega"
+      hidden={{ associateId, star: String(star.n) }}
+      description={
+        <>
+          {name && (
+            <>
+              <strong>{name}</strong>
+              {star.branch && ` · ${lifeBranchShort(star.branch)}`}.{" "}
+            </>
+          )}
+          A entrega do certificado também quita as estrelas anteriores.
+        </>
+      }
+    >
+      <Field id="star-delivered" label="Data da entrega">
+        <Input id="star-delivered" name="date" type="date" required max={today} defaultValue={today} className="num" />
+      </Field>
+    </ActionDialog>
   );
 }
 

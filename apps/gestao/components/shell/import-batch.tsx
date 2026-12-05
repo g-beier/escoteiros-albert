@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ChangeEvent } from "react";
+import { Fragment, useMemo, useState, useTransition, type ChangeEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { IconChevronRight, IconDownload, IconFileText, IconFileUpload, IconUpload, IconX } from "@tabler/icons-react";
 import { importFiles } from "@/app/(gestao)/importar/actions";
@@ -27,7 +27,11 @@ import {
   type RowAction,
   type SectionChoice,
 } from "@/lib/import/plan";
-import { readImportFile } from "@/lib/import/read";
+import { readImportFile, type ReadFile, type RowCorrections } from "@/lib/import/read";
+import { ImportCategoryMapping } from "./import-category-mapping";
+import { ImportResponsibleMapping } from "./import-responsible-mapping";
+import type { ResponsibleChoice } from "@/lib/import/task-responsibles";
+import { ImportRowEditor } from "./import-row-editor";
 import type { ImportState } from "@/lib/import/state";
 
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -36,7 +40,8 @@ const ACTION_LABEL: Record<RowAction, string> = { nova: "Nova", atualiza: "Atual
 const ACTION_ORDER: Record<RowAction, number> = { erro: 0, atualiza: 1, nova: 2, igual: 3 };
 type Filter = "mudancas" | "erros" | "todas";
 
-type Loaded = { name: string; text: string };
+type Loaded = { name: string; text: string; corrections?: RowCorrections };
+type Editing = { name: string; line: number };
 
 /** Ordem dos grupos de modelos, como no menu. */
 const MODULE_ORDER = ["financeiro", "inventario", "associados", "acoes"] as const;
@@ -63,13 +68,21 @@ export function ImportBatch({
 }) {
   const [pending, startTransition] = useTransition();
   const [loaded, setLoaded] = useState<Loaded[]>([]);
+  const [categoryChoices, setCategoryChoices] = useState<Record<string, string>>({});
   const [sectionChoices, setSectionChoices] = useState<Record<string, SectionChoice>>({});
+  const [responsibleChoices, setResponsibleChoices] = useState<Record<string, ResponsibleChoice>>({});
 
+  const [editing, setEditing] = useState<Editing>();
   const [dragging, setDragging] = useState(false);
   const read = useMemo(
-    () => loaded.map((file) => ({ name: file.name, ...readImportFile(file.name, file.text) })),
+    () =>
+      loaded.map((file) => ({
+        name: file.name,
+        ...readImportFile(file.name, file.text, undefined, file.corrections ?? {}),
+      })),
     [loaded],
   );
+  const financeFile = modules.financeiro ? read.find((item) => item.file?.kind === "lancamentos")?.file : undefined;
   const readErrors = read.flatMap((item) => (item.error ? [item.error] : []));
   const notAllowed = read.flatMap((item) => {
     if (!item.file) return [];
@@ -85,9 +98,9 @@ export function ImportBatch({
       planBatch(
         read.flatMap((item) => (item.file ? [item.file] : [])),
         state,
-        { ...options, sectionChoices },
+        { ...options, sectionChoices, categoryChoices, responsibleChoices },
       ),
-    [read, state, options, sectionChoices],
+    [read, state, options, sectionChoices, categoryChoices, responsibleChoices],
   );
   const blocking = [...readErrors, ...notAllowed, ...plan.errors];
   // linhas novas e alteradas (o payload pode juntar linhas: na vida escoteira, uma entrada por pessoa)
@@ -116,17 +129,22 @@ export function ImportBatch({
         text: decodeBytes(new Uint8Array(await file.arrayBuffer())).text,
       })),
     );
+    if (next.some((file) => file.name === financeFile?.name)) setCategoryChoices({});
+    setEditing((current) => (current && next.some((file) => file.name === current.name) ? undefined : current));
     setLoaded((current) => [...current.filter((file) => !next.some((added) => added.name === file.name)), ...next]);
   }
 
   function clearFiles() {
+    setEditing(undefined);
     setLoaded([]);
     setSectionChoices({});
+    setCategoryChoices({});
+    setResponsibleChoices({});
   }
 
   function runImport() {
     startTransition(async () => {
-      const result = await importFiles(loaded, sectionChoices);
+      const result = await importFiles(loaded, sectionChoices, categoryChoices, responsibleChoices);
       if (result.error) {
         toast.error(result.error, { duration: 15000 });
         return;
@@ -190,8 +208,11 @@ export function ImportBatch({
                       className="ml-1 cursor-pointer"
                       aria-label={`Tirar ${item.name}`}
                       onClick={() => {
+                        if (editing?.name === item.name) setEditing(undefined);
                         setLoaded((current) => current.filter((file) => file.name !== item.name));
+                        if (item.file?.kind === "lancamentos") setCategoryChoices({});
                         if (item.file?.kind === "pessoas" || item.file?.kind === "secoes") setSectionChoices({});
+                        if (item.file?.kind === "acoes") setResponsibleChoices({});
                       }}
                     >
                       <IconX className="size-3" />
@@ -260,6 +281,37 @@ export function ImportBatch({
               })}
             </fieldset>
           )}
+          {financeFile && (
+            <ImportCategoryMapping
+              file={financeFile}
+              categories={state.finance.categories}
+              choices={categoryChoices}
+              disabled={pending}
+              onChange={(key, id) =>
+                setCategoryChoices((current) => {
+                  if (id) return { ...current, [key]: id };
+                  const next = { ...current };
+                  delete next[key];
+                  return next;
+                })
+              }
+            />
+          )}
+          {state.tasks && (
+            <ImportResponsibleMapping
+              forms={plan.responsibles}
+              tasks={state.tasks}
+              disabled={pending}
+              onChange={(key, choice) =>
+                setResponsibleChoices((current) => {
+                  const next = { ...current };
+                  if (choice) next[key] = choice;
+                  else delete next[key];
+                  return next;
+                })
+              }
+            />
+          )}
           {blocking.length > 0 && (
             <ul role="alert" className="m-0 grid gap-1 pl-4 text-xs text-destructive">
               {blocking.map((message) => (
@@ -269,7 +321,7 @@ export function ImportBatch({
           )}
           {plan.files.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={runImport} disabled={pending || toSend === 0 || blocking.length > 0}>
+              <Button onClick={runImport} disabled={pending || !!editing || toSend === 0 || blocking.length > 0}>
                 {pending ? <Spinner data-icon="inline-start" /> : <IconUpload data-icon="inline-start" />}
                 {pending
                   ? "Importando…"
@@ -281,16 +333,41 @@ export function ImportBatch({
                 Limpar
               </Button>
               <span className="text-xs text-muted-foreground">
-                Linhas com erro ficam de fora: corrija o CSV e envie de novo.
+                Use Corrigir na prévia para ajustar nomes e parentescos. Linhas com erro ficam de fora.
               </span>
             </div>
           )}
         </div>
       </SectionCard>
 
-      {plan.files.map((file) => (
-        <FilePlan key={file.kind} file={file} />
-      ))}
+      {plan.files.map((file) => {
+        const source = read.find((item) => item.file?.kind === file.kind)?.file;
+        const corrections = loaded.find((item) => item.name === source?.name)?.corrections;
+        return (
+          <FilePlan
+            key={file.kind}
+            file={file}
+            source={source}
+            corrections={corrections}
+            editingLine={editing?.name === source?.name ? editing?.line : undefined}
+            canEdit={!pending && !editing && modules[fileSpec(file.kind).module]}
+            onEdit={(line) => source && setEditing({ name: source.name, line })}
+            onCancel={() => setEditing(undefined)}
+            onSave={(line, cells) => {
+              setLoaded((current) =>
+                current.map((item) => {
+                  if (item.name !== source?.name) return item;
+                  const corrections = { ...item.corrections };
+                  if (Object.keys(cells).length) corrections[line] = cells;
+                  else delete corrections[line];
+                  return { ...item, corrections };
+                }),
+              );
+              setEditing(undefined);
+            }}
+          />
+        );
+      })}
 
       <SectionCard>
         <SectionHeader
@@ -357,15 +434,39 @@ export function ImportBatch({
   );
 }
 
-function FilePlan({ file }: { file: PlannedFile }) {
+function FilePlan({
+  file,
+  source,
+  corrections,
+  editingLine,
+  canEdit,
+  onEdit,
+  onCancel,
+  onSave,
+}: {
+  file: PlannedFile;
+  source?: ReadFile;
+  corrections?: RowCorrections;
+  editingLine?: number;
+  canEdit: boolean;
+  onEdit: (line: number) => void;
+  onCancel: () => void;
+  onSave: (line: number, cells: Record<string, string>) => void;
+}) {
   const [filter, setFilter] = useState<Filter>("mudancas");
+  const [limit, setLimit] = useState(VISIBLE);
+  const originalRows = new Map(source?.rows.map((row) => [row.line, row.editable]));
+  const editable = source?.rows.some((row) => row.editable);
   const totals = planTotals(file);
   const spec = fileSpec(file.kind);
   const rows = file.rows
     .filter(
       (row) =>
+        row.line === editingLine ||
         filter === "todas" ||
-        (filter === "erros" ? row.action === "erro" : row.action !== "igual" || row.warnings.length > 0),
+        (filter === "erros"
+          ? row.action === "erro"
+          : row.action !== "igual" || row.warnings.length > 0 || !!corrections?.[row.line]),
     )
     .sort((a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action] || a.line - b.line);
 
@@ -424,18 +525,57 @@ function FilePlan({ file }: { file: PlannedFile }) {
                 <th className="px-2 py-1.5 font-semibold">Situação</th>
                 <th className="px-2 py-1.5 font-semibold">Quem / o quê</th>
                 <th className="px-2 py-1.5 font-semibold">Detalhes</th>
+                {editable && <th className="px-2 py-1.5 font-semibold">Edição</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, VISIBLE).map((row) => (
-                <RowView key={row.line} row={row} />
-              ))}
+              {rows.slice(0, limit).map((row) => {
+                const original = originalRows.get(row.line);
+                return (
+                  <Fragment key={row.line}>
+                    <RowView row={row}>
+                      {editable && (
+                        <td className="px-2 py-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Corrigir linha ${row.line} de ${spec.file}`}
+                            aria-expanded={editingLine === row.line}
+                            disabled={!canEdit || !original}
+                            onClick={() => onEdit(row.line)}
+                          >
+                            {corrections?.[row.line] ? "Editar correção" : "Corrigir"}
+                          </Button>
+                        </td>
+                      )}
+                    </RowView>
+                    {editingLine === row.line && original && (
+                      <tr className="border-t bg-muted">
+                        <td colSpan={5}>
+                          <ImportRowEditor
+                            kind={file.kind}
+                            original={original}
+                            correction={corrections?.[row.line]}
+                            onSave={(cells) => onSave(row.line, cells)}
+                            onCancel={onCancel}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
-          {rows.length > VISIBLE && (
-            <p className="m-0 border-t px-2 py-1.5 text-xs text-muted-foreground">
-              Mostrando {VISIBLE} de {rows.length}.
-            </p>
+          {rows.length > limit && (
+            <div className="flex items-center gap-2 border-t px-2 py-1.5 text-xs text-muted-foreground">
+              <span>
+                Mostrando {limit} de {rows.length}.
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setLimit(limit + VISIBLE)}>
+                Mostrar mais
+              </Button>
+            </div>
           )}
         </div>
       )}
@@ -443,7 +583,7 @@ function FilePlan({ file }: { file: PlannedFile }) {
   );
 }
 
-function RowView({ row }: { row: PlannedRow }) {
+function RowView({ row, children }: { row: PlannedRow; children?: ReactNode }) {
   return (
     <tr className="border-t align-top">
       <td className="px-2 py-1 text-right num text-muted-foreground">{row.line}</td>
@@ -480,6 +620,7 @@ function RowView({ row }: { row: PlannedRow }) {
           </span>
         ))}
       </td>
+      {children}
     </tr>
   );
 }

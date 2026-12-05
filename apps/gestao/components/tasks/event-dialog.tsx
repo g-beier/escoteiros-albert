@@ -11,7 +11,14 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { cn } from "@geas/ui/lib/utils";
 import { saveEvent } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { CheckList, Field, MultiPicker, PendingToggle, responsibleOptions } from "@/components/tasks/fields";
+import {
+  adultOption,
+  CheckList,
+  Field,
+  MultiPicker,
+  PendingToggle,
+  responsibleOptions,
+} from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { addMonths, monthOf } from "@/lib/tasks/dates";
 import { originsInput } from "@/lib/tasks/labels";
@@ -24,6 +31,7 @@ import {
   type EventRow,
   type Organizer,
   type TaskRow,
+  responsibleRef,
 } from "@/lib/tasks/model";
 
 /**
@@ -110,9 +118,8 @@ export function EventFields({
   // início do acompanhamento: o da ação; senão a sugestão (4 meses antes do mês do evento), editável
   const [followStart, setFollowStart] = useState<string | null>(task?.startsOn ?? null);
   const [follow, setFollow] = useState<boolean | null>(startFollowing ? true : null);
-  // com ação, sempre acompanha; sem ação, os do grupo acompanham e os de fora só quando houver inscritos
-  // desmarcar num evento que já tem ação: ao salvar, a ação e as marcas dela são excluídas
-  const shownFollow = follow ?? (!!task || (!event && !external));
+  // Excluir o acompanhamento é um comando próprio, separado de editar o evento.
+  const shownFollow = Boolean(task) || (follow ?? (!event && !external));
   // partes EAD / Presencial: com elas, Data e Fim vêm das partes
   const [parts, setParts] = useState<PartDraft[]>(
     () =>
@@ -163,18 +170,34 @@ export function EventFields({
           options={organizers.map((o) => ({ value: o.id, label: o.name, detail: o.external ? "externo" : undefined }))}
         />
       </Field>
-      <Field id={id("short")} name="short" label="Nome curto" hint="Usado no Calendário e nos PDFs. Ex.: CDE, AGG.">
+      <Field
+        id={id("short")}
+        name="short"
+        label="Nome curto"
+        hint="Se ficar em branco, o Calendário usa o nome do evento."
+      >
         <Input id={id("short")} name="short" defaultValue={event?.short ?? ""} maxLength={24} />
       </Field>
       <Field id={id("title")} name="title" label="Nome do evento" className="sm:col-span-2">
         <Input
           id={id("title")}
           name="title"
+          data-autofocus
           defaultValue={event?.title}
           maxLength={120}
           required
           placeholder="Ex.: Acampamento Geral de Grupo"
         />
+      </Field>
+      <Field
+        id={id("theme")}
+        name="theme"
+        label="Tema"
+        hint="Aparece no acompanhamento e nas referências ao evento."
+        className="sm:col-span-2"
+        aside={<PendingToggle id={id("pending-theme")} field="tema" label="Tema" defaultChecked={pending("tema")} />}
+      >
+        <Input id={id("theme")} name="theme" defaultValue={event?.theme ?? ""} maxLength={120} />
       </Field>
       <Field
         id={id("starts")}
@@ -241,17 +264,16 @@ export function EventFields({
 
       <div className="grid gap-1 sm:col-span-2">
         <div className="flex items-center gap-1.5">
-          <Checkbox id={id("follow")} checked={shownFollow} onCheckedChange={(v) => setFollow(v === true)} />
+          <Checkbox
+            id={id("follow")}
+            checked={shownFollow}
+            disabled={Boolean(task)}
+            onCheckedChange={(v) => setFollow(v === true)}
+          />
           <Label htmlFor={id("follow")} className="font-normal">
             {external ? "Acompanhar as inscrições" : "Acompanhar a preparação mês a mês"}
           </Label>
         </div>
-        {task && !shownFollow && (
-          <p role="status" className="m-0 text-xs font-medium text-destructive">
-            Ao salvar, a ação deste evento e as marcas do acompanhamento serão excluídas. No Calendário fica só o
-            evento, sem barra de preparação.
-          </p>
-        )}
       </div>
       {shownFollow && (
         <>
@@ -274,7 +296,7 @@ export function EventFields({
               id={id("responsible")}
               name="responsible"
               options={responsibleOptions(areas, adults)}
-              defaultValue={task?.responsibles.map((r) => (r.areaId ? `r:${r.areaId}` : `a:${r.associateId}`)) ?? []}
+              defaultValue={task?.responsibles.map(responsibleRef) ?? []}
               placeholder="Buscar área ou pessoa…"
             />
           </Field>
@@ -314,13 +336,7 @@ export function EventFields({
               <MultiPicker
                 id={id("person")}
                 name="person"
-                options={adults
-                  .filter((a) => a.active)
-                  .map((a) => ({
-                    value: a.id,
-                    label: a.nickname ?? a.name,
-                    detail: a.nickname ? a.name : undefined,
-                  }))}
+                options={adults.filter((a) => a.active).map((a) => adultOption(a))}
                 defaultValue={task?.people.map((p) => p.associateId) ?? []}
                 placeholder="Buscar pessoa…"
               />
@@ -390,17 +406,6 @@ export function EventFields({
           >
             <Input id={id("location")} name="location" defaultValue={event?.location ?? ""} maxLength={120} />
           </Field>
-          <Field
-            id={id("theme")}
-            name="theme"
-            label="Tema"
-            className="sm:col-span-2"
-            aside={
-              <PendingToggle id={id("pending-theme")} field="tema" label="Tema" defaultChecked={pending("tema")} />
-            }
-          >
-            <Input id={id("theme")} name="theme" defaultValue={event?.theme ?? ""} maxLength={120} />
-          </Field>
           <CheckList
             name="section"
             legend="Seções (cor no Calendário)"
@@ -429,7 +434,6 @@ export function EventFields({
           ))}
           {event?.timeText && <input type="hidden" name="timeText" value={event.timeText} />}
           {event?.location && <input type="hidden" name="location" value={event.location} />}
-          {event?.theme && <input type="hidden" name="theme" value={event.theme} />}
           {event?.link && <input type="hidden" name="link" value={event.link} />}
           {event?.notes && <input type="hidden" name="notes" value={event.notes} />}
           {parts.map((p) => (
@@ -441,7 +445,7 @@ export function EventFields({
             </Fragment>
           ))}
           {event?.pendingFields
-            .filter((f) => f !== "data")
+            .filter((f) => f !== "data" && f !== "tema")
             .map((f) => (
               <input key={f} type="hidden" name="pending" value={f} />
             ))}

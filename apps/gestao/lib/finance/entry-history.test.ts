@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeHistory, snapshotChanges, type AuditRow, type HistoryNames } from "./entry-history";
+import { deletedEntry, describeHistory, snapshotChanges, type AuditRow, type HistoryNames } from "./entry-history";
 
 const names: HistoryNames = {
   accounts: new Map([
@@ -156,5 +156,63 @@ describe("describeHistory", () => {
     expect(describeHistory([row("ledger_entry.updated", { before: base, after: base })], names)[0].title).toBe(
       "Lançamento salvo sem alterações",
     );
+  });
+});
+
+describe("deletedEntry", () => {
+  const row = (action: string, details: Record<string, unknown>) => ({
+    id: 1,
+    created_at: "2027-05-01T12:00:00Z",
+    action,
+    actor_email: "editor@example.org",
+    details,
+  });
+  it("excluído: o snapshot de antes", () => {
+    expect(deletedEntry([row("ledger_entry.deleted", { before: { name: "Oficina", total_cents: -8000 } })])).toEqual({
+      reason: "excluido",
+      at: "2027-05-01T12:00:00Z",
+      actor: "editor@example.org",
+      into: null,
+      snapshot: { name: "Oficina", total_cents: -8000 },
+    });
+  });
+  it("agrupado: o snapshot e o lançamento que ficou", () => {
+    expect(deletedEntry([row("ledger_entry.merged", { into: "abc", snapshot: { name: "Oficina" } })])).toMatchObject({
+      reason: "agrupado",
+      into: "abc",
+      snapshot: { name: "Oficina" },
+    });
+  });
+  it("lançamento existente: nulo", () => {
+    expect(deletedEntry([row("ledger_entry.created", {})])).toBeNull();
+  });
+});
+
+describe("sinalizar para revisar (065)", () => {
+  it("mostra o motivo, o anterior e o lote", () => {
+    const [flagged, again, reviewed] = describeHistory(
+      [
+        row("ledger_entry.flagged", { reason: "valor não bate", was_reviewed: true }, 1),
+        row("ledger_entry.flagged", { reason: "conferir extrato", previous_note: "valor não bate", bulk: true }, 2),
+        row("ledger_entry.reviewed", { note: "conferir extrato" }, 3),
+      ],
+      names,
+    ).sort((a, b) => a.id - b.id);
+    expect(flagged).toMatchObject({
+      title: "Sinalizado para revisar",
+      changes: [{ label: "Motivo", after: "valor não bate" }],
+    });
+    expect(again).toMatchObject({
+      title: "Sinalizado para revisar (em lote)",
+      changes: [{ label: "Motivo", before: "valor não bate", after: "conferir extrato" }],
+    });
+    expect(reviewed).toMatchObject({
+      title: "Marcado como revisado",
+      changes: [{ label: "Motivo", before: "conferir extrato" }],
+    });
+  });
+
+  it("revisão sem motivo não lista mudanças", () => {
+    expect(describeHistory([row("ledger_entry.reviewed", {})], names)[0].changes).toEqual([]);
   });
 });

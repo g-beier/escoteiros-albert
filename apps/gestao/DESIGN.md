@@ -203,7 +203,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 ### Named Rules
 **The Tabular Ledger Rule.** Todo valor, data e quantidade usa `num` (algarismos tabulares) e fica alinhado à direita quando é coluna de valor. O livro se lê pela coluna.
 
-**The Outfit Rule.** Outfit é a fonte oficial e o app a serve sozinho: um woff2 variável (peso 100–900, subconjunto latino) em `assets/fonts/outfit/`, carregado por `next/font/local` no `RootHtml`, que expõe `--font-outfit` para o `--geas-font`. Os TTFs estáticos da mesma pasta são dos PDFs. Nunca dependa da fonte instalada na máquina de quem usa.
+**The Outfit Rule.** Outfit é a fonte oficial e o app a serve sozinho: um woff2 variável (peso 100–900, subconjunto latino) em `assets/fonts/outfit/`, carregado pelo Next.js em [RootHtml](components/shell/root-layout.tsx), que expõe `--font-outfit` para o `--geas-font`. Os TTFs estáticos da mesma pasta são dos PDFs. Nunca dependa da fonte instalada na máquina de quem usa.
 
 ## Layout
 
@@ -268,7 +268,7 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 O componente que mais define o "livro de registros".
 - **Header:** faixa de 32px, rótulos Label (11px, semibold, caixa alta, Cinza do Livro) e sem hover.
 - **Cells:** 12 × 6px, corpo de 14px, valores em `num` alinhados à direita, divisória `border-b` entre linhas e hover na Faixa a 50%.
-- **Rule:** `@geas/ui/components/table` já carrega esse visual. As telas passam só largura, alinhamento e exceções. Tabelas montadas à mão herdam o mesmo rótulo pela regra legada de `th`.
+- **Rule:** O [componente Table](../../packages/ui/src/components/table.tsx) já carrega esse visual. As telas passam só largura, alinhamento e exceções. Tabelas montadas à mão herdam o mesmo rótulo pela regra legada de `th`.
 - **Exceções deliberadas:** as listas virtualizadas de lançamentos (altura fixa, mais densas), as prévias de importação (`px-2`) e a matriz de controle (grade própria com faixas das diretorias).
 
 ### Relatórios PDF
@@ -277,7 +277,7 @@ O componente que mais define o "livro de registros".
 ## Do's and Don'ts
 
 ### Do:
-- **Do** montar telas com `@geas/ui` (`PageHeader`, `PageBody`, `SectionCard`, `Table`, `Badge`, `Button`) e com os papéis de cor (`primary`, `muted`, `success`…).
+- **Do** montar telas com [PageHeader, PageBody e SectionCard](../../packages/ui/src/shell.tsx) e os componentes compartilhados Table, Badge e Button e com os papéis de cor (`primary`, `muted`, `success`…).
 - **Do** usar `surface` em toda superfície de cartão e `border-b` nas divisórias internas.
 - **Do** alinhar valores, datas e quantidades com `num`, e os valores à direita.
 - **Do** dar um rótulo visível a cada campo e alvos de 44px nas telas de celular.

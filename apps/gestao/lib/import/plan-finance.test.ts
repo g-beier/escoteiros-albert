@@ -74,6 +74,30 @@ describe("findCategory", () => {
 });
 
 describe("lancamentos.csv", () => {
+  it("mapeia todos os rateios da mesma rubrica para a rubrica escolhida no catálogo", () => {
+    const csv = [
+      HEADER,
+      ";feira;12/03/2026;Feira;Caixa;Dinheiro;;;40,00;Compras da Feira;Legumes;;",
+      ";feira;12/03/2026;Feira;Caixa;Dinheiro;;;12,50;compras da feira;Copos;;",
+    ].join("\n");
+    const file = readImportFile("lancamentos.csv", csv).file!;
+    const options = { filhotes: false, today: "2026-11-25" };
+    const remap = (id: string) =>
+      planBatch([file], state, {
+        ...options,
+        categoryChoices: { "compras da feira": id },
+      }).files[0]!;
+    expect(remap("c262").payload[0]).toMatchObject({
+      total_cents: -5250,
+      splits: [
+        { category_id: "c262", amount_cents: -4000 },
+        { category_id: "c262", amount_cents: -1250 },
+      ],
+    });
+    expect(remap("inexistente").rows[0]?.errors.join(" ")).toContain("não existe no app");
+    expect(remap("c9").rows[0]?.errors.join(" ")).toContain("está inativa");
+  });
+
   it("sinal pela rubrica, rateios juntos por `lançamento`, conta e forma novas", () => {
     const result = plan([
       ";;10/03/2026;Mensalidade;Mercado Pago;PIX;;não;30,00;1.1;;Ana Souza;",

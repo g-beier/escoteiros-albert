@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addMonths, calendarDays, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
-import { joinPt, originsLabel, parseOrigins, sectionFill } from "@/lib/tasks/labels";
+import { joinPt, originsLabel, parseOrigins, sectionFill, serviceResolver } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
 import { cellText, monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
 import {
@@ -81,6 +81,36 @@ describe("rótulos", () => {
 
 const today = "2027-05-15";
 
+describe("ação com uma única marca e meses selecionados", () => {
+  const task = { ...base, kind: "sem_data", cadence: "unica", dueOn: "2027-11-20", months: [9, 11, 12] } as const;
+
+  it("omite os meses desmarcados e mantém a mesma marca antes e depois do prazo", () => {
+    const action = { ...task, months: [...task.months] };
+    const checks = indexChecks([check({ value: "nao" })]);
+    expect(visibleIn(action, "2027-09-01", checks, plan)).toBe(true);
+    expect(visibleIn(action, "2027-10-01", checks, plan)).toBe(false);
+    expect(visibleIn(action, "2027-11-01", checks, plan)).toBe(true);
+    expect(visibleIn(action, "2027-12-01", checks, plan)).toBe(true);
+    expect(taskGrid(action, "2027-11-01", checks, plan, "2027-11-20").cells[0][0].late).toBe(false);
+    const december = taskGrid(action, "2027-12-01", checks, plan, "2027-12-01");
+    expect(december.columns).toHaveLength(1);
+    expect(december.cells[0][0]).toMatchObject({ late: true, check: { value: "nao" } });
+  });
+
+  it("mantém a conclusão visível até o mês do prazo e oculta nos meses seguintes", () => {
+    const action = { ...task, months: [...task.months] };
+    const checks = indexChecks([check({ value: "ok", markedOn: "2027-11-18" })]);
+    expect(visibleIn(action, "2027-11-01", checks, plan)).toBe(true);
+    expect(visibleIn(action, "2027-12-01", checks, plan)).toBe(false);
+  });
+
+  it("permite acompanhar sem prazo, independentemente da data do evento ligado", () => {
+    const action = { ...task, months: [11], dueOn: null, eventStartsOn: "2027-10-20" };
+    expect(visibleIn(action, "2027-11-01", new Map(), plan)).toBe(true);
+    expect(taskState(action, new Map(), plan, "2027-11-30")).toBe("em_dia");
+  });
+});
+
 describe("acompanhamento mensal", () => {
   const sectionTask: TaskRow = {
     ...base,
@@ -90,6 +120,7 @@ describe("acompanhamento mensal", () => {
     eventId: null,
     eventTitle: null,
     eventShort: null,
+    eventTheme: null,
     eventRegistrationUntil: null,
     eventOrganizerId: null,
     dateText: null,
@@ -151,6 +182,59 @@ describe("acompanhamento mensal", () => {
     expect(defaults.rows.at(-1)).toMatchObject({ label: "Grupo", fill: AREA_COLOR_FILL.azul });
     expect(customized.rows.at(-1)).toMatchObject({ label: "Grupo", fill: AREA_COLOR_FILL.verde });
     expect(customized.rows.slice(0, -1)).toEqual(defaults.rows.slice(0, -1));
+  });
+
+  it("seção de serviço: cada coluna com a cor da seção do seu mês; o cabeçalho segue o mês da página", () => {
+    const areas = [
+      { id: "ar-sen", name: "Tropa Sênior", short: "Tropa Sênior", color: null, sectionId: "senior" },
+      { id: "ar-lob", name: "Alcateia", short: "Alcateia", color: null, sectionId: "lobinho" },
+    ];
+    const service = serviceResolver(
+      [
+        { planId: "plan", month: "2027-02-01", serviceSectionId: "senior" },
+        { planId: "plan", month: "2027-03-01", serviceSectionId: "lobinho" },
+      ],
+      areas,
+    );
+    const task: TaskRow = {
+      ...sectionTask,
+      cadence: "continua",
+      kind: "continua",
+      unit: "grupo",
+      sectionIds: [],
+      groupLine: false,
+      months: [2, 3, 4],
+      responsibles: [
+        {
+          associateId: null,
+          areaId: null,
+          service: true,
+          label: "Seção de serviço",
+          name: "Seção de serviço",
+          color: null,
+          sectionId: null,
+        },
+      ],
+    };
+    const options = {
+      task,
+      checks: new Map(),
+      plan,
+      today,
+      sectionName: (b: string) => b,
+      branchOf: (b: string) => b,
+      service,
+    };
+    const year = monthCard({ ...options, month: "2027-12-01", serviceLabel: false });
+    expect(year.responsible).toBe("Seção de serviço");
+    expect(year.columns.map((c) => [c.sub, c.fill])).toEqual([
+      ["Tropa Sênior", sectionFill("senior")],
+      ["Alcateia", sectionFill("lobinho")],
+      [undefined, undefined],
+    ]);
+    const march = monthCard({ ...options, month: "2027-03-01" });
+    expect(march.responsible).toBe("Alcateia");
+    expect(march.columns[0].fill).toBe(sectionFill("senior"));
   });
 
   it("usa apelido ou primeiro nome e a cor da seção nas linhas nominais", () => {

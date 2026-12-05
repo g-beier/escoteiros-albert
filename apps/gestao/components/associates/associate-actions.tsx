@@ -13,6 +13,7 @@ import {
   placementLabel,
   type AssociateProfile,
   type Placement,
+  type ScoutBranch,
 } from "@/lib/associates/model";
 import { Field } from "./associate-form";
 import { PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
@@ -36,14 +37,7 @@ export function AssociateActions({
   canDelete?: boolean;
 }) {
   const [open, setOpen] = useState<Dialog>(null);
-  const current: Placement = {
-    branch: associate.branch,
-    sectionId: associate.section_id ?? "",
-    patrolId: associate.patrol_id ?? "",
-  };
   const next = nextBranch(associate.branch);
-  const start: Placement = { branch: next ?? "", sectionId: "", patrolId: "" };
-  const [place, setPlace] = useState(start);
   const onOpenChange = (value: boolean) => {
     if (!value) setOpen(null);
   };
@@ -54,14 +48,7 @@ export function AssociateActions({
       {associate.active ? (
         <>
           {next && (
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => {
-                setPlace(start);
-                setOpen("passagem");
-              }}
-            >
+            <Button variant="outline" size="lg" onClick={() => setOpen("passagem")}>
               <IconArrowsExchange data-icon="inline-start" /> Passagem
             </Button>
           )}
@@ -80,37 +67,17 @@ export function AssociateActions({
         </Button>
       )}
 
-      <ActionDialog
-        open={open === "passagem"}
-        onOpenChange={onOpenChange}
-        title="Passagem"
-        action={moveAssociate}
-        submitLabel="Registrar passagem"
-        hidden={hidden}
-        description={
-          <>
-            Cerimônia de passagem de {placementLabel(associate)} para o ramo {next ? branchLabels[next] : ""}, com a
-            data. Para corrigir ramo, seção ou equipe, use Editar.
-          </>
-        }
-      >
-        <DateField id="move-date" label="Data da passagem" today={today} />
-        <Field
-          id="move-placement"
-          label="Para"
-          hint={next === "adulto" ? undefined : "Seção e equipe do novo ramo, se já souber."}
-        >
-          <PlacementSelect
-            id="move-placement"
-            catalog={catalog}
-            value={place}
-            current={current}
-            only={next ?? undefined}
-            onValueChange={setPlace}
-          />
-          <PlacementFields value={place} />
-        </Field>
-      </ActionDialog>
+      {open === "passagem" && next && (
+        <PassageDialog
+          associateId={associate.id}
+          name={associate.name}
+          origin={placementLabel(associate)}
+          next={next}
+          catalog={catalog}
+          today={today}
+          onClose={() => setOpen(null)}
+        />
+      )}
 
       <ActionDialog
         open={open === "desligar"}
@@ -166,6 +133,51 @@ export function AssociateActions({
         <ReasonField id="rejoin-reason" />
       </ActionDialog>
     </>
+  );
+}
+
+export function PassageDialog({
+  associateId,
+  name,
+  origin,
+  next,
+  catalog,
+  today,
+  onClose,
+}: {
+  associateId: string;
+  name: string;
+  origin: string;
+  next: ScoutBranch;
+  catalog: Catalog;
+  today: string;
+  onClose: () => void;
+}) {
+  const [place, setPlace] = useState<Placement>({ branch: next, sectionId: "", patrolId: "" });
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Passagem"
+      action={moveAssociate}
+      submitLabel="Registrar passagem"
+      hidden={{ associateId }}
+      description={
+        <>
+          <strong>{name}</strong> · {origin} → {branchLabels[next]}. Informe a data em que ocorreu a passagem.
+        </>
+      }
+    >
+      <DateField id="move-date" label="Data da passagem" today={today} />
+      <Field
+        id="move-placement"
+        label="Para"
+        hint={next === "adulto" ? undefined : "Seção e equipe do novo ramo, se já souber."}
+      >
+        <PlacementSelect id="move-placement" catalog={catalog} value={place} only={next} onValueChange={setPlace} />
+        <PlacementFields value={place} />
+      </Field>
+    </ActionDialog>
   );
 }
 

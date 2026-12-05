@@ -1,6 +1,18 @@
 /* Tema, tokens e camada legacy compartilhados com os outros apps: packages/ui/src/theme.css. */
 @import "@geas/ui/theme.css";
 
+@layer base {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"]), [data-native-context-menu]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 /* Telas de status (components/shell/brand-mosaic.tsx): as peças que caíram do código descem do lugar delas até o chão,
    uma vez, ao abrir. Sem animação, já aparecem no chão. */
 @layer components {
@@ -33,6 +45,209 @@
     100% {
       translate: 0 0;
       rotate: var(--tilt);
+    }
+  }
+}
+
+/* Procedimentos (POPs, /pops/<slug>): texto do Markdown (lib/pops.ts). Selecionável, ao contrário do resto do app.
+   Página de registro: seções (h2) são faixas com régua, como os cabeçalhos de tabela; passos (h3) são o título forte. */
+@layer components {
+  .geas-prose {
+    /* ~70 caracteres por linha na Outfit (estreita: 62ch davam ~90) */
+    max-width: 35rem;
+    line-height: 1.65;
+    -webkit-user-select: text;
+    user-select: text;
+
+    & > :first-child {
+      margin-top: 0;
+    }
+    & :where(p, li) {
+      text-wrap: pretty;
+    }
+    & :where(h2, h3) {
+      text-wrap: balance;
+      scroll-margin-top: 1rem;
+    }
+    & :where(p, ul, ol, table, blockquote, pre) {
+      margin-block: 0 1em;
+    }
+    /* escala: título da página 1.75rem > seção (h2) 1.375rem > passo (h3) 1.0625rem > texto 1rem */
+    & h2 {
+      margin: 2.75rem 0 1rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+      font-size: 1.375rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+    }
+    & > h2:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    & h3 {
+      margin: 1.75rem 0 0.25rem;
+      font-size: 1.0625rem;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    & h2 + h3 {
+      margin-top: 0;
+    }
+    & :where(ul, ol) {
+      padding-left: 1.5em;
+    }
+    & ul {
+      list-style: disc;
+    }
+    & ol {
+      list-style: decimal;
+    }
+    & li + li {
+      margin-top: 0.3em;
+    }
+    & li > :where(ul, ol) {
+      margin: 0.3em 0 0;
+    }
+    /* checklist: caixa desenhada (aria-hidden) e recuo pendurado, para a linha quebrada alinhar com o texto */
+    & ul:has(> .task-list-item) {
+      padding-left: 0;
+      list-style: none;
+    }
+    & .task-list-item {
+      position: relative;
+      padding-left: 1.75em;
+    }
+    & .geas-prose__box {
+      position: absolute;
+      top: 0.38em;
+      left: 0.1em;
+      width: 0.95em;
+      height: 0.95em;
+      border: 1.5px solid var(--muted-foreground);
+      border-radius: 3px;
+    }
+    & a {
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    & .geas-prose__top {
+      display: block;
+      width: fit-content;
+      margin: 2em 0 -1em auto;
+      color: var(--muted-foreground);
+      font-size: 0.8125rem;
+      text-decoration: none;
+      &:hover {
+        color: var(--foreground);
+        text-decoration: underline;
+      }
+      @media (width >= 64rem) {
+        display: none;
+      }
+    }
+    & code {
+      border-radius: 4px;
+      background: var(--muted);
+      padding: 0.1em 0.35em;
+      font-size: 0.9em;
+    }
+    & pre {
+      overflow-x: auto;
+      border-radius: 6px;
+      background: var(--muted);
+      padding: 0.75em 1em;
+      & code {
+        background: none;
+        padding: 0;
+      }
+    }
+    & blockquote {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--muted);
+      padding: 0.6em 1em;
+    }
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9em;
+    }
+    & :where(th, td) {
+      border: 1px solid var(--border);
+      padding: 0.4em 0.6em;
+      text-align: left;
+      vertical-align: top;
+    }
+    & hr {
+      margin: 2em 0;
+      border: 0;
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  /* `.shell` corta o que vaza com overflow hidden, que vira contêiner de rolagem e prende o índice "Nesta página"
+     (sticky); clip corta igual sem isso. Só nas páginas de POP. */
+  .shell:has(.geas-pop-sheet) {
+    overflow: clip;
+    /* título do POP acima das seções do texto (h2 1.375rem) */
+    & .geas-page-header__row h1 {
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    /* o cabeçalho do app continua rolando com a página, como nas outras telas (lá o hidden o impede de grudar) */
+    & .geas-header {
+      position: relative;
+    }
+  }
+
+  /* Impressão de um POP (Ctrl+P): só o título, a ficha e o texto, com as caixas do checklist para marcar à caneta. */
+  @media print {
+    @page {
+      margin: 16mm 14mm;
+    }
+    body:has(.geas-pop-sheet) {
+      & .geas-header,
+      & .geas-breadcrumbs,
+      & .geas-pop-toc,
+      & .geas-prose__top {
+        display: none !important;
+      }
+      & .geas-pop-sheet {
+        display: block;
+        border: 0 !important;
+        border-radius: 0;
+        box-shadow: none !important;
+        & > div {
+          padding: 0;
+        }
+      }
+      & .geas-pop-refs::details-content {
+        content-visibility: visible;
+        display: block;
+      }
+      & .geas-pop-refs > summary {
+        list-style: none;
+      }
+      & .geas-prose {
+        max-width: none;
+        font-size: 11pt;
+        & a {
+          color: inherit;
+          text-decoration: none;
+        }
+        & .geas-prose__box {
+          border-color: var(--foreground);
+        }
+        & :where(h2, h3) {
+          break-after: avoid;
+        }
+        & li {
+          break-inside: avoid;
+        }
+      }
     }
   }
 }

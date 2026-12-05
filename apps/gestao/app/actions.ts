@@ -9,7 +9,13 @@ import { parseEntrySort, parseFilters } from "@/lib/finance/filters";
 import { DataError } from "@/lib/server/db";
 import * as entries from "@/lib/server/finance/entries";
 import * as debts from "@/lib/server/finance/debts";
-import { financeAdminOrError, financeEditorOrError, memberOrError, type Member } from "@/lib/server/session";
+import {
+  financeAdminOrError,
+  financeEditorOrError,
+  financeWriterOrError,
+  memberOrError,
+  type Member,
+} from "@/lib/server/session";
 
 // Lançamentos (formulário, lista e ações em lote). As regras de quem pode o quê ficam nas funções SQL:
 // aqui qualquer membro chama; o banco recusa quem não é Colaborador ou mais (Editor para conta e revisão).
@@ -154,6 +160,40 @@ export async function reviewEntries(entryIds: unknown): Promise<{ error?: string
       const reviewed = await entries.review(db, groupId, ids.data);
       revalidatePath("/", "layout");
       return { reviewed };
+    },
+  );
+}
+
+/**
+ * Devolve lançamentos à revisão com o motivo (065): um, quem lança (Colaborador ou mais); vários, o Administrador
+ * (o banco recusa os outros).
+ */
+export async function flagEntriesForReview(
+  entryIds: unknown,
+  reason: unknown,
+): Promise<{ error?: string; field?: string; flagged?: number }> {
+  const ids = z
+    .array(z.uuid())
+    .min(1, "Selecione ao menos um lançamento.")
+    .max(500, "Selecione no máximo 500 lançamentos por vez.")
+    .safeParse(entryIds);
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  const text = z
+    .string()
+    .trim()
+    .min(1, "Escreva o motivo: o que precisa ser conferido.")
+    .max(500, "Motivo longo demais (até 500 caracteres).")
+    .safeParse(reason);
+  if (!text.success) return { error: text.error.issues[0]?.message ?? "Motivo inválido.", field: "motivo" };
+  return withMember(
+    () =>
+      ids.data.length > 1
+        ? financeAdminOrError("Sinalizar em lote é do administrador do Financeiro.")
+        : financeWriterOrError("Sem permissão para sinalizar lançamentos."),
+    async ({ db, groupId }) => {
+      const flagged = await entries.flagForReview(db, groupId, ids.data, text.data);
+      revalidatePath("/", "layout");
+      return { flagged };
     },
   );
 }

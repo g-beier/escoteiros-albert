@@ -2,8 +2,10 @@
 
 import {
   AREA_COLOR_FILL,
+  type Area,
   type AreaColor,
   type DateOption,
+  type EventPendingField,
   type EventPart,
   PART_MODE_SHORT,
   type Responsible,
@@ -24,8 +26,60 @@ export function joinPt(items: string[]): string {
 export const responsiblesLabel = (responsibles: Pick<Responsible, "label">[]) =>
   responsibles.length ? joinPt(responsibles.map((r) => r.label)) : "A definir";
 
+/** Área que responde como "Seção de serviço" numa ação do plano `planId` no mês `month` (aaaa-mm-01), ou nulo. */
+export type ServiceResolver = (planId: string, month: string) => Responsible | null;
+
+/**
+ * Seção de serviço de cada mês (Plano do ano › meses) → a área da seção, como responsável. Sem seção no mês, ou sem área
+ * da seção, nulo (o responsável fica "Seção de serviço").
+ */
+export function serviceResolver(
+  months: { planId: string; month: string; serviceSectionId: string | null }[],
+  areas: Pick<Area, "id" | "name" | "short" | "color" | "sectionId">[],
+): ServiceResolver {
+  const bySection = new Map(areas.filter((a) => a.sectionId).map((a) => [a.sectionId!, a]));
+  const byMonth = new Map(months.map((m) => [`${m.planId}|${m.month.slice(0, 7)}`, m.serviceSectionId]));
+  return (planId, month) => {
+    const sectionId = byMonth.get(`${planId}|${month.slice(0, 7)}`);
+    const area = sectionId ? bySection.get(sectionId) : undefined;
+    return area
+      ? {
+          associateId: null,
+          areaId: area.id,
+          service: false,
+          label: area.short,
+          name: area.name,
+          color: area.color,
+          sectionId: area.sectionId,
+        }
+      : null;
+  };
+}
+
+/** Troca o responsável "Seção de serviço" pela área da seção de serviço do mês (sem repetir uma área já listada). */
+export function resolveService<R extends Responsible>(responsibles: R[], service: Responsible | null): Responsible[] {
+  if (!service || !responsibles.some((r) => r.service)) return responsibles;
+  const out: Responsible[] = [];
+  for (const r of responsibles) {
+    const next = r.service ? service : r;
+    if (!out.some((o) => o.areaId && o.areaId === next.areaId)) out.push(next);
+  }
+  return out;
+}
+
 /** Nome curto de uma ação ou evento: o curto, senão o título. */
 export const shortTitle = (item: { short: string | null; title: string }) => item.short ?? item.title;
+
+export function eventThemeLabel(theme: string | null, pending: readonly EventPendingField[]) {
+  return theme?.trim() || (pending.includes("tema") ? "Tema a definir" : null);
+}
+
+export function taskEventContext(task: Pick<TaskRow, "kind" | "eventTitle" | "eventTheme" | "eventPendingFields">) {
+  if (!task.eventTitle) return null;
+  const theme = eventThemeLabel(task.eventTheme, task.eventPendingFields);
+  if (task.kind === "evento") return theme;
+  return theme ? `${task.eventTitle} · ${theme}` : null;
+}
 
 /** Origens no formato da coluna INDICADOR: "(069-070-071)", "(calendário)", "Doc01"; juntas por " · ". */
 export function originsLabel(origins: TaskOrigin[]): string {

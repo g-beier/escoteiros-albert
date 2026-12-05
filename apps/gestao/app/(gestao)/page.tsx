@@ -16,6 +16,8 @@ import { buttonVariants } from "@geas/ui/components/button";
 import { Badge } from "@geas/ui/components/badge";
 import { ListCard } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
+import { RegistrationExpiryRow } from "@/components/associates/registration-expiry-row";
+import { HomeAssociateAlertRow } from "@/components/associates/home-alert-row";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { GlobalSearch } from "@/components/shell/global-search";
@@ -28,11 +30,12 @@ import * as receiptsData from "@/lib/server/finance/receipts";
 import { dateBR, formatCents } from "@/lib/format";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
 import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
-import { ageYearsMonthsLabel } from "@/lib/associates/model";
+import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
+import { catalog as associateCatalog } from "@/lib/server/associates/sections";
 import { countToReview as associatesToReview } from "@/lib/server/associates/associates";
 import { countToReview as entriesToReview } from "@/lib/server/finance/entries";
 import * as financeHome from "@/lib/server/finance/home";
@@ -53,6 +56,7 @@ const MODULE_LABEL: Record<Module, string> = {
   acoes: "Ações",
 };
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
+const HOME_ALERT_LIMIT = 5;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
@@ -114,6 +118,42 @@ export default async function Home({
   const lateTransitions = associates.transitions.filter((t) => t.level === "critico").length;
   const expired = associates.expiries.filter((e) => e.days < 0).length;
   const expiring = associates.expiries.length - expired;
+  const homeStars = associatesFull ? associates.stars.slice(0, HOME_ALERT_LIMIT) : associates.stars;
+  const hiddenStars = associates.stars.length - homeStars.length;
+  const passageCatalog =
+    member.associates.canWrite && associates.transitions.length ? await associateCatalog(db, groupId) : null;
+  const transitionRows = associates.transitions.map((transition) => {
+    const next = nextBranch(transition.branch);
+    return (
+      <HomeAssociateAlertRow
+        key={transition.associateId}
+        id={transition.associateId}
+        name={transition.name}
+        today={today}
+        canRead={associatesFull}
+        action={
+          passageCatalog && next ? { kind: "passage", branch: transition.branch, next, catalog: passageCatalog } : null
+        }
+      >
+        <PersonLink
+          href={associatesFull ? `/associados/${transition.associateId}` : undefined}
+          className="block min-w-0 flex-1 px-4 py-2 text-sm"
+        >
+          <span className="block truncate">{transition.name}</span>
+          <span className="block text-xs text-muted-foreground">
+            {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
+          </span>
+          <Badge
+            variant={TRANSITION_BADGE[transition.level]}
+            className="mt-1 h-auto max-w-full text-left whitespace-normal"
+            title={`Até ${dateBR(transition.criticalOn)}`}
+          >
+            {transition.text}
+          </Badge>
+        </PersonLink>
+      </HomeAssociateAlertRow>
+    );
+  });
   const starsLate = associates.stars.filter((s) => s.star.dueOn <= today).length;
   // Escotista com acesso ao Associados: avisos da própria seção (padrão) ou do grupo todo.
   const sectionLabel = associates.sections.length === 1 ? associates.sections[0].name : "Minhas seções";
@@ -474,22 +514,24 @@ export default async function Home({
             >
               <ul className="m-0 list-none p-0">
                 {associates.expiries.map((e) => (
-                  <li key={`${e.associateId}-${e.item}-${e.validUntil}`} className="border-t first:border-t-0">
-                    <Link
-                      href={`/associados/${e.associateId}`}
-                      className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{e.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
-                        </span>
+                  <RegistrationExpiryRow
+                    key={`${e.associateId}-${e.itemId}`}
+                    expiry={e}
+                    today={today}
+                    canEditControl={member.associates.canWrite}
+                    canLaunch={member.finance.canWrite}
+                    canCreateDebt={member.finance.canReview}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{e.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
                       </span>
-                      <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
-                        {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
-                      </Badge>
-                    </Link>
-                  </li>
+                    </span>
+                    <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
+                      {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+                    </Badge>
+                  </RegistrationExpiryRow>
                 ))}
               </ul>
             </ListCard>
@@ -500,17 +542,29 @@ export default async function Home({
               title="Estrelas de atividade a entregar"
               titleId="stars-title"
               href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
-              linkLabel="Vida escoteira"
+              linkLabel={hiddenStars > 0 ? `Ver todas (${associates.stars.length})` : "Vida escoteira"}
             >
-              <ul className="m-0 list-none p-0">
-                {associates.stars.map((s) => (
-                  <li key={s.associateId} className="border-t first:border-t-0">
+              <ul
+                className={cn("m-0 list-none p-0", !associatesFull && "max-h-64 overflow-y-auto")}
+                tabIndex={!associatesFull && homeStars.length > HOME_ALERT_LIMIT ? 0 : undefined}
+              >
+                {homeStars.map((s) => (
+                  <HomeAssociateAlertRow
+                    key={s.associateId}
+                    id={s.associateId}
+                    name={s.name}
+                    today={today}
+                    canRead={associatesFull}
+                    action={
+                      member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null
+                    }
+                  >
                     <PersonLink
                       href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
-                      className="flex items-center gap-3 px-4 py-2 text-sm"
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
                     >
                       <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-28 flex-1">
                         <span className="block truncate">{s.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
@@ -522,7 +576,7 @@ export default async function Home({
                           : `em ${dateBR(s.star.dueOn)}`}
                       </Badge>
                     </PersonLink>
-                  </li>
+                  </HomeAssociateAlertRow>
                 ))}
               </ul>
             </ListCard>
@@ -542,6 +596,7 @@ export default async function Home({
                       href={associatesFull ? `/associados/${date.associateId}` : undefined}
                       className={cn(
                         "flex items-center gap-3 px-4 py-2 text-sm",
+                        associatesFull && "hover:bg-muted",
                         date.days < 0 && "text-muted-foreground",
                       )}
                     >
@@ -574,35 +629,22 @@ export default async function Home({
             </ListCard>
           )}
 
-          {associates.transitions.length > 0 && (
+          {transitionRows.length > 0 && (
             <ListCard
               title="Transição de ramo"
               titleId="transitions-title"
               href={associatesFull ? "/associados" : undefined}
               linkLabel="Associados"
             >
-              <ul className="m-0 list-none p-0">
-                {associates.transitions.map((t) => (
-                  <li key={t.associateId} className="border-t first:border-t-0">
-                    <PersonLink
-                      href={associatesFull ? `/associados/${t.associateId}` : undefined}
-                      className="block px-4 py-2 text-sm"
-                    >
-                      <span className="block truncate">{t.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {t.label} · <span className="num">{ageYearsMonthsLabel(t.age)}</span>
-                      </span>
-                      <Badge
-                        variant={TRANSITION_BADGE[t.level]}
-                        className="mt-1 h-auto max-w-full text-left whitespace-normal"
-                        title={`Até ${dateBR(t.criticalOn)}`}
-                      >
-                        {t.text}
-                      </Badge>
-                    </PersonLink>
-                  </li>
-                ))}
-              </ul>
+              <ul className="m-0 list-none p-0">{transitionRows.slice(0, HOME_ALERT_LIMIT)}</ul>
+              {transitionRows.length > HOME_ALERT_LIMIT && (
+                <details className="border-t">
+                  <summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-primary">
+                    Ver mais {transitionRows.length - HOME_ALERT_LIMIT}
+                  </summary>
+                  <ul className="m-0 list-none border-t p-0">{transitionRows.slice(HOME_ALERT_LIMIT)}</ul>
+                </details>
+              )}
             </ListCard>
           )}
           {quiet.length > 0 && (
@@ -724,7 +766,7 @@ export default async function Home({
 /** Linha de uma pessoa: link para o cadastro, ou só o texto para quem não vê o Associados. */
 function PersonLink({ href, className, children }: { href?: string; className: string; children: ReactNode }) {
   return href ? (
-    <Link href={href} className={cn(className, "hover:bg-muted")}>
+    <Link href={href} className={className}>
       {children}
     </Link>
   ) : (

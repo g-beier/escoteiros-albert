@@ -1,18 +1,20 @@
 "use client";
 
-import { Fragment, useActionState, useEffect, useState } from "react";
-import { IconExternalLink, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { Fragment, useEffect, useState } from "react";
+import { IconExternalLink } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
-import { Button } from "@geas/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
+import { Link } from "@geas/ui/components/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
-import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
-import { deleteEvent } from "@/app/(acoes)/acoes/actions";
-import { EventDialog } from "@/components/tasks/event-dialog";
+import { DeleteEventDialog, type EventDeletionAction } from "@/components/tasks/delete-event-dialog";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { NewDialog } from "@/components/tasks/new-task-button";
+import { useDeleteTask } from "@/components/tasks/task-card";
+import { EventDialog } from "@/components/tasks/event-dialog";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
-import { eventDatesLabel } from "@/lib/tasks/labels";
+import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import {
   PART_MODE_LABELS,
   PART_MODE_SHORT,
@@ -24,7 +26,13 @@ import {
 } from "@/lib/tasks/model";
 
 /** `past`: já passou (tachado; datas comemorativas nunca). */
-export type EventLine = EventRow & { taskCount: number; canEdit: boolean; past: boolean; task: TaskRow | null };
+export type EventLine = EventRow & {
+  canEdit: boolean;
+  canDeleteTracking: boolean;
+  past: boolean;
+  task: TaskRow | null;
+  linkedActions: EventDeletionAction[];
+};
 
 /** Eventos do plano com órgão, local, prazo de inscrição e quantas ações os acompanham; editar, apagar e acompanhar. */
 export function EventsTable({
@@ -33,16 +41,20 @@ export function EventsTable({
   organizers,
   canCreate,
   showRegistration,
+  filtered,
 }: {
   events: EventLine[];
   context: TaskFormContext;
   organizers: Organizer[];
   canCreate: boolean;
   showRegistration: boolean;
+  filtered: boolean;
 }) {
   const [editing, setEditing] = useState<{ event: EventLine; follow: boolean } | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [state, action, pending] = useActionState(deleteEvent, {});
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
+  const { onDelete: removeTracking, removing } = useDeleteTask();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   // "Ver evento" (linha do tempo, detalhe da ação) chega com #evento-<id>: destaca e leva até a linha. :target sozinho
   // não basta, porque a navegação do Next não o atualiza.
   useEffect(() => {
@@ -53,32 +65,29 @@ export function EventsTable({
     row.dataset.focused = "true";
     row.scrollIntoView({ block: "center" });
   }, []);
-  useActionToast(state);
   const { plan, today } = context;
+  const viewing = events.find((event) => event.id === viewingId);
+
+  const deleting = events.find((event) => event.id === deletingId);
+
   return (
     <>
-      {canCreate && (
-        <div className="mb-3 flex justify-end">
-          <Button size="lg" onClick={() => setCreating(true)}>
-            <IconPlus data-icon="inline-start" aria-hidden /> Novo
-          </Button>
-        </div>
-      )}
       {events.length === 0 ? (
-        <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento cadastrado neste plano.</p>
+        <p className="py-8 text-center text-xs text-muted-foreground">
+          {filtered ? "Nenhum evento encontrado com esses filtros." : "Nenhum evento cadastrado neste plano."}
+        </p>
       ) : (
         <div className="overflow-x-auto surface">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-32">Data</TableHead>
+                <TableHead className="w-10">
+                  <span className="sr-only">Opções</span>
+                </TableHead>
                 <TableHead>Evento</TableHead>
                 <TableHead className="w-36">Órgão</TableHead>
                 {showRegistration && <TableHead className="w-40">Inscrições até</TableHead>}
-                <TableHead className="w-28 text-center">Ações</TableHead>
-                <TableHead className="w-36">
-                  <span className="sr-only">Opções</span>
-                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -99,17 +108,52 @@ export function EventsTable({
                     text: value || (toDefine.has(field) ? `${PENDING_FIELD_LABELS[field]} a definir` : ""),
                   }))
                   .filter((d) => d.text);
+                const groups: RowActionGroups = [
+                  [
+                    { label: "Ver ações", onSelect: () => setViewingId(e.id) },
+                    canCreate && { label: "Criar ação vinculada…", onSelect: () => setCreating(e.id) },
+                    e.canEdit &&
+                      !e.task && {
+                        label: "Iniciar acompanhamento…",
+                        onSelect: () => setEditing({ event: e, follow: true }),
+                      },
+                    e.canEdit && { label: "Editar evento…", onSelect: () => setEditing({ event: e, follow: false }) },
+                  ],
+                  [
+                    e.canDeleteTracking &&
+                      e.task && {
+                        label: "Excluir acompanhamento…",
+                        destructive: true,
+                        disabled: removing,
+                        onSelect: () => removeTracking(e.task!),
+                      },
+                    e.canEdit && {
+                      label: "Excluir evento…",
+                      destructive: true,
+                      onSelect: () => setDeletingId(e.id),
+                    },
+                  ],
+                ];
                 return (
-                  <TableRow
+                  <RowContextMenu
                     key={e.id}
-                    id={`evento-${e.id}`}
-                    className={cn(
-                      "scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary",
-                      e.past && "text-muted-foreground [&_td:not(:last-child)]:line-through",
-                    )}
+                    groups={groups}
+                    render={
+                      <TableRow
+                        id={`evento-${e.id}`}
+                        className={cn(
+                          "scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary",
+                          e.past && "text-muted-foreground",
+                        )}
+                      />
+                    }
                   >
                     <TableCell
-                      className={cn("num font-medium", toDefine.has("data") && "font-semibold text-destructive")}
+                      className={cn(
+                        "num font-medium",
+                        e.past && "line-through",
+                        toDefine.has("data") && "font-semibold text-destructive",
+                      )}
                       title={toDefine.has("data") ? "Data a definir" : undefined}
                     >
                       {e.parts.length > 0
@@ -120,6 +164,9 @@ export function EventsTable({
                           ))
                         : eventDatesLabel(e, plan.year)}
                       {toDefine.has("data") && <span className="sr-only"> (data a definir)</span>}
+                    </TableCell>
+                    <TableCell className="px-1">
+                      <RowActionsButton groups={groups} label={`Mais ações de ${e.title}`} />
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
@@ -189,62 +236,73 @@ export function EventsTable({
                         )}
                       </TableCell>
                     )}
-                    <TableCell className="text-center">
-                      {e.taskCount > 0 ? (
-                        <span className="num">{e.taskCount}</span>
-                      ) : canCreate ? (
-                        <Button variant="ghost" size="sm" onClick={() => setEditing({ event: e, follow: true })}>
-                          Acompanhar
-                        </Button>
-                      ) : (
-                        <span className="text-muted-foreground">0</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {e.canEdit && (
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setEditing({ event: e, follow: false })}
-                            aria-label={`Editar ${e.title}`}
-                          >
-                            <IconPencil aria-hidden />
-                          </Button>
-                          <form
-                            action={action}
-                            onSubmit={(ev) => {
-                              const extra = e.taskCount ? ` e a ação vinculada, com todo o acompanhamento` : "";
-                              if (!confirm(`Excluir o evento “${e.title}”${extra}?`)) ev.preventDefault();
-                            }}
-                          >
-                            <input type="hidden" name="eventId" value={e.id} />
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              type="submit"
-                              disabled={pending}
-                              aria-label={`Excluir evento: ${e.title}`}
-                            >
-                              <IconTrash aria-hidden />
-                            </Button>
-                          </form>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
+                  </RowContextMenu>
                 );
               })}
             </TableBody>
           </Table>
         </div>
       )}
+      {deleting && (
+        <DeleteEventDialog
+          key={deleting.id}
+          event={deleting}
+          actions={
+            deleting.task
+              ? [
+                  { id: deleting.task.id, title: deleting.task.title, canDelete: deleting.canDeleteTracking },
+                  ...deleting.linkedActions,
+                ]
+              : deleting.linkedActions
+          }
+          onClose={() => setDeletingId(null)}
+        />
+      )}
+      {viewing && (
+        <Dialog open onOpenChange={(open) => !open && setViewingId(null)} confirmDiscard={false}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Ações de {viewing.title}</DialogTitle>
+              <DialogDescription>
+                {[eventThemeLabel(viewing.theme, viewing.pendingFields), eventDatesLabel(viewing, plan.year)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </DialogDescription>
+            </DialogHeader>
+            {viewing.task && (
+              <section className="grid gap-1.5">
+                <h3 className="m-0 text-sm font-semibold">Acompanhamento</h3>
+                <Link href={`/acoes/${viewing.task.id}`} className="w-fit text-primary hover:underline">
+                  {viewing.external ? "Acompanhar inscrições" : "Acompanhar preparação"}
+                </Link>
+              </section>
+            )}
+            {viewing.linkedActions.length > 0 && (
+              <section className="grid gap-1.5">
+                <h3 className="m-0 text-sm font-semibold">Ações vinculadas</h3>
+                <ul className="m-0 grid list-none gap-1.5 p-0">
+                  {viewing.linkedActions.map((task) => (
+                    <li key={task.id}>
+                      <Link href={`/acoes/${task.id}`} className="text-primary hover:underline">
+                        {task.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {!viewing.task && !viewing.linkedActions.length && (
+              <p className="m-0 text-muted-foreground">Este evento ainda não tem ações vinculadas.</p>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
       {creating && (
         <NewDialog
           open
-          onOpenChange={(open) => !open && setCreating(false)}
-          context={{ ...context, organizers }}
-          defaultKind="evento"
+          onOpenChange={(open) => !open && setCreating(null)}
+          context={context}
+          linkedEventId={creating}
         />
       )}
       {editing && (
