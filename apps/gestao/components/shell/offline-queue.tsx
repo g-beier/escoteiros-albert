@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { IconAlertTriangle, IconCloudUpload, IconLoader2 } from "@tabler/icons-react";
@@ -151,7 +152,13 @@ export function OfflineQueue({ userId }: { userId: string }) {
   }
 
   async function discard(item: QueuedItem) {
-    if (!window.confirm(`Descartar “${item.label}”? O que foi digitado se perde.`)) return;
+    const confirmed = await confirmAction({
+      title: `Descartar “${item.label}”?`,
+      description: "O que foi digitado se perde.",
+      confirmLabel: "Descartar",
+      destructive: true,
+    });
+    if (!confirmed) return;
     await removeQueued(item.key);
     toast.success("Registro descartado.");
   }

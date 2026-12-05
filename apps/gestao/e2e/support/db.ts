@@ -75,9 +75,13 @@ export async function ensureE2eGroup() {
  */
 export function cleanupE2eGroup() {
   psql(`
-    -- recibos de doação (046) válidos travam a exclusão do lançamento; os dos testes saem direto
+    -- recibos (046, 062) válidos travam a exclusão do lançamento; os dos testes saem direto, também os de lançamentos
+    -- já excluídos (063: o recibo guarda o id e a referência "data · histórico")
     delete from public.donation_receipts r using public.ledger_entries e
       where r.entry_id = e.id and e.name like ${literal(`${E2E_PREFIX} %`)};
+    delete from public.donation_receipts r
+      where r.entry_reference like ${literal(`% · ${E2E_PREFIX} %`)}
+        and not exists (select 1 from public.ledger_entries e where e.id = r.entry_id);
     begin;
     select set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true)
       from auth.users u where u.email = ${literal(E2E_ADMIN_EMAIL)};

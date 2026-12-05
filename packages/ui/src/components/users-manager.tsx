@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@geas/ui/components/badge";
@@ -310,12 +311,16 @@ function UserRow({
                   const keeps = ROLE_MODULES.some(
                     (module) => !adminOf.includes(module) && user.roles[module] !== "none",
                   );
-                  const message =
-                    `Tirar o acesso de ${user.email} a ${list(removable.map((m) => ROLE_MODULE_LABELS[m]))}?` +
-                    (keeps
-                      ? " Os outros módulos continuam como estão."
-                      : " Sem acesso a nenhum módulo, a pessoa sai do grupo e a conta é bloqueada imediatamente.");
-                  if (!window.confirm(message)) event.preventDefault();
+                  event.preventDefault();
+                  const form = event.currentTarget.form;
+                  void confirmAction({
+                    title: `Tirar o acesso de ${user.email} a ${list(removable.map((m) => ROLE_MODULE_LABELS[m]))}?`,
+                    description: keeps
+                      ? "Os outros módulos continuam como estão."
+                      : "Sem acesso a nenhum módulo, a pessoa sai do grupo e a conta é bloqueada imediatamente.",
+                    confirmLabel: "Remover acesso",
+                    destructive: true,
+                  }).then((confirmed) => confirmed && form?.requestSubmit());
                 }}
               >
                 Remover
