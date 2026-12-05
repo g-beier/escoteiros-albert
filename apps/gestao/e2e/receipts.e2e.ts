@@ -14,7 +14,6 @@ const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 const entryName = uniqueName("Doação");
 const expenseName = uniqueName("Oficina");
-let entryId = "";
 let expenseId = "";
 let startedAt = "";
 
@@ -29,7 +28,7 @@ test.beforeAll(() => {
       (select id from public.accounts where group_id = ${gid} and name = ${literal(E2E_ACCOUNTS[0])}) || '|' ||
       (select id from public.categories where group_id = ${gid} and kind = 'despesa' and parent_id is not null
         and active order by code limit 1);`).split("|");
-  entryId = psql(`
+  psql(`
     begin;
     select set_config('request.jwt.claims', json_build_object('sub', ${literal(userId)}, 'role', 'authenticated')::text, true) \\g /dev/null
     set local role authenticated;
