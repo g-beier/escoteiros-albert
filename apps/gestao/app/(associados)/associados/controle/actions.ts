@@ -38,6 +38,7 @@ export async function setControlStatus(_previous: ActionResult, formData: FormDa
       note: notes(formData, "note", 200, "Observação"),
     });
     revalidatePath("/associados", "layout");
+    revalidatePath("/");
     return `Situação salva: ${statusLabels[status ?? "ok"]}.`;
   });
 }
@@ -46,6 +47,7 @@ export async function clearControlStatus(_previous: ActionResult, formData: Form
   return runAction(editor, async ({ db }) => {
     await controls.clearStatus(db, person(formData), id(formData, "itemId"));
     revalidatePath("/associados", "layout");
+    revalidatePath("/");
     return { success: "Situação apagada: sem registro.", tone: "neutral" };
   });
 }

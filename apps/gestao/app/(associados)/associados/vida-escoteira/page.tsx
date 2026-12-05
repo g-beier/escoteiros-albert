@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/too
 import { cn } from "@geas/ui/lib/utils";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
+import { GroupLifeRow } from "@/components/associates/life/group-life-row";
 import { LifeBar, LifeLegend } from "@/components/associates/life/life-bar";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesQuery } from "@/lib/associates/list";
@@ -155,7 +156,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
           ) : (
             <div>
               {/* Eixo dos anos fixo no topo ao rolar a lista (o cartão fica sem overflow-hidden para o sticky funcionar). */}
-              <div className="sticky top-0 z-10 grid grid-cols-[1fr_auto] items-end gap-3 border-b bg-muted px-4 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase lg:grid-cols-[15rem_1fr_10.5rem]">
+              <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3 border-b bg-muted px-4 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase lg:grid-cols-[15rem_minmax(0,1fr)_10.5rem_8.5rem]">
                 <span>Nome</span>
                 <span className="relative hidden h-4 lg:block" aria-hidden>
                   {ticks.map((y) => (
@@ -164,13 +165,19 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                     </span>
                   ))}
                 </span>
-                <span className="text-right">Estrelas</span>
+                <span className="text-right max-lg:col-span-2">Estrelas</span>
+                <span className="hidden lg:block" />
               </div>
               <ul className="m-0 list-none p-0">
                 {people.map(({ associate, periods, exclusions, summary }) => (
-                  <li
+                  <GroupLifeRow
                     key={associate.id}
-                    className="grid grid-cols-[1fr_auto] items-center gap-3 border-b px-4 py-1 last:border-b-0 lg:grid-cols-[15rem_1fr_10.5rem]"
+                    id={associate.id}
+                    name={associate.name}
+                    today={today}
+                    deliverable={member.associates.canReview ? summary.pending : null}
+                    showDelivery={view === "entregar"}
+                    hasGaps={summary.hasGaps}
                   >
                     <div className="min-w-0">
                       <Link
@@ -216,7 +223,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                       )}
                     </div>
                     <StarsCell summary={summary} />
-                  </li>
+                  </GroupLifeRow>
                 ))}
               </ul>
             </div>

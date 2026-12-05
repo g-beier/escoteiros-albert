@@ -141,6 +141,7 @@ export async function moveAssociate(_previous: ActionResult, formData: FormData)
       ...placement(formData),
     });
     revalidate();
+    revalidatePath("/");
     return "Passagem registrada.";
   });
 }

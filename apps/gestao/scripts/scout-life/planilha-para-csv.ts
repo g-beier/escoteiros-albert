@@ -82,11 +82,22 @@ function convertRow(row: ExcelJS.Row, months: Month[], today: string): Entry[] {
     } else if (first.branch) {
       const hasEndDate = end - i > 1 && last.borderDate && last.date && last.date <= today;
       const dateStartsGap = hasEndDate && !next?.branch;
+      // O contrato converte o último dia inclusivo para a fronteira exclusiva do período.
+      const nextPassage =
+        next?.branch && next.branch !== "honorífico" && next.borderDate && next.date && next.date <= today
+          ? next.date
+          : undefined;
       entries.push({
         tipo: "período",
         ramo: first.branch,
         início: first.borderDate && first.date && first.date <= today ? first.date : first.label,
-        fim: dateStartsGap ? dayBefore(last.date!) : last.start === today.slice(0, 7) + "-01" ? "" : last.label,
+        fim: nextPassage
+          ? dayBefore(nextPassage)
+          : dateStartsGap
+            ? dayBefore(last.date!)
+            : last.start === today.slice(0, 7) + "-01"
+              ? ""
+              : last.label,
       });
       if (hasEndDate && next?.branch && next.branch !== "honorífico") {
         entries.push({ tipo: "evento", data: last.date, título: "Passagem" });

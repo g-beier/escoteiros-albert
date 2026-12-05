@@ -11,8 +11,14 @@ import {
 } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 import { dateBR } from "@/lib/format";
-import { lifeBranchColor, lifeBranchShort, type TimelineKind, type TimelineYear } from "@/lib/associates/scout-life";
-import { EditEventButton, EditExclusionButton } from "./life-editors";
+import {
+  lifeBranchColor,
+  lifeBranchShort,
+  type LifePeriod,
+  type TimelineKind,
+  type TimelineYear,
+} from "@/lib/associates/scout-life";
+import { LifeTimelineRow } from "./life-timeline-row";
 
 const ICONS: Record<TimelineKind, typeof IconFlag> = {
   promessa: IconFlag,
@@ -36,11 +42,15 @@ export function LifeTimeline({
   associateId,
   canEdit,
   today,
+  periods,
+  initialEntryId,
 }: {
   years: TimelineYear[];
   associateId: string;
   canEdit: boolean;
   today: string;
+  periods: LifePeriod[];
+  initialEntryId?: string;
 }) {
   if (years.length === 0)
     return (
@@ -75,8 +85,16 @@ export function LifeTimeline({
               <ul className="m-0 grid list-none gap-2.5 p-0">
                 {year.items.map((item) => {
                   const Icon = ICONS[item.kind];
-                  return (
-                    <li key={item.key} className="flex items-start gap-2.5">
+                  const entryDate = item.key === `mov-${initialEntryId}` ? item.date : undefined;
+                  const editPeriods = periods.filter(
+                    (period) =>
+                      item.key === `ini-${period.id}` ||
+                      item.key === `fim-${period.id}` ||
+                      (item.kind === "entrada" && item.date === period.started_on) ||
+                      (item.kind === "passagem" && (item.date === period.started_on || item.date === period.ended_on)),
+                  );
+                  const content = (
+                    <>
                       <span
                         className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-black/10"
                         style={{ background: item.branch ? lifeBranchColor(item.branch) : undefined }}
@@ -99,12 +117,27 @@ export function LifeTimeline({
                           <p className="m-0 text-xs whitespace-pre-line text-muted-foreground">{item.detail}</p>
                         )}
                       </div>
-                      {canEdit && item.event && (
-                        <EditEventButton associateId={associateId} event={item.event} today={today} />
-                      )}
-                      {canEdit && item.exclusion && (
-                        <EditExclusionButton associateId={associateId} exclusion={item.exclusion} today={today} />
-                      )}
+                    </>
+                  );
+                  if (canEdit && (entryDate || editPeriods.length || item.event || item.exclusion)) {
+                    return (
+                      <LifeTimelineRow
+                        key={item.key}
+                        title={item.title}
+                        associateId={associateId}
+                        today={today}
+                        entryDate={entryDate}
+                        periods={editPeriods}
+                        event={item.event}
+                        exclusion={item.exclusion}
+                      >
+                        {content}
+                      </LifeTimelineRow>
+                    );
+                  }
+                  return (
+                    <li key={item.key} className="flex items-start gap-2.5">
+                      {content}
                     </li>
                   );
                 })}

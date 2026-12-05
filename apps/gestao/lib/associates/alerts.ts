@@ -105,6 +105,7 @@ export type TransitionLevel = "aviso" | "iniciada" | "critico";
 export type Transition = {
   associateId: string;
   name: string;
+  branch: ScoutBranch;
   label: string;
   level: TransitionLevel;
   /** Idade hoje, em anos e meses completos. */
@@ -217,6 +218,7 @@ export function transitionOf(person: TransitionPerson, today: string, rules = TR
   return {
     associateId: person.id,
     name: person.name,
+    branch: person.branch,
     age: ageInYearsMonths(person.birth_date, today) ?? { years: 0, months: 0 },
     label: rule.label,
     level,
@@ -243,7 +245,14 @@ export function transitions(people: TransitionPerson[], today: string): Transiti
 }
 
 /** Validade de registro (item de controle com data de validade) vencida ou vencendo, de um associado ativo. */
-export type Expiry = { associateId: string; name: string; item: string; validUntil: string; days: number };
+export type Expiry = {
+  associateId: string;
+  name: string;
+  itemId: string;
+  item: string;
+  validUntil: string;
+  days: number;
+};
 
 /**
  * Vencimentos para o Início: situações "ok" de associados ativos com `valid_until` já passado ou até `days` dias à
@@ -268,6 +277,7 @@ export function registrationExpiries(
         {
           associateId: row.associate_id!,
           name,
+          itemId: row.item_id,
           item,
           validUntil: row.valid_until,
           days: Math.round((toTime(row.valid_until) - toTime(today)) / DAY),

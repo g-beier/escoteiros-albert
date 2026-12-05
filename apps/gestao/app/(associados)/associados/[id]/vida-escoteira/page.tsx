@@ -158,7 +158,14 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
           >
             {canEdit && <AddEventButton associateId={id} today={today} />}
           </SectionHeader>
-          <LifeTimeline years={years} associateId={id} canEdit={canEdit} today={today} />
+          <LifeTimeline
+            years={years}
+            associateId={id}
+            canEdit={canEdit}
+            today={today}
+            periods={data.periods}
+            initialEntryId={movements.filter(({ kind }) => kind === "entrada").at(-1)?.id}
+          />
         </SectionCard>
 
         <PeriodsEditor associateId={id} periods={data.periods} canEdit={canEdit} today={today} />
