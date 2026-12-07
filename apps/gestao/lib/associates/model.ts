@@ -43,7 +43,7 @@ export function compareSections(
   return rank(a.branch) - rank(b.branch) || byName(a.name, b.name);
 }
 
-// Seções e patrulhas cadastradas (db/migrations/001_schema.sql): Ramo › Seção › Patrulha ------------------
+// Seções e patrulhas cadastradas (db/init/schema.sql): Ramo › Seção › Patrulha ------------------
 
 export type SectionItem = { id: string; branch: ScoutBranch; name: string; active: boolean };
 export type PatrolItem = { id: string; sectionId: string; name: string; active: boolean };

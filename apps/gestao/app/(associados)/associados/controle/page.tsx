@@ -1,6 +1,7 @@
 import { Link } from "@geas/ui/components/link";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
-import { SectionCard } from "@geas/ui/components/section-card";
+import { pendingRegistrationReviews } from "@/lib/server/associates/registration-reviews";
+import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { ControlFilters } from "@/components/associates/control-filters";
@@ -35,10 +36,10 @@ type Search = { publico?: string; q?: string; pendencias?: string; desligados?: 
  * Controle de dados pessoais (Doc 22): uma só matriz pessoa × item, com as diretorias em sequência (Métodos
  * Educativos, Administrativa, Financeira, Comunicação), para um público (abas Jovens | Adultos). Linhas = associados
  * ativos do público (e, com "Incluir desligados", os desligados com registro, para ver o que falta remover); na aba
- * Jovens, cada jovem tem logo abaixo as linhas dos seus responsáveis (menos quem também é associado ativo: os itens
- * dele ficam na linha de adulto); o responsável compartilhado aparece uma vez só, sob o jovem de quem é responsável
+ * Jovens, cada jovem tem logo abaixo as linhas dos seus familiares (menos quem também é associado ativo: os itens
+ * dele ficam na linha de adulto); o familiar compartilhado aparece uma vez só, sob o jovem de quem é responsável
  * legal (depois mãe/pai, depois o primeiro da lista). Colunas = itens ativos do público (Jovens:
- * também os de responsável), agrupados por diretoria; `?ocultar=` esconde diretorias.
+ * também os de familiar), agrupados por diretoria; `?ocultar=` esconde diretorias.
  */
 export default async function ControlPage({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
@@ -49,12 +50,13 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const audience = audienceFromSlug(search.publico);
   const hidden = hiddenDirectorates(search.ocultar);
 
-  const [allItems, associates, functions, statuses, links] = await Promise.all([
+  const [allItems, associates, functions, statuses, links, renewalReviews] = await Promise.all([
     controls.items(db, groupId),
     associatesData.list(db, groupId),
     functionsData.list(db, groupId),
     controls.statuses(db, groupId),
     audience === "jovem" ? relativesData.links(db, groupId) : Promise.resolve([]),
+    pendingRegistrationReviews(db, groupId),
   ]);
   const groups = matrixGroups(allItems, audience, hidden);
   const items = groups.flatMap((group) => group.items);
@@ -63,7 +65,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const withRecord = new Set(
     statuses.flatMap((row) => (row.associate_id && itemIds.has(row.item_id) ? [row.associate_id] : [])),
   );
-  // casa de cada responsável na ordem da lista inteira (antes dos filtros): legal, depois mãe/pai, depois o primeiro
+  // casa de cada familiar na ordem da lista inteira (antes dos filtros): legal, depois mãe/pai, depois o primeiro
   const { blocks, homes } = controlBlocks({
     associates,
     functions,
@@ -78,8 +80,8 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     map,
   );
   const pendingOnly = search.pendencias === "1";
-  // filtra e só então tira o responsável repetido (fica sob o primeiro irmão mostrado); com "só pendências", sai o
-  // irmão que só entrava pela pendência do responsável já mostrado acima
+  // filtra e só então tira o familiar repetido (fica sob o primeiro irmão mostrado); com "só pendências", sai o
+  // irmão que só entrava pela pendência do familiar já mostrado acima
   const shown = relativesOnce(
     filterBlocks(blocks, items, map, { matches: (name) => matchesQuery(name, search.q), pendingOnly }),
     homes,
@@ -141,12 +143,26 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
               {canEdit ? "clique numa célula para registrar a situação." : "seu acesso é de Consulta: só vê."}{" "}
               <strong className="num">{pendingCells}</strong> {pendingCells === 1 ? "pendência" : "pendências"} de{" "}
               {audienceText}
-              {audience === "jovem" && " e responsáveis"} ativos{hidden.length ? " nas diretorias mostradas" : ""}.
+              {audience === "jovem" && " e familiares"} ativos{hidden.length ? " nas diretorias mostradas" : ""}.
             </>
           }
         >
           <ControlFilters hidden={hidden} />
         </PageHeader>
+        {renewalReviews.length > 0 && (
+          <SectionCard>
+            <SectionHeader title="Renovações para revisar" />
+            <ul className="grid gap-1 px-4 py-3 text-sm">
+              {renewalReviews.map((review) => (
+                <li key={review.associateId}>
+                  <Link href={`/associados/${review.associateId}#registration-review-title`} className="text-primary">
+                    {review.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        )}
         <SectionCard className="min-w-0">
           {items.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-muted-foreground">
@@ -166,6 +182,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
               people={people}
               rows={rows}
               canEdit={canEdit}
+              canStandardize={member.associates.canReview}
               today={today}
               caption={`Controle de dados: ${audienceLabels[audience]}`}
             />

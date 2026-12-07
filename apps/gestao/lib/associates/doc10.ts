@@ -4,9 +4,10 @@
 // Parte 1, por seção (ordem dos ramos, depois nome): escotistas da seção × jovens com registro definitivo e
 // provisório. Depois, totais de escotistas, diretoria (eleitos em negrito), totalização, outros (todo adulto que não é
 // escotista nem dirigente; Comissão Fiscal em negrito), total com registro definitivo e no Paxtu.
-// Parte 2, por seção: cada jovem com os seus responsáveis. O responsável aparece completo sob o jovem "casa" e, nos
-// demais, com "Ver <jovem casa>" (célula mesclada quando todos os responsáveis do jovem apontam para a mesma casa).
+// Parte 2, por seção: cada jovem com os seus familiares. O familiar aparece completo sob o jovem "casa" e, nos
+// demais, com "Ver <jovem casa>" (célula mesclada quando todos os familiares do jovem apontam para a mesma casa).
 
+import { titleCasePt } from "@geas/ui/lib/text";
 import { isFunctionActive, type AssociateFunction } from "./controls";
 import { branchLabels, SECTION_BRANCHES, type AssociateProfile, type ScoutBranch, type SectionItem } from "./model";
 import { guardianOrder, relativeHomes, type RelativeLink } from "./relatives";
@@ -33,7 +34,7 @@ export type Doc10Section = {
   rows: { adults: number; definitive: number; provisional: number };
 };
 
-/** Responsável sob o jovem: `associate` = também é associado ativo (fundo azul); `notLegal` = não é responsável legal deste jovem (asterisco). */
+/** Familiar sob o jovem: `associate` = também é associado ativo (fundo azul); `notLegal` = não é responsável legal deste jovem (asterisco). */
 export type Doc10Relative = { id: string; name: string; associate: boolean; notLegal: boolean; see: string | null };
 export type Doc10Family = { youth: Doc10Name; relatives: Doc10Relative[]; seeMerged: string | null };
 export type Doc10FamilySection = {
@@ -80,7 +81,7 @@ const asName = (a: AssociateProfile, bold = false): Doc10Name => ({
 
 /** Nome curto para o "Ver": apelido ou primeiro nome. */
 export const shortName = (a: Pick<AssociateProfile, "name" | "nickname">) =>
-  a.nickname?.trim() || a.name.trim().split(/\s+/)[0];
+  titleCasePt(a.nickname?.trim() || a.name.trim().split(/\s+/)[0] || "");
 
 /** Linhas da seção: nomes + vazias, com mínimos; as duas colunas (adultos | jovens) com a mesma altura. */
 export function sectionRows(adults: number, definitive: number, provisional: number) {
@@ -206,7 +207,7 @@ export function buildDoc10({ associates, functions, sections, links, paxtu, toda
 }
 
 /**
- * Parte 2. O jovem "casa" de cada responsável: o vínculo de responsável legal, depois o de mãe/pai (não "outro"),
+ * Parte 2. O jovem "casa" de cada familiar: o vínculo de responsável legal, depois o de mãe/pai (não "outro"),
  * depois o primeiro jovem na ordem do relatório. Asterisco = não é responsável legal deste jovem. Ordem sob o jovem:
  * `guardianOrder` (legais primeiro).
  */

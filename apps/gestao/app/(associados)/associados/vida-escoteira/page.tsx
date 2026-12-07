@@ -176,14 +176,13 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                     name={associate.name}
                     today={today}
                     deliverable={member.associates.canReview ? summary.pending : null}
-                    showDelivery={view === "entregar"}
                     hasGaps={summary.hasGaps}
                   >
                     <div className="min-w-0">
                       <Link
                         href={`/associados/${associate.id}/vida-escoteira`}
                         className={cn(
-                          "block truncate text-sm leading-tight font-medium hover:underline",
+                          "block truncate text-sm leading-tight font-medium uppercase hover:underline",
                           !associate.active && "text-muted-foreground",
                         )}
                       >

@@ -16,6 +16,7 @@ const item = (
   name,
   kind: "documento",
   value_kind: "situacao",
+
   directorate,
   audiences: audiences.map((audience) => ({ audience, initial_status: "pendente" })),
   validity_months: null,

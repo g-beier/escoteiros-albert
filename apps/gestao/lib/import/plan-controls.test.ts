@@ -79,6 +79,8 @@ const STATE: ImportState = {
     item("i3", "Validade do registro", "data", { jovem: null, adulto: null }),
     item("i4", "Grupo de WhatsApp", "situacao", { adulto: "convidado", responsavel: "convidado" }),
     item("i5", "Antigo", "situacao", { jovem: null }, false),
+    item("i6", "Curso de brigadista", "data_registro", { adulto: "nao" }),
+    item("i7", "Início do estágio", "data_etapa", { adulto: "pendente" }),
   ],
   statuses: [
     {
@@ -107,17 +109,64 @@ const plan = (files: Record<string, string>) =>
 describe("parseControlCell", () => {
   it.each([
     ["OK", "situacao", { status: "ok" }],
-    ["NÃO - falta assinatura", "situacao", { status: "pendente", note: "falta assinatura" }],
+    ["NÃO - falta assinatura", "situacao", { status: "nao", note: "falta assinatura" }],
     ["ok 10/03/2026", "situacao", { status: "ok", statusDate: "2026-03-10" }],
     ["2026", "ano", { year: 2026 }],
     ["DESAT. 2024", "ano", { status: "desatualizado", year: 2024 }],
     ["31/03/2027", "data", { validUntil: "2027-03-31" }],
+    ["10/03/2026", "data_registro", { statusDate: "2026-03-10" }],
+    ["10/03/2026", "data_etapa", { status: "pendente", statusDate: "2026-03-10" }],
+    ["OK", "data_etapa", { status: "ok" }],
     ["XXX", "data", { status: "nao_se_aplica" }],
   ])("%s (%s)", (text, kind, expected) =>
     expect(parseControlCell(text, kind, CONTROL_STATUS_CHOICES)).toEqual({ value: expected }),
   );
   it("recusa código desconhecido", () =>
     expect(parseControlCell("talvez", "situacao", CONTROL_STATUS_CHOICES).error).toContain("não é situação"));
+  it("interpreta NÃO como resposta negativa em qualquer formato", () => {
+    expect(parseControlCell("NÃO", "data_registro", CONTROL_STATUS_CHOICES)).toEqual({
+      value: { status: "nao" },
+    });
+    expect(parseControlCell("NÃO", "situacao", CONTROL_STATUS_CHOICES)).toEqual({
+      value: { status: "nao" },
+    });
+  });
+});
+
+describe("formatos de data do controle", () => {
+  it("importa curso como data registrada e estágio como data até OK", () => {
+    const result = plan({
+      "controle.csv": [
+        "público;pessoa;nascimento;jovem;Curso de brigadista;Início do estágio",
+        "adulto;Carla Dias;;;10/03/2026;10/03/2026",
+      ].join("\n"),
+    }).files[0]!;
+    expect(result.payload[0]!.cells).toEqual([
+      { item: "Curso de brigadista", itemId: "i6", statusDate: "2026-03-10" },
+      { item: "Início do estágio", itemId: "i7", status: "pendente", statusDate: "2026-03-10" },
+    ]);
+  });
+  it("marca NÃO no curso sem converter para pendente", () => {
+    const result = plan({
+      "controle.csv": "público;pessoa;nascimento;jovem;Curso de brigadista\nadulto;Carla Dias;;;" + "NÃO\n",
+    }).files[0]!;
+    expect(result.payload[0]!.cells).toEqual([{ item: "Curso de brigadista", itemId: "i6", status: "nao" }]);
+  });
+  it("exporta a conclusão do estágio como OK e mantém a data somente enquanto está pendente", async () => {
+    const { controlCell } = await import("@/lib/import/export");
+    const status = (value: string, statusDate: string | null) => ({
+      associateId: id(1),
+      relativeId: null,
+      itemId: "i7",
+      status: value,
+      statusDate,
+      validUntil: null,
+      year: null,
+      note: null,
+    });
+    expect(controlCell(status("pendente", "2026-03-10"), "data_etapa")).toBe("10/03/2026");
+    expect(controlCell(status("ok", "2026-03-10"), "data_etapa")).toBe("OK");
+  });
 });
 
 describe("controle.csv", () => {
@@ -144,6 +193,7 @@ describe("controle.csv", () => {
       "erro",
     ]);
     expect(file.rows[0]!.changes).toEqual([
+      { field: "Ficha de saúde", before: "pendente em 01/01/2026", after: "não" },
       { field: "Ano-base do registro", before: "", after: "2026" },
       { field: "Validade do registro", before: "", after: "31/03/2027" },
     ]);
@@ -152,13 +202,14 @@ describe("controle.csv", () => {
       audience: "jovem",
       personId: id(2),
       cells: [
+        { item: "Ficha de saúde", itemId: "i1", status: "nao" },
         { item: "Ano-base do registro", itemId: "i2", year: 2026 },
         { item: "Validade do registro", itemId: "i3", validUntil: "2027-03-31" },
       ],
     });
     expect(file.payload[2]).toMatchObject({ audience: "responsavel", relativeId: "r1" });
     expect(file.rows.slice(3).map((row) => row.errors[0])).toEqual([
-      'há 2 responsáveis "Marta Lima": informe o jovem',
+      'há 2 familiares "Marta Lima": informe o jovem',
       "público adulto, mas é jovem",
       "mesma pessoa da linha 3",
       'Ficha de saúde: "talvez" não é situação aceita',
@@ -200,7 +251,21 @@ describe("itens-controle.csv", () => {
       audiences: [{ audience: "adulto", initial_status: "pendente" }],
     });
     expect(file.rows[1]!.errors).toEqual(["diretoria é obrigatória para criar"]);
-    expect(file.rows[2]!.errors).toEqual(["o item precisa valer para jovem, adulto ou responsável"]);
+    expect(file.rows[2]!.errors).toEqual(["o item precisa valer para jovem, adulto ou familiar"]);
+  });
+
+  it("trata Não como resposta inicial sem uma opção de coluna, inclusive em CSVs antigos", () => {
+    const result = plan({
+      "itens-controle.csv": [
+        "item;diretoria;tipo;valor;aceita não;adulto",
+        "Curso novo;administrativa;documento;situação;não;não (resposta)",
+      ].join("\n"),
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.files[0]!.warnings).toContain(
+      'Coluna "aceita não" não faz parte de itens-controle.csv e foi ignorada.',
+    );
+    expect(result.files[0]!.payload[0]).toMatchObject({ audiences: [{ audience: "adulto", initial_status: "nao" }] });
   });
 });
 

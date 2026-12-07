@@ -87,7 +87,7 @@ test("importar seções e pessoas com conferência; reenviar não duplica; ender
   await expect(page.getByRole("button", { name: "Nada a importar" })).toBeDisabled();
 });
 
-test("importar funções e responsáveis de pessoas do mesmo envio", async ({ page }) => {
+test("importar funções e familiares de pessoas do mesmo envio", async ({ page }) => {
   await page.goto("/importar");
   await page.getByLabel("Arquivos CSV").setInputFiles([
     {
@@ -114,7 +114,7 @@ test("importar funções e responsáveis de pessoas do mesmo envio", async ({ pa
   ]);
   await page.getByRole("button", { name: "Corrigir linha 2 de responsaveis.csv" }).click();
   const editor = page.getByRole("form", { name: "Corrigir linha da importação" });
-  await editor.getByLabel("Responsável", { exact: true }).fill(names[2]!);
+  await editor.getByLabel("Familiar", { exact: true }).fill(names[2]!);
   await editor.getByRole("combobox", { name: "Parentesco", exact: true }).click();
   await page.getByRole("option", { name: "mãe", exact: true }).click();
   await editor.getByRole("button", { name: "Aplicar à prévia" }).click();

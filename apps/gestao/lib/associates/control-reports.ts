@@ -1,7 +1,7 @@
 // Relatórios do controle de dados (/associados/controle): Doc 22 (a matriz pessoa × item inteira, A4 paisagem) e o
 // Relatório de pendências (por pessoa, só quem tem algo a fazer). Mesmas linhas da tela (`controlBlocks`), mesma
 // regra de pendência (`isPending`) e as mesmas diretorias ocultas (`?ocultar=`). Duas partes: Jovens (cada jovem com
-// os seus responsáveis logo abaixo; o responsável compartilhado uma vez só, sob o jovem "casa"), por seção; e
+// os seus familiares logo abaixo; o familiar compartilhado uma vez só, sob o jovem "casa"), por seção; e
 // Adultos, por função (escotista, depois dirigente, depois outras funções, depois sem função). Puro; os PDFs ficam em
 // components/associates/reports/.
 
@@ -47,7 +47,7 @@ export type ControlReportInput = {
 };
 
 /** Título de cada parte. */
-export const PART_TITLES: Record<MatrixAudience, string> = { jovem: "Jovens e responsáveis", adulto: "Adultos" };
+export const PART_TITLES: Record<MatrixAudience, string> = { jovem: "Jovens e familiares", adulto: "Adultos" };
 
 /** Grupo de adultos (pela função mais importante que a pessoa tem hoje). */
 export type AdultGroup = "escotista" | "dirigente" | "outras" | "sem_funcao";
@@ -73,11 +73,11 @@ type Prepared = {
   items: ControlItem[];
   groups: { directorate: Directorate; items: ControlItem[] }[];
   buckets: Bucket[];
-  /** Desligados (com responsáveis dos jovens desligados), para os itens "a remover". */
+  /** Desligados (com familiares dos jovens desligados), para os itens "a remover". */
   inactive: MatrixBlock[];
 };
 
-/** As duas partes já agrupadas: as linhas da tela, sem desligados, com o responsável compartilhado uma vez só. */
+/** As duas partes já agrupadas: as linhas da tela, sem desligados, com o familiar compartilhado uma vez só. */
 function prepare(input: ControlReportInput): Prepared[] {
   const { associates, functions, sections, links, items: allItems, hidden = [], today } = input;
   const byId = new Map(associates.map((a) => [a.id, a]));
@@ -95,7 +95,7 @@ function prepare(input: ControlReportInput): Prepared[] {
       today,
       include: (person) => !person.active,
     });
-    // responsável ainda ligado a um jovem ativo já está na parte de cima
+    // familiar ainda ligado a um jovem ativo já está na parte de cima
     const inactive = relativesOnce(inactiveBlocks.blocks, inactiveBlocks.homes).map((f) => ({
       ...f,
       relatives: f.relatives.filter((r) => !r.active),
@@ -125,7 +125,7 @@ function prepare(input: ControlReportInput): Prepared[] {
   });
 }
 
-/** Detalhe da linha: funções do adulto, parentesco do responsável; o do jovem (a seção) já é o título do bloco. */
+/** Detalhe da linha: funções do adulto, parentesco do familiar; o do jovem (a seção) já é o título do bloco. */
 const detailOf = (person: MatrixPerson) =>
   person.relative || !person.audiences.includes("jovem") ? (person.detail ?? null) : null;
 
@@ -164,7 +164,7 @@ export type Doc22Block = {
   key: string;
   title: string;
   branch: Exclude<ScoutBranch, "adulto"> | null;
-  /** Cada família (o jovem e os seus responsáveis; o adulto sozinho) não se parte entre páginas. */
+  /** Cada família (o jovem e os seus familiares; o adulto sozinho) não se parte entre páginas. */
   families: Doc22Row[][];
 };
 export type Doc22Part = {
@@ -243,7 +243,7 @@ export type PendingBlock = {
   key: string;
   title: string;
   branch: Exclude<ScoutBranch, "adulto"> | null;
-  /** Famílias com alguma pendência: o jovem (mesmo sem pendência própria) e só os responsáveis com pendência. */
+  /** Famílias com alguma pendência: o jovem (mesmo sem pendência própria) e só os familiares com pendência. */
   families: PendingPerson[][];
   /** Pessoas com pendência e total de pendências do bloco. */
   people: number;

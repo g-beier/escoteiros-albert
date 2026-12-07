@@ -1,3 +1,6 @@
+import { RegistrationReview } from "@/components/associates/registration-review";
+import { pendingRegistrationReview } from "@/lib/server/associates/registration-reviews";
+import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
@@ -41,7 +44,7 @@ import { pageSession } from "@/lib/server/session";
 
 /**
  * Ficha do associado, o único lugar com entrada, passagens e histórico: dados (jovem: período de transição do ramo;
- * escotista: seções), funções (só adultos), responsáveis (jovens), controle de dados, passagens e períodos de
+ * escotista: seções), funções (só adultos), familiares (jovens), controle de dados, passagens e períodos de
  * atividade; ações Passagem (só jovens), Desligar e Reingressar.
  */
 export default async function AssociateDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -54,8 +57,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
   const associate = await associates.get(db, groupId, id);
   if (!associate) notFound();
   const youth = associate.branch !== "adulto";
-  const [{ moves, movements }, catalog, functions, items, statuses, links, life, relatives, people] = await Promise.all(
-    [
+  const [{ moves, movements }, catalog, functions, items, statuses, links, life, relatives, people, renewalReview] =
+    await Promise.all([
       associates.history(db, id),
       sectionsData.catalog(db, groupId),
       functionsData.listOf(db, id),
@@ -65,8 +68,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       lifeData.ofAssociate(db, id),
       youth ? relativesData.list(db, groupId) : Promise.resolve([]),
       youth ? associates.list(db, groupId) : Promise.resolve([]),
-    ],
-  );
+      pendingRegistrationReview(db, id),
+    ]);
   const today = todayISO();
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
@@ -99,7 +102,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       <AppHeader current={`/associados/${id}`} member={member} />
       <PageBody width="narrow">
         <PageHeader
-          title={associate.name}
+          title={upperCaseName(associate.name)}
           crumbs={[{ label: "Associados", href: "/associados" }, { label: associate.name }]}
           description={associate.notes ?? undefined}
           actions={
@@ -145,7 +148,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
                 "—"
               )}
             </Fact>
-            {associate.nickname && <Fact label="Apelido">{associate.nickname}</Fact>}
+            {associate.nickname && <Fact label="Apelido">{titleCasePt(associate.nickname)}</Fact>}
             <Fact label="Registro">{associate.registration ? registrationLabels[associate.registration] : "—"}</Fact>
             <Fact label="Promessa">
               <span className="num">{associate.promise_date ? dateBR(associate.promise_date) : "—"}</span>
@@ -200,12 +203,25 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         {(youth || links.length > 0) && (
           <AssociateRelatives
             associate={{ id, name: associate.name }}
+            selfPayer={associate.branch === "pioneiro"}
             links={links}
             relatives={relatives}
             canEdit={canEdit && youth}
             associates={people
               .filter((p) => p.active)
-              .map((p) => ({ value: p.id, label: `${p.name} (${branchLabels[p.branch]})` }))}
+              .map((p) => ({
+                value: p.id,
+                name: p.name,
+                label: `${upperCaseName(p.name)} (${branchLabels[p.branch]})`,
+              }))}
+          />
+        )}
+
+        {renewalReview && (
+          <RegistrationReview
+            review={renewalReview}
+            canReview={member.associates.canReview}
+            canReadEntry={member.finance.canRead}
           />
         )}
 

@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { View } from "@react-pdf/renderer";
 import { Band, Cell, LINE, PENDING_RED, Row } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
@@ -22,7 +23,7 @@ function AgeRow({ row }: { row?: Doc13Row }) {
   return (
     <Row>
       <Cell fit={NAME_FIT} bold={bold} color={row?.red ? PENDING_RED : undefined}>
-        {row?.name}
+        {row && upperCaseName(row.name)}
       </Cell>
       <Cell width={BIRTH} bold={bold}>
         {row ? (row.birth ?? "—") : undefined}

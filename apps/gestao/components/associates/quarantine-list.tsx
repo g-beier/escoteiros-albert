@@ -66,7 +66,7 @@ function QuarantineRow({ item, today }: { item: QuarantinedAssociate; today: str
   return (
     <TableRow>
       <TableCell>
-        <div className="font-medium">{item.name}</div>
+        <div className="font-medium uppercase">{item.name}</div>
         <div className="text-xs text-muted-foreground">
           {branchLabels[item.branch]}
           {item.active ? "" : " · desligado"}

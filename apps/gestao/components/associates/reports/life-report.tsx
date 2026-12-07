@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { StyleSheet, Text } from "@react-pdf/renderer";
 import { Cell, COMPACT_FONT, Row, Table } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
@@ -70,7 +71,7 @@ export function LifeReportDocument({
         {doc.rows.map((row) => (
           <Row key={row.id}>
             <Cell fill={row.color} width={NAME} fit={NAME_FIT} align="left" size={NAME_FONT}>
-              {row.name}
+              {upperCaseName(row.name)}
             </Cell>
             <Cell width={PROMISE} size={COMPACT_FONT}>
               {row.promiseDate ? shortPromiseDate(row.promiseDate) : "—"}

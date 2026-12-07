@@ -104,7 +104,7 @@ escolhidos fora da tela vão em `import/input/acoes-responsaveis.json`: `{"<nome
 
 | Planilha | Arquivos |
 |---|---|
-| Doc 10 – Lista simples de efetivo | `pessoas.csv` (nome, ramo, seção, registro definitivo/provisório), `funcoes.csv` (escotistas por seção, diretoria com eleitos em negrito, honoríficos, comissão fiscal), `responsaveis.csv` (familiares de cada jovem: `*` = não é responsável legal; "Ver X" = o mesmo responsável já listado no irmão X, repetir a linha com o jovem atual) |
+| Doc 10 – Lista simples de efetivo | `pessoas.csv` (nome, ramo, seção, registro definitivo/provisório), `funcoes.csv` (escotistas por seção, diretoria com eleitos em negrito, honoríficos, comissão fiscal), `responsaveis.csv` (familiares de cada jovem: `*` = não é responsável legal; "Ver X" = o mesmo familiar já listado no irmão X, repetir a linha com o jovem atual) |
 | Doc 13 – Controle de idade | `pessoas.csv` (nascimento) |
 | Doc 14a – Datas de promessa | `pessoas.csv` (promessa) |
 | Doc 22 – Controle de fluxo de dados pessoais | `controle.csv` (uma coluna por item; `NÃO`, `OK`, `DESAT.`, `ANTIGA`, `VER`, `TEM?`, `CONV.`, `XXX` são aceitos como estão; célula cinza = deixar vazia), `itens-controle.csv` só se houver coluna que não existe no app |
@@ -159,17 +159,17 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 | `item` (ou `nome`) | sim | texto (até 80) | Nome do item; é o nome da coluna em controle.csv. | Ficha de saúde |
 | `diretoria` | ao criar | `métodos educativos`, `administrativa`, `financeira`, `comunicação` | Diretoria dona do item. | métodos educativos |
 | `tipo` | ao criar | `documento`, `sistema`, `canal`, `etapa` | O que o item controla. | documento |
-| `valor` |  | `situação`, `ano`, `data` | O que a célula mostra. Padrão: situação. | situação |
+| `valor` |  | `situação`, `ano`, `data`, `data registrada`, `data até OK` | O que a célula mostra. Padrão: situação. | data registrada |
 | `validade meses` (ou `validade`) |  | inteiro 1–120 | Depois disso, ok vira desatualizado. | 12 |
 | `remover no desligamento` |  | sim/não | Abre "a remover" quando a pessoa sai. Padrão: não. | não |
-| `jovem` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `n/a` | Se vale para jovens: `não`, `sim` (sem valor inicial) ou a situação gravada ao cadastrar (ex.: `pendente`). Na criação, vazio = não. | pendente |
-| `adulto` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `n/a` | Idem, para adultos. | pendente |
-| `responsável` (ou `responsavel`) |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `n/a` | Idem, para responsáveis. | não |
+| `jovem` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Se vale para jovens: `não`, `sim` (sem valor inicial) ou a situação gravada ao cadastrar (ex.: `pendente`). Na criação, vazio = não. | pendente |
+| `adulto` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para adultos. | pendente |
+| `familiar` (ou `responsavel`) |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para familiares. | não |
 
 Exemplo:
 
 ```csv
-item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;responsável
+item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;familiar
 Ficha de saúde;métodos educativos;documento;situação;12;não;pendente;pendente;não
 Grupo de WhatsApp;comunicação;canal;situação;;sim;não;convidado;convidado
 Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
@@ -181,7 +181,7 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 - **Identificação:** `id`; senão nome + nascimento; senão o nome, se for único no grupo.
 - **Reimportar:** Atualiza só as colunas preenchidas; célula vazia não apaga nada.
 - Entrada e desligamento entram no histórico com a data do arquivo (não a data da importação).
-- Responsáveis que não são associados não vão aqui: vão em `responsaveis.csv`.
+- Familiares que não são associados não vão aqui: vão em `responsaveis.csv`.
 - O ramo `filhote` só é aceito quando o ramo Filhote estiver ligado no app.
 - Em **Seções sugeridas**, confirme ou edite o nome proposto ou escolha uma seção ativa do mesmo ramo. A escolha vale para `pessoas.csv`, `secoes.csv` e `funcoes.csv` do mesmo envio.
 
@@ -239,10 +239,10 @@ pessoa id;pessoa;nascimento;tipo;cargo;seção;início;fim;eleito
 ;Carla Dias;21/11/1985;dirigente;Diretora de métodos educativos;;01/01/2025;;sim
 ```
 
-### `responsaveis.csv`: Responsáveis dos jovens
+### `responsaveis.csv`: Familiares dos jovens
 
-- **Uma linha por:** vínculo entre um jovem e um responsável (irmãos repetem o responsável).
-- **Identificação:** jovem + nome do responsável. O mesmo nome de responsável no grupo é a mesma pessoa (irmãos compartilham).
+- **Uma linha por:** vínculo entre um jovem e um familiar (irmãos repetem o familiar).
+- **Identificação:** jovem + nome do familiar. O mesmo nome de familiar no grupo é a mesma pessoa (irmãos compartilham).
 - **Reimportar:** Atualiza parentesco, legal e financeiro; cria vínculos novos. Nunca desvincula.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
@@ -250,18 +250,18 @@ pessoa id;pessoa;nascimento;tipo;cargo;seção;início;fim;eleito
 | `jovem id` (ou `jovem_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
 | `jovem` (ou `nome do jovem`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Bruno Lima |
 | `nascimento do jovem` |  | data dd/mm/aaaa | Desempata nomes iguais. | 02/09/2012 |
-| `responsável` (ou `responsavel`, `familiar`, `nome do responsavel`) | sim | texto (até 120) | Nome completo do responsável. | Marta Lima |
+| `familiar` (ou `responsavel`, `nome do responsavel`) | sim | texto (até 120) | Nome completo do familiar. | Marta Lima |
 | `parentesco` | sim | `mãe`, `pai`, `outro` | mãe, pai ou outro. | mãe |
 | `descrição do parentesco` (ou `descricao`, `qual parentesco`) | se parentesco outro | texto (até 40) | Ex.: avó, tia, irmã. |  |
 | `legal` (ou `responsavel legal`) |  | sim/não | Responsável legal. Na criação, vazio = não. | sim |
-| `financeiro` (ou `responsavel financeiro`) |  | sim/não | Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro responsável do jovem já entra como financeiro. | sim |
-| `associado` (ou `e associado`) |  | texto (até 120) | Se o responsável também é associado (adulto), o nome dele em pessoas.csv. |  |
-| `observação` (ou `observacao`, `obs`) |  | texto (até 200) | Observação sobre o responsável. |  |
+| `financeiro` (ou `responsavel financeiro`) |  | sim/não | Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro familiar do jovem já entra como financeiro. | sim |
+| `associado` (ou `e associado`) |  | texto (até 120) | Se o familiar também é associado (adulto), o nome dele em pessoas.csv. |  |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 200) | Observação sobre o familiar. |  |
 
 Exemplo:
 
 ```csv
-jovem id;jovem;nascimento do jovem;responsável;parentesco;descrição do parentesco;legal;financeiro;associado;observação
+jovem id;jovem;nascimento do jovem;familiar;parentesco;descrição do parentesco;legal;financeiro;associado;observação
 ;Bruno Lima;02/09/2012;Marta Lima;mãe;;sim;sim;;
 ;Bruno Lima;02/09/2012;Paulo Lima;pai;;sim;não;;
 ;Ana Souza;14/05/2015;Carla Dias;outro;tia;não;não;Carla Dias;
@@ -269,26 +269,26 @@ jovem id;jovem;nascimento do jovem;responsável;parentesco;descrição do parent
 
 ### `controle.csv`: Controle de dados (Doc 22)
 
-- **Uma linha por:** pessoa (jovem ou adulto) ou responsável.
-- **Identificação:** pessoa (ou responsável + jovem) × item.
+- **Uma linha por:** pessoa (jovem ou adulto) ou familiar.
+- **Identificação:** pessoa (ou familiar + jovem) × item.
 - **Reimportar:** Grava cada célula preenchida; célula vazia não muda.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
-| `público` (ou `publico`, `tipo`) | sim | `jovem`, `adulto`, `responsável` | jovem, adulto ou responsável. | jovem |
+| `público` (ou `publico`, `tipo`) | sim | `jovem`, `adulto`, `familiar` | jovem, adulto ou familiar. | jovem |
 | `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
 | `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
 | `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
-| `jovem` | se responsável | texto (até 120) | Só em linha de responsável: um jovem dele (o responsável é procurado entre os responsáveis desse jovem). |  |
+| `jovem` | se familiar | texto (até 120) | Em linha de familiar, informe um jovem vinculado a ele. |  |
 | `nascimento do jovem` |  | data dd/mm/aaaa | Desempata jovens com o mesmo nome. |  |
-| `<nome do item>` |  |  | Uma coluna por item de controle, com o nome do item (Configurações › Itens, ou itens-controle.csv do mesmo envio); coluna que não é item barra o envio. Célula: situação (tabela abaixo), opcionalmente com a data em que foi conferida (`ok 10/03/2026`); item de ano: o ano (`2026`, vale ok) ou situação e ano; item de data: a validade (`31/03/2027`, vale ok) ou situação e data; texto depois de ` - ` vira observação. Vazia: não muda. | ok - conferido no Paxtu |
+| `<nome do item>` |  |  | Uma coluna por item de controle, com o nome do item (Configurações › Itens, ou itens-controle.csv do mesmo envio); coluna que não é item barra o envio. Use “não” como resposta negativa; “pendente” significa que ainda não foi resolvido. Ano: informe o ano (`2026`, vale OK) ou situação e ano. Data de validade: informe a validade (`31/03/2027`, vale OK). Data registrada: informe a data; a validade é calculada conforme o item. Data até OK: informe a data de início; use `OK` ao concluir. Texto depois de ` - ` vira observação. Vazia: não muda. | ok - conferido no Paxtu |
 
 Exemplo:
 
 ```csv
 público;pessoa id;pessoa;nascimento;jovem;nascimento do jovem;Ficha de saúde;Dados individuais no Paxtu;Ano-base do registro
 jovem;;Bruno Lima;02/09/2012;;;ok;ok - conferido em março;2026
-responsável;;Marta Lima;;Bruno Lima;02/09/2012;;pendente;
+familiar;;Marta Lima;;Bruno Lima;02/09/2012;;pendente;
 adulto;;Carla Dias;21/11/1985;;;desatualizado;ok;2025
 ```
 
@@ -502,10 +502,11 @@ Situações aceitas nas células de `controle.csv` (e como valor inicial em `ite
 | Na célula | Situação |
 |---|---|
 | `ok` | ok |
-| `pendente`, `nao`, `não` | pendente |
+| `pendente` | pendente |
 | `desatualizado`, `desat`, `desat.`, `antiga`, `antigo` | desatualizado |
 | `a verificar`, `ver`, `tem?`, `verificar` | a verificar |
 | `convidado`, `conv`, `conv.` | convidado |
+| `não`, `nao`, `não` | nao |
 | `n/a`, `xxx`, `nao se aplica`, `na` | nao se aplica |
 | `a remover` | a remover |
 | `removido` | removido |

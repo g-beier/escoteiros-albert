@@ -1,5 +1,6 @@
 import {
   sortAudiences,
+  controlValueKind,
   type ControlItem,
   type ControlItemKind,
   type ControlStatus,
@@ -8,7 +9,7 @@ import {
   type Directorate,
   type ItemAudience,
 } from "@/lib/associates/controls";
-import type { Db } from "@/lib/server/db";
+import { DataError, type Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 
 // Controle de dados pessoais (041): leituras de `control_items`, `control_item_audiences` e `control_status_rows`;
@@ -26,7 +27,18 @@ export async function items(db: Db, groupId: string): Promise<ControlItem[]> {
       sql`select item_id, audience, initial_status from public.control_item_audiences where group_id = ${groupId} limit 10000`,
     ]);
     return {
-      list: [...list] as unknown as Omit<ControlItem, "audiences">[],
+      list: [...list].map((row) => {
+        try {
+          return {
+            ...(row as Omit<ControlItem, "audiences">),
+            value_kind: controlValueKind(row.value_kind),
+          };
+        } catch (error) {
+          throw new DataError(
+            `Formato inválido no item de controle "${String(row.name)}": ${error instanceof Error ? error.message : "valor desconhecido"}.`,
+          );
+        }
+      }),
       audiences: [...audiences] as unknown as ({ item_id: string } & ItemAudience)[],
     };
   });
@@ -77,6 +89,7 @@ export async function createItem(db: Db, groupId: string, input: ItemInput): Pro
     p_validity_months: input.validityMonths,
     p_remove_on_leave: input.removeOnLeave,
     p_value_kind: input.valueKind,
+    p_allow_no: true,
   });
 }
 
@@ -91,6 +104,7 @@ export async function updateItem(db: Db, id: string, input: ItemInput & { active
     p_remove_on_leave: input.removeOnLeave,
     p_active: input.active,
     p_value_kind: input.valueKind,
+    p_allow_no: true,
   });
 }
 
@@ -127,6 +141,28 @@ export async function setStatus(db: Db, input: StatusInput): Promise<void> {
   if (input.person.relative)
     await rpc(db, "control_status_set_relative", { p_relative_id: input.person.id, ...values });
   else await rpc(db, "control_status_set", { p_associate_id: input.person.id, ...values });
+}
+
+/** Padroniza um item em uma única transação; cada situação continua registrada na auditoria existente. */
+export async function standardizeStatus(
+  db: Db,
+  input: {
+    itemId: string;
+    people: { id: string; relative: boolean }[];
+    status: ControlStatus | null;
+    statusDate: string | null;
+    validUntil: string | null;
+    valueYear: number | null;
+  },
+): Promise<number> {
+  return rpc(db, "control_status_standardize", {
+    p_item_id: input.itemId,
+    p_people: input.people,
+    p_status: input.status,
+    p_status_date: input.statusDate,
+    p_valid_until: input.validUntil,
+    p_value_year: input.valueYear,
+  });
 }
 
 /** Apaga a situação: a célula volta a "sem registro". */

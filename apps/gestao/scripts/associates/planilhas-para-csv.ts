@@ -322,9 +322,14 @@ async function readDoc14(file: string) {
 // Controle (Doc 22) -------------------------------------------------------------------------------------------------
 
 type Audience = "jovem" | "adulto" | "responsavel";
-// Espelho dos itens padrão (seed do Doc 22 em db/migrations/001_schema.sql): nome, valor e a quem se aplica. Só serve
+// Espelho dos itens padrão (seed do Doc 22 em db/init/schema.sql): nome, valor e a quem se aplica. Só serve
 // para escolher as células e conferir aqui; a tela /importar confere de novo com os itens do banco.
-const ITEMS: { name: string; valueKind: "situacao" | "ano" | "data"; audiences: Audience[]; aliases?: string[] }[] = [
+const ITEMS: {
+  name: string;
+  valueKind: "situacao" | "ano" | "data" | "data_registro" | "data_etapa";
+  audiences: Audience[];
+  aliases?: string[];
+}[] = [
   {
     name: "Ficha de associação",
     valueKind: "situacao",
@@ -344,9 +349,9 @@ const ITEMS: { name: string; valueKind: "situacao" | "ano" | "data"; audiences: 
   { name: "Ficha de aptidão", valueKind: "situacao", audiences: ["adulto", "responsavel"] },
   { name: "Google Drive", valueKind: "situacao", audiences: ["adulto"] },
   { name: "Calendário", valueKind: "situacao", audiences: ["adulto"] },
-  { name: "Curso de brigadista", valueKind: "situacao", audiences: ["adulto"] },
+  { name: "Curso de brigadista", valueKind: "data_registro", audiences: ["adulto"] },
   { name: "Promessa de adulto", valueKind: "situacao", audiences: ["adulto"] },
-  { name: "Início do estágio", valueKind: "situacao", audiences: ["adulto"] },
+  { name: "Início do estágio", valueKind: "data_etapa", audiences: ["adulto"] },
   { name: "Integração", valueKind: "situacao", audiences: ["jovem", "adulto"] },
   { name: "Palestra Vamos Falar de Escotismo", valueKind: "situacao", audiences: ["jovem", "adulto"] },
   { name: "Dados individuais no Paxtu", valueKind: "situacao", audiences: ["jovem", "adulto", "responsavel"] },
@@ -380,13 +385,16 @@ type ControlRow = { audience: Audience; person: string; youth?: string; cells: M
 const controls: ControlRow[] = [];
 
 /** Célula do Doc 22 → texto aceito pela importação (situação, ano, data, situação + data, ` - ` observação). */
-function controlText(c: CellValue, valueKind: string): string {
-  if (c.date) return valueKind === "data" ? showDate(c.date) : `ok ${showDate(c.date)}`;
+function controlText(c: CellValue, item: (typeof ITEMS)[number]): string {
+  if (c.date)
+    return ["data", "data_registro", "data_etapa"].includes(item.valueKind)
+      ? showDate(c.date)
+      : `ok ${showDate(c.date)}`;
   const text = c.text;
-  if (valueKind === "data" && textDate(text)) return textDate(text);
-  if (!parseControlCell(text, valueKind, CONTROL_STATUS_CHOICES).error) return text;
+  if (["data", "data_registro", "data_etapa"].includes(item.valueKind) && textDate(text)) return textDate(text);
+  if (!parseControlCell(text, item.valueKind, CONTROL_STATUS_CHOICES).error) return text;
   const [first, ...rest] = text.split(" ");
-  if (rest.length && !parseControlCell(first!, valueKind, CONTROL_STATUS_CHOICES).error)
+  if (rest.length && !parseControlCell(first!, item.valueKind, CONTROL_STATUS_CHOICES).error)
     return `${first} - ${rest.join(" ")}`.slice(0, 200);
   return `a verificar - ${text}`.slice(0, 200);
 }
@@ -434,7 +442,7 @@ async function readDoc22(file: string, relativesOf: Map<string, { youth: Person;
       const cells = new Map<string, string>();
       for (const [col, item] of columns) {
         const c = value(row.getCell(col));
-        if (c.text) cells.set(item.name, controlText(c, item.valueKind));
+        if (c.text) cells.set(item.name, controlText(c, item));
       }
       if (spec.name === "Dirigentes" && raw) {
         const kind = { C6D9F0: "comissão fiscal", FFCC99: "honorífico", EAD1DC: "colaborador" }[
@@ -756,7 +764,7 @@ async function main() {
     kind: "documento",
     directorate: "administrativa",
     valueKind: item.valueKind,
-    validityMonths: null,
+    validityMonths: item.name === "Curso de brigadista" ? 24 : null,
     removeOnLeave: false,
     active: true,
     audiences: Object.fromEntries(item.audiences.map((a) => [a, null])),

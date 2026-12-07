@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { Band, Cell, PENDING_RED, Row, SpacerRow, Table, TwoColumns } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
@@ -27,7 +28,7 @@ function MonthGroup({ month }: { month: Doc14Month }) {
       {month.people.map((person) => (
         <Row key={person.id}>
           <Cell fill={person.color} fit={NAME_FIT} color={person.red ? PENDING_RED : undefined}>
-            {person.name}
+            {upperCaseName(person.name)}
           </Cell>
           <Cell width={DATE}>{person.date}</Cell>
         </Row>
@@ -58,7 +59,7 @@ function WithoutColumn({ people, rows, joined = false }: { people: Doc14Person[]
       {people.map((person) => (
         <Row key={person.id}>
           <Cell fill={person.color} fit={NAME_FIT} color={person.red ? PENDING_RED : undefined}>
-            {person.name}
+            {upperCaseName(person.name)}
           </Cell>
           <Cell width={DATE} />
         </Row>

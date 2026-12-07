@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
   Band,
@@ -26,7 +27,7 @@ import {
 import { BAND_GRAY, BRANCH_COLORS, ROLE_COLORS } from "@/lib/associates/reports";
 
 // Doc 10 – Lista simples de efetivo em PDF (conteúdo em lib/associates/doc10.ts). Parte 1: um bloco por seção,
-// totais, diretoria, totalização e outros. Parte 2 (nova página): responsáveis por seção. Nenhum bloco se parte
+// totais, diretoria, totalização e outros. Parte 2 (nova página): familiares por seção. Nenhum bloco se parte
 // entre páginas; cada lista tem linhas vazias e uma coluna em branco para conferir à mão no impresso.
 
 /** Coluna em branco de controle (e de contagem nos cabeçalhos). */
@@ -35,7 +36,7 @@ const NAME_FIT = 34;
 const BOARD_PURPLE = "#B1A3CF";
 const TOTALS_BLUE = "#BBDDFB";
 const OTHERS_ORANGE = ROLE_COLORS.honorifico;
-/** Responsável que também é associado (inclusive escotista). */
+/** Familiar que também é associado (inclusive escotista). */
 const ASSOCIATE_BLUE = TOTALS_BLUE;
 const SEE = 18 * MM;
 const YOUTH_SHARE = "42%";
@@ -90,7 +91,7 @@ function NameRow({ person }: { person?: Doc10Name }) {
   return (
     <Row>
       <Cell fit={NAME_FIT} bold={person?.bold} color={person?.red ? PENDING_RED : undefined}>
-        {person?.name}
+        {person && upperCaseName(person.name)}
       </Cell>
       <Cell width={CHECK} />
     </Row>
@@ -244,12 +245,13 @@ function Totalization({ doc }: { doc: Doc10 }) {
   );
 }
 
-/** Responsável: fundo azul se é associado; asterisco se não é responsável legal deste jovem. */
+/** Familiar: fundo azul se é associado; asterisco se não é responsável legal deste jovem. */
 function RelativeName({ name, associate, notLegal }: { name?: string; associate?: boolean; notLegal?: boolean }) {
+  const displayName = name ? upperCaseName(name) : "";
   return (
     <View style={[styles.relName, associate ? { backgroundColor: ASSOCIATE_BLUE } : {}]}>
-      <Text style={[styles.text, { fontSize: fitSize(name ?? null, 40, COMPACT_FONT) }]}>
-        {name ? `${name}${notLegal ? "*" : ""}` : " "}
+      <Text style={[styles.text, { fontSize: fitSize(displayName, 40, COMPACT_FONT) }]}>
+        {displayName ? `${displayName}${notLegal ? "*" : ""}` : " "}
       </Text>
     </View>
   );
@@ -261,6 +263,7 @@ function FamilyBlock({ family, rows }: { family?: Doc10Family; rows?: number }) 
   const relatives = family?.relatives ?? [];
   const count = Math.max(relatives.length, rows ?? 1);
   const youth = family?.youth;
+  const youthName = youth ? upperCaseName(youth.name) : " ";
   return (
     <View style={styles.family} wrap={false}>
       <View style={styles.youth}>
@@ -268,10 +271,10 @@ function FamilyBlock({ family, rows }: { family?: Doc10Family; rows?: number }) 
           style={[
             styles.text,
             youth?.red ? { color: PENDING_RED } : {},
-            { fontSize: fitSize(youth?.name ?? null, 34, COMPACT_FONT) },
+            { fontSize: fitSize(youthName, 34, COMPACT_FONT) },
           ]}
         >
-          {youth?.name ?? " "}
+          {youthName}
         </Text>
       </View>
       {family?.seeMerged ? (
@@ -306,14 +309,14 @@ function FamilyBlock({ family, rows }: { family?: Doc10Family; rows?: number }) 
   );
 }
 
-/** Linhas da seção de responsáveis: faixa, cabeçalho, uma por responsável (mín. 1 por jovem), vazias e a nota. */
+/** Linhas da seção de familiares: faixa, cabeçalho, uma por familiar (mín. 1 por jovem), vazias e a nota. */
 const familyRows = (section: Doc10FamilySection) =>
   3 +
   section.families.reduce((sum, f) => sum + Math.max(f.relatives.length, 1), 0) +
   BLANK_FAMILIES * BLANK_FAMILY_ROWS;
 
 /**
- * Seção de responsáveis: inteira numa página. Se não couber nem numa página inteira sem cabeçalho (seção muito
+ * Seção de familiares: inteira numa página. Se não couber nem numa página inteira sem cabeçalho (seção muito
  * grande), quebra entre jovens (nunca dentro de uma família).
  */
 function FamilySection({ section }: { section: Doc10FamilySection }) {
@@ -329,7 +332,7 @@ function FamilySection({ section }: { section: Doc10FamilySection }) {
             <Text style={styles.seeText}>JOVENS</Text>
           </View>
           <View style={[styles.relName, { flex: 1 }]}>
-            <Text style={styles.seeText}>PAIS, RESPONSÁVEIS E FAMILIARES</Text>
+            <Text style={styles.seeText}>FAMILIARES E RESPONSÁVEIS LEGAIS</Text>
           </View>
         </View>
         {section.families.map((family) => (
@@ -339,7 +342,7 @@ function FamilySection({ section }: { section: Doc10FamilySection }) {
           <FamilyBlock key={`v${i}`} rows={BLANK_FAMILY_ROWS} />
         ))}
       </View>
-      <Text style={styles.note}>* Não é responsável legal [tio(a), avô(ó), padrasto, madrasta, etc.].</Text>
+      <Text style={styles.note}>* Familiar sem responsabilidade legal pelo jovem.</Text>
     </View>
   );
 }
@@ -382,7 +385,7 @@ export function Doc10Report({
             />
           </View>
         </View>,
-        // responsáveis: parte nova, com o cabeçalho de novo
+        // familiares: parte nova, com o cabeçalho de novo
         <View key="responsaveis">
           {doc.families.map((section) => (
             <FamilySection key={section.key} section={section} />

@@ -49,21 +49,21 @@ export type ControlAudience = (typeof CONTROL_AUDIENCES)[number];
 export const audienceLabels: Record<ControlAudience, string> = {
   jovem: "Jovens",
   adulto: "Adultos",
-  responsavel: "Responsáveis",
+  responsavel: "Familiares",
 };
 /** Rótulo no singular (configuração do item). */
 export const audienceNames: Record<ControlAudience, string> = {
   jovem: "Jovem",
   adulto: "Adulto",
-  responsavel: "Responsável",
+  responsavel: "Familiar",
 };
 export const isAudience = (value: string): value is ControlAudience =>
   (CONTROL_AUDIENCES as readonly string[]).includes(value);
 
-/** Abas da matriz: os responsáveis aparecem sob cada jovem, na aba Jovens. */
+/** Abas da matriz: os familiares aparecem sob cada jovem, na aba Jovens. */
 export const MATRIX_AUDIENCES = ["jovem", "adulto"] as const;
 export type MatrixAudience = (typeof MATRIX_AUDIENCES)[number];
-/** Públicos cujas colunas entram na aba: Jovens mostra também os itens dos responsáveis. */
+/** Públicos cujas colunas entram na aba: Jovens mostra também os itens dos familiares. */
 export const tabAudiences = (tab: MatrixAudience): ControlAudience[] =>
   tab === "jovem" ? ["jovem", "responsavel"] : ["adulto"];
 
@@ -163,8 +163,9 @@ export function scouterCounts(
   return Object.fromEntries([...people].map(([id, set]) => [id, set.size]));
 }
 
-/** Público do associado (como a visão `associate_audiences`): só pelo ramo; as funções não mudam o público. */
+/** Públicos definidos pelo ramo. Para Pioneiros, a regra de Jovem prevalece nos itens comuns. */
 export function associateAudiences(branch: ScoutBranch): ControlAudience[] {
+  if (branch === "pioneiro") return ["jovem", "responsavel"];
   return [branch === "adulto" ? "adulto" : "jovem"];
 }
 
@@ -185,11 +186,24 @@ export const isItemKind = (value: string): value is ControlItemKind =>
  * O que a célula da matriz mostra: a situação (selo) ou um valor da situação, como no Doc 22: o ano ("Ano-base do
  * registro": `value_year`) ou a data curta ("Validade do registro": `valid_until`), com a cor da situação efetiva.
  */
-export const CONTROL_VALUE_KINDS = ["situacao", "ano", "data"] as const;
+export const CONTROL_VALUE_KINDS = ["situacao", "ano", "data", "data_registro", "data_etapa"] as const;
 export type ControlValueKind = (typeof CONTROL_VALUE_KINDS)[number];
-export const valueKindLabels: Record<ControlValueKind, string> = { situacao: "Situação", ano: "Ano", data: "Data" };
-export const isValueKind = (value: string): value is ControlValueKind =>
-  (CONTROL_VALUE_KINDS as readonly string[]).includes(value);
+export const valueKindLabels: Record<ControlValueKind, string> = {
+  situacao: "Situação",
+  ano: "Ano",
+  data: "Data de validade",
+  data_registro: "Data registrada",
+  data_etapa: "Data até OK",
+};
+export const isValueKind = (value: unknown): value is ControlValueKind =>
+  typeof value === "string" && (CONTROL_VALUE_KINDS as readonly string[]).includes(value);
+
+/** Itens legados sem formato explícito sempre usaram situação; valores não reconhecidos são erro de dados. */
+export function controlValueKind(value: unknown): ControlValueKind {
+  if (value === undefined || value === null) return "situacao";
+  if (!isValueKind(value)) throw new Error(`Formato de coluna de controle desconhecido: ${String(value)}`);
+  return value;
+}
 
 /**
  * Público do item (linha de `control_item_audiences`): linha presente = se aplica; `initial_status` é a situação
@@ -221,7 +235,7 @@ export function sortAudiences(audiences: readonly ItemAudience[]): ItemAudience[
   return CONTROL_AUDIENCES.flatMap((audience) => (by.has(audience) ? [by.get(audience)!] : []));
 }
 
-/** Resumo para a lista de itens: "Jovem: Pend. · Responsável: —" ("—" = sem registro). */
+/** Resumo para a lista de itens: "Jovem: Pend. · Familiar: —" ("—" = sem registro). */
 export const audiencesSummary = (audiences: readonly ItemAudience[]) =>
   sortAudiences(audiences)
     .map((a) => `${audienceNames[a.audience]}: ${a.initial_status ? statusShortLabels[a.initial_status] : "—"}`)
@@ -249,6 +263,7 @@ export const CONTROL_STATUSES = [
   "desatualizado",
   "a_verificar",
   "convidado",
+  "nao",
   "nao_se_aplica",
   "a_remover",
   "removido",
@@ -263,6 +278,7 @@ export const statusLabels: Record<ControlStatus, string> = {
   desatualizado: "Desatualizado",
   a_verificar: "A verificar",
   convidado: "Convidado",
+  nao: "Não",
   nao_se_aplica: "Não se aplica",
   a_remover: "A remover",
   removido: "Removido",
@@ -275,6 +291,7 @@ export const statusShortLabels: Record<ControlStatus, string> = {
   desatualizado: "Desat.",
   a_verificar: "Verificar",
   convidado: "Conv.",
+  nao: "Não",
   nao_se_aplica: "N/A",
   a_remover: "Remover",
   removido: "Removido",
@@ -297,13 +314,14 @@ export const statusTone: Record<CellStatus, StatusTone> = {
   desatualizado: "warn",
   a_verificar: "warn",
   convidado: "info",
+  nao: "danger",
   nao_se_aplica: "muted",
   a_remover: "danger",
   removido: "muted",
   sem_registro: "empty",
 };
 
-/** Linha de `control_status_rows`: de um associado ou de um responsável (exatamente um dos dois). */
+/** Linha de `control_status_rows`: de um associado ou de um familiar (exatamente um dos dois). */
 export type ControlStatusRow = {
   associate_id: string | null;
   relative_id: string | null;
@@ -338,11 +356,14 @@ export function shortDate(date: string): string {
 /** Valor mostrado na célula de um item que mostra ano ou data; nulo = mostra a situação (selo). */
 export function cellValue(
   item: Pick<ControlItem, "value_kind">,
-  row: Pick<ControlStatusRow, "value_year" | "valid_until"> | undefined,
+  row: Pick<ControlStatusRow, "status" | "status_date" | "value_year" | "valid_until"> | undefined,
 ): string | null {
   if (!row) return null;
   if (item.value_kind === "ano") return row.value_year === null ? null : String(row.value_year);
   if (item.value_kind === "data") return row.valid_until ? shortDate(row.valid_until) : null;
+  if (item.value_kind === "data_registro" && row.status === "ok" && row.status_date) return shortDate(row.status_date);
+  if (item.value_kind === "data_etapa" && row.status === "pendente" && row.status_date)
+    return shortDate(row.status_date);
   return null;
 }
 
@@ -368,7 +389,7 @@ export function suggestedValidUntil(
 export const cellStatus = (row: Pick<ControlStatusRow, "effective_status"> | undefined): CellStatus =>
   row?.effective_status ?? "sem_registro";
 
-/** Pessoa de uma situação: associado (id) ou responsável (`r:` + id), para não confundir os dois. */
+/** Pessoa de uma situação: associado (id) ou familiar (`r:` + id), para não confundir os dois. */
 export const personKey = (person: { id: string; relative?: boolean }) =>
   person.relative ? `r:${person.id}` : person.id;
 const rowPersonKey = (row: Pick<ControlStatusRow, "associate_id" | "relative_id">) =>
@@ -384,8 +405,8 @@ export function statusMap(rows: ControlStatusRow[]): Map<string, ControlStatusRo
 // Matriz pessoa × item (/associados/controle) ---------------------------------------------------
 
 /**
- * Pessoa da matriz: associado ou, com `relative`, responsável (linha abaixo do jovem). `detail`: seção (jovens),
- * funções (adultos) ou parentesco (responsáveis), em texto pequeno abaixo do nome.
+ * Pessoa da matriz: associado ou, com `relative`, familiar (linha abaixo do jovem). `detail`: seção (jovens),
+ * funções (adultos) ou parentesco (familiares), em texto pequeno abaixo do nome.
  */
 export type MatrixPerson = {
   id: string;
@@ -394,6 +415,7 @@ export type MatrixPerson = {
   audiences: ControlAudience[];
   detail?: string | null;
   relative?: boolean;
+  relativeRole?: string;
 };
 export type MatrixCell = { status: CellStatus; applies: boolean; row?: ControlStatusRow };
 
@@ -412,7 +434,7 @@ export function matrixCell(person: MatrixPerson, item: ControlItem, rows: Map<st
 
 /**
  * Colunas da matriz única: diretorias visíveis, na ordem, cada uma com os itens ativos da aba (Jovens: itens de
- * jovem ou de responsável; Adultos: itens de adulto).
+ * jovem ou de familiar; Adultos: itens de adulto).
  */
 export function matrixGroups(
   items: ControlItem[],
@@ -437,14 +459,14 @@ export const rowHasPending = (person: MatrixPerson, items: ControlItem[], rows: 
     return (cell.applies || cell.row) && isPending(cell.status);
   });
 
-/** Bloco da aba Jovens: o jovem e, logo abaixo, os seus responsáveis (o compartilhado, só sob o primeiro irmão: `relativesOnce`). */
+/** Bloco da aba Jovens: o jovem e, logo abaixo, os seus familiares (o compartilhado, só sob o primeiro irmão: `relativesOnce`). */
 export type MatrixBlock = { person: MatrixPerson; relatives: MatrixPerson[] };
 
 /**
- * Responsável compartilhado (irmãos, famílias recompostas) uma vez só: fica sob o seu jovem "casa" (`homes`, de
+ * Familiar compartilhado (irmãos, famílias recompostas) uma vez só: fica sob o seu jovem "casa" (`homes`, de
  * `relativeHomes`: responsável legal, depois mãe/pai, depois o primeiro da lista) quando esse jovem está entre os
  * blocos mostrados; senão, sob o primeiro bloco em que aparece. Os jovens continuam na lista; só a linha do
- * responsável não se repete.
+ * familiar não se repete.
  */
 export function relativesOnce(blocks: MatrixBlock[], homes: ReadonlyMap<string, string> = new Map()): MatrixBlock[] {
   const shown = new Set(blocks.map((block) => block.person.id));
@@ -463,7 +485,7 @@ export function relativesOnce(blocks: MatrixBlock[], homes: ReadonlyMap<string, 
   }));
 }
 
-/** Filtros da matriz por bloco: a busca e "só pendências" valem se o jovem ou um dos seus responsáveis atende. */
+/** Filtros da matriz por bloco: a busca e "só pendências" valem se o jovem ou um dos seus familiares atende. */
 export function filterBlocks(
   blocks: MatrixBlock[],
   items: ControlItem[],
@@ -476,7 +498,7 @@ export function filterBlocks(
   });
 }
 
-/** Pendências dos ativos a quem o item se aplica; cada pessoa conta uma vez (responsável compartilhado também). */
+/** Pendências dos ativos a quem o item se aplica; cada pessoa conta uma vez (familiar compartilhado também). */
 export function pendingCount(
   people: MatrixPerson[],
   items: ControlItem[],

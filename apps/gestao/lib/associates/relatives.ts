@@ -1,17 +1,17 @@
 import type { MatrixPerson } from "./controls";
 
-// Responsáveis dos jovens (041): mãe, pai ou outro (irmã, avó…), com os papéis de responsável legal e financeiro.
-// Um responsável pode estar ligado a vários jovens (irmãos) e pode ser também associado. Puro.
+// Familiares dos jovens (041): mãe, pai ou outro (irmã, avó…), com os papéis de responsável legal e financeiro.
+// Um familiar pode estar ligado a vários jovens (irmãos) e pode ser também associado. Puro.
 
 export const KINSHIPS = ["mae", "pai", "outro"] as const;
 export type Kinship = (typeof KINSHIPS)[number];
 export const kinshipLabels: Record<Kinship, string> = { mae: "Mãe", pai: "Pai", outro: "Outro" };
 export const isKinship = (value: string): value is Kinship => (KINSHIPS as readonly string[]).includes(value);
 
-/** Linha de `relatives` (responsáveis do grupo). */
+/** Linha de `relatives` (familiares do grupo). */
 export type Relative = { id: string; name: string; associate_id: string | null; notes: string | null };
 
-/** Linha de `relative_link_rows`: o vínculo jovem × responsável. `sibling_count` = outros jovens ligados ao mesmo responsável. */
+/** Linha de `relative_link_rows`: o vínculo jovem × familiar. `sibling_count` = outros jovens ligados ao mesmo familiar. */
 export type RelativeLink = {
   id: string;
   associate_id: string;
@@ -30,9 +30,9 @@ export type RelativeLink = {
 export const kinshipText = (link: Pick<RelativeLink, "kinship" | "kinship_note">) =>
   link.kinship === "outro" ? link.kinship_note?.trim() || kinshipLabels.outro : kinshipLabels[link.kinship];
 
-/** Papel do vínculo na coluna Papel: "responsável legal" (o financeiro é o "$" ao lado, um só por jovem; 069). */
+/** Papel do vínculo: "responsável legal" ou "familiar" (o financeiro é o "$" ao lado, um só por jovem; 069). */
 export function roleText(link: Pick<RelativeLink, "legal">): string {
-  return link.legal ? "responsável legal" : "";
+  return link.legal ? "responsável legal" : "familiar";
 }
 
 export const siblingText = (count: number) =>
@@ -49,7 +49,7 @@ export function orderedLinks<T extends Pick<RelativeLink, "position" | "kinship"
 }
 
 /**
- * Ordem dos responsáveis de um jovem em toda parte (ficha, matriz do controle de dados, relatórios): legais primeiro,
+ * Ordem dos familiares de um jovem em toda parte (ficha, matriz do controle de dados, relatórios): legais primeiro,
  * depois mãe/pai, depois "outro"; dentro de cada grupo, a ordem do cadastro (`orderedLinks`). Mesma prioridade do
  * jovem "casa" (`relativeHomes`).
  */
@@ -72,11 +72,11 @@ export function linksByAssociate<T extends RelativeLink>(links: T[]): Map<string
 }
 
 /**
- * Linhas dos responsáveis sob um jovem na matriz, na ordem `guardianOrder` (legais primeiro): público "responsavel",
+ * Linhas dos familiares sob um jovem na matriz, na ordem `guardianOrder` (legais primeiro): público "responsavel",
  * parentesco no detalhe. Ativo se algum
- * jovem ligado a ele estiver ativo (desligados sem registro não são cobrados). O responsável que também é associado
+ * jovem ligado a ele estiver ativo (desligados sem registro não são cobrados). O familiar que também é associado
  * ativo (`activeAssociates`) fica de fora: os itens dele já são controlados na linha de adulto; se o associado
- * estiver desligado, a linha volta, com as situações próprias do responsável.
+ * estiver desligado, a linha volta, com as situações próprias do familiar.
  */
 export function relativeRows(
   links: RelativeLink[],
@@ -89,13 +89,14 @@ export function relativeRows(
       id: link.relative_id,
       name: link.relative_name,
       relative: true,
+      relativeRole: roleText(link),
       audiences: ["responsavel"],
       active: activeRelatives.has(link.relative_id),
       detail: kinshipText(link),
     }));
 }
 
-/** Responsáveis ligados a pelo menos um jovem ativo. */
+/** Familiares ligados a pelo menos um jovem ativo. */
 export function activeRelativeIds(
   links: Pick<RelativeLink, "associate_id" | "relative_id">[],
   activeAssociates: ReadonlySet<string>,
@@ -103,7 +104,7 @@ export function activeRelativeIds(
   return new Set(links.filter((link) => activeAssociates.has(link.associate_id)).map((link) => link.relative_id));
 }
 
-/** Responsáveis do grupo que ainda não estão ligados ao jovem (para "vincular existente"), por nome. */
+/** Familiares do grupo que ainda não estão ligados ao jovem (para "vincular existente"), por nome. */
 export function linkableRelatives(relatives: Relative[], links: Pick<RelativeLink, "relative_id">[]): Relative[] {
   const linked = new Set(links.map((link) => link.relative_id));
   return relatives
@@ -119,9 +120,9 @@ export function kinshipNoteError(kinship: Kinship, note: string | null): string 
 }
 
 /**
- * Jovem "casa" de cada responsável (id do responsável → id do jovem), entre os jovens de `order` (id → posição na
+ * Jovem "casa" de cada familiar (id do familiar → id do jovem), entre os jovens de `order` (id → posição na
  * lista): o vínculo de responsável legal, depois o de mãe/pai (não "outro"), depois o primeiro da lista. É onde o
- * responsável compartilhado aparece por inteiro (Doc 10, matriz do controle de dados); nos demais, só a referência.
+ * familiar compartilhado aparece por inteiro (Doc 10, matriz do controle de dados); nos demais, só a referência.
  */
 export function relativeHomes(
   links: Pick<RelativeLink, "associate_id" | "relative_id" | "legal" | "kinship">[],

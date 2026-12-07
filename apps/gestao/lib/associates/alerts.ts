@@ -203,7 +203,7 @@ export function transitionWindow(
     rule,
     warnOn: addMonths(person.birth_date, rule.warnMonths),
     dueOn,
-    criticalOn: rule.afterBirthday ? toISO(toTime(dueOn) + DAY) : dueOn,
+    criticalOn: dueOn,
   };
 }
 

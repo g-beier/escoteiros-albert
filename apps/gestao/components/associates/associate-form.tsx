@@ -26,6 +26,7 @@ import {
   type Placement,
   type Registration,
 } from "@/lib/associates/model";
+import type { Relative } from "@/lib/associates/relatives";
 import { EMPTY_PLACEMENT, PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { useToday } from "@/components/shell/use-today";
@@ -60,7 +61,7 @@ export function Field({
  * registrada na data do cadastro.
  * `quick`: cadastro pelo registro rápido (/rapido/associado), que fica para revisar; no celular, os botões
  * ficam presos ao pé da tela. Sem sinal, vai para a fila do aparelho (lib/offline-queue.ts) de `userId`.
- * Registro e apelido (054) só na edição: o cadastro novo começa com registro provisório.
+ * O cadastro completo permite escolher o registro e preencher o apelido.
  */
 
 const REGISTRATION_HINTS: Record<Registration, string> = {
@@ -72,12 +73,14 @@ export function AssociateForm({
   associate,
   today: serverToday,
   quick = false,
+  relatives = [],
   userId,
 }: {
   catalog: Catalog;
   associate?: AssociateProfile;
   today: string;
   quick?: boolean;
+  relatives?: Relative[];
   /** Dono dos registros guardados na fila sem sinal (só no registro rápido). */
   userId?: string;
 }) {
@@ -110,6 +113,8 @@ export function AssociateForm({
   };
   const [place, setPlace] = useState(current ?? EMPTY_PLACEMENT);
   const creating = !associate;
+  const [familyRows, setFamilyRows] = useState<number[]>([]);
+  const [nextFamilyRow, setNextFamilyRow] = useState(0);
   const [registration, setRegistration] = useState<string>(associate?.registration ?? "provisorio");
 
   return (
@@ -120,6 +125,7 @@ export function AssociateForm({
           <Input
             id="associate-name"
             name="name"
+            className="uppercase"
             required
             minLength={2}
             maxLength={120}
@@ -182,7 +188,7 @@ export function AssociateForm({
           />
         </Field>
       </div>
-      {!creating && (
+      {(!creating || !quick) && (
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <fieldset className="m-0 grid gap-1.5 border-0 p-0">
             <legend className="mb-1.5 text-xs font-medium">Registro</legend>
@@ -225,6 +231,76 @@ export function AssociateForm({
             />
           </Field>
         </div>
+      )}
+      {creating && !quick && place.branch && place.branch !== "adulto" && (
+        <fieldset className="grid gap-3">
+          <legend className="mb-2 text-sm font-semibold">Familiares</legend>
+          {familyRows.map((row, index) => (
+            <fieldset key={row} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+              <legend className="px-1 text-xs font-medium">Familiar {index + 1}</legend>
+              <input type="hidden" name="familyRow" value={row} />
+              <Field id={`family-existing-${row}`} label="Vincular familiar existente">
+                <select
+                  className="h-9 rounded-md border bg-background px-2 text-sm"
+                  id={`family-existing-${row}`}
+                  name={`familyExisting${row}`}
+                >
+                  <option value="">Cadastrar novo familiar</option>
+                  {relatives.map((relative) => (
+                    <option key={relative.id} value={relative.id}>
+                      {relative.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id={`family-name-${row}`} label="Nome do novo familiar">
+                <Input id={`family-name-${row}`} name={`familyName${row}`} maxLength={120} />
+              </Field>
+              <Field id={`family-kinship-${row}`} label="Parentesco">
+                <select
+                  className="h-9 rounded-md border bg-background px-2 text-sm"
+                  id={`family-kinship-${row}`}
+                  name={`familyKinship${row}`}
+                  defaultValue="mae"
+                >
+                  <option value="mae">Mãe</option>
+                  <option value="pai">Pai</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </Field>
+              <Field id={`family-other-${row}`} label="Outro parentesco">
+                <Input id={`family-other-${row}`} name={`familyOther${row}`} maxLength={60} />
+              </Field>
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name={`familyLegal${row}`} /> Responsável legal
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="radio" name="familyFinancial" value={row} /> Responsável financeiro
+                </label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setFamilyRows((rows) => rows.filter((key) => key !== row))}
+                >
+                  Remover familiar {index + 1}
+                </Button>
+              </div>
+            </fieldset>
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() => {
+              setFamilyRows((rows) => [...rows, nextFamilyRow]);
+              setNextFamilyRow((row) => row + 1);
+            }}
+          >
+            Adicionar familiar
+          </Button>
+        </fieldset>
       )}
       <Field id="associate-notes" label="Observações">
         <Textarea id="associate-notes" name="notes" maxLength={500} rows={3} defaultValue={associate?.notes ?? ""} />

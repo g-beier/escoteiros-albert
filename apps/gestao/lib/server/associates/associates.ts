@@ -6,6 +6,7 @@ import type {
   Registration,
   ScoutBranch,
 } from "@/lib/associates/model";
+import type { LinkInput } from "./relatives";
 import type { Db } from "@/lib/server/db";
 import { count, one, rows, rpc, run } from "@/lib/server/pg/db";
 
@@ -91,17 +92,37 @@ export type MoveInput = {
 };
 
 /** Cadastra (com a entrada na data de entrada, ou hoje) e devolve o id. */
-export async function create(db: Db, groupId: string, input: CreateInput): Promise<string> {
-  return rpc(db, "associates_create", {
-    p_group_id: groupId,
-    p_name: input.name,
-    p_branch: input.branch,
-    p_section_id: input.sectionId,
-    p_patrol_id: input.patrolId,
-    p_birth_date: input.birthDate,
-    p_promise_date: input.promiseDate,
-    p_joined_on: input.joinedOn,
-    p_notes: input.notes,
+export async function create(
+  db: Db,
+  groupId: string,
+  input: CreateInput & {
+    registration: Registration;
+    nickname: string | null;
+    family: (LinkInput & { relativeId: string | null; name: string | null })[];
+  },
+): Promise<string> {
+  return run(db, async (sql) => {
+    const [created] = await sql`
+      select public.associates_create(${groupId}::uuid, ${input.name}, ${input.branch}::public.scout_branch,
+        ${input.sectionId}::uuid, ${input.patrolId}::uuid, ${input.birthDate}::date, ${input.promiseDate}::date,
+        ${input.joinedOn}::date, ${input.notes}) as id`;
+    const associateId = created.id as string;
+    if (input.registration !== "provisorio" || input.nickname) {
+      await sql`select public.associates_update(${associateId}::uuid, ${input.name}, ${input.birthDate}::date,
+        ${input.promiseDate}::date, ${input.joinedOn}::date, ${input.notes},
+        ${input.registration}::public.associate_registration, ${input.nickname})`;
+    }
+    for (const relative of input.family) {
+      if (relative.relativeId) {
+        await sql`select public.relatives_link(${associateId}::uuid, ${relative.relativeId}::uuid,
+          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal}, ${relative.financial})`;
+      } else {
+        await sql`select public.relatives_create(${associateId}::uuid, ${relative.name},
+          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal},
+          ${relative.financial}, null::uuid)`;
+      }
+    }
+    return associateId;
   });
 }
 

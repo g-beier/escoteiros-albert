@@ -21,7 +21,7 @@ export const REPORTS: ReportInfo[] = [
     number: "10",
     title: "Lista simples de efetivo",
     description:
-      "Adultos e jovens por seção (registro definitivo e provisório), diretoria, outros, totais e os responsáveis de cada jovem.",
+      "Adultos e jovens por seção (registro definitivo e provisório), diretoria, outros, totais e os familiares de cada jovem.",
   },
   {
     slug: "doc-13",
@@ -48,14 +48,14 @@ export const REPORTS: ReportInfo[] = [
     number: "22",
     title: "Controle de dados",
     description:
-      "A matriz inteira do controle de dados em A4 paisagem: jovens e responsáveis, depois adultos, item por item.",
+      "A matriz inteira do controle de dados em A4 paisagem: jovens e familiares, depois adultos, item por item.",
   },
   {
     slug: "pendencias",
     number: null,
     title: "Relatório de pendências",
     description:
-      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e responsáveis), adultos por função.",
+      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e familiares), adultos por função.",
   },
 ];
 

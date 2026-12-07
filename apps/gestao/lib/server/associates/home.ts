@@ -10,6 +10,7 @@ import {
 } from "@/lib/associates/alerts";
 import {
   associateAudiences,
+  DIRECTORATES,
   itemApplies,
   matrixGroups,
   pendingCount,
@@ -17,13 +18,14 @@ import {
   statusMap,
   type ControlItem,
   type ControlStatusRow,
+  type Directorate,
   type MatrixAudience,
   type MatrixPerson,
 } from "@/lib/associates/controls";
 import { activeRelativeIds, linksByAssociate, relativeRows } from "@/lib/associates/relatives";
 import { lifeSummary, type Star } from "@/lib/associates/scout-life";
 import type { Db } from "@/lib/server/db";
-import { rpc } from "@/lib/server/pg/db";
+import { rpc, value } from "@/lib/server/pg/db";
 import { list as listAssociates } from "./associates";
 import { items as listItems, statuses as listStatuses } from "./controls";
 import { listOf as functionsOf } from "./functions";
@@ -53,6 +55,9 @@ export type AssociatesOverview = {
   sections: ScouterSection[];
   /** Datas, transições e estrelas só dos jovens dessas seções (`true`) ou do grupo todo. */
   sectionOnly: boolean;
+  /** Diretorias de controle associadas às áreas de planejamento do usuário. */
+  controlDirectorates: Directorate[];
+  hiddenControlDirectorates: Directorate[];
 };
 
 /** Escotista com acesso ao Associados: avisos da própria seção (padrão) ou do grupo todo. */
@@ -65,17 +70,34 @@ export async function overview(
   today: string,
   scope: OverviewScope,
 ): Promise<AssociatesOverview> {
-  const [associates, allItems, statuses, links, life, functions] = await Promise.all([
+  const [associates, allItems, statuses, links, life, functions, directorates] = await Promise.all([
     listAssociates(db, groupId),
     listItems(db, groupId),
     listStatuses(db, groupId),
     listLinks(db, groupId),
     lifeOfGroup(db, groupId),
     scope.associateId ? functionsOf(db, scope.associateId) : Promise.resolve([]),
+    scope.associateId
+      ? value<Directorate[]>(
+          db,
+          (sql) => sql`select to_json(public.associates_my_control_directorates(${groupId}::uuid))`,
+        )
+      : null,
   ]);
   // Escotista: datas, transições e estrelas só dos jovens das suas seções, como o chefe sem acesso (sectionOverview),
-  // a menos que peça o grupo todo. Pendências do controle e vencimentos de registro são trabalho do módulo: sempre do grupo.
-  const sections = scouterSections(functions, today);
+  // a menos que peça o grupo todo. O controle usa as diretorias das áreas do planejamento.
+  const linked = associates.find((associate) => associate.id === scope.associateId);
+  const sections = linked?.active
+    ? scouterSections(
+        functions.filter((fn) => !fn.started_on || fn.started_on <= today),
+        today,
+      )
+    : [];
+  const controlDirectorates = directorates ?? [];
+  const hiddenControlDirectorates =
+    !scope.wholeGroup && controlDirectorates.length > 0
+      ? DIRECTORATES.filter((directorate) => !controlDirectorates.includes(directorate))
+      : [];
   const sectionOnly = sections.length > 0 && !scope.wholeGroup;
   const sectionIds = new Set(sections.map((section) => section.id));
   const people = sectionOnly
@@ -87,7 +109,7 @@ export async function overview(
   const linksOf = linksByAssociate(links);
 
   const pendingFor = (audience: MatrixAudience) => {
-    const items = matrixGroups(allItems, audience).flatMap((group) => group.items);
+    const items = matrixGroups(allItems, audience, hiddenControlDirectorates).flatMap((group) => group.items);
     const people = associates
       .filter((a) => a.active)
       .map((a): MatrixPerson => ({
@@ -111,16 +133,21 @@ export async function overview(
   const isNamed = (item: ControlItem, name: string) =>
     item.directorate === "administrativa" && item.name.trim().toLocaleLowerCase("pt-BR") === name;
   const baseYear = activeItems.find((item) => item.value_kind === "ano" && isNamed(item, "ano-base do registro"));
-  const expiries = registrationExpiries(statuses, associates, activeItems, today).map((expiry): HomeExpiry => {
+  const validityItems = activeItems.filter(
+    (item) =>
+      item.value_kind === "data" &&
+      isNamed(item, "validade do registro") &&
+      !hiddenControlDirectorates.includes(item.directorate),
+  );
+  const expiries = registrationExpiries(statuses, associates, validityItems, today).map((expiry): HomeExpiry => {
     const item = byItem.get(expiry.itemId)!;
-    const isRegistration = item.value_kind === "data" && isNamed(item, "validade do registro");
     const associate = byAssociate.get(expiry.associateId)!;
     return {
       ...expiry,
-      isRegistration,
+      isRegistration: true,
       validity: { item, row: map.get(statusKey(expiry.associateId, item.id)) },
       baseYear:
-        isRegistration && baseYear && itemApplies(baseYear, associateAudiences(associate.branch))
+        baseYear && itemApplies(baseYear, associateAudiences(associate.branch))
           ? { item: baseYear, row: map.get(statusKey(expiry.associateId, baseYear.id)) }
           : undefined,
     };
@@ -134,6 +161,8 @@ export async function overview(
     stars: starsDue(people, life, today),
     sections,
     sectionOnly,
+    controlDirectorates,
+    hiddenControlDirectorates,
   };
 }
 
@@ -174,5 +203,7 @@ export async function sectionOverview(db: Db, groupId: string, today: string): P
     stars: starsDue(people, life, today),
     sections: [],
     sectionOnly: true,
+    controlDirectorates: [],
+    hiddenControlDirectorates: [],
   };
 }

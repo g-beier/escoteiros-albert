@@ -104,7 +104,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
 
   const table = (
     <div className="overflow-x-auto">
-      <Table className="min-w-[520px]">
+      <Table className="min-w-130">
         <TableCaption className="sr-only">Associados por ramo</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -283,7 +283,7 @@ function AssociateLine({
         <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
       )}
       <TableCell className={cn("whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
-        <Link href={`/associados/${associate.id}`} className="font-medium hover:underline">
+        <Link href={`/associados/${associate.id}`} className="font-medium uppercase hover:underline">
           {associate.name}
         </Link>
         {place && <span className="ml-2 text-[11px] text-muted-foreground">{place}</span>}

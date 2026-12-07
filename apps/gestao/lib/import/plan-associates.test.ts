@@ -150,7 +150,7 @@ describe("responsaveis.csv", () => {
     expect(file.rows[3]!.warnings[0]).toContain("fica compartilhado");
     expect(file.payload[4]).toMatchObject({ relativeAssociateId: id(1) });
     expect(file.rows[5]!.errors).toEqual(["parentesco outro: informe a descrição (ex.: avó, tia)"]);
-    expect(file.rows[6]!.errors).toEqual(["só jovens têm responsáveis"]);
+    expect(file.rows[6]!.errors).toEqual(["só jovens têm vínculos familiares"]);
   });
 
   it("recusa dois responsáveis financeiros para o mesmo jovem", () => {
