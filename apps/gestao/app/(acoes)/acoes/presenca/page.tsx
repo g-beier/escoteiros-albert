@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
@@ -74,7 +75,7 @@ export default async function AttendancePage({
   const column = (a: (typeof ctx.adults)[number]) => ({
     id: a.id,
     label: personShortName(a.name, a.nickname),
-    name: a.name,
+    name: upperCaseName(a.name),
     editable: canAll || (canMine && a.id === me),
   });
   const active = ctx.adults.filter((a) => a.active);

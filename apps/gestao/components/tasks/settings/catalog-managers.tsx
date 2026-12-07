@@ -27,6 +27,8 @@ import {
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
 import { ColorSwatches } from "@/components/tasks/color-swatches";
 import { adultOption, Field, MultiPicker } from "@/components/tasks/fields";
+import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
+import { HOME_ALERT_MODULES, HOME_ALERT_MODULE_LABELS } from "@/lib/tasks/home-alert-modules";
 import { areaFill } from "@/lib/tasks/labels";
 import {
   AREA_COLOR_FILL,
@@ -311,7 +313,7 @@ export function AreasManager({
   return (
     <ListCard
       title="Áreas"
-      description="Use áreas para atribuir ações à Diretoria, às chefias ou às seções. Os escotistas ativos já fazem parte da área da sua seção."
+      description="As funções vigentes incluem escotistas nas chefias e nas suas seções, e dirigentes na Diretoria. Vincule membros às diretorias específicas, como DA."
       count={`${areas.length}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
@@ -322,7 +324,7 @@ export function AreasManager({
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-1/4 px-1.5 sm:w-44 sm:px-3">Sigla</TableHead>
             <TableHead className="w-[30%] px-1.5 sm:px-3">Área</TableHead>
-            <TableHead className="px-1.5 sm:px-3">Membros</TableHead>
+            <TableHead className="px-1.5 sm:px-3">Membros vinculados</TableHead>
             {canManage && (
               <TableHead className="w-14 px-1.5 sm:w-24 sm:px-3">
                 <span className="sr-only">Opções</span>
@@ -353,14 +355,26 @@ export function AreasManager({
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="px-1.5 break-words whitespace-normal sm:px-3">{a.name}</TableCell>
+                <TableCell className="px-1.5 break-words whitespace-normal sm:px-3">
+                  {a.name}
+                  {a.homeAlertModules.length > 0 && (
+                    <div className="text-xs text-muted-foreground">
+                      {a.homeAlertModules.map((module) => HOME_ALERT_MODULE_LABELS[module]).join(" · ")}
+                    </div>
+                  )}
+                  {a.controlDirectorates.length > 0 && (
+                    <div className="text-xs text-muted-foreground">
+                      {a.controlDirectorates.map((directorate) => directorateLabels[directorate]).join(" · ")}
+                    </div>
+                  )}
+                </TableCell>
                 <TableCell className="px-1.5 text-xs sm:px-3">
                   {a.sectionId ? (
                     <span className="block truncate text-muted-foreground" title="Escotistas da seção">
                       Escotistas da seção
                     </span>
                   ) : a.memberIds.length ? (
-                    <span className="block max-w-96 truncate" title={members}>
+                    <span className="block max-w-96 truncate normal-case" title={members}>
                       {members}
                     </span>
                   ) : (
@@ -442,7 +456,7 @@ function AreaDialog({
         <Field
           id="area-members"
           name="member"
-          label="Membros"
+          label="Membros vinculados"
           className="sm:col-span-2"
           hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
         >
@@ -455,6 +469,44 @@ function AreaDialog({
           />
         </Field>
       )}
+      <fieldset className="grid gap-2 sm:col-span-2">
+        <legend className="mb-1.5 text-sm font-medium">Avisos por área no Início</legend>
+        <p className="text-xs text-muted-foreground">
+          Os membros recebem os avisos marcados conforme suas permissões. Ações, aniversários e promessas são avisos
+          comuns.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {HOME_ALERT_MODULES.map((module) => (
+            <label key={module} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                name="homeAlertModule"
+                value={module}
+                defaultChecked={area?.homeAlertModules.includes(module)}
+              />
+              {HOME_ALERT_MODULE_LABELS[module]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="grid gap-2 sm:col-span-2">
+        <legend className="mb-1.5 text-sm font-medium">Controle de Dados no Início</legend>
+        <p className="text-xs text-muted-foreground">
+          Estas diretorias aparecem em Meus avisos para usuários vinculados aos associados da área. Deixe em branco se
+          esta área não acompanha pendências do Controle de Dados.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {DIRECTORATES.map((directorate) => (
+            <label key={directorate} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                name="controlDirectorate"
+                value={directorate}
+                defaultChecked={area?.controlDirectorates.includes(directorate)}
+              />
+              {directorateLabels[directorate]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </ActionDialog>
   );
 }

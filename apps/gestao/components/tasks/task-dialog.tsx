@@ -331,7 +331,7 @@ export function TaskFields({
         id={id("origins")}
         name="origins"
         label="Origem"
-        hint="Indicador (059), calendário ou documento (Doc01)."
+        hint="Indicador (059), calendário, documento (Doc01) ou outros."
         className="sm:col-span-2"
       >
         <Input

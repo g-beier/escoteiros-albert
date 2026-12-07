@@ -1,5 +1,8 @@
+import type { HomeAlertModule } from "./home-alert-modules";
+import type { Directorate } from "@/lib/associates/controls";
+import { titleCasePt } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
-// Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/migrations/032_acoes.sql.
+// Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
 
 /**
  * Tipo da ação: define o bloco da página do mês e as combinações de acompanhamento e prazo que valem (`KIND_RULES`;
@@ -18,7 +21,8 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
   evento: "Tem data marcada. Vai para Datas e para o calendário; a preparação é acompanhada mês a mês até ele.",
   mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Vai para Datas, no mês escolhido.",
-  sem_data: "Feita ao longo do ano: uma vez (com prazo “até”, se houver), por etapas ou registrando cada ocorrência.",
+  sem_data:
+    "Feita ao longo do ano: uma vez (com prazo “até”, se houver, ou “a partir de”), ou por etapas, ou registrando cada ocorrência.",
   continua: "Obrigação dos meses escolhidos, marcada OK ou NÃO em cada um.",
 };
 
@@ -151,7 +155,7 @@ export type TaskOrigin =
 
 /** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
 export const personShortName = (name: string, nickname?: string | null) =>
-  nickname?.trim() || name.trim().split(/\s+/)[0] || name;
+  titleCasePt(nickname?.trim() || name.trim().split(/\s+/)[0] || name);
 
 /**
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
@@ -325,6 +329,8 @@ export type Area = {
   sectionId: string | null;
   position: number;
   memberIds: string[];
+  controlDirectorates: Directorate[];
+  homeAlertModules: HomeAlertModule[];
 };
 
 export type Space = { id: string; name: string; needsRequest: boolean; position: number };
@@ -444,7 +450,7 @@ export type Attendance = {
 };
 
 export type AlertPrefs = { scope: AlertScope; windowDays: number };
-export const DEFAULT_ALERT_PREFS: AlertPrefs = { scope: "minhas", windowDays: 15 };
+export const DEFAULT_ALERT_PREFS: AlertPrefs = { scope: "todas", windowDays: 15 };
 
 export const isTaskKind = (value: unknown): value is TaskKind =>
   typeof value === "string" && (TASK_KINDS as readonly string[]).includes(value);

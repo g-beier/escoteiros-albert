@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useId, useState, type ReactNode } from "react";
 import { useFieldError } from "@geas/ui/components/action-form";
 import {
@@ -146,7 +147,11 @@ type PickOption = { value: string; label: string; detail?: string };
  */
 export function adultOption(a: { id: string; name: string; nickname?: string | null }, prefix = ""): PickOption {
   const label = personShortName(a.name, a.nickname);
-  return { value: `${prefix}${a.id}`, label, detail: label === a.name.trim() ? undefined : a.name };
+  return {
+    value: `${prefix}${a.id}`,
+    label,
+    detail: upperCaseName(label) === upperCaseName(a.name.trim()) ? undefined : upperCaseName(a.name),
+  };
 }
 
 const searchKey = (text: string) =>

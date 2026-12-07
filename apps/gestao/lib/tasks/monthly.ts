@@ -92,7 +92,7 @@ export function cellText(cell: { check: Pick<TaskCheck, "doneOn" | "value"> | nu
   return cell.na ? CHECK_LABELS.na : "";
 }
 
-export type MonthBlock = { label: string; cards: MonthCard[] };
+export type MonthBlock = { label: string; byResponsible?: boolean; cards: MonthCard[] };
 
 /** Cartão de uma ação na página de `month` (`month` = fim do plano mostra o ano todo, como no detalhe). */
 export function monthCard(input: {
@@ -234,7 +234,7 @@ export function monthBlocks(input: {
   if (input.byResponsible) {
     return [...new Set(cards.map((c) => c.responsible))]
       .sort((a, b) => a.localeCompare(b, "pt-BR"))
-      .map((label) => ({ label, cards: cards.filter((c) => c.responsible === label) }));
+      .map((label) => ({ label, byResponsible: true, cards: cards.filter((c) => c.responsible === label) }));
   }
   return MONTH_BLOCKS.filter(
     (block) => block.kinds.includes("evento") || cards.some((c) => block.kinds.includes(c.task.kind)),

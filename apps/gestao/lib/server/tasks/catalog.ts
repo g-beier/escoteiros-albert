@@ -1,3 +1,5 @@
+import type { HomeAlertModule } from "@/lib/tasks/home-alert-modules";
+import type { Directorate } from "@/lib/associates/controls";
 import { compareSections } from "@/lib/associates/model";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
@@ -147,7 +149,7 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
 export async function areas(db: Db, groupId: string): Promise<Area[]> {
   const { list, members } = await run(db, async (sql) => {
     const [list, members] = await Promise.all([
-      sql`select id, name, short, color, section_id, position from public.task_areas where group_id = ${groupId}
+      sql`select id, name, short, color, section_id, position, home_alert_modules, to_json(control_directorates) as control_directorates from public.task_areas where group_id = ${groupId}
           order by position, name`,
       sql`select area_id, associate_id from public.task_area_members where group_id = ${groupId}`,
     ]);
@@ -159,6 +161,8 @@ export async function areas(db: Db, groupId: string): Promise<Area[]> {
         color: string | null;
         section_id: string | null;
         position: number;
+        control_directorates: Directorate[];
+        home_alert_modules: HomeAlertModule[];
       }[],
       members: [...members] as unknown as { area_id: string; associate_id: string }[],
     };
@@ -170,8 +174,19 @@ export async function areas(db: Db, groupId: string): Promise<Area[]> {
     color: isAreaColor(a.color) ? a.color : null,
     sectionId: a.section_id,
     position: Number(a.position),
+    controlDirectorates: a.control_directorates,
+    homeAlertModules: a.home_alert_modules,
     memberIds: members.filter((m) => m.area_id === a.id).map((m) => m.associate_id),
   }));
+}
+
+export async function myHomeAlertModules(db: Db, groupId: string): Promise<HomeAlertModule[]> {
+  const [row] = await rows<{ modules: HomeAlertModule[] }>(
+    db,
+    (sql) => sql`
+    select public.tasks_my_home_alert_modules(${groupId}::uuid) as modules`,
+  );
+  return row?.modules ?? [];
 }
 
 export async function spaces(db: Db, groupId: string): Promise<Space[]> {
@@ -229,16 +244,24 @@ export const deleteOrganizer = (db: Db, id: string) => rpc(db, "task_organizer_d
 export async function saveArea(
   db: Db,
   groupId: string,
-  a: { id: string | null; name: string; short: string; color: AreaColor | null; memberIds: string[] },
+  a: {
+    id: string | null;
+    name: string;
+    short: string;
+    color: AreaColor | null;
+    memberIds: string[];
+    controlDirectorates: Directorate[];
+    homeAlertModules: HomeAlertModule[];
+  },
 ) {
-  return rpc(db, "task_area_save", {
-    p_group_id: groupId,
-    p_id: a.id,
-    p_name: a.name,
-    p_short: a.short,
-    p_color: a.color,
-    p_member_ids: a.memberIds,
-  });
+  await run(
+    db,
+    (sql) => sql`
+    select public.task_area_save_home_settings(${groupId}::uuid, ${a.id}::uuid, ${a.name}, ${a.short},
+      ${a.color}, ${a.memberIds}::uuid[],
+      array(select jsonb_array_elements_text(${sql.json(a.controlDirectorates)})::public.directorate),
+      ${a.homeAlertModules}::text[])`,
+  );
 }
 export const deleteArea = (db: Db, id: string) => rpc(db, "task_area_delete", { p_id: id });
 

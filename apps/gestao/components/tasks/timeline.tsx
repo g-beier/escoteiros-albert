@@ -245,7 +245,10 @@ export function Timeline({
                     {n.mark ? " " : ""}
                     <TimelineTrackingButton
                       taskId={n.taskId}
-                      className="text-left font-medium text-primary hover:underline"
+                      className={cn(
+                        "text-left font-medium text-primary",
+                        n.struck ? "line-through" : "hover:underline",
+                      )}
                       label={`Acompanhar ação: ${n.title}`}
                     >
                       {n.title}

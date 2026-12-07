@@ -81,12 +81,14 @@ const W = {
 
 const titleWidth = CONTENT_WIDTH - W.date - W.origin;
 
-function Card({ card, blockLabel }: { card: MonthCard; blockLabel?: string }) {
+function Card({ card, blockLabel, byResponsible }: { card: MonthCard; blockLabel?: string; byResponsible?: boolean }) {
   const pending = taskPendingFields(card.task);
   const eventContext = taskEventContext(card.task);
   return (
     <View style={styles.card} wrap={false}>
-      {blockLabel && <Text style={styles.blockTitle}>{blockLabel}</Text>}
+      {blockLabel && (
+        <Text style={[styles.blockTitle, byResponsible ? { textTransform: "none" } : {}]}>{blockLabel}</Text>
+      )}
       <View>
         <View style={styles.row}>
           <View style={[styles.head, { width: W.headLabel }]}>
@@ -162,7 +164,14 @@ function Grid({ card }: { card: MonthCard }) {
               <View key={row.key} style={[styles.line, styles.right]}>
                 {hasRowLabels && (
                   <View style={[styles.rowLabel, { width: labelW }]}>
-                    <Text style={[styles.monthText, { fontWeight: 700 }]}>{row.label}</Text>
+                    <Text
+                      style={[
+                        styles.monthText,
+                        { fontWeight: 700, textTransform: row.associateId ? "none" : "uppercase" },
+                      ]}
+                    >
+                      {row.label}
+                    </Text>
                   </View>
                 )}
                 {columns.map((col, i) => {
@@ -224,7 +233,12 @@ export function MonthReport({
             </View>
           ) : (
             block.cards.map((card, index) => (
-              <Card key={card.task.id} card={card} blockLabel={index === 0 ? block.label : undefined} />
+              <Card
+                key={card.task.id}
+                card={card}
+                blockLabel={index === 0 ? block.label : undefined}
+                byResponsible={block.byResponsible}
+              />
             ))
           )}
         </View>

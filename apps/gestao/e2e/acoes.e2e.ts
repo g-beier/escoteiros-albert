@@ -339,7 +339,7 @@ test("ação com uma marca aparece apenas nos meses selecionados", async ({ page
 test("ação por seção com a linha do grupo e ação por pessoa", async ({ page }) => {
   psql(`
     insert into public.sections(group_id, branch, name) values (${group}, 'escoteiro', ${literal(TROOP)});
-    insert into public.associates(group_id, name, nickname, branch) values (${group}, ${literal(VOLUNTEER)}, ${literal(NICK)}, 'adulto');
+    insert into public.associates(group_id, name, nickname, branch) values (${group}, ${literal(VOLUNTEER)}, ${literal(NICK.toUpperCase())}, 'adulto');
   `);
   const due = `${month}-28`;
 
@@ -388,7 +388,8 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
 
   const dates = page.getByRole("region", { name: /^Datas/ });
   const byPerson = dates.getByRole("article", { name: "E2E Inscrição no curso" });
-  await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca` })).toBeVisible();
+  await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca`, exact: true })).toBeVisible();
+  await expect(byPerson.getByRole("rowheader", { name: NICK, exact: true })).toHaveCSS("text-transform", "none");
   await expect(byPerson.getByRole("button", { name: /^DME: / })).toHaveCount(0);
 
   // excluir direto do Acompanhamento, pelo menu ⋯ do cartão (com confirmação), sem sair da página

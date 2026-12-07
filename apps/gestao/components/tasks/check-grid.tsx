@@ -139,7 +139,10 @@ export function CheckGrid({
               {hasRowLabels && (
                 <th
                   scope="row"
-                  className="border-0 bg-transparent py-1 pr-3 pl-2 text-right text-[11px] font-semibold whitespace-nowrap uppercase"
+                  className={cn(
+                    "border-0 bg-transparent py-1 pr-3 pl-2 text-right text-[11px] font-semibold whitespace-nowrap",
+                    row.associateId ? "normal-case" : "uppercase",
+                  )}
                 >
                   {row.label}
                 </th>

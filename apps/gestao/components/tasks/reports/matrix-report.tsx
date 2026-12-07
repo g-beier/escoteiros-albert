@@ -40,7 +40,7 @@ function VerticalHeading({ column, width }: { column: MatrixColumn; width: numbe
           justifyContent: "center",
         }}
       >
-        <Text style={{ fontSize, fontWeight: 700, textTransform: "uppercase" }}>{column.label}</Text>
+        <Text style={{ fontSize, fontWeight: 700 }}>{column.label}</Text>
       </View>
     </View>
   );
@@ -87,8 +87,10 @@ export function MatrixReport({
         </Row>
         {lines.map((line) => (
           <Row key={line.key}>
-            <Cell width={labelW} fill={line.fill} align="left">
-              {line.detail ? `${line.label} · ${line.detail}` : line.label}
+            <Cell width={labelW} fill={line.fill} align="left" uppercase={false}>
+              {line.detail
+                ? `${line.label.toLocaleUpperCase("pt-BR")} · ${line.detail}`
+                : line.label.toLocaleUpperCase("pt-BR")}
             </Cell>
             {columns.map((c) => (
               <Cell key={c.key} width={colW} fill={line.cells[c.key]?.fill}>
