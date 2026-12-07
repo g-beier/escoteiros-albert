@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { DelegatedContextMenu } from "@/components/shell/row-actions";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import {
@@ -164,7 +165,7 @@ const LEDGER_COLUMNS: Column[] = [
 ];
 const SPLIT_COLUMNS: Column[] = [
   { label: "Data", width: 96 },
-  { label: "Lançamento", text: (row) => ("entry_name" in row ? row.entry_name : null) },
+  { label: "Lançamento", id: "lancamento", text: (row) => ("entry_name" in row ? row.entry_name : null) },
   { label: "Conta", width: 144, id: "conta" },
   { label: "Forma pgto", width: 128, id: "forma" },
   { label: "Documentos", width: 168, id: "documentos" },
@@ -533,15 +534,28 @@ const SplitLine = memo(function SplitLine({
           <SelectRow row={row} />
         </TableCell>
       )}
-      <TableCell className={cn(cell, "num whitespace-nowrap")}>{dateBR(row.entry_date)}</TableCell>
-      <TableCell className={cell} title={row.entry_name}>
-        <span className="flex min-w-0 items-center">
-          <EntryLink entryId={row.entry_id} className="min-w-0 truncate font-medium">
-            {row.entry_name}
-          </EntryLink>
-          {!continued && <ReviewMark entryId={row.entry_id} status={row.review_status} />}
-        </span>
+      <TableCell className={cn(cell, "num whitespace-nowrap")}>
+        {show("lancamento") ? (
+          dateBR(row.entry_date)
+        ) : (
+          <span className="flex items-center">
+            <EntryLink entryId={row.entry_id} aria-label={row.entry_name}>
+              {dateBR(row.entry_date)}
+            </EntryLink>
+            {!continued && <ReviewMark entryId={row.entry_id} status={row.review_status} />}
+          </span>
+        )}
       </TableCell>
+      {show("lancamento") && (
+        <TableCell className={cell} title={row.entry_name}>
+          <span className="flex min-w-0 items-center">
+            <EntryLink entryId={row.entry_id} className="min-w-0 truncate font-medium">
+              {row.entry_name}
+            </EntryLink>
+            {!continued && <ReviewMark entryId={row.entry_id} status={row.review_status} />}
+          </span>
+        </TableCell>
+      )}
       {show("conta") && (
         <TableCell className={cell}>
           <Clip text={row.account_name} />
@@ -555,7 +569,7 @@ const SplitLine = memo(function SplitLine({
       {show("documentos") && (
         <TableCell className={cell}>
           <span className="inline-flex items-center gap-1.5">
-            <FolderStatus entryId={row.entry_id} filed={row.document_filed} document={row.document} />
+            <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} document={row.document} />
             {!continued && <AttachmentClip count={row.attachment_count} />}
           </span>
         </TableCell>
@@ -564,7 +578,7 @@ const SplitLine = memo(function SplitLine({
       <TableCell className={amountCell(row.amount_cents)}>{money(row.amount_cents / 100)}</TableCell>
       {show("associado") && (
         <TableCell className={cell}>
-          <Clip text={row.associate_name} />
+          <Clip text={row.associate_name && upperCaseName(row.associate_name)} />
         </TableCell>
       )}
       {show("descricao") && (
@@ -589,7 +603,7 @@ const SplitLine = memo(function SplitLine({
 export function SplitTable({ rows, filtered, scroller }: { rows: SplitRow[]; filtered: boolean } & Sort & Scroller) {
   const entryActions = useEntryActionGroups();
   const bySplit = useMemo(() => new Map(rows.map((row) => [row.split_id, row])), [rows]);
-  const { canBulk: canEdit } = useEntrySelection();
+  const { canSelectSplits: canEdit } = useEntrySelection();
   const { virtual, indexes, top, bottom, measure } = useVirtualRows(
     rows.map((row) => row.split_id),
     scroller,
@@ -821,7 +835,7 @@ const LedgerCard = memo(function LedgerCard({
 });
 
 export function SplitCards({ rows, filtered, order, sortHref }: { rows: SplitRow[]; filtered: boolean } & Sort) {
-  const { canBulk: canEdit } = useEntrySelection();
+  const { canSelectSplits: canEdit } = useEntrySelection();
   const list = useRef<HTMLUListElement>(null);
   const { virtual, indexes, style, measure } = useVirtualCards(
     rows.map((row) => row.split_id),
@@ -901,12 +915,12 @@ const SplitCard = memo(function SplitCard({
         </div>
         {row.associate_name && (
           <p className="m-0 text-xs">
-            <span className="text-muted-foreground">Associado:</span> {row.associate_name}
+            <span className="text-muted-foreground">Associado:</span> {upperCaseName(row.associate_name)}
           </p>
         )}
         {!continued && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <FolderStatus entryId={row.entry_id} filed={row.document_filed} document={row.document} />
+            <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} document={row.document} />
             <AttachmentClip count={row.attachment_count} />
             {(row.external_ids ?? []).length > 0 && <OfxIds ids={row.external_ids ?? []} />}
           </div>

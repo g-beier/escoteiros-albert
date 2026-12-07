@@ -7,6 +7,7 @@ import { InputError, runAction, zodInputError } from "@/lib/action";
 import { cnpjValid, cpfDigits, cpfValid, documentValid, PAYMENT_KINDS, paymentReference } from "@/lib/finance/receipts";
 import { parseMoneyToCents } from "@/lib/money";
 import * as receipts from "@/lib/server/finance/receipts";
+import { registerInvoice, saveInvoiceGroup } from "@/lib/server/finance/revenue-invoices";
 import { financeAdminOrError, financeEditorOrError } from "@/lib/server/session";
 
 export type ReceiptResult = ActionResult & { receiptId?: string };
@@ -163,4 +164,48 @@ export async function saveReceiptSignature(_previous: ActionResult, formData: Fo
       return "Assinatura dos recibos salva.";
     },
   );
+}
+
+export async function registerRevenueInvoice(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => financeEditorOrError("Só Editores do Financeiro registram notas fiscais."),
+    async ({ db, groupId }) => {
+      const parsed = z
+        .object({
+          categoryId: z.union([z.uuid(), z.literal("").transform(() => null)]),
+          invoiceGroupId: z.union([z.uuid(), z.literal("").transform(() => null)]),
+          month: z.iso.date().refine((value) => value.endsWith("-01")),
+          number: z.string().trim().min(1, "Informe o número da nota.").max(60),
+          issuedOn: z.iso.date({ message: "Informe a data de emissão." }),
+          amount: z.string(),
+        })
+        .safeParse(Object.fromEntries(formData));
+      if (!parsed.success) throw zodInputError(parsed.error);
+      const amountCents = parseMoneyToCents(parsed.data.amount);
+      if (!amountCents || !Number.isSafeInteger(amountCents) || amountCents < 0)
+        throw new InputError("Informe o valor da nota.", "amount");
+      await registerInvoice(db, groupId, { ...parsed.data, amountCents });
+      revalidatePath("/financeiro/recibos");
+      revalidatePath("/financeiro");
+      return "Nota fiscal registrada.";
+    },
+  );
+}
+
+export async function saveRevenueInvoiceGroup(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(financeEditorOrError, async ({ db, groupId }) => {
+    const parsed = z
+      .object({
+        id: z.union([z.uuid(), z.literal("").transform(() => null)]),
+        name: z.string().trim().min(2, "Informe o nome do grupo.").max(100),
+        categories: z.array(z.uuid()),
+      })
+      .safeParse({ ...Object.fromEntries(formData), categories: formData.getAll("categories") });
+    if (!parsed.success) throw zodInputError(parsed.error);
+    await saveInvoiceGroup(db, groupId, parsed.data);
+    revalidatePath("/financeiro/configuracoes/recibos");
+    revalidatePath("/financeiro/recibos");
+    revalidatePath("/financeiro");
+    return "Grupo de notas fiscais salvo.";
+  });
 }

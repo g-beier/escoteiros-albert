@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { RegistrationDraft } from "@/lib/finance/registration";
@@ -748,7 +749,7 @@ function LineForm({ debt, categories, onDone }: { debt: Debt; categories: Option
       <DialogHeader>
         <DialogTitle>Editar dívida</DialogTitle>
         <DialogDescription>
-          {debt.associateName}: {debtOriginLabel(debt)}.
+          {debt.associateName && upperCaseName(debt.associateName)}: {debtOriginLabel(debt)}.
           {fromOrigin
             ? " Valor e rubrica vêm da origem."
             : paid
@@ -869,7 +870,8 @@ function RemoveDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
       <DialogHeader>
         <DialogTitle>Excluir dívida</DialogTitle>
         <DialogDescription>
-          {debt.associateName}: {debt.description} ({money(debt.amountCents / 100)}, {dateBR(debt.date)}).
+          {debt.associateName && upperCaseName(debt.associateName)}: {debt.description} ({money(debt.amountCents / 100)}
+          , {dateBR(debt.date)}).
           {debt.items?.length ? " Os itens vendidos voltam ao estoque." : ""} Com pagamento, não exclui: tire o
           pagamento do lançamento antes.
         </DialogDescription>

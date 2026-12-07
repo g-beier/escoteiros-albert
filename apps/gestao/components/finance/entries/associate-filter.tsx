@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useMemo, useState } from "react";
 import { IconSearch, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -54,9 +55,11 @@ function useAppliedSelection(data: ReturnType<typeof useAssociateData>) {
 export function useAssociateSummary() {
   const data = useAssociateData();
   const { values } = useListParams();
-  const names = values(NAME_PARAM).flatMap((id) =>
-    id === NO_ASSOCIATE ? ["(Sem associado)"] : (data.person.get(id)?.name ?? []),
-  );
+  const names = values(NAME_PARAM).flatMap((id) => {
+    if (id === NO_ASSOCIATE) return ["(Sem associado)"];
+    const person = data.person.get(id);
+    return person ? [upperCaseName(person.name)] : [];
+  });
   const divisions = decodeCategorySelection(values(DIVISION_PARAM), data.divisions);
   const covered = new Set(divisions.flatMap((id) => data.descendants[id] ?? []));
   const top = divisions.filter((id) => !covered.has(id)).map((id) => data.divisionLabel.get(id) ?? id);
@@ -198,7 +201,7 @@ export function AssociateFilter({
                 <label className={row}>
                   <Checkbox checked={names.includes(person.id)} onCheckedChange={() => toggleName(person.id)} />
                   <span className="truncate">
-                    {person.name}
+                    {upperCaseName(person.name)}
                     {!person.active && <span className="text-muted-foreground"> (inativo)</span>}
                   </span>
                 </label>

@@ -15,6 +15,7 @@ import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { dateBR, formatCents } from "@/lib/format";
 import * as home from "@/lib/server/finance/home";
+import { invoiceTotals } from "@/lib/server/finance/revenue-invoices";
 import { pageSession } from "@/lib/server/session";
 
 /** Resumo do Financeiro: o ano em números, saldo das contas, valores em aberto (Devedores), mês a mês, últimos lançamentos e mensalidades atrasadas. */
@@ -26,13 +27,14 @@ export default async function FinanceSummary() {
   const year = currentYear();
   const today = todayInSaoPaulo();
 
-  const [months, pendingDocs, accounts, recentRows, overdue, openDebts] = await Promise.all([
+  const [months, pendingDocs, accounts, recentRows, overdue, openDebts, invoiceGroups] = await Promise.all([
     home.yearMonths(db, groupId, year),
     home.pendingDocuments(db, groupId),
     home.accountBalances(db, groupId, today),
     home.recentEntries(db, groupId, today),
     home.overdueFees(db, groupId, year),
     home.openDebtTotals(db, groupId),
+    invoiceTotals(db, groupId, year),
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
@@ -68,7 +70,14 @@ export default async function FinanceSummary() {
       <main
         id="conteudo"
         tabIndex={-1}
-        className={cn(PAGE_BODY, !empty && "xl:min-h-0 xl:flex-1 xl:grid-rows-[auto_auto_minmax(0,1fr)]")}
+        className={cn(
+          PAGE_BODY,
+          !empty && "xl:min-h-0 xl:flex-1",
+          !empty &&
+            (invoiceGroups.length
+              ? "xl:grid-rows-[auto_auto_auto_minmax(0,1fr)]"
+              : "xl:grid-rows-[auto_auto_minmax(0,1fr)]"),
+        )}
       >
         <PageHeader
           title={`Resumo de ${year}`}
@@ -146,6 +155,43 @@ export default async function FinanceSummary() {
               icon={pendingDocs > 0 && <IconFolderExclamation className="size-5" aria-hidden />}
             />
           </section>
+        )}
+
+        {!empty && invoiceGroups.length > 0 && (
+          <details className="surface px-4 py-3 text-sm">
+            <summary className="cursor-pointer font-medium">
+              Notas fiscais por mês e grupo de rubricas ·{" "}
+              {formatCents(invoiceGroups.reduce((total, row) => total + row.pendingCents, 0))} a documentar
+            </summary>
+            <div className="mt-2 max-h-64 overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Mês</TableHead>
+                    <TableHead>Grupo de rubricas</TableHead>
+                    <TableHead className="text-right">Caixa</TableHead>
+                    <TableHead className="text-right">Emitido</TableHead>
+                    <TableHead className="text-right">Documento pendente</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invoiceGroups.map((row) => (
+                    <TableRow key={`${row.month}:${row.scopeId}`}>
+                      <TableCell>{MONTHS[Number(row.month.slice(5, 7)) - 1]}</TableCell>
+                      <TableCell>
+                        <Link href={`/financeiro/recibos?ano=${year}#nota-${row.month}-${row.scopeId}`}>
+                          {row.label}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-right num">{formatCents(row.cashCents)}</TableCell>
+                      <TableCell className="text-right num">{formatCents(row.issuedCents)}</TableCell>
+                      <TableCell className="text-right num">{formatCents(row.pendingCents)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </details>
         )}
 
         {/* Sem movimento no ano, Mês a mês e Últimos lançamentos seriam só zeros: ficam as contas e as mensalidades. */}

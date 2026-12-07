@@ -1,5 +1,6 @@
 import { monthlyTotals, nextDay, recentListStart, recentWindowStart, type MonthTotals } from "@/lib/finance/dashboard";
 import type { LedgerRow } from "@/lib/finance/entry-rows";
+import { listStats } from "./entries";
 import { fetchFeeYear } from "./fees";
 import { overdueRanking } from "@/lib/finance/fees";
 import type { Db } from "@/lib/server/db";
@@ -21,10 +22,7 @@ export async function yearMonths(db: Db, groupId: string, year: number): Promise
 
 /** Lançamentos sem o documento arquivado na pasta. */
 export async function pendingDocuments(db: Db, groupId: string): Promise<number> {
-  return count(
-    db,
-    (sql) => sql`select count(*) from public.ledger_entries where group_id = ${groupId} and not document_filed`,
-  );
+  return (await listStats(db, groupId)).pendingDocs;
 }
 
 /** Valores em aberto (Devedores): quanto falta receber das dívidas e de quantos associados. */

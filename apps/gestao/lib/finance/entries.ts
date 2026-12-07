@@ -9,6 +9,7 @@ export type EditableEntry = {
   accountId: string;
   document: string;
   documentFiled: boolean;
+  documentedSplitCount?: number;
   notes: string;
   totalCents: number;
   createdAt: string;

@@ -163,3 +163,123 @@ test("mostrar e ocultar colunas: por visão, guardado entre visitas", async ({ p
   await expect(table.getByRole("columnheader", { name: /Forma pgto/ })).toBeVisible();
   await expect(entryRow(page, name)).toContainText("PIX");
 });
+
+test("exclusão em lote: exige confirmação e marca para revisar os que falharem", async ({ page }) => {
+  const tag = uniqueName("LoteDel");
+  const okName = `${tag} ok`;
+  const noReviewNoteName = `${tag} sem obs rev`;
+  const withReviewNoteName = `${tag} com obs rev`;
+
+  const issuePaymentReceipt = async (entryName: string) => {
+    await page.goto("/financeiro/lancamentos/movimentacoes");
+    await search(page, tag);
+    await entryRow(page, entryName).getByRole("link", { name: entryName }).click();
+    const section = page.getByRole("region", { name: "Recibos de pagamento" });
+    await section.getByRole("button", { name: "Emitir recibo" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Referente a").fill("pagamento teste");
+    await dialog.getByLabel("Nome completo de quem recebeu").fill("Pessoa Fictícia");
+    await dialog.getByLabel("CPF ou CNPJ de quem recebeu").fill("52998224725");
+    await dialog.getByRole("button", { name: "Emitir recibo" }).click();
+    await expect(page.getByText("Recibo emitido.")).toBeVisible();
+  };
+
+  await createEntry(page, {
+    name: okName,
+    direction: "saida",
+    total: "15,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "pode excluir",
+  });
+  await createEntry(page, {
+    name: noReviewNoteName,
+    direction: "saida",
+    total: "25,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "recibo sem obs de revisão",
+  });
+  await createEntry(page, {
+    name: withReviewNoteName,
+    direction: "saida",
+    total: "35,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "recibo com obs de revisão",
+  });
+
+  await issuePaymentReceipt(noReviewNoteName);
+  await issuePaymentReceipt(withReviewNoteName);
+  await page.getByRole("button", { name: "Sinalizar para revisar…" }).click();
+  const flagDialog = page.getByRole("dialog");
+  await flagDialog.getByLabel("Motivo").fill("Conferir comprovante");
+  await flagDialog.getByRole("button", { name: "Sinalizar" }).click();
+  await expect(page.getByText("Lançamento sinalizado para revisar.")).toBeVisible();
+
+  await page.goto("/financeiro/lancamentos/movimentacoes");
+  await search(page, tag);
+  for (const name of [okName, noReviewNoteName, withReviewNoteName]) {
+    await entryRow(page, name).getByRole("checkbox").check();
+  }
+
+  const bulkBar = page.getByRole("region", { name: "Ações em lote" });
+  await bulkBar.getByRole("button", { name: "Excluir…" }).click();
+  const confirmDialog = page.getByRole("dialog", { name: "Excluir 3 lançamentos?" });
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirmDialog).toHaveCount(0);
+  await expect(entryRow(page, okName)).toBeVisible();
+
+  await bulkBar.getByRole("button", { name: "Excluir…" }).click();
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: "Excluir 3 lançamentos" }).click();
+
+  await expect(
+    page.getByText(/1 lançamento excluído\. 2 não puderam ser excluídos e ficaram para revisar/),
+  ).toBeVisible();
+  await expect(entryRow(page, okName)).toHaveCount(0);
+  await expect(entryRow(page, noReviewNoteName)).toContainText("Revisar");
+  await expect(entryRow(page, withReviewNoteName)).toContainText("Revisar");
+
+  await entryRow(page, noReviewNoteName).getByRole("link", { name: noReviewNoteName }).click();
+  await expect(page.getByRole("note")).not.toContainText("Tentativa de exclusão em lote:");
+  await expect(page.getByLabel("Observações (opcional)")).toHaveValue(/Tentativa de exclusão em lote:/);
+
+  await page.goto("/financeiro/lancamentos/movimentacoes");
+  await search(page, tag);
+  await entryRow(page, withReviewNoteName).getByRole("link", { name: withReviewNoteName }).click();
+  await expect(page.getByRole("note")).toContainText("Conferir comprovante");
+  await expect(page.getByRole("note")).toContainText("Tentativa de exclusão em lote:");
+  await expect(page.getByLabel("Observações (opcional)")).not.toHaveValue(/Tentativa de exclusão em lote:/);
+
+  // Sucesso total em lote
+  const allOk1 = `${tag} lote ok 1`;
+  const allOk2 = `${tag} lote ok 2`;
+  await createEntry(page, {
+    name: allOk1,
+    direction: "saida",
+    total: "10,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "ok 1",
+  });
+  await createEntry(page, {
+    name: allOk2,
+    direction: "saida",
+    total: "20,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "ok 2",
+  });
+  await page.goto("/financeiro/lancamentos/movimentacoes");
+  await search(page, tag);
+  await entryRow(page, allOk1).getByRole("checkbox").check();
+  await entryRow(page, allOk2).getByRole("checkbox").check();
+  await bulkBar.getByRole("button", { name: "Excluir…" }).click();
+  const okDialog = page.getByRole("dialog", { name: "Excluir 2 lançamentos?" });
+  await okDialog.getByRole("button", { name: "Excluir 2 lançamentos" }).click();
+  await expect(page.getByText("2 lançamentos excluídos.")).toBeVisible();
+  await expect(entryRow(page, allOk1)).toHaveCount(0);
+  await expect(entryRow(page, allOk2)).toHaveCount(0);
+});

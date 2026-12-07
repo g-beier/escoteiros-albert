@@ -215,4 +215,51 @@ describe("sinalizar para revisar (065)", () => {
   it("revisão sem motivo não lista mudanças", () => {
     expect(describeHistory([row("ledger_entry.reviewed", {})], names)[0].changes).toEqual([]);
   });
+
+  it("registra falha de exclusão em lote com o campo atualizado", () => {
+    const [inReview, inNotes] = describeHistory(
+      [
+        row(
+          "ledger_entry.delete_failed",
+          {
+            error: "Lançamento com recibo de doação nº 1/2026 emitido: cancele o recibo antes",
+            field: "review_note",
+            note: "Tentativa de exclusão em lote: Lançamento com recibo de doação nº 1/2026 emitido: cancele o recibo antes",
+          },
+          1,
+        ),
+        row(
+          "ledger_entry.delete_failed",
+          {
+            error: "Este lançamento gerou dívida que já tem pagamento",
+            field: "notes",
+            note: "Tentativa de exclusão em lote: Este lançamento gerou dívida que já tem pagamento",
+          },
+          2,
+        ),
+      ],
+      names,
+    ).sort((a, b) => a.id - b.id);
+    expect(inReview).toMatchObject({
+      title: "Tentativa de exclusão em lote falhou",
+      changes: [
+        { label: "Motivo", after: "Lançamento com recibo de doação nº 1/2026 emitido: cancele o recibo antes" },
+        {
+          label: "Observação de revisão",
+          after:
+            "+ Tentativa de exclusão em lote: Lançamento com recibo de doação nº 1/2026 emitido: cancele o recibo antes",
+        },
+      ],
+    });
+    expect(inNotes).toMatchObject({
+      title: "Tentativa de exclusão em lote falhou",
+      changes: [
+        { label: "Motivo", after: "Este lançamento gerou dívida que já tem pagamento" },
+        {
+          label: "Observações",
+          after: "+ Tentativa de exclusão em lote: Este lançamento gerou dívida que já tem pagamento",
+        },
+      ],
+    });
+  });
 });

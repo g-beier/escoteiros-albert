@@ -68,7 +68,7 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
 
   await test.step("emite pelo menu do rateio de doação no Detalhamento", async () => {
     await page.goto(`/financeiro/lancamentos/detalhamento?de=tudo&q=${encodeURIComponent(entryName)}`);
-    const row = page.getByRole("row").filter({ hasText: entryName });
+    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: entryName, exact: true }) });
     await row.getByRole("button", { name: "Ações do lançamento" }).click();
     await page.getByRole("menuitem", { name: "Emitir recibo…" }).click();
     const dialog = page.getByRole("dialog");
@@ -202,4 +202,90 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
         .filter({ hasText: "Pessoa Fictícia" }),
     ).toContainText(expenseName);
   });
+});
+
+test("Comprovantes configura rubricas e registra uma nota para o grupo", async ({ page }) => {
+  const gid = literal(psql(`select ${group};`));
+  const userId = literal(psql(`select id from auth.users where email = ${literal(E2E_ADMIN_EMAIL)};`));
+  const groupName = uniqueName("Grupo de notas");
+  const categoryNames = [uniqueName("Receita A"), uniqueName("Receita B")];
+  const invoiceNumber = uniqueName("NF");
+  const referenceYear = "2026";
+  const categories = psql(`
+    begin;
+    select set_config('request.jwt.claims', json_build_object('sub', ${userId}, 'role', 'authenticated')::text, true) \\g /dev/null
+    set local role authenticated;
+    select string_agg(public.create_category(${gid}, root.id, names.name, null)::text, '|')
+    from public.categories root
+    cross join (values (${literal(categoryNames[0])}), (${literal(categoryNames[1])})) names(name)
+    where root.group_id = ${gid} and root.kind = 'receita' and root.parent_id is null;
+    commit;`).split("|");
+
+  let revenueEntryId = "";
+  try {
+    revenueEntryId = psql(`
+      begin;
+      select set_config('request.jwt.claims', json_build_object('sub', ${userId}, 'role', 'authenticated')::text, true) \\g /dev/null
+      set local role authenticated;
+      select public.create_ledger_entry(${gid}, '${referenceYear}-11-12', ${literal(uniqueName("Receita agrupada"))},
+        (select id from public.payment_methods where group_id = ${gid} and name = 'PIX'), null, false, 10000,
+        jsonb_build_array(
+          jsonb_build_object('category_id', ${literal(categories[0])}, 'amount_cents', 6000, 'description', 'Receita A'),
+          jsonb_build_object('category_id', ${literal(categories[1])}, 'amount_cents', 4000, 'description', 'Receita B')
+        ), (select id from public.accounts where group_id = ${gid} and name = ${literal(E2E_ACCOUNTS[0])}));
+      commit;`);
+
+    await page.goto("/financeiro/configuracoes/recibos");
+    await page.getByRole("button", { name: "Novo grupo" }).click();
+    const setup = page.getByRole("dialog");
+    await setup.getByLabel("Nome do grupo").fill(groupName);
+    for (const category of categoryNames) await setup.getByRole("checkbox", { name: new RegExp(category) }).check();
+    await setup.getByRole("button", { name: "Salvar grupo" }).click();
+    await expect(setup).toBeHidden();
+
+    await page.goto(`/financeiro/recibos?ano=${referenceYear}`);
+    await expect(page.getByRole("heading", { name: "Comprovantes", exact: true })).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: groupName });
+    await expect(row).toContainText(/100,00/);
+    await row.getByRole("link", { name: groupName }).click();
+    const detailTable = page.getByRole("region", { name: "Detalhamento", exact: true });
+    const splitA = detailTable
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: "Receita A", exact: true }) });
+    const splitB = detailTable
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: "Receita B", exact: true }) });
+    await splitA.getByRole("checkbox", { name: /Selecionar/ }).click();
+    await page
+      .getByRole("region", { name: "Ações em lote" })
+      .getByRole("button", { name: "Documentos", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Marcar como documentados" }).click();
+    await expect(splitA.getByRole("button", { name: /^Arquivado/ })).toBeVisible();
+    await expect(splitB.getByRole("button", { name: /^Pendente/ })).toBeVisible();
+    await page.goto(`/financeiro/recibos?ano=${referenceYear}`);
+
+    await row.getByRole("button", { name: "Registrar nota emitida" }).click();
+    const invoice = page.getByRole("dialog");
+    await invoice.getByLabel("Número da nota").fill(invoiceNumber);
+    await invoice.getByLabel("Valor da nota").fill("75,00");
+    await expect(invoice.getByText(/Diferença para o caixa.*25,00/)).toBeVisible();
+    await invoice.getByRole("button", { name: "Registrar nota" }).click();
+    await expect(invoice).toBeHidden();
+    await expect(row).toContainText(/75,00/);
+    await expect(row).toContainText(/25,00 abaixo do caixa/);
+    await expect(row.getByRole("cell").nth(4)).toHaveText(/0,00/);
+    await row.getByRole("link", { name: groupName }).click();
+    await expect(page.getByText(`NF ${invoiceNumber}`, { exact: true })).toHaveCount(2);
+  } finally {
+    psql(`
+      delete from public.revenue_invoices where group_id = ${gid} and number = ${literal(invoiceNumber)};
+      delete from public.revenue_invoice_groups where group_id = ${gid} and name = ${literal(groupName)};
+      begin;
+      select set_config('request.jwt.claims', json_build_object('sub', ${userId}, 'role', 'authenticated')::text, true) \\g /dev/null
+      set local role authenticated;
+      ${revenueEntryId ? `select public.delete_ledger_entry(${literal(revenueEntryId)});` : ""}
+      commit;
+      delete from public.categories where group_id = ${gid} and id in (${categories.map(literal).join(", ")});`);
+  }
 });

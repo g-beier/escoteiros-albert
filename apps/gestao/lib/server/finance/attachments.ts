@@ -96,3 +96,19 @@ export async function pathsForEntry(db: Db, entryId: string): Promise<string[]> 
     )
   ).map((row) => row.storage_path);
 }
+
+/** Caminhos dos arquivos de vários lançamentos, agrupados por lançamento. */
+export async function pathsForEntries(db: Db, entryIds: string[]): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (!entryIds.length) return map;
+  const list = await rows<{ entry_id: string; storage_path: string }>(
+    db,
+    (sql) => sql`select entry_id, storage_path from public.entry_attachments where entry_id = any(${entryIds}::uuid[])`,
+  );
+  for (const row of list) {
+    const paths = map.get(row.entry_id) ?? [];
+    paths.push(row.storage_path);
+    map.set(row.entry_id, paths);
+  }
+  return map;
+}

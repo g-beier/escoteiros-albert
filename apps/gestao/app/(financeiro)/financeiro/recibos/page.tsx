@@ -1,3 +1,5 @@
+import { RevenueInvoices } from "@/components/finance/receipts/revenue-invoices";
+import { invoicesForYear, invoiceTotals, invoiceYears } from "@/lib/server/finance/revenue-invoices";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { PendingDonations } from "@/components/finance/receipts/pending-donations";
@@ -11,7 +13,7 @@ import * as receipts from "@/lib/server/finance/receipts";
 import { pageMember } from "@/lib/server/session";
 import { notFound } from "next/navigation";
 
-export const metadata = { title: "Recibos · GEAS Financeiro" };
+export const metadata = { title: "Comprovantes · GEAS Financeiro" };
 
 /**
  * Recibos do ano (`?ano=`): de doação (emitidos em lançamentos de receita) e de pagamento (em despesas), cada tipo com a
@@ -24,13 +26,16 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const thisYear = currentYear();
   const requested = Number((await searchParams).ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
-  const [list, withReceipts, pending, signature] = await Promise.all([
+  const [list, withReceipts, pending, signature, totals, invoices, invoiceReferenceYears] = await Promise.all([
     receipts.listForYear(db, groupId, year),
     receipts.years(db, groupId),
     receipts.pending(db, groupId),
     member.finance.canReview ? receipts.currentSignature(db, groupId) : null,
+    invoiceTotals(db, groupId, year),
+    invoicesForYear(db, groupId, year),
+    invoiceYears(db, groupId),
   ]);
-  const years = [...new Set([thisYear, year, ...withReceipts])].sort((a, b) => b - a);
+  const years = [...new Set([thisYear, year, ...withReceipts, ...invoiceReferenceYears])].sort((a, b) => b - a);
   const kinds = (["doacao", "pagamento"] as const).map((kind) => {
     const ofKind = list.filter((r) => r.kind === kind);
     const valid = ofKind.filter((r) => !r.canceledAt);
@@ -42,8 +47,8 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
       <AppHeader member={member} current="/financeiro/recibos" />
       <PageBody className="gap-4">
         <PageHeader
-          title="Recibos"
-          crumbs={[{ label: "Recibos" }]}
+          title="Comprovantes"
+          crumbs={[{ label: "Comprovantes" }]}
           actions={
             <YearSelect
               year={year}
@@ -53,7 +58,13 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
               }))}
             />
           }
-          description="Recibos de doação saem de lançamentos de receita; recibos de pagamento, de despesas. Cada tipo é numerado por ano do recebimento, e o número de um recibo cancelado fica reservado."
+          description="Confira as notas fiscais das receitas e consulte os recibos de doação e de pagamento."
+        />
+        <RevenueInvoices
+          totals={totals}
+          invoices={invoices}
+          today={todayInSaoPaulo()}
+          canEdit={member.finance.canReview}
         />
         {pending.length > 0 && (
           <PendingDonations

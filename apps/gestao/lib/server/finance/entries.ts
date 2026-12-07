@@ -18,7 +18,7 @@ import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import type { AuditRow } from "@/lib/finance/entry-history";
 import { toRpcSplits, type EntryInput } from "@/lib/finance/entry-schema";
 import { removeFiles } from "@/lib/server/files";
-import { pathsForEntry } from "./attachments";
+import { pathsForEntries, pathsForEntry } from "./attachments";
 import { associateFilterData } from "./associates";
 import { expandDivisionTokens } from "@/lib/finance/associate-filter";
 
@@ -206,6 +206,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     account_id: string;
     document: string | null;
     document_filed: boolean;
+    documented_split_count: number;
     notes: string | null;
     total_cents: number;
     created_at: string;
@@ -218,6 +219,8 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     (sql) => sql`
     select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.document, e.document_filed, e.notes, e.total_cents, e.created_at,
       e.updated_at, e.review_status, e.review_note,
+      (select count(*)::int from public.entry_splits s where s.entry_id = e.id
+        and (s.revenue_invoice_id is not null or coalesce(s.document_filed, e.document_filed))) as documented_split_count,
       coalesce((select json_agg(json_build_object('id', s.id, 'category_id', s.category_id, 'amount_cents', s.amount_cents,
         'description', s.description, 'associate_id', s.associate_id, 'created_at', s.created_at, 'debt_id', s.debt_id,
         'items', coalesce((select json_agg(json_build_object('lot_id', i.lot_id, 'quantity', i.quantity, 'unit_price_cents', i.unit_price_cents)
@@ -250,6 +253,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     accountId: data.account_id,
     document: data.document ?? "",
     documentFiled: data.document_filed,
+    documentedSplitCount: data.documented_split_count,
     notes: data.notes ?? "",
     totalCents: data.total_cents,
     createdAt: data.created_at,
@@ -309,14 +313,22 @@ export async function history(db: Db, entryId: string): Promise<AuditRow[]> {
 
 // Lista ---------------------------------------------------------------------------------------------
 
-/** Números da tela de lista: documentos pendentes, primeira e última data (anos da exportação). */
-export async function listStats(db: Db, groupId: string) {
-  const stats = await one<{ pending: number; first: string | null; last: string | null }>(
-    db,
-    (sql) => sql`
-    select count(*) filter (where not document_filed) as pending, min(entry_date) as first, max(entry_date) as last
-    from public.ledger_entries where group_id = ${groupId}`,
-  );
+/** Pendência de documentação agregada por lançamento ou por rateio, sem carregar dados de conciliação. */
+export async function listStats(db: Db, groupId: string, view: EntryView = "movimentacoes") {
+  const stats = await one<{ pending: number; first: string | null; last: string | null }>(db, (sql) => {
+    const pendingSplit = sql`s.revenue_invoice_id is null and not coalesce(s.document_filed, e.document_filed)`;
+    const pending =
+      view === "detalhamento"
+        ? pendingSplit
+        : sql`coalesce((select bool_or(${pendingSplit}) from public.entry_splits s where s.entry_id = e.id),
+          not e.document_filed)`;
+    return sql`
+        select count(*) filter (where ${pending})::int as pending,
+          min(e.entry_date) as first, max(e.entry_date) as last
+        from public.ledger_entries e
+        ${view === "detalhamento" ? sql`join public.entry_splits s on s.entry_id = e.id` : sql``}
+        where e.group_id = ${groupId}`;
+  });
   return { pendingDocs: stats?.pending ?? 0, firstDate: stats?.first ?? undefined, lastDate: stats?.last ?? undefined };
 }
 
@@ -356,6 +368,25 @@ export async function create(db: Db, groupId: string, input: EntryInput): Promis
   return (await rpc(db, "create_ledger_entry", { p_group_id: groupId, ...entryArgs(input) })) as string;
 }
 
+export async function createRenewal(
+  db: Db,
+  groupId: string,
+  input: EntryInput,
+  renewal: { requestId: string; associateId: string },
+): Promise<string> {
+  const args = entryArgs(input);
+  const id = await value<string>(
+    db,
+    (sql) => sql`
+    select public.registration_renew(${renewal.requestId}::uuid, ${groupId}::uuid, ${renewal.associateId}::uuid,
+      ${args.p_entry_date}::date, ${args.p_name}, ${args.p_payment_method_id}::uuid, ${args.p_document},
+      ${args.p_document_filed}, ${args.p_total_cents}::bigint, ${sql.json(args.p_splits)},
+      ${args.p_account_id}::uuid, ${args.p_notes})`,
+  );
+  if (!id) throw new Error("A renovação não retornou o lançamento.");
+  return id;
+}
+
 export async function update(db: Db, entryId: string, input: EntryInput) {
   await rpc(db, "update_ledger_entry", { p_entry_id: entryId, ...entryArgs(input) });
 }
@@ -367,6 +398,31 @@ export async function remove(db: Db, entryId: string) {
   await removeFiles(db, ATTACHMENT_BUCKET, paths).catch((error) =>
     console.error("remover anexos do lançamento excluído", entryId, (error as Error).message),
   );
+}
+
+export type BulkDeleteFailure = { id: string; reason: string; field: "review_note" | "notes" };
+export type BulkDeleteSummary = { deletedIds: string[]; deleted: number; failed: BulkDeleteFailure[] };
+
+/** Exclui lançamentos em lote; os que falham ficam para revisar com o motivo na observação. */
+export async function removeMany(db: Db, groupId: string, entryIds: string[]): Promise<BulkDeleteSummary> {
+  const pathsByEntry = await pathsForEntries(db, entryIds);
+  const raw = ((await rpc(db, "delete_ledger_entries", { p_group_id: groupId, p_entry_ids: entryIds })) ?? {}) as {
+    deleted_ids?: string[];
+    deleted?: number;
+    failed?: BulkDeleteFailure[];
+  };
+  const deletedIds = raw.deleted_ids ?? [];
+  const deletedPaths = deletedIds.flatMap((id) => pathsByEntry.get(id) ?? []);
+  if (deletedPaths.length > 0) {
+    await removeFiles(db, ATTACHMENT_BUCKET, deletedPaths).catch((error) =>
+      console.error("remover anexos dos lançamentos excluídos", deletedIds, (error as Error).message),
+    );
+  }
+  return {
+    deletedIds,
+    deleted: raw.deleted ?? deletedIds.length,
+    failed: raw.failed ?? [],
+  };
 }
 
 export async function setDocumentFiled(db: Db, entryId: string, filed: boolean) {
@@ -517,4 +573,12 @@ export async function mergeEntries(
 /** Cada rateio marcado vira um lançamento próprio (014); devolve quantos foram criados. */
 export async function splitEntries(db: Db, groupId: string, splitIds: string[]): Promise<number> {
   return (await rpc(db, "split_ledger_entry_splits", { p_group_id: groupId, p_split_ids: splitIds })) as number;
+}
+
+export async function setSplitDocumentsFiled(db: Db, groupId: string, splitIds: string[], filed: boolean) {
+  return value<number>(
+    db,
+    (sql) => sql`
+    select public.set_split_documents_filed(${groupId}::uuid, ${splitIds}::uuid[], ${filed})`,
+  );
 }

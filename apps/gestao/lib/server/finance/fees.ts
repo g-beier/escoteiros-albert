@@ -197,6 +197,9 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
       relativeAssociateId: l.relative_associate_id,
     })),
   );
+  for (const associate of associates.data) {
+    if (associate.branch === "pioneiro") payers[associate.id] ??= { key: associate.id, name: associate.name };
+  }
   // adulto é isento por padrão (070), a não ser que tenha escolhido pagar no ano
   const fees: FeeExemption[] = withAdultExemptions(
     associates.data,

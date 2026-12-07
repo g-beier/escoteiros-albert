@@ -183,6 +183,21 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
     }
     case "ledger_entry.deleted":
       return { title: "Lançamento excluído", changes: [] };
+    case "ledger_entry.delete_failed":
+      return {
+        title: "Tentativa de exclusão em lote falhou",
+        changes: [
+          ...(typeof details.error === "string" ? [{ label: "Motivo", after: details.error }] : []),
+          ...(typeof details.note === "string"
+            ? [
+                {
+                  label: details.field === "review_note" ? "Observação de revisão" : "Observações",
+                  after: `+ ${details.note}`,
+                },
+              ]
+            : []),
+        ],
+      };
     case "ledger_entry.merged":
       return { title: "Agrupado em outro lançamento (este deixou de existir)", changes: [] };
     case "ledger_entry.quick":

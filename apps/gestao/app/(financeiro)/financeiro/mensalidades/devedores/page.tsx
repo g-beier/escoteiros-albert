@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { AppHeader } from "@/components/finance/app-header";
 import { DebtsManager } from "@/components/finance/debts/debts-manager";
 import { FeeTabs, feeCrumbs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
@@ -71,7 +72,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           saleLots={catalogs?.saleLots ?? []}
           associates={associates.map((a) => ({
             value: a.id,
-            label: a.section ? `${a.name} (${a.section})` : a.name,
+            label: a.section ? `${upperCaseName(a.name)} (${a.section})` : upperCaseName(a.name),
             active: a.active,
           }))}
         />

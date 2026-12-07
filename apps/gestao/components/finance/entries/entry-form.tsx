@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -278,6 +279,7 @@ export function EntryForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const renewalRequest = useRef<string | null>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [receiving, setReceiving] = useState(false);
@@ -329,7 +331,7 @@ export function EntryForm({
       paymentMethods: visibleOptions(catalogs.paymentMethods, [draft.paymentMethodId]),
       accounts: visibleOptions(catalogs.accounts, [saved.accountId]),
       associates: visibleOptions(
-        catalogs.associates,
+        catalogs.associates.map((associate) => ({ ...associate, name: upperCaseName(associate.name) })),
         [...draft.splits.map((s) => s.associateId), ...draft.debtLines.map((l) => l.associateId)],
         "inativo",
       ),
@@ -578,12 +580,16 @@ export function EntryForm({
         amountCents: magnitude(l.amount),
       })),
     };
+    const renewal =
+      registration?.direction === "saida"
+        ? { associateId: registration.associateId, requestId: (renewalRequest.current ??= crypto.randomUUID()) }
+        : undefined;
     startTransition(async () => {
       const result = entry
         ? await updateEntry(entry.id, payload)
         : fromLine
           ? await createEntryFromStatementLine(fromLine.id, payload)
-          : await createEntry(payload);
+          : await createEntry(payload, renewal);
       showActionError(formRef.current, result, ENTRY_FIELD_IDS);
       if (result.error) return;
       if (!entry) {
@@ -741,8 +747,13 @@ export function EntryForm({
                 onCheckedChange={(checked) => update({ documentFiled: checked === true })}
                 disabled={readOnly}
               />
-              Documento arquivado
+              Documento do lançamento arquivado
             </Label>
+            {entry && (
+              <p className="num text-xs text-muted-foreground sm:col-span-2">
+                {entry.documentedSplitCount ?? 0} de {entry.splits.length} rateios documentados
+              </p>
+            )}
           </div>
         )}
         {onlyDebt && !onlyDebtSales && (
@@ -1164,7 +1175,7 @@ function ReceiveDialog({
 }) {
   const available = openDebts.filter((debt) => !used.includes(debt.id));
   const associateOptions = [...new Set(available.map((debt) => debt.associate_id))]
-    .map((id) => ({ value: id, label: associateName(id) }))
+    .map((id) => ({ value: id, label: upperCaseName(associateName(id)) }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   const [associateId, setAssociateId] = useState(associateOptions.length === 1 ? associateOptions[0].value : "");
   const lines = available.filter((debt) => debt.associate_id === associateId);

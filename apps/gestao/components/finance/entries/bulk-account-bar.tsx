@@ -13,17 +13,20 @@ import {
   IconFlag,
   IconFolderCheck,
   IconFolderExclamation,
+  IconTrash,
   IconUser,
   IconX,
 } from "@tabler/icons-react";
 import {
   type MergeData,
+  deleteEntries,
   mergeSplitEntries,
   moveEntriesAccount,
   reviewEntries,
   setEntriesFiled,
   setEntriesPaymentMethod,
   setSplitsAssociate,
+  setSplitsFiled,
   setSplitsCategory,
   splitSplitEntries,
 } from "@/app/actions";
@@ -54,7 +57,7 @@ import { EntryNameLabel } from "./entry-name-label";
 import { useEntrySelection, type SelectedEntry } from "./entry-editor";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-type Dialogs = "conta" | "forma" | "rubrica" | "associado" | "agrupar" | "desagrupar" | "sinalizar" | null;
+type Dialogs = "conta" | "forma" | "rubrica" | "associado" | "agrupar" | "desagrupar" | "sinalizar" | "excluir" | null;
 
 /** Barra em lote, acima da lista: contagem, ações e limpar. */
 function Bar({
@@ -100,6 +103,8 @@ function BulkDialog({
   title,
   description,
   confirm,
+  pendingLabel = "Salvando…",
+  destructive,
   disabled,
   pending,
   onConfirm,
@@ -110,16 +115,18 @@ function BulkDialog({
   title: string;
   description: ReactNode;
   confirm: string;
+  pendingLabel?: string;
+  destructive?: boolean;
   disabled: boolean;
   pending: boolean;
   onConfirm: () => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !pending) onClose();
       }}
     >
       <DialogContent className="w-[min(32rem,calc(100%-2rem))]">
@@ -135,13 +142,13 @@ function BulkDialog({
             if (!disabled && !pending) onConfirm();
           }}
         >
-          <div className="grid gap-1.5">{children}</div>
+          {children && <div className="grid gap-1.5">{children}</div>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={disabled || pending}>
-              {pending ? "Salvando…" : confirm}
+            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={disabled || pending}>
+              {pending ? pendingLabel : confirm}
             </Button>
           </DialogFooter>
         </form>
@@ -156,7 +163,7 @@ function BulkDialog({
  * para revisar com um motivo (065).
  */
 export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[]; paymentMethods: Option[] }) {
-  const { canBulk, selected, clearSelection, override } = useEntrySelection();
+  const { canBulk, selected, clearSelection, override, reloadList } = useEntrySelection();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [accountId, setAccountId] = useState("");
   const [methodId, setMethodId] = useState("");
@@ -167,6 +174,7 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
 
   const entries = [...selected.entries()];
   const ids = entries.map(([id]) => id);
+  const reconciledCount = entries.filter(([, entry]) => entry.reconciled).length;
   const target = accounts.find((account) => account.value === accountId);
   const moving = target ? entries.filter(([, entry]) => entry.accountName !== target.label) : [];
   const unlinking = moving.filter(([, entry]) => entry.reconciled).length;
@@ -221,7 +229,7 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
         toast.error(result.error);
         return;
       }
-      for (const id of ids) override(id, { filed });
+      reloadList();
       toast.success(
         result.changed
           ? `${plural(result.changed, "lançamento", "lançamentos")} com documentos ${filed ? "arquivados" : "pendentes"}.`
@@ -244,6 +252,32 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
           ? `${plural(result.reviewed, "lançamento marcado", "lançamentos marcados")} como revisado.`
           : "Nenhum dos selecionados estava para revisar.",
       );
+      done();
+    });
+  }
+
+  function remove() {
+    startTransition(async () => {
+      const result = await deleteEntries(ids);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      const deletedIds = result.deletedIds ?? [];
+      const failed = result.failed ?? [];
+      for (const id of deletedIds) override(id, { deleted: true });
+      for (const item of failed) override(item.id, { reviewed: false });
+      if (failed.length > 0 && deletedIds.length > 0) {
+        toast.error(
+          `${plural(deletedIds.length, "lançamento excluído", "lançamentos excluídos")}. ${plural(failed.length, "não pôde ser excluído e ficou", "não puderam ser excluídos e ficaram")} para revisar (veja a observação).`,
+        );
+      } else if (failed.length > 0) {
+        toast.error(
+          `${plural(failed.length, "lançamento não pôde ser excluído e ficou", "lançamentos não puderam ser excluídos e ficaram")} para revisar (veja a observação).`,
+        );
+      } else {
+        toast.info(`${plural(deletedIds.length, "lançamento excluído", "lançamentos excluídos")}.`);
+      }
       done();
     });
   }
@@ -278,6 +312,9 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
       </Button>
       <Button variant="outline" onClick={() => setDialog("sinalizar")} disabled={pending}>
         <IconFlag data-icon="inline-start" /> Sinalizar para revisar…
+      </Button>
+      <Button variant="destructive" onClick={() => setDialog("excluir")} disabled={pending}>
+        <IconTrash data-icon="inline-start" /> Excluir…
       </Button>
       <FlagReviewDialog
         entryIds={ids}
@@ -347,6 +384,35 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
           placeholder="Escolha a forma…"
         />
       </BulkDialog>
+      <BulkDialog
+        open={dialog === "excluir"}
+        onClose={() => setDialog(null)}
+        title={`Excluir ${plural(selected.size, "lançamento", "lançamentos")}?`}
+        pending={pending}
+        pendingLabel="Excluindo…"
+        confirm={`Excluir ${plural(selected.size, "lançamento", "lançamentos")}`}
+        destructive
+        disabled={false}
+        onConfirm={remove}
+        description={
+          <>
+            Os lançamentos selecionados, todos os seus rateios e os comprovantes anexados serão excluídos (junto com as
+            linhas de dívida que geraram sem pagamentos). Os que não puderem ser excluídos ficam para revisar com o
+            motivo na observação. A exclusão fica registrada na auditoria.
+          </>
+        }
+      >
+        {reconciledCount > 0 ? (
+          <p className="m-0 rounded-md border border-caution/40 bg-caution-soft px-3 py-2 text-xs text-foreground">
+            {plural(
+              reconciledCount,
+              "lançamento selecionado está conciliado",
+              "lançamentos selecionados estão conciliados",
+            )}{" "}
+            com o extrato: ao excluir, a conciliação será desfeita e as linhas do extrato voltarão a ficar abertas.
+          </p>
+        ) : null}
+      </BulkDialog>
     </Bar>
   );
 }
@@ -366,12 +432,12 @@ export function BulkSplitBar({
   accounts: Option[];
   paymentMethods: Option[];
 }) {
-  const { canBulk, selected, clearSelection, override, reloadList } = useEntrySelection();
+  const { canBulk, canSelectSplits, selected, clearSelection, override, reloadList } = useEntrySelection();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [categoryId, setCategoryId] = useState("");
   const [associateId, setAssociateId] = useState("");
   const [pending, startTransition] = useTransition();
-  if (!canBulk || selected.size === 0) return null;
+  if (!canSelectSplits || selected.size === 0) return null;
 
   const ids = [...selected.keys()];
   const entryCount = new Set([...selected.values()].map((entry) => entry.entryId)).size;
@@ -385,6 +451,23 @@ export function BulkSplitBar({
     setAssociateId("");
   };
   const count = plural(selected.size, "rateio", "rateios");
+
+  function file(filed: boolean) {
+    startTransition(async () => {
+      const result = await setSplitsFiled(ids, filed);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      reloadList();
+      toast.success(
+        result.changed
+          ? `${plural(result.changed, "Rateio atualizado", "Rateios atualizados")}.`
+          : "Os selecionados já estão nessa situação ou têm nota fiscal vinculada.",
+      );
+      done();
+    });
+  }
 
   function changeCategory() {
     if (!category) return;
@@ -456,23 +539,40 @@ export function BulkSplitBar({
       onClear={clearSelection}
       pending={pending}
     >
-      <Button variant="outline" onClick={() => setDialog("rubrica")} disabled={pending}>
-        <IconCategory data-icon="inline-start" /> Trocar rubrica
-      </Button>
-      <Button variant="outline" onClick={() => setDialog("associado")} disabled={pending}>
-        <IconUser data-icon="inline-start" /> Associado
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => setDialog("agrupar")}
-        disabled={pending || entryCount < 2}
-        title={entryCount < 2 ? "Marque rateios de pelo menos dois lançamentos" : undefined}
-      >
-        <IconArrowsJoin data-icon="inline-start" /> Agrupar
-      </Button>
-      <Button variant="outline" onClick={() => setDialog("desagrupar")} disabled={pending}>
-        <IconArrowsSplit data-icon="inline-start" /> Desagrupar
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" disabled={pending} />}>
+          <IconFolderCheck data-icon="inline-start" /> Documentos <IconChevronDown data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onClick={() => file(true)}>
+            <IconFolderCheck /> Marcar como documentados
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => file(false)}>
+            <IconFolderExclamation /> Marcar como pendentes
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {canBulk && (
+        <>
+          <Button variant="outline" onClick={() => setDialog("rubrica")} disabled={pending}>
+            <IconCategory data-icon="inline-start" /> Trocar rubrica
+          </Button>
+          <Button variant="outline" onClick={() => setDialog("associado")} disabled={pending}>
+            <IconUser data-icon="inline-start" /> Associado
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setDialog("agrupar")}
+            disabled={pending || entryCount < 2}
+            title={entryCount < 2 ? "Marque rateios de pelo menos dois lançamentos" : undefined}
+          >
+            <IconArrowsJoin data-icon="inline-start" /> Agrupar
+          </Button>
+          <Button variant="outline" onClick={() => setDialog("desagrupar")} disabled={pending}>
+            <IconArrowsSplit data-icon="inline-start" /> Desagrupar
+          </Button>
+        </>
+      )}
 
       {dialog === "agrupar" && (
         <MergeDialog

@@ -17,6 +17,8 @@ import { CATALOG_KINDS } from "@/lib/finance/catalogs";
 import { sortCategories } from "@/lib/finance/categories";
 import * as registry from "@/lib/server/finance/registry";
 import * as receipts from "@/lib/server/finance/receipts";
+import { InvoiceGroupSettings } from "@/components/finance/receipts/invoice-group-settings";
+import { invoiceGroupSettings } from "@/lib/server/finance/revenue-invoices";
 import { ReceiptSettingsForm } from "@/components/finance/receipts/receipt-settings-form";
 
 const TABS = {
@@ -29,7 +31,7 @@ const TABS = {
   perfis:
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Defina os vencimentos e valores das mensalidades e os dados sugeridos nos lançamentos de registro.",
-  recibos: "Nome, CPF e assinatura do presidente impressos nos recibos de doação.",
+  recibos: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -49,12 +51,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     feePrices,
     signature,
     registration,
+    invoiceGroups,
   ] = await Promise.all([
     registry.settingsCatalogs(db, groupId),
     fetchFeeSettings(db, groupId),
     fetchFeePrices(db, groupId),
     tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
     tab === "mensalidades" ? fetchRegistrationSettings(db, groupId) : null,
+    tab === "recibos" ? invoiceGroupSettings(db, groupId) : null,
   ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
 
@@ -132,8 +136,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
             currentYear={currentYear()}
           />
         )}
-        {tab === "recibos" && (
-          <div className="max-w-3xl">
+        {tab === "recibos" && invoiceGroups && (
+          <div className="grid max-w-3xl gap-4">
+            <InvoiceGroupSettings {...invoiceGroups} />
             <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
           </div>
         )}
