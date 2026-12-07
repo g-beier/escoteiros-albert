@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 import { IconBolt, IconCheck } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
+import { UndoReview } from "@/components/shell/undo-review";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { reviewAssociate } from "@/app/(associados)/associados/actions";
 
@@ -23,9 +25,18 @@ export function ReviewNotice({ associateId, canEdit }: { associateId: string; ca
         divisão e datas e marque como revisado.
       </p>
       {canEdit && (
-        <Button type="submit" variant="outline" disabled={pending}>
-          <IconCheck data-icon="inline-start" /> {pending ? "Marcando…" : "Marcar como revisado"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="outline" size="sm" disabled={pending}>
+            <IconCheck data-icon="inline-start" /> {pending ? "Aceitando…" : "Aceitar"}
+          </Button>
+          <Link
+            href={`/associados/${associateId}/editar`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Corrigir
+          </Link>
+          <UndoReview area="associate" id={associateId} />
+        </div>
       )}
     </form>
   );

@@ -51,9 +51,18 @@ function readId(value: unknown, message = "Lançamento inválido.") {
   return parsed.data;
 }
 
-export async function createEntry(payload: unknown): Promise<Result> {
+export async function createEntry(
+  payload: unknown,
+  renewal?: { requestId: string; associateId: string },
+): Promise<Result> {
   return withMember(memberOrError, async ({ db, groupId }) => {
-    const id = await entries.create(db, groupId, readEntry(payload));
+    const input = readEntry(payload);
+    const id = renewal
+      ? await entries.createRenewal(db, groupId, input, {
+          requestId: readId(renewal.requestId, "Renovação inválida."),
+          associateId: readId(renewal.associateId, "Associado inválido."),
+        })
+      : await entries.create(db, groupId, input);
     revalidatePath("/", "layout");
     return { success: true, id };
   });
@@ -221,6 +230,17 @@ export async function setEntriesFiled(entryIds: unknown, filed: unknown): Promis
   );
 }
 
+export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise<BulkResult> {
+  const ids = bulkIds(splitIds, "rateio");
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  if (typeof filed !== "boolean") return { error: "Escolha arquivado ou pendente." };
+  return withMember(financeEditorOrError, async ({ db, groupId }) => {
+    const changed = await entries.setSplitDocumentsFiled(db, groupId, ids.data, filed);
+    revalidatePath("/", "layout");
+    return { changed: changed ?? 0 };
+  });
+}
+
 /** Lote: forma de pagamento. */
 export async function setEntriesPaymentMethod(entryIds: unknown, paymentMethodId: unknown): Promise<BulkResult> {
   const ids = bulkIds(entryIds, "lançamento");
@@ -233,6 +253,27 @@ export async function setEntriesPaymentMethod(entryIds: unknown, paymentMethodId
       const changed = await entries.setPaymentMethod(db, groupId, ids.data, method.data);
       revalidatePath("/", "layout");
       return { changed };
+    },
+  );
+}
+
+export type BulkDeleteResult = {
+  error?: string;
+  deletedIds?: string[];
+  deleted?: number;
+  failed?: entries.BulkDeleteFailure[];
+};
+
+/** Lote: exclui os selecionados que puderem sair; os que falharem ficam para revisar com o motivo na observação. */
+export async function deleteEntries(entryIds: unknown): Promise<BulkDeleteResult> {
+  const ids = bulkIds(entryIds, "lançamento");
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  return withMember(
+    () => financeAdminOrError(),
+    async ({ db, groupId }) => {
+      const result = await entries.removeMany(db, groupId, ids.data);
+      revalidatePath("/", "layout");
+      return result;
     },
   );
 }

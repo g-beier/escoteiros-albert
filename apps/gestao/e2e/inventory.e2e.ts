@@ -302,7 +302,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await expect(row).toHaveCount(1);
   await row.getByRole("checkbox").click();
   await page.getByLabel("Nota da revisão (opcional)").fill("conferido com o chefe");
-  await page.getByRole("button", { name: "Marcar como revisado (1)" }).click();
+  await page.getByRole("button", { name: "Aceitar (1)" }).click();
   await expect(page.getByText("Movimentação revisada.")).toBeVisible();
   await expect(list.getByRole("row").filter({ hasText: lotMaterial })).toHaveCount(0);
   await page.goto(`/inventario/movimentacoes?revisao=revisado`);

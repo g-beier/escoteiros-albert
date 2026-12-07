@@ -100,8 +100,10 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     await expect(dates.getByRole("link", { name: new RegExp(youth) })).toHaveCount(0);
   });
 
-  await test.step("estrela de atividade só do jovem da seção do chefe, sem link", async () => {
+  await test.step("estrela de atividade fora de Meus avisos e limitada à seção no Grupo todo", async () => {
     const stars = page.getByRole("region", { name: "Estrelas de atividade a entregar" });
+    await expect(stars).toHaveCount(0);
+    await page.goto("/?avisos=grupo");
     await expect(stars).toContainText(youth);
     await expect(stars).toContainText("1ª estrela");
     await expect(stars).not.toContainText(other);
@@ -109,7 +111,7 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     const attention = page.getByRole("region", { name: "Precisa de atenção" });
     await expect(attention.getByRole("link", { name: /estrela de atividade a entregar/ })).toHaveAttribute(
       "href",
-      "/#stars-title",
+      "/?avisos=grupo#stars-title",
     );
   });
 
@@ -180,7 +182,7 @@ test("colaborador do Financeiro lança, mas o lançamento fica para revisar", as
     await expect(entryRow(page, name)).toHaveCount(1);
     await entryRow(page, name).getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("note")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Marcar como revisado" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Aceitar" })).toHaveCount(0);
   });
   await page.context().close();
 });

@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { IconBolt, IconCheck, IconFlag } from "@tabler/icons-react";
 import { flagEntriesForReview, reviewEntries } from "@/app/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { Button } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
+import { UndoReview } from "@/components/shell/undo-review";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Label } from "@geas/ui/components/label";
 import { Textarea } from "@geas/ui/components/textarea";
 
@@ -57,9 +59,15 @@ export function ReviewEntryNotice({
         </p>
       )}
       {canEdit && (
-        <Button variant="outline" onClick={review} disabled={pending}>
-          <IconCheck data-icon="inline-start" /> {pending ? "Marcando…" : "Marcar como revisado"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={review} disabled={pending}>
+            <IconCheck data-icon="inline-start" /> {pending ? "Aceitando…" : "Aceitar"}
+          </Button>
+          <Link href="#corrigir-lancamento" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Corrigir
+          </Link>
+          <UndoReview area="finance" id={entryId} />
+        </div>
       )}
     </div>
   );

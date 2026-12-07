@@ -18,7 +18,7 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
     description: "alerta do início",
   });
 
-  await page.goto("/");
+  await page.goto("/?avisos=grupo");
   await expect(page.getByRole("heading", { name: "Início" })).toBeAttached();
   const attention = page.getByRole("region", { name: "Precisa de atenção" });
   const docs = attention.getByRole("link", { name: /sem documento na pasta/ });
@@ -29,11 +29,12 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
 
   await docs.click();
   await expect(page).toHaveURL(/\/financeiro\/lancamentos\/movimentacoes\?pasta=pendente/);
-  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByRole("link", { name, exact: true })).toBeVisible();
 
   // o rótulo do módulo leva ao Resumo; o logo volta ao Início
   await page.getByRole("link", { name: "Grupo Escoteiro Albert Schweitzer — Início" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
+  await page.getByRole("link", { name: "Grupo todo", exact: true }).click();
   await page.getByRole("region", { name: "Financeiro" }).getByRole("link", { name: "Resumo", exact: true }).click();
   await expect(page).toHaveURL(/\/financeiro$/);
 });
@@ -54,7 +55,7 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
   const id = psql(`
     with a as (
       insert into public.associates(group_id, name, branch, birth_date, promise_date, joined_on)
-      select m.group_id, ${literal(name)}, 'escoteiro', (current_date - interval '15 years 4 months')::date,
+      select m.group_id, ${literal(name)}, 'escoteiro', (current_date - interval '15 years 1 day')::date,
         (current_date - interval '3 years 5 months')::date, (current_date - interval '3 years 5 months')::date
       from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)}
       returning id, group_id, joined_on
@@ -63,10 +64,32 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
     select group_id, id, joined_on, 'entrada', 'Cadastro' from a returning associate_id;
   `);
 
+  const [userId, groupId, previous] = psql(`
+    select concat_ws('|', m.user_id, m.group_id, coalesce(m.associate_id::text, ''))
+    from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};
+  `).split("|");
+  const dmeMember = psql(`
+    insert into public.associates(group_id, name, branch)
+    values (${literal(groupId)}, ${literal(uniqueName("Associado DME"))}, 'adulto') returning id;
+  `);
+
   try {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/?avisos=grupo");
+    psql(`update public.memberships set associate_id = ${literal(dmeMember)}
+      where group_id = ${literal(groupId)} and user_id = ${literal(userId)};`);
+    await page.goto("/");
     const stars = page.getByRole("region", { name: "Estrelas de atividade a entregar" });
+    await expect(stars).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Transição de ramo" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Aniversários e promessas" })).toContainText(name, {
+      ignoreCase: true,
+    });
+
+    psql(`insert into public.task_area_members(group_id, area_id, associate_id)
+      select group_id, id, ${literal(dmeMember)} from public.task_areas
+      where group_id = ${literal(groupId)} and short = 'DME';`);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Transição de ramo" })).toContainText(name, { ignoreCase: true });
     await stars.getByRole("button", { name: `Ações de ${name}` }).click();
     await expect(page.getByRole("menuitem", { name: "Ver vida escoteira" })).toHaveAttribute(
       "href",
@@ -103,9 +126,13 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
     await passage.getByRole("button", { name: "Registrar passagem" }).click();
     await expect(page.getByText("Passagem registrada.")).toBeVisible();
     await expect(transitions.getByRole("button", { name: `Ações de ${name}` })).toHaveCount(0);
-    await expect(page).toHaveURL(/\/\?avisos=grupo$/);
+    await expect(page).toHaveURL((url) => url.pathname === "/" && !url.search);
   } finally {
-    psql(`delete from public.associate_movements where associate_id = ${literal(id)};
+    psql(`
+      update public.memberships set associate_id = ${previous ? literal(previous) : "null"}
+      where group_id = ${literal(groupId)} and user_id = ${literal(userId)};
+      delete from public.associates where id = ${literal(dmeMember)};
+      delete from public.associate_movements where associate_id = ${literal(id)};
       delete from public.associates where id = ${literal(id)};`);
   }
 });
@@ -159,7 +186,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     ).toBe("6450\n6750");
 
     const openFromHome = async (label: string) => {
-      await page.goto("/");
+      await page.goto("/?avisos=grupo");
       const row = page
         .getByRole("region", { name: "Vencimentos de registro" })
         .getByRole("listitem")
@@ -178,18 +205,20 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
       await expect(page.getByLabel(/^Valor total/)).toHaveValue("83,50");
       const split = page.getByRole("group", { name: "Rubrica 1" });
       await expect(split.getByRole("combobox", { name: "Rubrica" })).toHaveValue(category);
-      await expect(split.getByRole("combobox", { name: "Associado (opcional)" })).toHaveValue(name);
+      await expect(split.getByRole("combobox", { name: "Associado (opcional)" })).toHaveValue(
+        new RegExp(`^${name}$`, "i"),
+      );
     }
 
     await openFromHome("Criar dívida");
     const debt = page.getByRole("dialog", { name: "Nova dívida" });
-    await expect(debt.getByRole("combobox", { name: "Associado" })).toHaveValue(name);
+    await expect(debt.getByRole("combobox", { name: "Associado" })).toHaveValue(new RegExp(`^${name}$`, "i"));
     await expect(debt.getByRole("combobox", { name: "Rubrica" })).toHaveValue("1.2 Registros");
     await expect(debt.getByLabel("Valor")).toHaveValue("83,50");
 
     await openFromHome("Atualizar ano-base");
     const baseYear = page.getByRole("dialog", { name: "Ano-base do registro" });
-    await expect(baseYear).toContainText(name);
+    await expect(baseYear).toContainText(name, { ignoreCase: true });
     await baseYear.getByLabel("Ano", { exact: true }).fill("2027");
     await baseYear.getByRole("button", { name: "Salvar situação" }).click();
     await expect(baseYear).toHaveCount(0);
@@ -201,7 +230,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
 
     await openFromHome("Atualizar validade");
     const validity = page.getByRole("dialog", { name: "Validade do registro" });
-    await expect(validity).toContainText(name);
+    await expect(validity).toContainText(name, { ignoreCase: true });
     const future = psql("select (current_date + 365)::text;");
     await validity.getByLabel("Data", { exact: true }).fill(future);
     await validity.getByRole("button", { name: "Salvar situação" }).click();
@@ -215,6 +244,74 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
       insert into public.fee_year_settings select * from jsonb_populate_recordset(null::public.fee_year_settings, ${literal(previousYears)}::jsonb);
       delete from public.registration_settings where group_id = ${literal(group)};
       ${previous ? `insert into public.registration_settings select * from jsonb_populate_record(null::public.registration_settings, ${literal(previous)}::jsonb);` : ""}
+    `);
+  }
+});
+
+test("Início abre as pendências da DA com a diretoria filtrada", async ({ page }) => {
+  const email = literal(E2E_ADMIN_EMAIL);
+  const [membership, groupId, previous] = psql(`
+    select concat_ws('|', m.user_id, m.group_id, coalesce(m.associate_id::text, ''))
+    from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${email};
+  `).split("|");
+  const [previousDirectorates, previousModules] = psql(`
+    select concat_ws('|', control_directorates::text, home_alert_modules::text) from public.task_areas
+    where group_id = ${literal(groupId)} and short = 'DA';
+  `).split("|");
+  const id = psql(`
+    insert into public.associates(group_id, name, branch)
+    values (${literal(groupId)}, ${literal(uniqueName("Dirigente DA"))}, 'adulto') returning id;
+  `);
+  try {
+    psql(`
+      update public.memberships set associate_id = ${literal(id)}
+      where group_id = ${literal(groupId)} and user_id = ${literal(membership)};
+      insert into public.task_area_members(group_id, area_id, associate_id)
+      select group_id, id, ${literal(id)} from public.task_areas
+      where group_id = ${literal(groupId)} and short = 'DA';
+    `);
+
+    await page.goto("/");
+    const attention = page.getByRole("region", { name: "Precisa de atenção" });
+    await expect(page.getByRole("region", { name: "Financeiro", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Inventário", exact: true })).toHaveCount(0);
+    const pending = attention.getByRole("link", { name: /controle dos adultos.*Administrativa/ });
+    await expect(pending).toHaveAttribute("href", /ocultar=metodos-educativos%2Cfinanceira%2Ccomunicacao/);
+    await pending.click();
+    await expect(page.getByRole("heading", { name: "Controle de dados" })).toBeVisible();
+    await expect(page).toHaveURL(/publico=adultos&pendencias=1&ocultar=/);
+
+    await page.goto("/?avisos=grupo");
+    await expect(attention.getByRole("link", { name: /controle dos adultos/ })).toHaveAttribute(
+      "href",
+      "/associados/controle?publico=adultos&pendencias=1",
+    );
+
+    await page.goto("/acoes/configuracoes/areas");
+    await page.getByRole("button", { name: "Editar Diretoria Administrativa", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Editar área" });
+    const modules = dialog.getByRole("group", { name: "Avisos por área no Início" });
+    await modules.getByRole("checkbox", { name: "Inventário", exact: true }).click();
+    const directorates = dialog.getByRole("group", { name: "Controle de Dados no Início" });
+    await expect(directorates.getByRole("checkbox", { name: "Administrativa", exact: true })).toBeChecked();
+    await directorates.getByRole("checkbox", { name: "Financeira", exact: true }).click();
+    await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: "Inventário", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Financeiro", exact: true })).toHaveCount(0);
+    await expect(
+      attention.getByRole("link", { name: /controle dos adultos.*Administrativa, Financeira/ }),
+    ).toHaveAttribute("href", /ocultar=metodos-educativos%2Ccomunicacao/);
+  } finally {
+    psql(`
+      update public.memberships set associate_id = ${previous ? literal(previous) : "null"}
+      where group_id = ${literal(groupId)} and user_id = ${literal(membership)};
+      update public.task_areas set control_directorates = ${literal(previousDirectorates)}::public.directorate[],
+        home_alert_modules = ${literal(previousModules)}::text[]
+      where group_id = ${literal(groupId)} and short = 'DA';
+      delete from public.associates where id = ${literal(id)};
     `);
   }
 });

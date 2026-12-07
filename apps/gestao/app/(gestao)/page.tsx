@@ -1,3 +1,6 @@
+import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
+import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
+import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
 import { Link } from "@geas/ui/components/link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
@@ -46,15 +49,8 @@ import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
 import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 
-type Module = "financeiro" | "inventario" | "associados" | "acoes";
+type Module = Exclude<HomeAlertModule, "educativos"> | "acoes";
 type Alert = { module: Module; count: number; label: string; href: string };
-
-const MODULE_LABEL: Record<Module, string> = {
-  financeiro: "Financeiro",
-  inventario: "Inventário",
-  associados: "Associados",
-  acoes: "Ações",
-};
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
 const HOME_ALERT_LIMIT = 5;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -77,8 +73,15 @@ export default async function Home({
   const year = currentYear();
   const today = todayInSaoPaulo();
 
-  // Sem acesso a um módulo: nada dele. Sem acesso ao Associados (chefes): só os avisos dos jovens da própria seção.
-  const finance = member.finance.canRead;
+  const wholeGroup = avisos === "grupo";
+  const homeHref = wholeGroup ? "/?avisos=grupo" : "/";
+  const personalModules = !wholeGroup && member.associateId ? await myHomeAlertModules(db, groupId) : [];
+  const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
+  const finance = member.finance.canRead && includesModule("financeiro");
+  const showInventory = member.inventory.canRead && includesModule("inventario");
+  const showTasks = member.tasks.canRead;
+  const showAssociateReview = includesModule("associados");
+  const showEducationalAlerts = includesModule("educativos");
   const associatesFull = member.associates.canRead;
   const [
     months,
@@ -97,16 +100,18 @@ export default async function Home({
     finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
     finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
     finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
-    member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
-    inventoryOverview(db, groupId, today, member.inventory.canReview),
+    finance && member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
+    showInventory ? inventoryOverview(db, groupId, today, member.inventory.canReview) : null,
     associatesFull
-      ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup: avisos === "grupo" })
+      ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup })
       : sectionOverview(db, groupId, today),
-    member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
-    member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
-    tasksOverview(member),
+    finance && member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
+    showAssociateReview && member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
+    showTasks ? tasksOverview(member) : null,
     // ao fechar o mês, doação sem recibo vira pendência (o mês corrente só aparece na tela de recibos)
-    member.finance.canReview ? receiptsData.pendingBefore(db, groupId, monthStart(today)) : Promise.resolve(0),
+    finance && member.finance.canReview
+      ? receiptsData.pendingBefore(db, groupId, monthStart(today))
+      : Promise.resolve(0),
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
@@ -115,13 +120,21 @@ export default async function Home({
   const financeEmpty = accounts.length === 0 || (income === 0 && expense === 0 && inAccounts === 0);
 
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
-  const lateTransitions = associates.transitions.filter((t) => t.level === "critico").length;
+  const hasPersonalControl = associates.controlDirectorates.length > 0;
+  const showControl = associatesFull && (wholeGroup || hasPersonalControl);
+  const showRegistration = associatesFull && (wholeGroup || associates.controlDirectorates.includes("administrativa"));
+  const showDates = associatesFull || associates.dates.length > 0;
+  const lateTransitions = showEducationalAlerts
+    ? associates.transitions.filter((t) => t.level === "critico").length
+    : 0;
   const expired = associates.expiries.filter((e) => e.days < 0).length;
   const expiring = associates.expiries.length - expired;
   const homeStars = associatesFull ? associates.stars.slice(0, HOME_ALERT_LIMIT) : associates.stars;
   const hiddenStars = associates.stars.length - homeStars.length;
   const passageCatalog =
-    member.associates.canWrite && associates.transitions.length ? await associateCatalog(db, groupId) : null;
+    showEducationalAlerts && member.associates.canWrite && associates.transitions.length
+      ? await associateCatalog(db, groupId)
+      : null;
   const transitionRows = associates.transitions.map((transition) => {
     const next = nextBranch(transition.branch);
     return (
@@ -139,7 +152,7 @@ export default async function Home({
           href={associatesFull ? `/associados/${transition.associateId}` : undefined}
           className="block min-w-0 flex-1 px-4 py-2 text-sm"
         >
-          <span className="block truncate">{transition.name}</span>
+          <span className="block truncate uppercase">{transition.name}</span>
           <span className="block text-xs text-muted-foreground">
             {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
           </span>
@@ -154,19 +167,22 @@ export default async function Home({
       </HomeAssociateAlertRow>
     );
   });
-  const starsLate = associates.stars.filter((s) => s.star.dueOn <= today).length;
-  // Escotista com acesso ao Associados: avisos da própria seção (padrão) ou do grupo todo.
-  const sectionLabel = associates.sections.length === 1 ? associates.sections[0].name : "Minhas seções";
-  const scopeTabs =
-    associatesFull && associates.sections.length > 0 ? (
-      <SectionTabs
-        label="Avisos de associados"
-        tabs={[
-          { href: "/", label: sectionLabel, active: associates.sectionOnly },
-          { href: "/?avisos=grupo", label: "Grupo todo", active: !associates.sectionOnly },
-        ]}
-      />
-    ) : undefined;
+  const starsLate = showEducationalAlerts ? associates.stars.filter((s) => s.star.dueOn <= today).length : 0;
+  const controlScope =
+    associates.hiddenControlDirectorates.length > 0
+      ? ` · ${associates.controlDirectorates.map((directorate) => directorateLabels[directorate]).join(", ")}`
+      : "";
+  const hiddenControlQuery = hiddenParam(associates.hiddenControlDirectorates);
+  const controlFilter = hiddenControlQuery ? `&ocultar=${encodeURIComponent(hiddenControlQuery)}` : "";
+  const scopeTabs = (
+    <SectionTabs
+      label="Escopo dos avisos"
+      tabs={[
+        { href: "/", label: "Meus avisos", active: !wholeGroup },
+        { href: "/?avisos=grupo", label: "Grupo todo", active: wholeGroup },
+      ]}
+    />
+  );
   const scopeNote =
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
@@ -209,20 +225,20 @@ export default async function Home({
       },
       {
         module: "inventario",
-        count: inventory.pendingReview ?? 0,
-        label: plural(inventory.pendingReview ?? 0, "movimentação para revisar", "movimentações para revisar"),
+        count: inventory?.pendingReview ?? 0,
+        label: plural(inventory?.pendingReview ?? 0, "movimentação para revisar", "movimentações para revisar"),
         href: "/inventario/movimentacoes?revisao=para_revisar",
       },
       {
         module: "inventario",
-        count: inventory.belowMinimum,
-        label: plural(inventory.belowMinimum, "material abaixo do mínimo", "materiais abaixo do mínimo"),
+        count: inventory?.belowMinimum ?? 0,
+        label: plural(inventory?.belowMinimum ?? 0, "material abaixo do mínimo", "materiais abaixo do mínimo"),
         href: "/inventario/materiais?alerta=1",
       },
       {
         module: "inventario",
-        count: inventory.expired,
-        label: plural(inventory.expired, "lote vencido", "lotes vencidos"),
+        count: inventory?.expired ?? 0,
+        label: plural(inventory?.expired ?? 0, "lote vencido", "lotes vencidos"),
         href: "/inventario/materiais?validade=vencido",
       },
       {
@@ -239,55 +255,51 @@ export default async function Home({
           "jovem que já devia ter passado de ramo",
           "jovens que já deviam ter passado de ramo",
         ),
-        href: "/#transitions-title",
+        href: `${homeHref}#transitions-title`,
       },
       {
         module: "associados",
-        count: associates.pending.jovem,
-        label: plural(
-          associates.pending.jovem,
-          "pendência no controle dos jovens",
-          "pendências no controle dos jovens",
-        ),
-        href: "/associados/controle?pendencias=1",
+        count: showControl ? associates.pending.jovem : 0,
+        label:
+          plural(associates.pending.jovem, "pendência no controle dos jovens", "pendências no controle dos jovens") +
+          controlScope,
+        href: `/associados/controle?pendencias=1${controlFilter}`,
       },
       {
         module: "associados",
-        count: associates.pending.adulto,
-        label: plural(
-          associates.pending.adulto,
-          "pendência no controle dos adultos",
-          "pendências no controle dos adultos",
-        ),
-        href: "/associados/controle?publico=adultos&pendencias=1",
+        count: showControl ? associates.pending.adulto : 0,
+        label:
+          plural(associates.pending.adulto, "pendência no controle dos adultos", "pendências no controle dos adultos") +
+          controlScope,
+        href: `/associados/controle?publico=adultos&pendencias=1${controlFilter}`,
       },
       {
         module: "associados",
         count: starsLate,
         label: plural(starsLate, "estrela de atividade a entregar", "estrelas de atividade a entregar"),
-        href: associatesFull ? "/associados/vida-escoteira?ver=entregar" : "/#stars-title",
+        href: associatesFull ? "/associados/vida-escoteira?ver=entregar" : `${homeHref}#stars-title`,
       },
       {
         module: "associados",
-        count: expired,
+        count: showRegistration ? expired : 0,
         label: plural(expired, "registro vencido", "registros vencidos"),
-        href: "/#expiries-title",
+        href: `${homeHref}#expiries-title`,
       },
       {
         module: "associados",
-        count: expiring,
+        count: showRegistration ? expiring : 0,
         label: plural(
           expiring,
           `registro vence nos próximos ${VALIDITY_WARNING_DAYS} dias`,
           `registros vencem nos próximos ${VALIDITY_WARNING_DAYS} dias`,
         ),
-        href: "/#expiries-title",
+        href: `${homeHref}#expiries-title`,
       },
       {
         module: "inventario",
-        count: inventory.expiringSoon,
+        count: inventory?.expiringSoon ?? 0,
         label: plural(
-          inventory.expiringSoon,
+          inventory?.expiringSoon ?? 0,
           `lote vence nos próximos ${EXPIRY_WARNING_DAYS} dias`,
           `lotes vencem nos próximos ${EXPIRY_WARNING_DAYS} dias`,
         ),
@@ -346,10 +358,10 @@ export default async function Home({
 
   // Listas vazias viram uma linha em "Sem novidades", em vez de uma caixa vazia cada.
   const quiet = [
-    ...(associatesFull && associates.expiries.length === 0
+    ...(showRegistration && associates.expiries.length === 0
       ? [{ title: "Vencimentos de registro", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
       : []),
-    ...(associates.stars.length === 0
+    ...(showEducationalAlerts && associates.stars.length === 0
       ? [
           {
             title: "Estrelas de atividade",
@@ -357,7 +369,7 @@ export default async function Home({
           },
         ]
       : []),
-    ...(associates.dates.length === 0
+    ...(showDates && associates.dates.length === 0
       ? [
           {
             title: "Aniversários e promessas",
@@ -365,7 +377,7 @@ export default async function Home({
           },
         ]
       : []),
-    ...(associates.transitions.length === 0
+    ...(showEducationalAlerts && associates.transitions.length === 0
       ? [{ title: "Transição de ramo", text: `nenhum jovem em período de transição${scopeNote}` }]
       : []),
   ];
@@ -431,7 +443,12 @@ export default async function Home({
             titleId="attention-title"
             empty={
               <span className="inline-flex items-center gap-1.5 text-success">
-                <IconCircleCheck className="size-4" aria-hidden /> Nada pendente nos módulos.
+                <IconCircleCheck className="size-4" aria-hidden />
+                {wholeGroup
+                  ? "Nada pendente nos módulos."
+                  : personalModules.length === 0 && !showControl && !showTasks
+                    ? "Nenhum aviso disponível para suas áreas."
+                    : "Nenhuma pendência para as suas áreas."}
               </span>
             }
           >
@@ -505,11 +522,11 @@ export default async function Home({
             </ListCard>
           )}
 
-          {associatesFull && associates.expiries.length > 0 && (
+          {showRegistration && associates.expiries.length > 0 && (
             <ListCard
               title="Vencimentos de registro"
               titleId="expiries-title"
-              href="/associados/controle"
+              href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
               linkLabel="Controle"
             >
               <ul className="m-0 list-none p-0">
@@ -523,7 +540,7 @@ export default async function Home({
                     canCreateDebt={member.finance.canReview}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate">{e.name}</span>
+                      <span className="block truncate uppercase">{e.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
                       </span>
@@ -537,7 +554,7 @@ export default async function Home({
             </ListCard>
           )}
 
-          {associates.stars.length > 0 && (
+          {showEducationalAlerts && associates.stars.length > 0 && (
             <ListCard
               title="Estrelas de atividade a entregar"
               titleId="stars-title"
@@ -565,7 +582,7 @@ export default async function Home({
                     >
                       <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
                       <span className="min-w-28 flex-1">
-                        <span className="block truncate">{s.name}</span>
+                        <span className="block truncate uppercase">{s.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
                         </span>
@@ -582,7 +599,7 @@ export default async function Home({
             </ListCard>
           )}
 
-          {associates.dates.length > 0 && (
+          {showDates && associates.dates.length > 0 && (
             <ListCard
               title="Aniversários e promessas"
               titleId="dates-title"
@@ -606,7 +623,7 @@ export default async function Home({
                         <IconStar className="size-4 shrink-0 text-primary" aria-hidden />
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{date.name}</span>
+                        <span className="block truncate uppercase">{date.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {date.kind === "aniversario"
                             ? `${date.years} anos`
@@ -629,7 +646,7 @@ export default async function Home({
             </ListCard>
           )}
 
-          {transitionRows.length > 0 && (
+          {showEducationalAlerts && transitionRows.length > 0 && (
             <ListCard
               title="Transição de ramo"
               titleId="transitions-title"
@@ -690,7 +707,7 @@ export default async function Home({
               )}
             </ModuleCard>
           )}
-          {member.inventory.canRead && (
+          {inventory && (
             <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
               {inventory.materials === 0 ? (
                 <EmptyState
