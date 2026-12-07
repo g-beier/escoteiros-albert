@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { NextResponse, type NextRequest } from "next/server";
 import { placementLabel } from "@/lib/associates/model";
 import type { SearchHit, SearchResponse } from "@/lib/search";
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
       kind: "associado" as const,
       id: person.id,
       href: `/associados/${person.id}`,
-      title: person.name,
+      title: upperCaseName(person.name),
       detail: placementLabel(person),
     })),
     ...found.materials.slice(0, MENU_SHOWN).map((row) => ({

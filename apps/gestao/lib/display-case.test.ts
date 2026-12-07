@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayCase, titleCasePt } from "@geas/ui/lib/text";
+import { displayCase, titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 
 // Nomes fictícios.
 describe("displayCase (breadcrumbs)", () => {
@@ -13,4 +13,10 @@ describe("displayCase (breadcrumbs)", () => {
     expect(displayCase("Ana da Silva")).toBe("Ana da Silva");
     expect(displayCase("PDF")).toBe("PDF");
   });
+});
+
+it("formata nomes completos e apelidos para exibição", () => {
+  expect(upperCaseName("João da Silva")).toBe("JOÃO DA SILVA");
+  expect(titleCasePt("BIA DA LUZ")).toBe("Bia da Luz");
+  expect(titleCasePt("ana-clara")).toBe("Ana-Clara");
 });
