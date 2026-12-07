@@ -1,24 +1,29 @@
 # Banco e infraestrutura do Gestão
 
-- `migrations/`: `000_roles.sql` (papéis do cluster) e `001_schema.sql` (schema base consolidado em 2026-11-21). Mudanças
-  novas em `002_nome.sql`, `003_…`, aplicadas em ordem por `scripts/db.mjs migrate`, cada uma numa transação,
-  registradas em `geas_meta.migrations`. Enquanto não houver produção, o `001` ainda pode ser editado (local:
-  `npm run infra:reset`); depois, só migrations novas.
+- `init/roles.sql`: cria os papéis compartilhados do cluster (`anon`, `authenticated`, `geas_auth`), sem login.
+- `init/schema.sql`: schema atual completo e dados globais de referência de `planning_indicators`. É aplicado somente a um
+  banco vazio; o inicializador recusa bancos parciais e não altera um schema já existente.
 - `tests/`: pgTAP e scripts psql (`npm run test:db`), sempre dentro de `begin … rollback`.
 - `compose.yaml` + `docker/`: infra local (Postgres 17 com pgTAP, Azurite).
+
+Não há migrations nem histórico de versões: como o Gestão ainda não foi publicado, o banco começa a partir de uma
+fotografia completa. Ao mudar o schema, atualize `init/schema.sql` para instalações novas e aplique a alteração SQL
+necessária ao banco local existente sem resetá-lo. `npm run db:init --workspace=@geas/gestao` inicializa somente
+bancos vazios; `npm run infra:reset` é explícito e apaga todos os dados locais.
 
 ## Papéis
 
 | Papel | Login | Para quê |
 | --- | --- | --- |
-| dono (local `postgres`; Azure: o administrador do servidor) | sim | aplica as migrations e é dono das tabelas e funções `security definer`; scripts de manutenção (`DATABASE_ADMIN_URL`) |
+| dono (local `postgres`; Azure: o administrador do servidor) | sim | inicializa o schema e é dono das tabelas e funções `security definer`; scripts de manutenção (`DATABASE_ADMIN_URL`) |
 | `geas_app` | sim, `NOINHERIT` | conexão do app (`DATABASE_URL`). Sozinho não lê nada: cada transação troca para um dos papéis abaixo |
 | `authenticated` | não | usuário logado: RLS e funções auditadas; `auth.uid()` vem de `request.jwt.claims` |
 | `geas_auth` | não | login e sessões: só `auth.users` e `auth.sessions` |
-| `anon` | não | sem acesso (existe porque as migrations revogam dele) |
+| `anon` | não | sem acesso |
 
-`000_roles.sql` cria os papéis sem login; `001_schema.sql`, o schema `auth` (`users`, `sessions`, `auth.uid()`) e todo o `public`. O papel de login do app é criado à mão
-(senha por ambiente) e recebe os papéis com `APP_DB_ROLE=geas_app` no `migrate`.
+`init/roles.sql` cria os papéis sem login. `init/schema.sql` cria o schema `auth` (`users`, `sessions`, `auth.uid()`) e
+todo o `public`. O papel de login do app é criado por ambiente (senha nunca vai ao repositório) e recebe os papéis com
+`APP_DB_ROLE=geas_app` após a inicialização.
 
 ## Azure
 
@@ -26,8 +31,8 @@ Ainda não existe (nada provisionado). Plano, custos e etapas: `.azure/deploymen
 (raiz do repositório). Tudo é descrito em Bicep (`infra/`) e aplicado pelo azd (`azure.yaml`), nunca pelo CI.
 
 - **Imagens** (`apps/gestao/Dockerfile`, contexto = raiz do monorepo, linux/amd64): `app` (Next standalone, usuário
-  não root, porta 3000, heap de 512 MB) e `job` (Node + `pg_dump` 17 + `scripts/maintenance.mjs`, `db.mjs` e as
-  migrations). Os toggles `NEXT_PUBLIC_*` entram no build da `app`.
+  não root, porta 3000, heap de 512 MB) e `job` (Node + `pg_dump` 17 + `scripts/maintenance.mjs`, `db.mjs` e os
+  scripts em `db/init`). Os toggles `NEXT_PUBLIC_*` entram no build da `app`.
 - **Recursos** (`infra/resources.bicep`): VNet (`/27` do ambiente, `/28` do Postgres), Postgres Flexible 17 B1ms sem
   endereço público, Container Apps (0–1 réplica, 0,5 vCPU / 1 GiB), Container Apps Job manual, Storage sem chave
   compartilhada (contêineres `comprovantes` e `backups`, CORS só com a origem do app), ACR Basic, Key Vault (RBAC,
@@ -49,7 +54,7 @@ Ainda não existe (nada provisionado). Plano, custos e etapas: `.azure/deploymen
      az containerapp job update -n "$AZURE_CONTAINER_JOB_NAME" -g "$AZURE_RESOURCE_GROUP" --args "$1" -o none &&
      az containerapp job start -n "$AZURE_CONTAINER_JOB_NAME" -g "$AZURE_RESOURCE_GROUP" -o none
    }
-   job setup     # cria geas_app com a senha do Key Vault e aplica as migrations
+   job setup     # cria geas_app com a senha do Key Vault e inicializa o schema
    ```
 
    Primeiro administrador: `az containerapp job update … --set-env-vars BOOTSTRAP_ADMIN_EMAIL=<e-mail>`, `job bootstrap`
@@ -61,12 +66,13 @@ Ainda não existe (nada provisionado). Plano, custos e etapas: `.azure/deploymen
 
 ### Rotina
 
-- Migrations novas: `azd deploy` (nova imagem do Job) e `job migrate`. `job status` lista aplicadas e pendentes.
+- `job setup` inicializa somente se o banco estiver vazio e garante os papéis do app; `job status` verifica se o schema
+  inicial está presente. Não há comando de migrations.
 - Backups: os automáticos do Flexible Server (7 dias); antes de mudanças grandes, `job dump` (`pg_dump -Fc` no
   contêiner `backups`, apagado após 90 dias).
 - Trocar a senha do app: novo `appDbPassword` no azd, `azd provision`, `job setup`, nova revisão do app.
-- Exclusão definitiva de associados (018): o Job agendado `caj-geas-purge-<ambiente>` roda `purge` todo dia às 06:15
-  UTC (apaga quem passou dos 60 dias de quarentena; o log traz só a contagem). Local: `npm run db:purge --workspace=@geas/gestao`.
+- Exclusão definitiva de associados (quarentena de 60 dias): o Job agendado `caj-geas-purge-<ambiente>` roda todo dia
+  às 06:15 UTC (o log traz só a contagem). Local: `npm run db:purge --workspace=@geas/gestao`.
 
 O export de transparência do site (`scripts/export-transparency.ts`) lê com `DATABASE_ADMIN_URL`, que no Azure
 não é alcançável de fora da VNet: use "Exportar para o site" no Gestão e faça o build com `TRANSPARENCY_SKIP=1`.

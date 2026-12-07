@@ -6,7 +6,7 @@ App interno do grupo com os módulos **Financeiro** (`/financeiro/...`, descrito
 
 MVP de gestão financeira para grupo escoteiro. Um lançamento representa uma movimentação da conta (histórico, forma de pagamento, total), pertence a uma **conta** (corrente, poupança, caixa…) e contém um ou mais rateios por rubrica. A aplicação oferece as visões “Movimentações” (um lançamento por linha), “Detalhamento” (um rateio por linha) e “Realizado”. Glossário em [`docs/modelo.md`](docs/modelo.md).
 
-Modelo principal: `accounts` (contas, com saldo inicial), `payment_methods` (com conta padrão), `ledger_entries` (linha do extrato, com `account_id`) e `entry_splits` (rateio). A importação de extrato grava `import_profiles` (perfil por banco/formato), `statement_imports` e `statement_lines` (linhas abertas, deduplicadas por impressão digital); a conciliação (`db/migrations/001_schema.sql`) grava `reconciliation_links` (conjuntos 1:1, 1:N ou N:1 cujas somas batem) e `reconciliation_rejections` (sugestões recusadas); lançamentos podem ser marcados como fora do extrato. Plano completo em `docs/importacao-conciliacao.md`. A contabilidade (`db/migrations/001_schema.sql`) acrescenta a **conta contábil** (`ledger_code`, máscara `0.0.0.0.0000`) em rubricas e contas, os campos do OFX nas linhas do extrato e o ID OFX (`external_ids`) nas visões de lançamentos; ver `docs/contabilidade.md`.
+Modelo principal: `accounts` (contas, com saldo inicial), `payment_methods` (com conta padrão), `ledger_entries` (linha do extrato, com `account_id`) e `entry_splits` (rateio). A importação de extrato grava `import_profiles` (perfil por banco/formato), `statement_imports` e `statement_lines` (linhas abertas, deduplicadas por impressão digital); a conciliação (`db/init/schema.sql`) grava `reconciliation_links` (conjuntos 1:1, 1:N ou N:1 cujas somas batem) e `reconciliation_rejections` (sugestões recusadas); lançamentos podem ser marcados como fora do extrato. Plano completo em `docs/importacao-conciliacao.md`. A contabilidade (`db/init/schema.sql`) acrescenta a **conta contábil** (`ledger_code`, máscara `0.0.0.0.0000`) em rubricas e contas, os campos do OFX nas linhas do extrato e o ID OFX (`external_ids`) nas visões de lançamentos; ver `docs/contabilidade.md`.
 
 ## Arquitetura
 
@@ -31,7 +31,7 @@ Navegação: **Início · Lançamentos · Extrato · Mensalidades** no menu prin
 - `/financeiro/lancamentos/novo` — novo lançamento; com `?linha=<id>` ("Criar lançamento" na conciliação) vem preenchido pela linha do extrato e já sai conciliado.
 - `/financeiro/extrato/conciliar` — extrato × lançamentos de uma conta e período (`conta`, `de`, `ate`; padrão: primeira conta ativa, mês atual): sugestões por mesmo valor no mesmo dia ou até 3 dias depois/antes, lançamentos "A definir" como candidatos, vínculo manual com conferência das somas, criar lançamentos e ignorar linhas em massa, fora do extrato, trocar conta, desfazer e fechamento com o saldo do extrato. Somente leitura para consulta.
 - `/financeiro/lancamentos/[id]` — detalhes com o formulário completo (inclusive **Observações**, texto livre opcional por lançamento, que entra na busca) e as linhas do extrato vinculadas (com ID OFX); edição e exclusão para tesouraria/administração, somente leitura para consulta.
-- `/financeiro/configuracoes/associados` — Configurações › Associados (nome, ramo, seção, patrulha, ativo); única aba de Configurações para consulta. Cadastro **Seções e patrulhas** (Ramo › Seção › Patrulha, `db/migrations/001_schema.sql`): seção escolhida numa lista do ramo (pré-selecionada se o ramo tem uma só), patrulha opcional da seção. Visualizações **Lista** (editável) e **Por seção** (`agrupar=secao`, agrupada e em ordem de nome), filtro `secao`; importação em massa por CSV (`nome, ramo, seção, patrulha, status`, seção e patrulha precisam estar cadastradas; com modelo para baixar e conferência antes de gravar; `db/migrations/001_schema.sql`).
+- `/financeiro/configuracoes/associados` — Configurações › Associados (nome, ramo, seção, patrulha, ativo); única aba de Configurações para consulta. Cadastro **Seções e patrulhas** (Ramo › Seção › Patrulha, `db/init/schema.sql`): seção escolhida numa lista do ramo (pré-selecionada se o ramo tem uma só), patrulha opcional da seção. Visualizações **Lista** (editável) e **Por seção** (`agrupar=secao`, agrupada e em ordem de nome), filtro `secao`; importação em massa por CSV (`nome, ramo, seção, patrulha, status`, seção e patrulha precisam estar cadastradas; com modelo para baixar e conferência antes de gravar; `db/init/schema.sql`).
 - `/financeiro/extrato/importar` — importar extrato **OFX** numa conta (tesouraria e administração): a conta (banco) é escolhida em cada importação — vale para OFX convertidos —, o perfil de leitura da última importação da conta é aplicado sozinho (ajustes recolhidos), conferência com o que já existe na conta (novas, já importadas, suspeitas, órfãs), totais, saldos, TRNTYPE e ID OFX, e lista das importações recentes da conta com **desfazer** (`conta` na URL). Depois de importar, segue para `/financeiro/extrato/conciliar?conta=…&de=…&ate=…`.
 - `/financeiro/configuracoes/contas|rubricas|formas|perfis|mensalidades` — Configurações (`app/(financeiro)/financeiro/configuracoes/[aba]`): contas (banco, agência, número, saldo inicial, conta contábil), rubricas com conta contábil, formas de pagamento com conta padrão e perfis de leitura do extrato OFX (contas em que foram usados, renomear, excluir) (tesouraria e administração).
 - `/usuarios` — cadastro de e-mails e papéis (administração).
@@ -53,9 +53,27 @@ Storage). É necessário ter Docker ativo e Node.js instalado. Todos os comandos
 
 ```bash
 npm install              # instala todas as apps (nunca rode dentro de apps/gestao)
-npm run infra:start      # sobe Postgres e Azurite, aplica as migrations e gera apps/gestao/.env.local
+npm run infra:start      # sobe Postgres e Azurite, inicializa um banco vazio e gera apps/gestao/.env.local
 npm run dev:gestao       # aplicação em http://localhost:3000
 ```
+
+### Acesso pelo Wi-Fi
+
+Em uma rede de confiança, use o IPv4 do Wi-Fi do computador que roda o Next. Na raiz do monorepo,
+substitua o IP do exemplo pelo seu:
+
+```bash
+WIFI_IP=192.168.0.101
+APP_URL="http://$WIFI_IP:3000" npm run dev --workspace=@geas/gestao -- --hostname "$WIFI_IP" --port 3000
+```
+
+Abra `http://192.168.0.101:3000` nos aparelhos conectados à mesma rede. O `--hostname` escolhe a
+interface em que o Next escuta e o `APP_URL` define a origem usada pela autenticação.
+O Google OAuth rejeita IPs privados como endereço de retorno. Para testar o login com Google em
+outro aparelho, abra o Gestão por um domínio HTTPS acessível no aparelho, defina `APP_URL` com
+essa origem e registre `<APP_URL>/auth/callback` nas URIs de redirecionamento autorizadas do
+cliente OAuth do tipo **Aplicativo da Web**. O endereço deve coincidir exatamente.
+Para testes pelo IP na rede local, o modo `E2E_LOGIN=1` permite entrar só com o e-mail cadastrado.
 
 ### Serviços locais
 
@@ -66,7 +84,7 @@ npm run dev:gestao       # aplicação em http://localhost:3000
 | Azurite (Blob) | http://127.0.0.1:10000/devstoreaccount1 | comprovantes (contêiner `comprovantes`) |
 
 O app conecta como `geas_app` (`DATABASE_URL`), um papel de login sem privilégios próprios que só troca para
-`authenticated` ou `geas_auth` dentro de cada transação (`db/migrations/000_roles.sql`).
+`authenticated` ou `geas_auth` dentro de cada transação (`db/init/roles.sql`).
 
 ### Login com Google
 
@@ -103,11 +121,11 @@ rode o servidor com `E2E_LOGIN=1` (só em `next dev`): a tela de login mostra um
 ### Banco de dados local
 
 ```bash
-npm run db:migrate --workspace=@geas/gestao   # aplica migrations novas sem apagar dados
-npm run db:types --workspace=@geas/gestao     # regenera lib/server/pg/schema.ts depois de uma migration
+npm run db:init --workspace=@geas/gestao      # inicializa um banco vazio; não altera banco já inicializado
+npm run db:types --workspace=@geas/gestao     # regenera lib/server/pg/schema.ts depois de alterar o schema
 npm run infra:reset                           # recria o banco do zero (apaga tudo) com o grupo e diretoria@escoteirosalbert.com.br
                                               # como Administrador de todos os módulos (BOOTSTRAP_ADMIN_EMAIL muda)
-npm run infra:status                          # migrations aplicadas e pendentes
+npm run infra:status                          # informa se o schema inicial está presente
 npm run infra:stop                            # para os containers (os dados ficam nos volumes)
 ```
 

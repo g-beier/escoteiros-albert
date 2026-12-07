@@ -1,6 +1,6 @@
 // Papéis dos apps internos (sem dependências: usado na tela e no servidor).
 // Os módulos usam os mesmos cinco níveis (`memberships.finance_role`, `inventory_role`, `associates_role`, `tasks_role`,
-// tipo `module_role`, migrations 003 e 031). Não há administrador do grupo: cada módulo tem os seus.
+// tipo `module_role`, definido no schema inicial). Não há administrador do grupo: cada módulo tem os seus.
 
 /** E-mail com formato válido (qualquer domínio: o acesso é pela conta Google desse e-mail, cadastrado pelo administrador). */
 export function isValidEmail(value: string) {

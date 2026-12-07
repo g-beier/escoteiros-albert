@@ -1,4 +1,4 @@
--- pgTAP: situações do controle seguem o público do item e o da pessoa (db/migrations/016_controle_publico.sql).
+-- pgTAP: situações do controle seguem o público do item e o da pessoa (schema inicial).
 -- Rode com `npm run test:db`.
 begin;
 select plan(12);

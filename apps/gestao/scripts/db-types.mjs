@@ -1,6 +1,6 @@
 // Gera lib/server/pg/schema.ts a partir do catálogo do banco local (DATABASE_ADMIN_URL de .env.local): funções
 // (nomes e tipos dos argumentos para `rpc()`), linhas de tabelas e visões e enums do schema public.
-// Rode depois de criar ou mudar uma migration: `npm run db:types --workspace=@geas/gestao`.
+// Rode depois de alterar o schema: `npm run db:types --workspace=@geas/gestao`.
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -51,13 +51,12 @@ Checks obrigatórios (nomes dos jobs; renomear um job exige atualizar o ruleset)
 | `SQL tests (pgTAP) and e2e (Playwright)` | `ci.yml` | Postgres + Azurite locais (Docker Compose), pgTAP, Playwright |
 | `Commit messages` | `commits.yml` | commitlint no título do PR (ou nos commits de um push na `main`) |
 
-Nada faz deploy a partir do GitHub: o site sobe por FTP manual e migrations de produção são
-aplicadas à mão.
+Nada faz deploy a partir do GitHub: o site sobe por FTP manual; o banco ainda não está em produção.
 
 ## Antes de abrir o PR
 
 ```bash
 npm run lint && npm run typecheck && npm test
-npm run test:db     # se mexeu em migrations ou SQL
+npm run test:db     # se mexeu no schema ou em SQL
 npm run test:e2e    # se mexeu em fluxo coberto pelos testes e2e
 ```

@@ -1,4 +1,4 @@
--- pgTAP: responsáveis dos jovens e valor inicial dos itens de controle (db/migrations/001_schema.sql).
+-- pgTAP: responsáveis dos jovens e valor inicial dos itens de controle (db/init/schema.sql).
 -- Valor inicial no cadastro, responsável compartilhado por irmãos, situações do responsável, "a remover"
 -- no desligamento, desvincular, permissões e isolamento entre grupos. Rode com `npm run test:db`.
 begin;

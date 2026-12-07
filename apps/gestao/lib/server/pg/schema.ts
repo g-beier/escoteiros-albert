@@ -10,8 +10,8 @@ export type Enums = {
   category_kind: "receita" | "despesa";
   control_audience: "jovem" | "adulto" | "responsavel";
   control_item_kind: "documento" | "sistema" | "canal" | "etapa";
-  control_status: "ok" | "pendente" | "desatualizado" | "a_verificar" | "convidado" | "nao_se_aplica" | "a_remover" | "removido";
-  control_value_kind: "situacao" | "ano" | "data";
+  control_status: "ok" | "pendente" | "desatualizado" | "a_verificar" | "convidado" | "nao_se_aplica" | "a_remover" | "removido" | "nao";
+  control_value_kind: "situacao" | "ano" | "data" | "data_registro" | "data_etapa";
   debt_origin: "manual" | "lancamento" | "venda" | "mensalidade";
   directorate: "metodos_educativos" | "administrativa" | "financeira" | "comunicacao";
   fee_due_rule: "dia_fixo" | "dia_util" | "fim_do_mes";
@@ -259,6 +259,7 @@ export type Tables = {
     position: number;
     created_at: string;
     updated_at: string;
+    allow_no: boolean;
   };
   control_status_rows: {
     id: string | null;
@@ -421,6 +422,7 @@ export type Tables = {
     outside_statement: boolean | null;
     search_text: string | null;
     review_status: string | null;
+    revenue_invoice_id: string | null;
   };
   entry_splits: {
     id: string;
@@ -431,6 +433,8 @@ export type Tables = {
     description: string;
     associate_id: string | null;
     debt_id: string | null;
+    document_filed: boolean | null;
+    revenue_invoice_id: string | null;
   };
   fee_adult_payers: {
     group_id: string;
@@ -792,6 +796,23 @@ export type Tables = {
     rejected_by: string | null;
     rejected_at: string;
   };
+  registration_renewal_reviews: {
+    id: string;
+    group_id: string;
+    associate_id: string;
+    entry_id: string | null;
+    validity_item_id: string;
+    year_item_id: string;
+    previous_validity: Json;
+    previous_year: Json | null;
+    next_validity: Json;
+    next_year: Json;
+    created_by: string | null;
+    created_at: string;
+    decision: string | null;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+  };
   registration_settings: {
     group_id: string;
     amount_cents: number | null;
@@ -832,6 +853,51 @@ export type Tables = {
     notes: string | null;
     created_at: string;
     updated_at: string;
+  };
+  revenue_invoice_eligible_categories: {
+    id: string | null;
+    group_id: string | null;
+    code: string | null;
+    name: string | null;
+    active: boolean | null;
+  };
+  revenue_invoice_group_categories: {
+    category_id: string;
+    invoice_group_id: string;
+  };
+  revenue_invoice_group_totals: {
+    group_id: string | null;
+    invoice_group_id: string | null;
+    category_id: string | null;
+    reference_month: string | null;
+    cash_cents: number | null;
+    issued_cents: number | null;
+    pending_cents: number | null;
+  };
+  revenue_invoice_groups: {
+    id: string;
+    group_id: string;
+    name: string;
+  };
+  revenue_invoice_totals: {
+    group_id: string | null;
+    category_id: string | null;
+    reference_month: string | null;
+    cash_cents: number | null;
+    issued_cents: number | null;
+    pending_cents: number | null;
+  };
+  revenue_invoices: {
+    id: string;
+    group_id: string;
+    category_id: string | null;
+    reference_month: string;
+    number: string;
+    issued_on: string;
+    amount_cents: number;
+    created_by: string | null;
+    created_at: string;
+    invoice_group_id: string | null;
   };
   sections: {
     id: string;
@@ -898,6 +964,8 @@ export type Tables = {
     color: string | null;
     section_id: string | null;
     position: number;
+    control_directorates: Enums["directorate"][];
+    home_alert_modules: string[];
   };
   task_attendance: {
     event_id: string;
@@ -1190,10 +1258,12 @@ export type Functions = {
   admin_link_member_associate: { Args: { p_group_id: string; p_user_id: string; p_associate_id: string }; Returns: undefined };
   admin_remove_member: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
   admin_set_module_role: { Args: { p_group_id: string; p_user_id: string; p_module: string; p_role: Enums["module_role"] }; Returns: undefined };
+  append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
   associate_function_snapshot: { Args: { p_function_id: string }; Returns: Json };
   associate_quarantined: { Args: { p_associate_id: string }; Returns: boolean };
   associate_snapshot: { Args: { p_associate_id: string }; Returns: Json };
+  associate_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   associates_add_function: { Args: { p_associate_id: string; p_kind: Enums["associate_function_kind"]; p_title: string; p_started_on: string; p_section_id?: string; p_elected?: boolean }; Returns: string };
   associates_bulk_edit: { Args: { p_group_id: string; p_ids: string[]; p_operation: string; p_section_id?: string; p_patrol_id?: string; p_date?: string; p_reason?: string }; Returns: number };
   associates_cancel_deletion: { Args: { p_associate_id: string }; Returns: undefined };
@@ -1209,6 +1279,7 @@ export type Functions = {
   associates_function_taken: { Args: { p_associate_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_except: string }; Returns: boolean };
   associates_leave: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
   associates_move: { Args: { p_associate_id: string; p_date: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string }; Returns: string };
+  associates_my_control_directorates: { Args: { p_group_id: string }; Returns: Enums["directorate"][] };
   associates_next_branch: { Args: { p_branch: Enums["scout_branch"] }; Returns: Enums["scout_branch"] };
   associates_purge_due: { Args: Record<string, never>; Returns: number };
   associates_quarantine: { Args: { p_group_id: string }; Returns: { id: string; name: string; branch: Enums["scout_branch"]; active: boolean; deletion_due_on: string; deletion_requested_at: string; requested_by: string; deletion_reason: string }[] };
@@ -1263,11 +1334,11 @@ export type Functions = {
   confirm_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
   control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };
-  control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"] }; Returns: string };
+  control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean }; Returns: string };
   control_item_place: { Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] }; Returns: undefined };
   control_item_save_audiences: { Args: { p_item_id: string; p_group_id: string; p_audiences: Json }; Returns: undefined };
   control_item_snapshot: { Args: { p_item_id: string }; Returns: Json };
-  control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"] }; Returns: undefined };
+  control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean }; Returns: undefined };
   control_items_renumber: { Args: { p_group_id: string; p_directorate: Enums["directorate"] }; Returns: undefined };
   control_items_seed: { Args: { p_group_id: string }; Returns: number };
   control_status_check: { Args: { p_group_id: string; p_item_id: string; p_audience: Enums["control_audience"]; p_who: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year: number }; Returns: { o_status: Enums["control_status"]; o_valid_until: string } | null };
@@ -1277,6 +1348,7 @@ export type Functions = {
   control_status_set_relative: { Args: { p_relative_id: string; p_item_id: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year?: number }; Returns: undefined };
   control_status_snapshot: { Args: { p_associate_id: string; p_item_id: string }; Returns: Json };
   control_status_snapshot_relative: { Args: { p_relative_id: string; p_item_id: string }; Returns: Json };
+  control_status_standardize: { Args: { p_item_id: string; p_people: Json; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_value_year: number }; Returns: number };
   control_statuses_drop_audience: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: number };
   control_statuses_init: { Args: { p_group_id: string; p_associate_id: string; p_relative_id: string; p_audience: Enums["control_audience"] }; Returns: number };
   control_statuses_init_audience: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: number };
@@ -1300,6 +1372,7 @@ export type Functions = {
   delete_debt: { Args: { p_id: string }; Returns: undefined };
   delete_entry_attachment: { Args: { p_attachment_id: string }; Returns: string };
   delete_import_profile: { Args: { p_profile_id: string }; Returns: Json };
+  delete_ledger_entries: { Args: { p_group_id: string; p_entry_ids: string[] }; Returns: Json };
   delete_ledger_entry: { Args: { p_entry_id: string }; Returns: undefined };
   delete_statement_import: { Args: { p_import_id: string }; Returns: Json };
   dissolve_reconciliation_sets: { Args: { p_set_ids: string[]; p_reason: string }; Returns: number };
@@ -1383,6 +1456,7 @@ export type Functions = {
   inventory_split_lot: { Args: { p_lot: Tables["inventory_lots"]; p_quantity: number; p_location_id: string; p_condition: Enums["inventory_condition"] } | { p_lot: Tables["inventory_lots"]; p_quantity: number; p_location_id: string; p_condition: Enums["inventory_condition"]; p_for_sale: boolean; p_sale_price_cents: number }; Returns: string };
   inventory_transfer_lot: { Args: { p_lot_id: string; p_to_location_id: string; p_quantity: number; p_notes: string }; Returns: string };
   inventory_transfer_unit: { Args: { p_unit_id: string; p_to_location_id: string; p_notes: string }; Returns: undefined };
+  inventory_undo_review: { Args: { p_id: number; p_reason: string }; Returns: undefined };
   inventory_update_lot: { Args: { p_lot_id: string; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string }; Returns: undefined };
   inventory_update_unit: { Args: { p_unit_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: undefined };
   inventory_write_off_lot: { Args: { p_lot_id: string; p_quantity: number; p_reason: Enums["inventory_write_off_reason"]; p_notes: string }; Returns: undefined };
@@ -1391,6 +1465,7 @@ export type Functions = {
   is_group_member: { Args: { requested_group_id: string }; Returns: boolean };
   ledger_entry_history: { Args: { p_entry_id: string }; Returns: { id: number; created_at: string; action: string; actor_email: string; details: Json }[] };
   ledger_entry_snapshot: { Args: { p_entry_id: string }; Returns: Json };
+  ledger_entry_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   life_associate_for_edit: { Args: { p_associate_id: string }; Returns: Tables["associates"] };
   life_event_delete: { Args: { p_event_id: string }; Returns: undefined };
   life_event_save: { Args: { p_associate_id: string; p_event_id: string; p_date: string; p_title: string; p_description: string }; Returns: string };
@@ -1417,10 +1492,13 @@ export type Functions = {
   open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
   payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
+  pioneer_init_controls: { Args: { p_associate_id: string; p_group_id: string }; Returns: undefined };
   preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
   realized_by_month: { Args: { p_group_id: string; p_year: number }; Returns: { category_id: string; month: number; amount_cents: number }[] };
   receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
   receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
+  registration_renew: { Args: { p_request_id: string; p_group_id: string; p_associate_id: string; p_date: string; p_name: string; p_payment_method_id: string; p_document: string; p_document_filed: boolean; p_total_cents: number; p_splits: Json; p_account_id: string; p_notes: string }; Returns: string };
+  registration_renewal_review: { Args: { p_id: string; p_decision: string; p_validity: string; p_year: number; p_reason: string }; Returns: undefined };
   reject_reconciliation_suggestion: { Args: { p_statement_line_id: string; p_ledger_entry_id: string }; Returns: undefined };
   relative_financial_candidate: { Args: { p_associate_id: string; p_except: string }; Returns: string };
   relative_link_snapshot: { Args: { p_link_id: string }; Returns: Json };
@@ -1438,6 +1516,11 @@ export type Functions = {
   renumber_categories: { Args: { p_group_id: string }; Returns: undefined };
   reopen_statement_line: { Args: { p_id: string }; Returns: undefined };
   resolve_entry_account: { Args: { p_group_id: string; p_payment_method_id: string; p_account_id: string }; Returns: string };
+  restore_split_documents: { Args: { p_entry_id: string; p_previous: Json; p_preserve_manual: boolean; p_preserve_invoice: boolean }; Returns: undefined };
+  revenue_invoice_file_splits: { Args: { p_invoice_id: string }; Returns: undefined };
+  revenue_invoice_group_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_categories: string[] }; Returns: undefined };
+  revenue_invoice_register: { Args: { p_group_id: string; p_category_id: string; p_month: string; p_number: string; p_issued_on: string; p_amount_cents: number }; Returns: undefined };
+  revenue_invoice_register_for_scope: { Args: { p_group_id: string; p_invoice_group_id: string; p_category_id: string; p_month: string; p_number: string; p_issued_on: string; p_amount_cents: number }; Returns: undefined };
   review_ledger_entries: { Args: { p_group_id: string; p_entry_ids: string[] }; Returns: number };
   save_category_tree: { Args: { p_group_id: string; p_nodes: Json; p_deleted: Json }; Returns: Json };
   save_import_profile: { Args: { p_group_id: string; p_profile_id: string; p_name: string; p_format: string; p_header_signature: string; p_settings: Json }; Returns: string };
@@ -1456,6 +1539,7 @@ export type Functions = {
   set_entries_document_filed: { Args: { p_group_id: string; p_entry_ids: string[]; p_filed: boolean }; Returns: number };
   set_entries_payment_method: { Args: { p_group_id: string; p_entry_ids: string[]; p_payment_method_id: string }; Returns: number };
   set_entry_document_filed: { Args: { p_entry_id: string; p_filed: boolean }; Returns: undefined };
+  set_entry_manual_documents: { Args: { p_entry_id: string }; Returns: undefined };
   set_fee_adult_pays: { Args: { p_associate_id: string; p_year: number; p_pays: boolean }; Returns: undefined };
   set_fee_associate_price: { Args: { p_associate_id: string; p_year: number; p_monthly_cents: number; p_reason: string }; Returns: undefined };
   set_fee_exemption: { Args: { p_associate_id: string; p_year: number; p_reason: string }; Returns: undefined };
@@ -1467,6 +1551,7 @@ export type Functions = {
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
   set_payment_method_default_account: { Args: { p_payment_method_id: string; p_account_id: string }; Returns: undefined };
   set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string }; Returns: undefined };
+  set_split_documents_filed: { Args: { p_group_id: string; p_split_ids: string[]; p_filed: boolean }; Returns: number };
   set_splits_associate: { Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string }; Returns: number };
   set_splits_category: { Args: { p_group_id: string; p_split_ids: string[]; p_category_id: string }; Returns: number };
   split_ledger_entry_splits: { Args: { p_group_id: string; p_split_ids: string[] }; Returns: number };
@@ -1476,14 +1561,20 @@ export type Functions = {
   sync_entry_sales: { Args: { p_entry_id: string }; Returns: undefined };
   sync_sales: { Args: { p_entry_id: string; p_debt_id: string }; Returns: undefined };
   task_alert_prefs_save: { Args: { p_group_id: string; p_scope: string; p_window_days: number }; Returns: undefined };
+  task_area_default_control_directorate: { Args: { p_short: string; p_name: string }; Returns: Enums["directorate"] };
+  task_area_default_home_alert_modules: { Args: { p_short: string; p_name: string; p_section_id: string }; Returns: string[] };
   task_area_delete: { Args: { p_id: string }; Returns: undefined };
   task_area_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[] }; Returns: string };
+  task_area_save_home_settings: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][]; p_modules: string[] }; Returns: string };
+  task_area_save_with_control: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][] }; Returns: string };
   task_attendance_set: { Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string }; Returns: undefined };
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
   task_booking_save: { Args: { p_group_id: string; p_booking_id: string; p_space_id: string; p_booked_on: string; p_starts_at: string; p_ends_at: string; p_event_id: string; p_section_id: string; p_area_id: string; p_notes: string }; Returns: string };
   task_booking_set_status: { Args: { p_booking_id: string; p_status: string }; Returns: undefined };
   task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
+  task_check_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
+  task_edit_undo_review: { Args: { p_id: string; p_event: boolean; p_reason: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };
   task_event_delete: { Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
@@ -1512,6 +1603,7 @@ export type Functions = {
   tasks_clean: { Args: { p_text: string }; Returns: string };
   tasks_my_areas: { Args: { p_group_id: string }; Returns: string[] };
   tasks_my_associate: { Args: { p_group_id: string }; Returns: string };
+  tasks_my_home_alert_modules: { Args: { p_group_id: string }; Returns: string[] };
   tasks_order: { Args: { p_group_id: string; p_kind: string; p_ids: string[] }; Returns: undefined };
   tasks_require_manage: { Args: { p_group_id: string }; Returns: undefined };
   tasks_review: { Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] }; Returns: number };

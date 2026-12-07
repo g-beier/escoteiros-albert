@@ -1,16 +1,14 @@
 // Banco do Gestão sem o CLI do Supabase. Uso (de apps/gestao):
-//   node scripts/db.mjs start     sobe a infra local (db/compose.yaml), cria o papel do app, aplica as migrations,
+//   node scripts/db.mjs start     sobe a infra local (db/compose.yaml), cria o papel do app, inicializa um banco vazio,
 //                                 prepara o Azurite e grava o bloco gerado de .env.local (o resto do arquivo fica)
 //   node scripts/db.mjs stop      para a infra local (os dados ficam nos volumes)
-//   node scripts/db.mjs migrate   aplica as migrations novas em DATABASE_ADMIN_URL (local ou Azure)
-//   node scripts/db.mjs reset     recria o banco LOCAL do zero (apaga os dados), aplica tudo e cria o grupo com o
+//   node scripts/db.mjs init      inicializa um banco vazio em DATABASE_ADMIN_URL (local ou Azure)
+//   node scripts/db.mjs reset     recria o banco LOCAL do zero (apaga os dados), inicializa e cria o grupo com o
 //                                 administrador padrão (BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_GROUP_NAME mudam os padrões)
 //   node scripts/db.mjs test      roda db/tests com pg_prove dentro do container (cada arquivo desfaz o que fez)
-//   node scripts/db.mjs status    migrations aplicadas e pendentes
-//
-// As migrations ficam em db/migrations (NNN_nome.sql), aplicadas em ordem, cada uma numa transação, registradas em
-// geas_meta.migrations. Rodam como o dono dos objetos (local: postgres; Azure: o administrador do servidor).
-// APP_DB_ROLE (ex.: geas_app) faz o `migrate` conferir que o papel de login do app pode trocar para os papéis de 000.
+//   node scripts/db.mjs status    informa se o schema inicial está presente
+// Os arquivos db/init/roles.sql e db/init/schema.sql só são aplicados em banco vazio.
+// APP_DB_ROLE (ex.: geas_app) recebe os papéis usados pelo app após a inicialização.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -18,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const migrationsDir = resolve(root, "db/migrations");
+const initDir = resolve(root, "db/init");
 const compose = ["compose", "-f", resolve(root, "db/compose.yaml")];
 const envFile = resolve(root, ".env.local");
 
@@ -44,34 +42,52 @@ function connect(url, options = {}) {
   return postgres(url, { max: 1, onnotice: () => {}, ...options });
 }
 
-function files() {
-  return readdirSync(migrationsDir)
-    .filter((name) => /^\d{3}_.+\.sql$/.test(name))
-    .sort();
+async function schemaInitialized(sql) {
+  const [state] = await sql`
+    select
+      to_regclass('public.groups') is not null as groups,
+      to_regclass('public.memberships') is not null as memberships,
+      to_regclass('public.planning_indicators') is not null as indicators,
+      to_regclass('auth.users') is not null as auth_users,
+      exists (
+        select 1
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+      ) as public_objects,
+      exists (select 1 from pg_namespace where nspname = 'auth') as auth_schema
+  `;
+  const core = [state.groups, state.memberships, state.indicators, state.auth_users];
+  if (core.every(Boolean)) return true;
+  if (core.some(Boolean) || state.public_objects || state.auth_schema)
+    throw new Error("O banco contém um schema parcial ou inesperado; inicialização interrompida sem alterar dados.");
+  return false;
 }
 
-async function applied(sql) {
-  await sql`create schema if not exists geas_meta`;
-  await sql`revoke all on schema geas_meta from public`;
-  await sql`create table if not exists geas_meta.migrations (version text primary key, applied_at timestamptz not null default now())`;
-  return new Set((await sql`select version from geas_meta.migrations`).map((row) => row.version));
+async function clearLegacyTracking(sql) {
+  const [legacy] = await sql`select to_regclass('geas_meta.migrations') is not null as present`;
+  if (!legacy.present) return;
+  await sql`drop table geas_meta.migrations`;
+  await sql`drop schema geas_meta`;
 }
 
-async function migrate(url) {
+async function initialize(url) {
   const sql = connect(url);
   try {
-    await sql`select pg_advisory_lock(hashtext('geas_meta.migrations'))`;
-    const done = await applied(sql);
-    const pending = files().filter((name) => !done.has(name));
-    for (const name of pending) {
-      const text = readFileSync(resolve(migrationsDir, name), "utf8");
-      process.stdout.write(`→ ${name}\n`);
+    await sql`select pg_advisory_lock(hashtext('geas_schema_init'))`;
+    if (await schemaInitialized(sql)) {
+      await clearLegacyTracking(sql);
+      console.log("Schema já inicializado; nenhuma alteração aplicada.");
+    } else {
+      process.stdout.write("Inicializando o banco vazio…\n");
+      const roles = readFileSync(resolve(initDir, "roles.sql"), "utf8");
+      const schema = readFileSync(resolve(initDir, "schema.sql"), "utf8");
       await sql.begin(async (tx) => {
-        await tx.unsafe(text);
-        await tx`insert into geas_meta.migrations(version) values (${name})`;
+        await tx.unsafe(roles);
+        await tx.unsafe(schema);
       });
+      console.log("Schema inicial aplicado.");
     }
-    if (!pending.length) console.log("Nenhuma migration pendente.");
     const appRole = process.env.APP_DB_ROLE;
     if (appRole) await grantAppRole(sql, appRole);
   } finally {
@@ -88,8 +104,7 @@ async function grantAppRole(sql, role) {
 async function status(url) {
   const sql = connect(url);
   try {
-    const done = await applied(sql);
-    for (const name of files()) console.log(`${done.has(name) ? "✓" : "·"} ${name}`);
+    console.log((await schemaInitialized(sql)) ? "✓ Schema inicializado." : "· Schema ainda não inicializado.");
   } finally {
     await sql.end();
   }
@@ -223,7 +238,7 @@ async function start() {
   await waitForDb();
   await ensureLocalDatabase();
   process.env.APP_DB_ROLE = LOCAL.appRole;
-  await migrate(localAdminUrl());
+  await initialize(localAdminUrl());
   await setupBlob();
   writeLocalEnv();
 }
@@ -241,7 +256,7 @@ async function reset() {
   }
   await ensureLocalDatabase();
   process.env.APP_DB_ROLE = LOCAL.appRole;
-  await migrate(localAdminUrl());
+  await initialize(localAdminUrl());
   await bootstrapLocalGroup(localAdminUrl());
 }
 
@@ -320,7 +335,7 @@ async function purge(url) {
 const commands = {
   start,
   stop: () => docker(["stop"]),
-  migrate: () => migrate(adminUrl()),
+  init: () => initialize(adminUrl()),
   status: () => status(adminUrl()),
   purge: () => purge(adminUrl()),
   reset,

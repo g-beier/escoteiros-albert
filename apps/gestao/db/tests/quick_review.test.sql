@@ -1,7 +1,7 @@
 -- pgTAP: registro rápido comum (049). Lançamento e associado entram para revisar; só quem edita o módulo registra e
 -- revisa; a revisão é auditada e não atravessa grupos. Rode com `npm run test:db`.
 begin;
-select plan(24);
+select plan(27);
 \ir _fixture.psql
 
 select id as despesa_a from public.categories where group_id = :'gid_a' and kind = 'despesa' and code = '2.1' \gset
@@ -55,6 +55,18 @@ select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select is(public.associates_review(:'gid_a', array[:'quick_assoc']::uuid[]), 1, 'administrador revisa o cadastro');
 select ok(exists (select 1 from public.audit_events where entity_id = :'quick_assoc' and action = 'associate.reviewed'), 'revisão do cadastro auditada');
+
+select public.associates_create_quick(:'gid_a', 'Cadastro para desfazer', 'adulto', null, null, null, null, null, null) as reviewed_assoc \gset
+select public.associates_update(:'reviewed_assoc', 'Nome atualizado', null, null, null, null, 'provisorio', null);
+select public.associate_undo_review(:'reviewed_assoc', 'Corrigir alteração');
+select is((select name from public.associates where id = :'reviewed_assoc'), 'Cadastro para desfazer', 'restaura versão anterior do cadastro');
+
+select public.create_quick_ledger_entry(:'gid_a', '2026-03-12', 'Original', :'pix_a', -100, :'despesa_a', 'lanche', null) as corrected_entry \gset
+select public.update_ledger_entry(:'corrected_entry', '2026-03-12', 'Nome alterado', :'pix_a', null, false, -100,
+  jsonb_build_array(jsonb_build_object('category_id', :'despesa_a', 'amount_cents', -100, 'description', 'lanche')), null, null);
+select public.ledger_entry_undo_review(:'corrected_entry', 'Corrigir nome');
+select is((select name from public.ledger_entries where id = :'corrected_entry'), 'Original', 'restaura o nome do lançamento');
+select is((select review_status from public.ledger_entries where id = :'corrected_entry'), 'revisado', 'desfazer encerra revisão');
 
 select * from finish();
 rollback;

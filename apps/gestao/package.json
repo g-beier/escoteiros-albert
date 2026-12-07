@@ -8,7 +8,7 @@
     "infra:stop": "node scripts/db.mjs stop",
     "infra:status": "node scripts/db.mjs status",
     "infra:reset": "node scripts/db.mjs reset",
-    "db:migrate": "node scripts/db.mjs migrate",
+    "db:init": "node scripts/db.mjs init",
     "db:purge": "node scripts/db.mjs purge",
     "build": "next build",
     "start": "next start",
