@@ -251,7 +251,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             )}
             {count}
           </div>
-          <div className="columns-[34rem] gap-4">
+          <div className="columns-md gap-4">
             {listCards(groups, branch).map((card) => (
               <SectionCard key={card.key} className="@container mb-4 break-inside-avoid">
                 <SectionHeader title={card.label}>
