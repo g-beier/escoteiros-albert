@@ -159,7 +159,7 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
 test("gestor: material por peça com etiqueta da família", async ({ page }) => {
   await page.goto("/inventario/materiais/novo");
   await page.getByLabel("Nome").fill(unitMaterial);
-  await chooseOption(page, "Família", `${family} ${code}`);
+  await chooseOption(page, "Família", new RegExp(`^${family}`));
   await page.getByRole("radio", { name: /^Por peça/ }).click();
   await page.getByRole("button", { name: "Cadastrar material" }).click();
   await expect(page.getByRole("heading", { name: unitMaterial })).toBeVisible();
