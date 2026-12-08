@@ -102,3 +102,77 @@ export function listGroups(
   }
   return groups;
 }
+
+/** Ordem das linhas de um cartão da lista: nome (padrão), nascimento ou seção/equipe, crescente ou decrescente. */
+export const CARD_SORTS = ["nome", "nascimento", "equipe"] as const;
+export type CardSortField = (typeof CARD_SORTS)[number];
+export type CardSort = { field: CardSortField; dir: "asc" | "desc" };
+export const DEFAULT_CARD_SORT: CardSort = { field: "nome", dir: "asc" };
+
+/**
+ * Lê `ordem` da URL: um valor `<cartão>:<campo>[-desc]` por cartão fora da ordem padrão (`?ordem=lobinho:nascimento-desc
+ * &ordem=adulto:equipe`). Valores desconhecidos são ignorados.
+ */
+export function cardSorts(raw: string | string[] | undefined): Map<string, CardSort> {
+  const sorts = new Map<string, CardSort>();
+  for (const value of [raw ?? []].flat()) {
+    const at = value.lastIndexOf(":");
+    if (at <= 0) continue;
+    const token = value.slice(at + 1);
+    const dir = token.endsWith("-desc") ? "desc" : "asc";
+    const field = dir === "desc" ? token.slice(0, -"-desc".length) : token;
+    if (!(CARD_SORTS as readonly string[]).includes(field)) continue;
+    if (field === "nome" && dir === "asc") continue;
+    sorts.set(value.slice(0, at), { field: field as CardSortField, dir });
+  }
+  return sorts;
+}
+
+/** Ordem que o cabeçalho `field` aplica: a mesma coluna inverte a direção; outra coluna começa crescente. */
+export function nextCardSort(current: CardSort, field: CardSortField): CardSort {
+  return current.field === field ? { field, dir: current.dir === "asc" ? "desc" : "asc" } : { field, dir: "asc" };
+}
+
+/** Valores de `ordem` com a do cartão `key` trocada por `sort` (a padrão, nome crescente, some da URL). */
+export function withCardSort(sorts: Map<string, CardSort>, key: string, sort: CardSort): string[] {
+  const next = new Map(sorts);
+  if (sort.field === DEFAULT_CARD_SORT.field && sort.dir === DEFAULT_CARD_SORT.dir) next.delete(key);
+  else next.set(key, sort);
+  return [...next].map(([card, { field, dir }]) => `${card}:${field}${dir === "desc" ? "-desc" : ""}`);
+}
+
+/** Seção › equipe da linha; para escotistas, as seções em que atuam (`scouterOf`). */
+export function placeOf(associate: AssociateProfile, scouterOf?: string[]): string {
+  return scouterOf?.join(", ") || [associate.section, associate.patrol].filter(Boolean).join(" › ");
+}
+
+/**
+ * Linhas na ordem pedida, empate desfeito pelo nome (A→Z). Nascimento: crescente = mais velho primeiro. Patrulha:
+ * seção e depois equipe (sem acento); para escotistas conta a lista de seções em que atuam (`scouterOf`). Sem data
+ * ou sem seção/equipe vão para o fim nas duas direções.
+ */
+export function sortRows(
+  rows: AssociateProfile[],
+  sort: CardSort,
+  scouterOf: (associate: AssociateProfile) => string[] | undefined = () => undefined,
+): AssociateProfile[] {
+  const sign = sort.dir === "desc" ? -1 : 1;
+  if (sort.field === "nome") return [...rows].sort((a, b) => sign * byName(a, b));
+  const keyOf = (associate: AssociateProfile): string[] => {
+    if (sort.field === "nascimento") return [associate.birth_date ?? ""];
+    const sections = scouterOf(associate);
+    return sections?.length
+      ? [fold(sections.join(", "))]
+      : [fold(associate.section ?? ""), fold(associate.patrol ?? "")];
+  };
+  return [...rows].sort((a, b) => {
+    const ka = keyOf(a);
+    const kb = keyOf(b);
+    for (let i = 0; i < Math.max(ka.length, kb.length); i++) {
+      const x = ka[i] ?? "";
+      const y = kb[i] ?? "";
+      if (x !== y) return !x ? 1 : !y ? -1 : sign * x.localeCompare(y, "pt-BR", { numeric: true });
+    }
+    return byName(a, b);
+  });
+}
