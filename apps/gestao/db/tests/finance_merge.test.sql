@@ -20,9 +20,9 @@ select id as s3 from public.entry_splits where entry_id = :'e3' \gset
 -- Agrupar
 select jsonb_build_object('date', '2026-04-05', 'name', 'Feira do mês', 'account_id', :'acc_a', 'payment_method_id', :'pix_a',
   'document', 'NF 9', 'filed', true, 'notes', 'juntas') as data \gset
-select throws_like(format($$select public.merge_ledger_entries(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'s1', :'data'), '%pelo menos dois lançamentos%', 'um lançamento só não agrupa');
-select throws_like(format($$select public.merge_ledger_entries(%L, array[%L, %L]::uuid[], %L)$$, :'gid_a', :'s1', :'split_a', :'data'), '%conciliado%', 'conciliado não agrupa');
-select throws_like(format($$select public.merge_ledger_entries(%L, array[%L, %L]::uuid[], %L)$$, :'gid_a', :'s1', :'s2', '{"date":"2026-04-05","name":"x"}'), '%histórico%', 'dados do lançamento conferidos');
+select throws_like(format($$select public.merge_ledger_entries(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'s1', :'data'), 'marque_rateios_de_pelo_menos_dois_lancamentos_para_agrupar', 'um lançamento só não agrupa');
+select throws_like(format($$select public.merge_ledger_entries(%L, array[%L, %L]::uuid[], %L)$$, :'gid_a', :'s1', :'split_a', :'data'), 'ha_lancamento_conciliado_com_o_extrato_desfaca_a_conciliacao', 'conciliado não agrupa');
+select throws_like(format($$select public.merge_ledger_entries(%L, array[%L, %L]::uuid[], %L)$$, :'gid_a', :'s1', :'s2', '{"date":"2026-04-05","name":"x"}'), 'informe_um_historico_com_2_a_200_caracteres', 'dados do lançamento conferidos');
 -- contas diferentes agrupam: a conta é a escolhida
 select is(public.merge_ledger_entries(:'gid_a', array[:'s1', :'s2', :'s3']::uuid[], :'data'), :'e1'::uuid, 'continua o do primeiro rateio marcado');
 select is((select total_cents::int from public.ledger_entries where id = :'e1'), -5350, 'total somado');
@@ -39,10 +39,10 @@ select is((select total_cents::int from public.ledger_entries where id = :'e1'),
 select is((select e.total_cents::int from public.ledger_entries e join public.entry_splits s on s.entry_id = e.id where s.id = :'s2'), -1250, 'novo com o rateio');
 select ok((select document = 'NF 2' and document_filed from public.entry_split_rows where split_id = :'s2'),
   'desagrupar mantém o número e o arquivo no rateio');
-select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'s1'), '%mais de um rateio%', 'rateio único não desagrupa');
-select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'split_a'), '%conciliado%', 'conciliado não desagrupa');
+select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'s1'), 'marque_rateios_de_lancamentos_com_mais_de_um_rateio_para', 'rateio único não desagrupa');
+select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'split_a'), 'ha_lancamento_conciliado_com_o_extrato_desfaca_a_conciliacao_2', 'conciliado não desagrupa');
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'s1'), '%ações em lote são do administrador%', 'editor não desagrupa');
+select throws_like(format($$select public.split_ledger_entry_splits(%L, array[%L]::uuid[])$$, :'gid_a', :'s1'), 'acoes_em_lote_sao_do_administrador_do_financeiro', 'editor não desagrupa');
 
 select * from finish();
 rollback;

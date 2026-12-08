@@ -46,22 +46,22 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.associates_create(:'gid_a', 'Edu Escotista', 'adulto', null, null, null, null, null, null) as edu \gset
 select public.associates_create(:'gid_a', 'Lia Lobinha', 'lobinho', null, null, null, null, null, null) as lia \gset
 select is((select string_agg(audience::text, ',') from public.associate_audiences where associate_id = :'edu'), 'adulto', 'adulto sem função é público adulto');
-select throws_like(format($$select public.associates_add_function(%L, 'escotista', null, null)$$, :'lia'), 'Só adultos têm função%', 'jovem não tem função');
+select throws_like(format($$select public.associates_add_function(%L, 'escotista', null, null)$$, :'lia'), 'so_adultos_tem_funcao', 'jovem não tem função');
 select public.create_section(:'gid_a', 'escoteiro', 'Tropa Funções') as tropa_f \gset
 select public.associates_add_function(:'edu', 'escotista', '  Chefe   de seção ', '2025-02-01', :'tropa_f') as f_esc \gset
 select is((select title || '|' || started_on from public.associate_functions where id = :'f_esc'), 'Chefe de seção|2025-02-01', 'cargo limpo');
-select throws_like(format($$select public.associates_add_function(%L, 'escotista', 'chefe de seção', null, %L)$$, :'edu', :'tropa_f'), 'O associado já tem esta função ativa%', 'função ativa repetida');
-select throws_like(format($$select public.associates_add_function(%L, 'dirigente', null, current_date + 1)$$, :'edu'), 'O início da função não pode ser futuro%', 'início futuro');
-select throws_like(format($$select public.associates_add_function(%L, 'dirigente', %L, null)$$, :'edu', repeat('x', 81)), 'Cargo%', 'cargo longo');
+select throws_like(format($$select public.associates_add_function(%L, 'escotista', 'chefe de seção', null, %L)$$, :'edu', :'tropa_f'), 'o_associado_ja_tem_esta_funcao_ativa', 'função ativa repetida');
+select throws_like(format($$select public.associates_add_function(%L, 'dirigente', null, current_date + 1)$$, :'edu'), 'o_inicio_da_funcao_nao_pode_ser_futuro', 'início futuro');
+select throws_like(format($$select public.associates_add_function(%L, 'dirigente', %L, null)$$, :'edu', repeat('x', 81)), 'cargo_no_maximo_80_caracteres', 'cargo longo');
 select public.associates_add_function(:'edu', 'dirigente', 'Presidente', null) as f_dir \gset
 select is((select string_agg(audience::text, ',' order by audience) from public.associate_audiences where associate_id = :'edu'), 'adulto', 'funções não mudam o público do adulto');
 select is((select string_agg(audience::text, ',') from public.associate_audiences where associate_id = :'lia'), 'jovem', 'jovem é público jovem');
 select is((select count(*)::int from public.associate_function_rows where associate_id = :'edu' and active), 2, 'associate_function_rows: duas ativas');
 
-select throws_like(format($$select public.associates_end_function(%L, '2025-01-01')$$, :'f_esc'), 'O término não pode ser antes do início%', 'término antes do início');
-select throws_like(format($$select public.associates_end_function(%L, current_date + 1)$$, :'f_esc'), 'O término da função não pode ser futuro%', 'término futuro');
+select throws_like(format($$select public.associates_end_function(%L, '2025-01-01')$$, :'f_esc'), '{"key": "o_termino_nao_pode_ser_antes_do_inicio"%', 'término antes do início');
+select throws_like(format($$select public.associates_end_function(%L, current_date + 1)$$, :'f_esc'), 'o_termino_da_funcao_nao_pode_ser_futuro', 'término futuro');
 select lives_ok(format($$select public.associates_end_function(%L, current_date)$$, :'f_dir'), 'encerra função');
-select throws_like(format($$select public.associates_end_function(%L, current_date)$$, :'f_dir'), 'A função já está encerrada%', 'não encerra duas vezes');
+select throws_like(format($$select public.associates_end_function(%L, current_date)$$, :'f_dir'), 'a_funcao_ja_esta_encerrada', 'não encerra duas vezes');
 select is((select active from public.associate_function_rows where id = :'f_dir'), false, 'associate_function_rows: encerrada não é ativa');
 select public.associates_add_function(:'edu', 'dirigente', 'Errado', null) as f_tmp \gset
 select lives_ok(format($$select public.associates_delete_function(%L)$$, :'f_tmp'), 'apaga função');
@@ -73,13 +73,13 @@ select public.control_item_create(:'gid_a', ' Site  do grupo ', 'canal', 'comuni
 select is((select name || '|' || position from public.control_items where id = :'site'), 'Site do grupo|8', 'item criado no fim da diretoria');
 select is((select string_agg(audience || ':' || coalesce(initial_status::text, '-'), ',' order by audience) from public.control_item_audiences where item_id = :'site'),
   'jovem:-,adulto:pendente', 'públicos e valor inicial gravados');
-select throws_like(format($$select public.control_item_create(%L, 'SITE DO GRUPO', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'Já existe o item%', 'nome único sem diferenciar maiúsculas');
-select throws_like(format($$select public.control_item_create(%L, 'Sem público', 'canal', 'comunicacao', '[]', null, false)$$, :'gid_a'), 'Escolha a quem o item se aplica%', 'público obrigatório');
-select throws_like(format($$select public.control_item_create(%L, 'Repetido', 'canal', 'comunicacao', '[{"audience":"jovem"},{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'Público repetido%', 'público repetido');
-select throws_like(format($$select public.control_item_create(%L, 'Público errado', 'canal', 'comunicacao', '[{"audience":"chefe"}]', null, false)$$, :'gid_a'), 'Público inválido%', 'público inválido');
-select throws_like(format($$select public.control_item_create(%L, 'Inicial errado', 'canal', 'comunicacao', '[{"audience":"jovem","initial_status":"talvez"}]', null, false)$$, :'gid_a'), 'Valor inicial inválido%', 'valor inicial inválido');
-select throws_like(format($$select public.control_item_create(%L, 'X', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'Informe um nome%', 'nome curto');
-select throws_like(format($$select public.control_item_create(%L, 'Validade', 'documento', 'administrativa', '[{"audience":"jovem"}]', 0, false)$$, :'gid_a'), 'Validade%', 'validade fora da faixa');
+select throws_like(format($$select public.control_item_create(%L, 'SITE DO GRUPO', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), '{"key": "ja_existe_o_item"%', 'nome único sem diferenciar maiúsculas');
+select throws_like(format($$select public.control_item_create(%L, 'Sem público', 'canal', 'comunicacao', '[]', null, false)$$, :'gid_a'), 'escolha_a_quem_o_item_se_aplica', 'público obrigatório');
+select throws_like(format($$select public.control_item_create(%L, 'Repetido', 'canal', 'comunicacao', '[{"audience":"jovem"},{"audience":"jovem"}]', null, false)$$, :'gid_a'), '{"key": "publico_repetido"%', 'público repetido');
+select throws_like(format($$select public.control_item_create(%L, 'Público errado', 'canal', 'comunicacao', '[{"audience":"chefe"}]', null, false)$$, :'gid_a'), 'publico_invalido', 'público inválido');
+select throws_like(format($$select public.control_item_create(%L, 'Inicial errado', 'canal', 'comunicacao', '[{"audience":"jovem","initial_status":"talvez"}]', null, false)$$, :'gid_a'), 'valor_inicial_invalido', 'valor inicial inválido');
+select throws_like(format($$select public.control_item_create(%L, 'X', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'informe_um_nome_com_2_a_80_caracteres', 'nome curto');
+select throws_like(format($$select public.control_item_create(%L, 'Validade', 'documento', 'administrativa', '[{"audience":"jovem"}]', 0, false)$$, :'gid_a'), 'validade_de_1_a_120_meses', 'validade fora da faixa');
 
 select lives_ok(format($$select public.control_item_place(%L, 1)$$, :'site'), 'reordena');
 select is((select string_agg(name, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'comunicacao'),
@@ -116,13 +116,13 @@ select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', '2024-01
 select is((select effective_status::text from public.control_status_rows where associate_id = :'edu' and item_id = :'ppf'), 'desatualizado', 'ok vencido conta como desatualizado');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', '2024-01-10', '2030-01-01', null)$$, :'edu', :'ppf'), 'validade informada');
 select is((select valid_until from public.control_statuses where associate_id = :'edu' and item_id = :'ppf'), '2030-01-01'::date, 'validade informada prevalece');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'equipes'), 'O item Equipes no Paxtu não se aplica%', 'item de jovem não se aplica a adulto');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', current_date + 1, null, null)$$, :'edu', :'email'), 'A data da situação não pode ser futura%', 'data futura');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, %L)$$, :'edu', :'email', repeat('x', 201)), 'Observação%', 'observação longa');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', '2026-01-10', '2025-01-01', null)$$, :'edu', :'email'), 'A validade não pode ser antes da data%', 'validade antes da data');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'equipes'), '{"key": "o_item_nao_se_aplica_a_este"%', 'item de jovem não se aplica a adulto');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', current_date + 1, null, null)$$, :'edu', :'email'), 'a_data_da_situacao_nao_pode_ser_futura', 'data futura');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, %L)$$, :'edu', :'email', repeat('x', 201)), 'observacao_no_maximo_200_caracteres', 'observação longa');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', '2026-01-10', '2025-01-01', null)$$, :'edu', :'email'), 'a_validade_nao_pode_ser_antes_da_data', 'validade antes da data');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'email'), 'e-mail ok');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'pendente', null, null, null)$$, :'edu', :'whats'), 'WhatsApp pendente');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'lia', :'whats'), 'O item WhatsApp Só Avisos não se aplica%', 'WhatsApp Só Avisos não se aplica a jovem');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'lia', :'whats'), '{"key": "o_item_nao_se_aplica_a_este"%', 'WhatsApp Só Avisos não se aplica a jovem');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'convidado', null, null, null)$$, :'lia', :'insta'), 'jovem convidado');
 select lives_ok(format($$select public.control_status_clear(%L, %L)$$, :'lia', :'insta'), 'volta para sem registro');
 select is((select count(*)::int from public.control_statuses where associate_id = :'lia'), 0, 'sem registro');
@@ -139,17 +139,17 @@ select is((select effective_status::text from public.control_status_rows where a
 select lives_ok(format($$select public.control_status_set(%L, %L, 'a_verificar', current_date, null, null, 2020)$$, :'gil', :'ano'), 'ano com outra situação');
 select is((select status || '|' || effective_status || '|' || value_year from public.control_status_rows where associate_id = :'gil' and item_id = :'ano'),
   'a_verificar|a_verificar|2020', 'situação escolhida prevalece');
-select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null, null)$$, :'gil', :'ano'), 'Informe o ano ou escolha a situação%', 'sem ano nem situação');
-select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null, 1800)$$, :'gil', :'ano'), 'Ano: de 1900 a 2100%', 'ano fora da faixa');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null, 2026)$$, :'gil', :'ficha'), 'O item Ficha médica impressa não guarda ano%', 'ano só em item que mostra ano');
-select throws_like(format($$select public.control_status_set(%L, %L, null, null, null, null)$$, :'gil', :'ficha'), 'Escolha a situação%', 'item de situação exige a situação');
+select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null, null)$$, :'gil', :'ano'), 'informe_o_ano_ou_escolha_a_situacao', 'sem ano nem situação');
+select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null, 1800)$$, :'gil', :'ano'), 'ano_de_1900_a_2100', 'ano fora da faixa');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null, 2026)$$, :'gil', :'ficha'), '{"key": "o_item_nao_guarda_ano"%', 'ano só em item que mostra ano');
+select throws_like(format($$select public.control_status_set(%L, %L, null, null, null, null)$$, :'gil', :'ficha'), 'escolha_a_situacao', 'item de situação exige a situação');
 select lives_ok(format($$select public.control_status_set(%L, %L, null, current_date, '2025-03-31', null)$$, :'gil', :'validade'), 'data passada sem situação');
 select is((select status || '|' || effective_status || '|' || valid_until from public.control_status_rows where associate_id = :'gil' and item_id = :'validade'),
   'ok|desatualizado|2025-03-31', 'informar a data marca ok; data vencida conta como desatualizado');
 select lives_ok(format($$select public.control_status_set(%L, %L, null, current_date, current_date + 400, null)$$, :'gil', :'validade'), 'data futura');
 select is((select effective_status || '|' || (valid_until = current_date + 400) from public.control_status_rows where associate_id = :'gil' and item_id = :'validade'),
   'ok|true', 'data no futuro: ok');
-select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null)$$, :'gil', :'validade'), 'Informe a data ou escolha a situação%', 'sem data nem situação');
+select throws_like(format($$select public.control_status_set(%L, %L, null, current_date, null, null)$$, :'gil', :'validade'), 'informe_a_data_ou_escolha_a_situacao', 'sem data nem situação');
 select is((select count(*)::int from public.control_statuses where associate_id = :'gil'), 2, 'novo associado: ano-base e validade começam sem registro, só as gravadas');
 select public.control_item_create(:'gid_a', 'Ano do curso', 'documento', 'administrativa', '[{"audience":"adulto"}]', null, false, 'ano') as curso \gset
 select is((select value_kind::text from public.control_items where id = :'curso'), 'ano', 'item novo mostra ano');
@@ -159,7 +159,7 @@ select lives_ok(format($$select public.control_item_update(%L, 'Ano do curso', '
 select is((select value_kind::text from public.control_items where id = :'curso'), 'data', 'célula mostra a data');
 
 select lives_ok(format($$select public.control_item_update(%L, 'Site do grupo', 'canal', 'metodos_educativos', '[{"audience":"jovem"},{"audience":"adulto"}]', null, true, false)$$, :'site'), 'desativa item');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'site'), 'O item Site do grupo está desativado%', 'item desativado não recebe situação');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'site'), '{"key": "o_item_esta_desativado"%', 'item desativado não recebe situação');
 
 -- Desligamento abre "a remover" ---------------------------------------------------------------
 select lives_ok(format($$select public.associates_leave(%L, current_date, 'Saiu')$$, :'edu'), 'desliga adulto');
@@ -189,9 +189,9 @@ select is((select active::text || '|' || (select kind || ':' || reason from publ
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select ok((select count(*) from public.control_status_rows where associate_id = :'edu') = 4 and exists (select 1 from public.associate_function_rows where associate_id = :'edu'),
   'consulta lê situações e funções');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'ficha'), 'Associado não encontrado ou sem permissão%', 'consulta não marca situação');
-select throws_like(format($$select public.control_item_create(%L, 'Consulta', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'Sem permissão%', 'consulta não cria item');
-select throws_like(format($$select public.associates_add_function(%L, 'escotista', null, null)$$, :'edu'), 'Associado não encontrado ou sem permissão%', 'consulta não adiciona função');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'ficha'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não marca situação');
+select throws_like(format($$select public.control_item_create(%L, 'Consulta', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'sem_permissao_para_alterar_itens_de_controle_neste_grupo', 'consulta não cria item');
+select throws_like(format($$select public.associates_add_function(%L, 'escotista', null, null)$$, :'edu'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não adiciona função');
 select throws_ok(format($$insert into public.control_statuses(group_id, associate_id, item_id, status) values (%L, %L, %L, 'ok')$$, :'gid_a', :'lia', :'insta'),
   '42501', null, 'sem INSERT direto em control_statuses');
 
@@ -199,7 +199,7 @@ select throws_ok(format($$insert into public.control_statuses(group_id, associat
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.control_items where group_id = :'gid_a') + (select count(*)::int from public.control_status_rows where group_id = :'gid_a')
   + (select count(*)::int from public.associate_function_rows where group_id = :'gid_a'), 0, 'B não lê itens, situações nem funções de A');
-select throws_like(format($$select public.control_item_update(%L, 'Invasor', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false, null)$$, :'site'), 'Item não encontrado ou sem permissão%', 'B não edita item de A');
+select throws_like(format($$select public.control_item_update(%L, 'Invasor', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false, null)$$, :'site'), 'item_nao_encontrado_ou_sem_permissao', 'B não edita item de A');
 select is((select count(*)::int from public.control_item_audiences where group_id = :'gid_a'), 0, 'B não lê os públicos dos itens de A');
 select tests.logout() \gset
 

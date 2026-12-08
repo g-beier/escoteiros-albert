@@ -1,3 +1,4 @@
+import { dbErrorText } from "@/lib/db-errors";
 import { decodeCategorySelection } from "@/lib/finance/categories";
 import {
   LEDGER_COLUMNS,
@@ -403,7 +404,7 @@ export async function remove(db: Db, entryId: string) {
 export type BulkDeleteFailure = { id: string; reason: string; field: "review_note" | "notes" };
 export type BulkDeleteSummary = { deletedIds: string[]; deleted: number; failed: BulkDeleteFailure[] };
 
-/** Exclui lançamentos em lote; os que falham ficam para revisar com o motivo na observação. */
+/** Exclui lançamentos em lote; os que falham ficam para revisar, com o motivo na observação e no histórico. */
 export async function removeMany(db: Db, groupId: string, entryIds: string[]): Promise<BulkDeleteSummary> {
   const pathsByEntry = await pathsForEntries(db, entryIds);
   const raw = ((await rpc(db, "delete_ledger_entries", { p_group_id: groupId, p_entry_ids: entryIds })) ?? {}) as {
@@ -418,11 +419,21 @@ export async function removeMany(db: Db, groupId: string, entryIds: string[]): P
       console.error("remover anexos dos lançamentos excluídos", deletedIds, (error as Error).message),
     );
   }
-  return {
-    deletedIds,
-    deleted: raw.deleted ?? deletedIds.length,
-    failed: raw.failed ?? [],
-  };
+  const failed = (raw.failed ?? []).map((item) => ({ ...item, reason: dbErrorText(item.reason) }));
+  if (failed.length > 0) {
+    // O banco devolve o motivo como chave; a linha na observação vai com o texto já traduzido.
+    await rpc(db, "delete_failed_notes", {
+      p_group_id: groupId,
+      p_items: failed.map((item) => ({ id: item.id, line: bulkDeleteNote(item.reason) })),
+    });
+  }
+  return { deletedIds, deleted: raw.deleted ?? deletedIds.length, failed };
+}
+
+/** Linha acrescentada à observação (ou à observação de revisão) do lançamento que não saiu na exclusão em lote. */
+function bulkDeleteNote(reason: string): string {
+  const text = reason.length > 220 ? `${reason.slice(0, 219)}…` : reason;
+  return `Tentativa de exclusão em lote: ${text}`;
 }
 
 /** Lançamento do registro rápido (049): uma rubrica, conta padrão da forma ou "A definir"; fica para revisar. */

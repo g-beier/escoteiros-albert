@@ -33,7 +33,7 @@ select public.admin_link_member_associate(:'gid_a', '00000000-0000-0000-0000-000
 select public.task_plan_save(:'gid_a', null, 2027, null, '2026-11-15', 'em_execucao', null) as plano \gset
 select is((select starts_on from public.task_plans where id = :'plano'), '2026-11-01'::date, 'plano começa no 1º do mês');
 select throws_like(format($$select public.task_plan_save(%L, null, 2027, null, '2026-11-01', null, null)$$, :'gid_a'),
-  'Já existe o plano%', 'um plano por ano');
+  '{"key": "ja_existe_o_plano_de"%', 'um plano por ano');
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento Geral de Grupo', 'AGG', '2027-05-01',
@@ -50,13 +50,13 @@ select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Avaliaç
 select public.task_save(:'gid_a', null, :'plano', 'continua', 'continua', 'Comprovantes digitalizados', null, null, null,
   null, null, '{3,4,5}'::smallint[], null, null, null, jsonb_build_array(jsonb_build_object('associate_id', :'chefe')), '[]') as cont \gset
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem responsável', null, null, null,
-  null, null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'Escolha pelo menos um responsável%', 'responsável obrigatório');
+  null, null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'escolha_pelo_menos_um_responsavel_ou_marque_o_responsavel', 'responsável obrigatório');
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Origem ruim', null, null, null,
   null, null, null, null, null, null, %L, '[{"kind": "indicador", "code": "999"}]')$$, :'gid_a', :'plano',
-  jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))), 'Indicador 999%', 'indicador precisa existir');
+  jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))), '{"key": "indicador_nao_existe_no_catalogo"%', 'indicador precisa existir');
 select throws_like(format($$select public.task_save(%L, null, %L, 'evento', 'mensal', 'Sem evento', null, null, null,
   null, null, null, null, null, null, %L, '[]')$$, :'gid_a', :'plano', jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
-  'Escolha o evento%', 'ação do evento pede evento');
+  'escolha_o_evento_que_a_acao_acompanha', 'ação do evento pede evento');
 select is((select jsonb_array_length(origins) from public.task_rows where id = :'prep'), 2, 'origens na visão');
 select is((select responsibles->0->>'label' from public.task_rows where id = :'prep'), left('Tropa Ações', 16), 'responsável pela sigla');
 -- campos a definir (043): os do evento passam para a ação dele; vazio = definido
@@ -64,7 +64,7 @@ select public.task_pending_set('evento', :'agg', '{local,data,data}') \gset
 select is((select event_pending_fields from public.task_rows where id = :'prep'), '{data,local}'::text[], 'a ação herda os campos do evento');
 select public.task_pending_set('acao', :'pastel', '{}') \gset
 select is((select pending_fields from public.tasks where id = :'pastel'), '{}'::text[], 'vazio = definido');
-select throws_like(format($$select public.task_pending_set('acao', %L, '{local}')$$, :'pastel'), 'Campo a definir inválido', 'ação não tem local');
+select throws_like(format($$select public.task_pending_set('acao', %L, '{local}')$$, :'pastel'), 'campo_a_definir_invalido', 'ação não tem local');
 -- datas alternativas (044): repetidas e iguais à do evento são ignoradas; havendo alguma, a data fica a definir
 select public.task_pending_set('evento', :'agg', '{local}') \gset
 select public.task_event_alternatives_set(:'agg', jsonb_build_array(
@@ -74,7 +74,7 @@ select public.task_event_alternatives_set(:'agg', jsonb_build_array(
 select is((select jsonb_array_length(event_alternatives) from public.task_rows where id = :'prep'), 1, 'uma alternativa na visão da ação');
 select is((select pending_fields from public.task_events where id = :'agg'), '{data,local}'::text[], 'com alternativa, a data fica a definir');
 select throws_like(format($$select public.task_event_alternatives_set(%L, '[{"starts_on": "2099-04-24", "ends_on": "2099-04-20"}]')$$, :'agg'),
-  'O fim da data alternativa%', 'fim antes do início, recusa');
+  'o_fim_da_data_alternativa_deve_ser_depois_do_inicio', 'fim antes do início, recusa');
 select public.task_event_alternatives_set(:'agg', '[]') \gset
 select is((select count(*)::int from public.task_event_alternatives where event_id = :'agg'), 0, 'lista vazia apaga as alternativas');
 select ok(exists(select 1 from public.audit_events where entity_id = :'agg' and details->'after' ? 'alternatives'), 'alternativas auditadas');
@@ -84,12 +84,12 @@ select public.task_event_parts_set(:'agg', '[{"mode": "presencial", "starts_on":
 select is((select parts->0->>'mode' from public.task_event_rows where id = :'agg'), 'ead', 'partes em ordem de início na visão');
 select is((select jsonb_array_length(event_parts) from public.task_rows where id = :'prep'), 2, 'a ação vê as partes do evento');
 select throws_like(format($$select public.task_event_parts_set(%L, '[{"mode": "hibrido", "starts_on": "2099-01-01"}]')$$, :'agg'),
-  'Modalidade da parte inválida', 'modalidade desconhecida, recusa');
+  'modalidade_da_parte_invalida', 'modalidade desconhecida, recusa');
 select throws_like(format($$select public.task_event_alternatives_set(%L, '[{"starts_on": "2099-05-01"}]')$$, :'agg'),
-  'Evento com partes não tem datas alternativas', 'alternativas com partes, recusa');
+  'evento_com_partes_nao_tem_datas_alternativas', 'alternativas com partes, recusa');
 select ok(exists(select 1 from public.audit_events where entity_id = :'agg' and details->'after' ? 'parts'), 'partes auditadas');
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem dono', null, null, null, null,
-  null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'Escolha pelo menos um responsável%', 'sem responsável, recusa');
+  null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'escolha_pelo_menos_um_responsavel_ou_marque_o_responsavel', 'sem responsável, recusa');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Sem dono ainda', null, null, null, null, null, null,
   null, null, null, '[]', '[]', p_pending_fields => '{responsavel}') as sem_dono \gset
 select is((select pending_fields from public.tasks where id = :'sem_dono'), '{responsavel}'::text[], 'responsável a definir libera salvar sem responsável');
@@ -109,17 +109,17 @@ select lives_ok(format($$select public.task_check_set(%L, '2027-02-20', null, 'n
   'remarca o mesmo mês');
 select is((select count(*)::int from public.task_checks where task_id = :'prep'), 1, 'uma marca por mês');
 select throws_like(format($$select public.task_check_set(%L, null, null, 'ok', null, null)$$, :'pastel'),
-  'Só quem responde%', 'não marca ação de outra área');
+  'so_quem_responde_pela_acao_ou_um_editor_das_acoes_marca_o', 'não marca ação de outra área');
 select throws_like(format($$select public.task_check_set(%L, '2027-06-01', null, 'ok', null, null)$$, :'cont'),
-  '%nesse mês%', 'contínua só nos meses marcados');
+  'a_acao_nao_e_acompanhada_nesse_mes', 'contínua só nos meses marcados');
 select throws_like(format($$select public.task_save(%L, %L, %L, 'sem_data', 'unica', 'Mudada', null, null, null, null, null,
   null, null, null, null, %L, '[]')$$, :'gid_a', :'pastel', :'plano', jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
-  'Só quem responde%', 'não edita ação alheia');
-select throws_like(format($$select public.task_pending_set('acao', %L, '{responsavel}')$$, :'pastel'), 'Só quem responde%',
+  'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das', 'não edita ação alheia');
+select throws_like(format($$select public.task_pending_set('acao', %L, '{responsavel}')$$, :'pastel'), 'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das',
   'não marca a definir em ação alheia');
 select lives_ok(format($$select public.task_attendance_set(%L, %L, 'sim', null)$$, :'agg', :'chefe'), 'responde a própria presença');
 select throws_like(format($$select public.task_attendance_set(%L, %L, 'nao', null)$$, :'agg', :'outro'),
-  'Você só responde%', 'não responde pelos outros');
+  'voce_so_responde_a_sua_propria_presenca', 'não responde pelos outros');
 select ok((select count(*) from public.tasks_adults(:'gid_a')) >= 2, 'lê os adultos pelas Ações');
 select is((select count(*)::int from public.associates), 0, 'sem Associados, não lê associates');
 
@@ -127,10 +127,10 @@ select id as quadra from public.task_spaces where group_id = :'gid_a' and name =
 select public.task_booking_save(:'gid_a', null, :'quadra', '2027-05-08', '14:30', '15:45', null, :'tropa', null, null) as reserva \gset
 select is((select status from public.task_space_bookings where id = :'reserva'), 'pedido', 'Colaborador pede a reserva');
 select throws_like(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:00', '16:00', null, null, null, null)$$,
-  :'gid_a', :'quadra'), 'O espaço já está reservado%', 'sem sobreposição');
+  :'gid_a', :'quadra'), '{"key": "o_espaco_ja_esta_reservado_nesse_horario"%', 'sem sobreposição');
 select lives_ok(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:45', '16:30', null, null, null, null)$$,
   :'gid_a', :'quadra'), 'horário encostado vale');
-select throws_like(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'Só Editores%', 'Colaborador não confirma');
+select throws_like(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'so_editores_das_acoes_podem_fazer_esta_alteracao', 'Colaborador não confirma');
 
 -- ================================================================ consulta (Ações: Consulta pela migration? não: inserido sem papel)
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
@@ -142,7 +142,7 @@ select is((select count(*)::int from public.tasks_adults(:'gid_a')), 0, 'nem os 
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.task_rows where group_id = :'gid_a'), 0, 'outro grupo não vê as ações');
 select throws_like(format($$select public.task_check_set(%L, '2027-03-01', null, 'ok', null, null)$$, :'cont'),
-  'Ação não encontrada%', 'outro grupo não marca');
+  'acao_nao_encontrada_ou_sem_permissao', 'outro grupo não marca');
 
 -- ================================================================ admin
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -153,7 +153,7 @@ select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Reservar
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Publicar programação', null, :'agg', null,
   null, null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as divulgar \gset
 select throws_like(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'cont'),
-  'Uma ação selecionada não está mais vinculada ao evento%', 'recusa excluir ação de fora do evento');
+  'uma_acao_selecionada_nao_esta_mais_vinculada_ao_evento', 'recusa excluir ação de fora do evento');
 select lives_ok(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'divulgar'),
   'apaga o evento e desvincula as ações não selecionadas');
 select ok(not exists(select 1 from public.tasks where id = :'divulgar'), 'exclui somente a ação escolhida');

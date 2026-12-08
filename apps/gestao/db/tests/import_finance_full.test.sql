@@ -99,7 +99,7 @@ select is((select count(*)::int from public.fee_record_splits f join public.fee_
 -- Só o administrador do Financeiro importa.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"contas","rows":[{"line":2,"name":"Outra","kind":"corrente","openingBalance":0,"active":true}]}]')$$, :'gid_a'),
-  '%administrador do Financeiro%', 'editor não importa contas');
+  'importar_lancamentos_e_do_administrador_do_financeiro', 'editor não importa contas');
 
 select * from finish();
 rollback;

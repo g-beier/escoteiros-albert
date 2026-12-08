@@ -26,7 +26,7 @@ select is((select quantity from public.inventory_lots where id = :'lencos'), 15,
 select is((select (for_sale, sale_price_cents, quantity)::text from public.inventory_lots where id = :'lenco_venda'), '(t,3500,5)', 'lote separado à venda');
 select is((select count(*)::int from public.inventory_movements where kind = 'edicao' and details->>'action' = 'lot_sale' and lot_id = :'lenco_venda'), 1,
   'separação no histórico');
-select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 3500, null)$$, :'lenco_venda'), 'O lote já está assim', 'nada a mudar');
+select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 3500, null)$$, :'lenco_venda'), 'o_lote_ja_esta_assim', 'nada a mudar');
 -- transferir leva a marca junto, e volta somando no lote igual
 select public.inventory_transfer_lot(:'lenco_venda', :'loja', 2, null) as moved \gset
 select is((select (for_sale, sale_price_cents, quantity)::text from public.inventory_lots where id = :'moved'), '(t,3500,2)',
@@ -42,7 +42,7 @@ select is(public.inventory_bulk(:'gid_a', 'venda', jsonb_build_array(jsonb_build
 
 -- Quem não é Editor do Inventário não põe à venda.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 100, null)$$, :'lencos'), 'Lote não encontrado ou sem permissão', 'sem papel no Inventário');
+select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 100, null)$$, :'lencos'), 'lote_nao_encontrado_ou_sem_permissao', 'sem papel no Inventário');
 
 -- Rubrica de receita marcada (vale para a filha).
 reset role;
@@ -71,19 +71,19 @@ select is((select quantity from public.finance_sale_lots(:'gid_a') where id = :'
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-02', 'Venda', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'venda',
     'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 900)))), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'couro', :'acc_a'), 'Os itens vendidos de % somam R$ 9,00; recebido R$ 10,00 + a pagar R$ 0,00', 'soma diferente do rateio');
+  :'gid_a', :'pix_a', :'cat_loja', :'couro', :'acc_a'), '{"key": "os_itens_vendidos_de_somam_r_recebido_r_a_pagar_r"%', 'soma diferente do rateio');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-02', 'Venda', %L, null, false, 1500,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1500, 'description', 'venda',
     'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 1500)))), %L)$$,
-  :'gid_a', :'pix_a', :'cat_outra', :'couro', :'acc_a'), '%não vende itens%', 'rubrica sem a marca');
+  :'gid_a', :'pix_a', :'cat_outra', :'couro', :'acc_a'), '{"key": "a_rubrica_do_rateio_nao_vende_itens_do_inventario"%', 'rubrica sem a marca');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-02', 'Venda', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'venda',
     'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 1000)))), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'lencos', :'acc_a'), 'Lote à venda inválido', 'lote fora da venda');
+  :'gid_a', :'pix_a', :'cat_loja', :'lencos', :'acc_a'), 'lote_a_venda_invalido', 'lote fora da venda');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-02', 'Venda', %L, null, false, 8000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 8000, 'description', 'venda',
     'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 4, 'unit_price_cents', 2000)))), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'metal', :'acc_a'), 'Estoque insuficiente de Anel de lenço · metal: faltam 1 (há 3 no lote)', 'sem estoque no lote');
+  :'gid_a', :'pix_a', :'cat_loja', :'metal', :'acc_a'), '{"key": "estoque_insuficiente_de_faltam_ha_no_lote", "args": ["Anel de lenço · metal", 1, 3]}', 'sem estoque no lote');
 
 -- Edição: menos couro; o lote de metal saiu da venda e continua editável no lançamento.
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -102,16 +102,16 @@ select is((select count(*)::int from public.inventory_movements where kind = 'en
 -- Travas
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.set_splits_category(%L, array[s.id]::uuid[], %L) from public.entry_splits s where s.entry_id = %L$$,
-  :'gid_a', :'cat_outra', :'sale'), '%tem itens vendidos%', 'rubrica em lote para uma que não vende');
+  :'gid_a', :'cat_outra', :'sale'), '{"key": "o_rateio_tem_itens_vendidos_altere_pelo_formulario_do"%', 'rubrica em lote para uma que não vende');
 select lives_ok(format($$select public.set_splits_category(%L, array[s.id]::uuid[], %L) from public.entry_splits s where s.entry_id = %L$$,
   :'gid_a', :'cat_loja', :'sale'), 'para outra que vende: pode');
 select throws_like(format($$select public.save_category_tree(%L, jsonb_build_array(jsonb_build_object('key', c.id, 'id', c.id, 'parent', c.parent_id,
   'position', c.position, 'name', c.name, 'active', true, 'sellsItems', false)), '[]'::jsonb) from public.categories c where c.id = %L$$,
-  :'gid_a', :'cat_loja'), '%tem lançamentos com itens vendidos%', 'tirar a marca de rubrica com vendas');
+  :'gid_a', :'cat_loja'), '{"key": "a_rubrica_tem_lancamentos_com_itens_vendidos_continue"%', 'tirar a marca de rubrica com vendas');
 reset role;
 select throws_like(format($$update public.entry_splits set entry_id = %L where entry_id = %L$$, :'entry_a', :'sale'),
-  '%tem itens vendidos%', 'rateio não muda de lançamento (agrupar, desagrupar)');
-select throws_like(format($$delete from public.ledger_entries where id = %L$$, :'sale'), '%exclua pelo formulário%', 'exclusão direta recusada');
+  '{"key": "o_rateio_tem_itens_vendidos_altere_pelo_formulario_do"%', 'rateio não muda de lançamento (agrupar, desagrupar)');
+select throws_like(format($$delete from public.ledger_entries where id = %L$$, :'sale'), '{"key": "o_lancamento_tem_itens_vendidos_exclua_pelo_formulario_do"%', 'exclusão direta recusada');
 
 -- Exclusão pelo formulário devolve tudo ao mesmo lote
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset

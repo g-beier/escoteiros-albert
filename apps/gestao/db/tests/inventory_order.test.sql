@@ -20,10 +20,10 @@ select is((select string_agg(m.name, ',' order by p.position) from public.invent
 select is((select count(*)::int from public.inventory_material_positions where location_id = :'coz'), 2, 'a outra divisão não muda');
 select is((select count(*)::int from public.audit_events where action = 'inventory.materials_ordered' and entity_id = :'alm'), 2, 'auditado');
 
-select throws_like(format($$select public.inventory_order_materials(%L, array[%L, %L]::uuid[])$$, :'alm', :'panela', :'panela'), 'Material repetido%', 'material repetido');
+select throws_like(format($$select public.inventory_order_materials(%L, array[%L, %L]::uuid[])$$, :'alm', :'panela', :'panela'), 'material_repetido_na_ordem', 'material repetido');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format($$select public.inventory_order_materials(%L, array[%L]::uuid[])$$, :'alm', :'panela'), '%sem permissão%', 'consulta não ordena');
+select throws_like(format($$select public.inventory_order_materials(%L, array[%L]::uuid[])$$, :'alm', :'panela'), 'divisao_nao_encontrada_ou_sem_permissao', 'consulta não ordena');
 
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.inventory_material_positions), 0, 'outro grupo não lê as posições');

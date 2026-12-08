@@ -41,21 +41,21 @@ select is((select count(*)::int from public.associate_functions), 0, 'chefe não
 select is((select count(*)::int from public.control_items), 0, 'chefe não lê control_items');
 select is((select count(*)::int from public.associate_profile_rows), 0, 'chefe não lê associate_profile_rows');
 select throws_like(format($$select public.associates_create(%L, 'Novo', 'lobinho', %L, null, null, null, null, null)$$, :'gid_a', :'alcateia'),
-  '%permissão%', 'chefe não cadastra associado');
+  'sem_permissao_para_cadastrar_associados_neste_grupo', 'chefe não cadastra associado');
 select is((select count(*)::int from public.associates_section_alert_rows(:'gid_a')), 0, 'chefe sem associado ligado: sem avisos');
 
 -- ================================================================ ligação do acesso ao associado
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'chefe'),
-  '%administrador do Associados%', 'o próprio chefe não se liga');
+  'apenas_o_administrador_do_associados_liga_o_acesso_ao', 'o próprio chefe não se liga');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'jovem_tropa'),
-  'Só um associado adulto%', 'só adulto se liga a um acesso');
+  'so_um_associado_adulto_pode_ser_ligado_a_um_acesso', 'só adulto se liga a um acesso');
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'assoc_a'),
-  'Só um associado adulto%', 'associado lobinho do fixture também não');
+  'so_um_associado_adulto_pode_ser_ligado_a_um_acesso', 'associado lobinho do fixture também não');
 select lives_ok(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'chefe'),
   'administrador liga o chefe ao associado');
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a3', :'chefe'),
-  '%já está ligado%', 'um associado, um acesso');
+  'este_associado_ja_esta_ligado_a_outro_acesso', 'um associado, um acesso');
 select is((select associate_id from public.group_users(:'gid_a') where user_id = '00000000-0000-0000-0000-00000000f0a4'), :'chefe'::uuid,
   'group_users mostra o associado ligado');
 select ok(exists(select 1 from public.audit_events where action = 'user.associate_linked' and entity_id = '00000000-0000-0000-0000-00000000f0a4'),
@@ -132,24 +132,24 @@ select public.inventory_save_location(:'gid_a', null, null, 'Depósito Papéis',
 select public.associates_create(:'gid_a', 'Adulto Revisado', 'adulto', null, null, null, null, null, null) as adulto \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a7') \gset
-select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'entry_a'), 'Lançamento já revisado%',
+select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'entry_a'), 'lancamento_ja_revisado_peca_a_um_editor_do_financeiro_para',
   'colaborador não apaga lançamento revisado');
 select lives_ok(format($$select public.set_entry_document_filed(%L, true)$$, :'entry_a'), 'colaborador mexe em lançamento revisado');
 select is((select review_status from public.ledger_entries where id = :'entry_a'), 'para_revisar', 'que volta a ficar para revisar');
 select public.create_ledger_entry(:'gid_a', '2026-03-20', 'Colaborador', :'pix_a', null, false, 100,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_a', 'amount_cents', 100, 'description', 'material')), :'acc_a') as entry_c \gset
 select is((select review_status from public.ledger_entries where id = :'entry_c'), 'para_revisar', 'lançamento do colaborador fica para revisar');
-select throws_like(format($$select public.review_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'entry_c'), '%', 'colaborador não revisa lançamento');
+select throws_like(format($$select public.review_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'entry_c'), 'sem_permissao_para_revisar_lancamentos_neste_grupo', 'colaborador não revisa lançamento');
 select throws_like(format($$select public.create_account(%L, 'Conta Colaborador', 'caixa', null, null, null, 0, null, null)$$, :'gid_a'),
-  '%permissão%', 'colaborador não cria conta');
+  'sem_permissao_para_alterar_contas_neste_grupo', 'colaborador não cria conta');
 select lives_ok(format($$select public.delete_ledger_entry(%L)$$, :'entry_c'), 'colaborador apaga o próprio lançamento ainda não revisado');
 
 select public.associates_create(:'gid_a', 'Novo do Colaborador', 'lobinho', :'alcateia', null, null, null, null, null) as novo_c \gset
 select is((select review_status from public.associates where id = :'novo_c'), 'para_revisar', 'associado do colaborador fica para revisar');
 select lives_ok(format($$select public.associates_add_function(%L, 'colaborador', 'Apoio', current_date)$$, :'adulto'), 'colaborador inclui função');
 select is((select review_status from public.associates where id = :'adulto'), 'para_revisar', 'associado com função nova fica para revisar');
-select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[])$$, :'gid_a', :'adulto'), '%', 'colaborador não revisa associado');
-select throws_like(format($$select public.create_section(%L, 'senior', 'Tropa Colaborador')$$, :'gid_a'), '%permissão%', 'colaborador não cria seção');
+select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[])$$, :'gid_a', :'adulto'), 'sem_permissao_para_revisar_associados_neste_grupo', 'colaborador não revisa associado');
+select throws_like(format($$select public.create_section(%L, 'senior', 'Tropa Colaborador')$$, :'gid_a'), 'sem_permissao_para_alterar_secoes_neste_grupo', 'colaborador não cria seção');
 select is((select count(*)::int from public.inventory_locations where id = :'deposito'), 0, 'sem acesso ao Inventário, não lê divisões');
 
 -- ================================================================ administrador de um módulo só
@@ -161,13 +161,13 @@ select tests.login('00000000-0000-0000-0000-00000000f0a8') \gset
 select ok((select count(*) from public.group_users(:'gid_a')) > 0, 'administrador do Inventário vê os usuários');
 select ok((select count(*) from public.audit_events where group_id = :'gid_a') > 0, 'e lê a auditoria');
 select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.inv@exemplo.org', 'viewer', 'viewer', 'none')$$, :'gid_a'),
-  'Você só pode dar acesso aos módulos que administra', 'não dá acesso ao Financeiro');
+  'voce_so_pode_dar_acesso_aos_modulos_que_administra', 'não dá acesso ao Financeiro');
 select lives_ok(format($$select public.admin_add_member(%L, 'rls.novo.inv@exemplo.org', 'none', 'contributor', 'none')$$, :'gid_a'),
   'cadastra com acesso só ao Inventário');
 select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'finance', 'editor')$$, :'gid_a'),
-  'Apenas o administrador do módulo%', 'não muda papel no Financeiro');
+  'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'não muda papel no Financeiro');
 select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a8', 'inventory', 'editor')$$, :'gid_a'),
-  'Você não pode tirar sua própria função%', 'não tira o próprio papel de administrador');
+  'voce_nao_pode_tirar_sua_propria_funcao_de_administrador', 'não tira o próprio papel de administrador');
 select is(public.admin_remove_member(:'gid_a', '00000000-0000-0000-0000-00000000f0a3'), false,
   'remover tira só o Inventário: quem tem outros módulos continua no grupo');
 select is((select inventory_role::text || '/' || finance_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a3'),

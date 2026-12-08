@@ -21,7 +21,7 @@ select is(current_setting('geas.import_id.associates', true), '', 'o id armado n
 select public.associates_create(:'gid_a', 'Outra Pessoa', 'adulto', null, null, null, null, null, null) as outra \gset
 select isnt(:'outra'::uuid, '00000000-0000-4000-8000-00000000ab01'::uuid, 'cadastro normal ganha id novo');
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":9,"presetId":"00000000-0000-4000-8000-00000000ab01","name":"Repetida Id","branch":"adulto"}]}]')$$, :'gid_a'),
-  'pessoas.csv, linha 9: %', 'id já usado é recusado');
+  '{"key": "pessoas_csv_linha"%', 'id já usado é recusado');
 select public.import_batch(:'gid_a', $$[{"kind":"pessoas","rows":[{"line":2,"id":"00000000-0000-4000-8000-00000000ab02","transitionStarted":"2026-03-01"}]}]$$::jsonb) \gset
 select is((select transition_started_on::text from public.associates where id = '00000000-0000-4000-8000-00000000ab02'), '2026-03-01', 'transição corrigida na reimportação');
 

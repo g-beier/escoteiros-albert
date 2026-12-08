@@ -122,7 +122,7 @@ end $$;
 do $$ begin
   perform public.move_ledger_entries_account(array[current_setting('test.e1')::uuid], current_setting('test.acc')::uuid);
   raise exception 'FALHOU: consulta moveu';
-exception when raise_exception then if sqlerrm not ilike '%sem permissão%' then raise; end if; end $$;
+exception when raise_exception then if sqlerrm not ilike '%sem_permissao%' then raise; end if; end $$;
 
 \echo '--- outro grupo não vê nada'
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}', true);

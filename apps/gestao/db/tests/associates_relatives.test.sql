@@ -74,12 +74,12 @@ select is((select string_agg(i.name || ':' || s.status, ',' order by i.directora
   'responsável nasce com o valor inicial dos itens de responsável');
 select is((select count(*)::int from public.control_status_rows where relative_id = :'mae' and associate_id is null), 6, 'control_status_rows expõe relative_id');
 
-select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, null)$$, :'edu'), 'Só jovens têm responsáveis%', 'adulto não tem responsável');
-select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'outro', '  ', false, false, null)$$, :'ana'), 'Descreva o parentesco%', 'outro exige descrição');
-select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'outro', %L, false, false, null)$$, :'ana', repeat('x', 41)), 'Parentesco: no máximo 40%', 'descrição longa');
-select throws_like(format($$select public.relatives_create(%L, 'R', 'pai', null, false, false, null)$$, :'ana'), 'Informe um nome%', 'nome curto');
-select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, %L)$$, :'ana', :'ana'), 'O jovem não pode ser responsável por si mesmo%', 'jovem não é o próprio responsável');
-select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, %L)$$, :'ana', gen_random_uuid()), 'Associado do responsável não encontrado%', 'associado inexistente ou de outro grupo');
+select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, null)$$, :'edu'), 'so_jovens_tem_familiares', 'adulto não tem responsável');
+select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'outro', '  ', false, false, null)$$, :'ana'), 'descreva_o_parentesco_ex_irma_avo', 'outro exige descrição');
+select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'outro', %L, false, false, null)$$, :'ana', repeat('x', 41)), 'parentesco_no_maximo_40_caracteres', 'descrição longa');
+select throws_like(format($$select public.relatives_create(%L, 'R', 'pai', null, false, false, null)$$, :'ana'), 'informe_um_nome_com_2_a_120_caracteres', 'nome curto');
+select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, %L)$$, :'ana', :'ana'), 'o_jovem_nao_pode_ser_familiar_de_si_mesmo', 'jovem não é o próprio responsável');
+select throws_like(format($$select public.relatives_create(%L, 'Rui Teste', 'pai', null, false, false, %L)$$, :'ana', gen_random_uuid()), 'associado_do_familiar_nao_encontrado_2', 'associado inexistente ou de outro grupo');
 
 select public.relatives_create(:'ana', 'Lu Teste', 'outro', ' irmã ', false, false, null) as irma \gset
 select is((select kinship || '|' || kinship_note || '|' || position from public.relative_link_rows where relative_id = :'irma'), 'outro|irmã|2', 'outro com descrição, posição seguinte');
@@ -91,14 +91,14 @@ select is((select string_agg(associate_id || ':' || sibling_count, ',') from pub
 select is((select sibling_count from public.relative_link_rows where relative_id = :'mae' and associate_id = :'ana'), 1, 'e na outra também');
 select is((select count(*)::int from public.relatives where id = :'mae'), 1, 'um só cadastro de responsável');
 select is((select count(*)::int from public.control_statuses where relative_id = :'mae'), 6, 'vincular não duplica situações');
-select throws_like(format($$select public.relatives_link(%L, %L, 'mae', null, false, false)$$, :'bia', :'mae'), 'Este responsável já está vinculado%', 'vínculo repetido');
-select throws_like(format($$select public.relatives_link(%L, %L, 'pai', null, false, false)$$, :'edu', :'mae'), 'Só jovens têm responsáveis%', 'adulto não recebe vínculo');
-select throws_like(format($$select public.relatives_link(%L, gen_random_uuid(), 'pai', null, false, false)$$, :'bia'), 'Responsável não encontrado%', 'responsável inexistente');
+select throws_like(format($$select public.relatives_link(%L, %L, 'mae', null, false, false)$$, :'bia', :'mae'), 'este_familiar_ja_esta_vinculado_ao_jovem', 'vínculo repetido');
+select throws_like(format($$select public.relatives_link(%L, %L, 'pai', null, false, false)$$, :'edu', :'mae'), 'so_jovens_tem_familiares', 'adulto não recebe vínculo');
+select throws_like(format($$select public.relatives_link(%L, gen_random_uuid(), 'pai', null, false, false)$$, :'bia'), 'familiar_nao_encontrado_3', 'responsável inexistente');
 
 select lives_ok(format($$select public.relatives_update_link(%L, 'outro', 'madrasta', false, true)$$, :'link_bia_mae'), 'edita vínculo');
 select is((select kinship || '|' || kinship_note || '|' || legal || '|' || financial from public.relative_links where id = :'link_bia_mae'), 'outro|madrasta|false|true', 'vínculo editado');
 select lives_ok(format($$select public.relatives_update_link(%L, 'mae', 'ignorado?', true, false)$$, :'link_bia_mae'), 'volta para mãe');
-select throws_like(format($$select public.relatives_update_link(%L, 'outro', null, false, false)$$, :'link_bia_mae'), 'Descreva o parentesco%', 'outro sem descrição na edição');
+select throws_like(format($$select public.relatives_update_link(%L, 'outro', null, false, false)$$, :'link_bia_mae'), 'descreva_o_parentesco_ex_irma_avo', 'outro sem descrição na edição');
 
 -- Um único responsável financeiro por jovem (069): o "$" marca um e desmarca o outro; desmarcar ou desvincular passa adiante.
 select is((select string_agg(relative_name || ':' || financial, ',' order by position) from public.relative_link_rows where associate_id = :'ana'),
@@ -122,18 +122,18 @@ select is((select count(*)::int from public.control_statuses where relative_id =
 select lives_ok(format($$select public.relatives_rename(%L, 'Mara Teste Silva', null, ' mora perto ')$$, :'mae'), 'renomeia');
 select is((select name || '|' || coalesce(associate_id::text, '-') || '|' || notes from public.relatives where id = :'mae'), 'Mara Teste Silva|-|mora perto', 'nome, associado e observações');
 select is((select string_agg(relative_name, ',') from public.relative_link_rows where relative_id = :'mae'), 'Mara Teste Silva,Mara Teste Silva', 'novo nome nos dois irmãos');
-select throws_like(format($$select public.relatives_rename(%L, 'Mara', %L, null)$$, :'mae', :'bia'), 'O jovem não pode ser responsável por si mesmo%', 'responsável não vira o próprio jovem');
-select throws_like(format($$select public.relatives_rename(%L, 'Mara', null, %L)$$, :'mae', repeat('x', 201)), 'Observações%', 'observações longas');
+select throws_like(format($$select public.relatives_rename(%L, 'Mara', %L, null)$$, :'mae', :'bia'), 'o_jovem_nao_pode_ser_familiar_de_si_mesmo', 'responsável não vira o próprio jovem');
+select throws_like(format($$select public.relatives_rename(%L, 'Mara', null, %L)$$, :'mae', repeat('x', 201)), 'observacoes_no_maximo_200_caracteres', 'observações longas');
 
 -- Situações do responsável ---------------------------------------------------------------------
 select lives_ok(format($$select public.control_status_set_relative(%L, %L, 'ok', '2026-01-10', null, ' grupo ')$$, :'mae', :'email'), 'marca situação da mãe');
 select is((select status || '|' || note from public.control_status_rows where relative_id = :'mae' and item_id = :'email'), 'ok|grupo', 'situação gravada (vale para os dois irmãos)');
-select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'equipes'), 'O item Equipes no Paxtu não se aplica a este responsável%', 'item sem público responsavel');
-select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'palestra'), 'O item Palestra Vamos Falar de Escotismo está desativado%', 'item desativado');
-select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', current_date + 1, null, null)$$, :'mae', :'email'), 'A data da situação não pode ser futura%', 'data futura');
+select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'equipes'), '{"key": "o_item_nao_se_aplica_a_este"%', 'item sem público responsavel');
+select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'palestra'), '{"key": "o_item_esta_desativado"%', 'item desativado');
+select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', current_date + 1, null, null)$$, :'mae', :'email'), 'a_data_da_situacao_nao_pode_ser_futura', 'data futura');
 select lives_ok(format($$select public.control_status_clear_relative(%L, %L)$$, :'mae', :'paxtu'), 'volta para sem registro');
 select is((select count(*)::int from public.control_statuses where relative_id = :'mae' and item_id = :'paxtu'), 0, 'sem registro');
-select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'ana', :'aptidao'), 'O item Ficha de aptidão não se aplica a este associado%', 'ficha de aptidão não se aplica a jovem');
+select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'ana', :'aptidao'), '{"key": "o_item_nao_se_aplica_a_este"%', 'ficha de aptidão não se aplica a jovem');
 
 -- Desligamento: "a remover" nos responsáveis que não acompanham outro jovem ativo ---------------
 select public.relatives_create(:'ana', 'Rui Teste', 'pai', null, false, false, null) as pai \gset
@@ -165,17 +165,17 @@ select is((select count(*)::int from public.relative_link_rows where relative_id
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select ok((select count(*) from public.relative_link_rows where relative_id = :'mae') = 1 and (select count(*) from public.control_status_rows where relative_id = :'mae') > 0,
   'consulta lê responsáveis e situações');
-select throws_like(format($$select public.relatives_create(%L, 'Teo Teste', 'pai', null, false, false, null)$$, :'bia'), 'Associado não encontrado ou sem permissão%', 'consulta não cria responsável');
-select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'email'), 'Responsável não encontrado ou sem permissão%', 'consulta não marca situação');
-select throws_like(format($$select public.relatives_unlink(%L)$$, :'link_bia_mae'), 'Vínculo não encontrado ou sem permissão%', 'consulta não desvincula');
+select throws_like(format($$select public.relatives_create(%L, 'Teo Teste', 'pai', null, false, false, null)$$, :'bia'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não cria responsável');
+select throws_like(format($$select public.control_status_set_relative(%L, %L, 'ok', null, null, null)$$, :'mae', :'email'), 'familiar_nao_encontrado_ou_sem_permissao', 'consulta não marca situação');
+select throws_like(format($$select public.relatives_unlink(%L)$$, :'link_bia_mae'), 'vinculo_nao_encontrado_ou_sem_permissao', 'consulta não desvincula');
 select throws_ok(format($$insert into public.relatives(group_id, name) values (%L, 'Direto')$$, :'gid_a'), '42501', null, 'sem INSERT direto em relatives');
 
 -- Grupo B não vê nem altera nada de A -----------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.relatives where group_id = :'gid_a') + (select count(*)::int from public.relative_link_rows where group_id = :'gid_a'), 0,
   'B não lê responsáveis de A');
-select throws_like(format($$select public.relatives_rename(%L, 'Invasor', null, null)$$, :'mae'), 'Responsável não encontrado ou sem permissão%', 'B não renomeia responsável de A');
-select throws_like(format($$select public.control_status_clear_relative(%L, %L)$$, :'mae', :'email'), 'Responsável não encontrado ou sem permissão%', 'B não limpa situação de A');
+select throws_like(format($$select public.relatives_rename(%L, 'Invasor', null, null)$$, :'mae'), 'familiar_nao_encontrado_ou_sem_permissao', 'B não renomeia responsável de A');
+select throws_like(format($$select public.control_status_clear_relative(%L, %L)$$, :'mae', :'email'), 'familiar_nao_encontrado_ou_sem_permissao', 'B não limpa situação de A');
 select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a'

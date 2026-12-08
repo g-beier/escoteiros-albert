@@ -19,20 +19,20 @@ select is((select review_status from public.ledger_entry_rows where entry_id = :
 select is((select review_status from public.entry_split_rows where entry_id = :'quick_a'), 'para_revisar', 'entry_split_rows traz review_status');
 select is((select review_status from public.ledger_entries where id = :'entry_a'), 'revisado', 'lançamento normal nasce revisado');
 select throws_like(format($$select public.create_quick_ledger_entry(%L, '2026-03-12', 'Errado', %L, 1000, %L, null, null)$$, :'gid_a', :'pix_a', :'despesa_a'),
-  'Rubrica de despesa exige%', 'sinal segue a rubrica');
+  'rubrica_de_despesa_exige_valor_de_saida', 'sinal segue a rubrica');
 select tests.logout() \gset
 select ok(exists (select 1 from public.audit_events where entity_id = :'quick_a' and action = 'ledger_entry.quick'), 'origem auditada');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.create_quick_ledger_entry(%L, '2026-03-12', 'Consulta', %L, -100, %L, null, null)$$, :'gid_a', :'pix_a', :'despesa_a'),
-  'Sem permissão%', 'consulta não registra');
-select throws_like(format($$select public.review_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'quick_a'), 'Sem permissão%', 'consulta não revisa');
+  'sem_permissao_para_lancar_neste_grupo', 'consulta não registra');
+select throws_like(format($$select public.review_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'quick_a'), 'sem_permissao_para_revisar_lancamentos_neste_grupo', 'consulta não revisa');
 
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is(public.review_ledger_entries(:'gid_b', array[:'quick_a']::uuid[]), 0, 'outro grupo não revisa o lançamento');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select throws_like(format($$select public.review_ledger_entries(%L, array[%L, %L]::uuid[])$$, :'gid_a', :'quick_a', :'entry_a'), 'Revisar em lote é do administrador%', 'editor não revisa em lote (015)');
+select throws_like(format($$select public.review_ledger_entries(%L, array[%L, %L]::uuid[])$$, :'gid_a', :'quick_a', :'entry_a'), 'revisar_em_lote_e_do_administrador_do_financeiro_marque_cada', 'editor não revisa em lote (015)');
 select is(public.review_ledger_entries(:'gid_a', array[:'quick_a']::uuid[]), 1, 'editor revisa um lançamento');
 select is((select review_status || '|' || (reviewed_by = '00000000-0000-0000-0000-00000000f0a2') from public.ledger_entries where id = :'quick_a'),
   'revisado|true', 'quem revisou fica gravado');
@@ -49,8 +49,8 @@ select is((select review_status from public.associates where id = :'assoc_a'), '
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.associates_create_quick(%L, 'Consulta', 'adulto', null, null, null, null, null, null)$$, :'gid_a'),
-  'Sem permissão%', 'consulta não cadastra');
-select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[])$$, :'gid_a', :'quick_assoc'), 'Sem permissão%', 'consulta não revisa associado');
+  'sem_permissao_para_cadastrar_associados_neste_grupo', 'consulta não cadastra');
+select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[])$$, :'gid_a', :'quick_assoc'), 'sem_permissao_para_revisar_associados_neste_grupo', 'consulta não revisa associado');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select is(public.associates_review(:'gid_a', array[:'quick_assoc']::uuid[]), 1, 'administrador revisa o cadastro');

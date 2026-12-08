@@ -16,16 +16,16 @@ select set_config('test.entry_p', :'entry_p', true);
 
 select throws_ok($$select public.payment_receipt_issue(current_setting('test.entry_a')::uuid, 'Pessoa Fictícia',
   '11144477735', 1000, '2026-03-10', 'oficina', 'pix')$$, 'P0001',
-  'Recibo de pagamento só para lançamento de despesa', 'receita não leva recibo de pagamento');
+  'recibo_de_pagamento_so_para_lancamento_de_despesa', 'receita não leva recibo de pagamento');
 select throws_ok($$select public.donation_receipt_issue(current_setting('test.entry_p')::uuid, 'Pessoa Fictícia',
   '11144477735', 1000, '2027-04-10', 'pix')$$, 'P0001',
-  'Recibo de doação só para lançamento de receita', 'despesa não leva recibo de doação');
+  'recibo_de_doacao_so_para_lancamento_de_receita', 'despesa não leva recibo de doação');
 select throws_ok($$select public.payment_receipt_issue(current_setting('test.entry_p')::uuid, 'Pessoa Fictícia',
   '11144477736', 1000, '2027-04-10', 'oficina', 'pix')$$, 'P0001',
-  'CPF ou CNPJ de quem recebeu inválido', 'CPF inválido');
+  'cpf_ou_cnpj_de_quem_recebeu_invalido', 'CPF inválido');
 select throws_ok($$select public.payment_receipt_issue(current_setting('test.entry_p')::uuid, 'Pessoa Fictícia',
   '11144477735', 1000, '2027-04-10', ' ', 'pix')$$, 'P0001',
-  'Informe a que se refere o pagamento', 'descrição obrigatória');
+  'informe_a_que_se_refere_o_pagamento', 'descrição obrigatória');
 
 -- sem assinatura do presidente: o de pagamento sai mesmo assim (assina quem recebe)
 select public.payment_receipt_issue(:'entry_p', 'Pessoa Fictícia', '11144477735', 15000, '2027-04-10',
@@ -42,7 +42,7 @@ select is((select notes from public.ledger_entries where id = :'entry_p'),
   E'Pago na hora\nRecibo de pagamento nº 001/2027\nRecibo de pagamento nº 002/2027', 'número em uma linha da observação');
 select throws_ok($$select public.payment_receipt_issue(current_setting('test.entry_p')::uuid, 'Pessoa Fictícia',
   '11144477735', 1, '2027-04-10', 'oficina', 'pix')$$, 'P0001',
-  'O valor passa do total do lançamento (R$ 250,00 já em outros recibos)', 'soma dos recibos até o total da despesa');
+  '{"key": "o_valor_passa_do_total_do_lancamento_r_ja_em_outros_recibos", "args": ["250,00"]}', 'soma dos recibos até o total da despesa');
 select is((select count(*)::int from public.ledger_entry_history(:'entry_p') where action = 'ledger_entry.receipt_issued'),
   2, 'emissão no histórico do lançamento');
 
@@ -56,7 +56,7 @@ select is((select number from public.donation_receipts where id = :'d1'), 1, 'do
 
 -- trava de exclusão
 select throws_ok($$select public.delete_ledger_entry(current_setting('test.entry_p')::uuid)$$, 'P0001',
-  'Lançamento com recibo de pagamento nº 001/2027 emitido: cancele o recibo antes', 'não apaga despesa com recibo');
+  '{"key": "lancamento_com_recibo_de_n_emitido_cancele_o_recibo_antes", "args": ["pagamento", "001/2027"]}', 'não apaga despesa com recibo');
 
 -- cancelamento: a linha ganha "(cancelado)", o número não volta
 select public.donation_receipt_cancel(:'p2', 'valor errado');
@@ -97,7 +97,7 @@ select is((select count(*)::int from public.donation_receipts where kind = 'paga
   'Consulta do Financeiro lê os recibos de pagamento');
 select throws_ok($$select public.payment_receipt_issue(current_setting('test.entry_p')::uuid, 'Pessoa Fictícia',
   '11144477735', 100, '2027-04-10', 'oficina', 'pix')$$, 'P0001',
-  'Lançamento não encontrado ou sem permissão para emitir recibos', 'excluído não recebe recibo');
+  'lancamento_nao_encontrado_ou_sem_permissao_para_emitir', 'excluído não recebe recibo');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.donation_receipts), 0, 'outro grupo não vê os recibos');
 select is((select count(*)::int from public.ledger_entry_history(current_setting('test.entry_p')::uuid)), 0,

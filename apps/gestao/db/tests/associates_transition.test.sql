@@ -12,11 +12,11 @@ select public.associates_create(:'gid_a', 'Adulto Transição', 'adulto', null, 
 
 select lives_ok(format($$select public.associates_set_transition(%L, '2026-10-01')$$, :'lobo'), 'admin marca a transição');
 select is((select transition_started_on::text from public.associate_profile_rows where id = :'lobo'), '2026-10-01', 'associate_profile_rows traz a data');
-select throws_like(format($$select public.associates_set_transition(%L, current_date + 1)$$, :'lobo'), 'A data de início não pode ser no futuro%', 'sem data futura');
-select throws_like(format($$select public.associates_set_transition(%L, current_date)$$, :'adulto'), 'Adultos não têm transição%', 'adulto não tem transição');
+select throws_like(format($$select public.associates_set_transition(%L, current_date + 1)$$, :'lobo'), 'a_data_de_inicio_nao_pode_ser_no_futuro', 'sem data futura');
+select throws_like(format($$select public.associates_set_transition(%L, current_date)$$, :'adulto'), 'adultos_nao_tem_transicao_de_ramo', 'adulto não tem transição');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format($$select public.associates_set_transition(%L, null)$$, :'lobo'), 'Associado não encontrado ou sem permissão%', 'consulta não marca');
+select throws_like(format($$select public.associates_set_transition(%L, null)$$, :'lobo'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não marca');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select lives_ok(format($$select public.associates_set_transition(%L, null)$$, :'lobo'), 'desmarca');
@@ -27,14 +27,14 @@ select is((select transition_started_on from public.associates where id = :'lobo
 select public.associates_set_transition(:'lobo', current_date) \gset
 select public.associates_leave(:'lobo', current_date, 'Mudou de cidade') \gset
 select is((select transition_started_on from public.associates where id = :'lobo'), null, 'o desligamento apaga a marca');
-select throws_like(format($$select public.associates_set_transition(%L, current_date)$$, :'lobo'), 'O associado está desligado%', 'desligado não tem transição');
+select throws_like(format($$select public.associates_set_transition(%L, current_date)$$, :'lobo'), 'o_associado_esta_desligado', 'desligado não tem transição');
 
 -- Filhote (051): ramo de jovens com seção, sem equipes, com transição.
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.create_section(:'gid_a', 'filhote', 'Ninho Transição') as ninho \gset
 select public.associates_create(:'gid_a', 'Filhote Transição', 'filhote', :'ninho', null, '2020-03-01', null, null, null) as filhote \gset
 select is((select branch::text || '|' || section from public.associate_profile_rows where id = :'filhote'), 'filhote|Ninho Transição', 'filhote na seção do ramo');
-select throws_like(format($$select public.create_patrol(%L, 'Equipe')$$, :'ninho'), 'Esta seção não se divide em equipes%', 'seção de filhotes sem equipes');
+select throws_like(format($$select public.create_patrol(%L, 'Equipe')$$, :'ninho'), 'esta_secao_nao_se_divide_em_equipes', 'seção de filhotes sem equipes');
 select lives_ok(format($$select public.associates_set_transition(%L, current_date)$$, :'filhote'), 'filhote tem transição');
 
 select tests.logout() \gset

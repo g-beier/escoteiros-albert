@@ -14,13 +14,13 @@ select count(*)::int as mov_before from public.associate_movements where associa
 
 -- Pedido: permissão, motivo, bloqueios.
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format($$select public.associates_request_deletion(%L, 'erro')$$, :'dupla'), '%sem permissão%', 'consulta não exclui');
+select throws_like(format($$select public.associates_request_deletion(%L, 'erro')$$, :'dupla'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não exclui');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select throws_like(format($$select public.associates_request_deletion(%L, '  ')$$, :'dupla'), 'Informe o motivo%', 'motivo obrigatório');
-select throws_like(format($$select public.associates_request_deletion(%L, 'erro')$$, :'assoc_a'), 'Tem lançamentos ou dívidas%', 'com lançamento no Financeiro não exclui');
+select throws_like(format($$select public.associates_request_deletion(%L, '  ')$$, :'dupla'), 'informe_o_motivo_da_exclusao', 'motivo obrigatório');
+select throws_like(format($$select public.associates_request_deletion(%L, 'erro')$$, :'assoc_a'), 'tem_lancamentos_ou_dividas_no_financeiro_mova_os_para_o', 'com lançamento no Financeiro não exclui');
 
 select is(public.associates_request_deletion(:'dupla', 'Cadastro em duplicidade'), current_date + 60, 'pedido: exclusão em 60 dias');
-select throws_like(format($$select public.associates_request_deletion(%L, 'de novo')$$, :'dupla'), 'A exclusão deste associado já foi pedida%', 'não pede duas vezes');
+select throws_like(format($$select public.associates_request_deletion(%L, 'de novo')$$, :'dupla'), 'a_exclusao_deste_associado_ja_foi_pedida', 'não pede duas vezes');
 select is((select count(*)::int from public.audit_events where action = 'associate.deletion_requested' and entity_id = :'dupla'), 1, 'pedido auditado');
 
 -- Some das telas (RLS) para quem lê, mesmo o Editor; o que é dele também.
@@ -41,7 +41,7 @@ select is((select array_agg(n) from public.associates_quarantined_names(:'gid_a'
 select lives_ok(format($$select public.associates_cancel_deletion(%L)$$, :'dupla'), 'restaura');
 select is((select count(*)::int from public.associates where id = :'dupla'), 1, 'volta a aparecer');
 select is((select count(*)::int from public.associate_movements where associate_id = :'dupla'), :mov_before, 'com os movimentos');
-select throws_like(format($$select public.associates_cancel_deletion(%L)$$, :'dupla'), 'Este associado não está na lista%', 'só restaura quem está em quarentena');
+select throws_like(format($$select public.associates_cancel_deletion(%L)$$, :'dupla'), 'este_associado_nao_esta_na_lista_de_exclusao', 'só restaura quem está em quarentena');
 
 -- Exclusão definitiva: só depois do prazo; responsável sem outro jovem vai junto.
 select public.associates_request_deletion(:'dupla', 'Cadastro em duplicidade') is not null as again \gset

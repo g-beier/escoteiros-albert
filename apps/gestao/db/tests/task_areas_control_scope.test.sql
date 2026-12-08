@@ -50,7 +50,7 @@ select public.task_area_save_home_settings(:'gid_a', :'dp', 'Diretoria de Patrim
   array[:'linked']::uuid[], '{}'::public.directorate[], '{}'::text[]);
 select ok(not ('inventario' = any(public.tasks_my_home_alert_modules(:'gid_a'))), 'remover módulo cancela os avisos da área');
 select throws_like(format($$select public.task_area_save_home_settings(%L, %L, 'DP', 'DP', 'azul',
-  null, null, array['inexistente'])$$, :'gid_a', :'dp'), 'Escolha um tipo de aviso válido%', 'valida os módulos dos avisos');
+  null, null, array['inexistente'])$$, :'gid_a', :'dp'), 'escolha_um_tipo_de_aviso_valido', 'valida os módulos dos avisos');
 
 select is((select home_alert_modules from public.task_areas where group_id = :'gid_a' and short = 'DME'),
   array['educativos'], 'DME recebe estrelas e transições');

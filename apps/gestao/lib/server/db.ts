@@ -7,7 +7,7 @@ declare const brand: unique symbol;
 /** Acesso ao banco como o usuário da sessão (RLS) ou como serviço. Opaco fora de lib/server. */
 export type Db = { readonly [brand]: "Db" };
 
-/** Erro do banco ou da plataforma, com a mensagem para o usuário (as funções SQL já falam português). */
+/** Erro do banco ou da plataforma, com a mensagem para o usuário (as chaves das funções SQL já traduzidas por lib/db-errors.ts). */
 export class DataError extends Error {
   constructor(
     message: string,

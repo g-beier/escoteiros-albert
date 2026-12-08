@@ -86,7 +86,7 @@ select is((select concat_ws('|', b.status, b.starts_at, b.notes) from public.tas
 
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a',
   '[{"kind":"acoes-acompanhamento","rows":[{"line":7,"year":2025,"code":"nada","value":"ok"}]}]'),
-  'acoes-acompanhamento.csv, linha 7: ação não encontrada', 'erro aponta arquivo e linha');
+  '{"key": "acoes_acompanhamento_csv_linha", "args": ["7", "acao_nao_encontrada"]}', 'erro aponta arquivo e linha');
 
 select * from finish();
 rollback;

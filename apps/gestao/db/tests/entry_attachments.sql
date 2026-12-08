@@ -47,19 +47,19 @@ end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid, current_setting('test.p2'), 'pagina.html', 'text/html', 10);
   raise exception 'FALHOU: tipo não aceito registrado';
-exception when raise_exception then if sqlerrm not like 'Tipo de arquivo não aceito%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%tipo_de_arquivo_nao_aceito%' then raise; end if;
 end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid,
     current_setting('test.gid') || '/' || current_setting('test.e1') || '/' || gen_random_uuid() || '.pdf', 'grande.pdf', 'application/pdf', 10485761);
   raise exception 'FALHOU: arquivo grande demais registrado';
-exception when raise_exception then if sqlerrm not like 'O arquivo deve ter até 10 MB%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%o_arquivo_deve_ter_ate_10_mb%' then raise; end if;
 end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid,
     current_setting('test.gid2') || '/' || current_setting('test.e1') || '/' || gen_random_uuid() || '.pdf', 'x.pdf', 'application/pdf', 10);
   raise exception 'FALHOU: caminho de outro grupo registrado';
-exception when raise_exception then if sqlerrm not like 'Caminho do anexo inválido%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%caminho_do_anexo_invalido%' then raise; end if;
 end $$;
 
 \echo '--- consulta lê o anexo e abre o arquivo, mas não envia nem exclui'
@@ -72,12 +72,12 @@ do $$ begin
   if public.can_delete_attachment_object(current_setting('test.p1')) then raise exception 'FALHOU: consulta apagaria arquivo'; end if;
   perform public.delete_entry_attachment((select id from public.entry_attachments));
   raise exception 'FALHOU: consulta excluiu anexo';
-exception when raise_exception then if sqlerrm not like '%sem permissão%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%sem_permissao%' then raise; end if;
 end $$;
 do $$ begin
   perform public.add_entry_attachment(current_setting('test.e1')::uuid, current_setting('test.p1'), 'x.pdf', 'application/pdf', 10);
   raise exception 'FALHOU: consulta registrou anexo';
-exception when raise_exception then if sqlerrm not like '%sem permissão%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%sem_permissao%' then raise; end if;
 end $$;
 
 \echo '--- outro grupo não vê nada'

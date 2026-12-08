@@ -30,7 +30,7 @@ select throws_like(format($$select public.control_status_standardize(%L,
   jsonb_build_array(jsonb_build_object('id', %L, 'relative', false),
     jsonb_build_object('id', '00000000-0000-0000-0000-000000000099', 'relative', false)),
   'ok', current_date, null, null)$$, :'status_item', :'assoc_a'),
-  'Associado não encontrado ou sem permissão%', 'um alvo inválido recusa toda a operação');
+  'associado_nao_encontrado_ou_sem_permissao', 'um alvo inválido recusa toda a operação');
 select is((select count(*)::int from public.control_statuses
   where group_id = :'gid_a' and item_id = :'status_item' and status = 'pendente'), 3,
   'falha não deixa atualização parcial');
@@ -38,7 +38,7 @@ select throws_like(format($$select public.control_status_standardize(%L,
   jsonb_build_array(jsonb_build_object('id', %L, 'relative', false),
     jsonb_build_object('id', %L, 'relative', false)), 'ok', current_date, null, null)$$,
   :'status_item', :'assoc_a', :'assoc_a'),
-  'Pessoa repetida%', 'a lista rejeita pessoas repetidas');
+  'pessoa_repetida_na_lista', 'a lista rejeita pessoas repetidas');
 select is(public.control_status_standardize(:'year_item',
   jsonb_build_array(
     jsonb_build_object('id', :'assoc_a', 'relative', false),
@@ -58,12 +58,12 @@ select is((select count(*)::int from public.control_statuses
 select throws_like(format($$select public.control_status_standardize(%L,
   jsonb_build_array(jsonb_build_object('id', %L, 'relative', false)), null, current_date, null, 2026)$$,
   :'status_item', :'assoc_a'),
-  'O item não guarda ano%', 'recusa um valor incompatível com a coluna');
+  'o_item_nao_guarda_ano_2', 'recusa um valor incompatível com a coluna');
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.control_status_standardize(%L,
   jsonb_build_array(jsonb_build_object('id', %L, 'relative', false)), 'ok', current_date, null, null)$$,
   :'status_item', :'assoc_a'),
-  'Sem permissão para padronizar%', 'consulta não padroniza colunas');
+  'sem_permissao_para_padronizar_o_controle', 'consulta não padroniza colunas');
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select is(public.control_status_standardize(:'record_item',
   jsonb_build_array(jsonb_build_object('id', :'assoc_a', 'relative', false)),

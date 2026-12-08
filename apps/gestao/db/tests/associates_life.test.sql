@@ -64,25 +64,25 @@ select is((select ended_on::text from public.associate_life_periods where associ
 select lives_ok(format($$select public.life_period_save(%L, null, 'lobinho', '1990-03-01', '1993-02-01', null)$$, :'adulto'), 'inclui período antigo');
 select lives_ok(format($$select public.life_period_save(%L, null, 'escoteiro', '1993-02-01', '1996-07-01', 'Grupo Outro')$$, :'adulto'), 'emenda no fim do anterior, em outro grupo');
 select throws_like(format($$select public.life_period_save(%L, null, 'senior', '1995-01-01', '1997-01-01', null)$$, :'adulto'),
-  'O período se sobrepõe a outro (01/02/1993 a 01/07/1996)%', 'sem sobreposição');
+  '{"key": "o_periodo_se_sobrepoe_a_outro_a"%', 'sem sobreposição');
 select throws_like(format($$select public.life_period_save(%L, null, 'senior', '1997-01-01', '1997-01-01', null)$$, :'adulto'),
-  'O fim do período deve ser depois do início%', 'fim depois do início');
+  'o_fim_do_periodo_deve_ser_depois_do_inicio', 'fim depois do início');
 select throws_like(format($$select public.life_period_save(%L, null, 'senior', current_date + 1, null, null)$$, :'adulto'),
-  'O início do período não pode ser futuro%', 'início não futuro');
+  'o_inicio_do_periodo_nao_pode_ser_futuro', 'início não futuro');
 select throws_like(format($$select public.life_period_save(%L, null, 'senior', '1997-01-01', current_date + 1, null)$$, :'adulto'),
-  'O fim do período não pode ser futuro%', 'fim não futuro');
+  'o_fim_do_periodo_nao_pode_ser_futuro_deixe_vazio_enquanto', 'fim não futuro');
 select id as antigo from public.associate_life_periods where associate_id = :'adulto' and branch = 'lobinho' \gset
 select lives_ok(format($$select public.life_period_save(%L, %L, 'lobinho', '1990-04-01', '1993-02-01', null)$$, :'adulto', :'antigo'), 'corrige período');
 select is((select source || '|' || started_on from public.associate_life_periods where id = :'antigo'), 'manual|1990-04-01', 'correção grava');
 select lives_ok(format($$select public.life_periods_add(%L, '[{"branch":"senior","started_on":"1996-07-01","ended_on":"1998-01-01"},{"branch":"pioneiro","started_on":"1998-01-01","ended_on":"1999-01-01"}]', 'cadastro')$$, :'adulto'),
   'inclui vários de uma vez');
 select throws_like(format($$select public.life_periods_add(%L, '[{"branch":"pioneiro","started_on":"1999-01-01","ended_on":"2000-01-01"},{"branch":"pioneiro","started_on":"1999-06-01"}]', 'cadastro')$$, :'adulto'),
-  'O período se sobrepõe%', 'vários: tudo ou nada');
+  '{"key": "o_periodo_se_sobrepoe_a_outro_a"%', 'vários: tudo ou nada');
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'adulto' and started_on >= '1999-01-01' and started_on < '2000-01-01'), 0, 'nada entrou');
 
 -- Troca do vigente ------------------------------------------------------------------------------------------------------
 select lives_ok(format($$select public.life_period_switch(%L, current_date - 10, 'adulto')$$, :'adulto'), 'abre vigente à mão');
-select throws_like(format($$select public.life_period_switch(%L, current_date - 20, null)$$, :'adulto'), 'O período vigente começou em%', 'encerrar antes do início');
+select throws_like(format($$select public.life_period_switch(%L, current_date - 20, null)$$, :'adulto'), '{"key": "o_periodo_vigente_comecou_em_escolha_uma_data_depois"%', 'encerrar antes do início');
 select lives_ok(format($$select public.life_period_switch(%L, current_date - 5, null)$$, :'adulto'), 'encerra o vigente');
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'adulto' and ended_on is null), 0, 'sem vigente');
 
@@ -97,15 +97,15 @@ select is((select count(*)::int from public.associate_stars where associate_id =
 -- Eventos e anotações ---------------------------------------------------------------------------------------------------
 select public.life_event_save(:'lobo', null, '2024-10-16', 'Cruzeiro do Sul', null) as evento \gset
 select is((select title from public.associate_life_events where id = :'evento'), 'Cruzeiro do Sul', 'evento incluído');
-select throws_like(format($$select public.life_event_save(%L, null, current_date + 1, 'Futuro', null)$$, :'lobo'), 'A data do evento não pode ser futura%', 'evento não futuro');
+select throws_like(format($$select public.life_event_save(%L, null, current_date + 1, 'Futuro', null)$$, :'lobo'), 'a_data_do_evento_nao_pode_ser_futura', 'evento não futuro');
 select lives_ok(format($$select public.life_notes_set(%L, '11 anos em 2021')$$, :'lobo'), 'anotações');
 
 -- Permissões ----------------------------------------------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'lobo'), 3, 'consulta lê os períodos');
 select throws_like(format($$select public.life_period_save(%L, null, 'lobinho', '2000-01-01', '2001-01-01', null)$$, :'lobo'),
-  'Associado não encontrado ou sem permissão%', 'consulta não lança período');
-select throws_like(format($$select public.life_event_delete(%L)$$, :'evento'), 'Associado não encontrado ou sem permissão%', 'consulta não apaga evento');
+  'associado_nao_encontrado_ou_sem_permissao', 'consulta não lança período');
+select throws_like(format($$select public.life_event_delete(%L)$$, :'evento'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não apaga evento');
 select throws_like(format($$insert into public.associate_life_periods(group_id, associate_id, branch, started_on) values (%L, %L, 'lobinho', '2000-01-01')$$, :'gid_a', :'lobo'),
   '%row-level security%', 'sem escrita direta');
 
