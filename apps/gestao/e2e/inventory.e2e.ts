@@ -324,7 +324,7 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
   await page.getByRole("link", { name: /Retirar \/ consumir/ }).click();
   await page.getByRole("radio").first().click();
   await expect(page.getByLabel(/Quantidade retirada/)).toHaveValue("1");
-  await chooseOption(page, "Motivo", "Consumo");
+  await chooseOption(page, "Motivo", "Perda");
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByRole("status")).toContainText("Retirada registrada. Fica para revisar.");
 
@@ -356,7 +356,7 @@ test("lista: um botão ± na linha inclui ou remove, sem abrir o material", asyn
   await add.getByRole("radio", { name: "Incluir" }).click();
   await add.getByLabel("Quantidade", { exact: true }).fill("1");
   await add.getByRole("button", { name: "Incluir" }).last().click();
-  await expect(page.getByText("Somado ao lote igual que já existia.")).toBeVisible();
+  await expect(page.getByText("Somado ao lote igual que já existia.").first()).toBeVisible();
 
   await stock.click();
   const out = page.getByRole("dialog");

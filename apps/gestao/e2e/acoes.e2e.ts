@@ -80,11 +80,12 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(discard).toHaveCount(0);
   await expect(dialog.getByLabel("Nome curto")).toHaveValue("E2E Acamp");
   await dialog.getByLabel("Data (ou início)").fill(eventDate);
+  await dialog.getByLabel("Nome do acompanhamento").fill("E2E Acampamento de teste");
   await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await dialog.getByLabel("Origem").fill("059; calendário");
   await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
-  await expect(page.getByText("Evento cadastrado.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ }).first()).toBeVisible();
 
   // a ação do evento aparece na página do mês, com a data do evento e a origem
@@ -462,6 +463,7 @@ test("excluir acompanhamento conserva o evento", async ({ page }) => {
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Novo cadastro" });
   await create.getByLabel("Nome do evento").fill("E2E Evento preservado");
+  await create.getByLabel("Nome do acompanhamento").fill("Preparação do evento preservado");
   await create.getByLabel("Data (ou início)").fill(eventDate);
   await create.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();

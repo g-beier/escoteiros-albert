@@ -3,7 +3,7 @@ import { ATTACHMENTS_ENABLED } from "../lib/features";
 import { expect, test, type Page } from "@playwright/test";
 import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
-import { chooseOption, createEntry, entriesTable, entryRow, search, uniqueName } from "./support/entries";
+import { chooseOption, createEntry, entriesTable, entryRow, search, showColumn, uniqueName } from "./support/entries";
 
 // Itens "No navegador" do BACKLOG (A verificar): mover em lote, comprovantes, importação OFX,
 // conciliação ("Criar lançamento" a partir da linha) e filtro Conciliado. Tudo no grupo E2E e desfeito no fim.
@@ -73,12 +73,14 @@ test("em lote: forma de pagamento e documentos (Movimentações); rubrica dos ra
   await page.getByRole("dialog").getByRole("button", { name: "Trocar" }).click();
   await expect(page.getByText("Forma de pagamento de 2 lançamentos trocada para Dinheiro.")).toBeVisible();
   for (const name of names) await expect(entryRow(page, name)).toContainText("Dinheiro");
-  for (const name of names) await page.getByRole("checkbox", { name: `Selecionar ${name}` }).click();
-  await bar.getByRole("button", { name: "Documentos" }).click();
-  await page.getByRole("menuitem", { name: "Arquivados na pasta" }).click();
-  await expect(page.getByText("2 lançamentos com documentos arquivados.")).toBeVisible();
-
   await page.goto("/financeiro/lancamentos/detalhamento");
+  await search(page, tag);
+  await showColumn(page, "Lançamento");
+  for (const name of names) await page.getByRole("checkbox", { name: `Selecionar ${name}: recarga` }).click();
+  await bar.getByRole("button", { name: "Documentos" }).click();
+  await page.getByRole("menuitem", { name: "Marcar como documentados" }).click();
+  await expect(page.getByText("Rateios atualizados.")).toBeVisible();
+
   await search(page, tag);
   for (const name of names) await page.getByRole("checkbox", { name: `Selecionar ${name}: recarga` }).click();
   await expect(bar).toContainText("2 rateios selecionados");
@@ -117,6 +119,7 @@ test("importar lancamentos.csv, agrupar no Detalhamento e desagrupar", async ({ 
 
   await page.goto("/financeiro/lancamentos/detalhamento");
   await search(page, tag);
+  await showColumn(page, "Lançamento");
   const splits = page.getByRole("region", { name: "Detalhamento" }).getByRole("table");
   await expect(splits.getByRole("row").filter({ hasText: "recarga dois" })).toContainText("-R$ 8,00");
   await page.getByRole("checkbox", { name: `Selecionar ${one}: recarga um` }).click();
@@ -231,6 +234,7 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
   await test.step("filtro Conciliado na lista", async () => {
     await page.goto(`/financeiro/lancamentos/movimentacoes?de=tudo&conciliado=sim`);
     await search(page, name);
+    await showColumn(page, "ID OFX");
     await expect(entryRow(page, name)).toBeVisible();
     // conciliado = a coluna ID OFX mostra o FITID da linha vinculada
     await expect(entryRow(page, name).getByRole("button", { name: /^Copiar ID OFX / })).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { moveInColumnOnEnter } from "@geas/ui/lib/grid-keys";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useLayoutEffect, useMemo, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
 import {
   IconAlertTriangle,
@@ -90,7 +90,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
   const visible = onlyMissing ? rows.filter(needsLedgerCode) : rows;
 
   // não perder o rascunho ao sair da página sem salvar
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cleanupE2eGroup, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
-import { chooseOption, uniqueName } from "./support/entries";
+import { chooseOption, chooseSearchOption, uniqueName } from "./support/entries";
 
 // Mensalidades › Devedores (023, 024): conta a receber por associado — linhas numa rubrica cada, pagas só por rateios
 // ligados a elas, com pagamento parcial livre ("Receber…", "Receber da conta…"); a diferença de um lançamento vira linha
@@ -35,8 +35,12 @@ test("devedores: nova dívida com duas linhas, acordo da conta, receber uma e ex
   await test.step("nova dívida com duas linhas", async () => {
     await page.getByRole("button", { name: "Nova dívida" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: "Associado" }).fill(associate);
-    await page.getByRole("option", { name: new RegExp(associate) }).click();
+    await chooseSearchOption(
+      page,
+      dialog.getByRole("combobox", { name: "Associado" }),
+      associate,
+      new RegExp(associate, "i"),
+    );
     await dialog.getByLabel("Data").fill("2026-03-01");
     for (const [index, [text, value]] of [
       [description, "150,00"],

@@ -62,7 +62,7 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await expect(periods).toContainText("em atividade");
 
   // cadastro novo começa com registro provisório; na edição, registro definitivo, apelido e a equipe (correção, sem passagem)
-  const registro = page.locator("dt", { hasText: "Registro" }).locator("xpath=following-sibling::dd[1]");
+  const registro = page.locator("dt").getByText("Registro", { exact: true }).locator("xpath=following-sibling::dd[1]");
   await expect(registro).toHaveText("Provisório");
   const detail = page.url();
   await page.getByRole("link", { name: "Editar" }).click();
