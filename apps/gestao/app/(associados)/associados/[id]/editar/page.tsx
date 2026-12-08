@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { notFound, redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -25,7 +26,7 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
       <AppHeader current={`/associados/${id}`} member={member} />
       <PageBody width="narrow">
         <PageHeader
-          title={`Editar ${associate.name}`}
+          title={`Editar ${upperCaseName(associate.name)}`}
           crumbs={[
             { label: "Associados", href: "/associados" },
             { label: associate.name, href: `/associados/${id}` },

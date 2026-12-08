@@ -97,7 +97,7 @@ graph TB
     ├── components/           shell/, finance/, inventory/, associates/
     ├── lib/                  shared root files + finance/ + inventory/ + associates/ + server/
     ├── scripts/              export-transparency.ts, write-local-env.mjs, inventory/*.mjs
-    ├── db/                   compose.yaml (Postgres+pgTAP, Azurite), migrations 000_roles + 001_schema, tests/, README (Azure)
+    ├── db/                   compose.yaml (Postgres+pgTAP, Azurite), init (roles + schema), tests/, README (Azure)
     ├── e2e/                  Playwright specs + support/
     ├── docs/                 modelo.md, contabilidade.md, mensalidades.md, importacao-conciliacao.md,
     │                         inventario/, associados/ (modelo.md, plano.md)
@@ -205,9 +205,9 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 
 ### apps/gestao — database (`db/`)
 
-**Config**: Docker Compose `db/compose.yaml` (service `db`, Postgres 17 + pgTAP, `127.0.0.1:54330`, database `geas`; service `blob`, Azurite `:10000`). `scripts/db.mjs` applies migrations (`geas_meta.migrations`), resets and runs pg_prove. Roles in `000_platform.sql`: `authenticated`, `anon`, `geas_auth`; login role `geas_app` (NOINHERIT).
+**Config**: Docker Compose `db/compose.yaml` (service `db`, Postgres 17 + pgTAP, `127.0.0.1:54330`, database `geas`; service `blob`, Azurite `:10000`). `scripts/db.mjs` initializes empty databases from `db/init`, checks initialization, resets only on explicit request and runs pg_prove. Roles: `authenticated`, `anon`, `geas_auth`; login role `geas_app` (NOINHERIT).
 
-**Migrations**: `000_roles.sql` (cluster roles) and `001_schema.sql` (baseline consolidated on 2026-11-21 from the 56 development migrations; history in git). New changes go in `002_…` onward. Numbers in parentheses elsewhere in the docs (e.g. "(049)") are tags of the pre-baseline history, searchable in git log.
+**Database initialization**: `db/init/roles.sql` (cluster roles) and `db/init/schema.sql` (current schema plus global planning-indicator reference data). The scripts run only when no schema exists; there is no migration ledger. Numbers in parentheses elsewhere in the docs (e.g. "(049)") are historical feature tags.
 
 **Views** (all `security_invoker`): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
 
@@ -232,7 +232,7 @@ Collections: `post` (glob md/mdx), `store`, `volunteers`, `testimonials` (JSON `
 
 ### Root tooling and CI
 
-- Scripts: see `CLAUDE.md` Commands. `infra:*`, `test:db`, `db:migrate` run `apps/gestao/scripts/db.mjs`; `db:types` runs `scripts/db-types.mjs`.
+- Scripts: see `CLAUDE.md` Commands. `infra:*`, `test:db`, `db:init` run `apps/gestao/scripts/db.mjs`; `db:types` runs `scripts/db-types.mjs`.
 - CI `ci.yml`: job "Lint, types, unit tests, build" (`TRANSPARENCY_SKIP=1`) and "SQL tests (pgTAP) and e2e (Playwright)" (`npm run infra:start`, `npm run test:db`, Playwright). `commits.yml`: "Commit messages". These job names are required checks.
 - `.prettierrc.cjs` is the Astro site's style (single quotes); gestao code uses double quotes and has no format script.
 
@@ -335,13 +335,13 @@ Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `
 
 **Add an inventory screen**: `app/(inventario)/inventario/...`, data in `lib/server/inventory/`, components in `components/inventory/`, types in `lib/inventory/model.ts`.
 
-**Add a write operation**: new migration `apps/gestao/db/migrations/0NN_*.sql` with a security-definer function that checks role + inserts `audit_events`; pgTAP in `db/tests/`; `npm run db:types --workspace=@geas/gestao`; wrapper in `lib/server/<module>/` via `rpc()`; action using `runAction(guard, ...)` + `revalidatePath`; add the table to `rls_direct_writes.test.sql` if new.
+**Add a write operation**: add the audited security-definer function and schema changes to `apps/gestao/db/init/schema.sql`; pgTAP in `db/tests/`; `npm run db:types --workspace=@geas/gestao`; wrapper in `lib/server/<module>/` via `rpc()`; action using `runAction(guard, ...)` + `revalidatePath`; add the table to `rls_direct_writes.test.sql` if new.
 
 **Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`.
 
 **Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`can_edit_group`, `inventory_role_of`), `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
 
-**Change auth**: `lib/server/auth.ts`, `proxy.ts`, `app/(gestao)/login/`, `app/(gestao)/auth/{google,callback,e2e}/route.ts`, `db/migrations/001_schema.sql` (schema `auth`).
+**Change auth**: `lib/server/auth.ts`, `proxy.ts`, `app/(gestao)/login/`, `app/(gestao)/auth/{google,callback,e2e}/route.ts`, `db/init/schema.sql` (schema `auth`).
 
 **Change exports**: `lib/finance/export/*` + routes in `app/(financeiro)/financeiro/exportar/*/route.ts`; accounting rules in `apps/gestao/docs/contabilidade.md`.
 

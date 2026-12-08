@@ -147,7 +147,9 @@ export function AssociateBulkEdit({
             </summary>
             <ul className="mt-2 max-h-32 overflow-y-auto pl-5 text-sm">
               {targets.map((person) => (
-                <li key={person.id}>{person.name}</li>
+                <li key={person.id} className="uppercase">
+                  {person.name}
+                </li>
               ))}
             </ul>
           </details>

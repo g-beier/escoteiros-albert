@@ -61,7 +61,7 @@ export function AttendanceMatrix({
             {columns.map((c) => (
               <th
                 key={c.id}
-                className="border-l px-1 py-1 text-center font-semibold"
+                className="border-l px-1 py-1 text-center font-semibold normal-case"
                 style={{ background: c.fill }}
                 title={c.name}
               >

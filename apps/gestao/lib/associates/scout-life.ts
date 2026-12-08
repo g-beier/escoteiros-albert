@@ -18,7 +18,7 @@ export const lifeSourceLabels: Record<LifeSource, string> = {
   planilha: "planilha",
 };
 
-/** Período de `associate_life_periods`. `adulto` = escotista ou dirigente; `place` vazio = este grupo. */
+/** Período de `associate_life_periods`. `adulto` = escotista, diretor ou membro da comissão fiscal; `place` vazio = este grupo. */
 export type LifePeriod = {
   id: string;
   branch: ScoutBranch;
@@ -53,13 +53,13 @@ export type LifeExclusion = {
 /** Dias antes da estrela em que o aviso de entrega começa (e fica até a entrega). */
 export const STAR_NOTICE_DAYS = 15;
 /** Funções de adulto que contam para o tempo de atividade. */
-export const COUNTING_FUNCTIONS = ["escotista", "dirigente"] as const;
+export const COUNTING_FUNCTIONS = ["escotista", "dirigente", "comissao_fiscal"] as const;
 
 /** Rótulo do ramo do período: o adulto aparece como "Voluntário". */
 export const lifeBranchLabel = (branch: ScoutBranch) => (branch === "adulto" ? "Voluntário" : branchLabels[branch]);
 /** Rótulo curto (barras, estrelas). */
 export const lifeBranchShort = (branch: ScoutBranch) => (branch === "adulto" ? "Adulto" : branchLabels[branch]);
-/** Cor do período: a do ramo; adulto (escotista ou dirigente) em azul, como na planilha. */
+/** Cor do período: a do ramo; adulto (escotista, diretor ou membro da comissão fiscal) em azul, como na planilha. */
 export const lifeBranchColor = (branch: ScoutBranch) =>
   branch === "adulto" ? ROLE_COLORS.dirigente : BRANCH_COLORS[branch];
 
@@ -405,7 +405,7 @@ export type SuggestedPeriod = { branch: ScoutBranch; started_on: string; ended_o
 
 /**
  * Períodos que o cadastro sugere: cada entrada até a saída seguinte, dividida pelas passagens (ramo de cada trecho =
- * o de origem da passagem seguinte, ou o atual); no Adulto, só enquanto houver função de escotista ou dirigente.
+ * o de origem da passagem seguinte, ou o atual); no Adulto, só enquanto houver função de escotista, diretor ou membro da comissão fiscal.
  */
 export function suggestPeriods({
   branch,

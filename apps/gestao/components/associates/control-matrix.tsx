@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import {
@@ -75,8 +76,8 @@ const EDGE_ATTR: Record<Edge, "s" | "S" | undefined> = { none: undefined, soft: 
 type Group = { directorate: Directorate; items: ControlItem[] };
 
 /**
- * Linha da matriz: um associado ou, com `parent` (nome do jovem), um dos seus responsáveis, logo abaixo dele e
- * recuado. O responsável compartilhado por irmãos aparece sob cada um, com as mesmas situações.
+ * Linha da matriz: um associado ou, com `parent` (nome do jovem), um dos seus familiares, logo abaixo dele e
+ * recuado. O familiar compartilhado por irmãos aparece sob cada um, com as mesmas situações.
  */
 export type MatrixRow = { key: string; person: MatrixPerson; parent?: string };
 
@@ -92,6 +93,7 @@ export function ControlMatrix({
   people,
   rows,
   canEdit,
+  canStandardize,
   today,
   caption,
 }: {
@@ -99,6 +101,7 @@ export function ControlMatrix({
   people: MatrixRow[];
   rows: ControlStatusRow[];
   canEdit: boolean;
+  canStandardize: boolean;
   today: string;
   caption: string;
 }) {
@@ -161,6 +164,15 @@ export function ControlMatrix({
               <th
                 key={item.id}
                 scope="col"
+                data-control-item-id={
+                  canStandardize &&
+                  people.some(({ person }) => {
+                    const cell = matrixCell(person, item, map);
+                    return cell.applies || Boolean(cell.row);
+                  })
+                    ? item.id
+                    : undefined
+                }
                 className={cn(
                   HEAD,
                   ITEM_COL,
@@ -170,7 +182,7 @@ export function ControlMatrix({
                 title={`${item.name} · ${itemKindLabels[item.kind]} · ${validityLabel(item.validity_months)}`}
               >
                 {/* Fonte pequena com quebra de linha, centralizada, como no Doc 22. */}
-                {item.name}
+                <span className="block text-center">{item.name}</span>
               </th>
             ))}
           </tr>
@@ -179,7 +191,10 @@ export function ControlMatrix({
         {chunk(people).map((block, index) => (
           <tbody key={index} className="cv-rows" style={cvRows(block.length, "2.5rem")}>
             {block.map(({ key, person, parent }) => {
-              const who = parent ? `${person.name} (responsável de ${parent})` : person.name;
+              const role = person.relativeRole ?? "familiar";
+              const displayName = upperCaseName(person.name);
+              const context = parent ? `${role} de ${upperCaseName(parent)}` : undefined;
+              const who = context ? `${displayName} (${context})` : displayName;
               const sub = [!person.active && "desligado", person.detail].filter(Boolean).join(" · ");
               // pessoa na linha (uma vez), não em cada célula: o editor lê daqui e acha o item pela coluna
               return (
@@ -189,7 +204,7 @@ export function ControlMatrix({
                   data-relative={person.relative ? "" : undefined}
                   data-person-id={canEdit ? person.id : undefined}
                   data-person-name={canEdit ? person.name : undefined}
-                  data-context={canEdit && parent ? `responsável de ${parent}` : undefined}
+                  data-context={canEdit ? context : undefined}
                 >
                   <th
                     scope="row"
@@ -203,16 +218,16 @@ export function ControlMatrix({
                   >
                     {parent ? (
                       <span title={who} className="block truncate">
-                        <span className="sr-only">Responsável: </span>
-                        {person.name}
+                        <span className="sr-only">{role}: </span>
+                        {displayName}
                       </span>
                     ) : (
                       <Link
                         href={`/associados/${person.id}`}
-                        title={person.name}
+                        title={displayName}
                         className="block truncate hover:underline"
                       >
-                        {person.name}
+                        {displayName}
                       </Link>
                     )}
                     {sub && (
@@ -280,7 +295,7 @@ export function ControlMatrix({
     </div>
   );
   return canEdit ? (
-    <ControlMatrixEditor items={items} rows={rows} today={today}>
+    <ControlMatrixEditor items={items} people={people} rows={rows} today={today} canStandardize={canStandardize}>
       {matrix}
     </ControlMatrixEditor>
   ) : (

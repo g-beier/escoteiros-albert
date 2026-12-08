@@ -51,9 +51,18 @@ function readId(value: unknown, message = "Lançamento inválido.") {
   return parsed.data;
 }
 
-export async function createEntry(payload: unknown): Promise<Result> {
+export async function createEntry(
+  payload: unknown,
+  renewal?: { requestId: string; associateId: string },
+): Promise<Result> {
   return withMember(memberOrError, async ({ db, groupId }) => {
-    const id = await entries.create(db, groupId, readEntry(payload));
+    const input = readEntry(payload);
+    const id = renewal
+      ? await entries.createRenewal(db, groupId, input, {
+          requestId: readId(renewal.requestId, "Renovação inválida."),
+          associateId: readId(renewal.associateId, "Associado inválido."),
+        })
+      : await entries.create(db, groupId, input);
     revalidatePath("/", "layout");
     return { success: true, id };
   });
@@ -109,16 +118,6 @@ export async function updateEntry(entryId: unknown, payload: unknown): Promise<R
 export async function deleteEntry(entryId: unknown): Promise<Result> {
   return withMember(memberOrError, async ({ db }) => {
     await entries.remove(db, readId(entryId));
-    revalidatePath("/", "layout");
-    return { success: true };
-  });
-}
-
-export async function setDocumentFiled(entryId: unknown, filed: unknown): Promise<Result> {
-  return withMember(memberOrError, async ({ db }) => {
-    const value = z.boolean().safeParse(filed);
-    if (!value.success) throw new InputError("Dados inválidos.");
-    await entries.setDocumentFiled(db, readId(entryId, "Dados inválidos."), value.data);
     revalidatePath("/", "layout");
     return { success: true };
   });
@@ -206,19 +205,28 @@ const bulkIds = (input: unknown, what: string) =>
     .safeParse(input);
 type BulkResult = { error?: string; changed?: number };
 
-/** Lote: documentos arquivados na pasta ou pendentes. */
-export async function setEntriesFiled(entryIds: unknown, filed: unknown): Promise<BulkResult> {
-  const ids = bulkIds(entryIds, "lançamento");
+export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise<BulkResult> {
+  const ids = bulkIds(splitIds, "rateio");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (typeof filed !== "boolean") return { error: "Escolha arquivado ou pendente." };
-  return withMember(
-    () => financeAdminOrError(),
-    async ({ db, groupId }) => {
-      const changed = await entries.setDocumentsFiled(db, groupId, ids.data, filed);
-      revalidatePath("/", "layout");
-      return { changed };
-    },
-  );
+  return withMember(financeEditorOrError, async ({ db, groupId }) => {
+    const changed = await entries.setSplitDocumentsFiled(db, groupId, ids.data, filed);
+    revalidatePath("/", "layout");
+    return { changed: changed ?? 0 };
+  });
+}
+
+export async function setSplitsDocument(splitIds: unknown, document: unknown, file: unknown): Promise<BulkResult> {
+  const ids = bulkIds(splitIds, "rateio");
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  const number = z.string().trim().min(1).max(60).safeParse(document);
+  if (!number.success) return { error: "Informe um número de documento de até 60 caracteres." };
+  if (typeof file !== "boolean") return { error: "Indique se os documentos devem ser arquivados." };
+  return withMember(financeEditorOrError, async ({ db, groupId }) => {
+    const changed = await entries.setSplitDocument(db, groupId, ids.data, number.data, file);
+    revalidatePath("/", "layout");
+    return { changed };
+  });
 }
 
 /** Lote: forma de pagamento. */
@@ -233,6 +241,27 @@ export async function setEntriesPaymentMethod(entryIds: unknown, paymentMethodId
       const changed = await entries.setPaymentMethod(db, groupId, ids.data, method.data);
       revalidatePath("/", "layout");
       return { changed };
+    },
+  );
+}
+
+export type BulkDeleteResult = {
+  error?: string;
+  deletedIds?: string[];
+  deleted?: number;
+  failed?: entries.BulkDeleteFailure[];
+};
+
+/** Lote: exclui os selecionados que puderem sair; os que falharem ficam para revisar com o motivo na observação. */
+export async function deleteEntries(entryIds: unknown): Promise<BulkDeleteResult> {
+  const ids = bulkIds(entryIds, "lançamento");
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  return withMember(
+    () => financeAdminOrError(),
+    async ({ db, groupId }) => {
+      const result = await entries.removeMany(db, groupId, ids.data);
+      revalidatePath("/", "layout");
+      return result;
     },
   );
 }
@@ -279,8 +308,6 @@ const mergeSchema = z.object({
     .max(200, "Nome do lançamento: no máximo 200 caracteres."),
   accountId: z.uuid("Escolha a conta."),
   paymentMethodId: z.uuid("Escolha a forma de pagamento."),
-  document: z.string().trim().max(60, "Documento: no máximo 60 caracteres."),
-  filed: z.boolean(),
   notes: z.string().trim().max(2000, "Observações: no máximo 2.000 caracteres."),
 });
 export type MergeData = z.infer<typeof mergeSchema>;

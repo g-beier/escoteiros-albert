@@ -21,11 +21,11 @@ const bar = (page: Page) => page.getByRole("region", { name: "Alterações não 
 /** Pai com duas filhas, no rascunho (a nova entra com o nome selecionado: digitar substitui). */
 async function draftFamily(page: Page, parent: string, first: string, second: string) {
   await page.getByRole("button", { name: "Nova rubrica", exact: true }).click();
-  await page.keyboard.type(parent);
+  await page.locator("input:focus").fill(parent);
   await pick(page, parent, "Nova rubrica dentro desta");
-  await page.keyboard.type(first);
+  await page.locator("input:focus").fill(first);
   await pick(page, parent, "Nova rubrica dentro desta");
-  await page.keyboard.type(second);
+  await page.locator("input:focus").fill(second);
 }
 
 test("rubricas: rascunho com arrastar, salvar e excluir levando os rateios para a rubrica pai", async ({ page }) => {
@@ -60,7 +60,8 @@ test("rubricas: rascunho com arrastar, salvar e excluir levando os rateios para 
   await expect(nameField(page, first, escape(`${parentCode}.2`))).toBeVisible();
   await expect(bar(page)).toContainText("2 códigos mudam");
   await bar(page).getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(page.getByText("Rubricas salvas.")).toBeVisible();
+  await expect(page.getByText("Rubricas salvas.", { exact: true })).toBeVisible();
+  await expect(bar(page)).toHaveCount(0);
 
   // um rateio na filha; excluir a pai (com as de baixo) leva o rateio para 2 Despesas
   await createEntry(page, {
@@ -80,7 +81,10 @@ test("rubricas: rascunho com arrastar, salvar e excluir levando os rateios para 
   await expect(review).toContainText("1 rateio vai para 2 Despesas");
   await page.screenshot({ path: process.env.SHOT ?? "test-results/rubricas.png" });
   await review.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByText("Rubricas salvas. 1 rateio de 1 lançamento mudou de rubrica.")).toBeVisible();
+  await expect(
+    page.getByText("Rubricas salvas. 1 rateio de 1 lançamento mudou de rubrica.", { exact: true }),
+  ).toBeVisible();
+  await expect(bar(page)).toHaveCount(0);
 
   // o lançamento mostra a troca no histórico
   await page.goto("/financeiro/lancamentos/movimentacoes?de=tudo");

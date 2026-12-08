@@ -1,5 +1,5 @@
 // Linhas da matriz do controle de dados (/associados/controle) e dos seus relatórios (Doc 22, pendências): cada
-// associado do público com o detalhe (seção do jovem; funções do adulto) e, na aba Jovens, os seus responsáveis logo
+// associado do público com o detalhe (seção do jovem; funções do adulto) e, na aba Jovens, os seus familiares logo
 // abaixo. Puro.
 
 import {
@@ -18,9 +18,9 @@ import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows, type 
 
 export type ControlBlocksInput = {
   /** Na ordem da lista (por nome). */
-  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section">[];
+  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section" | "registration">[];
   functions: AssociateFunction[];
-  /** Vínculos jovem × responsável (só usados na aba Jovens). */
+  /** Vínculos jovem × familiar (só usados na aba Jovens). */
   links: RelativeLink[];
   audience: MatrixAudience;
   today: string;
@@ -29,8 +29,8 @@ export type ControlBlocksInput = {
 };
 
 /**
- * Blocos da matriz (pessoa e responsáveis, ainda com o responsável compartilhado sob cada irmão) e a "casa" de cada
- * responsável (`relativeHomes`, pela ordem da lista inteira), para `relativesOnce` depois dos filtros.
+ * Blocos da matriz (pessoa e familiares, ainda com o familiar compartilhado sob cada irmão) e a "casa" de cada
+ * familiar (`relativeHomes`, pela ordem da lista inteira), para `relativesOnce` depois dos filtros.
  */
 export function controlBlocks({
   associates,
@@ -48,6 +48,7 @@ export function controlBlocks({
   const activeRelatives = activeRelativeIds(youthLinks, activeAssociates);
 
   const blocks: MatrixBlock[] = associates
+    .filter((a) => a.branch === "adulto" || a.registration === "definitivo")
     .map((a): MatrixPerson => {
       const own = kinds.get(a.id);
       const detail =

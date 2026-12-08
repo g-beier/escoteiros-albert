@@ -52,6 +52,7 @@ export function ReceiptSettingsForm({ signature, canEdit }: { signature: Receipt
             <Input
               id="receipt-president"
               name="presidentName"
+              className="uppercase"
               defaultValue={signature?.presidentName ?? ""}
               required
               minLength={3}

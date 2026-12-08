@@ -16,6 +16,7 @@ const item = (
   name,
   kind: "documento",
   value_kind: "situacao",
+
   directorate,
   audiences: audiences.map((audience) => ({ audience, initial_status: "pendente" })),
   validity_months: null,
@@ -83,7 +84,7 @@ export const controlStatuses: ControlStatusRow[] = [
 ];
 
 export const controlInput: ControlReportInput = {
-  associates: doc10Input.associates,
+  associates: doc10Input.associates.map((a) => (a.id === "caio" ? { ...a, registration: "definitivo" } : a)),
   functions: doc10Input.functions,
   sections: doc10Input.sections,
   links: doc10Input.links,

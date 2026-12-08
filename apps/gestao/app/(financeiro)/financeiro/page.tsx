@@ -15,6 +15,7 @@ import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { dateBR, formatCents } from "@/lib/format";
 import * as home from "@/lib/server/finance/home";
+import { invoiceTotals } from "@/lib/server/finance/revenue-invoices";
 import { pageSession } from "@/lib/server/session";
 
 /** Resumo do Financeiro: o ano em números, saldo das contas, valores em aberto (Devedores), mês a mês, últimos lançamentos e mensalidades atrasadas. */
@@ -26,17 +27,19 @@ export default async function FinanceSummary() {
   const year = currentYear();
   const today = todayInSaoPaulo();
 
-  const [months, pendingDocs, accounts, recentRows, overdue, openDebts] = await Promise.all([
+  const [months, pendingDocs, accounts, recentRows, overdue, openDebts, invoiceGroups] = await Promise.all([
     home.yearMonths(db, groupId, year),
     home.pendingDocuments(db, groupId),
     home.accountBalances(db, groupId, today),
     home.recentEntries(db, groupId, today),
     home.overdueFees(db, groupId, year),
     home.openDebtTotals(db, groupId),
+    invoiceTotals(db, groupId, year),
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
+  const pendingInvoiceGroups = invoiceGroups.filter((row) => row.pendingCents > 0);
   // Grupo começando: em vez de seis R$ 0,00, o primeiro passo.
   const empty = recentRows.length === 0 && income === 0 && expense === 0 && inAccounts === 0;
   // meses até o atual, ou meses com movimento (se houver lançamentos futuros)
@@ -48,27 +51,55 @@ export default async function FinanceSummary() {
     balance: m.income - m.expense,
     accumulated: months.slice(0, i + 1).reduce((sum, x) => sum + x.income - x.expense, 0),
   }));
-  // Lista com linhas bastantes acompanha a altura da coluna da esquerda (Contas + Mês a mês) e rola por dentro; lista
-  // curta fica do tamanho dela, sem esticar num vão em branco. Últimos lançamentos traz sempre ao menos 30 linhas.
-  const FILL_ROWS = 8;
-  const recentFills = recentRows.length >= FILL_ROWS;
-  const overdueFills = overdue.length >= FILL_ROWS;
-  // Alturas fixas da coluna da esquerda no desktop largo: Contas encolhe até 128px (min-h-32, umas duas contas); o
-  // Mês a mês é cartão (bordas 2 + título 41) + cabeçalho da tabela (32) + linhas de 32px (h-8), com folga de 4.
-  const CONTAS_MIN = 128;
-  const monthsCardHeight = 2 + 41 + 32 + monthRows.length * 32 + 4;
+  // No desktop largo, Contas e Mensalidades atrasadas dividem uma coluna; Mês a mês fica inteiro em outra.
   const yearRange = `de=${year}-01-01&ate=${year}-12-31`;
+  const overdueCard = (
+    <ListCard
+      title={overdue.length > 0 ? `Mensalidades atrasadas (${overdue.length})` : "Mensalidades atrasadas"}
+      titleId="overdue-title"
+      href="/financeiro/mensalidades/controle?atrasados=1"
+      linkLabel="Controle"
+      empty={`Nenhuma mensalidade atrasada em ${year}.`}
+    >
+      {overdue.length > 0 && (
+        <ul className="relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0">
+          {overdue.map(({ associate, overdue: count }) => (
+            <li key={associate.id} className="border-t first:border-t-0">
+              <Link
+                href={
+                  associate.section
+                    ? `/financeiro/mensalidades/controle?${new URLSearchParams({ secao: associate.section })}`
+                    : "/financeiro/mensalidades/controle"
+                }
+                className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {associate.name}
+                  {associate.section && <span className="text-muted-foreground"> · {associate.section}</span>}
+                </span>
+                <span
+                  className="min-w-7 shrink-0 rounded-full bg-destructive-soft px-2 py-0.5 text-center num font-semibold text-destructive"
+                  title={`${count} ${count === 1 ? "mês atrasado" : "meses atrasados"}`}
+                >
+                  {count} <span className="sr-only">{count === 1 ? "mês atrasado" : "meses atrasados"}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ListCard>
+  );
 
   return (
-    // Desktop largo: a tela cabe na janela, em vez de a página inteira rolar poucos pixels. Mês a mês (no máximo 12
-    // linhas) fica sempre inteiro; Contas (qualquer número) e as listas rolam por dentro. Se nem o mínimo dos cartões
-    // couber (--cards-min), eles passam da janela e a página rola (por isso o overflow visível no shell).
+    // Desktop largo: a tela cabe na janela, em vez de a página inteira rolar poucos pixels. As caixas mantêm a altura
+    // do conteúdo; só as listas longas rolam por dentro.
     <div className={cn("shell", !empty && "xl:flex xl:h-dvh xl:flex-col xl:overflow-visible")}>
       <AppHeader member={member} current="/financeiro" />
       <main
         id="conteudo"
         tabIndex={-1}
-        className={cn(PAGE_BODY, !empty && "xl:min-h-0 xl:flex-1 xl:grid-rows-[auto_auto_minmax(0,1fr)]")}
+        className={cn(PAGE_BODY, !empty && "xl:min-h-0 xl:flex-1", !empty && "xl:grid-rows-[auto_auto_minmax(0,1fr)]")}
       >
         <PageHeader
           title={`Resumo de ${year}`}
@@ -150,12 +181,11 @@ export default async function FinanceSummary() {
 
         {/* Sem movimento no ano, Mês a mês e Últimos lançamentos seriam só zeros: ficam as contas e as mensalidades. */}
         <div
-          style={{ "--cards-min": `${CONTAS_MIN + 20 + monthsCardHeight}px` } as CSSProperties}
           className={cn(
-            "grid gap-5",
+            "grid items-start gap-5 lg:gap-x-3",
             empty
               ? "md:grid-cols-2"
-              : "lg:grid-cols-[auto_minmax(0,1fr)] xl:min-h-(--cards-min) xl:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]",
+              : "lg:grid-cols-[minmax(calc(33.333333%_-_0.5rem),auto)_minmax(0,1fr)] xl:grid-cols-[minmax(calc(16.666667%_-_0.625rem),auto)_minmax(0,1fr)_minmax(0,1fr)]",
           )}
         >
           <div
@@ -210,137 +240,123 @@ export default async function FinanceSummary() {
               )}
             </ListCard>
 
-            {!empty && (
-              <ListCard title="Mês a mês" titleId="monthly-title" className="xl:shrink-0">
-                <Table className="w-auto min-w-full" aria-labelledby="monthly-title">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Mês</TableHead>
-                      <TableHead className="text-right">Receitas</TableHead>
-                      <TableHead className="text-right">Despesas</TableHead>
-                      <TableHead className="text-right">Saldo</TableHead>
-                      <TableHead className="text-right">Acumulado</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {monthRows.map((m) => {
-                      const quiet = m.income === 0 && m.expense === 0;
-                      return (
-                        <TableRow key={m.label} className={cn("h-8", quiet && "text-muted-foreground")}>
-                          <TableCell>{m.label}</TableCell>
-                          <TableCell className={cn("text-right num", !quiet && "text-success")}>
-                            {formatCents(m.income)}
-                          </TableCell>
-                          <TableCell className={cn("text-right num", !quiet && "text-destructive")}>
-                            {formatCents(m.expense)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right num",
-                              !quiet && "font-semibold",
-                              m.balance < 0 && "text-destructive",
-                            )}
-                          >
-                            {formatCents(m.balance)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right num text-muted-foreground",
-                              m.accumulated < 0 && "text-destructive",
-                            )}
-                          >
-                            {formatCents(m.accumulated)}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </ListCard>
-            )}
+            {!empty && overdueCard}
           </div>
 
-          {/* No desktop as listas não definem a altura da linha (contain:size): acompanham a coluna da esquerda e rolam por dentro. */}
           {!empty && (
-            <ListCard
-              title="Últimos lançamentos"
-              titleId="recent-title"
-              href="/financeiro/lancamentos/movimentacoes"
-              empty="Nenhum lançamento ainda."
-              className={cn(!recentFills && "self-start")}
-            >
-              {recentRows.length > 0 && (
-                <ul
-                  className={cn(
-                    "relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0",
-                    recentFills && "lg:max-h-none lg:min-h-64 lg:flex-1 lg:[contain:size]",
-                  )}
-                >
-                  {recentRows.map((r) => (
-                    <li key={r.entry_id} className="border-t first:border-t-0">
-                      <Link
-                        href={`/financeiro/lancamentos/${r.entry_id}`}
-                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                      >
-                        <span className="w-20 shrink-0 num text-muted-foreground">{dateBR(r.entry_date)}</span>
-                        <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                        <span
+            <ListCard title="Mês a mês" titleId="monthly-title" className="xl:shrink-0">
+              <Table className="w-auto min-w-full" aria-labelledby="monthly-title">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Mês</TableHead>
+                    <TableHead className="text-right">Receitas</TableHead>
+                    <TableHead className="text-right">Despesas</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                    <TableHead className="text-right">Acumulado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {monthRows.map((m) => {
+                    const quiet = m.income === 0 && m.expense === 0;
+                    return (
+                      <TableRow key={m.label} className={cn("h-8", quiet && "text-muted-foreground")}>
+                        <TableCell>{m.label}</TableCell>
+                        <TableCell className={cn("text-right num", !quiet && "text-success")}>
+                          {formatCents(m.income)}
+                        </TableCell>
+                        <TableCell className={cn("text-right num", !quiet && "text-destructive")}>
+                          {formatCents(m.expense)}
+                        </TableCell>
+                        <TableCell
                           className={cn(
-                            "shrink-0 num font-semibold",
-                            r.total_cents < 0 ? "text-destructive" : "text-success",
+                            "text-right num",
+                            !quiet && "font-semibold",
+                            m.balance < 0 && "text-destructive",
                           )}
                         >
-                          {formatCents(r.total_cents)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                          {formatCents(m.balance)}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right num text-muted-foreground",
+                            m.accumulated < 0 && "text-destructive",
+                          )}
+                        >
+                          {formatCents(m.accumulated)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </ListCard>
           )}
 
-          <ListCard
-            title={overdue.length > 0 ? `Mensalidades atrasadas (${overdue.length})` : "Mensalidades atrasadas"}
-            titleId="overdue-title"
-            href="/financeiro/mensalidades/controle?atrasados=1"
-            linkLabel="Controle"
-            empty={`Nenhuma mensalidade atrasada em ${year}.`}
-            className={cn(!empty && "lg:max-xl:col-span-2", !overdueFills && "self-start")}
-          >
-            {overdue.length > 0 && (
-              <ul
-                className={cn(
-                  "relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0",
-                  overdueFills && "xl:max-h-none xl:min-h-64 xl:flex-1 xl:[contain:size]",
-                )}
+          {/* No desktop, as listas rolam dentro dos cartões e não determinam a altura mínima da linha. */}
+          {!empty && (
+            <div className="grid gap-5 lg:max-xl:col-span-2">
+              <ListCard
+                title="Últimos lançamentos"
+                titleId="recent-title"
+                href="/financeiro/lancamentos/movimentacoes"
+                empty="Nenhum lançamento ainda."
               >
-                {overdue.map(({ associate, overdue: count }) => (
-                  <li key={associate.id} className="border-t first:border-t-0">
-                    <Link
-                      href={
-                        associate.section
-                          ? `/financeiro/mensalidades/controle?${new URLSearchParams({ secao: associate.section })}`
-                          : "/financeiro/mensalidades/controle"
-                      }
-                      className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {associate.name}
-                        {associate.section && <span className="text-muted-foreground"> · {associate.section}</span>}
-                      </span>
-                      <span
-                        className="min-w-7 shrink-0 rounded-full bg-destructive-soft px-2 py-0.5 text-center num font-semibold text-destructive"
-                        title={`${count} ${count === 1 ? "mês atrasado" : "meses atrasados"}`}
-                      >
-                        {count} <span className="sr-only">{count === 1 ? "mês atrasado" : "meses atrasados"}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ListCard>
+                {recentRows.length > 0 && (
+                  <ul className="relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0">
+                    {recentRows.map((r) => (
+                      <li key={r.entry_id} className="border-t first:border-t-0">
+                        <Link
+                          href={`/financeiro/lancamentos/${r.entry_id}`}
+                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                        >
+                          <span className="w-20 shrink-0 num text-muted-foreground">{dateBR(r.entry_date)}</span>
+                          <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 num font-semibold",
+                              r.total_cents < 0 ? "text-destructive" : "text-success",
+                            )}
+                          >
+                            {formatCents(r.total_cents)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ListCard>
+              {pendingInvoiceGroups.length > 0 && (
+                <ListCard
+                  title={`Notas fiscais pendentes (${pendingInvoiceGroups.length})`}
+                  titleId="pending-invoices-title"
+                  href={`/financeiro/recibos?ano=${year}`}
+                  linkLabel="Controle"
+                  className="xl:min-h-0"
+                >
+                  <ul className="relative m-0 max-h-40 list-none overflow-auto overscroll-contain p-0">
+                    {pendingInvoiceGroups.map((row) => (
+                      <li key={`${row.month}:${row.scopeId}`} className="border-t first:border-t-0">
+                        <Link
+                          href={`/financeiro/recibos?ano=${year}#nota-${row.month}-${row.scopeId}`}
+                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                        >
+                          <span className="w-14 shrink-0 text-muted-foreground">
+                            {MONTHS[Number(row.month.slice(5, 7)) - 1]}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                          <span className="shrink-0 num font-semibold text-caution">
+                            {formatCents(row.pendingCents)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </ListCard>
+              )}
+            </div>
+          )}
+
+          {empty && overdueCard}
         </div>
       </main>
     </div>

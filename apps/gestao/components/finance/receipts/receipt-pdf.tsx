@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import fs from "node:fs";
 import type { ComponentProps } from "react";
 import path from "node:path";
@@ -184,7 +185,7 @@ export function ReceiptPdf({
         {payment ? (
           <T style={styles.paragraph}>
             {"Eu, "}
-            <T style={{ fontWeight: 700 }}>{`${receipt.donorName},`}</T>
+            <T style={{ fontWeight: 700 }}>{`${upperCaseName(receipt.donorName)},`}</T>
             {` ${registered(receipt.donorDocument)}, declaro que recebi, em ${longDate(receipt.receivedOn)}, ` +
               `do ${GROUP_INFO.name}, inscrito no CNPJ sob o nº${NBSP}${GROUP_INFO.cnpj}, ${amount}, ` +
               `referente a ${paymentReference(receipt.description ?? "")}.`}
@@ -192,7 +193,7 @@ export function ReceiptPdf({
         ) : (
           <T style={styles.paragraph}>
             {`O ${GROUP_INFO.name}, inscrito no CNPJ sob o nº${NBSP}${GROUP_INFO.cnpj}, declara que recebeu de `}
-            <T style={{ fontWeight: 700 }}>{`${receipt.donorName},`}</T>
+            <T style={{ fontWeight: 700 }}>{`${upperCaseName(receipt.donorName)},`}</T>
             {` ${registered(receipt.donorDocument)}, em ${longDate(receipt.receivedOn)}, ${amount}, a título de doação.`}
           </T>
         )}
@@ -236,7 +237,7 @@ export function ReceiptPdf({
               <T style={styles.signer}>Assinatura de quem recebeu</T>
             </View>
             <View style={styles.payee}>
-              <T style={styles.signer}>{receipt.donorName}</T>
+              <T style={styles.signer}>{upperCaseName(receipt.donorName)}</T>
               <T style={styles.signer}>
                 {`${documentKind(receipt.donorDocument)} nº${NBSP}${formatDocument(receipt.donorDocument)}`}
               </T>
@@ -247,7 +248,7 @@ export function ReceiptPdf({
             <View style={styles.signature} wrap={false}>
               {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
               <Image src={{ data: president.signature, format: "png" }} style={styles.signatureImage} />
-              <T style={styles.signer}>{president.name}</T>
+              <T style={styles.signer}>{upperCaseName(president.name)}</T>
               <T style={styles.signer}>Diretor-Presidente</T>
               <T style={styles.signer}>{`CPF nº${NBSP}${formatCpf(president.cpf)}`}</T>
             </View>

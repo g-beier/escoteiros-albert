@@ -1,4 +1,4 @@
--- pgTAP: importação por CSV (db/migrations/006_importacao.sql; contrato em docs/importacao.md). Rode com `npm run test:db`.
+-- pgTAP: importação por CSV (schema inicial; contrato em docs/importacao.md). Rode com `npm run test:db`.
 begin;
 select plan(66);
 \ir _fixture.psql

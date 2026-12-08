@@ -83,7 +83,7 @@ export function MonthPicker({ month, months, query }: { month: string; months: s
                   key={value}
                   variant="ghost"
                   size="lg"
-                  className="text-muted-foreground disabled:opacity-100"
+                  className="text-muted-foreground disabled:opacity-60"
                   aria-label={`${monthTitle(value)}, sem ações`}
                   disabled
                 >

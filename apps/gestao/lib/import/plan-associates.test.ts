@@ -108,7 +108,7 @@ describe("funcoes.csv", () => {
       "pessoa desligada: reingresse antes de importar a função",
       '"Ninguém" não encontrada (cadastre em pessoas.csv)',
       'seção "Tropa Inexistente" não cadastrada (cadastre em secoes.csv ou pessoas.csv)',
-      "só dirigente é eleito",
+      "só diretor é eleito",
     ]);
   });
 
@@ -150,7 +150,7 @@ describe("responsaveis.csv", () => {
     expect(file.rows[3]!.warnings[0]).toContain("fica compartilhado");
     expect(file.payload[4]).toMatchObject({ relativeAssociateId: id(1) });
     expect(file.rows[5]!.errors).toEqual(["parentesco outro: informe a descrição (ex.: avó, tia)"]);
-    expect(file.rows[6]!.errors).toEqual(["só jovens têm responsáveis"]);
+    expect(file.rows[6]!.errors).toEqual(["só jovens têm vínculos familiares"]);
   });
 
   it("recusa dois responsáveis financeiros para o mesmo jovem", () => {

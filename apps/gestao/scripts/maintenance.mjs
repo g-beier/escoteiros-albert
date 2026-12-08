@@ -1,8 +1,7 @@
 // Manutenção do banco do Gestão no Azure, rodada pelo Container Apps Job (imagem `job` do Dockerfile), de dentro da
 // VNet: o Postgres não tem endereço público. Também roda localmente contra o banco do Docker. Uso:
-//   node scripts/maintenance.mjs setup       cria (ou troca a senha de) o papel de login do app e aplica as migrations
-//   node scripts/maintenance.mjs migrate     só as migrations novas (e os papéis do app)
-//   node scripts/maintenance.mjs status      migrations aplicadas e pendentes
+//   node scripts/maintenance.mjs setup       cria (ou troca a senha de) o papel de login do app e inicializa o banco
+//   node scripts/maintenance.mjs status      informa se o schema inicial está presente
 //   node scripts/maintenance.mjs bootstrap   primeiro administrador e o grupo (só num banco sem grupo)
 //   node scripts/maintenance.mjs dump        pg_dump -Fc enviado ao contêiner `backups` do Blob Storage
 //   node scripts/maintenance.mjs purge       exclui de vez os associados que passaram da quarentena (Job agendado, diário)
@@ -36,8 +35,8 @@ function required(name) {
 
 const connect = () => postgres(required("DATABASE_ADMIN_URL"), { max: 1, onnotice: () => {}, connect_timeout: 30 });
 
-/** As migrations ficam com o runner de sempre (scripts/db.mjs), que também concede os papéis ao APP_DB_ROLE. */
-function runMigrations(command = "migrate") {
+/** O schema inicial fica com o runner (scripts/db.mjs), que também concede os papéis ao APP_DB_ROLE. */
+function runDatabase(command = "init") {
   execFileSync(process.execPath, [join(here, "db.mjs"), command], {
     stdio: "inherit",
     env: { ...process.env, APP_DB_ROLE: APP_ROLE },
@@ -58,7 +57,7 @@ async function setup() {
   } finally {
     await sql.end();
   }
-  runMigrations();
+  runDatabase();
 }
 
 async function bootstrap() {
@@ -140,8 +139,7 @@ async function purge() {
 
 const commands = {
   setup,
-  migrate: () => runMigrations("migrate"),
-  status: () => runMigrations("status"),
+  status: () => runDatabase("status"),
   bootstrap,
   dump,
   purge,

@@ -32,6 +32,7 @@ export type SplitReceiptActions = {
 
 export type SplitRow = {
   split_id: string;
+  revenue_invoice_id?: string | null;
   entry_id: string;
   entry_date: string;
   entry_name: string;
@@ -61,4 +62,4 @@ export type EntryPage =
 export const LEDGER_COLUMNS =
   "entry_id, entry_date, name, account_name, payment_method_name, document, document_filed, total_cents, reconciled, external_ids, review_status";
 export const SPLIT_COLUMNS =
-  "split_id, entry_id, entry_date, entry_name, account_name, payment_method_name, document, document_filed, amount_cents, description, category_name, category_code, category_kind, associate_name, category_ledger_code, account_ledger_code, external_ids, reconciled, review_status";
+  "split_id, revenue_invoice_id, entry_id, entry_date, entry_name, account_name, payment_method_name, document, document_filed, amount_cents, description, category_name, category_code, category_kind, associate_name, category_ledger_code, account_ledger_code, external_ids, reconciled, review_status";

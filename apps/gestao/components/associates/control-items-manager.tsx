@@ -43,6 +43,7 @@ import {
   CONTROL_ITEM_KINDS,
   CONTROL_STATUSES,
   CONTROL_VALUE_KINDS,
+  controlValueKind,
   directorateLabels,
   DIRECTORATES,
   itemKindLabels,
@@ -282,6 +283,7 @@ type RowProps = {
 
 function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, handleProps, onEdit }: RowProps) {
   const [toggling, startToggle] = useTransition();
+  const valueKind = controlValueKind(item.value_kind);
   const toggle = () =>
     startToggle(async () => {
       const result = await toggleControlItem(item.id, !item.active);
@@ -302,9 +304,9 @@ function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, 
       </TableCell>
       <TableCell>
         {itemKindLabels[item.kind]}
-        {item.value_kind !== "situacao" && (
+        {valueKind !== "situacao" && (
           <span className="block text-[11px] text-muted-foreground">
-            mostra {valueKindLabels[item.value_kind].toLowerCase()}
+            mostra {valueKindLabels[valueKind].toLowerCase()}
           </span>
         )}
       </TableCell>

@@ -1,4 +1,4 @@
--- pgTAP: seções e patrulhas (db/migrations/001_schema.sql). Escrita só pelas funções auditadas; leitura só no grupo;
+-- pgTAP: seções e patrulhas (db/init/schema.sql). Escrita só pelas funções auditadas; leitura só no grupo;
 -- o associado só aceita seção do seu ramo e patrulha da sua seção. Rode com `npm run test:db`.
 begin;
 select plan(26);

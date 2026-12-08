@@ -73,7 +73,7 @@ export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   formas: "Formas de pagamento",
   perfis: "Perfis de leitura",
   mensalidades: "Mensalidades",
-  recibos: "Recibos",
+  recibos: "Comprovantes",
   historico: "Histórico",
 };
 

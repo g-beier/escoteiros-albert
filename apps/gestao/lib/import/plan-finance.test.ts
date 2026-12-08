@@ -102,7 +102,7 @@ describe("lancamentos.csv", () => {
     const result = plan([
       ";;10/03/2026;Mensalidade;Mercado Pago;PIX;;não;30,00;1.1;;Ana Souza;",
       ";feira;12/03/2026;Feira;Caixa;Dinheiro;NF 1;sim;40,00;2.6.2;Legumes;;",
-      ";feira;12/03/2026;Feira;Caixa;Dinheiro;NF 1;sim;12,50;2.6.4;Copos;;",
+      ";feira;12/03/2026;Feira;Caixa;Dinheiro;NF 2;não;12,50;2.6.4;Copos;;",
       ";;13/03/2026;Doação;Cora;Maquininha;;;100,00;1;;Fulano de Tal;",
     ]);
     expect(result.errors).toEqual([]);
@@ -114,12 +114,10 @@ describe("lancamentos.csv", () => {
       name: "Feira",
       account: "Caixa",
       payment_method: "Dinheiro",
-      document: "NF 1",
-      filed: true,
       total_cents: -5250,
       splits: [
-        { category_id: "c262", amount_cents: -4000, description: "Legumes" },
-        { category_id: "c264", amount_cents: -1250, description: "Copos" },
+        { category_id: "c262", amount_cents: -4000, description: "Legumes", document: "NF 1", document_filed: true },
+        { category_id: "c264", amount_cents: -1250, description: "Copos", document: "NF 2", document_filed: false },
       ],
     });
     expect(file.rows[2]!.warnings).toEqual(['associado "Fulano de Tal" não encontrado: o nome vai para a observação']);

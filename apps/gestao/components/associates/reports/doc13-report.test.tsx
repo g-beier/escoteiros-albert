@@ -14,7 +14,12 @@ const withBirths = <T extends { associates: { id: string; branch: string }[] }>(
     ...input,
     associates: input.associates.map((a, i) => ({
       ...a,
-      birth_date: base[a.branch] ? `${base[a.branch] - (i % 4)}-${String((i % 12) + 1).padStart(2, "0")}-10` : null,
+      birth_date:
+        a.id === "davi"
+          ? "2009-01-20" // 17 anos e 10 meses na data de referência, em uma linha em negrito.
+          : base[a.branch]
+            ? `${base[a.branch] - (i % 4)}-${String((i % 12) + 1).padStart(2, "0")}-10`
+            : null,
     })),
   };
 };

@@ -6,6 +6,8 @@ import { IconCheck } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Link } from "@geas/ui/components/link";
+import type { ReviewArea } from "@/lib/server/review-undo";
+import { UndoReview } from "@/components/shell/undo-review";
 import { reviewItems, setEventOutcome } from "@/app/(acoes)/acoes/actions";
 import type { ReviewItem } from "@/lib/tasks/review";
 
@@ -14,6 +16,12 @@ const GROUPS: { kind: ReviewItem["kind"]; label: string; field: string }[] = [
   { kind: "event", label: "Eventos", field: "event" },
   { kind: "check", label: "Marcas do acompanhamento", field: "check" },
 ];
+
+const REVIEW_AREAS: Record<ReviewItem["kind"], ReviewArea> = {
+  task: "task",
+  event: "taskEvent",
+  check: "taskCheck",
+};
 
 /** Para revisar (Editor): itens por tipo, com seleção e "Marcar revisados" em lote. */
 export function ReviewList({ items }: { items: ReviewItem[] }) {
@@ -54,7 +62,7 @@ export function ReviewList({ items }: { items: ReviewItem[] }) {
         </label>
         <Button type="submit" disabled={pending || picked.size === 0} className="ml-auto">
           <IconCheck data-icon="inline-start" aria-hidden />
-          {pending ? "Marcando…" : `Marcar revisados${picked.size ? ` (${picked.size})` : ""}`}
+          {pending ? "Marcando…" : `Aceitar${picked.size ? ` (${picked.size})` : ""}`}
         </Button>
       </div>
       {GROUPS.map((group) => {
@@ -83,8 +91,9 @@ export function ReviewList({ items }: { items: ReviewItem[] }) {
                       {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
                     </label>
                     <Link href={item.href} className="text-xs font-medium text-primary hover:underline">
-                      Abrir
+                      Corrigir
                     </Link>
+                    <UndoReview area={REVIEW_AREAS[item.kind]} id={item.id} />
                   </li>
                 );
               })}

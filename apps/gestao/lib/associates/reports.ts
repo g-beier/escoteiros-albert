@@ -21,7 +21,7 @@ export const REPORTS: ReportInfo[] = [
     number: "10",
     title: "Lista simples de efetivo",
     description:
-      "Adultos e jovens por seção (registro definitivo e provisório), diretoria, outros, totais e os responsáveis de cada jovem.",
+      "Adultos e jovens por seção (registro definitivo e provisório), diretoria, outros, totais e os familiares de cada jovem.",
   },
   {
     slug: "doc-13",
@@ -41,21 +41,21 @@ export const REPORTS: ReportInfo[] = [
     number: "14b",
     title: "Vida escoteira",
     description:
-      "Jovens e adultos escotistas ou dirigentes: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
+      "Jovens, escotistas, diretores e membros da Comissão Fiscal: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
   },
   {
     slug: "doc-22",
     number: "22",
     title: "Controle de dados",
     description:
-      "A matriz inteira do controle de dados em A4 paisagem: jovens e responsáveis, depois adultos, item por item.",
+      "A matriz inteira do controle de dados em A4 paisagem: jovens e familiares, depois adultos, item por item.",
   },
   {
     slug: "pendencias",
     number: null,
     title: "Relatório de pendências",
     description:
-      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e responsáveis), adultos por função.",
+      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e familiares), adultos por função.",
   },
 ];
 
@@ -133,7 +133,7 @@ const ROLE_ORDER: Exclude<FunctionKind, "escotista">[] = [
 
 /**
  * Cor da pessoa nos relatórios: jovem = cor do ramo; adulto = escotista com a cor do ramo da seção (`scouterBranch`),
- * senão dirigente (azul), senão comissão fiscal ou honorífico (laranja); sem função, sem cor.
+ * senão diretor (azul), senão comissão fiscal ou honorífico (laranja); sem função, sem cor.
  */
 export function personColor({
   branch,
@@ -159,7 +159,7 @@ export function colorLegend(filhotes: boolean): { label: string; color: string }
     { label: "Escoteiro", color: BRANCH_COLORS.escoteiro },
     { label: "Sênior", color: BRANCH_COLORS.senior },
     { label: "Pioneiro", color: BRANCH_COLORS.pioneiro },
-    { label: "Dirigente", color: ROLE_COLORS.dirigente },
+    { label: "Diretor", color: ROLE_COLORS.dirigente },
     { label: "Outros (honorífico, colaborador, contribuinte, comissão fiscal)", color: ROLE_COLORS.honorifico },
   ];
 }

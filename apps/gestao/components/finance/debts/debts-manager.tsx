@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { RegistrationDraft } from "@/lib/finance/registration";
@@ -377,7 +378,7 @@ function AccountRow({
             {group.openCount > 0 && group.openCount < group.debts.length ? `, ${group.openCount} em aberto` : ""})
           </span>
           {group.agreement && (
-            <span className="basis-full pl-5.5 text-xs text-muted-foreground">
+            <span className="basis-full pl-5.5 text-xs whitespace-pre-line text-muted-foreground">
               <span className="font-semibold">Acordo:</span> {group.agreement}
             </span>
           )}
@@ -748,7 +749,7 @@ function LineForm({ debt, categories, onDone }: { debt: Debt; categories: Option
       <DialogHeader>
         <DialogTitle>Editar dívida</DialogTitle>
         <DialogDescription>
-          {debt.associateName}: {debtOriginLabel(debt)}.
+          {debt.associateName && upperCaseName(debt.associateName)}: {debtOriginLabel(debt)}.
           {fromOrigin
             ? " Valor e rubrica vêm da origem."
             : paid
@@ -869,7 +870,8 @@ function RemoveDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
       <DialogHeader>
         <DialogTitle>Excluir dívida</DialogTitle>
         <DialogDescription>
-          {debt.associateName}: {debt.description} ({money(debt.amountCents / 100)}, {dateBR(debt.date)}).
+          {debt.associateName && upperCaseName(debt.associateName)}: {debt.description} ({money(debt.amountCents / 100)}
+          , {dateBR(debt.date)}).
           {debt.items?.length ? " Os itens vendidos voltam ao estoque." : ""} Com pagamento, não exclui: tire o
           pagamento do lançamento antes.
         </DialogDescription>

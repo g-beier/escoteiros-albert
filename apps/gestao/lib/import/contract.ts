@@ -80,7 +80,21 @@ export const BRANCH_CHOICES: readonly Choice[] = [
   { value: "escoteiro", label: "escoteiro", aliases: ["escoteiros", "escoteira", "escoteiras", "tropa escoteira"] },
   { value: "senior", label: "sênior", aliases: ["seniores", "guia", "guias", "tropa senior"] },
   { value: "pioneiro", label: "pioneiro", aliases: ["pioneiros", "pioneira", "pioneiras", "cla", "cla pioneiro"] },
-  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "escotistas", "dirigente", "dirigentes"] },
+  {
+    value: "adulto",
+    label: "adulto",
+    aliases: [
+      "adultos",
+      "escotista",
+      "escotistas",
+      "dirigente",
+      "dirigentes",
+      "diretor",
+      "diretora",
+      "diretores",
+      "comissão fiscal",
+    ],
+  },
 ];
 
 export const SITUATION_CHOICES: readonly Choice[] = [
@@ -95,7 +109,7 @@ export const REGISTRATION_CHOICES: readonly Choice[] = [
 
 export const FUNCTION_CHOICES: readonly Choice[] = [
   { value: "escotista", label: "escotista" },
-  { value: "dirigente", label: "dirigente", aliases: ["diretoria"] },
+  { value: "dirigente", label: "diretor", aliases: ["dirigente", "diretoria", "diretora"] },
   { value: "honorifico", label: "honorífico", aliases: ["honoraria", "honorario"] },
   { value: "colaborador", label: "colaborador", aliases: ["colaboradora"] },
   { value: "contribuinte", label: "contribuinte" },
@@ -110,8 +124,8 @@ export const KINSHIP_CHOICES: readonly Choice[] = [
 
 export const AUDIENCE_CHOICES: readonly Choice[] = [
   { value: "jovem", label: "jovem", aliases: ["jovens"] },
-  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "dirigente"] },
-  { value: "responsavel", label: "responsável", aliases: ["responsaveis", "familiar", "familiares"] },
+  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "dirigente", "diretor", "diretora"] },
+  { value: "responsavel", label: "familiar", aliases: ["responsavel", "responsaveis", "familiares"] },
 ];
 
 export const DIRECTORATE_CHOICES: readonly Choice[] = [
@@ -132,15 +146,18 @@ export const VALUE_KIND_CHOICES: readonly Choice[] = [
   { value: "situacao", label: "situação" },
   { value: "ano", label: "ano" },
   { value: "data", label: "data" },
+  { value: "data_registro", label: "data registrada" },
+  { value: "data_etapa", label: "data até OK" },
 ];
 
 /** Situações do controle de dados, com os códigos do Doc 22. */
 export const CONTROL_STATUS_CHOICES: readonly Choice[] = [
   { value: "ok", label: "ok" },
-  { value: "pendente", label: "pendente", aliases: ["nao", "não"] },
+  { value: "pendente", label: "pendente" },
   { value: "desatualizado", label: "desatualizado", aliases: ["desat", "desat.", "antiga", "antigo"] },
   { value: "a_verificar", label: "a verificar", aliases: ["ver", "tem?", "verificar"] },
   { value: "convidado", label: "convidado", aliases: ["conv", "conv."] },
+  { value: "nao", label: "não", aliases: ["nao", "não"] },
   { value: "nao_se_aplica", label: "n/a", aliases: ["xxx", "nao se aplica", "na"] },
   { value: "a_remover", label: "a remover" },
   { value: "removido", label: "removido" },
@@ -148,9 +165,12 @@ export const CONTROL_STATUS_CHOICES: readonly Choice[] = [
 
 /** Valor da coluna de público em `itens-controle.csv`: não se aplica, aplica sem valor inicial, ou o valor inicial. */
 export const AUDIENCE_INITIAL_CHOICES: readonly Choice[] = [
-  { value: "nao", label: "não", aliases: ["n", "-"] },
+  { value: "nao_aplica", label: "não", aliases: ["n", "-", "não se aplica"] },
   { value: "sim", label: "sim", aliases: ["s", "x", "sem valor inicial"] },
-  ...CONTROL_STATUS_CHOICES.filter((choice) => choice.value !== "removido" && choice.value !== "a_remover"),
+  ...CONTROL_STATUS_CHOICES.filter((choice) => choice.value !== "removido" && choice.value !== "a_remover").map(
+    (choice) =>
+      choice.value === "nao" ? { ...choice, label: "não (resposta)", aliases: ["nao resposta", "negativa"] } : choice,
+  ),
 ];
 
 export const LIFE_KIND_CHOICES: readonly Choice[] = [
@@ -300,7 +320,7 @@ export const FILES: readonly FileSpec[] = [
         header: "valor",
         type: list(VALUE_KIND_CHOICES),
         help: "O que a célula mostra. Padrão: situação.",
-        example: "situação",
+        example: "data registrada",
       },
       {
         key: "validityMonths",
@@ -333,10 +353,10 @@ export const FILES: readonly FileSpec[] = [
       },
       {
         key: "responsavel",
-        header: "responsável",
+        header: "familiar",
         aliases: ["responsavel"],
         type: list(AUDIENCE_INITIAL_CHOICES),
-        help: "Idem, para responsáveis.",
+        help: "Idem, para familiares.",
         example: "não",
       },
     ],
@@ -350,7 +370,7 @@ export const FILES: readonly FileSpec[] = [
         "remover no desligamento",
         "jovem",
         "adulto",
-        "responsável",
+        "familiar",
       ],
       rows: [
         ["Ficha de saúde", "métodos educativos", "documento", "situação", "12", "não", "pendente", "pendente", "não"],
@@ -566,7 +586,7 @@ export const FILES: readonly FileSpec[] = [
     },
     notes: [
       "Entrada e desligamento entram no histórico com a data do arquivo (não a data da importação).",
-      "Responsáveis que não são associados não vão aqui: vão em `responsaveis.csv`.",
+      "Familiares que não são associados não vão aqui: vão em `responsaveis.csv`.",
       "O ramo `filhote` só é aceito quando o ramo Filhote estiver ligado no app.",
       "Em **Seções sugeridas**, confirme ou edite o nome proposto ou escolha uma seção ativa do mesmo ramo. A escolha vale para `pessoas.csv`, `secoes.csv` e `funcoes.csv` do mesmo envio.",
     ],
@@ -635,20 +655,20 @@ export const FILES: readonly FileSpec[] = [
   {
     kind: "responsaveis",
     file: "responsaveis.csv",
-    title: "Responsáveis dos jovens",
+    title: "Familiares dos jovens",
     module: "associados",
-    row: "vínculo entre um jovem e um responsável (irmãos repetem o responsável)",
-    key: "jovem + nome do responsável. O mesmo nome de responsável no grupo é a mesma pessoa (irmãos compartilham)",
+    row: "vínculo entre um jovem e um familiar (irmãos repetem o familiar)",
+    key: "jovem + nome do familiar. O mesmo nome de familiar no grupo é a mesma pessoa (irmãos compartilham)",
     reimport: "Atualiza parentesco, legal e financeiro; cria vínculos novos. Nunca desvincula.",
     columns: [
       ...personColumns("jovem"),
       {
         key: "relative",
-        header: "responsável",
-        aliases: ["responsavel", "familiar", "nome do responsavel"],
+        header: "familiar",
+        aliases: ["responsavel", "nome do responsavel"],
         type: text(120, 2),
         required: "sempre",
-        help: "Nome completo do responsável.",
+        help: "Nome completo do familiar.",
         example: "Marta Lima",
       },
       {
@@ -681,7 +701,7 @@ export const FILES: readonly FileSpec[] = [
         header: "financeiro",
         aliases: ["responsavel financeiro"],
         type: { kind: "sim_nao" },
-        help: "Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro responsável do jovem já entra como financeiro.",
+        help: "Responsável financeiro: um só por jovem (as mensalidades agrupam os irmãos por ele). `sim` aqui tira a marca do anterior; o primeiro familiar do jovem já entra como financeiro.",
         example: "sim",
       },
       {
@@ -689,7 +709,7 @@ export const FILES: readonly FileSpec[] = [
         header: "associado",
         aliases: ["e associado"],
         type: text(120, 2),
-        help: "Se o responsável também é associado (adulto), o nome dele em pessoas.csv.",
+        help: "Se o familiar também é associado (adulto), o nome dele em pessoas.csv.",
         example: "",
       },
       {
@@ -697,7 +717,7 @@ export const FILES: readonly FileSpec[] = [
         header: "observação",
         aliases: ["observacao", "obs"],
         type: text(200),
-        help: "Observação sobre o responsável.",
+        help: "Observação sobre o familiar.",
         example: "",
       },
     ],
@@ -706,7 +726,7 @@ export const FILES: readonly FileSpec[] = [
         "jovem id",
         "jovem",
         "nascimento do jovem",
-        "responsável",
+        "familiar",
         "parentesco",
         "descrição do parentesco",
         "legal",
@@ -726,8 +746,8 @@ export const FILES: readonly FileSpec[] = [
     file: "controle.csv",
     title: "Controle de dados (Doc 22)",
     module: "associados",
-    row: "pessoa (jovem ou adulto) ou responsável",
-    key: "pessoa (ou responsável + jovem) × item",
+    row: "pessoa (jovem ou adulto) ou familiar",
+    key: "pessoa (ou familiar + jovem) × item",
     reimport: "Grava cada célula preenchida; célula vazia não muda.",
     columns: [
       {
@@ -736,7 +756,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["publico", "tipo"],
         type: list(AUDIENCE_CHOICES),
         required: "sempre",
-        help: "jovem, adulto ou responsável.",
+        help: "jovem, adulto ou familiar.",
         example: "jovem",
       },
       ...personColumns(),
@@ -744,8 +764,8 @@ export const FILES: readonly FileSpec[] = [
         key: "youth",
         header: "jovem",
         type: text(120, 2),
-        required: "responsável",
-        help: "Só em linha de responsável: um jovem dele (o responsável é procurado entre os responsáveis desse jovem).",
+        required: "familiar",
+        help: "Em linha de familiar, informe um jovem vinculado a ele.",
         example: "",
       },
       {
@@ -758,7 +778,7 @@ export const FILES: readonly FileSpec[] = [
     ],
     dynamic: {
       pattern: "<nome do item>",
-      help: "Uma coluna por item de controle, com o nome do item (Configurações › Itens, ou itens-controle.csv do mesmo envio); coluna que não é item barra o envio. Célula: situação (tabela abaixo), opcionalmente com a data em que foi conferida (`ok 10/03/2026`); item de ano: o ano (`2026`, vale ok) ou situação e ano; item de data: a validade (`31/03/2027`, vale ok) ou situação e data; texto depois de ` - ` vira observação. Vazia: não muda.",
+      help: "Uma coluna por item de controle, com o nome do item (Configurações › Itens, ou itens-controle.csv do mesmo envio); coluna que não é item barra o envio. Use “não” como resposta negativa; “pendente” significa que ainda não foi resolvido. Ano: informe o ano (`2026`, vale OK) ou situação e ano. Data de validade: informe a validade (`31/03/2027`, vale OK). Data registrada: informe a data; a validade é calculada conforme o item. Data até OK: informe a data de início; use `OK` ao concluir. Texto depois de ` - ` vira observação. Vazia: não muda.",
       example: "ok - conferido no Paxtu",
     },
     example: {
@@ -775,7 +795,7 @@ export const FILES: readonly FileSpec[] = [
       ],
       rows: [
         ["jovem", "", "Bruno Lima", "02/09/2012", "", "", "ok", "ok - conferido em março", "2026"],
-        ["responsável", "", "Marta Lima", "", "Bruno Lima", "02/09/2012", "", "pendente", ""],
+        ["familiar", "", "Marta Lima", "", "Bruno Lima", "02/09/2012", "", "pendente", ""],
         ["adulto", "", "Carla Dias", "21/11/1985", "", "", "desatualizado", "ok", "2025"],
       ],
     },
@@ -804,7 +824,7 @@ export const FILES: readonly FileSpec[] = [
         header: "ramo",
         type: list(BRANCH_CHOICES),
         required: "período",
-        help: "Período: ramo (adulto = escotista ou dirigente). Estrela: correção do ramo da estrela.",
+        help: "Período: ramo (adulto = escotista, diretor ou membro da comissão fiscal). Estrela: correção do ramo da estrela.",
         example: "lobinho",
       },
       {
@@ -1300,13 +1320,19 @@ export const FILES: readonly FileSpec[] = [
         help: "Nome da forma de pagamento (criada se não existir).",
         example: "PIX",
       },
-      { key: "document", header: "documento", type: text(60), help: "Número da nota ou recibo.", example: "" },
+      {
+        key: "document",
+        header: "documento",
+        type: text(60),
+        help: "Número da nota ou recibo deste rateio.",
+        example: "",
+      },
       {
         key: "filed",
         header: "pasta",
         aliases: ["documentos arquivados", "arquivado"],
         type: { kind: "sim_nao" },
-        help: "Documentos arquivados na pasta. Padrão: não.",
+        help: "Documento deste rateio arquivado na pasta. Padrão: não.",
         example: "não",
       },
       {

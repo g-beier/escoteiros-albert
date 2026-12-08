@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { IconFileTypePdf } from "@tabler/icons-react";
 import { useFieldError } from "@geas/ui/components/action-form";
@@ -115,7 +116,7 @@ export function ReceiptsTable({
                   <TableCell className="num font-semibold">{receiptNumber(receipt.number, receipt.year)}</TableCell>
                   <TableCell className="num">{dateBR(receipt.receivedOn)}</TableCell>
                   <TableCell className="whitespace-normal">
-                    {receipt.donorName}
+                    {upperCaseName(receipt.donorName)}
                     {receipt.description && (
                       <span className="block text-xs text-muted-foreground">{receipt.description}</span>
                     )}
@@ -257,7 +258,15 @@ export function IssueDialog({
         label={payment ? "Nome completo de quem recebeu" : "Nome completo do doador"}
         className="sm:col-span-2"
       >
-        <Input id="receipt-donor" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
+        <Input
+          id="receipt-donor"
+          name="donorName"
+          className="uppercase"
+          required
+          minLength={3}
+          maxLength={160}
+          autoComplete="off"
+        />
       </Field>
       <Field
         id="receipt-document"
@@ -351,7 +360,15 @@ export function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: ()
       hidden={{ entryId }}
     >
       <Field id="waiver-name" name="donorName" label="Nome da empresa" className="sm:col-span-2">
-        <Input id="waiver-name" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
+        <Input
+          id="waiver-name"
+          name="donorName"
+          className="uppercase"
+          required
+          minLength={3}
+          maxLength={160}
+          autoComplete="off"
+        />
       </Field>
       <Field id="waiver-cnpj" name="donorCnpj" label="CNPJ">
         <DocumentInput accept="cnpj" id="waiver-cnpj" name="donorCnpj" required className="num" />
@@ -441,7 +458,7 @@ export function EntryReceipts({
       {waiver && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2.5 text-sm">
           <span>
-            Recibo dispensado: doação de empresa, <strong>{waiver.donorName}</strong> (CNPJ{" "}
+            Recibo dispensado: doação de empresa, <strong>{upperCaseName(waiver.donorName)}</strong> (CNPJ{" "}
             <span className="num">{formatCnpj(waiver.donorCnpj)}</span>).
           </span>
           {canEdit && (

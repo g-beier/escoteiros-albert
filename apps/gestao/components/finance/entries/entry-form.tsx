@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -62,6 +63,9 @@ type SplitDraft = {
   categoryId: string;
   amount: string;
   description: string;
+  document: string;
+  documentFiled: boolean;
+  linkedInvoice: string | null;
   associateId: string;
   items: SaleItemDraft[];
   debtId: string;
@@ -102,8 +106,6 @@ type Draft = {
   total: string;
   paymentMethodId: string;
   accountId: string;
-  document: string;
-  documentFiled: boolean;
   notes: string;
   splits: SplitDraft[];
   debtLines: DebtLineDraft[];
@@ -115,6 +117,9 @@ const emptySplit = (): SplitDraft => ({
   categoryId: "",
   amount: "",
   description: "",
+  document: "",
+  documentFiled: false,
+  linkedInvoice: null,
   associateId: "",
   items: [],
   debtId: "",
@@ -131,8 +136,6 @@ function toDraft(
   const base = {
     paymentMethodId: "",
     accountId: "",
-    document: "",
-    documentFiled: false,
     notes: "",
     debtLines: [] as DebtLineDraft[],
   };
@@ -190,14 +193,15 @@ function toDraft(
     total: centsToInput(Math.abs(entry.totalCents)),
     paymentMethodId: entry.paymentMethodId,
     accountId: entry.accountId,
-    document: entry.document,
-    documentFiled: entry.documentFiled,
     notes: entry.notes,
     splits: entry.splits.map((s) => ({
       key: ++splitKey,
       categoryId: s.categoryId,
       amount: centsToInput(Math.abs(s.amountCents)),
       description: s.description,
+      document: s.document,
+      documentFiled: s.documentFiled,
+      linkedInvoice: s.linkedInvoice,
       associateId: s.associateId ?? "",
       items: toItemDrafts(s.items ?? []),
       debtId: s.debtId ?? "",
@@ -236,7 +240,6 @@ const ENTRY_FIELD_IDS: FieldIds = (field) => {
     totalCents: "entry-total",
     paymentMethodId: "entry-payment",
     accountId: "entry-account",
-    document: "entry-document",
     notes: "entry-notes",
   };
   if (top[field]) return top[field];
@@ -278,6 +281,7 @@ export function EntryForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const renewalRequest = useRef<string | null>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [saved, setSaved] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
   const [receiving, setReceiving] = useState(false);
@@ -329,7 +333,7 @@ export function EntryForm({
       paymentMethods: visibleOptions(catalogs.paymentMethods, [draft.paymentMethodId]),
       accounts: visibleOptions(catalogs.accounts, [saved.accountId]),
       associates: visibleOptions(
-        catalogs.associates,
+        catalogs.associates.map((associate) => ({ ...associate, name: upperCaseName(associate.name) })),
         [...draft.splits.map((s) => s.associateId), ...draft.debtLines.map((l) => l.associateId)],
         "inativo",
       ),
@@ -554,14 +558,14 @@ export function EntryForm({
       name: draft.name,
       paymentMethodId: draft.paymentMethodId,
       accountId: draft.accountId,
-      document: draft.document,
-      documentFiled: draft.documentFiled,
       notes: draft.notes,
       totalCents,
       splits: draft.splits.map((s) => ({
         categoryId: s.categoryId,
         amountCents: signedSplit(s),
         description: s.description,
+        document: s.document,
+        documentFiled: s.documentFiled,
         associateId: s.associateId || null,
         debtId: s.debtId || null,
         items: itemsOf(s).map((item) => ({
@@ -578,12 +582,16 @@ export function EntryForm({
         amountCents: magnitude(l.amount),
       })),
     };
+    const renewal =
+      registration?.direction === "saida"
+        ? { associateId: registration.associateId, requestId: (renewalRequest.current ??= crypto.randomUUID()) }
+        : undefined;
     startTransition(async () => {
       const result = entry
         ? await updateEntry(entry.id, payload)
         : fromLine
           ? await createEntryFromStatementLine(fromLine.id, payload)
-          : await createEntry(payload);
+          : await createEntry(payload, renewal);
       showActionError(formRef.current, result, ENTRY_FIELD_IDS);
       if (result.error) return;
       if (!entry) {
@@ -703,7 +711,7 @@ export function EntryForm({
           </div>
         </div>
         {!onlyDebt && (
-          <div className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
             <div className="grid gap-1.5">
               <Label htmlFor="entry-payment">Forma de pagamento</Label>
               <OptionSelect
@@ -725,24 +733,6 @@ export function EntryForm({
                 disabled={readOnly || locked}
               />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="entry-document">Documento (opcional)</Label>
-              <Input
-                id="entry-document"
-                maxLength={60}
-                placeholder="NF 1234, recibo…"
-                value={draft.document}
-                onChange={(e) => update({ document: e.target.value })}
-              />
-            </div>
-            <Label className="h-7 w-fit cursor-pointer gap-2 font-medium">
-              <Checkbox
-                checked={draft.documentFiled}
-                onCheckedChange={(checked) => update({ documentFiled: checked === true })}
-                disabled={readOnly}
-              />
-              Documento arquivado
-            </Label>
           </div>
         )}
         {onlyDebt && !onlyDebtSales && (
@@ -860,6 +850,29 @@ export function EntryForm({
               >
                 <IconTrash />
               </Button>
+            )}
+            {!onlyDebt && (
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-span-full">
+                <div className="grid w-full max-w-56 gap-1.5">
+                  <Label htmlFor={`split-document-${index}`}>Número do documento (opcional)</Label>
+                  <Input
+                    id={`split-document-${index}`}
+                    maxLength={60}
+                    placeholder="NF 1234, recibo…"
+                    value={split.linkedInvoice ?? split.document}
+                    readOnly={readOnly || Boolean(split.linkedInvoice)}
+                    onChange={(event) => updateSplit(split.key, { document: event.target.value })}
+                  />
+                </div>
+                <Label className="h-9 w-fit cursor-pointer gap-2 font-medium">
+                  <Checkbox
+                    checked={Boolean(split.linkedInvoice) || split.documentFiled}
+                    onCheckedChange={(checked) => updateSplit(split.key, { documentFiled: checked === true })}
+                    disabled={readOnly || Boolean(split.linkedInvoice)}
+                  />
+                  Documento do rateio arquivado
+                </Label>
+              </div>
             )}
             {draft.direction === "entrada" && split.associateId && debtOptions(split).length > 0 && (
               <div className="grid gap-1.5 sm:col-span-full sm:max-w-xl">
@@ -1075,7 +1088,7 @@ export function EntryForm({
       </div>
 
       {!readOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div>
             {entry && (
               <Button type="button" variant="destructive" onClick={() => setConfirmDelete(true)}>
@@ -1164,7 +1177,7 @@ function ReceiveDialog({
 }) {
   const available = openDebts.filter((debt) => !used.includes(debt.id));
   const associateOptions = [...new Set(available.map((debt) => debt.associate_id))]
-    .map((id) => ({ value: id, label: associateName(id) }))
+    .map((id) => ({ value: id, label: upperCaseName(associateName(id)) }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   const [associateId, setAssociateId] = useState(associateOptions.length === 1 ? associateOptions[0].value : "");
   const lines = available.filter((debt) => debt.associate_id === associateId);
@@ -1339,6 +1352,8 @@ function stripKeys(draft: Draft) {
       split.categoryId,
       split.amount,
       split.description,
+      split.document,
+      split.documentFiled,
       split.associateId,
       split.debtId,
       split.items.map((item) => [item.lotId, item.quantity, item.price]),

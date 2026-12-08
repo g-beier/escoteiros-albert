@@ -1,3 +1,4 @@
+import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import type { Db } from "@/lib/server/db";
 import { one, rows, rpc, where } from "@/lib/server/pg/db";
 import { toParts, type PartRow } from "@/lib/server/tasks/events";
@@ -79,8 +80,8 @@ const toResponsible = (r: Raw["responsibles"][number]): Responsible => ({
   associateId: r.associate_id,
   areaId: r.area_id,
   service: !!r.service,
-  label: r.label ?? "?",
-  name: r.name ?? "?",
+  label: r.associate_id ? titleCasePt(r.label ?? "?") : (r.label ?? "?"),
+  name: r.associate_id ? upperCaseName(r.name ?? "?") : (r.name ?? "?"),
   color: isAreaColor(r.color) ? r.color : null,
   sectionId: r.section_id,
 });

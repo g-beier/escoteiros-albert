@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
+import { cn } from "@geas/ui/lib/utils";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TaskCardView, TaskEditDialog, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
@@ -10,7 +11,7 @@ import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 export type { TaskCard };
 
-export type BoardBlock = { label: string; cards: TaskCard[] };
+export type BoardBlock = { label: string; byResponsible?: boolean; cards: TaskCard[] };
 
 /**
  * Página do mês como a planilha: blocos por tipo (ou por responsável), um cartão por ação com responsável colorido,
@@ -48,7 +49,11 @@ export function MonthBoard({
       {blocks.map((block) => (
         <section key={block.label} aria-label={block.label} className="grid gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="m-0 text-base font-bold tracking-wide uppercase">{block.label}</h2>
+            <h2
+              className={cn("m-0 text-base font-bold tracking-wide", block.byResponsible ? "normal-case" : "uppercase")}
+            >
+              {block.label}
+            </h2>
             {canCreate && (
               <Button
                 variant="ghost"

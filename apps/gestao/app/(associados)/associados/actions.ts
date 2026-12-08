@@ -42,11 +42,11 @@ export async function saveAssociate(_previous: ActionResult, formData: FormData)
   let savedId = "";
   const result = await runAction(associatesWriterOrError, async ({ db, groupId }) => {
     const editing = optionalId(formData, "id");
+    const registration = text(formData, "registration");
+    if (!isRegistration(registration))
+      throw new InputError("Escolha o registro (provisório ou definitivo).", "registration");
+    const nickname = notes(formData, "nickname", NICKNAME_MAX, "Apelido");
     if (editing) {
-      const registration = text(formData, "registration");
-      if (!isRegistration(registration))
-        throw new InputError("Escolha o registro (provisório ou definitivo).", "registration");
-      const nickname = notes(formData, "nickname", NICKNAME_MAX, "Apelido");
       await associates.update(db, {
         id: editing,
         name: name(formData),
@@ -58,7 +58,32 @@ export async function saveAssociate(_previous: ActionResult, formData: FormData)
       });
       savedId = editing;
     } else {
+      const family = [...new Set(formData.getAll("familyRow").map(String))].map((row) => {
+        if (!/^\d{1,6}$/.test(row)) throw new InputError("Confira os familiares informados.");
+        const kinship = text(formData, `familyKinship${row}`);
+        if (!isKinship(kinship)) throw new InputError("Escolha o parentesco.");
+        const kinshipNote = notes(formData, `familyOther${row}`, 60);
+        const error = kinshipNoteError(kinship, kinshipNote);
+        if (error) throw new InputError(error);
+        const relativeId = optionalId(formData, `familyExisting${row}`);
+        const relativeName = notes(formData, `familyName${row}`, 120);
+        if (!relativeId && (!relativeName || relativeName.length < 2))
+          throw new InputError("Informe o nome do familiar ou vincule um cadastro existente.");
+        if (relativeId && relativeName)
+          throw new InputError("Escolha um familiar existente ou preencha o nome de um novo familiar.");
+        return {
+          relativeId,
+          name: relativeName,
+          kinship,
+          kinshipNote,
+          legal: text(formData, `familyLegal${row}`) === "on",
+          financial: text(formData, "familyFinancial") === row,
+        };
+      });
       savedId = await associates.create(db, groupId, {
+        family,
+        registration,
+        nickname,
         name: name(formData),
         notes: notes(formData),
         ...placement(formData),
@@ -248,8 +273,8 @@ export async function deleteFunction(_previous: ActionResult, formData: FormData
   });
 }
 
-// Responsáveis do jovem (041): parentesco (descrição obrigatória quando "outro"), legal e financeiro. A função SQL
-// recusa adultos e responsável repetido no mesmo jovem.
+// Familiares do jovem (041): parentesco (descrição obrigatória quando "outro"), legal e financeiro. A função SQL
+// recusa adultos e familiar repetido no mesmo jovem.
 
 function linkInput(data: FormData): relatives.LinkInput {
   const kinship = text(data, "kinship");
@@ -268,7 +293,7 @@ export async function addRelative(_previous: ActionResult, formData: FormData): 
     if (existing) {
       await relatives.link(db, associateId, existing, input);
       revalidate();
-      return "Responsável vinculado.";
+      return "Familiar vinculado.";
     }
     const relativeName = name(formData);
     await relatives.create(db, associateId, {
@@ -277,11 +302,11 @@ export async function addRelative(_previous: ActionResult, formData: FormData): 
       relativeAssociateId: optionalId(formData, "relativeAssociateId"),
     });
     revalidate();
-    return `Responsável “${relativeName}” adicionado.`;
+    return `Familiar “${relativeName}” adicionado.`;
   });
 }
 
-/** Edita o vínculo (parentesco, legal, financeiro) e o responsável (nome, associado, observações). */
+/** Edita o vínculo (parentesco, legal, financeiro) e o familiar (nome, associado, observações). */
 export async function updateRelative(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesWriterOrError, async ({ db }) => {
     const input = linkInput(formData);
@@ -295,11 +320,11 @@ export async function updateRelative(_previous: ActionResult, formData: FormData
       notes(formData, "notes", 200),
     );
     revalidate();
-    return `Responsável “${relativeName}” salvo.`;
+    return `Familiar “${relativeName}” salvo.`;
   });
 }
 
-/** O "$" na lista de responsáveis: este passa a ser o responsável financeiro do jovem (único; o anterior deixa de ser). */
+/** O "$" na lista de familiares: este passa a ser o responsável financeiro do jovem (único; o anterior deixa de ser). */
 export async function setFinancialRelative(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesWriterOrError, async ({ db }) => {
     await relatives.setFinancial(db, id(formData, "linkId"));
@@ -312,6 +337,6 @@ export async function unlinkRelative(_previous: ActionResult, formData: FormData
   return runAction(associatesWriterOrError, async ({ db }) => {
     await relatives.unlink(db, id(formData, "linkId"));
     revalidate();
-    return { success: "Responsável desvinculado.", tone: "neutral" };
+    return { success: "Familiar desvinculado.", tone: "neutral" };
   });
 }

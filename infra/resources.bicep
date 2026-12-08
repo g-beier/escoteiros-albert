@@ -2,7 +2,7 @@
 //
 // Resumo das escolhas:
 // - Rede privada: VNet própria; o Postgres não tem endereço público e só o ambiente do Container Apps o alcança.
-//   Por isso migrations, papel do app, primeiro administrador e dump rodam num Container Apps Job (imagem `job`).
+//   Por isso inicialização do schema, papel do app, primeiro administrador e dump rodam num Container Apps Job (imagem `job`).
 // - Sem segredos em variáveis de ambiente em texto: tudo no Key Vault (RBAC, purge protection), lido pelos
 //   containers com identidades gerenciadas atribuídas pelo usuário. Só a identidade do Job lê a credencial de
 //   administrador do banco; a do app lê só DATABASE_URL (papel geas_app, NOINHERIT, sujeito à RLS) e o secret do Google.
@@ -480,7 +480,7 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Job de manutenção (manual): `az containerapp job start ... --args setup|migrate|status|bootstrap|dump`.
+// Job de manutenção (manual): `az containerapp job start ... --args setup|status|bootstrap|dump`.
 // Ver apps/gestao/scripts/maintenance.mjs e apps/gestao/db/README.md.
 
 resource job 'Microsoft.App/jobs@2025-01-01' = {
@@ -526,7 +526,7 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
   dependsOn: [jobAcrPull, jobReadsAdminUrl, jobReadsAppPassword]
 }
 
-// Job agendado: exclusão definitiva dos associados que passaram da quarentena (migration 018), todo dia às 06:15 UTC.
+// Job agendado: exclusão definitiva dos associados que passaram da quarentena, todo dia às 06:15 UTC.
 // Mesma imagem e identidade do Job de manutenção; só precisa da conexão de administrador.
 resource purgeJob 'Microsoft.App/jobs@2025-01-01' = {
   name: names.purgeJob

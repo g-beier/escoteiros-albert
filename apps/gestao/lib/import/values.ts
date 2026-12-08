@@ -135,9 +135,15 @@ export function parseControlCell(
     const year = Number(main);
     return year >= 1900 && year <= 2100 ? withNote({ year }) : { error: `ano ${main} fora de 1900–2100` };
   }
-  if (valueKind === "data" && /^[\d/.-]+$/.test(main)) {
+  if (
+    (valueKind === "data" || valueKind === "data_registro" || valueKind === "data_etapa") &&
+    /^[\d/.-]+$/.test(main)
+  ) {
     const date = parseDate(main);
-    return date.error ? { error: date.error } : withNote({ validUntil: date.value });
+    if (date.error) return { error: date.error };
+    if (valueKind === "data_registro") return withNote({ statusDate: date.value });
+    if (valueKind === "data_etapa") return withNote({ status: "pendente", statusDate: date.value });
+    return withNote({ validUntil: date.value });
   }
   let statusText = main;
   const cell: ControlCell = {};

@@ -34,7 +34,7 @@ describe("responsáveis", () => {
     expect(kinshipText(link("a", "r", { kinship: "outro", kinship_note: "Irmã" }))).toBe("Irmã");
     expect(kinshipText(link("a", "r", { kinship: "outro" }))).toBe("Outro");
     expect(roleText({ legal: true })).toBe("responsável legal");
-    expect(roleText({ legal: false })).toBe("");
+    expect(roleText({ legal: false })).toBe("familiar");
     expect(siblingText(1)).toBe("compartilhado com 1 irmão");
     expect(siblingText(2)).toBe("compartilhado com 2 irmãos");
   });
@@ -46,7 +46,7 @@ describe("responsáveis", () => {
   });
   it("vínculos por jovem, em ordem; linhas da matriz; ativos pelo jovem", () => {
     const links = [
-      link("a", "tio", { kinship: "outro", kinship_note: "Tio" }),
+      link("a", "tio", { kinship: "outro", kinship_note: "Tio", legal: false }),
       link("a", "pai", { kinship: "pai" }),
       link("a", "mae"),
       link("b", "mae"),
@@ -56,9 +56,33 @@ describe("responsáveis", () => {
     const active = activeRelativeIds(links, new Set(["b"]));
     expect([...active]).toEqual(["mae"]);
     expect(relativeRows(by.get("a")!, active)).toEqual([
-      { id: "mae", name: "mae", relative: true, audiences: ["responsavel"], active: true, detail: "Mãe" },
-      { id: "pai", name: "pai", relative: true, audiences: ["responsavel"], active: false, detail: "Pai" },
-      { id: "tio", name: "tio", relative: true, audiences: ["responsavel"], active: false, detail: "Tio" },
+      {
+        id: "mae",
+        name: "mae",
+        relative: true,
+        audiences: ["responsavel"],
+        active: true,
+        detail: "Mãe",
+        relativeRole: "responsável legal",
+      },
+      {
+        id: "pai",
+        name: "pai",
+        relative: true,
+        audiences: ["responsavel"],
+        active: false,
+        detail: "Pai",
+        relativeRole: "responsável legal",
+      },
+      {
+        id: "tio",
+        name: "tio",
+        relative: true,
+        audiences: ["responsavel"],
+        active: false,
+        detail: "Tio",
+        relativeRole: "familiar",
+      },
     ]);
   });
   it("responsável que também é associado ativo sai da matriz; desligado, volta", () => {

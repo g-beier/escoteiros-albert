@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ScoutBranch } from "./model";
 import {
   addMonths,
+  provisionalRegistrationExpiries,
   registrationExpiries,
   relativeDay,
   scouterSections,
@@ -198,6 +199,27 @@ describe("transitions", () => {
 });
 
 describe("registrationExpiries e relativeDay", () => {
+  it("lembra o prazo de 30 dias desde o cadastro até o registro definitivo ou o desligamento", () => {
+    const person = {
+      id: "a",
+      name: "Ana",
+      active: true,
+      registration: "provisorio" as const,
+      registered_on: "2026-12-20",
+    };
+    const people = [
+      person,
+      { ...person, id: "b", registration: "definitivo" as const },
+      { ...person, id: "c", active: false },
+    ];
+    expect(provisionalRegistrationExpiries(people, "2026-12-20")).toMatchObject([
+      { associateId: "a", validUntil: "2027-01-19", days: 30 },
+    ]);
+    expect(provisionalRegistrationExpiries(people, "2027-01-20")).toMatchObject([
+      { associateId: "a", validUntil: "2027-01-19", days: -1 },
+    ]);
+  });
+
   it("vencidos e vencendo na janela de aviso, de associados ativos com situação ok; vencidos primeiro", () => {
     const today = "2026-11-19";
     const plusDays = (days: number) =>

@@ -196,7 +196,9 @@ function LocationRow({
               >
                 {location.name}
               </Link>
-              {location.description && <div className="text-xs text-muted-foreground">{location.description}</div>}
+              {location.description && (
+                <div className="text-xs whitespace-pre-line text-muted-foreground">{location.description}</div>
+              )}
             </div>
           </div>
         </div>

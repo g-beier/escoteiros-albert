@@ -64,7 +64,7 @@ export async function EntriesScreen({
   ] = await Promise.all([
     entryCatalogs(db, groupId),
     fetchEntryPage(db, groupId, view, filters, sort, 0, true),
-    listStats(db, groupId),
+    listStats(db, groupId, view),
     associateFilterData(db, groupId),
   ]);
   // lançamentos digitados sem conta ficam em "A definir" (011) até serem movidos ou conciliados
@@ -176,7 +176,9 @@ export async function EntriesScreen({
                       <AttentionLink
                         href={entriesPath(view, `pasta=pendente&de=${ALL_DATES}`)}
                         icon={<IconFolderExclamation />}
-                        title="Lançamentos cujo documento ainda não foi arquivado na pasta"
+                        title={
+                          byCategory ? "Rateios com documento pendente" : "Lançamentos com algum documento pendente"
+                        }
                       >
                         {pendingDocs} {pendingDocs === 1 ? "documento pendente" : "documentos pendentes"}
                       </AttentionLink>
@@ -216,7 +218,7 @@ export async function EntriesScreen({
                     .map((method) => ({ value: method.id, label: method.name }))}
                 />
               )}
-              {canBulk && byCategory && (
+              {canEdit && byCategory && (
                 <BulkSplitBar
                   categories={categories as CategoryItem[]}
                   accounts={(accounts ?? [])

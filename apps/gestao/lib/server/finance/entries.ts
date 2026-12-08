@@ -18,7 +18,7 @@ import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import type { AuditRow } from "@/lib/finance/entry-history";
 import { toRpcSplits, type EntryInput } from "@/lib/finance/entry-schema";
 import { removeFiles } from "@/lib/server/files";
-import { pathsForEntry } from "./attachments";
+import { pathsForEntries, pathsForEntry } from "./attachments";
 import { associateFilterData } from "./associates";
 import { expandDivisionTokens } from "@/lib/finance/associate-filter";
 
@@ -194,6 +194,9 @@ type EntrySplitRow = {
   id: string;
   items: { lot_id: string; quantity: number; unit_price_cents: number }[];
   debt_id: string | null;
+  document: string | null;
+  document_filed: boolean;
+  linked_invoice: string | null;
 };
 
 /** Carrega um lançamento com seus rateios na ordem em que foram gravados (RLS restringe ao grupo). */
@@ -204,8 +207,6 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     name: string;
     payment_method_id: string;
     account_id: string;
-    document: string | null;
-    document_filed: boolean;
     notes: string | null;
     total_cents: number;
     created_at: string;
@@ -216,10 +217,12 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
   }>(
     db,
     (sql) => sql`
-    select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.document, e.document_filed, e.notes, e.total_cents, e.created_at,
+    select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.notes, e.total_cents, e.created_at,
       e.updated_at, e.review_status, e.review_note,
       coalesce((select json_agg(json_build_object('id', s.id, 'category_id', s.category_id, 'amount_cents', s.amount_cents,
         'description', s.description, 'associate_id', s.associate_id, 'created_at', s.created_at, 'debt_id', s.debt_id,
+        'document', s.document, 'document_filed', s.document_filed,
+        'linked_invoice', (select 'NF ' || i.number from public.revenue_invoices i where i.id = s.revenue_invoice_id),
         'items', coalesce((select json_agg(json_build_object('lot_id', i.lot_id, 'quantity', i.quantity, 'unit_price_cents', i.unit_price_cents)
           order by i.position) from public.entry_sale_items i where i.split_id = s.id), '[]')))
         from public.entry_splits s where s.entry_id = e.id), '[]') as entry_splits
@@ -248,8 +251,6 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     name: data.name,
     paymentMethodId: data.payment_method_id,
     accountId: data.account_id,
-    document: data.document ?? "",
-    documentFiled: data.document_filed,
     notes: data.notes ?? "",
     totalCents: data.total_cents,
     createdAt: data.created_at,
@@ -260,6 +261,9 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
       categoryId: s.category_id,
       amountCents: s.amount_cents,
       description: s.description,
+      document: s.document ?? "",
+      documentFiled: s.document_filed,
+      linkedInvoice: s.linked_invoice,
       associateId: s.associate_id,
       items: s.items.map((item) => ({
         lotId: item.lot_id,
@@ -309,14 +313,22 @@ export async function history(db: Db, entryId: string): Promise<AuditRow[]> {
 
 // Lista ---------------------------------------------------------------------------------------------
 
-/** Números da tela de lista: documentos pendentes, primeira e última data (anos da exportação). */
-export async function listStats(db: Db, groupId: string) {
-  const stats = await one<{ pending: number; first: string | null; last: string | null }>(
-    db,
-    (sql) => sql`
-    select count(*) filter (where not document_filed) as pending, min(entry_date) as first, max(entry_date) as last
-    from public.ledger_entries where group_id = ${groupId}`,
-  );
+/** Pendência de documentação agregada por lançamento ou por rateio, sem carregar dados de conciliação. */
+export async function listStats(db: Db, groupId: string, view: EntryView = "movimentacoes") {
+  const stats = await one<{ pending: number; first: string | null; last: string | null }>(db, (sql) => {
+    const pendingSplit = sql`s.revenue_invoice_id is null and not s.document_filed`;
+    const pending =
+      view === "detalhamento"
+        ? pendingSplit
+        : sql`coalesce((select bool_or(${pendingSplit}) from public.entry_splits s where s.entry_id = e.id),
+          not e.document_filed)`;
+    return sql`
+        select count(*) filter (where ${pending})::int as pending,
+          min(e.entry_date) as first, max(e.entry_date) as last
+        from public.ledger_entries e
+        ${view === "detalhamento" ? sql`join public.entry_splits s on s.entry_id = e.id` : sql``}
+        where e.group_id = ${groupId}`;
+  });
   return { pendingDocs: stats?.pending ?? 0, firstDate: stats?.first ?? undefined, lastDate: stats?.last ?? undefined };
 }
 
@@ -356,6 +368,25 @@ export async function create(db: Db, groupId: string, input: EntryInput): Promis
   return (await rpc(db, "create_ledger_entry", { p_group_id: groupId, ...entryArgs(input) })) as string;
 }
 
+export async function createRenewal(
+  db: Db,
+  groupId: string,
+  input: EntryInput,
+  renewal: { requestId: string; associateId: string },
+): Promise<string> {
+  const args = entryArgs(input);
+  const id = await value<string>(
+    db,
+    (sql) => sql`
+    select public.registration_renew(${renewal.requestId}::uuid, ${groupId}::uuid, ${renewal.associateId}::uuid,
+      ${args.p_entry_date}::date, ${args.p_name}, ${args.p_payment_method_id}::uuid, ${args.p_document},
+      ${args.p_document_filed}, ${args.p_total_cents}::bigint, ${sql.json(args.p_splits)},
+      ${args.p_account_id}::uuid, ${args.p_notes})`,
+  );
+  if (!id) throw new Error("A renovação não retornou o lançamento.");
+  return id;
+}
+
 export async function update(db: Db, entryId: string, input: EntryInput) {
   await rpc(db, "update_ledger_entry", { p_entry_id: entryId, ...entryArgs(input) });
 }
@@ -369,8 +400,29 @@ export async function remove(db: Db, entryId: string) {
   );
 }
 
-export async function setDocumentFiled(db: Db, entryId: string, filed: boolean) {
-  await rpc(db, "set_entry_document_filed", { p_entry_id: entryId, p_filed: filed });
+export type BulkDeleteFailure = { id: string; reason: string; field: "review_note" | "notes" };
+export type BulkDeleteSummary = { deletedIds: string[]; deleted: number; failed: BulkDeleteFailure[] };
+
+/** Exclui lançamentos em lote; os que falham ficam para revisar com o motivo na observação. */
+export async function removeMany(db: Db, groupId: string, entryIds: string[]): Promise<BulkDeleteSummary> {
+  const pathsByEntry = await pathsForEntries(db, entryIds);
+  const raw = ((await rpc(db, "delete_ledger_entries", { p_group_id: groupId, p_entry_ids: entryIds })) ?? {}) as {
+    deleted_ids?: string[];
+    deleted?: number;
+    failed?: BulkDeleteFailure[];
+  };
+  const deletedIds = raw.deleted_ids ?? [];
+  const deletedPaths = deletedIds.flatMap((id) => pathsByEntry.get(id) ?? []);
+  if (deletedPaths.length > 0) {
+    await removeFiles(db, ATTACHMENT_BUCKET, deletedPaths).catch((error) =>
+      console.error("remover anexos dos lançamentos excluídos", deletedIds, (error as Error).message),
+    );
+  }
+  return {
+    deletedIds,
+    deleted: raw.deleted ?? deletedIds.length,
+    failed: raw.failed ?? [],
+  };
 }
 
 /** Lançamento do registro rápido (049): uma rubrica, conta padrão da forma ou "A definir"; fica para revisar. */
@@ -434,13 +486,6 @@ export async function moveToAccount(db: Db, entryIds: string[], accountId: strin
 // Ações em lote (012): devolvem quantos lançamentos mudaram; os que já estavam assim ficam de fora.
 
 /** Documentos arquivados na pasta (ou pendentes). */
-export async function setDocumentsFiled(db: Db, groupId: string, entryIds: string[], filed: boolean): Promise<number> {
-  return (await rpc(db, "set_entries_document_filed", {
-    p_group_id: groupId,
-    p_entry_ids: entryIds,
-    p_filed: filed,
-  })) as number;
-}
 
 /** Forma de pagamento (não muda a conta nem a conciliação). */
 export async function setPaymentMethod(
@@ -494,8 +539,6 @@ export async function mergeEntries(
     name: string;
     accountId: string;
     paymentMethodId: string;
-    document: string;
-    filed: boolean;
     notes: string;
   },
 ): Promise<string> {
@@ -507,8 +550,6 @@ export async function mergeEntries(
       name: entry.name,
       account_id: entry.accountId,
       payment_method_id: entry.paymentMethodId,
-      document: entry.document,
-      filed: entry.filed,
       notes: entry.notes,
     },
   })) as string;
@@ -517,4 +558,21 @@ export async function mergeEntries(
 /** Cada rateio marcado vira um lançamento próprio (014); devolve quantos foram criados. */
 export async function splitEntries(db: Db, groupId: string, splitIds: string[]): Promise<number> {
   return (await rpc(db, "split_ledger_entry_splits", { p_group_id: groupId, p_split_ids: splitIds })) as number;
+}
+
+export async function setSplitDocumentsFiled(db: Db, groupId: string, splitIds: string[], filed: boolean) {
+  return value<number>(
+    db,
+    (sql) => sql`
+    select public.set_split_documents_filed(${groupId}::uuid, ${splitIds}::uuid[], ${filed})`,
+  );
+}
+
+export function setSplitDocument(db: Db, groupId: string, splitIds: string[], document: string, file: boolean) {
+  return rpc(db, "set_split_document", {
+    p_group_id: groupId,
+    p_split_ids: splitIds,
+    p_document: document,
+    p_file: file,
+  });
 }

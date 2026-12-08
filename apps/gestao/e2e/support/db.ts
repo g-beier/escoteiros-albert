@@ -70,8 +70,8 @@ export async function ensureE2eGroup() {
 
 /**
  * Rede de segurança: como o administrador E2E e pelas funções auditadas, desfaz o que algum teste interrompido
- * deixou para trás no grupo E2E: importações de extrato, perfis de leitura, dívidas e lançamentos com o prefixo E2E.
- * A RLS limita tudo ao grupo E2E (é o único grupo desse usuário).
+ * deixou para trás no grupo E2E: importações de extrato, perfis de leitura, dívidas, lançamentos e rubricas com o
+ * prefixo E2E. A RLS limita tudo ao grupo E2E (é o único grupo desse usuário).
  */
 export function cleanupE2eGroup() {
   psql(`
@@ -94,6 +94,20 @@ export function cleanupE2eGroup() {
     select public.delete_debt(d.id) from public.debts d where d.description like ${literal(`${E2E_PREFIX} %`)} and d.fee_record_id is null and d.origin_entry_id is null;
     select public.delete_ledger_entry(e.id) from public.ledger_entries e where e.name like ${literal(`${E2E_PREFIX} %`)};
     commit;
+    do $$
+    declare e2e_group_id uuid;
+    begin
+      select m.group_id into e2e_group_id
+      from public.memberships m join auth.users u on u.id = m.user_id
+      where u.email = ${literal(E2E_ADMIN_EMAIL)};
+      if e2e_group_id is not null then
+        update public.categories set parent_id = null
+          where group_id = e2e_group_id and name like ${literal(`${E2E_PREFIX} %`)};
+        delete from public.categories
+          where group_id = e2e_group_id and name like ${literal(`${E2E_PREFIX} %`)};
+        perform public.renumber_categories(e2e_group_id);
+      end if;
+    end $$;
     -- associados das medições (e2e/perf/mensalidades.perf.ts); não há função de exclusão de associado
     delete from public.associates a using public.memberships m join auth.users u on u.id = m.user_id
       where u.email = ${literal(E2E_ADMIN_EMAIL)} and a.group_id = m.group_id and a.name like ${literal(`${E2E_PREFIX} Perf %`)};

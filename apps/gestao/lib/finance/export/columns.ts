@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import type { LedgerRow, SplitRow } from "@/lib/finance/entry-rows";
 
 /**
@@ -42,6 +43,6 @@ export const SPLIT_EXPORT_COLUMNS: Column<SplitRow>[] = [
   { header: "Conta contábil", width: 15, value: (r) => r.category_ledger_code ?? "" },
   { header: "Tipo", width: 10, value: (r) => kindLabel(r.category_kind) },
   { header: "Descrição", width: 34, value: (r) => r.description },
-  { header: "Associado", width: 26, value: (r) => r.associate_name ?? "" },
+  { header: "Associado", width: 26, value: (r) => (r.associate_name ? upperCaseName(r.associate_name) : "") },
   { header: "Valor", width: 16, type: "money", value: (r) => r.amount_cents },
 ];

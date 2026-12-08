@@ -74,7 +74,7 @@ export function TransitionNotice({
               ·{" "}
             </>
           )}
-          {partida ? "Partida até" : "Passagem até"} <span className="num">{dateBR(transition.criticalOn)}</span>
+          {partida ? "Partida até" : "Passagem até"} <span className="num">{dateBR(transition.dueOn)}</span>
           {transition.level === "critico" &&
             (partida ? ": desligue ou faça a passagem para adulto." : ": registre a passagem.")}
         </p>

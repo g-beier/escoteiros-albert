@@ -21,6 +21,7 @@ import {
 import * as locations from "@/lib/server/inventory/locations";
 import * as movements from "@/lib/server/inventory/movements";
 import { pageSession } from "@/lib/server/session";
+import { UndoReview } from "@/components/shell/undo-review";
 import { reviewMovements } from "./actions";
 
 const LIMIT = 200;
@@ -206,6 +207,17 @@ export default async function Movements({
                                 notes={m.review_notes}
                               />
                             </span>
+                            {canReview && m.review_status === "para_revisar" && (
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                <Link href={`/inventario/materiais/${m.material_id}`} className="text-xs text-primary">
+                                  Corrigir
+                                </Link>
+                                {(m.kind === "ajuste" ||
+                                  (m.unit_id && (m.kind === "condicao" || m.kind === "transferencia"))) && (
+                                  <UndoReview area="inventory" id={String(m.id)} />
+                                )}
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       );

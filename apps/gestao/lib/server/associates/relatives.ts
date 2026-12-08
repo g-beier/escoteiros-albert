@@ -2,13 +2,13 @@ import type { Kinship, Relative, RelativeLink } from "@/lib/associates/relatives
 import type { Db } from "@/lib/server/db";
 import { rows, rpc } from "@/lib/server/pg/db";
 
-// Responsáveis dos jovens (041): leituras de `relatives` e `relative_link_rows`; escritas só pelas funções auditadas
-// relatives_* (conferem `can_manage_associates`; só jovem, ramo ≠ adulto, tem responsável).
+// Familiares dos jovens (041): leituras de `relatives` e `relative_link_rows`; escritas só pelas funções auditadas
+// relatives_* (conferem `can_manage_associates`; só jovem, ramo ≠ adulto, tem familiar).
 
 const LINK_COLUMNS =
   "id, associate_id, relative_id, relative_name, relative_associate_id, kinship, kinship_note, legal, financial, position, sibling_count";
 
-/** Responsáveis do grupo, por nome (para vincular um existente a outro jovem). */
+/** Familiares do grupo, por nome (para vincular um existente a outro jovem). */
 export async function list(db: Db, groupId: string): Promise<Relative[]> {
   return rows<Relative>(
     db,
@@ -17,7 +17,7 @@ export async function list(db: Db, groupId: string): Promise<Relative[]> {
   );
 }
 
-/** Vínculos jovem × responsável do grupo (matriz da aba Jovens). */
+/** Vínculos jovem × familiar do grupo (matriz da aba Jovens). */
 export async function links(db: Db, groupId: string): Promise<RelativeLink[]> {
   return rows<RelativeLink>(
     db,
@@ -36,7 +36,7 @@ export async function linksOf(db: Db, associateId: string): Promise<RelativeLink
 
 export type LinkInput = { kinship: Kinship; kinshipNote: string | null; legal: boolean; financial: boolean };
 
-/** Cria o responsável e o vincula ao jovem (com as situações iniciais dos itens de responsável). */
+/** Cria o familiar e o vincula ao jovem (com as situações iniciais dos itens de familiar). */
 export async function create(
   db: Db,
   associateId: string,
@@ -53,7 +53,7 @@ export async function create(
   });
 }
 
-/** Vincula um responsável já cadastrado (ex.: a mãe do irmão) a outro jovem. */
+/** Vincula um familiar já cadastrado (ex.: a mãe do irmão) a outro jovem. */
 export async function link(db: Db, associateId: string, relativeId: string, input: LinkInput): Promise<string> {
   return rpc(db, "relatives_link", {
     p_associate_id: associateId,
@@ -80,7 +80,7 @@ export async function setFinancial(db: Db, linkId: string): Promise<void> {
   await rpc(db, "relatives_set_financial", { p_link_id: linkId });
 }
 
-/** Nome, associado e observações do responsável (valem para todos os jovens ligados a ele). */
+/** Nome, associado e observações do familiar (valem para todos os jovens ligados a ele). */
 export async function rename(
   db: Db,
   relativeId: string,
@@ -96,7 +96,7 @@ export async function rename(
   });
 }
 
-/** Desfaz o vínculo; o responsável sem outro vínculo e sem situações é apagado. */
+/** Desfaz o vínculo; o familiar sem outro vínculo e sem situações é apagado. */
 export async function unlink(db: Db, linkId: string): Promise<void> {
   await rpc(db, "relatives_unlink", { p_link_id: linkId });
 }

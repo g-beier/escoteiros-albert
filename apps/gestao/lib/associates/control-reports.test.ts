@@ -18,13 +18,29 @@ describe("controlBlocks", () => {
     expect(homes.get("pai")).toBe("bia");
     expect(homes.get("luana")).toBe("sol");
     const adults = controlBlocks({ ...controlInput, audience: "adulto" }).blocks;
-    expect(adults.find((b) => b.person.id === "ana")?.person.detail).toBe("Escotista · Dirigente");
+    expect(adults.find((b) => b.person.id === "ana")?.person.detail).toBe("Escotista · Diretor");
     expect(adults.every((b) => b.relatives.length === 0)).toBe(true);
   });
 
   it("include escolhe quem entra (ex.: desligados)", () => {
     const { blocks } = controlBlocks({ ...controlInput, audience: "jovem", include: (p) => !p.active });
     expect(blocks.map((b) => b.person.id)).toEqual(["ex"]);
+  });
+
+  it("exibe somente jovens com registro definitivo e mantém o familiar sob o irmão elegível", () => {
+    const associates = controlInput.associates.map((a) =>
+      a.id === "bia" || a.id === "ex" ? { ...a, registration: "provisorio" as const } : a,
+    );
+    const input = { ...controlInput, associates };
+    const { blocks, homes } = controlBlocks({ ...input, audience: "jovem", include: () => true });
+    expect(blocks.map((b) => b.person.id)).toEqual(["caio", "davi", "isa", "sol", "leo"]);
+    expect(homes.get("pai")).toBe("davi");
+    expect(controlBlocks({ ...input, audience: "adulto" }).blocks.some((b) => b.person.id === "eva")).toBe(true);
+
+    const [youth] = buildDoc22(input).parts;
+    expect(youth.blocks.flatMap((b) => b.families.flat().map((r) => r.name))).not.toContain("Bia Lobinha");
+    const [pending] = buildPendingReport(input).parts;
+    expect(pending.removals).toEqual([]);
   });
 });
 
@@ -69,13 +85,13 @@ describe("Relatório de pendências", () => {
     expect(youth.blocks[0].families[0][1]).toMatchObject({ relative: true, detail: "Pai" });
   });
 
-  it("adultos por função (escotista > dirigente > outras > sem função), com as funções no detalhe", () => {
+  it("adultos por função (escotista > diretor > comissão fiscal > outras > sem função), com as funções no detalhe", () => {
     expect(summary(adults)).toEqual([
-      ["Dirigentes", [[["Eva Diretora", ["WhatsApp Só Avisos (Pendente)"]]]]],
+      ["Diretores", [[["Eva Diretora", ["WhatsApp Só Avisos (Pendente)"]]]]],
       ["Sem função", [[["Sara Sem Função", ["Ficha de aptidão (A verificar)"]]]]],
       ["-", []],
     ]);
-    expect(adults.blocks[0].families[0][0].detail).toBe("Dirigente");
+    expect(adults.blocks[0].families[0][0].detail).toBe("Diretor");
   });
 
   it("diretorias ocultas ficam de fora", () => {
@@ -139,7 +155,13 @@ describe("Doc 22", () => {
       { ok: 2, total: 4 },
     ]);
     expect(youth.pending).toBe(7);
-    expect(adults.blocks.map((b) => b.title)).toEqual(["Escotistas", "Dirigentes", "Outras funções", "Sem função"]);
+    expect(adults.blocks.map((b) => b.title)).toEqual([
+      "Escotistas",
+      "Diretores",
+      "Comissão Fiscal",
+      "Outras funções",
+      "Sem função",
+    ]);
     expect(adults.pending).toBe(2);
   });
 });

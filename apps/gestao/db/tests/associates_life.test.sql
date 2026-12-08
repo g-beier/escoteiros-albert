@@ -1,8 +1,8 @@
 -- pgTAP: vida escoteira (004). Períodos sem sobreposição, só pelo Editor do Associados; acompanhamento automático
--- do período vigente (cadastro, passagem, desligamento, reingresso, funções de escotista e dirigente) sem mexer no
+-- do período vigente (cadastro, passagem, desligamento, reingresso, funções de escotista, dirigente e comissão fiscal) sem mexer no
 -- passado; estrelas (entrega e ramo corrigido), eventos e anotações. Rode com `npm run test:db`.
 begin;
-select plan(40);
+select plan(44);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -32,7 +32,7 @@ select public.associates_leave(:'lobo', current_date, null) \gset
 select public.associates_rejoin(:'lobo', current_date, null) \gset
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'lobo'), 3, 'sair e voltar no mesmo dia: período de hoje continua');
 
--- Adulto: só escotista e dirigente contam ------------------------------------------------------------------------------
+-- Adulto: escotista, dirigente e comissão fiscal contam ------------------------------------------------------------------------------
 select public.associates_create(:'gid_a', 'Adulto Vida', 'adulto', null, null, null, '2010-04-01', '2020-01-01', null) as adulto \gset
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'adulto'), 0, 'adulto sem função não tem período');
 select public.associates_add_function(:'adulto', 'honorifico', null, '2020-02-01') \gset
@@ -46,6 +46,19 @@ select public.associates_end_function(:'funcao', '2023-06-01') \gset
 select is((select count(*)::int from public.associate_life_periods where associate_id = :'adulto' and ended_on is null), 1, 'ainda dirigente: segue vigente');
 select public.associates_end_function(:'dirigente', '2024-01-01') \gset
 select is((select ended_on::text from public.associate_life_periods where associate_id = :'adulto'), '2024-01-01', 'última função encerrada fecha o período');
+
+select public.associates_add_function(:'adulto', 'comissao_fiscal', null, '2024-03-01') as fiscal \gset
+select is((select branch::text || '|' || started_on from public.associate_life_periods where associate_id = :'adulto' and ended_on is null),
+  'adulto|2024-03-01', 'comissão fiscal abre período de adulto');
+select public.associates_leave(:'adulto', '2024-08-01', null) \gset
+select is((select count(*)::int from public.associate_life_periods where associate_id = :'adulto' and ended_on is null),
+  0, 'desligamento fecha o período da comissão fiscal');
+select public.associates_rejoin(:'adulto', '2025-01-01', null) \gset
+select is((select started_on::text from public.associate_life_periods where associate_id = :'adulto' and ended_on is null),
+  '2025-01-01', 'reingresso reconhece a função de comissão fiscal vigente');
+select public.associates_end_function(:'fiscal', '2025-03-01') \gset
+select is((select ended_on::text from public.associate_life_periods where associate_id = :'adulto' and started_on = '2025-01-01'),
+  '2025-03-01', 'fim da comissão fiscal encerra o período');
 
 -- Períodos à mão ------------------------------------------------------------------------------------------------------
 select lives_ok(format($$select public.life_period_save(%L, null, 'lobinho', '1990-03-01', '1993-02-01', null)$$, :'adulto'), 'inclui período antigo');

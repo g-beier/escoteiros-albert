@@ -42,18 +42,18 @@ describe("lista de associados", () => {
       "root:Escoteiro(3):Ana,Bia,Caio",
       "root:Adultos(3):",
       "sub:Escotistas(1):Eva",
-      "sub:Dirigentes(2):Eva,Fábio",
+      "sub:Diretores(2):Eva,Fábio",
       "sub:Honoríficos(1):Gil",
-      "sub:Comissão fiscal(1):Gil",
+      "sub:Comissão Fiscal(1):Gil",
     ]);
   });
   it("aba de um ramo: um grupo só; Adultos só os subgrupos", () => {
     expect(shape(listGroups(rows, "escoteiro", kinds))).toEqual(["root:Escoteiro(3):Ana,Bia,Caio"]);
     expect(listGroups(rows, "adulto", kinds).map((g) => g.label)).toEqual([
       "Escotistas",
-      "Dirigentes",
+      "Diretores",
       "Honoríficos",
-      "Comissão fiscal",
+      "Comissão Fiscal",
     ]);
     expect(listGroups(rows, "adulto").map((g) => [g.label, g.count])).toEqual([["Sem função", 3]]);
     expect(listGroups(rows, "senior")).toEqual([]);

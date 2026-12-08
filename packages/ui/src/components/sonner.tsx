@@ -7,8 +7,8 @@ import { Toaster as Sonner } from "sonner";
 export function Toaster() {
   return (
     <Sonner
-      position="bottom-right"
-      duration={4000}
+      position="top-center"
+      duration={15_000}
       closeButton
       icons={{
         success: <IconCircleCheck className="size-4" aria-hidden />,
@@ -19,9 +19,9 @@ export function Toaster() {
         unstyled: true,
         classNames: {
           toast:
-            "group relative flex w-full items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 pr-8 font-sans text-xs font-medium text-foreground shadow-md",
-          success: "border-success/30 bg-success-soft text-success",
-          error: "border-destructive/30 bg-destructive-soft text-destructive",
+            "group relative flex w-full items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 pr-8 font-sans text-xs font-medium shadow-md",
+          success: "border-success/40 bg-success-soft text-success",
+          error: "border-destructive/40 bg-destructive-soft text-destructive",
           info: "border-border bg-muted text-muted-foreground",
           icon: "flex shrink-0 items-center",
           title: "leading-snug",

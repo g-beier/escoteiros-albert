@@ -7,11 +7,8 @@ sede e a pauta do Indaba (aba Temas). A versão de 2027 da planilha passou a ter
 responsável, data e indicador, e o acompanhamento dos meses anteriores é levado para as páginas seguintes. A tela
 principal do módulo é essa página do mês.
 
-Banco: `db/migrations/031_acoes_papel.sql` (papel), `032_acoes.sql` (modelo e funções), `033_indicadores.sql`
-(catálogo), `034_importacao_acoes.sql` (CSV), `035_acoes_acompanhamento.sql` (período × unidade, prazo, órgãos
-comemorativos), `036_acoes_evento_unico.sql` (o evento é a ação), `037_acoes_etapas.sql` (etapas no lugar de semestral),
-`038_acoes_cor_grupo.sql` (cor da linha do grupo), `040_acoes_correcoes.sql` (importação de órgão novo),
-`041_acoes_tipos.sql` (tipos sem sobreposição; "pontual" vira "ação do mês") e `060_acoes_excluir_evento_preservar_acoes.sql` (desvinculação ao excluir evento). Regras puras em `lib/tasks/`; dados em `lib/server/tasks/`.
+Banco: `db/init/schema.sql` contém o modelo, funções, papéis e o catálogo global `planning_indicators`. Regras puras em
+`lib/tasks/`; dados em `lib/server/tasks/`. O histórico de implementação permanece no Git, sem arquivos de migration.
 
 ## Termos
 

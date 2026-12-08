@@ -49,7 +49,7 @@ describe("valores simples", () => {
     expect(parseChoice("ALCATEIA", BRANCH_CHOICES).value).toBe("lobinho");
     expect(parseChoice("DESAT.", CONTROL_STATUS_CHOICES).value).toBe("desatualizado");
     expect(parseChoice("TEM?", CONTROL_STATUS_CHOICES).value).toBe("a_verificar");
-    expect(parseChoice("NÃO", CONTROL_STATUS_CHOICES).value).toBe("pendente");
+    expect(parseChoice("NÃO", CONTROL_STATUS_CHOICES).value).toBe("nao");
     expect(parseChoice("XXX", CONTROL_STATUS_CHOICES).value).toBe("nao_se_aplica");
     expect(parseChoice("castor", BRANCH_CHOICES).error).toContain("não é um valor aceito");
   });

@@ -1,15 +1,14 @@
 "use client";
 
+import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { moveInColumnOnEnter } from "@geas/ui/lib/grid-keys";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useLayoutEffect, useMemo, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
 import {
   IconAlertTriangle,
   IconArrowsMove,
   IconDeviceFloppy,
   IconDots,
-  IconPackage,
-  IconReceipt,
   IconExternalLink,
   IconEye,
   IconEyeOff,
@@ -91,7 +90,7 @@ export function CategoriesManager({ categories, canEdit }: { categories: SavedCa
   const visible = onlyMissing ? rows.filter(needsLedgerCode) : rows;
 
   // não perder o rascunho ao sair da página sem salvar
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
@@ -466,35 +465,39 @@ function CategoryTableRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-end gap-1">
-          {row.sells && (
-            <span
-              className={cn(
-                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                node.sellsItems ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-              )}
-              title={
-                node.sellsItems
-                  ? "Os lançamentos desta rubrica e das de baixo podem listar itens vendidos, que dão baixa no Inventário"
-                  : "Vende itens: herdado da rubrica de cima"
+          {row.kind === "receita" && !node.isRoot && !node.transfer && (
+            <ToggleGroup
+              multiple
+              variant="outline"
+              size="sm"
+              aria-label={`Usos de ${title}`}
+              value={[...(row.sells ? ["venda"] : []), ...(row.donation ? ["doacao"] : [])]}
+              onValueChange={(values) =>
+                onChange({
+                  sellsItems: row.sells && !node.sellsItems ? false : values.includes("venda"),
+                  donation: row.donation && !node.donation ? false : values.includes("doacao"),
+                })
               }
             >
-              {node.sellsItems ? "Venda de itens" : "Venda (herdada)"}
-            </span>
-          )}
-          {row.donation && (
-            <span
-              className={cn(
-                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                node.donation ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-              )}
-              title={
-                node.donation
-                  ? "Doação: o que entra nesta rubrica e nas de baixo precisa de recibo (exceto doação de empresa)"
-                  : "Doação: herdado da rubrica de cima"
-              }
-            >
-              {node.donation ? "Doação" : "Doação (herdada)"}
-            </span>
+              <ToggleGroupItem
+                type="button"
+                value="venda"
+                disabled={!canEdit || (row.sells && !node.sellsItems)}
+                title={
+                  row.sells && !node.sellsItems ? "Venda herdada da rubrica superior" : "Venda de itens no Inventário"
+                }
+              >
+                Venda
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                type="button"
+                value="doacao"
+                disabled={!canEdit || (row.donation && !node.donation)}
+                title={row.donation && !node.donation ? "Doação herdada da rubrica superior" : "Exige recibo de doação"}
+              >
+                Doação
+              </ToggleGroupItem>
+            </ToggleGroup>
           )}
           {!node.active && (
             <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -523,17 +526,6 @@ function CategoryTableRow({
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
-                      {row.kind === "receita" && (
-                        <DropdownMenuItem onClick={() => onChange({ sellsItems: !node.sellsItems })}>
-                          <IconPackage />{" "}
-                          {node.sellsItems ? "Desmarcar venda de itens" : "Marcar venda de itens (Lojinha)"}
-                        </DropdownMenuItem>
-                      )}
-                      {row.kind === "receita" && (
-                        <DropdownMenuItem onClick={() => onChange({ donation: !node.donation })}>
-                          <IconReceipt /> {node.donation ? "Desmarcar doação" : "Marcar doação (pede recibo)"}
-                        </DropdownMenuItem>
-                      )}
                       <DropdownMenuItem onClick={() => onChange({ active: !node.active })}>
                         {node.active ? <IconEyeOff /> : <IconEye />} {node.active ? "Inativar" : "Reativar"}
                       </DropdownMenuItem>

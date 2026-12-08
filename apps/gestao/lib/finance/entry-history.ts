@@ -21,7 +21,14 @@ export type HistoryNames = {
   associates: Map<string, string>;
 };
 
-export type Split = { category_id?: string; amount_cents?: number; description?: string; associate_id?: string | null };
+export type Split = {
+  category_id?: string;
+  amount_cents?: number;
+  description?: string;
+  associate_id?: string | null;
+  document?: string | null;
+  document_filed?: boolean;
+};
 export type Snapshot = {
   entry_date?: string;
   name?: string;
@@ -57,13 +64,22 @@ function splitText(split: Split, names: HistoryNames) {
   const parts = [name(names.categories, split.category_id), cents(split.amount_cents)];
   if (split.description?.trim()) parts.push(split.description.trim());
   if (split.associate_id) parts.push(name(names.associates, split.associate_id));
+  if (split.document) parts.push(split.document);
+  if (split.document_filed) parts.push("Arquivado");
   return parts.join(" · ");
 }
 
 /** Rateios incluídos e removidos (comparação por conteúdo; reordenar não conta como mudança). */
 function splitChanges(before: Split[], after: Split[], names: HistoryNames): HistoryChange[] {
   const key = (split: Split) =>
-    JSON.stringify([split.category_id, split.amount_cents, split.description ?? "", split.associate_id ?? null]);
+    JSON.stringify([
+      split.category_id,
+      split.amount_cents,
+      split.description ?? "",
+      split.associate_id ?? null,
+      split.document ?? null,
+      split.document_filed ?? false,
+    ]);
   const remaining = new Map<string, number>();
   for (const split of after) remaining.set(key(split), (remaining.get(key(split)) ?? 0) + 1);
   const removed: Split[] = [];
@@ -137,6 +153,16 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
         title: `${details.filed ? "Documento arquivado" : "Documento marcado como pendente"}${details.reason === "em lote" ? " em lote" : ""}`,
         changes: [],
       };
+    case "ledger_entry.split_document_changed":
+      return {
+        title: "Documento do rateio atualizado",
+        changes: [
+          { label: "Número do documento", before: text(details.before), after: text(details.after) },
+          ...(details.before_filed !== details.filed
+            ? [{ label: "Arquivo", before: filed(details.before_filed), after: filed(details.filed) }]
+            : []),
+        ],
+      };
     case "ledger_entry.outside_statement":
       return {
         title: details.outside_statement ? "Marcado como fora do extrato" : "Desmarcado como fora do extrato",
@@ -183,6 +209,21 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
     }
     case "ledger_entry.deleted":
       return { title: "Lançamento excluído", changes: [] };
+    case "ledger_entry.delete_failed":
+      return {
+        title: "Tentativa de exclusão em lote falhou",
+        changes: [
+          ...(typeof details.error === "string" ? [{ label: "Motivo", after: details.error }] : []),
+          ...(typeof details.note === "string"
+            ? [
+                {
+                  label: details.field === "review_note" ? "Observação de revisão" : "Observações",
+                  after: `+ ${details.note}`,
+                },
+              ]
+            : []),
+        ],
+      };
     case "ledger_entry.merged":
       return { title: "Agrupado em outro lançamento (este deixou de existir)", changes: [] };
     case "ledger_entry.quick":

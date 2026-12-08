@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { AssociateForm } from "@/components/associates/associate-form";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { todayISO } from "@/lib/associates/model";
+import { list as listRelatives } from "@/lib/server/associates/relatives";
 import * as sections from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
@@ -12,7 +13,10 @@ export default async function NewAssociate() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.associates.canWrite) redirect("/associados");
-  const catalog = await sections.catalog(member.db, member.groupId);
+  const [catalog, relatives] = await Promise.all([
+    sections.catalog(member.db, member.groupId),
+    listRelatives(member.db, member.groupId),
+  ]);
   return (
     <div className="shell">
       <AppHeader current="/associados/novo" member={member} />
@@ -25,7 +29,7 @@ export default async function NewAssociate() {
         <SectionCard>
           <SectionHeader title="Associado" />
           <div className="p-4">
-            <AssociateForm catalog={catalog} today={todayISO()} />
+            <AssociateForm catalog={catalog} relatives={relatives} today={todayISO()} />
           </div>
         </SectionCard>
       </PageBody>

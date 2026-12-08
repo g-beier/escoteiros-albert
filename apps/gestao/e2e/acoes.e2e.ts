@@ -80,11 +80,12 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   await expect(discard).toHaveCount(0);
   await expect(dialog.getByLabel("Nome curto")).toHaveValue("E2E Acamp");
   await dialog.getByLabel("Data (ou início)").fill(eventDate);
+  await dialog.getByLabel("Nome do acompanhamento").fill("E2E Acampamento de teste");
   await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await dialog.getByLabel("Origem").fill("059; calendário");
   await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
-  await expect(page.getByText("Evento cadastrado.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("cell", { name: /E2E Acampamento de teste/ }).first()).toBeVisible();
 
   // a ação do evento aparece na página do mês, com a data do evento e a origem
@@ -339,7 +340,7 @@ test("ação com uma marca aparece apenas nos meses selecionados", async ({ page
 test("ação por seção com a linha do grupo e ação por pessoa", async ({ page }) => {
   psql(`
     insert into public.sections(group_id, branch, name) values (${group}, 'escoteiro', ${literal(TROOP)});
-    insert into public.associates(group_id, name, nickname, branch) values (${group}, ${literal(VOLUNTEER)}, ${literal(NICK)}, 'adulto');
+    insert into public.associates(group_id, name, nickname, branch) values (${group}, ${literal(VOLUNTEER)}, ${literal(NICK.toUpperCase())}, 'adulto');
   `);
   const due = `${month}-28`;
 
@@ -388,7 +389,8 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
 
   const dates = page.getByRole("region", { name: /^Datas/ });
   const byPerson = dates.getByRole("article", { name: "E2E Inscrição no curso" });
-  await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca` })).toBeVisible();
+  await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca`, exact: true })).toBeVisible();
+  await expect(byPerson.getByRole("rowheader", { name: NICK, exact: true })).toHaveCSS("text-transform", "none");
   await expect(byPerson.getByRole("button", { name: /^DME: / })).toHaveCount(0);
 
   // excluir direto do Acompanhamento, pelo menu ⋯ do cartão (com confirmação), sem sair da página
@@ -461,6 +463,7 @@ test("excluir acompanhamento conserva o evento", async ({ page }) => {
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Novo cadastro" });
   await create.getByLabel("Nome do evento").fill("E2E Evento preservado");
+  await create.getByLabel("Nome do acompanhamento").fill("Preparação do evento preservado");
   await create.getByLabel("Data (ou início)").fill(eventDate);
   await create.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();

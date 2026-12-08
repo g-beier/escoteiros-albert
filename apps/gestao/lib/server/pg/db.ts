@@ -23,10 +23,30 @@ export const ownerDb = (): Db => ({ kind: "owner" }) as unknown as Db;
 export type Tx = TransactionSql;
 export type { Fragment };
 
+// Mensagens de vínculos familiares emitidas pelas funções SQL já instaladas.
+const relativeErrorLabels: Readonly<Record<string, string>> = {
+  "Só jovens têm responsáveis": "Só jovens têm vínculos familiares",
+  "O jovem não pode ser responsável por si mesmo": "O jovem não pode ser vinculado a si mesmo como familiar",
+  "Associado do responsável não encontrado": "Associado do familiar não encontrado",
+  "Responsável não encontrado ou sem permissão": "Familiar não encontrado ou sem permissão",
+  "Responsável não encontrado": "Familiar não encontrado",
+  "Este responsável já está vinculado ao jovem": "Este familiar já está vinculado ao jovem",
+  "associado do responsável não encontrado": "associado do familiar não encontrado",
+  "responsável não encontrado": "familiar não encontrado",
+};
+
 function toDataError(error: unknown): Error {
   if (error instanceof DataError) return error;
   const pg = error as { name?: string; message?: string; code?: string };
-  if (pg?.name === "PostgresError") return new DataError(pg.message ?? "Erro no banco de dados.", pg.code);
+  if (pg?.name === "PostgresError") {
+    const message = pg.message ?? "Erro no banco de dados.";
+    const label = Object.hasOwn(relativeErrorLabels, message)
+      ? relativeErrorLabels[message]
+      : message
+          .replace(/^responsável (?=".*" não encontrado$)/, "familiar ")
+          .replace(/^(há \d+ )responsáveis (?=".*"(?:: informe o jovem| no app)$)/, "$1familiares ");
+    return new DataError(label, pg.code);
+  }
   if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
     return new DataError("Banco de dados indisponível. Tente de novo em instantes.", pg.code);
   return error instanceof Error ? error : new Error(String(error));
@@ -161,7 +181,7 @@ export async function rpc<F extends keyof Functions & string>(
   try {
     signature = pick(fn, await overloads(fn), given);
   } catch {
-    // O catálogo fica em cache no processo: depois de uma migration que muda a assinatura (com o servidor de pé, como
+    // O catálogo fica em cache no processo: depois de uma mudança no schema que muda a assinatura (com o servidor de pé, como
     // no desenvolvimento), consulta o banco de novo uma vez antes de desistir.
     catalog.delete(fn);
     signature = pick(fn, await overloads(fn), given);

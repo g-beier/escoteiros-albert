@@ -159,7 +159,7 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
 test("gestor: material por peça com etiqueta da família", async ({ page }) => {
   await page.goto("/inventario/materiais/novo");
   await page.getByLabel("Nome").fill(unitMaterial);
-  await chooseOption(page, "Família", `${family} ${code}`);
+  await chooseOption(page, "Família", new RegExp(`^${family}`));
   await page.getByRole("radio", { name: /^Por peça/ }).click();
   await page.getByRole("button", { name: "Cadastrar material" }).click();
   await expect(page.getByRole("heading", { name: unitMaterial })).toBeVisible();
@@ -302,7 +302,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await expect(row).toHaveCount(1);
   await row.getByRole("checkbox").click();
   await page.getByLabel("Nota da revisão (opcional)").fill("conferido com o chefe");
-  await page.getByRole("button", { name: "Marcar como revisado (1)" }).click();
+  await page.getByRole("button", { name: "Aceitar (1)" }).click();
   await expect(page.getByText("Movimentação revisada.")).toBeVisible();
   await expect(list.getByRole("row").filter({ hasText: lotMaterial })).toHaveCount(0);
   await page.goto(`/inventario/movimentacoes?revisao=revisado`);
@@ -324,7 +324,7 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
   await page.getByRole("link", { name: /Retirar \/ consumir/ }).click();
   await page.getByRole("radio").first().click();
   await expect(page.getByLabel(/Quantidade retirada/)).toHaveValue("1");
-  await chooseOption(page, "Motivo", "Consumo");
+  await chooseOption(page, "Motivo", "Perda");
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByRole("status")).toContainText("Retirada registrada. Fica para revisar.");
 
@@ -356,7 +356,7 @@ test("lista: um botão ± na linha inclui ou remove, sem abrir o material", asyn
   await add.getByRole("radio", { name: "Incluir" }).click();
   await add.getByLabel("Quantidade", { exact: true }).fill("1");
   await add.getByRole("button", { name: "Incluir" }).last().click();
-  await expect(page.getByText("Somado ao lote igual que já existia.")).toBeVisible();
+  await expect(page.getByText("Somado ao lote igual que já existia.").first()).toBeVisible();
 
   await stock.click();
   const out = page.getByRole("dialog");

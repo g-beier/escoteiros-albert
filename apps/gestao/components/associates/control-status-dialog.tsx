@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
@@ -17,6 +18,7 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { clearControlStatus, setControlStatus } from "@/app/(associados)/associados/controle/actions";
 import {
   CONTROL_STATUSES,
+  controlValueKind,
   directorateLabels,
   personKey,
   statusLabels,
@@ -33,8 +35,8 @@ import { ActionForm } from "@geas/ui/components/action-form";
 const statusOptions = CONTROL_STATUSES.map((value) => ({ value, label: statusLabels[value] }));
 
 /**
- * O que está sendo editado: uma pessoa (associado ou, com `relative`, responsável) × um item, com a situação atual
- * (se houver). `context` vai na descrição (ex.: "responsável de Ana").
+ * O que está sendo editado: uma pessoa (associado ou, com `relative`, familiar) × um item, com a situação atual
+ * (se houver). `context` vai na descrição (ex.: "familiar de Ana").
  */
 export type StatusTarget = {
   person: { id: string; name: string; relative?: boolean; context?: string };
@@ -102,27 +104,47 @@ function StatusForm({
   today: string;
   onClose: () => void;
 }) {
-  const showsValue = item.value_kind !== "situacao";
+  const valueKind = controlValueKind(item.value_kind);
+  const showsValue = valueKind !== "situacao";
   // item que mostra um valor: situação em branco = ok pelo valor
-  const [status, setStatus] = useState<string>(row?.status ?? (showsValue ? "" : "ok"));
-  const [statusDate, setStatusDate] = useState(row?.status_date ?? today);
+  const [status, setStatus] = useState<string>(
+    row?.status ?? (valueKind === "data_etapa" ? "pendente" : showsValue ? "" : "ok"),
+  );
+  const [statusDate, setStatusDate] = useState(
+    row?.status_date ?? (valueKind === "data_registro" || valueKind === "data_etapa" ? "" : today),
+  );
   // validade gravada vale para a data gravada: mudou a data, volta a ser calculada (ou digitada de novo)
   const [validUntil, setValidUntil] = useState(row?.valid_until ?? "");
   const [saveState, save, saving] = useDialogAction(setControlStatus, onClose);
   const [, clear, clearing] = useDialogAction(clearControlStatus, onClose);
-  const suggested = status === "ok" ? suggestedValidUntil(statusDate || null, item.validity_months, today) : null;
+  const suggested =
+    status === "ok" || status === "" ? suggestedValidUntil(statusDate || null, item.validity_months, today) : null;
   const statusField = (
     <Field
       id="control-status"
       label="Situação"
-      hint={showsValue && !status ? "Em branco: OK ao informar o valor." : undefined}
+      hint={
+        valueKind === "data_etapa"
+          ? "Pendente: em andamento. OK: estágio concluído."
+          : showsValue && !status
+            ? "Em branco: OK ao informar o valor."
+            : undefined
+      }
     >
       <OptionSelect
         id="control-status"
         value={status}
         onValueChange={setStatus}
         options={statusOptions}
-        emptyLabel={showsValue ? "Pelo valor (OK)" : undefined}
+        emptyLabel={
+          valueKind === "data_registro"
+            ? "Data do curso (OK)"
+            : valueKind === "data_etapa"
+              ? undefined
+              : showsValue
+                ? "Pelo valor (OK)"
+                : undefined
+        }
       />
     </Field>
   );
@@ -137,11 +159,15 @@ function StatusForm({
       <DialogHeader>
         <DialogTitle>{item.name}</DialogTitle>
         <DialogDescription>
-          {person.name}
+          {upperCaseName(person.name)}
           {person.context && ` (${person.context})`} · {directorateLabels[item.directorate]}
-          {showsValue
-            ? ` · mostra ${valueKindLabels[item.value_kind].toLowerCase()}`
-            : ` · validade: ${validityLabel(item.validity_months).toLowerCase()}`}
+          {valueKind === "data_registro"
+            ? ` · validade: ${validityLabel(item.validity_months).toLowerCase()}`
+            : valueKind === "data_etapa"
+              ? " · data de início e conclusão"
+              : showsValue
+                ? ` · mostra ${valueKindLabels[valueKind].toLowerCase()}`
+                : ` · validade: ${validityLabel(item.validity_months).toLowerCase()}`}
           {row && (
             <>
               {" "}
@@ -158,10 +184,12 @@ function StatusForm({
         <input type="hidden" name={person.relative ? "relativeId" : "associateId"} value={person.id} />
         <input type="hidden" name="itemId" value={item.id} />
         <input type="hidden" name="status" value={status} />
-        {showsValue && <input type="hidden" name="statusDate" value={row?.status_date ?? today} />}
-        {item.value_kind === "ano" && <input type="hidden" name="validUntil" value={row?.valid_until ?? ""} />}
+        {(valueKind === "ano" || valueKind === "data") && (
+          <input type="hidden" name="statusDate" value={row?.status_date ?? today} />
+        )}
+        {valueKind === "ano" && <input type="hidden" name="validUntil" value={row?.valid_until ?? ""} />}
         <div className="grid items-start gap-3 sm:grid-cols-2">
-          {item.value_kind === "ano" && (
+          {valueKind === "ano" && (
             <Field id="control-year" label="Ano">
               <Input
                 id="control-year"
@@ -177,7 +205,7 @@ function StatusForm({
               />
             </Field>
           )}
-          {item.value_kind === "data" && (
+          {valueKind === "data" && (
             <Field id="control-valid" label="Data">
               <Input
                 id="control-valid"
@@ -186,6 +214,40 @@ function StatusForm({
                 className="num"
                 value={validUntil}
                 onChange={(event) => setValidUntil(event.target.value)}
+              />
+            </Field>
+          )}
+          {valueKind === "data_registro" && (status === "" || status === "ok") && (
+            <Field
+              id="control-record-date"
+              label="Data do curso"
+              hint={
+                suggested && statusDate
+                  ? `Validade calculada: ${dateBR(suggested)} (${validityLabel(item.validity_months).toLowerCase()} depois do curso).`
+                  : undefined
+              }
+            >
+              <Input
+                id="control-record-date"
+                name="statusDate"
+                type="date"
+                required
+                className="num"
+                value={statusDate}
+                onChange={(event) => setStatusDate(event.target.value)}
+              />
+            </Field>
+          )}
+          {valueKind === "data_etapa" && (
+            <Field id="control-stage-date" label="Data de início">
+              <Input
+                id="control-stage-date"
+                name="statusDate"
+                type="date"
+                required={status === "pendente" || status === "ok"}
+                className="num"
+                value={statusDate}
+                onChange={(event) => setStatusDate(event.target.value)}
               />
             </Field>
           )}

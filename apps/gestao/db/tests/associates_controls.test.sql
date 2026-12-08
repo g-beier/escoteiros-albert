@@ -1,4 +1,4 @@
--- pgTAP: Associados, segunda etapa (db/migrations/001_schema.sql). Funções do adulto, itens de controle,
+-- pgTAP: Associados, segunda etapa (db/init/schema.sql). Funções do adulto, itens de controle,
 -- situações, "a remover" no desligamento, active derivado das movimentações e isolamento entre grupos.
 -- Responsáveis e valor inicial no cadastro: associates_relatives.test.sql.
 -- Rode com `npm run test:db`.
@@ -23,9 +23,10 @@ select is((select string_agg(a.audience::text, ',' order by a.audience) from pub
   'adulto,responsavel', 'ficha de aptidão: adultos e responsáveis, não jovens');
 select is((select string_agg(distinct i.name, ',') from public.control_item_audiences a join public.control_items i on i.id = a.item_id
     where a.group_id = :'gid_a' and a.initial_status is distinct from 'pendente'),
-  'Ano-base do registro,Validade do registro', 'valor inicial pendente em todo público, exceto nos itens que mostram um valor (sem registro)');
+  'Ano-base do registro,Curso de brigadista,Validade do registro', 'curso começa com Não; valores começam sem registro');
 select is((select string_agg(name || ':' || value_kind, ',' order by name) from public.control_items where group_id = :'gid_a' and value_kind <> 'situacao'),
-  'Ano-base do registro:ano,Validade do registro:data', 'ano-base mostra o ano; validade do registro, a data');
+  'Ano-base do registro:ano,Curso de brigadista:data_registro,Início do estágio:data_etapa,Validade do registro:data',
+  'ano-base, curso e estágio mostram os valores definidos para cada formato');
 select is((select string_agg(name, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'administrativa'),
   'Dados individuais no Paxtu,Ficha médica impressa,Autorização de viagem (cartório),Termo de consentimento,Login no Paxtu,Ano-base do registro,Validade do registro',
   'ordem do Doc 22');

@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -88,7 +89,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
             { label: associate.name, href: `/associados/${id}` },
             { label: "Vida escoteira" },
           ]}
-          description={associate.name}
+          description={upperCaseName(associate.name)}
         >
           <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 text-xs">
             <Fact label="Promessa">

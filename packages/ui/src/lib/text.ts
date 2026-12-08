@@ -30,3 +30,6 @@ export function titleCasePt(text: string) {
 
 /** Capitaliza só o que está todo em maiúsculas; o resto fica como veio. */
 export const displayCase = (text: string) => (isShouting(text) ? titleCasePt(text) : text);
+
+/** Caixa alta para nomes completos em fichas, listas e documentos. */
+export const upperCaseName = (name: string) => name.toLocaleUpperCase("pt-BR");

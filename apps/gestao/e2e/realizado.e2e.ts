@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
-import { createEntry, uniqueName } from "./support/entries";
+import { createEntry, showColumn, uniqueName } from "./support/entries";
 
 // Realizado na tela: a despesa lançada aparece na rubrica e no mês, soma no pai e leva aos rateios.
 // Usa um ano antigo para não somar com lançamentos de outros testes.
@@ -38,6 +38,7 @@ test("Realizado mostra a rubrica no mês e detalha os rateios", async ({ page })
   const root = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^Recolher 2\. Despesas/ }) });
   await root.getByRole("link", { name: "R$ 40,00" }).last().click();
   await expect(page).toHaveURL(/rubrica=[0-9a-f-]{36}(&|$)/);
+  await showColumn(page, "Lançamento");
   await expect(page.getByRole("region", { name: "Detalhamento" })).toContainText(name);
   await page.goBack();
 

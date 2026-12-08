@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE, PENDING_RED, THICK } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
@@ -5,10 +6,10 @@ import type { PendingBlock, PendingPart, PendingPerson, PendingReport } from "@/
 import { BAND_GRAY, BRANCH_COLORS } from "@/lib/associates/reports";
 
 // Relatório de pendências do controle de dados em PDF (conteúdo em lib/associates/control-reports.ts): A4 retrato,
-// uma parte por público; por seção (jovens, com os responsáveis logo abaixo) ou por função (adultos), o nome da pessoa
+// uma parte por público; por seção (jovens, com os familiares logo abaixo) ou por função (adultos), o nome da pessoa
 // ao lado das suas pendências, uma por linha, cada uma com a situação e uma célula em branco para marcar OK à mão
 // quando for resolvida (como a coluna de conferência do Doc 10). No fim de cada parte, os desligados com itens a
-// remover. Uma família nunca se parte entre páginas; uma linha grossa separa um associado (e os seus responsáveis)
+// remover. Uma família nunca se parte entre páginas; uma linha grossa separa um associado (e os seus familiares)
 // do seguinte.
 
 const NAME = 58 * MM;
@@ -19,7 +20,7 @@ const NO_CHECK = "#E6E6E6";
 const BLACK = "#000";
 const MUTED_TEXT = "#5F6170";
 const FRAME = { borderTopWidth: LINE, borderLeftWidth: LINE, borderColor: BLACK, marginTop: -LINE };
-/** Cada associado (com os seus responsáveis) começa com uma linha grossa, por cima da fina do vizinho. */
+/** Cada associado (com os seus familiares) começa com uma linha grossa, por cima da fina do vizinho. */
 const FAMILY_FRAME = { ...FRAME, borderTopWidth: 1.5 * THICK };
 
 const styles = StyleSheet.create({
@@ -134,7 +135,9 @@ function BlockView({ block }: { block: PendingBlock }) {
 }
 
 function PersonRow({ person }: { person: PendingPerson }) {
-  const name = person.relative ? `${person.detail ?? "Responsável"}: ${person.name}` : person.name;
+  const name = person.relative
+    ? `${person.detail ?? "Familiar"}: ${upperCaseName(person.name)}`
+    : upperCaseName(person.name);
   const detail = !person.relative && person.detail ? person.detail : null;
   return (
     <View style={styles.person}>
@@ -158,7 +161,7 @@ function PersonRow({ person }: { person: PendingPerson }) {
         ) : (
           <View style={styles.row}>
             <View style={[styles.cell, styles.items]}>
-              <Text style={styles.none}>Em dia (pendências dos responsáveis abaixo)</Text>
+              <Text style={styles.none}>Em dia (pendências dos familiares abaixo)</Text>
             </View>
             <View style={[styles.cell, styles.status]} />
             <View style={[styles.cell, styles.check, { backgroundColor: NO_CHECK }]} />

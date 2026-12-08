@@ -184,7 +184,7 @@ export function LotsTable({
                       <span className="block num text-[11px] text-muted-foreground">{dateBR(row.acquired_on)}</span>
                     )}
                   </TableCell>
-                  <TableCell className={cn("max-w-72 whitespace-normal text-muted-foreground")}>
+                  <TableCell className={cn("max-w-72 whitespace-pre-line text-muted-foreground")}>
                     {[row.notes, row.supplier, row.invoice && `NF ${row.invoice}`].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
                   {canEdit && (

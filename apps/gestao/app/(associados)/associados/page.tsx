@@ -2,7 +2,13 @@ import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { Fragment } from "react";
-import { IconClipboardCheck, IconPlus } from "@tabler/icons-react";
+import {
+  IconClockExclamation,
+  IconClockCheck,
+  IconClockQuestion,
+  IconClipboardCheck,
+  IconPlus,
+} from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -15,6 +21,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { activeFunctionKinds, scouterSections } from "@/lib/associates/controls";
+import { transitionOf } from "@/lib/associates/alerts";
 import { listGroups, matchesQuery, type ListGroup } from "@/lib/associates/list";
 import {
   ageInYears,
@@ -35,7 +42,7 @@ import { pageSession } from "@/lib/server/session";
 type Search = { ramo?: string; situacao?: string; q?: string; revisao?: string; excluido?: string };
 
 /**
- * Lista de associados: abas por ramo, um grupo por ramo (sem seções) e adultos em Escotistas, Dirigentes e Sem
+ * Lista de associados: abas por ramo, um grupo por ramo (sem seções) e adultos em Escotistas, Diretores e Sem
  * função (pela função ativa; quem tem as duas aparece nos dois). Filtro de situação e efetivo no topo.
  * `revisao=para_revisar`: só os cadastros do registro rápido ainda não revisados (049).
  */
@@ -104,7 +111,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
 
   const table = (
     <div className="overflow-x-auto">
-      <Table className="min-w-[520px]">
+      <Table className="min-w-130">
         <TableCaption className="sr-only">Associados por ramo</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -238,7 +245,7 @@ function reviewToggle(params: Search, on: boolean) {
   return next.size ? `/associados?${next}` : "/associados";
 }
 
-/** Subtítulo: ramo ou, nos adultos, o grupo por função (Escotistas, Dirigentes, Honoríficos, Comissão fiscal) ou Sem função. */
+/** Subtítulo: ramo ou, nos adultos, o grupo por função (Escotistas, Diretores, Honoríficos, Comissão Fiscal) ou Sem função. */
 function GroupRow({ group, columns }: { group: ListGroup; columns: number }) {
   return (
     <TableRow className="hover:bg-transparent">
@@ -283,7 +290,7 @@ function AssociateLine({
         <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
       )}
       <TableCell className={cn("whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
-        <Link href={`/associados/${associate.id}`} className="font-medium hover:underline">
+        <Link href={`/associados/${associate.id}`} className="font-medium uppercase hover:underline">
           {associate.name}
         </Link>
         {place && <span className="ml-2 text-[11px] text-muted-foreground">{place}</span>}
@@ -298,8 +305,56 @@ function AssociateLine({
           </Badge>
         )}
       </TableCell>
-      <TableCell className={cn("text-right num")}>{ageLabel(ageInYears(associate.birth_date, today))}</TableCell>
+      <TableCell className="py-0 text-right num">
+        <span className="flex min-h-7 items-center justify-end gap-1.5">
+          <TransitionIndicator associate={associate} today={today} />
+          {ageLabel(ageInYears(associate.birth_date, today))}
+        </span>
+      </TableCell>
       <TableCell className={cn("num")}>{associate.birth_date ? dateBR(associate.birth_date) : "—"}</TableCell>
     </TableRow>
+  );
+}
+
+/** Sinaliza na lista os jovens ativos que já entraram na janela da próxima passagem. */
+function TransitionIndicator({ associate, today }: { associate: AssociateProfile; today: string }) {
+  const transition = transitionOf(associate, today);
+  if (!transition) return null;
+
+  const partida = associate.branch === "pioneiro";
+  const Icon =
+    transition.level === "critico"
+      ? IconClockExclamation
+      : transition.level === "iniciada"
+        ? IconClockCheck
+        : IconClockQuestion;
+  const label =
+    transition.level === "critico"
+      ? partida
+        ? "Partida atrasada"
+        : "Passagem atrasada"
+      : transition.level === "iniciada"
+        ? partida
+          ? "Partida programada"
+          : "Em transição"
+        : partida
+          ? "Programar partida"
+          : "Preparar passagem";
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={cn(
+        "inline-flex shrink-0 align-middle",
+        transition.level === "critico"
+          ? "text-destructive"
+          : transition.level === "iniciada"
+            ? "text-success"
+            : "text-primary",
+      )}
+      title={`${transition.label}: ${transition.text}. Prazo: ${dateBR(transition.dueOn)}.`}
+    >
+      <Icon className="size-5" aria-hidden />
+    </span>
   );
 }

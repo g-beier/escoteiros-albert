@@ -13,9 +13,42 @@ export async function chooseOption(
   option: string | RegExp,
   scope: Page | Locator = page,
 ) {
-  await scope.getByLabel(label, { exact: typeof label === "string" }).click();
-  await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
+  const trigger = scope.getByLabel(label, { exact: typeof label === "string" });
+  const result = page.getByRole("option", { name: option, exact: typeof option === "string" });
+  const firstOption = page.getByRole("option").first();
+  await expect(async () => {
+    if (!(await firstOption.isVisible())) await trigger.press("Enter");
+    await expect(result).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await result.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(trigger).toContainText(option);
+}
+
+/** Busca uma opção em uma combobox, repetindo após limpar caso o campo tenha sido preenchido antes da hidratação. */
+export async function chooseSearchOption(
+  page: Page,
+  input: Locator,
+  term: string,
+  option: string | RegExp = term,
+  scope: Page | Locator = page,
+) {
+  const result = scope.getByRole("option", { name: option, exact: typeof option === "string" });
+  await expect(async () => {
+    await input.fill("");
+    await input.fill(term);
+    await expect(result).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await result.click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+/** Torna visível uma coluna opcional da lista atual, se ainda estiver oculta. */
+export async function showColumn(page: Page, label: string) {
+  await page.getByRole("button", { name: /^Colunas/ }).click();
+  const column = page.getByRole("menuitemcheckbox", { name: label, exact: true });
+  if ((await column.getAttribute("aria-checked")) !== "true") await column.click();
+  await page.keyboard.press("Escape");
 }
 
 export type NewEntry = {
@@ -31,9 +64,13 @@ export type NewEntry = {
 /** Preenche e salva /financeiro/lancamentos/novo; termina de volta na lista. */
 export async function createEntry(page: Page, entry: NewEntry) {
   await page.goto("/financeiro/lancamentos/novo");
-  await page
-    .getByRole("radio", { name: entry.direction === "entrada" ? "Entrada (receita)" : "Saída (despesa)" })
-    .click();
+  const direction = page.getByRole("radio", {
+    name: entry.direction === "entrada" ? "Entrada (receita)" : "Saída (despesa)",
+  });
+  await expect(async () => {
+    await direction.click();
+    await expect(direction).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   if (entry.date) await page.getByLabel("Data", { exact: true }).fill(entry.date);
   await page.getByLabel("Nome do lançamento").fill(entry.name);
   await page.getByLabel(/^Valor total/).fill(entry.total);
@@ -48,6 +85,7 @@ export async function createEntry(page: Page, entry: NewEntry) {
   await page.getByRole("button", { name: "Salvar lançamento" }).click();
   await expect(page.getByText("Lançamento salvo.")).toBeVisible();
   await expect(page).toHaveURL(/\/financeiro\/lancamentos\/movimentacoes(\?|$)/);
+  await expect(entriesTable(page)).toBeVisible();
 }
 
 /** Lista de lançamentos (desktop: tabela). */

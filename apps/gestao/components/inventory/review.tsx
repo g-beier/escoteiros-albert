@@ -96,8 +96,7 @@ function ReviewBar({ action }: { action: ReviewAction }) {
           {count < ids.length ? `Selecionar todos (${ids.length})` : "Limpar seleção"}
         </Button>
         <Button type="submit" disabled={pending || count === 0}>
-          <IconCheck data-icon="inline-start" />{" "}
-          {pending ? "Salvando…" : `Marcar como revisado${count ? ` (${count})` : ""}`}
+          <IconCheck data-icon="inline-start" /> {pending ? "Salvando…" : `Aceitar${count ? ` (${count})` : ""}`}
         </Button>
       </div>
     </ActionForm>
@@ -138,7 +137,7 @@ export function ReviewButton({ id, action }: { id: number; action: ReviewAction 
     <form action={formAction} className="inline">
       <input type="hidden" name="ids" value={id} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        <IconCheck data-icon="inline-start" /> {pending ? "Salvando…" : "Revisar"}
+        <IconCheck data-icon="inline-start" /> {pending ? "Salvando…" : "Aceitar"}
       </Button>
     </form>
   );

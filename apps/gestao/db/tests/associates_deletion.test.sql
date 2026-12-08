@@ -1,4 +1,4 @@
--- pgTAP: excluir associado com quarentena (db/migrations/018_associados_exclusao.sql). Rode com `npm run test:db`.
+-- pgTAP: excluir associado com quarentena (schema inicial). Rode com `npm run test:db`.
 begin;
 select plan(26);
 \ir _fixture.psql

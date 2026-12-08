@@ -40,7 +40,7 @@ const VIEWS = [
 /**
  * Vida escoteira do grupo (substitui a planilha de linha do tempo): uma faixa por pessoa num eixo de anos comum, com
  * as cores dos ramos, as estrelas e o controle (anos, estrelas por ramo, a entregar). Só quem conta: jovens e adultos
- * com função de escotista ou dirigente, mais quem já tem período registrado. Abaixo de `lg`, só o nome e a contagem: a faixa
+ * com função de escotista, diretor ou membro da comissão fiscal, mais quem já tem período registrado. Abaixo de `lg`, só o nome e a contagem: a faixa
  * não cabe. O eixo dos anos fica fixo no topo ao rolar.
  */
 export default async function GroupLifePage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -176,14 +176,13 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                     name={associate.name}
                     today={today}
                     deliverable={member.associates.canReview ? summary.pending : null}
-                    showDelivery={view === "entregar"}
                     hasGaps={summary.hasGaps}
                   >
                     <div className="min-w-0">
                       <Link
                         href={`/associados/${associate.id}/vida-escoteira`}
                         className={cn(
-                          "block truncate text-sm leading-tight font-medium hover:underline",
+                          "block truncate text-sm leading-tight font-medium uppercase hover:underline",
                           !associate.active && "text-muted-foreground",
                         )}
                       >

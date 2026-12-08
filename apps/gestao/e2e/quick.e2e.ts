@@ -64,7 +64,7 @@ test("lançamento rápido: entra para revisar e sai da lista ao revisar", async 
       page.getByRole("region", { name: "Comprovantes" }).getByRole("link", { name: "recibo-rapido.pdf", exact: true }),
     ).toBeVisible();
   else await expect(page.getByRole("region", { name: "Comprovantes" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Marcar como revisado" }).click();
+  await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByText("Lançamento marcado como revisado.")).toBeVisible();
   await expect(page.getByRole("note")).toHaveCount(0);
 
@@ -84,7 +84,7 @@ test("associado rápido: cadastrado para um editor revisar", async ({ page }) =>
   const row = page.getByRole("row").filter({ hasText: person });
   await expect(row).toContainText("Revisar");
   await row.getByRole("link", { name: person }).click();
-  await page.getByRole("button", { name: "Marcar como revisado" }).click();
+  await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("note")).toHaveCount(0);
   await page.goto("/associados?revisao=para_revisar");
   await expect(page.getByRole("row").filter({ hasText: person })).toHaveCount(0);
@@ -111,13 +111,20 @@ test("busca única: acha o associado (sem acento nem maiúsculas) e o menu Regis
 
 test("carregamento lento entre telas: barra no topo e o aviso “Carregando…”", async ({ page }) => {
   await page.goto("/rapido");
-  // a tela seguinte demora 6 s para chegar do servidor
+  let releaseRoute!: () => void;
+  const routeBlocked = new Promise<void>((resolve) => {
+    releaseRoute = resolve;
+  });
   await page.route(/\/rapido\/lancamento/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await routeBlocked;
     await route.continue();
   });
   await page.getByRole("link", { name: /Lançamento financeiro/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Carregando… a conexão está lenta." })).toBeVisible();
+  try {
+    await expect(page.getByRole("status").filter({ hasText: "Carregando… a conexão está lenta." })).toBeVisible();
+  } finally {
+    releaseRoute();
+  }
   await expect(page.getByRole("heading", { name: "Lançamento financeiro", level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Carregando… a conexão está lenta.")).toHaveCount(0);
 });

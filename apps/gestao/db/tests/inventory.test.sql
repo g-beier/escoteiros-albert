@@ -1,4 +1,4 @@
--- pgTAP: Inventário (db/migrations/001_schema.sql). Papéis por app, divisões em árvore, famílias, materiais,
+-- pgTAP: Inventário (db/init/schema.sql). Papéis por app, divisões em árvore, famílias, materiais,
 -- lotes, peças com etiqueta, revisão (044), registro rápido (045), escrita só pelas funções e isolamento entre grupos.
 -- Rode com `npm run test:db`.
 begin;

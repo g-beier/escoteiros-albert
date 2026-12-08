@@ -577,7 +577,7 @@ function planFunctions(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (kind && kind !== "escotista" && sectionName) errors.push("só a função de escotista tem seção");
     const section = sectionName && kind === "escotista" ? ctx.findSectionByName(sectionName) : undefined;
     if (section?.error) errors.push(section.error);
-    if (v.elected === true && kind !== "dirigente") errors.push("só dirigente é eleito");
+    if (v.elected === true && kind !== "dirigente") errors.push("só diretor é eleito");
     const started = str(v, "started");
     const ended = str(v, "ended");
     if (started && started > ctx.options.today) errors.push("início no futuro");
@@ -661,7 +661,7 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
     const errors = [...row.errors];
     const warnings: string[] = [];
     const youth = citedPerson(ctx, v, errors);
-    if (youth && youth.branch === "adulto") errors.push("só jovens têm responsáveis");
+    if (youth && youth.branch === "adulto") errors.push("só jovens têm vínculos familiares");
     if (youth && v.financial === true) {
       const youthKey = youth.id ?? `#${youth.line}`;
       const other = financialLine.get(youthKey);
@@ -675,15 +675,15 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
     let relativeAssociate: PersonRef | undefined;
     if (str(v, "relativeAssociate")) {
       const found = ctx.findPerson(undefined, str(v, "relativeAssociate"), undefined);
-      if (found.error) errors.push(`associado do responsável: ${found.error}`);
+      if (found.error) errors.push(`associado do familiar: ${found.error}`);
       else if (!found.person) errors.push(`associado "${str(v, "relativeAssociate")}" não encontrado`);
       relativeAssociate = found.person;
       if (relativeAssociate && youth && relativeAssociate === youth)
-        errors.push("o jovem não pode ser responsável por si mesmo");
+        errors.push("o jovem não pode ser vinculado a si mesmo como familiar");
     }
 
     const sameName = ctx.relatives.filter((relative) => nameKey(relative.name) === nameKey(name));
-    if (sameName.length > 1) errors.push(`há ${sameName.length} responsáveis "${name}" no app`);
+    if (sameName.length > 1) errors.push(`há ${sameName.length} familiares "${name}" no app`);
     let relative = sameName.length === 1 ? sameName[0] : undefined;
     if (!relative && relativeAssociate?.id)
       relative = ctx.relatives.find((r) => r.associateId === relativeAssociate!.id);
@@ -716,7 +716,7 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
       relative = { name, associateId: relativeAssociate?.id ?? null, notes: str(v, "notes") ?? null, line: row.line };
       ctx.relatives.push(relative);
       changes.push({
-        field: "responsável",
+        field: "familiar",
         before: "",
         after: `novo${relativeAssociate ? ` (associado ${relativeAssociate.name})` : ""}`,
       });
@@ -730,7 +730,7 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
         : 0;
       if (!link && (others > 0 || relative.line))
         warnings.push(
-          `responsável já cadastrado com este nome${others ? ` (ligado a ${others} jovem${others > 1 ? "ns" : ""})` : ""}: o mesmo cadastro fica compartilhado`,
+          `familiar já cadastrado com este nome${others ? ` (ligado a ${others} jovem${others > 1 ? "ns" : ""})` : ""}: o mesmo cadastro fica compartilhado`,
         );
       if (str(v, "notes") !== undefined && str(v, "notes") !== (relative.notes ?? undefined))
         changes.push({ field: "observação", before: relative.notes ?? "", after: str(v, "notes")! });
@@ -775,7 +775,7 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
 }
 
 const AUDIENCES = ["jovem", "adulto", "responsavel"] as const;
-const AUDIENCE_LABEL: Record<string, string> = { jovem: "jovem", adulto: "adulto", responsavel: "responsável" };
+const AUDIENCE_LABEL: Record<string, string> = { jovem: "jovem", adulto: "adulto", responsavel: "familiar" };
 const initialLabel = (value: string | null | undefined) =>
   value === undefined ? "não" : value === null ? "sim" : showChoice(AUDIENCE_INITIAL_CHOICES, value);
 
@@ -795,10 +795,10 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
     for (const audience of AUDIENCES) {
       const value = str(v, audience);
       if (value === undefined) continue;
-      if (value === "nao") delete audiences[audience];
+      if (value === "nao_aplica") delete audiences[audience];
       else audiences[audience] = value === "sim" ? null : value;
     }
-    if (!Object.keys(audiences).length) errors.push("o item precisa valer para jovem, adulto ou responsável");
+    if (!Object.keys(audiences).length) errors.push("o item precisa valer para jovem, adulto ou familiar");
     if (errors.length) {
       plan.rows.push(errorRow(row, name, errors));
       continue;
@@ -888,7 +888,15 @@ function showCell(cell: ControlCell | StateStatus | undefined, valueKind: string
   const parts = [
     valueKind === "ano" && cell.year ? String(cell.year) : "",
     valueKind === "data" && cell.validUntil ? showDate(cell.validUntil) : "",
-    cell.status && !((valueKind === "ano" && cell.year) || (valueKind === "data" && cell.validUntil))
+    valueKind === "data_registro" && cell.status === "ok" && cell.statusDate ? showDate(cell.statusDate) : "",
+    valueKind === "data_etapa" && cell.status === "pendente" && cell.statusDate ? showDate(cell.statusDate) : "",
+    cell.status &&
+    !(
+      (valueKind === "ano" && cell.year) ||
+      (valueKind === "data" && cell.validUntil) ||
+      (valueKind === "data_registro" && cell.status === "ok" && cell.statusDate) ||
+      (valueKind === "data_etapa" && cell.status === "pendente" && cell.statusDate)
+    )
       ? showChoice(CONTROL_STATUS_CHOICES, cell.status)
       : "",
     cell.statusDate ? `em ${showDate(cell.statusDate)}` : "",
@@ -933,14 +941,14 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
         (r) =>
           nameKey(r.name) === nameKey(name) && (!linked || (r.id && linked.has(r.id)) || (!r.id && youth && !youth.id)),
       );
-      if (candidates.length > 1) errors.push(`há ${candidates.length} responsáveis "${name}": informe o jovem`);
+      if (candidates.length > 1) errors.push(`há ${candidates.length} familiares "${name}": informe o jovem`);
       else if (!candidates.length)
         errors.push(
-          `responsável "${name}" não encontrado${youthName ? ` entre os de ${youthName}` : ""} (cadastre em responsaveis.csv)`,
+          `familiar "${name}" não encontrado${youthName ? ` entre os de ${youthName}` : ""} (cadastre em responsaveis.csv)`,
         );
       const relative = candidates.length === 1 ? candidates[0] : undefined;
       target = relative ? { relativeId: relative.id, relativeName: relative.name } : undefined;
-      label = `${name}${youthName ? ` (responsável de ${youthName})` : ""}`;
+      label = `${name}${youthName ? ` (familiar de ${youthName})` : ""}`;
       if (relative && !relative.id) target = { relativeName: relative.name };
       if (target && youth && !youth.id) Object.assign(target, { person: youth });
     } else if (audience) {
@@ -1511,7 +1519,14 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (date && date > ctx.options.today) errors.push("data no futuro");
 
     const notes: string[] = str(v, "notes") ? [str(v, "notes")!] : [];
-    const splits: { category_id: string; amount_cents: number; description: string; associate?: string }[] = [];
+    const splits: {
+      category_id: string;
+      amount_cents: number;
+      description: string;
+      associate?: string;
+      document: string | null;
+      document_filed: boolean;
+    }[] = [];
     for (const row of rows) {
       const r = row.values;
       const text = str(r, "category");
@@ -1555,6 +1570,8 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
         category_id: category.id,
         amount_cents: signed,
         description: description.slice(0, 200),
+        document: str(r, "document") ?? null,
+        document_filed: r.filed === true,
         ...(associate ? { associate } : {}),
       });
     }
@@ -1614,8 +1631,6 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
       name,
       account: accounts.get(nameKey(account)),
       payment_method: methods.get(nameKey(method)),
-      ...(str(v, "document") ? { document: str(v, "document") } : {}),
-      filed: v.filed === true,
       ...(notes.length ? { notes: notes.join("\n").slice(0, 2000) } : {}),
       total_cents: total,
       splits,

@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { memo, useCallback, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
@@ -620,14 +621,18 @@ function payerGroups(rows: FeeRow[], payers: Record<string, FeePayer>) {
   for (const row of rows) {
     const payer = payers[row.associate.id];
     if (payer) {
-      const family = families.get(payer.key) ?? { key: `resp:${payer.key}`, label: payer.name, rows: [] };
+      const family = families.get(payer.key) ?? {
+        key: `resp:${payer.key}`,
+        label: upperCaseName(payer.name),
+        rows: [],
+      };
       family.rows.push(row);
       families.set(payer.key, family);
     } else if (row.associate.branch === "adulto") adults.push(row);
     else missing.push(row);
   }
   return [
-    ...[...families.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
+    ...[...families.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })),
     ...(adults.length ? [{ key: "adultos", label: "Adultos", rows: adults }] : []),
     ...(missing.length ? [{ key: "sem-responsavel", label: "Sem responsável financeiro", rows: missing }] : []),
   ];
@@ -853,7 +858,7 @@ const FeeLine = memo(function FeeLine({
         <span
           className={cn("block truncate text-sm font-semibold", exempt ? "text-muted-foreground" : "text-foreground")}
         >
-          {row.associate.name}
+          {upperCaseName(row.associate.name)}
         </span>
         <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
           {isScoutBranch(row.associate.branch) ? branchLabels[row.associate.branch] : row.associate.branch}
@@ -884,7 +889,7 @@ const FeeLine = memo(function FeeLine({
           data-fee-cell={canEdit ? `${row.associate.id}:${cell.month}` : undefined}
         >
           <FeeCell
-            name={row.associate.name}
+            name={upperCaseName(row.associate.name)}
             month={cell.month}
             state={states[i]}
             record={cell.record}
@@ -958,7 +963,7 @@ function RowActions({
   onAction: (kind: RowAction, row: FeeRow) => void;
 }) {
   const [active, setActive] = useState(false);
-  const label = `Ações de ${row.associate.name}`;
+  const label = `Ações de ${upperCaseName(row.associate.name)}`;
   if (!active)
     return (
       <Button
@@ -1053,7 +1058,7 @@ function MovementsDialog({ row, onClose }: { row: FeeRow | null; onClose: () => 
         {row && (
           <div className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>Entradas e saídas de {row.associate.name}</DialogTitle>
+              <DialogTitle>Entradas e saídas de {upperCaseName(row.associate.name)}</DialogTitle>
               <DialogDescription>
                 Fora do grupo (depois de uma saída e antes de um retorno), o mês não é cobrado nem fica atrasado. Sem
                 registros, vale como no grupo o tempo todo.
@@ -1232,7 +1237,7 @@ function PriceForm({
     >
       <DialogHeader>
         <DialogTitle>
-          Valor individual de {row.associate.name} em {year}
+          Valor individual de {upperCaseName(row.associate.name)} em {year}
         </DialogTitle>
         <DialogDescription>
           Substitui{" "}

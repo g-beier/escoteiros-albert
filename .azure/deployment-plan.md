@@ -136,7 +136,7 @@ Não usar 0,5 GiB: o processo já passa disso com heap limitado. Réplica máxim
 ### Consequências da rede privada
 
 - Os passos 2, 3, 4 e 8 de `apps/gestao/db/README.md` (feitos "de uma máquina com acesso") passam a ser Job:
-  criar `geas_app`, migrations, primeiro administrador, dump.
+  criar `geas_app`, inicializar o schema, primeiro administrador, dump.
 - O site não lê o banco no build: exportar em "Exportar para o site" e buildar com `TRANSPARENCY_SKIP=1`.
 - Sem carga histórica: dados de 2027 entram pelo próprio app (cadastros, CSV de associados, OFX, saldos em 01/01/2027).
 
@@ -202,7 +202,7 @@ Nenhum teste foi escrito nem executado para estes ajustes, por decisão do usuá
 
 ### Etapa 1: preparar artefatos (feita em 2026-11-22, sem login)
 - [x] `output: "standalone"` e Dockerfile linux/amd64 com estáticos, `public` e fontes, usuário não root (`apps/gestao/Dockerfile`, alvo `app`, 99,5 MB)
-- [x] Imagem do Job: `db.mjs`, migrations, criação do papel, bootstrap e dump (alvo `job`, `scripts/maintenance.mjs`, hook `infra/hooks/job-image.sh`)
+- [x] Imagem do Job: `db.mjs`, schema inicial, criação do papel, bootstrap e dump (alvo `job`, `scripts/maintenance.mjs`, hook `infra/hooks/job-image.sh`)
 - [x] Redirects com `appUrl()` no lugar de `request.url` (atrás do proxy a origem muda; feito em 2026-11-22)
 - [x] Identidade gerenciada do Blob com `AZURE_CLIENT_ID` (lido pelo `DefaultAzureCredential`; definido no Bicep)
 - [x] `azure.yaml` e Bicep (`infra/`), `az bicep build` e `lint` sem avisos

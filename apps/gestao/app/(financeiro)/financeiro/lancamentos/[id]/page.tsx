@@ -251,7 +251,7 @@ export default async function EntryDetailPage({
           <ReviewEntryNotice entryId={id} note={entry.reviewNote} canEdit={member.finance.canReview} />
         )}
         {statementLines.length > 0 && <StatementLines lines={statementLines} />}
-        <SectionCard className="p-5">
+        <SectionCard id="corrigir-lancamento" className="p-5">
           {/* recibo de pagamento escreve na observação: a chave traz o formulário de volta ao que está gravado */}
           <EntryForm key={entry.updatedAt} entry={entry} catalogs={catalogs} canEdit={canEdit} backHref={backHref} />
         </SectionCard>

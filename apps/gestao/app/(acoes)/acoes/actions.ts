@@ -1,5 +1,7 @@
 "use server";
 
+import { isHomeAlertModule } from "@/lib/tasks/home-alert-modules";
+import { isDirectorate } from "@/lib/associates/controls";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
@@ -344,6 +346,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     const follow = text(formData, "follow") === "evento";
     const people = follow ? responsibles(formData) : [];
     const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
+    const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", 160) : "";
     const origins = follow ? parseOrigins(text(formData, "origins")) : [];
     const taskId = optionalId(formData, "taskId");
     if (follow) {
@@ -369,7 +372,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         planId: event.planId,
         kind: "evento",
         cadence: current?.cadence ?? "mensal",
-        title: event.title,
+        title: followTitle,
         short: current?.short ?? "",
         eventId,
         startsOn,
@@ -572,12 +575,19 @@ export async function saveGroupRowColor(_previous: ActionResult, formData: FormD
 export async function saveArea(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksEditorOrError, async ({ db, groupId }) => {
     const color = text(formData, "color");
+    const controlDirectorates = formData.getAll("controlDirectorate").map(String);
+    if (!controlDirectorates.every(isDirectorate))
+      throw new InputError("Selecione uma diretoria válida do Controle de Dados.");
+    const homeAlertModules = formData.getAll("homeAlertModule").map(String);
+    if (!homeAlertModules.every(isHomeAlertModule)) throw new InputError("Selecione um módulo válido para os avisos.");
     await catalog.saveArea(db, groupId, {
       id: optionalId(formData, "areaId"),
       name: required(formData, "name", "o nome", 60),
       short: required(formData, "short", "a sigla", 16),
       color: isAreaColor(color) ? color : null,
       memberIds: ids(formData, "member"),
+      controlDirectorates,
+      homeAlertModules,
     });
     revalidate();
     return "Área salva.";

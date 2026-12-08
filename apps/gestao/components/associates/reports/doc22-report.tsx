@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { fitSize, LINE, PENDING_RED } from "@/components/reports/blocks";
 import { contentWidth, MM, ReportDocument } from "@/components/reports/report-document";
@@ -6,9 +7,9 @@ import type { Doc22, Doc22Block, Doc22Part, Doc22Row } from "@/lib/associates/co
 import { BAND_GRAY, BRANCH_COLORS } from "@/lib/associates/reports";
 
 // Doc 22 – Controle de dados em PDF (conteúdo em lib/associates/control-reports.ts): A4 paisagem, uma parte por
-// público (Jovens e responsáveis; Adultos), a matriz pessoa × item com as diretorias em sequência. Cabeçalho das
+// público (Jovens e familiares; Adultos), a matriz pessoa × item com as diretorias em sequência. Cabeçalho das
 // colunas com o nome do item girado (cabem ~25 colunas) e repetido em toda página; cada família (jovem e
-// responsáveis) não se parte entre páginas; última linha = OK / a quem se aplica.
+// familiares) não se parte entre páginas; última linha = OK / a quem se aplica.
 
 const WIDTH = contentWidth("A4", "landscape");
 const NAME = 58 * MM;
@@ -180,7 +181,7 @@ function BlockView({ block, item }: { block: Doc22Block; item: number }) {
 }
 
 function RowView({ row, item }: { row: Doc22Row; item: number }) {
-  const name = row.relative ? `${row.detail ?? "Responsável"}: ${row.name}` : row.name;
+  const name = row.relative ? `${row.detail ?? "Familiar"}: ${upperCaseName(row.name)}` : upperCaseName(row.name);
   // adulto: as funções ao lado do nome, menores
   const detail = !row.relative && row.detail ? row.detail : null;
   const fit = detail ? 26 : 40;

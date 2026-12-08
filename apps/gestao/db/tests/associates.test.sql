@@ -1,4 +1,4 @@
--- pgTAP: módulo Associados (db/migrations/001_schema.sql). Papel por módulo, cadastro, passagens,
+-- pgTAP: módulo Associados (db/init/schema.sql). Papel por módulo, cadastro, passagens,
 -- desligamento e reingresso, seções pela secretaria e isolamento entre grupos. Rode com `npm run test:db`.
 begin;
 select plan(77);

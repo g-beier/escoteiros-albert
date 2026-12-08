@@ -30,7 +30,7 @@ test.beforeAll(() => {
     insert into public.inventory_lots(group_id, material_id, location_id, quantity, condition)
     select ${group}, ${badgeId}, l.id, 3, 'bom' from public.inventory_locations l where l.group_id = ${group} and l.name = ${literal(place)};
     insert into public.categories(group_id, name, parent_id, kind, position)
-    select ${group}, ${literal(category)}, c.id, 'receita', 999 from public.categories c where c.group_id = ${group} and c.code = '1';
+    select ${group}, ${literal(category)}, c.id, 'receita', 2 from public.categories c where c.group_id = ${group} and c.code = '1';
     select public.renumber_categories(${group});
     insert into public.associates(group_id, name, branch) values (${group}, ${literal(buyer)}, 'escoteiro');
   `);
@@ -55,6 +55,7 @@ test.afterAll(() => {
     delete from public.inventory_materials where id in ${ours};
     delete from public.inventory_locations where group_id = ${group} and name = ${literal(place)};
     delete from public.categories where group_id = ${group} and name = ${literal(category)};
+    select public.renumber_categories(${group});
     delete from public.associates where group_id = ${group} and name = ${literal(buyer)};
   `);
 });
@@ -62,9 +63,11 @@ test.afterAll(() => {
 test("venda com itens dá baixa no inventário e a exclusão devolve", async ({ page }) => {
   await test.step("marca a rubrica como venda de itens e salva", async () => {
     await page.goto("/financeiro/configuracoes/rubricas");
-    const escaped = category.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await page.getByRole("button", { name: new RegExp(`^Ações de [\\d.]+ ${escaped}$`) }).click();
-    await page.getByRole("menuitem", { name: "Marcar venda de itens (Lojinha)" }).click();
+    await page
+      .getByRole("row")
+      .filter({ has: page.locator(`input[value=${JSON.stringify(category)}]`) })
+      .getByRole("button", { name: /^Venda$/i })
+      .click();
     await page
       .getByRole("region", { name: "Alterações não salvas" })
       .getByRole("button", { name: "Salvar alterações" })

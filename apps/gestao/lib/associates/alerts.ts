@@ -8,6 +8,7 @@ export const DATES_BEFORE_DAYS = 5;
 export const DATES_AFTER_DAYS = 15;
 /** Registros (itens de controle com validade) que vencem nestes dias aparecem no Início, com os já vencidos. */
 export const VALIDITY_WARNING_DAYS = 35;
+export const PROVISIONAL_REGISTRATION_DAYS = 30;
 
 /**
  * Faixas dos ramos (POR): Filhote dos 5 aos 7 (se o grupo tiver o ramo; aí o Lobinho começa aos 7, com transição a
@@ -253,6 +254,30 @@ export type Expiry = {
   validUntil: string;
   days: number;
 };
+
+type ProvisionalRegistration = Pick<AssociateProfile, "id" | "name" | "active" | "registration" | "registered_on">;
+
+export function provisionalRegistrationDueOn(person: ProvisionalRegistration): string | null {
+  if (!person.active || person.registration !== "provisorio" || !person.registered_on) return null;
+  return toISO(toTime(person.registered_on) + PROVISIONAL_REGISTRATION_DAYS * DAY);
+}
+
+export function provisionalRegistrationExpiries(people: ProvisionalRegistration[], today: string): Expiry[] {
+  return people.flatMap((person) => {
+    const validUntil = provisionalRegistrationDueOn(person);
+    if (!validUntil) return [];
+    return [
+      {
+        associateId: person.id,
+        name: person.name,
+        itemId: "provisorio",
+        item: "Registro provisório",
+        validUntil,
+        days: Math.round((toTime(validUntil) - toTime(today)) / DAY),
+      },
+    ];
+  });
+}
 
 /**
  * Vencimentos para o Início: situações "ok" de associados ativos com `valid_until` já passado ou até `days` dias à

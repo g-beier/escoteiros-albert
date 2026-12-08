@@ -2,7 +2,7 @@
 -- da fila sem sinal (`p_quick`) também, mesmo de Editor; Editor revisa (`tasks_review`). Data futura = prevista;
 -- gravar de novo com data passada confirma. Realização do evento: responsável ou Editor. Rode com `npm run test:db`.
 begin;
-select plan(22);
+select plan(25);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values
@@ -79,6 +79,18 @@ select is((select count(*)::int from public.task_checks where group_id = :'gid_a
   'nada mais para revisar');
 select is((select review_status from public.task_rows where id = :'acao_chefe'), 'revisado', 'visão da ação mostra a situação');
 select is((select outcome from public.task_event_rows where id = :'futuro'), 'cancelado', 'visão do evento mostra a realização');
+
+select public.task_check_set(:'acao', null, null, 'ok', current_date, 'mudança da fila', null, null, true);
+select id as undone_check from public.task_checks where task_id = :'acao' \gset
+select public.task_check_undo_review(:'undone_check', 'Marca indevida');
+select is((select value from public.task_checks where id = :'undone_check'), 'nao', 'restaura marca anterior');
+select is((select review_status from public.task_checks where id = :'undone_check'), 'revisado', 'encerra revisão da marca');
+
+select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
+select public.task_event_outcome_set(:'passado', 'cancelado');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select public.task_edit_undo_review(:'passado', true, 'Realização conferida');
+select is((select outcome from public.task_events where id = :'passado'), 'realizado', 'restaura realização do evento');
 
 select * from finish();
 rollback;

@@ -71,7 +71,7 @@ test.beforeAll(() => {
 
 test.afterAll(async () => {
   psql(
-    `delete from public.ledger_entries where created_by = (select id from auth.users where email = ${literal(contributor)});`,
+    `delete from public.ledger_entries where created_by in (select id from auth.users where email in (${literal(contributor)}, ${literal(financeEditor)}));`,
   );
   await deleteUsers([chief, contributor, financeEditor, reader]);
   psql(`
@@ -100,8 +100,10 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     await expect(dates.getByRole("link", { name: new RegExp(youth) })).toHaveCount(0);
   });
 
-  await test.step("estrela de atividade só do jovem da seção do chefe, sem link", async () => {
+  await test.step("estrela de atividade fora de Meus avisos e limitada à seção no Grupo todo", async () => {
     const stars = page.getByRole("region", { name: "Estrelas de atividade a entregar" });
+    await expect(stars).toHaveCount(0);
+    await page.goto("/?avisos=grupo");
     await expect(stars).toContainText(youth);
     await expect(stars).toContainText("1ª estrela");
     await expect(stars).not.toContainText(other);
@@ -109,7 +111,7 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     const attention = page.getByRole("region", { name: "Precisa de atenção" });
     await expect(attention.getByRole("link", { name: /estrela de atividade a entregar/ })).toHaveAttribute(
       "href",
-      "/#stars-title",
+      "/?avisos=grupo#stars-title",
     );
   });
 
@@ -133,14 +135,11 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
 
 test("escotista com acesso ao Associados vê primeiro os avisos da própria seção", async ({ browser }) => {
   const page = await pageAs(browser, reader);
-  const tabs = page.getByRole("navigation", { name: "Avisos de associados" });
+  const tabs = page.getByRole("navigation", { name: "Escopo dos avisos" });
   const dates = page.getByRole("region", { name: "Aniversários e promessas" });
 
   await test.step("padrão: só a seção, com link para o cadastro", async () => {
-    await expect(tabs.getByRole("link", { name: `${E2E_PREFIX} Tropa ${stamp}` })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(tabs.getByRole("link", { name: "Meus avisos" })).toHaveAttribute("aria-current", "page");
     await expect(dates).toContainText(youth);
     await expect(dates).not.toContainText(other);
     await expect(dates.getByRole("link", { name: new RegExp(youth) })).toBeVisible();
@@ -179,8 +178,9 @@ test("colaborador do Financeiro lança, mas o lançamento fica para revisar", as
     await page.goto(`/financeiro/lancamentos/movimentacoes?revisao=para_revisar&de=tudo&q=${encodeURIComponent(name)}`);
     await expect(entryRow(page, name)).toHaveCount(1);
     await entryRow(page, name).getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(/\/financeiro\/lancamentos\/[0-9a-f-]{36}/);
     await expect(page.getByRole("note")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Marcar como revisado" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Aceitar" })).toHaveCount(0);
   });
   await page.context().close();
 });
@@ -192,10 +192,24 @@ test("editor do Financeiro: sem ações em lote nem importação de lançamentos
   // registro rápido no cabeçalho do módulo, como no Inventário (quem lança)
   await expect(page.getByRole("banner").getByRole("link", { name: "Registro rápido" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Selecionar/ })).toHaveCount(0);
+  await createEntry(page, {
+    name: uniqueName("Editor"),
+    direction: "saida",
+    total: "7,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "e2e editor",
+  });
   await page.goto("/financeiro/lancamentos/detalhamento?de=tudo");
   await expect(page.getByRole("region", { name: "Detalhamento" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /^Selecionar/ })).toHaveCount(0);
-  await page.getByLabel(/: conta de /).click();
+  await expect(page.getByRole("checkbox", { name: /^Selecionar/ }).nth(1)).toBeVisible();
+  await page
+    .getByRole("checkbox", { name: /^Selecionar/ })
+    .nth(1)
+    .click();
+  const bulk = page.getByRole("region", { name: "Ações em lote" });
+  await expect(bulk.getByRole("button", { name: "Documentos" })).toBeVisible();
+  await expect(bulk.getByRole("button", { name: "Trocar rubrica" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Importar dados" })).toHaveCount(0);
   const response = await page.goto("/importar");
   expect(response?.status()).toBe(404);

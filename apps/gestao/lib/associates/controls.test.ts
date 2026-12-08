@@ -7,6 +7,7 @@ import {
   audiencesSummary,
   cellValue,
   columnTotals,
+  controlValueKind,
   filterBlocks,
   pendingCount,
   relativesOnce,
@@ -78,6 +79,17 @@ const fn = (
   section: null,
 });
 
+describe("formato da coluna de controle", () => {
+  it("trata formato ausente como situação legada", () => {
+    expect(controlValueKind(undefined)).toBe("situacao");
+    expect(controlValueKind(null)).toBe("situacao");
+  });
+
+  it("falha explicitamente para formatos desconhecidos", () => {
+    expect(() => controlValueKind("desconhecido")).toThrow("Formato de coluna de controle desconhecido");
+  });
+});
+
 describe("situação e validade", () => {
   it("ok vencido vira desatualizado; o resto fica", () => {
     expect(effectiveStatus("ok", "2026-01-01", "2026-01-02")).toBe("desatualizado");
@@ -96,6 +108,20 @@ describe("situação e validade", () => {
     expect(shortDate("2027-03-31")).toBe("31/03/27");
     expect(cellValue(item("x", ["jovem"], { value_kind: "ano" }), row)).toBe("2026");
     expect(cellValue(item("x", ["jovem"], { value_kind: "data" }), row)).toBe("31/03/27");
+    expect(
+      cellValue(item("x", ["jovem"], { value_kind: "data_registro" }), {
+        ...row,
+        status_date: "2026-03-10",
+      }),
+    ).toBe("10/03/26");
+    expect(
+      cellValue(item("x", ["jovem"], { value_kind: "data_etapa" }), {
+        ...row,
+        status: "pendente",
+        status_date: "2026-03-10",
+      }),
+    ).toBe("10/03/26");
+    expect(cellValue(item("x", ["jovem"], { value_kind: "data_etapa" }), row)).toBeNull();
     expect(cellValue(item("x", ["jovem"]), row)).toBeNull();
     expect(cellValue(item("x", ["jovem"], { value_kind: "ano" }), { ...row, value_year: null })).toBeNull();
     expect(cellValue(item("x", ["jovem"], { value_kind: "data" }), { ...row, valid_until: null })).toBeNull();
@@ -116,7 +142,7 @@ describe("situação e validade", () => {
     expect(
       ["pendente", "desatualizado", "a_verificar", "a_remover", "sem_registro"].every((s) => isPending(s as never)),
     ).toBe(true);
-    expect(["ok", "convidado", "nao_se_aplica", "removido"].some((s) => isPending(s as never))).toBe(false);
+    expect(["ok", "convidado", "nao", "nao_se_aplica", "removido"].some((s) => isPending(s as never))).toBe(false);
   });
   it("diretoria na URL", () => {
     expect(directorateSlug("metodos_educativos")).toBe("metodos-educativos");
@@ -131,7 +157,7 @@ describe("situação e validade", () => {
 describe("público e funções", () => {
   it("público só pelo ramo: jovem ou adulto", () => {
     expect(associateAudiences("escoteiro")).toEqual(["jovem"]);
-    expect(associateAudiences("pioneiro")).toEqual(["jovem"]);
+    expect(associateAudiences("pioneiro")).toEqual(["jovem", "responsavel"]);
     expect(associateAudiences("adulto")).toEqual(["adulto"]);
   });
   it("público na URL, com os valores antigos", () => {
@@ -279,7 +305,7 @@ describe("responsáveis na matriz e valor inicial", () => {
         { audience: "responsavel", initial_status: null },
         { audience: "jovem", initial_status: "pendente" },
       ]),
-    ).toBe("Jovem: Pend. · Responsável: —");
+    ).toBe("Jovem: Pend. · Familiar: —");
   });
 });
 

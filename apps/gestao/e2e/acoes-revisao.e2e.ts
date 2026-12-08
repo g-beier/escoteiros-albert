@@ -56,6 +56,6 @@ test("Editor confirma o que passou da data e revisa em lote", async ({ page }) =
   await page.goto(`/acoes/revisar?ano=${year}`);
   await expect(page.getByRole("region", { name: "A confirmar" })).toHaveCount(0);
   await page.getByText("Selecionar tudo").click();
-  await page.getByRole("button", { name: /Marcar revisados/ }).click();
+  await page.getByRole("button", { name: /Aceitar/ }).click();
   await expect(page.getByText("Nada para revisar ou confirmar.")).toBeVisible();
 });

@@ -3,7 +3,7 @@
 #   docker build --platform linux/amd64 -f apps/gestao/Dockerfile --target app -t gestao .
 #   docker build --platform linux/amd64 -f apps/gestao/Dockerfile --target job -t gestao-job .
 # `app`: servidor Next (output standalone), usuário não root, porta 3000.
-# `job`: manutenção do banco (scripts/maintenance.mjs: papel do app, migrations, primeiro administrador, dump).
+# `job`: manutenção do banco (scripts/maintenance.mjs: schema inicial, papel do app, primeiro administrador, dump).
 # NEXT_PUBLIC_* entram no build (são lidas no navegador): mudar um toggle exige nova imagem.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
@@ -62,7 +62,7 @@ ENV NODE_ENV=production
 WORKDIR /job
 COPY --from=job-deps /repo/node_modules ./node_modules
 COPY apps/gestao/scripts/db.mjs apps/gestao/scripts/maintenance.mjs ./scripts/
-COPY apps/gestao/db/migrations ./db/migrations
+COPY apps/gestao/db/init ./db/init
 USER node
 ENTRYPOINT ["node", "scripts/maintenance.mjs"]
 CMD ["status"]

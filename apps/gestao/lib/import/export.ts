@@ -175,6 +175,18 @@ export function controlCell(status: StateStatus | undefined, valueKind: string):
       status.status === "ok" && status.validUntil
         ? showDate(status.validUntil)
         : [label, showDate(status.validUntil)].filter(Boolean).join(" ");
+  else if (valueKind === "data_registro")
+    text =
+      status.status === "ok" && status.statusDate
+        ? showDate(status.statusDate)
+        : [label, showDate(status.statusDate)].filter(Boolean).join(" ");
+  else if (valueKind === "data_etapa")
+    text =
+      status.status === "pendente" && status.statusDate
+        ? showDate(status.statusDate)
+        : status.status === "ok"
+          ? "OK"
+          : label;
   else text = [label, showDate(status.statusDate)].filter(Boolean).join(" ");
   return status.note ? `${text} - ${status.note}` : text;
 }
@@ -204,7 +216,7 @@ export function controlsCsv(state: ImportState): string {
       .find((p) => p && p.branch !== "adulto");
     if (!youth) continue;
     rows.push([
-      "responsável",
+      "familiar",
       "",
       relative.name,
       "",
