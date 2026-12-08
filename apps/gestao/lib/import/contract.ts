@@ -80,7 +80,21 @@ export const BRANCH_CHOICES: readonly Choice[] = [
   { value: "escoteiro", label: "escoteiro", aliases: ["escoteiros", "escoteira", "escoteiras", "tropa escoteira"] },
   { value: "senior", label: "sênior", aliases: ["seniores", "guia", "guias", "tropa senior"] },
   { value: "pioneiro", label: "pioneiro", aliases: ["pioneiros", "pioneira", "pioneiras", "cla", "cla pioneiro"] },
-  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "escotistas", "dirigente", "dirigentes"] },
+  {
+    value: "adulto",
+    label: "adulto",
+    aliases: [
+      "adultos",
+      "escotista",
+      "escotistas",
+      "dirigente",
+      "dirigentes",
+      "diretor",
+      "diretora",
+      "diretores",
+      "comissão fiscal",
+    ],
+  },
 ];
 
 export const SITUATION_CHOICES: readonly Choice[] = [
@@ -95,7 +109,7 @@ export const REGISTRATION_CHOICES: readonly Choice[] = [
 
 export const FUNCTION_CHOICES: readonly Choice[] = [
   { value: "escotista", label: "escotista" },
-  { value: "dirigente", label: "dirigente", aliases: ["diretoria"] },
+  { value: "dirigente", label: "diretor", aliases: ["dirigente", "diretoria", "diretora"] },
   { value: "honorifico", label: "honorífico", aliases: ["honoraria", "honorario"] },
   { value: "colaborador", label: "colaborador", aliases: ["colaboradora"] },
   { value: "contribuinte", label: "contribuinte" },
@@ -110,7 +124,7 @@ export const KINSHIP_CHOICES: readonly Choice[] = [
 
 export const AUDIENCE_CHOICES: readonly Choice[] = [
   { value: "jovem", label: "jovem", aliases: ["jovens"] },
-  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "dirigente"] },
+  { value: "adulto", label: "adulto", aliases: ["adultos", "escotista", "dirigente", "diretor", "diretora"] },
   { value: "responsavel", label: "familiar", aliases: ["responsavel", "responsaveis", "familiares"] },
 ];
 
@@ -810,7 +824,7 @@ export const FILES: readonly FileSpec[] = [
         header: "ramo",
         type: list(BRANCH_CHOICES),
         required: "período",
-        help: "Período: ramo (adulto = escotista ou dirigente). Estrela: correção do ramo da estrela.",
+        help: "Período: ramo (adulto = escotista, diretor ou membro da comissão fiscal). Estrela: correção do ramo da estrela.",
         example: "lobinho",
       },
       {
@@ -1306,13 +1320,19 @@ export const FILES: readonly FileSpec[] = [
         help: "Nome da forma de pagamento (criada se não existir).",
         example: "PIX",
       },
-      { key: "document", header: "documento", type: text(60), help: "Número da nota ou recibo.", example: "" },
+      {
+        key: "document",
+        header: "documento",
+        type: text(60),
+        help: "Número da nota ou recibo deste rateio.",
+        example: "",
+      },
       {
         key: "filed",
         header: "pasta",
         aliases: ["documentos arquivados", "arquivado"],
         type: { kind: "sim_nao" },
-        help: "Documentos arquivados na pasta. Padrão: não.",
+        help: "Documento deste rateio arquivado na pasta. Padrão: não.",
         example: "não",
       },
       {

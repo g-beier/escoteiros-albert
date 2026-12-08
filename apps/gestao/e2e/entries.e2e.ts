@@ -81,11 +81,18 @@ test("criar, filtrar, editar e excluir lançamentos", async ({ page }) => {
     await search(page, tag);
     await entryRow(page, income).getByRole("link", { name: income }).click();
     await expect(page.getByRole("heading", { name: income })).toBeVisible();
+    await page.getByLabel("Número do documento (opcional)").fill("Recibo 7");
+    const save = page.getByRole("button", { name: "Salvar alterações" });
+    await expect(save).toBeEnabled();
+    await expect(save).toBeInViewport();
+    await page.getByRole("checkbox", { name: "Documento do rateio arquivado" }).check();
     await page.getByLabel("Nome do lançamento", { exact: true }).fill(`${income} editada`);
-    await page.getByLabel("Documento (opcional)").fill("Recibo 7");
-    await page.getByRole("button", { name: "Salvar alterações" }).click();
+    await save.click();
     await expect(page.getByText("Alterações salvas.")).toBeVisible();
     await expect(page.getByRole("heading", { name: `${income} editada` })).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Número do documento (opcional)")).toHaveValue("Recibo 7");
+    await expect(page.getByRole("checkbox", { name: "Documento do rateio arquivado" })).toBeChecked();
     // o histórico de alterações registra a edição
     await expect(page.getByRole("region", { name: "Histórico de alterações" })).toContainText(/edit|alter/i);
     await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Lançamentos" }).click();
@@ -140,8 +147,10 @@ test("mostrar e ocultar colunas: por visão, guardado entre visitas", async ({ p
   await page.goto("/financeiro/lancamentos/movimentacoes");
   await search(page, name);
   const table = entriesTable(page);
+  const columns = page.getByRole("button", { name: /^Colunas/ });
+  const initiallyHidden = Number((await columns.innerText()).match(/(\d+) ocultas?/)?.[1] ?? 0);
   const toggle = async (label: string) => {
-    await page.getByRole("button", { name: /^Colunas/ }).click();
+    await columns.click();
     await page.getByRole("menuitemcheckbox", { name: label }).click();
     await page.keyboard.press("Escape");
   };
@@ -149,7 +158,8 @@ test("mostrar e ocultar colunas: por visão, guardado entre visitas", async ({ p
   await toggle("Forma pgto");
   await expect(table.getByRole("columnheader", { name: /Forma pgto/ })).toHaveCount(0);
   await expect(entryRow(page, name)).not.toContainText("PIX");
-  await expect(page.getByRole("button", { name: /^Colunas/ })).toContainText("1 oculta");
+  const hidden = initiallyHidden + 1;
+  await expect(columns).toContainText(`${hidden} ${hidden === 1 ? "oculta" : "ocultas"}`);
   await page.reload();
   await expect(table.getByRole("columnheader", { name: /Forma pgto/ })).toHaveCount(0);
   // a outra visão tem a escolha dela

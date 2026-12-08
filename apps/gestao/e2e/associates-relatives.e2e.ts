@@ -70,6 +70,11 @@ async function createYouth(page: Page, name: string, branch = "Lobinho") {
   await chooseOption(page, "Ramo, seção e equipe", branch);
   await page.getByRole("button", { name: "Cadastrar associado" }).click();
   await expect(page).toHaveURL(/\/associados\/[0-9a-f-]{36}$/);
+  if (branch !== "Adulto") {
+    psql(
+      `update public.associates set registration = 'definitivo' where group_id = ${group} and name = ${literal(name)};`,
+    );
+  }
 }
 
 const relativesTable = (page: Page) => page.getByRole("table", { name: "Familiares do jovem" });

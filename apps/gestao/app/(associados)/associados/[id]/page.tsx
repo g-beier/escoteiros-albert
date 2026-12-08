@@ -21,7 +21,7 @@ import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
-import { transitionOf, transitionWindow } from "@/lib/associates/alerts";
+import { provisionalRegistrationDueOn, transitionOf, transitionWindow } from "@/lib/associates/alerts";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { associateAudiences, scouterSections } from "@/lib/associates/controls";
 import {
@@ -86,6 +86,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       .join(" › ");
   const canEdit = member.associates.canWrite;
   const transition = transitionOf(associate, today);
+  const provisionalDueOn = provisionalRegistrationDueOn(associate);
   const span = youth ? transitionWindow(associate) : null;
   const scouterOf = youth ? [] : (scouterSections(functions, today).get(id) ?? []);
   const lifeNow = lifeSummary({
@@ -150,6 +151,11 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             </Fact>
             {associate.nickname && <Fact label="Apelido">{titleCasePt(associate.nickname)}</Fact>}
             <Fact label="Registro">{associate.registration ? registrationLabels[associate.registration] : "—"}</Fact>
+            {provisionalDueOn && (
+              <Fact label="Prazo do registro provisório">
+                <span className="num">{dateBR(provisionalDueOn)}</span>
+              </Fact>
+            )}
             <Fact label="Promessa">
               <span className="num">{associate.promise_date ? dateBR(associate.promise_date) : "—"}</span>
             </Fact>

@@ -36,7 +36,7 @@ function sectionOptions(sections: SectionItem[], currentId: string | null) {
 }
 
 /**
- * Funções do adulto (escotista de uma seção, dirigente), atuais e encerradas. Quem edita adiciona e, por linha, só
+ * Funções do adulto (escotista de uma seção, diretor), atuais e encerradas. Quem edita adiciona e, por linha, só
  * "Editar": encerrar e apagar ficam no diálogo de edição. O escotista conta no efetivo da seção (Configurações › Seções).
  */
 export function AssociateFunctions({
@@ -66,7 +66,7 @@ export function AssociateFunctions({
       <SectionHeader
         title="Funções"
         titleId="functions-title"
-        description="Escotista (de uma seção), dirigente, honorífico ou comissão fiscal, com início e fim."
+        description="Funções atuais e encerradas, com datas de início e fim."
       >
         <SectionCount>
           {active} {active === 1 ? "ativa" : "ativas"}
@@ -256,7 +256,7 @@ function FunctionDialog({
       description={
         fn
           ? "Corrige a função. Fim vazio: em exercício."
-          : "Um adulto pode ter várias funções ao mesmo tempo, inclusive escotista e dirigente."
+          : "Um adulto pode ter várias funções ao mesmo tempo, inclusive escotista e diretor."
       }
     >
       <Field id="function-kind" label="Tipo">

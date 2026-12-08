@@ -18,7 +18,7 @@ import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows, type 
 
 export type ControlBlocksInput = {
   /** Na ordem da lista (por nome). */
-  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section">[];
+  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section" | "registration">[];
   functions: AssociateFunction[];
   /** Vínculos jovem × familiar (só usados na aba Jovens). */
   links: RelativeLink[];
@@ -48,6 +48,7 @@ export function controlBlocks({
   const activeRelatives = activeRelativeIds(youthLinks, activeAssociates);
 
   const blocks: MatrixBlock[] = associates
+    .filter((a) => a.branch === "adulto" || a.registration === "definitivo")
     .map((a): MatrixPerson => {
       const own = kinds.get(a.id);
       const detail =

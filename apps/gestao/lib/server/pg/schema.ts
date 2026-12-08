@@ -433,8 +433,9 @@ export type Tables = {
     description: string;
     associate_id: string | null;
     debt_id: string | null;
-    document_filed: boolean | null;
+    document_filed: boolean;
     revenue_invoice_id: string | null;
+    document: string | null;
   };
   fee_adult_payers: {
     group_id: string;
@@ -803,7 +804,7 @@ export type Tables = {
     entry_id: string | null;
     validity_item_id: string;
     year_item_id: string;
-    previous_validity: Json;
+    previous_validity: Json | null;
     previous_year: Json | null;
     next_validity: Json;
     next_year: Json;
@@ -1551,6 +1552,7 @@ export type Functions = {
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
   set_payment_method_default_account: { Args: { p_payment_method_id: string; p_account_id: string }; Returns: undefined };
   set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string }; Returns: undefined };
+  set_split_document: { Args: { p_group_id: string; p_split_ids: string[]; p_document: string; p_file: boolean }; Returns: number };
   set_split_documents_filed: { Args: { p_group_id: string; p_split_ids: string[]; p_filed: boolean }; Returns: number };
   set_splits_associate: { Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string }; Returns: number };
   set_splits_category: { Args: { p_group_id: string; p_split_ids: string[]; p_category_id: string }; Returns: number };

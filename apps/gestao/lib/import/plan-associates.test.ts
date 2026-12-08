@@ -108,7 +108,7 @@ describe("funcoes.csv", () => {
       "pessoa desligada: reingresse antes de importar a função",
       '"Ninguém" não encontrada (cadastre em pessoas.csv)',
       'seção "Tropa Inexistente" não cadastrada (cadastre em secoes.csv ou pessoas.csv)',
-      "só dirigente é eleito",
+      "só diretor é eleito",
     ]);
   });
 

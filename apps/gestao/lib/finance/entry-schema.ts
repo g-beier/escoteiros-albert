@@ -18,7 +18,7 @@ export const entrySchema = z
     paymentMethodId: z.uuid({ message: "Escolha a forma de pagamento." }),
     accountId: z.uuid({ message: "Escolha a conta." }),
     document: z.string().trim().max(60).optional(),
-    documentFiled: z.boolean(),
+    documentFiled: z.boolean().default(false),
     notes: z
       .string()
       .max(NOTES_MAX, `Observações: no máximo ${NOTES_MAX.toLocaleString("pt-BR")} caracteres.`)
@@ -31,6 +31,8 @@ export const entrySchema = z
           amountCents: nonZeroCents,
           description: z.string().trim().min(2, "Descreva cada rubrica.").max(200),
           associateId: z.uuid().nullable(),
+          document: z.string().trim().max(60).optional(),
+          documentFiled: z.boolean().optional(),
           /** Dívida que este rateio paga (023): mesma rubrica e associado da dívida. */
           debtId: z.uuid().nullable().optional(),
           /** Itens vendidos (só em rubrica que vende itens; a soma = valor do rateio + linhas de dívida da mesma rubrica). */
@@ -85,6 +87,8 @@ export function toRpcSplits(splits: EntryInput["splits"], debtLines: EntryInput[
       amount_cents: s.amountCents,
       description: s.description,
       associate_id: s.associateId,
+      ...(s.document === undefined ? {} : { document: s.document }),
+      ...(s.documentFiled === undefined ? {} : { document_filed: s.documentFiled }),
       debt_id: s.debtId ?? null,
       items: (s.items ?? []).map((item) => ({
         lot_id: item.lotId,

@@ -7,9 +7,6 @@ export type EditableEntry = {
   name: string;
   paymentMethodId: string;
   accountId: string;
-  document: string;
-  documentFiled: boolean;
-  documentedSplitCount?: number;
   notes: string;
   totalCents: number;
   createdAt: string;
@@ -22,6 +19,9 @@ export type EditableEntry = {
     categoryId: string;
     amountCents: number;
     description: string;
+    document: string;
+    documentFiled: boolean;
+    linkedInvoice: string | null;
     associateId: string | null;
     items: SaleItem[];
     /** Dívida que o rateio paga (023). */

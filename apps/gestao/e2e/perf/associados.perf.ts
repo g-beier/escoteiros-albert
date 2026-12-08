@@ -37,6 +37,7 @@ function seed() {
       for n in 1..${PEOPLE} loop
         aid := public.associates_create(gid, '${PREFIX} Jovem ' || lpad(n::text, 4, '0'), branches[1 + n % 4], null, null,
           current_date - (3000 + n * 11), null, current_date - (n * 5), null);
+        update public.associates set registration = 'definitivo' where id = aid;
         perform public.relatives_create(aid, '${PREFIX} Mãe ' || lpad(n::text, 4, '0'), 'mae', null, true, true, null);
         perform public.relatives_create(aid, '${PREFIX} Pai ' || lpad(n::text, 4, '0'), 'pai', null, true, false, null);
       end loop;

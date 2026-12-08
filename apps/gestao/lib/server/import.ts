@@ -320,12 +320,14 @@ export async function exportEntries(db: Db, groupId: string) {
   return rows<EntryExport>(
     db,
     (sql) => sql`
-    select e.id as entry_id, e.entry_date::text as entry_date, e.name, a.name as account, p.name as payment_method, e.document, e.document_filed,
+    select e.id as entry_id, e.entry_date::text as entry_date, e.name, a.name as account, p.name as payment_method,
+      coalesce('NF ' || i.number, s.document) as document, (i.id is not null or s.document_filed) as document_filed,
       s.amount_cents::int as amount_cents, c.code as category_code, c.name as category_name, s.description, x.name as associate, e.notes,
       count(*) over (partition by e.id)::int as split_count
     from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id join public.accounts a on a.id = e.account_id
     join public.payment_methods p on p.id = e.payment_method_id join public.categories c on c.id = s.category_id
     left join public.associates x on x.id = s.associate_id
+    left join public.revenue_invoices i on i.id = s.revenue_invoice_id
     where e.group_id = ${groupId} order by e.entry_date, e.created_at, e.id, s.created_at, s.id limit 50000`,
   );
 }

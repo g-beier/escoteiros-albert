@@ -378,7 +378,7 @@ function AccountRow({
             {group.openCount > 0 && group.openCount < group.debts.length ? `, ${group.openCount} em aberto` : ""})
           </span>
           {group.agreement && (
-            <span className="basis-full pl-5.5 text-xs text-muted-foreground">
+            <span className="basis-full pl-5.5 text-xs whitespace-pre-line text-muted-foreground">
               <span className="font-semibold">Acordo:</span> {group.agreement}
             </span>
           )}

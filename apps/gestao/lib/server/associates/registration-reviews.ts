@@ -4,7 +4,7 @@ import { one, rows, run } from "@/lib/server/pg/db";
 export type RegistrationReview = {
   id: string;
   entryId: string | null;
-  beforeValidity: string;
+  beforeValidity: string | null;
   validity: string;
   beforeYear: number | null;
   year: number;
@@ -27,7 +27,9 @@ export function pendingRegistrationReviews(db: Db, groupId: string) {
     (sql) => sql`
     select r.associate_id as "associateId", a.name
     from public.registration_renewal_reviews r join public.associates a on a.id = r.associate_id
-    where r.group_id = ${groupId} and r.decision is null order by r.created_at, r.id`,
+    where r.group_id = ${groupId} and r.decision is null
+      and (a.branch = 'adulto' or a.registration = 'definitivo')
+    order by r.created_at, r.id`,
   );
 }
 

@@ -253,7 +253,7 @@ export function UnitsTable({
                   {row.write_off_reason && WRITE_OFF_LABELS[row.write_off_reason]} em{" "}
                   <span className="num">{timestampBR(row.written_off_at!)}</span>
                 </span>
-                {row.description && <span>· {row.description}</span>}
+                {row.description && <span className="whitespace-pre-line">· {row.description}</span>}
               </li>
             ))}
           </ul>

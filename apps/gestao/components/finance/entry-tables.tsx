@@ -300,8 +300,6 @@ const selectionOf = (row: AnyRow): [string, SelectedEntry] =>
           entryDate: row.entry_date,
           entryName: row.entry_name,
           paymentMethodName: row.payment_method_name,
-          document: row.document,
-          filed: row.document_filed,
         },
       ]
     : [row.entry_id, { accountName: row.account_name, reconciled: Boolean(row.reconciled) }];
@@ -491,7 +489,7 @@ const LedgerLine = memo(function LedgerLine({
       {show("documentos") && (
         <TableCell className={cell}>
           <span className="inline-flex items-center gap-1.5">
-            <FolderStatus entryId={row.entry_id} filed={row.document_filed} document={row.document} />
+            <FolderStatus entryId={row.entry_id} filed={row.document_filed} />
             <AttachmentClip count={row.attachment_count} />
           </span>
         </TableCell>
@@ -569,7 +567,7 @@ const SplitLine = memo(function SplitLine({
       {show("documentos") && (
         <TableCell className={cell}>
           <span className="inline-flex items-center gap-1.5">
-            <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} document={row.document} />
+            <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} />
             {!continued && <AttachmentClip count={row.attachment_count} />}
           </span>
         </TableCell>
@@ -824,7 +822,7 @@ const LedgerCard = memo(function LedgerCard({
           ]}
         />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <FolderStatus entryId={row.entry_id} filed={row.document_filed} document={row.document} />
+          <FolderStatus entryId={row.entry_id} filed={row.document_filed} />
           <AttachmentClip count={row.attachment_count} />
           {(row.external_ids ?? []).length > 0 && <OfxIds ids={row.external_ids ?? []} />}
         </div>
@@ -918,13 +916,11 @@ const SplitCard = memo(function SplitCard({
             <span className="text-muted-foreground">Associado:</span> {upperCaseName(row.associate_name)}
           </p>
         )}
-        {!continued && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} document={row.document} />
-            <AttachmentClip count={row.attachment_count} />
-            {(row.external_ids ?? []).length > 0 && <OfxIds ids={row.external_ids ?? []} />}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <FolderStatus split={row} entryId={row.entry_id} filed={row.document_filed} />
+          {!continued && <AttachmentClip count={row.attachment_count} />}
+          {!continued && (row.external_ids ?? []).length > 0 && <OfxIds ids={row.external_ids ?? []} />}
+        </div>
       </div>
       {(!continued || row.receiptActions) && (
         <EntryRowActions entryId={row.entry_id} filed={row.document_filed} split={row} />

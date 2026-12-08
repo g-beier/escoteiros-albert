@@ -65,26 +65,6 @@ export async function invoiceYears(db: Db, groupId: string): Promise<number[]> {
   return result.map((row) => row.year);
 }
 
-export async function registerInvoice(
-  db: Db,
-  groupId: string,
-  input: {
-    invoiceGroupId: string | null;
-    categoryId: string | null;
-    month: string;
-    number: string;
-    issuedOn: string;
-    amountCents: number;
-  },
-) {
-  await run(
-    db,
-    (sql) => sql`
-    select public.revenue_invoice_register_for_scope(${groupId}::uuid, ${input.invoiceGroupId}::uuid, ${input.categoryId}::uuid,
-      ${input.month}::date, ${input.number}, ${input.issuedOn}::date, ${input.amountCents}::bigint)`,
-  );
-}
-
 export function invoicesForYear(db: Db, groupId: string, year: number) {
   return rows<{
     id: string;

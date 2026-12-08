@@ -14,7 +14,7 @@ import { count, one, rows, rpc, run } from "@/lib/server/pg/db";
 // escritas só pelas funções auditadas associates_* (conferem `can_manage_associates`).
 
 const PROFILE_COLUMNS =
-  "id, name, branch, active, section_id, section, patrol_id, patrol, birth_date, promise_date, joined_on, notes, left_on, review_status, transition_started_on, registration, nickname";
+  "id, name, branch, active, section_id, section, patrol_id, patrol, birth_date, promise_date, joined_on, notes, left_on, review_status, transition_started_on, registration, nickname, (created_at at time zone 'America/Sao_Paulo')::date as registered_on";
 
 /** Associados do grupo (ativos e desligados), por nome. */
 export async function list(db: Db, groupId: string): Promise<AssociateProfile[]> {

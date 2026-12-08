@@ -346,6 +346,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     const follow = text(formData, "follow") === "evento";
     const people = follow ? responsibles(formData) : [];
     const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
+    const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", 160) : "";
     const origins = follow ? parseOrigins(text(formData, "origins")) : [];
     const taskId = optionalId(formData, "taskId");
     if (follow) {
@@ -371,7 +372,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         planId: event.planId,
         kind: "evento",
         cadence: current?.cadence ?? "mensal",
-        title: event.title,
+        title: followTitle,
         short: current?.short ?? "",
         eventId,
         startsOn,

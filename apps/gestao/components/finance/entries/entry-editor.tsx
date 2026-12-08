@@ -12,7 +12,7 @@ import {
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
-import { deleteEntry, setDocumentFiled, setSplitsFiled } from "@/app/actions";
+import { deleteEntry, setSplitsFiled } from "@/app/actions";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import {
   Dialog,
@@ -52,8 +52,6 @@ export type SelectedEntry = {
   entryDate?: string;
   entryName?: string;
   paymentMethodName?: string;
-  document?: string | null;
-  filed?: boolean;
 };
 
 type ReceiptTarget = { entryId: string; entryName: string; defaults: ReceiptDefaults };
@@ -67,7 +65,7 @@ type ListApi = {
   detailHref: (entryId: string) => string;
   requestDelete: (entryId: string) => void;
   requestReceipt: (target: ReceiptTarget) => void;
-  toggleFiled: (entryId: string, filed: boolean, splitId?: string) => void;
+  toggleFiled: (entryId: string, filed: boolean, splitId: string) => void;
   busyEntryId: string | null;
   /** Seleção para ações em lote (Editor ou mais): lançamentos em Movimentações, rateios no Detalhamento. */
   selected: Map<string, SelectedEntry>;
@@ -148,7 +146,7 @@ export function EntryListProvider({
     toggleFiled: (entryId, filed, splitId) => {
       setBusyEntryId(entryId);
       startTransition(async () => {
-        const result = splitId ? await setSplitsFiled([splitId], filed) : await setDocumentFiled(entryId, filed);
+        const result = await setSplitsFiled([splitId], filed);
         if (result.error) toast.error(result.error);
         else api.reloadList();
         setBusyEntryId(null);
@@ -321,17 +319,7 @@ export function ReviewMark({ entryId, status }: { entryId: string; status?: stri
   );
 }
 
-export function FolderStatus({
-  entryId,
-  filed,
-  document,
-  split,
-}: {
-  entryId: string;
-  filed: boolean;
-  document: string | null;
-  split?: SplitRow;
-}) {
+export function FolderStatus({ entryId, filed, split }: { entryId: string; filed: boolean; split?: SplitRow }) {
   const { canEdit, toggleFiled, busyEntryId } = useList();
   const label = filed ? "Arquivado" : "Pendente";
   const variant = filed ? "success" : "caution";
@@ -343,7 +331,7 @@ export function FolderStatus({
   const action = filed ? "Marcar documento como pendente" : "Marcar documento como arquivado";
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      {canEdit && !split?.revenue_invoice_id ? (
+      {canEdit && split && !split.revenue_invoice_id ? (
         <Badge
           size="md"
           variant={variant}
@@ -352,9 +340,9 @@ export function FolderStatus({
             <button
               type="button"
               disabled={busyEntryId === entryId}
-              onClick={() => toggleFiled(entryId, !filed, split?.split_id)}
+              onClick={() => toggleFiled(entryId, !filed, split.split_id)}
               title={action}
-              aria-label={`${label}${document ? `, ${document}` : ""}. ${action}`}
+              aria-label={`${label}. ${action}`}
             />
           }
         >
@@ -366,11 +354,6 @@ export function FolderStatus({
           {icon}
           {label}
         </Badge>
-      )}
-      {document && (
-        <span className="max-w-32 truncate text-muted-foreground" title={document}>
-          {document}
-        </span>
       )}
     </span>
   );
@@ -420,14 +403,15 @@ export function useEntryActionGroups() {
           onSelect: () => router.push(detailHref(entryId)),
         },
         canEdit &&
-          !split?.revenue_invoice_id && {
+          split &&
+          !split.revenue_invoice_id && {
             label: (
               <>
                 {filed ? <IconFolderExclamation /> : <IconFolderCheck />}{" "}
                 {filed ? "Marcar documento como pendente" : "Marcar documento como arquivado"}
               </>
             ),
-            onSelect: () => toggleFiled(entryId, !filed, split?.split_id),
+            onSelect: () => toggleFiled(entryId, !filed, split.split_id),
           },
       ],
       [

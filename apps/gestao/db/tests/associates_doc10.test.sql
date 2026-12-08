@@ -18,7 +18,7 @@ select is((select details->'after'->>'nickname' from public.audit_events where e
 
 select public.associates_add_function(:'davi', 'dirigente', 'Presidente', null, null, true) as f_dir \gset
 select is((select elected from public.associate_function_rows where id = :'f_dir'), true, 'dirigente eleito');
-select throws_like(format($$select public.associates_add_function(%L, 'honorifico', null, null, null, true)$$, :'davi'), 'Só a função de dirigente é eleita%', 'só dirigente é eleito');
+select throws_like(format($$select public.associates_add_function(%L, 'honorifico', null, null, null, true)$$, :'davi'), 'Só a função de diretor é eleita%', 'só dirigente é eleito');
 select lives_ok(format($$select public.associates_add_function(%L, 'colaborador', null, null)$$, :'davi'), 'colaborador sem seção');
 select lives_ok(format($$select public.associates_add_function(%L, 'contribuinte', null, null)$$, :'davi'), 'contribuinte sem seção');
 select lives_ok(format($$select public.associates_update_function(%L, 'dirigente', null, 'Presidente', null, null, false)$$, :'f_dir'), 'desmarca eleito');

@@ -12,9 +12,9 @@ import { BRANCH_COLORS } from "@/lib/associates/reports";
 // borda de cima sobrepõe a de baixo do vizinho, sem dobrar), para a tabela continuar fechada quando pula de página.
 
 const BIRTH = 25 * MM;
-const AGE = 30 * MM;
+const AGE = 38 * MM;
 const PERIOD = 42 * MM;
-const NAME_FIT = 38;
+const NAME_FIT = 34;
 /** Contorno de cada bloco: esquerda e cima (as células fecham direita e baixo); sobe uma linha sobre o vizinho. */
 const FRAME = { borderTopWidth: LINE, borderLeftWidth: LINE, borderColor: "#000", marginTop: -LINE };
 

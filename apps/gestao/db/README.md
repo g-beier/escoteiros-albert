@@ -6,9 +6,9 @@
 - `tests/`: pgTAP e scripts psql (`npm run test:db`), sempre dentro de `begin … rollback`.
 - `compose.yaml` + `docker/`: infra local (Postgres 17 com pgTAP, Azurite).
 
-Não há migrations nem histórico de versões: como o Gestão ainda não foi publicado, o banco começa a partir de uma
-fotografia completa. Ao mudar o schema, atualize `init/schema.sql` para instalações novas e aplique a alteração SQL
-necessária ao banco local existente sem resetá-lo. `npm run db:init --workspace=@geas/gestao` inicializa somente
+O banco começa a partir de uma fotografia completa em `init/schema.sql`. Os scripts de `migrations/` são aplicados
+manualmente nos bancos existentes quando há dados a migrar. Ao mudar o schema, atualize também `init/schema.sql` para
+instalações novas. `npm run db:init --workspace=@geas/gestao` inicializa somente
 bancos vazios; `npm run infra:reset` é explícito e apaga todos os dados locais.
 
 ## Papéis

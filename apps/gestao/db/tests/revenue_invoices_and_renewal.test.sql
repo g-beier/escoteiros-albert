@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(40);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -69,9 +69,58 @@ select ok(not (select document_filed from public.entry_split_rows where split_id
   'o outro rateio permanece pendente');
 select ok(not (select document_filed from public.ledger_entry_rows where entry_id = :'mixed_entry'),
   'a movimentação continua pendente quando falta o documento de um rateio');
+select is((select pending_cents from public.revenue_invoice_group_totals
+  where invoice_group_id = :'invoice_group' and reference_month = '2018-12-01'),
+  3000::bigint, 'arquivar sem número não documenta a receita para fins de nota fiscal');
+select public.update_ledger_entry(:'mixed_entry', '2018-12-11', 'Receita com dois rateios', :'pix_a', 'NF 14', false, 3000,
+  jsonb_build_array(
+    jsonb_build_object('category_id', :'cat_r', 'amount_cents', 1000, 'description', 'Parcela A'),
+    jsonb_build_object('category_id', :'cat_r2', 'amount_cents', 2000, 'description', 'Parcela B')),
+  :'acc_a');
+select is((select issued_cents from public.revenue_invoice_group_totals
+  where invoice_group_id = :'invoice_group' and reference_month = '2018-12-01'),
+  1000::bigint, 'número e arquivo documentam somente o rateio arquivado');
+select is((select pending_cents from public.revenue_invoice_totals
+  where category_id = :'cat_r2' and reference_month = '2018-12-01'),
+  2000::bigint, 'número sem arquivamento mantém o rateio pendente');
+select split_id as split_b from public.entry_split_rows where entry_id = :'mixed_entry' and description = 'Parcela B' \gset
 select public.set_split_documents_filed(:'gid_a', array[:'split_b']::uuid[], true);
 select ok((select document_filed from public.ledger_entry_rows where entry_id = :'mixed_entry'),
   'a movimentação fica documentada quando todos os rateios estão cobertos');
+
+select public.create_ledger_entry(:'gid_a', '2018-12-12', 'Outro recebimento da mesma nota', :'pix_a', null, false, 1500,
+  jsonb_build_array(jsonb_build_object('category_id', :'cat_r2', 'amount_cents', 1500, 'description', 'Parcela C')),
+  :'acc_a') as other_receipt \gset
+select split_id as numbered_a from public.entry_split_rows where entry_id = :'mixed_entry' and description = 'Parcela A' \gset
+select split_id as numbered_c from public.entry_split_rows where entry_id = :'other_receipt' \gset
+select is(public.set_split_document(:'gid_a', array[:'numbered_a', :'numbered_c']::uuid[], 'NF 99', false),
+  2, 'define a nota em rateios de dois lançamentos');
+select is((select document from public.entry_split_rows where split_id = :'split_b'), 'NF 14',
+  'rateio fora da seleção continua com o documento do lançamento');
+select is((select pending_cents from public.revenue_invoice_group_totals
+  where invoice_group_id = :'invoice_group' and reference_month = '2018-12-01'),
+  1500::bigint, 'salvar o número sozinho preserva a situação de arquivo');
+select is(public.set_split_document(:'gid_a', array[:'numbered_a', :'numbered_c']::uuid[], 'NF 99', true),
+  1, 'arquiva somente o rateio que ainda estava pendente');
+select is((select issued_cents from public.revenue_invoice_group_totals
+  where invoice_group_id = :'invoice_group' and reference_month = '2018-12-01'),
+  4500::bigint, 'soma o valor documentado dos rateios com número próprio ou herdado');
+select split_id as linked_invoice_split from public.entry_split_rows where entry_id = :'revenue_entry' \gset
+select throws_like(format($$select public.set_split_document(%L, array[%L, %L]::uuid[], 'NF 100', true)$$,
+  :'gid_a', :'numbered_c', :'linked_invoice_split'), 'Há rateios com nota fiscal já vinculada%',
+  'protege notas já vinculadas e rejeita toda a seleção');
+select public.update_ledger_entry(:'other_receipt', '2018-12-12', 'Recebimento revisado', :'pix_a', null, false, 1500,
+  jsonb_build_array(jsonb_build_object('category_id', :'cat_r2', 'amount_cents', 1500, 'description', 'Parcela C')),
+  :'acc_a');
+select is((select document from public.entry_split_rows where entry_id = :'other_receipt'), 'NF 99',
+  'editar o lançamento preserva a nota do rateio inalterado');
+select public.update_ledger_entry(:'other_receipt', '2018-12-12', 'Recebimento com documento removido', :'pix_a', 'NF do lançamento', true, 1500,
+  jsonb_build_array(jsonb_build_object('category_id', :'cat_r2', 'amount_cents', 1500, 'description', 'Parcela C',
+    'document', '', 'document_filed', false)), :'acc_a');
+select is((select document from public.entry_split_rows where entry_id = :'other_receipt'), null::text,
+  'limpar o documento do rateio não repõe o número antigo');
+select ok(not (select document_filed from public.entry_split_rows where entry_id = :'other_receipt'),
+  'desmarcar o arquivamento no rateio prevalece sobre o parâmetro legado do lançamento');
 
 select public.associates_create(:'gid_a', 'Pioneiro de teste', 'pioneiro', null, null, null, null, null, null) as aid \gset
 select public.control_item_create(:'gid_a', 'Controle familiar de teste', 'etapa', 'administrativa',
@@ -89,6 +138,9 @@ select is((select financial from public.relative_links where id = :'link_id'), f
 
 select id as valid_id from public.control_items where group_id = :'gid_a' and name = 'Validade do registro' \gset
 select id as year_id from public.control_items where group_id = :'gid_a' and name = 'Ano-base do registro' \gset
+select tests.logout() \gset
+update public.control_items set directorate = 'financeira' where id in (:'valid_id', :'year_id');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.control_status_set(:'aid', :'valid_id', 'ok', current_date, '2024-02-29', null);
 select gen_random_uuid() as request_id \gset
 select jsonb_build_array(jsonb_build_object('category_id', :'cat_d', 'amount_cents', -5000,
@@ -105,5 +157,18 @@ select is(public.registration_renew(:'request_id', :'gid_a', :'aid', current_dat
 select public.registration_renewal_review(:'request_id', 'undo', null, null, 'Registro duplicado');
 select is((select valid_until from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
   '2024-02-29'::date, 'desfazer restaura a validade anterior');
+
+select tests.logout() \gset
+delete from public.control_statuses where associate_id = :'aid' and item_id in (:'valid_id', :'year_id');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select gen_random_uuid() as provisional_request \gset
+select public.registration_renew(:'provisional_request', :'gid_a', :'aid', current_date, 'Primeira renovação', :'pix_a',
+  null, false, -5000, :'renewal_splits', :'acc_a', null) as provisional_entry \gset
+select is((select valid_until from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  (current_date + interval '12 months')::date, 'registro provisório sem validade anterior conta da data do lançamento');
+select is((select registration::text from public.associates where id = :'aid'), 'provisorio', 'renovação mantém situação cadastral');
+select public.registration_renewal_review(:'provisional_request', 'undo', null, null, 'Cancelar atualização da ficha');
+select is((select count(*) from public.control_statuses where associate_id = :'aid' and item_id in (:'valid_id', :'year_id')),
+  0::bigint, 'desfazer remove tanto a nova validade quanto o novo ano-base');
 select * from finish();
 rollback;

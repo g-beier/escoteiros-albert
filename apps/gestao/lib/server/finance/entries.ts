@@ -194,6 +194,9 @@ type EntrySplitRow = {
   id: string;
   items: { lot_id: string; quantity: number; unit_price_cents: number }[];
   debt_id: string | null;
+  document: string | null;
+  document_filed: boolean;
+  linked_invoice: string | null;
 };
 
 /** Carrega um lançamento com seus rateios na ordem em que foram gravados (RLS restringe ao grupo). */
@@ -204,9 +207,6 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     name: string;
     payment_method_id: string;
     account_id: string;
-    document: string | null;
-    document_filed: boolean;
-    documented_split_count: number;
     notes: string | null;
     total_cents: number;
     created_at: string;
@@ -217,12 +217,12 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
   }>(
     db,
     (sql) => sql`
-    select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.document, e.document_filed, e.notes, e.total_cents, e.created_at,
+    select e.id, e.entry_date, e.name, e.payment_method_id, e.account_id, e.notes, e.total_cents, e.created_at,
       e.updated_at, e.review_status, e.review_note,
-      (select count(*)::int from public.entry_splits s where s.entry_id = e.id
-        and (s.revenue_invoice_id is not null or coalesce(s.document_filed, e.document_filed))) as documented_split_count,
       coalesce((select json_agg(json_build_object('id', s.id, 'category_id', s.category_id, 'amount_cents', s.amount_cents,
         'description', s.description, 'associate_id', s.associate_id, 'created_at', s.created_at, 'debt_id', s.debt_id,
+        'document', s.document, 'document_filed', s.document_filed,
+        'linked_invoice', (select 'NF ' || i.number from public.revenue_invoices i where i.id = s.revenue_invoice_id),
         'items', coalesce((select json_agg(json_build_object('lot_id', i.lot_id, 'quantity', i.quantity, 'unit_price_cents', i.unit_price_cents)
           order by i.position) from public.entry_sale_items i where i.split_id = s.id), '[]')))
         from public.entry_splits s where s.entry_id = e.id), '[]') as entry_splits
@@ -251,9 +251,6 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
     name: data.name,
     paymentMethodId: data.payment_method_id,
     accountId: data.account_id,
-    document: data.document ?? "",
-    documentFiled: data.document_filed,
-    documentedSplitCount: data.documented_split_count,
     notes: data.notes ?? "",
     totalCents: data.total_cents,
     createdAt: data.created_at,
@@ -264,6 +261,9 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
       categoryId: s.category_id,
       amountCents: s.amount_cents,
       description: s.description,
+      document: s.document ?? "",
+      documentFiled: s.document_filed,
+      linkedInvoice: s.linked_invoice,
       associateId: s.associate_id,
       items: s.items.map((item) => ({
         lotId: item.lot_id,
@@ -316,7 +316,7 @@ export async function history(db: Db, entryId: string): Promise<AuditRow[]> {
 /** Pendência de documentação agregada por lançamento ou por rateio, sem carregar dados de conciliação. */
 export async function listStats(db: Db, groupId: string, view: EntryView = "movimentacoes") {
   const stats = await one<{ pending: number; first: string | null; last: string | null }>(db, (sql) => {
-    const pendingSplit = sql`s.revenue_invoice_id is null and not coalesce(s.document_filed, e.document_filed)`;
+    const pendingSplit = sql`s.revenue_invoice_id is null and not s.document_filed`;
     const pending =
       view === "detalhamento"
         ? pendingSplit
@@ -425,10 +425,6 @@ export async function removeMany(db: Db, groupId: string, entryIds: string[]): P
   };
 }
 
-export async function setDocumentFiled(db: Db, entryId: string, filed: boolean) {
-  await rpc(db, "set_entry_document_filed", { p_entry_id: entryId, p_filed: filed });
-}
-
 /** Lançamento do registro rápido (049): uma rubrica, conta padrão da forma ou "A definir"; fica para revisar. */
 export type QuickEntryInput = {
   date: string;
@@ -490,13 +486,6 @@ export async function moveToAccount(db: Db, entryIds: string[], accountId: strin
 // Ações em lote (012): devolvem quantos lançamentos mudaram; os que já estavam assim ficam de fora.
 
 /** Documentos arquivados na pasta (ou pendentes). */
-export async function setDocumentsFiled(db: Db, groupId: string, entryIds: string[], filed: boolean): Promise<number> {
-  return (await rpc(db, "set_entries_document_filed", {
-    p_group_id: groupId,
-    p_entry_ids: entryIds,
-    p_filed: filed,
-  })) as number;
-}
 
 /** Forma de pagamento (não muda a conta nem a conciliação). */
 export async function setPaymentMethod(
@@ -550,8 +539,6 @@ export async function mergeEntries(
     name: string;
     accountId: string;
     paymentMethodId: string;
-    document: string;
-    filed: boolean;
     notes: string;
   },
 ): Promise<string> {
@@ -563,8 +550,6 @@ export async function mergeEntries(
       name: entry.name,
       account_id: entry.accountId,
       payment_method_id: entry.paymentMethodId,
-      document: entry.document,
-      filed: entry.filed,
       notes: entry.notes,
     },
   })) as string;
@@ -581,4 +566,13 @@ export async function setSplitDocumentsFiled(db: Db, groupId: string, splitIds: 
     (sql) => sql`
     select public.set_split_documents_filed(${groupId}::uuid, ${splitIds}::uuid[], ${filed})`,
   );
+}
+
+export function setSplitDocument(db: Db, groupId: string, splitIds: string[], document: string, file: boolean) {
+  return rpc(db, "set_split_document", {
+    p_group_id: groupId,
+    p_split_ids: splitIds,
+    p_document: document,
+    p_file: file,
+  });
 }

@@ -25,8 +25,6 @@ export function DeletedEntryDetails({ deleted, names }: { deleted: DeletedEntry;
     ["Nome do lançamento", snapshot.name ?? "—"],
     ["Conta", nameOf(names.accounts, snapshot.account_id)],
     ["Forma de pagamento", nameOf(names.paymentMethods, snapshot.payment_method_id)],
-    ["Documento", snapshot.document?.trim() || "—"],
-    ["Documento arquivado", snapshot.document_filed ? "Sim" : "Não"],
     ["Total", money(total / 100)],
   ];
   return (
@@ -89,7 +87,12 @@ export function DeletedEntryDetails({ deleted, names }: { deleted: DeletedEntry;
               {snapshot.splits!.map((split, index) => (
                 <TableRow key={index}>
                   <TableCell className="whitespace-normal">{nameOf(names.categories, split.category_id)}</TableCell>
-                  <TableCell className="whitespace-normal">{split.description?.trim() || "—"}</TableCell>
+                  <TableCell className="whitespace-normal">
+                    {split.description?.trim() || "—"}
+                    <div className="text-xs text-muted-foreground">
+                      {(split.document_filed ?? snapshot.document_filed) ? "Arquivado" : "Pendente"}
+                    </div>
+                  </TableCell>
                   <TableCell>{nameOf(names.associates, split.associate_id)}</TableCell>
                   <TableCell className="text-right num">{money((split.amount_cents ?? 0) / 100)}</TableCell>
                 </TableRow>

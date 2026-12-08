@@ -123,16 +123,6 @@ export async function deleteEntry(entryId: unknown): Promise<Result> {
   });
 }
 
-export async function setDocumentFiled(entryId: unknown, filed: unknown): Promise<Result> {
-  return withMember(memberOrError, async ({ db }) => {
-    const value = z.boolean().safeParse(filed);
-    if (!value.success) throw new InputError("Dados inválidos.");
-    await entries.setDocumentFiled(db, readId(entryId, "Dados inválidos."), value.data);
-    revalidatePath("/", "layout");
-    return { success: true };
-  });
-}
-
 export type MoveResult = { error?: string; moved?: number; unchanged?: number; unlinked?: number };
 
 /** Move vários lançamentos para outra conta (ex.: os que ficaram em "A definir"); conciliados perdem o vínculo. */
@@ -215,21 +205,6 @@ const bulkIds = (input: unknown, what: string) =>
     .safeParse(input);
 type BulkResult = { error?: string; changed?: number };
 
-/** Lote: documentos arquivados na pasta ou pendentes. */
-export async function setEntriesFiled(entryIds: unknown, filed: unknown): Promise<BulkResult> {
-  const ids = bulkIds(entryIds, "lançamento");
-  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
-  if (typeof filed !== "boolean") return { error: "Escolha arquivado ou pendente." };
-  return withMember(
-    () => financeAdminOrError(),
-    async ({ db, groupId }) => {
-      const changed = await entries.setDocumentsFiled(db, groupId, ids.data, filed);
-      revalidatePath("/", "layout");
-      return { changed };
-    },
-  );
-}
-
 export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise<BulkResult> {
   const ids = bulkIds(splitIds, "rateio");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
@@ -238,6 +213,19 @@ export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise
     const changed = await entries.setSplitDocumentsFiled(db, groupId, ids.data, filed);
     revalidatePath("/", "layout");
     return { changed: changed ?? 0 };
+  });
+}
+
+export async function setSplitsDocument(splitIds: unknown, document: unknown, file: unknown): Promise<BulkResult> {
+  const ids = bulkIds(splitIds, "rateio");
+  if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
+  const number = z.string().trim().min(1).max(60).safeParse(document);
+  if (!number.success) return { error: "Informe um número de documento de até 60 caracteres." };
+  if (typeof file !== "boolean") return { error: "Indique se os documentos devem ser arquivados." };
+  return withMember(financeEditorOrError, async ({ db, groupId }) => {
+    const changed = await entries.setSplitDocument(db, groupId, ids.data, number.data, file);
+    revalidatePath("/", "layout");
+    return { changed };
   });
 }
 
@@ -320,8 +308,6 @@ const mergeSchema = z.object({
     .max(200, "Nome do lançamento: no máximo 200 caracteres."),
   accountId: z.uuid("Escolha a conta."),
   paymentMethodId: z.uuid("Escolha a forma de pagamento."),
-  document: z.string().trim().max(60, "Documento: no máximo 60 caracteres."),
-  filed: z.boolean(),
   notes: z.string().trim().max(2000, "Observações: no máximo 2.000 caracteres."),
 });
 export type MergeData = z.infer<typeof mergeSchema>;

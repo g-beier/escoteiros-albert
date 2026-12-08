@@ -50,6 +50,8 @@ export function ListCard({
   titleId,
   href,
   linkLabel,
+  description,
+  actions,
   empty,
   children,
   className,
@@ -58,22 +60,32 @@ export function ListCard({
   titleId: string;
   href?: string;
   linkLabel?: string;
+  description?: ReactNode;
+  actions?: ReactNode;
   empty?: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
   return (
     <section aria-labelledby={titleId} className={cn("flex flex-col overflow-hidden surface", className)}>
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
-        <h2 id={titleId} className="m-0 text-sm font-semibold">
-          {title}
-        </h2>
-        {href && (
-          <Link href={href} className="text-xs font-semibold text-primary hover:underline">
-            {linkLabel ?? "Ver todos"}
-          </Link>
+      <header className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
+        <div className="min-w-0">
+          <h2 id={titleId} className="m-0 text-sm font-semibold">
+            {title}
+          </h2>
+          {description && <p className="m-0 text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {(href || actions) && (
+          <div className="flex items-center gap-2">
+            {href && (
+              <Link href={href} className="text-xs font-semibold text-primary hover:underline">
+                {linkLabel ?? "Ver todos"}
+              </Link>
+            )}
+            {actions}
+          </div>
         )}
-      </div>
+      </header>
       {children || <p className="px-4 py-8 text-center text-xs text-muted-foreground">{empty}</p>}
     </section>
   );

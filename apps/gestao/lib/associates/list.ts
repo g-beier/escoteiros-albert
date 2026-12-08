@@ -1,8 +1,8 @@
 import type { FunctionKind } from "./controls";
 import { branchLabels, SCOUT_BRANCHES, type AssociateProfile, type ScoutBranch } from "./model";
 
-// Grupos da lista de associados: só por ramo (sem seção nem equipe). Adultos se dividem em Escotistas, Dirigentes,
-// Honoríficos, Colaboradores, Contribuintes, Comissão fiscal (um adulto com várias funções aparece em cada uma) e Sem função. Na aba Todos, um subtítulo por ramo; na aba de um
+// Grupos da lista de associados: só por ramo (sem seção nem equipe). Adultos se dividem em Escotistas, Diretores,
+// Honoríficos, Colaboradores, Contribuintes, Comissão Fiscal (um adulto com várias funções aparece em cada uma) e Sem função. Na aba Todos, um subtítulo por ramo; na aba de um
 // ramo de jovens, um só grupo; na aba Adultos, só os subgrupos.
 
 export type ListGroup = { key: string; level: "root" | "sub"; label: string; count: number; rows: AssociateProfile[] };
@@ -35,7 +35,7 @@ export function adultGroups(adults: AssociateProfile[], kinds: Map<string, Set<F
     {
       key: "adulto-dirigente",
       level: "sub",
-      label: "Dirigentes",
+      label: "Diretores",
       count: 0,
       rows: sorted.filter((a) => kinds.get(a.id)?.has("dirigente")),
     },
@@ -63,7 +63,7 @@ export function adultGroups(adults: AssociateProfile[], kinds: Map<string, Set<F
     {
       key: "adulto-comissao-fiscal",
       level: "sub",
-      label: "Comissão fiscal",
+      label: "Comissão Fiscal",
       count: 0,
       rows: sorted.filter((a) => kinds.get(a.id)?.has("comissao_fiscal")),
     },

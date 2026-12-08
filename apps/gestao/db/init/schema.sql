@@ -24,6 +24,18 @@ SET row_security = off;
 
 CREATE SCHEMA auth;
 
+CREATE SCHEMA app_private;
+
+CREATE FUNCTION app_private.clean_multiline_text(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select nullif(btrim(replace(replace(coalesce(p_text, ''), E'\r\n', E'\n'), E'\r', E'\n'), E' \t\n\r'), '');
+$$;
+
+REVOKE ALL ON SCHEMA app_private FROM PUBLIC;
+REVOKE ALL ON FUNCTION app_private.clean_multiline_text(text) FROM PUBLIC;
+
 
 --
 -- Name: pt_br; Type: COLLATION; Schema: public; Owner: -
@@ -789,7 +801,7 @@ begin
   if not a.active then raise exception 'Associado desligado: reingresse antes de adicionar função'; end if;
   if p_kind is null then raise exception 'Escolha o tipo da função'; end if;
   perform public.associates_check_function_section(a.group_id, p_kind, p_section_id, null);
-  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de dirigente é eleita'; end if;
+  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de diretor é eleita'; end if;
   if char_length(clean_title) > 80 then raise exception 'Cargo: no máximo 80 caracteres'; end if;
   if p_started_on > current_date then raise exception 'O início da função não pode ser futuro'; end if;
   if public.associates_function_taken(a.id, p_kind, p_section_id, clean_title, null) then raise exception 'O associado já tem esta função ativa'; end if;
@@ -1642,7 +1654,7 @@ begin
   if a.branch <> 'adulto' then raise exception 'Só adultos têm função'; end if;
   if p_kind is null then raise exception 'Escolha o tipo da função'; end if;
   perform public.associates_check_function_section(f.group_id, p_kind, p_section_id, f.section_id);
-  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de dirigente é eleita'; end if;
+  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de diretor é eleita'; end if;
   if char_length(clean_title) > 80 then raise exception 'Cargo: no máximo 80 caracteres'; end if;
   if p_started_on > current_date then raise exception 'O início da função não pode ser futuro'; end if;
   if p_ended_on > current_date then raise exception 'O término da função não pode ser futuro'; end if;
@@ -4161,23 +4173,6 @@ $_$;
 
 
 --
--- Name: entry_split_preserve_document_on_move(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.entry_split_preserve_document_on_move() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-begin
-  if new.entry_id is distinct from old.entry_id and new.document_filed is null then
-    select document_filed into new.document_filed from public.ledger_entries where id = old.entry_id;
-  end if;
-  return new;
-end;
-$$;
-
-
---
 -- Name: fallback_account(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4998,7 +4993,9 @@ begin
         end if;
         splits := splits || jsonb_build_array(jsonb_build_object(
           'category_id', split->>'category_id', 'amount_cents', (split->>'amount_cents')::bigint,
-          'description', split->>'description', 'associate_id', associate_id));
+          'description', split->>'description', 'associate_id', associate_id,
+          'document', case when split ? 'document' then split->>'document' else r->>'document' end,
+          'document_filed', coalesce((split->>'document_filed')::boolean, (r->>'filed')::boolean, false)));
       end loop;
       perform public.create_ledger_entry(p_group_id, (r->>'date')::date, r->>'name', method_id, nullif(r->>'document', ''),
         coalesce((r->>'filed')::boolean, false), (r->>'total_cents')::bigint, splits, account_id, nullif(r->>'notes', ''));
@@ -5762,7 +5759,9 @@ CREATE FUNCTION public.import_text(p_row jsonb, p_key text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO ''
     AS $$
-  select nullif(regexp_replace(trim(coalesce(p_row->>p_key, '')), '\s+', ' ', 'g'), '');
+  select case when p_key in ('notes', 'note', 'description', 'materialDescription', 'leftReason')
+    then app_private.clean_multiline_text(p_row->>p_key)
+    else nullif(regexp_replace(trim(coalesce(p_row->>p_key, '')), '\s+', ' ', 'g'), '') end;
 $$;
 
 
@@ -5795,7 +5794,7 @@ begin
     insert into public.inventory_lots(group_id, material_id, location_id, quantity, condition, unit_value_cents, expires_on, acquired_on, origin, supplier,
       invoice, notes, variant, for_sale, sale_price_cents)
     values (m.group_id, m.id, p_location_id, p_quantity, p_condition, p_unit_value_cents, p_expires_on, p_acquired_on, coalesce(p_origin, 'nao_informada'),
-      public.inventory_clean(p_supplier), public.inventory_clean(p_invoice), public.inventory_clean(p_notes), public.inventory_clean(p_variant), sale, price)
+      public.inventory_clean(p_supplier), public.inventory_clean(p_invoice), app_private.clean_multiline_text(p_notes), public.inventory_clean(p_variant), sale, price)
     returning id into result;
   end if;
   perform public.inventory_log(m.group_id, 'entrada', m.id, result, null, p_quantity, null, p_location_id, null, p_condition, null, p_notes,
@@ -5825,8 +5824,8 @@ begin
   perform public.inventory_check_location(m.group_id, p_location_id);
   clean_tag := public.inventory_check_tag(m.group_id, m.id, null, p_tag);
   insert into public.inventory_units(group_id, material_id, location_id, tag, legacy_code, description, condition, unit_value_cents, acquired_on, origin, supplier, invoice, notes)
-  values (m.group_id, m.id, p_location_id, clean_tag, public.inventory_clean(p_legacy_code), public.inventory_clean(p_description), p_condition, p_unit_value_cents,
-    p_acquired_on, coalesce(p_origin, 'nao_informada'), public.inventory_clean(p_supplier), public.inventory_clean(p_invoice), public.inventory_clean(p_notes))
+  values (m.group_id, m.id, p_location_id, clean_tag, public.inventory_clean(p_legacy_code), app_private.clean_multiline_text(p_description), p_condition, p_unit_value_cents,
+    p_acquired_on, coalesce(p_origin, 'nao_informada'), public.inventory_clean(p_supplier), public.inventory_clean(p_invoice), app_private.clean_multiline_text(p_notes))
   returning id into new_id;
   perform public.inventory_log(m.group_id, 'entrada', m.id, null, new_id, 1, null, p_location_id, null, p_condition, null, p_notes,
     jsonb_build_object('tag', clean_tag, 'origin', coalesce(p_origin, 'nao_informada'), 'unit_value_cents', p_unit_value_cents));
@@ -5847,7 +5846,7 @@ declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id);
 begin
   if p_quantity is null or p_quantity < 0 then raise exception 'Informe a quantidade contada'; end if;
   if p_quantity = lot.quantity then raise exception 'A quantidade não mudou'; end if;
-  if public.inventory_clean(p_notes) is null then raise exception 'Explique o ajuste na observação'; end if;
+  if app_private.clean_multiline_text(p_notes) is null then raise exception 'Explique o ajuste na observação'; end if;
   update public.inventory_lots set quantity = p_quantity, updated_at = now() where id = lot.id;
   perform public.inventory_log(lot.group_id, 'ajuste', lot.material_id, lot.id, null, abs(p_quantity - lot.quantity), null, null, null, null, null, p_notes,
     jsonb_build_object('from', lot.quantity, 'to', p_quantity));
@@ -6137,7 +6136,7 @@ begin
   insert into public.inventory_movements(group_id, kind, material_id, lot_id, unit_id, quantity, from_location_id, to_location_id,
     from_condition, to_condition, write_off_reason, notes, details, review_status, reviewed_by, reviewed_at, created_by, channel)
   values (p_group_id, p_kind, p_material_id, p_lot_id, p_unit_id, p_quantity, p_from_location, p_to_location,
-    p_from_condition, p_to_condition, p_reason, public.inventory_clean(p_notes), coalesce(p_details, '{}'::jsonb),
+    p_from_condition, p_to_condition, p_reason, app_private.clean_multiline_text(p_notes), coalesce(p_details, '{}'::jsonb),
     case when reviewed then 'revisado'::public.inventory_review_status else 'para_revisar' end,
     case when reviewed then auth.uid() end, case when reviewed then now() end, auth.uid(), source)
   returning id into new_id;
@@ -6370,7 +6369,7 @@ begin
   if not exists (select 1 from public.inventory_locations where id = p_location_id and group_id = m.group_id) then raise exception 'Divisão não encontrada'; end if;
   select quantity into previous from public.inventory_counts where group_id = m.group_id and year = p_year and material_id = m.id and location_id = p_location_id;
   insert into public.inventory_counts(group_id, year, material_id, location_id, quantity, notes, recorded_by)
-  values (m.group_id, p_year, m.id, p_location_id, p_quantity, public.inventory_clean(p_notes), auth.uid())
+  values (m.group_id, p_year, m.id, p_location_id, p_quantity, app_private.clean_multiline_text(p_notes), auth.uid())
   on conflict (group_id, year, material_id, location_id) do update
     set quantity = excluded.quantity, notes = excluded.notes, recorded_by = excluded.recorded_by, recorded_at = now()
   returning id into result;
@@ -6390,7 +6389,7 @@ CREATE FUNCTION public.inventory_review_movements(p_group_id uuid, p_ids bigint[
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare note text := public.inventory_clean(p_notes); marked integer;
+declare note text := app_private.clean_multiline_text(p_notes); marked integer;
 begin
   if not public.can_manage_inventory(p_group_id) then raise exception 'Apenas o gestor do inventário revisa movimentos'; end if;
   if p_ids is null or cardinality(p_ids) = 0 then raise exception 'Escolha os movimentos a revisar'; end if;
@@ -6482,7 +6481,7 @@ begin
   end if;
   if p_id is null then
     insert into public.inventory_locations(group_id, parent_id, name, description, active, position)
-    values (p_group_id, p_parent_id, clean_name, public.inventory_clean(p_description), coalesce(p_active, true), public.inventory_next_location_position(p_group_id, p_parent_id))
+    values (p_group_id, p_parent_id, clean_name, app_private.clean_multiline_text(p_description), coalesce(p_active, true), public.inventory_next_location_position(p_group_id, p_parent_id))
     returning id into result;
   else
     select parent_id into old_parent from public.inventory_locations where id = p_id and group_id = p_group_id;
@@ -6495,7 +6494,7 @@ begin
       or exists (select 1 from public.inventory_units where location_id = p_id and written_off_at is null)
       or exists (select 1 from public.inventory_locations where parent_id = p_id and active)
     ) then raise exception 'Esvazie a divisão (materiais e subdivisões ativas) antes de inativá-la'; end if;
-    update public.inventory_locations set parent_id = p_parent_id, name = clean_name, description = public.inventory_clean(p_description), active = coalesce(p_active, true),
+    update public.inventory_locations set parent_id = p_parent_id, name = clean_name, description = app_private.clean_multiline_text(p_description), active = coalesce(p_active, true),
       position = case when p_parent_id is distinct from old_parent then public.inventory_next_location_position(p_group_id, p_parent_id) else position end
     where id = p_id;
   end if;
@@ -6530,7 +6529,7 @@ begin
   end if;
   if p_id is null then
     insert into public.inventory_materials(group_id, family_id, name, tracking, consumable, minimum_quantity, description, active, created_by)
-    values (p_group_id, p_family_id, clean_name, p_tracking, coalesce(p_consumable, false), p_minimum_quantity, public.inventory_clean(p_description), coalesce(p_active, true), auth.uid())
+    values (p_group_id, p_family_id, clean_name, p_tracking, coalesce(p_consumable, false), p_minimum_quantity, app_private.clean_multiline_text(p_description), coalesce(p_active, true), auth.uid())
     returning id into result;
     perform public.inventory_log(p_group_id, 'edicao', result, null, null, null, null, null, null, null, null, null,
       jsonb_build_object('action', 'material_created', 'name', clean_name, 'tracking', p_tracking));
@@ -6541,7 +6540,7 @@ begin
       raise exception 'Não é possível trocar o controle (peça/quantidade) de um material que já tem estoque';
     end if;
     update public.inventory_materials set family_id = p_family_id, name = clean_name, tracking = p_tracking, consumable = coalesce(p_consumable, false),
-      minimum_quantity = p_minimum_quantity, description = public.inventory_clean(p_description), active = coalesce(p_active, true), updated_at = now()
+      minimum_quantity = p_minimum_quantity, description = app_private.clean_multiline_text(p_description), active = coalesce(p_active, true), updated_at = now()
     where id = p_id;
     perform public.inventory_log(p_group_id, 'edicao', p_id, null, null, null, null, null, null, null, null, null,
       jsonb_build_object('action', 'material_updated', 'before', to_jsonb(old) - 'group_id' - 'created_by' - 'created_at' - 'updated_at',
@@ -6777,7 +6776,7 @@ begin
   if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
   update public.inventory_lots set unit_value_cents = p_unit_value_cents, expires_on = p_expires_on, acquired_on = p_acquired_on,
     origin = coalesce(p_origin, 'nao_informada'), supplier = public.inventory_clean(p_supplier), invoice = public.inventory_clean(p_invoice),
-    notes = public.inventory_clean(p_notes), variant = public.inventory_clean(p_variant), updated_at = now()
+    notes = app_private.clean_multiline_text(p_notes), variant = public.inventory_clean(p_variant), updated_at = now()
   where id = lot.id;
   perform public.inventory_log(lot.group_id, 'edicao', lot.material_id, lot.id, null, null, null, null, null, null, null, null,
     jsonb_build_object('action', 'lot_updated', 'before', to_jsonb(lot) - 'group_id' - 'created_at' - 'updated_at'));
@@ -6797,9 +6796,9 @@ declare unit public.inventory_units := public.inventory_lock_unit(p_unit_id); cl
 begin
   if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
   clean_tag := public.inventory_check_tag(unit.group_id, unit.material_id, unit.id, p_tag);
-  update public.inventory_units set tag = clean_tag, legacy_code = public.inventory_clean(p_legacy_code), description = public.inventory_clean(p_description),
+  update public.inventory_units set tag = clean_tag, legacy_code = public.inventory_clean(p_legacy_code), description = app_private.clean_multiline_text(p_description),
     unit_value_cents = p_unit_value_cents, acquired_on = p_acquired_on, origin = coalesce(p_origin, 'nao_informada'),
-    supplier = public.inventory_clean(p_supplier), invoice = public.inventory_clean(p_invoice), notes = public.inventory_clean(p_notes), updated_at = now()
+    supplier = public.inventory_clean(p_supplier), invoice = public.inventory_clean(p_invoice), notes = app_private.clean_multiline_text(p_notes), updated_at = now()
   where id = unit.id;
   perform public.inventory_log(unit.group_id, 'edicao', unit.material_id, null, unit.id, null, null, null, null, null, null, null,
     jsonb_build_object('action', 'unit_updated', 'before', to_jsonb(unit) - 'group_id' - 'created_at' - 'updated_at'));
@@ -6996,7 +6995,9 @@ CREATE FUNCTION public.ledger_entry_snapshot(p_entry_id uuid) RETURNS jsonb
     'splits', coalesce((
       select jsonb_agg(jsonb_build_object(
         'category_id', s.category_id, 'amount_cents', s.amount_cents,
-        'description', s.description, 'associate_id', s.associate_id) order by s.created_at, s.id)
+        'description', s.description, 'associate_id', s.associate_id,
+        'document', coalesce((select 'NF ' || i.number from public.revenue_invoices i where i.id = s.revenue_invoice_id), s.document),
+        'document_filed', s.revenue_invoice_id is not null or s.document_filed) order by s.created_at, s.id)
       from public.entry_splits s where s.entry_id = e.id), '[]'::jsonb)
   )
   from public.ledger_entries e where e.id = p_entry_id;
@@ -7235,7 +7236,7 @@ CREATE FUNCTION public.life_expected_branch(p_associate_id uuid, p_branch public
     when not p_active then null
     when p_branch <> 'adulto' then p_branch
     when exists (select 1 from public.associate_functions f where f.associate_id = p_associate_id
-      and f.kind in ('escotista', 'dirigente') and coalesce(f.started_on, '-infinity') <= p_on
+      and f.kind in ('escotista', 'dirigente', 'comissao_fiscal') and coalesce(f.started_on, '-infinity') <= p_on
       and (f.ended_on is null or f.ended_on > p_on)) then 'adulto'::public.scout_branch
   end;
 $$;
@@ -7294,7 +7295,7 @@ CREATE FUNCTION public.life_follow_function() RETURNS trigger
     AS $$
 declare a public.associates%rowtype; on_date date;
 begin
-  if new.kind not in ('escotista', 'dirigente') and (tg_op = 'INSERT' or old.kind not in ('escotista', 'dirigente')) then
+  if new.kind not in ('escotista', 'dirigente', 'comissao_fiscal') and (tg_op = 'INSERT' or old.kind not in ('escotista', 'dirigente', 'comissao_fiscal')) then
     return null;
   end if;
   select * into a from public.associates where id = new.associate_id;
@@ -8103,6 +8104,7 @@ CREATE FUNCTION public.registration_renew(p_request_id uuid, p_group_id uuid, p_
 declare
   person public.associates;
   validity_id uuid;
+  validity_directorate public.directorate;
   year_id uuid;
   old_validity jsonb;
   old_year jsonb;
@@ -8134,22 +8136,28 @@ begin
       and (s->>'associate_id')::uuid = person.id and (s->>'amount_cents')::bigint < 0
   ) then raise exception 'Vincule ao associado um rateio de despesa da renovação.'; end if;
 
-  select id into validity_id from public.control_items
-  where group_id = p_group_id and active and directorate = 'administrativa'
-    and value_kind = 'data' and lower(trim(name)) = 'validade do registro' order by position, id limit 1;
+  select i.id, i.directorate into validity_id, validity_directorate
+  from public.control_items i
+  left join public.control_statuses s on s.item_id = i.id and s.associate_id = person.id
+  where i.group_id = p_group_id and i.active and i.value_kind = 'data'
+    and lower(trim(i.name)) = 'validade do registro'
+    and public.control_item_applies(i.id, public.associate_audience_of(person.id))
+  order by s.valid_until desc nulls last, i.position, i.id
+  limit 1;
   select id into year_id from public.control_items
-  where group_id = p_group_id and active and directorate = 'administrativa'
-    and value_kind = 'ano' and lower(trim(name)) = 'ano-base do registro' order by position, id limit 1;
+  where group_id = p_group_id and active and value_kind = 'ano' and lower(trim(name)) = 'ano-base do registro'
+    and public.control_item_applies(id, public.associate_audience_of(person.id))
+  order by (directorate = validity_directorate) desc, position, id
+  limit 1;
   if validity_id is null or year_id is null
-    or not public.control_item_applies(validity_id, public.associate_audience_of(person.id))
-    or not public.control_item_applies(year_id, public.associate_audience_of(person.id))
   then raise exception 'Configure a validade e o ano-base do registro no Controle de Dados.'; end if;
 
   perform 1 from public.control_statuses where associate_id = person.id and item_id in (validity_id, year_id)
     order by item_id for update;
   old_validity := public.control_status_snapshot(person.id, validity_id);
   old_year := public.control_status_snapshot(person.id, year_id);
-  new_date := ((old_validity->>'valid_until')::date + interval '12 months')::date;
+  new_date := (coalesce((old_validity->>'valid_until')::date,
+    case when person.registration = 'provisorio' then p_date end) + interval '12 months')::date;
   if new_date is null then raise exception 'Informe a validade anterior no Controle de Dados antes de renovar.'; end if;
 
   new_entry := public.create_ledger_entry(p_group_id, p_date, p_name, p_payment_method_id, p_document,
@@ -8184,6 +8192,7 @@ CREATE FUNCTION public.registration_renewal_review(p_id uuid, p_decision text, p
     AS $$
 declare review public.registration_renewal_reviews;
 declare snapshot jsonb;
+declare snapshot_item_id uuid;
 begin
   select * into review from public.registration_renewal_reviews where id = p_id for update;
   if not found or not public.can_manage_associates(review.group_id) then
@@ -8201,14 +8210,18 @@ begin
       raise exception 'A ficha mudou depois da renovação. Confira os valores atuais antes de corrigir.';
     end if;
     if nullif(trim(p_reason), '') is null then raise exception 'Informe o motivo para desfazer.'; end if;
-    for snapshot in select review.previous_validity union all select review.previous_year loop
+    for snapshot_item_id, snapshot in
+      select review.validity_item_id, review.previous_validity
+      union all
+      select review.year_item_id, review.previous_year
+    loop
       if snapshot is null then
-        delete from public.control_statuses where associate_id = review.associate_id and item_id = review.year_item_id;
+        delete from public.control_statuses where associate_id = review.associate_id and item_id = snapshot_item_id;
       else
         update public.control_statuses set status = (snapshot->>'status')::public.control_status,
           status_date = (snapshot->>'status_date')::date, valid_until = (snapshot->>'valid_until')::date,
           value_year = (snapshot->>'value_year')::integer, note = snapshot->>'note', updated_at = now(), updated_by = auth.uid()
-        where associate_id = review.associate_id and item_id = (snapshot->>'item_id')::uuid;
+        where associate_id = review.associate_id and item_id = snapshot_item_id;
       end if;
     end loop;
   elsif p_decision = 'correct' then
@@ -8676,13 +8689,14 @@ CREATE FUNCTION public.restore_split_documents(p_entry_id uuid, p_previous jsonb
     from public.entry_splits s where s.entry_id = p_entry_id
   )
   update public.entry_splits s set
-    document_filed = case when p_preserve_manual then old.document_filed end,
+    document = coalesce(old.document, s.document),
+    document_filed = case when p_preserve_manual then coalesce(old.document_filed, s.document_filed) else s.document_filed end,
     revenue_invoice_id = case when p_preserve_invoice then old.revenue_invoice_id end
   from next_rows new join previous_rows old
     on old.category_id = new.category_id and old.amount_cents = new.amount_cents
     and old.description = new.description and old.associate_id is not distinct from new.associate_id
     and old.debt_id is not distinct from new.debt_id and old.ordinal = new.ordinal
-  where s.id = new.id and (old.document_filed is not null or old.revenue_invoice_id is not null);
+  where s.id = new.id and (old.document is not null or old.document_filed is not null or old.revenue_invoice_id is not null);
 $$;
 
 
@@ -9479,7 +9493,7 @@ begin
     update public.ledger_entries e set document_filed = p_filed, updated_at = now()
     where e.id = any(ids) and (e.document_filed <> p_filed or exists (
       select 1 from public.entry_splits s where s.entry_id = e.id and s.document_filed is distinct from p_filed
-        and s.document_filed is not null
+        and s.revenue_invoice_id is null
     )) returning e.id
   loop
     perform public.set_entry_manual_documents(changed.id);
@@ -9544,8 +9558,10 @@ CREATE FUNCTION public.set_entry_manual_documents(p_entry_id uuid) RETURNS void
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  update public.entry_splits set document_filed = null
-  where entry_id = p_entry_id and document_filed is not null;
+  update public.entry_splits s set document_filed = e.document_filed
+  from public.ledger_entries e
+  where e.id = p_entry_id and s.entry_id = e.id and s.revenue_invoice_id is null
+    and s.document_filed is distinct from e.document_filed;
 $$;
 
 
@@ -9908,8 +9924,64 @@ $$;
 
 
 --
+-- Name: set_split_document(uuid, uuid[], text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_split_document(p_group_id uuid, p_split_ids uuid[], p_document text, p_file boolean) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  ids uuid[] := public.bulk_ids(p_split_ids, 'rateio');
+  clean_document text := nullif(btrim(p_document), '');
+  changed record;
+  total integer := 0;
+begin
+  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para documentar rateios.'; end if;
+  if clean_document is null or char_length(clean_document) > 60 then
+    raise exception 'Informe um número de documento de até 60 caracteres.';
+  end if;
+
+  perform 1 from public.ledger_entries e
+    where e.group_id = p_group_id and exists (select 1 from public.entry_splits s where s.entry_id = e.id and s.id = any(ids))
+    order by e.id for update;
+  if (select count(*) from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
+      where e.group_id = p_group_id and s.id = any(ids)) <> cardinality(ids) then
+    raise exception 'Um dos rateios selecionados mudou ou não está acessível.';
+  end if;
+  if exists (select 1 from public.entry_splits where id = any(ids) and revenue_invoice_id is not null) then
+    raise exception 'Há rateios com nota fiscal já vinculada. Retire esses rateios da seleção.';
+  end if;
+
+  for changed in
+    with previous as (
+      select s.id, s.entry_id, s.document,
+        s.document_filed as filed
+      from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
+      where e.group_id = p_group_id and s.id = any(ids)
+    )
+    update public.entry_splits s
+    set document = clean_document, document_filed = case when p_file then true else s.document_filed end
+    from previous p
+    where p.id = s.id and (s.document is distinct from clean_document or (p_file and not p.filed))
+    returning s.id, s.entry_id, p.document as previous_document, p.filed as previous_filed,
+      (p.filed or coalesce(p_file, false)) as filed
+  loop
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'ledger_entry.split_document_changed', 'ledger_entry', changed.entry_id::text,
+      jsonb_build_object('split_id', changed.id, 'before', changed.previous_document, 'after', clean_document,
+        'before_filed', changed.previous_filed, 'filed', changed.filed));
+    total := total + 1;
+  end loop;
+  return total;
+end;
+$$;
+
+
+--
 -- Name: set_split_documents_filed(uuid, uuid[], boolean); Type: FUNCTION; Schema: public; Owner: -
 --
+
 
 CREATE FUNCTION public.set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
@@ -9933,7 +10005,7 @@ begin
     update public.entry_splits s set document_filed = p_filed
     from public.ledger_entries e
     where e.id = s.entry_id and e.group_id = p_group_id and s.id = any(ids)
-      and s.revenue_invoice_id is null and coalesce(s.document_filed, e.document_filed) is distinct from p_filed
+      and s.revenue_invoice_id is null and s.document_filed is distinct from p_filed
     returning s.id, s.entry_id
   loop
     insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -11052,7 +11124,7 @@ begin
     values (p_group_id, p_plan_id, p_organizer_id, public.tasks_clean(p_title), public.tasks_clean(p_short), p_starts_on,
       nullif(p_ends_on, p_starts_on), public.tasks_clean(p_time_text), public.tasks_clean(p_location),
       public.tasks_clean(p_theme), coalesce(p_highlight, false), p_registration_until, public.tasks_clean(p_link),
-      coalesce(p_attendance, false), public.tasks_clean(p_notes), auth.uid())
+      coalesce(p_attendance, false), app_private.clean_multiline_text(p_notes), auth.uid())
     returning id into saved;
   else
     e := public.task_event_for_edit(p_event_id);
@@ -11062,7 +11134,7 @@ begin
       short = public.tasks_clean(p_short), starts_on = p_starts_on, ends_on = nullif(p_ends_on, p_starts_on),
       time_text = public.tasks_clean(p_time_text), location = public.tasks_clean(p_location),
       theme = public.tasks_clean(p_theme), highlight = coalesce(p_highlight, false), registration_until = p_registration_until,
-      link = public.tasks_clean(p_link), attendance = coalesce(p_attendance, false), notes = public.tasks_clean(p_notes),
+      link = public.tasks_clean(p_link), attendance = coalesce(p_attendance, false), notes = app_private.clean_multiline_text(p_notes),
       updated_at = now()
     where id = e.id returning id into saved;
     -- as ações do evento acompanham a troca de plano
@@ -11373,12 +11445,12 @@ begin
   if p_plan_id is null then
     insert into public.task_plans(group_id, year, title, starts_on, status, notes)
     values (p_group_id, p_year, clean_title, date_trunc('month', p_starts_on)::date, coalesce(p_status, 'rascunho'),
-      public.tasks_clean(p_notes))
+      app_private.clean_multiline_text(p_notes))
     returning id into saved;
     perform public.tasks_audit(p_group_id, 'task_plan.created', 'task_plan', saved, jsonb_build_object('year', p_year));
   else
     update public.task_plans set year = p_year, title = clean_title, starts_on = date_trunc('month', p_starts_on)::date,
-      status = coalesce(p_status, status), notes = public.tasks_clean(p_notes), updated_at = now()
+      status = coalesce(p_status, status), notes = app_private.clean_multiline_text(p_notes), updated_at = now()
     where id = p_plan_id and group_id = p_group_id returning id into saved;
     if saved is null then raise exception 'Plano não encontrado'; end if;
     perform public.tasks_audit(p_group_id, 'task_plan.updated', 'task_plan', saved, jsonb_build_object('year', p_year, 'status', p_status));
@@ -11471,7 +11543,7 @@ begin
       remind_days, notes, position, created_by, unit, group_line, due_kind, pending_fields)
     values (p_group_id, p_plan_id, p_kind, p_cadence, public.tasks_clean(p_title), public.tasks_clean(p_short), p_event_id,
       starts, due, public.tasks_clean(p_date_text), v_months,
-      p_remind_days, public.tasks_clean(p_notes),
+      p_remind_days, app_private.clean_multiline_text(p_notes),
       (select coalesce(max(position), -1) + 1 from public.tasks where plan_id = p_plan_id), auth.uid(),
       v_unit, v_unit = 'secao' and coalesce(p_group_line, false), v_due_kind, v_pending)
     returning id into saved;
@@ -11483,7 +11555,7 @@ begin
       short = public.tasks_clean(p_short), event_id = p_event_id, starts_on = starts, due_on = due,
       date_text = public.tasks_clean(p_date_text),
       months = v_months, remind_days = p_remind_days,
-      notes = public.tasks_clean(p_notes), unit = v_unit, group_line = v_unit = 'secao' and coalesce(p_group_line, false),
+      notes = app_private.clean_multiline_text(p_notes), unit = v_unit, group_line = v_unit = 'secao' and coalesce(p_group_line, false),
       due_kind = v_due_kind, pending_fields = v_pending,
       updated_at = now()
     where id = t.id returning id into saved;
@@ -12164,6 +12236,7 @@ declare split_documents jsonb;
   old_payment_method uuid;
   old_account uuid;
   before_state jsonb;
+  documents_per_split boolean;
 begin
   select group_id, payment_method_id, account_id into entry_group, old_payment_method, old_account
   from public.ledger_entries where id = p_entry_id for update;
@@ -12181,19 +12254,30 @@ begin
 
   before_state := public.ledger_entry_snapshot(p_entry_id);
 
+  -- Chamadas antigas ainda podem informar um documento comum. O formulário envia os dois campos em cada rateio.
+  select not exists (
+    select 1 from jsonb_array_elements(p_splits) split
+    where coalesce(split->>'kind', 'rateio') <> 'divida'
+      and not (split ? 'document' and split ? 'document_filed')
+  ) into documents_per_split;
+
   update public.ledger_entries set
     entry_date = p_entry_date,
     name = trim(p_name),
     account_id = coalesce(p_account_id, old_account),
     payment_method_id = p_payment_method_id,
-    document = nullif(trim(p_document), ''),
-    document_filed = coalesce(p_document_filed, false),
+    document = case when documents_per_split then document else nullif(trim(p_document), '') end,
+    document_filed = case when documents_per_split then document_filed else coalesce(p_document_filed, false) end,
     total_cents = p_total_cents,
     notes = nullif(trim(p_notes), ''),
     updated_at = now()
   where id = p_entry_id;
 
   select coalesce(jsonb_agg(to_jsonb(s)), '[]'::jsonb) into split_documents from public.entry_splits s where s.entry_id = p_entry_id;
+  if documents_per_split then
+    select coalesce(jsonb_agg(value - 'document' - 'document_filed'), '[]'::jsonb)
+    into split_documents from jsonb_array_elements(split_documents);
+  end if;
   delete from public.entry_splits where entry_id = p_entry_id;
   perform public.write_entry_splits(p_entry_id, entry_group, p_splits, before_state->'splits');
   perform public.restore_split_documents(p_entry_id, split_documents, (before_state->>'document_filed')::boolean = coalesce(p_document_filed, false), (before_state->>'entry_date')::date = p_entry_date);
@@ -12329,13 +12413,16 @@ declare
   item_position integer;
   has_items boolean;
   entry_date date;
+  entry_document text;
+  entry_filed boolean;
   line public.debts;
   kept uuid[];
   sale record;
   received bigint;
   owed bigint;
 begin
-  select e.entry_date into entry_date from public.ledger_entries e where e.id = p_entry_id;
+  select e.entry_date, e.document, e.document_filed into entry_date, entry_document, entry_filed
+  from public.ledger_entries e where e.id = p_entry_id;
 
   -- 1. Linhas de dívida do lançamento (fora do caixa): as que saíram do formulário somem (sem pagamento); as outras são
   --    atualizadas ou criadas. Vêm antes dos rateios para a conferência dos itens vendidos.
@@ -12398,8 +12485,11 @@ begin
     has_items := jsonb_typeof(split->'items') = 'array' and jsonb_array_length(split->'items') > 0;
     if split_debt is not null and has_items then raise exception 'Rateio que paga dívida não tem itens vendidos (já saíram na venda)'; end if;
 
-    insert into public.entry_splits (entry_id, category_id, amount_cents, description, associate_id, debt_id)
-    values (p_entry_id, split_category, split_amount, trim(split->>'description'), split_associate, split_debt)
+    if char_length(split->>'document') > 60 then raise exception 'Documento do rateio: no máximo 60 caracteres'; end if;
+    insert into public.entry_splits (entry_id, category_id, amount_cents, description, associate_id, debt_id, document, document_filed)
+    values (p_entry_id, split_category, split_amount, trim(split->>'description'), split_associate, split_debt,
+      case when split ? 'document' then nullif(btrim(split->>'document'), '') else entry_document end,
+      coalesce((split->>'document_filed')::boolean, entry_filed))
     returning id into split_id;
 
     if has_items then
@@ -13018,7 +13108,8 @@ CREATE TABLE public.entry_splits (
     description text NOT NULL,
     associate_id uuid,
     debt_id uuid,
-    document_filed boolean,
+    document text,
+    document_filed boolean DEFAULT false NOT NULL,
     revenue_invoice_id uuid,
     CONSTRAINT entry_splits_amount_cents_check CHECK ((amount_cents <> 0)),
     CONSTRAINT entry_splits_description_check CHECK (((char_length(description) >= 2) AND (char_length(description) <= 200)))
@@ -13255,8 +13346,8 @@ CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
     pm.name AS payment_method_name,
     COALESCE(( SELECT ('NF '::text || i.number)
            FROM public.revenue_invoices i
-          WHERE (i.id = s.revenue_invoice_id)), e.document) AS document,
-    ((s.revenue_invoice_id IS NOT NULL) OR COALESCE(s.document_filed, e.document_filed)) AS document_filed,
+          WHERE (i.id = s.revenue_invoice_id)), s.document) AS document,
+    ((s.revenue_invoice_id IS NOT NULL) OR s.document_filed) AS document_filed,
     e.total_cents AS entry_total_cents,
     s.amount_cents,
     s.description,
@@ -13897,7 +13988,7 @@ CREATE TABLE public.registration_renewal_reviews (
     entry_id uuid,
     validity_item_id uuid NOT NULL,
     year_item_id uuid NOT NULL,
-    previous_validity jsonb NOT NULL,
+    previous_validity jsonb,
     previous_year jsonb,
     next_validity jsonb NOT NULL,
     next_year jsonb NOT NULL,
@@ -14032,7 +14123,10 @@ CREATE VIEW public.revenue_invoice_group_totals WITH (security_invoker='true') A
                 END AS category_id,
             (date_trunc('month'::text, (e.entry_date)::timestamp without time zone))::date AS reference_month,
             (sum(s.amount_cents))::bigint AS cash_cents,
-            (COALESCE(sum(s.amount_cents) FILTER (WHERE ((s.revenue_invoice_id IS NULL) AND (NOT COALESCE(s.document_filed, e.document_filed)))), (0)::numeric))::bigint AS open_cents
+            coalesce(sum(s.amount_cents) filter (where s.revenue_invoice_id is null
+              and (not s.document_filed or nullif(btrim(s.document), '') is null)), 0)::bigint as open_cents,
+            coalesce(sum(s.amount_cents) filter (where s.revenue_invoice_id is null
+              and s.document_filed and nullif(btrim(s.document), '') is not null), 0)::bigint as documented_cents
            FROM (((public.entry_splits s
              JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
              JOIN public.revenue_invoice_eligible_categories c ON (((c.id = s.category_id) AND (c.group_id = e.group_id))))
@@ -14066,7 +14160,7 @@ CREATE VIEW public.revenue_invoice_group_totals WITH (security_invoker='true') A
             cash.reference_month,
             cash.cash_cents,
             cash.open_cents,
-            (0)::bigint AS issued_cents
+            cash.documented_cents AS issued_cents
            FROM cash
         UNION ALL
          SELECT issued.group_id,
@@ -14119,7 +14213,10 @@ CREATE VIEW public.revenue_invoice_totals WITH (security_invoker='true') AS
             s.category_id,
             (date_trunc('month'::text, (e.entry_date)::timestamp without time zone))::date AS reference_month,
             (sum(s.amount_cents))::bigint AS cash_cents,
-            (COALESCE(sum(s.amount_cents) FILTER (WHERE ((s.revenue_invoice_id IS NULL) AND (NOT COALESCE(s.document_filed, e.document_filed)))), (0)::numeric))::bigint AS open_cents
+            coalesce(sum(s.amount_cents) filter (where s.revenue_invoice_id is null
+              and (not s.document_filed or nullif(btrim(s.document), '') is null)), 0)::bigint as open_cents,
+            coalesce(sum(s.amount_cents) filter (where s.revenue_invoice_id is null
+              and s.document_filed and nullif(btrim(s.document), '') is not null), 0)::bigint as documented_cents
            FROM ((public.entry_splits s
              JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
              JOIN public.categories c ON ((c.id = s.category_id)))
@@ -14140,7 +14237,7 @@ CREATE VIEW public.revenue_invoice_totals WITH (security_invoker='true') AS
     category_id,
     reference_month,
     COALESCE(cash.cash_cents, (0)::bigint) AS cash_cents,
-    COALESCE(issued.issued_cents, (0)::bigint) AS issued_cents,
+    COALESCE(issued.issued_cents, (0)::bigint) + COALESCE(cash.documented_cents, (0)::bigint) AS issued_cents,
     COALESCE(cash.open_cents, (0)::bigint) AS pending_cents
    FROM (cash
      FULL JOIN issued USING (group_id, category_id, reference_month));
@@ -16453,8 +16550,8 @@ CREATE OR REPLACE VIEW public.ledger_entry_rows WITH (security_invoker='true') A
     acc.ledger_code AS account_ledger_code,
     e.payment_method_id,
     pm.name AS payment_method_name,
-    e.document,
-    COALESCE(bool_and(((s.revenue_invoice_id IS NOT NULL) OR COALESCE(s.document_filed, e.document_filed))) FILTER (WHERE (s.id IS NOT NULL)), e.document_filed) AS document_filed,
+    CASE WHEN count(s.document) = count(s.id) AND min(s.document) = max(s.document) THEN min(s.document) END AS document,
+    COALESCE(bool_and(((s.revenue_invoice_id IS NOT NULL) OR s.document_filed)) FILTER (WHERE (s.id IS NOT NULL)), e.document_filed) AS document_filed,
     e.total_cents,
     (count(s.id))::integer AS split_count,
     COALESCE(array_agg(DISTINCT s.category_id) FILTER (WHERE (s.category_id IS NOT NULL)), '{}'::uuid[]) AS category_ids,
@@ -16579,13 +16676,6 @@ CREATE TRIGGER control_statuses_contributor_touch AFTER INSERT OR DELETE OR UPDA
 --
 
 CREATE TRIGGER debts_sale_guard BEFORE DELETE ON public.debts FOR EACH ROW EXECUTE FUNCTION public.debt_sale_delete_guard();
-
-
---
--- Name: entry_splits entry_split_preserve_document_on_move; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER entry_split_preserve_document_on_move BEFORE UPDATE OF entry_id ON public.entry_splits FOR EACH ROW EXECUTE FUNCTION public.entry_split_preserve_document_on_move();
 
 
 --
@@ -20732,13 +20822,6 @@ GRANT ALL ON FUNCTION public.entry_external_ids(p_entry_id uuid) TO authenticate
 
 
 --
--- Name: FUNCTION entry_split_preserve_document_on_move(); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.entry_split_preserve_document_on_move() FROM PUBLIC;
-
-
---
 -- Name: FUNCTION fallback_account(p_group_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -22059,6 +22142,10 @@ GRANT ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount
 --
 -- Name: FUNCTION set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean); Type: ACL; Schema: public; Owner: -
 --
+
+REVOKE ALL ON FUNCTION public.set_split_document(uuid, uuid[], text, boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_split_document(uuid, uuid[], text, boolean) TO authenticated;
+
 
 REVOKE ALL ON FUNCTION public.set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean) TO authenticated;

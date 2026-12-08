@@ -1,4 +1,4 @@
-// Relatório "Vida escoteira": quem conta (jovens e adultos escotistas ou dirigentes, ativos), com a data da promessa,
+// Relatório "Vida escoteira": quem conta (jovens e adultos escotistas, diretores ou membros da comissão fiscal, ativos), com a data da promessa,
 // as estrelas por ramo e o total, e a observação "Possui lacunas - ver detalhes" (ou sem promessa, sem período).
 // Puro; o PDF fica em components/associates/reports/life-report.tsx.
 

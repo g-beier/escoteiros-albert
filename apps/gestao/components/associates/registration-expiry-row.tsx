@@ -22,20 +22,18 @@ export function RegistrationExpiryRow({
   children: ReactNode;
 }) {
   const [target, setTarget] = useState<StatusTarget | null>(null);
-  const { associateId, name, isRegistration, validity, baseYear } = expiry;
+  const { associateId, name, provisional, validity, baseYear } = expiry;
   const person = { id: associateId, name };
-  const finance = isRegistration && canLaunch;
-  const debt = isRegistration && canCreateDebt;
   const query = `registro=${encodeURIComponent(associateId)}`;
   const entryHref = `/financeiro/lancamentos/novo?${query}`;
   const groups: RowActionGroups = [
     [
-      finance && { label: "Registrar renovação", href: `${entryHref}&direcao=saida` },
-      finance && { label: "Receber pagamento", href: `${entryHref}&direcao=entrada` },
-      debt && { label: "Criar dívida", href: `/financeiro/mensalidades/devedores?${query}` },
+      canLaunch && { label: "Registrar renovação", href: `${entryHref}&direcao=saida` },
+      canLaunch && { label: "Receber pagamento", href: `${entryHref}&direcao=entrada` },
+      canCreateDebt && { label: "Criar dívida", href: `/financeiro/mensalidades/devedores?${query}` },
     ],
     [
-      canEditControl && { label: "Atualizar validade", onSelect: () => setTarget({ person, ...validity }) },
+      canEditControl && validity && { label: "Atualizar validade", onSelect: () => setTarget({ person, ...validity }) },
       canEditControl &&
         baseYear && {
           label: "Atualizar ano-base",
@@ -52,7 +50,7 @@ export function RegistrationExpiryRow({
           <li className="flex items-center gap-1 border-t pr-2 first:border-t-0 focus-within:bg-muted hover:bg-muted" />
         }
       >
-        {finance || debt || canEditControl ? (
+        {!provisional && (canLaunch || canCreateDebt || canEditControl) ? (
           <div className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-sm">{children}</div>
         ) : (
           <Link

@@ -198,7 +198,7 @@ export function PeriodDialog({
           </Button>
         )
       }
-      description="Tempo em atividade num ramo (ou como escotista ou dirigente). Fim vazio: vigente. Lacunas são o tempo sem período."
+      description="Tempo em atividade num ramo (ou como escotista, diretor ou membro da comissão fiscal). Fim vazio: vigente. Lacunas são o tempo sem período."
     >
       <Field id="period-branch" label="Ramo">
         <OptionSelect id="period-branch" value={branch} onValueChange={setBranch} options={branchOptions} />

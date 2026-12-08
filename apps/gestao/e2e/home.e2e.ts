@@ -7,6 +7,34 @@ import { chooseOption, createEntry, uniqueName } from "./support/entries";
 // saldo das contas. O lançamento do teste fica sem documento na pasta, então o alerta aparece com pelo menos 1.
 test.afterAll(() => cleanupE2eGroup());
 
+test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ page }) => {
+  const member = `user_id = (select id from auth.users where email = ${literal(E2E_ADMIN_EMAIL)})`;
+  const previousRole = psql(`select tasks_role from public.memberships where ${member};`);
+  const plan = psql(`
+    insert into public.task_plans (group_id, year, title, starts_on)
+    select group_id, extract(year from current_date), 'E2E avisos das Ações', date_trunc('year', current_date)::date
+    from public.memberships where ${member}
+    on conflict (group_id, year) do nothing
+    returning id;`);
+  try {
+    psql(`update public.memberships set tasks_role = 'viewer' where ${member};`);
+    await page.goto("/?avisos=grupo");
+    const header = page.getByRole("region", { name: "Ações: próximos prazos" }).locator("header");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(header.getByText(/próximos \d+ dias/)).toBeVisible();
+      await expect(header.getByRole("link", { name: "Acompanhar mês" })).toBeVisible();
+      await header.getByRole("button", { name: "Ajustar os avisos das Ações" }).click();
+      await expect(page.getByLabel("Dias à frente")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByLabel("Dias à frente")).toBeHidden();
+    }
+  } finally {
+    psql(`update public.memberships set tasks_role = ${literal(previousRole)} where ${member};`);
+    if (plan) psql(`delete from public.task_plans where id = ${literal(plan)};`);
+  }
+});
+
 test("Início mostra o que precisa de atenção e um cartão por módulo", async ({ page }) => {
   const name = uniqueName("Início");
   await createEntry(page, {
@@ -137,6 +165,42 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
   }
 });
 
+test("cadastro provisório aparece em Vencimentos de registro até virar definitivo", async ({ page }) => {
+  const name = uniqueName("Registro provisório");
+  await page.goto("/associados/novo");
+  await page.getByLabel("Nome").fill(name);
+  await chooseOption(page, "Ramo, seção e equipe", "Escoteiro");
+  await page.getByRole("button", { name: "Cadastrar associado" }).click();
+  await expect(page).toHaveURL(/\/associados\/[0-9a-f-]{36}$/);
+  const path = new URL(page.url()).pathname;
+  const id = literal(path.split("/").at(-1)!);
+
+  try {
+    await expect(page.getByText("Prazo do registro provisório", { exact: true })).toBeVisible();
+    await page.goto("/?avisos=grupo");
+    const reminder = page
+      .getByRole("region", { name: "Vencimentos de registro" })
+      .getByRole("link")
+      .filter({
+        hasText: /Registro provisório ·/i,
+      })
+      .and(page.locator(`a[href="${path}"]`));
+    await expect(reminder).toContainText("vence em 30 dias");
+    await page.getByRole("button", { name: new RegExp(`^Ações de Registro provisório: ${name}$`, "i") }).click();
+    for (const label of ["Registrar renovação", "Receber pagamento", "Criar dívida"]) {
+      await expect(page.getByRole("menuitem", { name: label })).toBeVisible();
+    }
+    psql(`update public.associates set created_at = now() - interval '31 days' where id = ${id};`);
+    await page.reload();
+    await expect(reminder).toContainText("venceu ontem");
+    psql(`update public.associates set registration = 'definitivo' where id = ${id};`);
+    await page.reload();
+    await expect(reminder).toHaveCount(0);
+  } finally {
+    psql(`delete from public.associates where id = ${id};`);
+  }
+});
+
 test("Vencimentos de registro usa as configurações do Financeiro e abre os controles", async ({ page }) => {
   const name = uniqueName("Registro");
   const group = psql(`
@@ -149,14 +213,22 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     where group_id = ${literal(group)} and year in (${yearRange});`);
   const id = psql(`
     with a as (
-      insert into public.associates (group_id, name, branch, joined_on)
-      values (${literal(group)}, ${literal(name)}, 'escoteiro', current_date - 400)
+      insert into public.associates (group_id, name, branch, joined_on, registration)
+      values (${literal(group)}, ${literal(name)}, 'escoteiro', current_date - 400, 'definitivo')
       returning id, group_id
     )
     insert into public.control_statuses (group_id, associate_id, item_id, status, status_date, valid_until)
     select a.group_id, a.id, i.id, 'ok', current_date - 400, current_date - 1
     from a join public.control_items i on i.group_id = a.group_id and i.name = 'Validade do registro'
     returning associate_id;`);
+
+  const movedItems = psql(`
+    update public.control_items set directorate = 'financeira'
+    where group_id = ${literal(group)} and directorate = 'administrativa'
+      and name in ('Validade do registro', 'Ano-base do registro')
+    returning id;`)
+    .split("\n")
+    .filter(Boolean);
 
   try {
     await page.goto("/financeiro/configuracoes/mensalidades");
@@ -228,6 +300,15 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
       ),
     ).toBe("2027");
 
+    psql(`update public.control_statuses set valid_until = current_date + 12
+      where associate_id = ${literal(id)} and valid_until is not null;`);
+    await page.goto("/?avisos=grupo");
+    const upcoming = page
+      .getByRole("region", { name: "Vencimentos de registro" })
+      .getByRole("listitem")
+      .filter({ hasText: name });
+    await expect(upcoming).toContainText("vence em 12 dias");
+
     await openFromHome("Atualizar validade");
     const validity = page.getByRole("dialog", { name: "Validade do registro" });
     await expect(validity).toContainText(name, { ignoreCase: true });
@@ -240,6 +321,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
   } finally {
     psql(`
       delete from public.associates where id = ${literal(id)};
+      ${movedItems.length ? `update public.control_items set directorate = 'administrativa' where id in (${movedItems.map(literal).join(", ")});` : ""}
       delete from public.fee_year_settings where group_id = ${literal(group)} and year in (${yearRange});
       insert into public.fee_year_settings select * from jsonb_populate_recordset(null::public.fee_year_settings, ${literal(previousYears)}::jsonb);
       delete from public.registration_settings where group_id = ${literal(group)};

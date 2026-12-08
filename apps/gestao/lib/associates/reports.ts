@@ -41,7 +41,7 @@ export const REPORTS: ReportInfo[] = [
     number: "14b",
     title: "Vida escoteira",
     description:
-      "Jovens e adultos escotistas ou dirigentes: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
+      "Jovens, escotistas, diretores e membros da Comissão Fiscal: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
   },
   {
     slug: "doc-22",
@@ -133,7 +133,7 @@ const ROLE_ORDER: Exclude<FunctionKind, "escotista">[] = [
 
 /**
  * Cor da pessoa nos relatórios: jovem = cor do ramo; adulto = escotista com a cor do ramo da seção (`scouterBranch`),
- * senão dirigente (azul), senão comissão fiscal ou honorífico (laranja); sem função, sem cor.
+ * senão diretor (azul), senão comissão fiscal ou honorífico (laranja); sem função, sem cor.
  */
 export function personColor({
   branch,
@@ -159,7 +159,7 @@ export function colorLegend(filhotes: boolean): { label: string; color: string }
     { label: "Escoteiro", color: BRANCH_COLORS.escoteiro },
     { label: "Sênior", color: BRANCH_COLORS.senior },
     { label: "Pioneiro", color: BRANCH_COLORS.pioneiro },
-    { label: "Dirigente", color: ROLE_COLORS.dirigente },
+    { label: "Diretor", color: ROLE_COLORS.dirigente },
     { label: "Outros (honorífico, colaborador, contribuinte, comissão fiscal)", color: ROLE_COLORS.honorifico },
   ];
 }

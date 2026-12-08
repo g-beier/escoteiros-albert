@@ -60,12 +60,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
           }
           description="Confira as notas fiscais das receitas e consulte os recibos de doação e de pagamento."
         />
-        <RevenueInvoices
-          totals={totals}
-          invoices={invoices}
-          today={todayInSaoPaulo()}
-          canEdit={member.finance.canReview}
-        />
+        <RevenueInvoices totals={totals} invoices={invoices} />
         {pending.length > 0 && (
           <PendingDonations
             items={pending}

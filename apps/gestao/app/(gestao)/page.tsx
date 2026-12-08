@@ -122,7 +122,9 @@ export default async function Home({
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const hasPersonalControl = associates.controlDirectorates.length > 0;
   const showControl = associatesFull && (wholeGroup || hasPersonalControl);
-  const showRegistration = associatesFull && (wholeGroup || associates.controlDirectorates.includes("administrativa"));
+  const showRegistration =
+    associatesFull &&
+    (wholeGroup || associates.controlDirectorates.includes("administrativa") || associates.expiries.length > 0);
   const showDates = associatesFull || associates.dates.length > 0;
   const lateTransitions = showEducationalAlerts
     ? associates.transitions.filter((t) => t.level === "critico").length
@@ -475,13 +477,14 @@ export default async function Home({
           </ListCard>
 
           {tasks && (
-            <ListCard title="Ações: próximos prazos" titleId="tasks-title" href="/acoes/mes" linkLabel="Acompanhar mês">
-              <div className="flex items-center justify-between gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground">
-                <span>
-                  {ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos {tasks.prefs.windowDays} dias
-                </span>
-                <AlertPrefsButton prefs={tasks.prefs} />
-              </div>
+            <ListCard
+              title="Ações: próximos prazos"
+              titleId="tasks-title"
+              href="/acoes/mes"
+              linkLabel="Acompanhar mês"
+              description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias`}
+              actions={<AlertPrefsButton prefs={tasks.prefs} />}
+            >
               {tasks.overview.upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
                 <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
               ) : (

@@ -41,7 +41,7 @@ async function createAssociate(page: Page, name: string, branch: string) {
 }
 
 const matrixCell = (page: Page, person: string) =>
-  page.getByRole("button", { name: new RegExp(`^Editar ${item}, ${person}: `) });
+  page.getByRole("button", { name: new RegExp(`^Editar ${item}, ${person}: `, "i") });
 
 const matrixUrl = (publico: string, person: string, extra = "") =>
   `/associados/controle?publico=${publico}&q=${encodeURIComponent(person)}${extra}`;
@@ -79,9 +79,14 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await expect(page.getByText(`Item “${item}” criado.`)).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: item })).toContainText("Jovem: Pend. · Adulto: —");
 
-  // jovem novo: começa com o valor inicial (pendente) na matriz única; marcar ok
+  // O jovem aparece na matriz com o valor inicial assim que o registro fica definitivo.
   await createAssociate(page, youth, "Lobinho");
   await page.goto(matrixUrl("jovens", youth));
+  await expect(page.getByText("Nenhum associado neste público.")).toBeVisible();
+  psql(
+    `update public.associates set registration = 'definitivo' where group_id = ${group} and name = ${literal(youth)};`,
+  );
+  await page.reload();
   await expect(page.getByRole("navigation", { name: "Público" }).getByRole("link", { name: "Jovens" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -89,14 +94,14 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   for (const directorate of ["Métodos Educativos", "Administrativa", "Comunicação"]) {
     await expect(page.getByRole("columnheader", { name: directorate, exact: true })).toBeVisible();
   }
-  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: Pendente$`));
+  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: Pendente$`, "i"));
   await matrixCell(page, youth).click();
   const dialog = page.getByRole("dialog");
   await chooseOption(page, "Situação", "OK", dialog);
   await dialog.getByLabel("Observação (opcional)").fill("grupo da seção");
   await dialog.getByRole("button", { name: "Salvar situação" }).click();
   await expect(page.getByText("Situação salva: OK.")).toBeVisible();
-  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: OK$`));
+  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: OK$`, "i"));
   await expect(page.getByRole("button", { name: "Só pendências" })).toBeVisible();
 
   // ocultar a Comunicação esconde as colunas dela e fica na URL, mantendo a busca
@@ -128,7 +133,7 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await page.goto(matrixUrl("jovens", youth));
   await expect(matrixCell(page, youth)).toHaveCount(0);
   await page.getByRole("button", { name: "Incluir desligados" }).click();
-  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: A remover$`));
+  await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: A remover$`, "i"));
   await page.getByRole("button", { name: "Só pendências" }).click();
   await expect(matrixCell(page, youth)).toBeVisible();
 });
@@ -143,7 +148,7 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   await expect(
     page.getByRole("navigation", { name: "Público" }).getByRole("link", { name: "Adultos" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(matrixCell(page, adult)).toHaveAccessibleName(new RegExp(`${adult}: Sem registro$`));
+  await expect(matrixCell(page, adult)).toHaveAccessibleName(new RegExp(`${adult}: Sem registro$`, "i"));
   await expect(page.getByRole("rowheader").filter({ hasText: adult })).toContainText("Sem função");
 
   const groupOf = async () => {
@@ -187,10 +192,11 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   // a função aparece abaixo do nome na matriz; o item continua se aplicando
   await page.goto(matrixUrl("adultos", adult));
   await expect(page.getByRole("rowheader").filter({ hasText: adult })).toContainText(`Escotista (${troop})`);
-  await expect(matrixCell(page, adult)).toHaveAccessibleName(new RegExp(`${adult}: Sem registro$`));
+  await expect(matrixCell(page, adult)).toHaveAccessibleName(new RegExp(`${adult}: Sem registro$`, "i"));
 
   // itens que mostram um valor (Doc 22): o ano e a data curta aparecem na célula, situação ok pelo valor
-  const valueCell = (name: string) => page.getByRole("button", { name: new RegExp(`^Editar ${name}, ${adult}: `) });
+  const valueCell = (name: string) =>
+    page.getByRole("button", { name: new RegExp(`^Editar ${name}, ${adult}: `, "i") });
   const year = String(new Date().getFullYear());
   await valueCell("Ano-base do registro").click();
   const dialog2 = page.getByRole("dialog");

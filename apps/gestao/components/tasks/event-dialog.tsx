@@ -278,6 +278,22 @@ export function EventFields({
       {shownFollow && (
         <>
           <Field
+            id={id("followTitle")}
+            name="followTitle"
+            label="Nome do acompanhamento"
+            hint="Este nome aparece na lista de ações."
+            className="sm:col-span-2"
+          >
+            <Input
+              id={id("followTitle")}
+              name="followTitle"
+              defaultValue={task?.title ?? (external ? event?.title : "")}
+              placeholder={external ? "Acompanhamento das inscrições" : "Preparação do evento"}
+              maxLength={160}
+              required
+            />
+          </Field>
+          <Field
             id={id("responsible")}
             name="responsible"
             label="Responsáveis"

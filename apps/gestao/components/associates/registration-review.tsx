@@ -28,8 +28,8 @@ export function RegistrationReview({
       <SectionHeader titleId="registration-review-title" title="Renovação para revisar" />
       <div className="grid gap-3 p-4 text-sm">
         <p className="num">
-          Validade de {dateBR(review.beforeValidity)} para {dateBR(review.validity)}. Ano-base de{" "}
-          {review.beforeYear ?? "—"} para {review.year}.
+          Validade de {review.beforeValidity ? dateBR(review.beforeValidity) : "—"} para {dateBR(review.validity)}.
+          Ano-base de {review.beforeYear ?? "—"} para {review.year}.
         </p>
         {canReadEntry && review.entryId && (
           <Link href={`/financeiro/lancamentos/${review.entryId}`}>Ver lançamento da renovação</Link>

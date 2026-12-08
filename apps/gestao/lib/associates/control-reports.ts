@@ -2,7 +2,7 @@
 // Relatório de pendências (por pessoa, só quem tem algo a fazer). Mesmas linhas da tela (`controlBlocks`), mesma
 // regra de pendência (`isPending`) e as mesmas diretorias ocultas (`?ocultar=`). Duas partes: Jovens (cada jovem com
 // os seus familiares logo abaixo; o familiar compartilhado uma vez só, sob o jovem "casa"), por seção; e
-// Adultos, por função (escotista, depois dirigente, depois outras funções, depois sem função). Puro; os PDFs ficam em
+// Adultos, por função (escotista, depois diretor, depois comissão fiscal, depois outras funções, depois sem função). Puro; os PDFs ficam em
 // components/associates/reports/.
 
 import { controlBlocks } from "./control-rows";
@@ -50,11 +50,12 @@ export type ControlReportInput = {
 export const PART_TITLES: Record<MatrixAudience, string> = { jovem: "Jovens e familiares", adulto: "Adultos" };
 
 /** Grupo de adultos (pela função mais importante que a pessoa tem hoje). */
-export type AdultGroup = "escotista" | "dirigente" | "outras" | "sem_funcao";
-export const ADULT_GROUPS: AdultGroup[] = ["escotista", "dirigente", "outras", "sem_funcao"];
+export type AdultGroup = "escotista" | "dirigente" | "comissao_fiscal" | "outras" | "sem_funcao";
+export const ADULT_GROUPS: AdultGroup[] = ["escotista", "dirigente", "comissao_fiscal", "outras", "sem_funcao"];
 export const adultGroupLabels: Record<AdultGroup, string> = {
   escotista: "Escotistas",
-  dirigente: "Dirigentes",
+  dirigente: "Diretores",
+  comissao_fiscal: "Comissão Fiscal",
   outras: "Outras funções",
   sem_funcao: "Sem função",
 };
@@ -62,6 +63,7 @@ export function adultGroup(kinds: ReadonlySet<FunctionKind> | undefined): AdultG
   if (!kinds || kinds.size === 0) return "sem_funcao";
   if (kinds.has("escotista")) return "escotista";
   if (kinds.has("dirigente")) return "dirigente";
+  if (kinds.has("comissao_fiscal")) return "comissao_fiscal";
   return "outras";
 }
 

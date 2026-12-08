@@ -40,7 +40,7 @@ const VIEWS = [
 /**
  * Vida escoteira do grupo (substitui a planilha de linha do tempo): uma faixa por pessoa num eixo de anos comum, com
  * as cores dos ramos, as estrelas e o controle (anos, estrelas por ramo, a entregar). Só quem conta: jovens e adultos
- * com função de escotista ou dirigente, mais quem já tem período registrado. Abaixo de `lg`, só o nome e a contagem: a faixa
+ * com função de escotista, diretor ou membro da comissão fiscal, mais quem já tem período registrado. Abaixo de `lg`, só o nome e a contagem: a faixa
  * não cabe. O eixo dos anos fica fixo no topo ao rolar.
  */
 export default async function GroupLifePage({ searchParams }: { searchParams: Promise<Search> }) {

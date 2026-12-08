@@ -577,7 +577,7 @@ function planFunctions(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (kind && kind !== "escotista" && sectionName) errors.push("só a função de escotista tem seção");
     const section = sectionName && kind === "escotista" ? ctx.findSectionByName(sectionName) : undefined;
     if (section?.error) errors.push(section.error);
-    if (v.elected === true && kind !== "dirigente") errors.push("só dirigente é eleito");
+    if (v.elected === true && kind !== "dirigente") errors.push("só diretor é eleito");
     const started = str(v, "started");
     const ended = str(v, "ended");
     if (started && started > ctx.options.today) errors.push("início no futuro");
@@ -1519,7 +1519,14 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (date && date > ctx.options.today) errors.push("data no futuro");
 
     const notes: string[] = str(v, "notes") ? [str(v, "notes")!] : [];
-    const splits: { category_id: string; amount_cents: number; description: string; associate?: string }[] = [];
+    const splits: {
+      category_id: string;
+      amount_cents: number;
+      description: string;
+      associate?: string;
+      document: string | null;
+      document_filed: boolean;
+    }[] = [];
     for (const row of rows) {
       const r = row.values;
       const text = str(r, "category");
@@ -1563,6 +1570,8 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
         category_id: category.id,
         amount_cents: signed,
         description: description.slice(0, 200),
+        document: str(r, "document") ?? null,
+        document_filed: r.filed === true,
         ...(associate ? { associate } : {}),
       });
     }
@@ -1622,8 +1631,6 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
       name,
       account: accounts.get(nameKey(account)),
       payment_method: methods.get(nameKey(method)),
-      ...(str(v, "document") ? { document: str(v, "document") } : {}),
-      filed: v.filed === true,
       ...(notes.length ? { notes: notes.join("\n").slice(0, 2000) } : {}),
       total_cents: total,
       splits,

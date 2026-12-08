@@ -108,7 +108,7 @@ const MISMATCH_TEXT = {
   abrir: (m: Extract<LifeMismatch, { kind: "abrir" }>) =>
     `O cadastro diz ${lifeBranchLabel(m.expected)}, mas não há período vigente.`,
   encerrar: (m: Extract<LifeMismatch, { kind: "encerrar" }>) =>
-    `Há período vigente (${lifeBranchLabel(m.open.branch)}), mas o cadastro não conta mais (desligado ou sem função de escotista ou dirigente).`,
+    `Há período vigente (${lifeBranchLabel(m.open.branch)}), mas o cadastro não conta mais (desligado ou sem função de escotista, diretor ou membro da comissão fiscal).`,
   trocar: (m: Extract<LifeMismatch, { kind: "trocar" }>) =>
     `O período vigente é ${lifeBranchLabel(m.open.branch)}, mas o cadastro diz ${lifeBranchLabel(m.expected)}.`,
 };

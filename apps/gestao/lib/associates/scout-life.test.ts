@@ -302,7 +302,7 @@ describe("lifeMismatch", () => {
     });
     expect(result).toMatchObject({ kind: "encerrar", date: "2026-06-01" });
   });
-  it("adulto: só escotista ou dirigente conta", () => {
+  it("adulto: escotista, dirigente e comissão fiscal contam", () => {
     const base = {
       associate: { branch: "adulto" as const, active: true },
       periods: [],
@@ -313,9 +313,15 @@ describe("lifeMismatch", () => {
     expect(
       lifeMismatch({ ...base, functions: [{ kind: "honorifico", started_on: "2020-01-01", ended_on: null }] }),
     ).toBeNull();
-    expect(
-      lifeMismatch({ ...base, functions: [{ kind: "escotista", started_on: "2021-02-01", ended_on: null }] }),
-    ).toMatchObject({ kind: "abrir", expected: "adulto", date: "2021-02-01" });
+    for (const kind of ["escotista", "dirigente", "comissao_fiscal"] as const) {
+      const functions = [{ kind, started_on: "2021-02-01", ended_on: null }];
+      expect(lifeMismatch({ ...base, functions })).toMatchObject({
+        kind: "abrir",
+        expected: "adulto",
+        date: "2021-02-01",
+      });
+      expect(lifeMismatch({ ...base, periods: [period("adulto", "2021-02-01")], functions })).toBeNull();
+    }
   });
 });
 
@@ -338,7 +344,7 @@ describe("sugestão do cadastro", () => {
       ],
       functions: [
         { kind: "colaborador", started_on: "2018-01-01", ended_on: null },
-        { kind: "escotista", started_on: "2019-04-01", ended_on: null },
+        { kind: "comissao_fiscal", started_on: "2019-04-01", ended_on: null },
       ],
     });
     expect(suggested).toEqual([

@@ -1,4 +1,5 @@
 import {
+  provisionalRegistrationExpiries,
   registrationExpiries,
   scouterSections,
   transitions,
@@ -37,8 +38,8 @@ export type StarDue = { associateId: string; name: string; star: Star };
 
 type ExpiryControl = { item: ControlItem; row?: ControlStatusRow };
 export type HomeExpiry = Expiry & {
-  isRegistration: boolean;
-  validity: ExpiryControl;
+  provisional?: boolean;
+  validity?: ExpiryControl;
   baseYear?: ExpiryControl;
 };
 
@@ -130,28 +131,37 @@ export async function overview(
   const activeItems = allItems.filter((item) => item.active);
   const byItem = new Map(activeItems.map((item) => [item.id, item]));
   const byAssociate = new Map(associates.map((associate) => [associate.id, associate]));
-  const isNamed = (item: ControlItem, name: string) =>
-    item.directorate === "administrativa" && item.name.trim().toLocaleLowerCase("pt-BR") === name;
-  const baseYear = activeItems.find((item) => item.value_kind === "ano" && isNamed(item, "ano-base do registro"));
-  const validityItems = activeItems.filter(
-    (item) =>
-      item.value_kind === "data" &&
-      isNamed(item, "validade do registro") &&
-      !hiddenControlDirectorates.includes(item.directorate),
+  const isNamed = (item: ControlItem, name: string) => item.name.trim().toLocaleLowerCase("pt-BR") === name;
+  const registrationItems = activeItems.filter(
+    (item) => item.value_kind === "data" && isNamed(item, "validade do registro"),
   );
-  const expiries = registrationExpiries(statuses, associates, validityItems, today).map((expiry): HomeExpiry => {
-    const item = byItem.get(expiry.itemId)!;
+  const showsAllRegistrations = scope.wholeGroup || controlDirectorates.includes("administrativa");
+  const validityItems = registrationItems.filter(
+    (item) => showsAllRegistrations || controlDirectorates.includes(item.directorate),
+  );
+  const yearItems = activeItems.filter((item) => item.value_kind === "ano" && isNamed(item, "ano-base do registro"));
+  const withControls = (expiry: Expiry, item: ControlItem | undefined): HomeExpiry => {
     const associate = byAssociate.get(expiry.associateId)!;
+    const applicableYearItems = yearItems.filter((year) => itemApplies(year, associateAudiences(associate.branch)));
+    const baseYear =
+      applicableYearItems.find((year) => year.directorate === item?.directorate) ?? applicableYearItems[0];
     return {
       ...expiry,
-      isRegistration: true,
-      validity: { item, row: map.get(statusKey(expiry.associateId, item.id)) },
-      baseYear:
-        baseYear && itemApplies(baseYear, associateAudiences(associate.branch))
-          ? { item: baseYear, row: map.get(statusKey(expiry.associateId, baseYear.id)) }
-          : undefined,
+      validity: item ? { item, row: map.get(statusKey(expiry.associateId, item.id)) } : undefined,
+      baseYear: baseYear ? { item: baseYear, row: map.get(statusKey(expiry.associateId, baseYear.id)) } : undefined,
     };
-  });
+  };
+  const expiries = registrationExpiries(statuses, associates, validityItems, today).map((expiry) =>
+    withControls(expiry, byItem.get(expiry.itemId)),
+  );
+  if (showsAllRegistrations || validityItems.length > 0) {
+    for (const expiry of provisionalRegistrationExpiries(associates, today)) {
+      const associate = byAssociate.get(expiry.associateId)!;
+      const item = validityItems.find((candidate) => itemApplies(candidate, associateAudiences(associate.branch)));
+      expiries.push({ ...withControls(expiry, item), provisional: true });
+    }
+  }
+  expiries.sort((a, b) => a.validUntil.localeCompare(b.validUntil) || a.name.localeCompare(b.name, "pt-BR"));
 
   return {
     dates: upcomingDates(people, today),

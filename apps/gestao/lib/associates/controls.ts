@@ -89,11 +89,11 @@ export const FUNCTION_KINDS = [
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
 export const functionKindLabels: Record<FunctionKind, string> = {
   escotista: "Escotista",
-  dirigente: "Dirigente",
+  dirigente: "Diretor",
   honorifico: "Honorífico",
   colaborador: "Colaborador",
   contribuinte: "Contribuinte",
-  comissao_fiscal: "Comissão fiscal",
+  comissao_fiscal: "Comissão Fiscal",
 };
 export const isFunctionKind = (value: string): value is FunctionKind =>
   (FUNCTION_KINDS as readonly string[]).includes(value);
@@ -109,7 +109,7 @@ export type AssociateFunction = {
   section_id: string | null;
   section: string | null;
   section_branch?: ScoutBranch | null;
-  /** Dirigente eleito (054): em negrito no Doc 10. */
+  /** Diretor eleito (054): em negrito no Doc 10. */
   elected?: boolean;
 };
 

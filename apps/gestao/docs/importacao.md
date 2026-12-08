@@ -224,7 +224,7 @@ id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situa
 | `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
 | `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
 | `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
-| `tipo` (ou `funcao`) | sim | `escotista`, `dirigente`, `honorífico`, `colaborador`, `contribuinte`, `comissão fiscal` | Tipo da função. | escotista |
+| `tipo` (ou `funcao`) | sim | `escotista`, `diretor`, `honorífico`, `colaborador`, `contribuinte`, `comissão fiscal` | Tipo da função. | escotista |
 | `cargo` |  | texto (até 80) | Ex.: chefe de seção, assistente, diretor-presidente. | Chefe de seção |
 | `seção` (ou `secao`) | se escotista | texto (até 60) | Seção do escotista (obrigatória para escotista; vazia nos outros tipos). | Alcateia Seeonee |
 | `início` (ou `inicio`) |  | data dd/mm/aaaa | Início da função. | 01/03/2019 |
@@ -306,7 +306,7 @@ adulto;;Carla Dias;21/11/1985;;;desatualizado;ok;2025
 | `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
 | `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
 | `tipo` | sim | `período`, `exclusão`, `evento`, `estrela`, `anotação` | período, exclusão, evento, estrela ou anotação. | período |
-| `ramo` | se período | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro`, `adulto` | Período: ramo (adulto = escotista ou dirigente). Estrela: correção do ramo da estrela. | lobinho |
+| `ramo` | se período | `filhote`, `lobinho`, `escoteiro`, `sênior`, `pioneiro`, `adulto` | Período: ramo (adulto = escotista, diretor ou membro da comissão fiscal). Estrela: correção do ramo da estrela. | lobinho |
 | `início` (ou `inicio`) | se período, exclusão | mês mm/aaaa ou data | Mês (mm/aaaa = dia 1º) ou data. | 03/2022 |
 | `fim` | se exclusão | mês mm/aaaa ou data | Último mês (mm/aaaa, inclusive) ou último dia. Período vazio = vigente. | 12/2025 |
 | `outro grupo` (ou `grupo`) |  | texto (até 80) | Período em outro grupo: o nome dele. |  |
@@ -403,8 +403,8 @@ GEAS-001-0001;B1;Barraca iglu 4 pessoas;001;Barracas;Almoxarifado › Barracas;b
 | `histórico` (ou `historico`, `nome`) |  | texto (até 200) | Nome do lançamento. Vazio = a descrição do rateio. | Mensalidade março |
 | `conta` | ao criar | texto (até 60) | Nome da conta (criada se não existir). Use "A definir" quando não souber. | Mercado Pago |
 | `forma de pagamento` (ou `forma pgto`, `forma`, `forma de pgto`) | ao criar | texto (até 60) | Nome da forma de pagamento (criada se não existir). | PIX |
-| `documento` |  | texto (até 60) | Número da nota ou recibo. |  |
-| `pasta` (ou `documentos arquivados`, `arquivado`) |  | sim/não | Documentos arquivados na pasta. Padrão: não. | não |
+| `documento` |  | texto (até 60) | Número da nota ou recibo deste rateio. |  |
+| `pasta` (ou `documentos arquivados`, `arquivado`) |  | sim/não | Documento deste rateio arquivado na pasta. Padrão: não. | não |
 | `valor` | sim | valor 1.234,56 | Valor do rateio, sem sinal: entrada ou saída pelo tipo da rubrica (receita ou despesa). | 30,00 |
 | `rubrica` | sim | texto (até 200) | Código da rubrica (`1.1`, `1.1.` ou `1.1. Mensalidades`), ou o nome, se for único. | 1.1 |
 | `descrição` (ou `descricao`, `descrição do rateio`) |  | texto (até 200) | Descrição do rateio. Vazio = o histórico. | Mensalidade |
