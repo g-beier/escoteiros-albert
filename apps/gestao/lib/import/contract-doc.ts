@@ -25,7 +25,9 @@ function typeLabel(type: ColumnType): string {
     case "inteiro":
       return `inteiro ${type.min}–${type.max}`;
     case "dinheiro":
-      return "valor 1.234,56";
+      return type.signed ? "valor 1.234,56 (negativo com -)" : "valor 1.234,56";
+    case "percentual":
+      return "percentual 0–100 (12,5)";
     case "lista":
       return type.choices.map((choice) => `\`${choice.label}\``).join(", ");
     case "situacao_controle":

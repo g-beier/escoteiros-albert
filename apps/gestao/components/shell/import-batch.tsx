@@ -16,7 +16,7 @@ import { cn } from "@geas/ui/lib/utils";
 import { branchLabels, type ScoutBranch } from "@/lib/associates/model";
 import { decodeBytes } from "@/lib/finance/statement-import";
 import { FILES, MODULE_NAMES, fileSpec, type Module } from "@/lib/import/contract";
-import { EXPORTABLE, templateCsv } from "@/lib/import/export";
+import { isExportable, templateCsv } from "@/lib/import/export";
 import {
   SUPPORTED_KINDS,
   planBatch,
@@ -28,13 +28,15 @@ import {
   type SectionChoice,
 } from "@/lib/import/plan";
 import { readImportFile, type ReadFile, type RowCorrections } from "@/lib/import/read";
+import { unzipSync } from "fflate";
 import { ImportCategoryMapping } from "./import-category-mapping";
 import { ImportResponsibleMapping } from "./import-responsible-mapping";
 import type { ResponsibleChoice } from "@/lib/import/task-responsibles";
 import { ImportRowEditor } from "./import-row-editor";
 import type { ImportState } from "@/lib/import/state";
 
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_ZIP_BYTES = 50 * 1024 * 1024;
 const VISIBLE = 300;
 const ACTION_LABEL: Record<RowAction, string> = { nova: "Nova", atualiza: "Atualiza", igual: "Igual", erro: "Erro" };
 const ACTION_ORDER: Record<RowAction, number> = { erro: 0, atualiza: 1, nova: 2, igual: 3 };
@@ -118,17 +120,36 @@ export function ImportBatch({
   }
 
   async function addFiles(chosen: File[]) {
-    const big = chosen.find((file) => file.size > MAX_BYTES);
+    const isZip = (file: File) => /\.zip$/i.test(file.name) || file.type === "application/zip";
+    const big = chosen.find((file) => file.size > (isZip(file) ? MAX_ZIP_BYTES : MAX_BYTES));
     if (big) {
-      toast.error(`${big.name}: grande demais (máximo 3 MB).`);
+      toast.error(`${big.name}: grande demais (máximo ${isZip(big) ? 50 : 20} MB).`);
       return;
     }
-    const next = await Promise.all(
-      chosen.map(async (file) => ({
-        name: file.name,
-        text: decodeBytes(new Uint8Array(await file.arrayBuffer())).text,
-      })),
-    );
+    const next: Loaded[] = [];
+    for (const file of chosen) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!isZip(file)) {
+        next.push({ name: file.name, text: decodeBytes(bytes).text });
+        continue;
+      }
+      let entries: Record<string, Uint8Array>;
+      try {
+        entries = unzipSync(bytes, {
+          filter: (entry) => /\.csv$/i.test(entry.name) && !entry.name.startsWith("__MACOSX/"),
+        });
+      } catch {
+        toast.error(`${file.name}: não foi possível abrir o ZIP.`);
+        return;
+      }
+      for (const [path, content] of Object.entries(entries)) {
+        if (content.length > MAX_BYTES) {
+          toast.error(`${path}: grande demais (máximo 20 MB).`);
+          return;
+        }
+        next.push({ name: path.split("/").pop() ?? path, text: decodeBytes(content).text });
+      }
+    }
     if (next.some((file) => file.name === financeFile?.name)) setCategoryChoices({});
     setEditing((current) => (current && next.some((file) => file.name === current.name) ? undefined : current));
     setLoaded((current) => [...current.filter((file) => !next.some((added) => added.name === file.name)), ...next]);
@@ -184,12 +205,12 @@ export function ImportBatch({
             >
               <IconFileUpload className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               <span className="font-medium">Solte os arquivos aqui ou escolha no computador</span>
-              <span className="text-xs text-muted-foreground">CSV, até 3 MB cada</span>
+              <span className="text-xs text-muted-foreground">CSV (até 20 MB cada) ou o ZIP de “Exportar tudo”</span>
               <input
                 id="import-files"
                 type="file"
                 multiple
-                accept=".csv,text/csv,.txt"
+                accept=".csv,text/csv,.txt,.zip,application/zip"
                 className="sr-only"
                 onChange={onFiles}
               />
@@ -314,8 +335,8 @@ export function ImportBatch({
           )}
           {blocking.length > 0 && (
             <ul role="alert" className="m-0 grid gap-1 pl-4 text-xs text-destructive">
-              {blocking.map((message) => (
-                <li key={message}>{message}</li>
+              {blocking.map((message, index) => (
+                <li key={index}>{message}</li>
               ))}
             </ul>
           )}
@@ -372,8 +393,15 @@ export function ImportBatch({
       <SectionCard>
         <SectionHeader
           title="Modelos e dados atuais"
-          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte."
+          description="O formato de cada arquivo está no contrato: entregue-o junto com a planilha a quem (ou à IA que) for converter. Os dados atuais vêm no mesmo formato, com o id: corrija numa planilha e reimporte. “Exportar tudo” baixa um ZIP com todos os arquivos dos módulos que você vê; enviado aqui, recria os dados (num banco novo, com os mesmos ids)."
         >
+          <a
+            href="/importar/exportar"
+            download
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary no-underline hover:underline"
+          >
+            <IconDownload className="size-4" aria-hidden /> Exportar tudo (ZIP)
+          </a>
           <a
             href="/importar/contrato"
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary no-underline hover:underline"
@@ -414,7 +442,7 @@ export function ImportBatch({
                     >
                       <IconDownload className="size-4" aria-hidden /> Modelo
                     </button>
-                    {EXPORTABLE.includes(spec.kind) && (
+                    {isExportable(spec.kind) && (
                       <a
                         href={`/importar/exportar/${spec.kind}`}
                         aria-label={`Dados atuais: ${spec.file}`}
@@ -500,13 +528,13 @@ function FilePlan({
       </SectionHeader>
       {(file.creations.length > 0 || file.warnings.length > 0) && (
         <div className="grid gap-1 border-b px-4 py-2 text-xs">
-          {file.creations.map((message) => (
-            <p key={message} className="m-0 text-primary">
+          {file.creations.map((message, index) => (
+            <p key={`c${index}`} className="m-0 text-primary">
               {message}
             </p>
           ))}
-          {file.warnings.map((message) => (
-            <p key={message} className="m-0 text-warning">
+          {file.warnings.map((message, index) => (
+            <p key={`w${index}`} className="m-0 text-warning">
               {message}
             </p>
           ))}
@@ -598,13 +626,13 @@ function RowView({ row, children }: { row: PlannedRow; children?: ReactNode }) {
       </td>
       <td className="px-2 py-1">{row.label}</td>
       <td className="px-2 py-1">
-        {row.errors.map((message) => (
-          <span key={message} className="block text-destructive">
+        {row.errors.map((message, index) => (
+          <span key={`e${index}`} className="block text-destructive">
             {message}
           </span>
         ))}
-        {row.changes.map((change) => (
-          <span key={change.field} className="block">
+        {row.changes.map((change, index) => (
+          <span key={`c${index}`} className="block">
             <span className="text-muted-foreground">{change.field}:</span>{" "}
             {change.before && (
               <>
@@ -614,8 +642,8 @@ function RowView({ row, children }: { row: PlannedRow; children?: ReactNode }) {
             {change.after || <em className="text-muted-foreground">vazio</em>}
           </span>
         ))}
-        {row.warnings.map((message) => (
-          <span key={message} className="block text-warning">
+        {row.warnings.map((message, index) => (
+          <span key={`w${index}`} className="block text-warning">
             {message}
           </span>
         ))}

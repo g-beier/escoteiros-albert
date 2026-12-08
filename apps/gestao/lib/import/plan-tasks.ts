@@ -29,7 +29,75 @@ import {
 } from "@/lib/tasks/model";
 
 /** Evento conhecido durante o plano: do app ou de uma linha anterior de acoes-eventos.csv do mesmo envio. */
-export type PlannedTaskEvent = { id?: string; year: number; title: string; short: string | null; startsOn: string };
+export type PlannedTaskEvent = {
+  id?: string;
+  year: number;
+  title: string;
+  short: string | null;
+  startsOn: string;
+  code?: string | null;
+};
+/** Ação criada ou atualizada por acoes.csv do envio (as marcas de acoes-acompanhamento.csv a acham). */
+export type PlannedTask = { id?: string; year: number; code: string | null; title: string };
+
+const EVENT_PENDING = [
+  { value: "data", label: "data" },
+  { value: "horario", label: "horário" },
+  { value: "local", label: "local" },
+  { value: "tema", label: "tema" },
+] as const;
+const isoOf = (text: string) => {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  return m ? `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}` : null;
+};
+const brDate = (iso: string) => iso.split("-").reverse().join("/");
+export const rangeText = (r: { startsOn: string; endsOn: string | null }) =>
+  r.endsOn && r.endsOn !== r.startsOn ? `${brDate(r.startsOn)}-${brDate(r.endsOn)}` : brDate(r.startsOn);
+export const partText = (p: { mode: string; startsOn: string; endsOn: string | null; location: string | null }) =>
+  [p.mode === "ead" ? "EAD" : "Presencial", rangeText(p), p.location].filter(Boolean).join(" ");
+export const pendingText = (fields: string[]) =>
+  fields.map((field) => EVENT_PENDING.find((p) => p.value === field)?.label ?? field).join("; ");
+
+const RANGE = /^(\d{1,2}\/\d{1,2}\/\d{4})(?:\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4}))?/;
+
+/** `EAD 01/03/2027-30/04/2027 Local; Presencial 22/05/2027` → partes. */
+export function parseParts(text: string, errors: string[]) {
+  return list(text).flatMap((piece) => {
+    const mode = /^(ead|presencial)\s+/i.exec(piece);
+    const range = mode ? RANGE.exec(piece.slice(mode[0].length)) : null;
+    const startsOn = range ? isoOf(range[1]!) : null;
+    const endsOn = range?.[2] ? isoOf(range[2]) : null;
+    if (!mode || !range || !startsOn || (range[2] && !endsOn)) {
+      errors.push(`parte "${piece}" não reconhecida (use EAD 01/03/2027-30/04/2027 Local)`);
+      return [];
+    }
+    const location = piece.slice(mode[0].length + range[0].length).trim() || null;
+    return [{ mode: mode[1]!.toLowerCase(), startsOn, endsOn, location }];
+  });
+}
+
+/** `17/04/2027; 24/04/2027-25/04/2027` → datas. */
+export function parseRanges(text: string, errors: string[]) {
+  return list(text).flatMap((piece) => {
+    const range = RANGE.exec(piece);
+    const startsOn = range ? isoOf(range[1]!) : null;
+    const endsOn = range?.[2] ? isoOf(range[2]) : null;
+    if (!range || range[0].length !== piece.length || !startsOn || (range[2] && !endsOn)) {
+      errors.push(`data "${piece}" não reconhecida (use 17/04/2027 ou 24/04/2027-25/04/2027)`);
+      return [];
+    }
+    return [{ startsOn, endsOn }];
+  });
+}
+
+function parsePending(text: string, errors: string[]) {
+  if (nameKey(text) === "nada") return [];
+  return list(text).flatMap((piece) => {
+    const found = EVENT_PENDING.find((p) => nameKey(p.label) === nameKey(piece) || p.value === nameKey(piece));
+    if (!found) errors.push(`"${piece}" não pode ficar a definir (use data, horário, local, tema)`);
+    return found ? [found.value] : [];
+  });
+}
 
 type Ctx = {
   tasks: StateTasks | undefined;
@@ -39,6 +107,7 @@ type Ctx = {
   responsibleChoices?: Record<string, ResponsibleChoice>;
   /** Textos de responsável que passaram pela conciliação (preenchido pelo plano de acoes.csv). */
   responsibleForms: Map<string, ResponsibleForm>;
+  plannedTasks?: PlannedTask[];
 };
 
 const str = (v: Values, k: string) => (typeof v[k] === "string" ? (v[k] as string) : undefined);
@@ -88,21 +157,29 @@ function diff(
   });
 }
 
+/** Seção criada por secoes.csv do mesmo envio (sem id ainda): `n:<nome>`, que o banco acha pelo nome. */
+const NEW_SECTION = "n:";
+const sectionKey = (s: Ctx["sections"][number]) => s.id ?? `${NEW_SECTION}${s.name}`;
+
 function sectionIds(ctx: Ctx, names: string[], errors: string[]) {
   // `todas` = as seções ativas de jovens
   if (names.length === 1 && nameKey(names[0]) === "todas")
-    return ctx.sections.filter((s) => s.branch !== "adulto" && s.active !== false && s.id).map((s) => s.id!);
+    return ctx.sections.filter((s) => s.branch !== "adulto" && s.active !== false).map(sectionKey);
   return names.flatMap((name) => {
     const found = ctx.sections.filter((s) => s.branch !== "adulto" && nameKey(s.name) === nameKey(name));
-    if (found.length !== 1 || !found[0].id) {
+    if (found.length !== 1) {
       errors.push(found.length > 1 ? `há ${found.length} seções "${name}"` : `seção "${name}" não cadastrada`);
       return [];
     }
-    return [found[0].id];
+    return [sectionKey(found[0])];
   });
 }
 
-const sectionNames = (ctx: Ctx, ids: string[]) => ids.map((id) => ctx.sections.find((s) => s.id === id)?.name ?? id);
+// em ordem alfabética: a ordem do arquivo não muda nada
+const sectionNames = (ctx: Ctx, ids: string[]) =>
+  ids
+    .map((id) => (id.startsWith(NEW_SECTION) ? id.slice(2) : (ctx.sections.find((s) => s.id === id)?.name ?? id)))
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
 
 // Eventos -------------------------------------------------------------------------------------------------------------
 
@@ -122,6 +199,10 @@ const EVENT_LABELS: Record<string, string> = {
   attendance: "presença",
   notes: "observação",
   importCode: "código",
+  parts: "partes",
+  alternatives: "datas alternativas",
+  pending: "a definir",
+  outcome: "resultado",
 };
 
 /**
@@ -153,9 +234,9 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     const id = str(v, "id");
     const code = str(v, "importCode");
     let current: StateTaskEvent | undefined;
-    if (id) {
+    // id de outro banco (exportar tudo → importar num banco novo): cria com esse id
+    if (id && state.events.some((e) => e.id === id)) {
       current = state.events.find((e) => e.id === id);
-      if (!current) errors.push(`id ${id} não encontrado no app`);
     } else if (year && code && state.events.some((e) => e.year === year && sameCode(e.importCode, code))) {
       current = state.events.find((e) => e.year === year && sameCode(e.importCode, code));
     } else if (year && title && str(v, "startsOn")) {
@@ -174,6 +255,13 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     if (!current && !organizerName) errors.push("informe o órgão");
     const sectionsText = str(v, "sections");
     const ids = sectionsText !== undefined ? sectionIds(ctx, list(sectionsText), errors) : (current?.sectionIds ?? []);
+    const parts = str(v, "parts") !== undefined ? parseParts(str(v, "parts")!, errors) : undefined;
+    const alternatives =
+      str(v, "alternatives") !== undefined ? parseRanges(str(v, "alternatives")!, errors) : undefined;
+    const pending = str(v, "pending") !== undefined ? parsePending(str(v, "pending")!, errors) : undefined;
+    const finalParts = parts ?? current?.parts ?? [];
+    const finalAlternatives = alternatives ?? current?.alternatives ?? [];
+    if (finalParts.length && finalAlternatives.length) errors.push("evento com partes não tem datas alternativas");
     if (errors.length || !year || !title) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
@@ -205,15 +293,35 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       attendance: bool(v, "attendance") ?? current?.attendance ?? false,
       notes: pick(str(v, "notes"), current?.notes),
       importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
+      parts: finalParts.map(partText).join("; "),
+      alternatives: finalAlternatives.map(rangeText).join("; "),
+      pending: pendingText(pending ?? current?.pendingFields ?? []),
+      outcome: str(v, "outcome") ?? current?.outcome ?? "",
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
       continue;
     }
-    const before = current ? { ...current, sections: sectionNames(ctx, current.sectionIds) } : null;
+    const before = current
+      ? {
+          ...current,
+          sections: sectionNames(ctx, current.sectionIds),
+          parts: (current.parts ?? []).map(partText).join("; "),
+          alternatives: (current.alternatives ?? []).map(rangeText).join("; "),
+          pending: pendingText(current.pendingFields ?? []),
+          outcome: current.outcome ?? "",
+        }
+      : null;
     const changes = diff(before, merged, EVENT_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
-    ctx.plannedEvents.push({ id: current?.id, year, title, short: merged.short, startsOn: merged.startsOn });
+    ctx.plannedEvents.push({
+      id: current?.id ?? id,
+      year,
+      title,
+      short: merged.short,
+      startsOn: merged.startsOn,
+      code: merged.importCode,
+    });
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual")
       plan.payload.push({
@@ -235,10 +343,24 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         attendance: merged.attendance,
         notes: merged.notes,
         import_code: merged.importCode,
+        ...(!current && id ? { presetId: id } : {}),
+        ...(parts !== undefined ? { parts: parts.map(partPayload) } : {}),
+        ...(alternatives !== undefined ? { alternatives: alternatives.map(rangePayload) } : {}),
+        ...(pending !== undefined ? { pending_fields: pending } : {}),
+        ...(str(v, "outcome") !== undefined && str(v, "outcome") !== (current?.outcome ?? undefined)
+          ? { outcome: str(v, "outcome") }
+          : {}),
       });
   }
   return plan;
 }
+
+const rangePayload = (r: { startsOn: string; endsOn: string | null }) => ({ starts_on: r.startsOn, ends_on: r.endsOn });
+const partPayload = (p: { mode: string; startsOn: string; endsOn: string | null; location: string | null }) => ({
+  mode: p.mode,
+  ...rangePayload(p),
+  location: p.location,
+});
 
 // Ações ---------------------------------------------------------------------------------------------------------------
 
@@ -263,6 +385,7 @@ const TASK_LABELS: Record<string, string> = {
   people: "pessoas",
   dueKind: "prazo",
   importCode: "código",
+  datePending: "data a definir",
 };
 
 const sameCode = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
@@ -366,9 +489,8 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     const id = str(v, "id");
     const code = str(v, "importCode");
     let current: StateTask | undefined;
-    if (id) {
+    if (id && state.tasks.some((t) => t.id === id)) {
       current = state.tasks.find((t) => t.id === id);
-      if (!current) errors.push(`id ${id} não encontrado no app`);
     } else if (year && code && state.tasks.some((t) => t.year === year && sameCode(t.importCode, code))) {
       current = state.tasks.find((t) => t.year === year && sameCode(t.importCode, code));
     } else if (year && kind && title) {
@@ -477,6 +599,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       people: unit === "pessoa" ? people.map((id) => personLabel(state, id)) : [],
       dueKind,
       importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
+      datePending: bool(v, "datePending") ?? current?.datePending ?? false,
     };
     const before = current
       ? {
@@ -500,10 +623,12 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           people: current.people.map((id) => personLabel(state, id)),
           dueKind: current.dueKind,
           importCode: current.importCode,
+          datePending: current.datePending ?? false,
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
+    ctx.plannedTasks?.push({ id: current?.id ?? id, year, code: merged.importCode, title });
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
     if (action !== "igual")
       plan.payload.push({
@@ -536,6 +661,8 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(responsiblesText !== undefined ? { responsible_pending: responsiblePending } : {}),
         import_code: merged.importCode,
         origins,
+        ...(!current && id ? { presetId: id } : {}),
+        ...(bool(v, "datePending") !== undefined ? { date_pending: merged.datePending } : {}),
       });
   }
   return plan;

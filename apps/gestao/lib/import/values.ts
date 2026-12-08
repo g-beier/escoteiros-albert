@@ -77,10 +77,18 @@ export function parseInteger(text: string, min = 0, max = 1_000_000): Parsed<num
   return ok(number);
 }
 
-export function parseCents(text: string): Parsed<number> {
+export function parseCents(text: string, signed = false): Parsed<number> {
   const cents = parseMoneyToCents(text);
-  if (cents === null || cents < 0) return fail(`valor "${text}" inválido (use 1.234,56)`);
+  if (cents === null || (cents < 0 && !signed)) return fail(`valor "${text}" inválido (use 1.234,56)`);
   return ok(cents);
+}
+
+/** Percentual de 0 a 100 com até 2 casas (`12,5`, `12,5%`, `10`). */
+export function parsePercent(text: string): Parsed<number> {
+  const clean = text.replace(/\s|%/g, "").replace(",", ".");
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean) || Number(clean) > 100)
+    return fail(`percentual "${text}" inválido (use 0 a 100, ex.: 12,5)`);
+  return ok(Number(clean));
 }
 
 /** Valor de lista: compara sem acento nem maiúsculas com o valor e os apelidos. */
@@ -105,6 +113,15 @@ export const nameKey = (name: string) => normalizeText(name);
 
 /** Texto limpo: espaços repetidos e nas pontas removidos. */
 export const cleanText = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Texto longo (observações): mantém as quebras de linha, limpa os espaços de cada linha. */
+export const cleanMultiline = (text: string) =>
+  text
+    .split(/\r\n|\n|\r/)
+    .map(cleanText)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
 /** Conteúdo de uma célula de `controle.csv` (docs/importacao.md). */
 export type ControlCell = { status?: string; year?: number; validUntil?: string; statusDate?: string; note?: string };

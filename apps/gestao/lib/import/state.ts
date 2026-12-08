@@ -22,6 +22,8 @@ export type StatePerson = {
   /** Data do último desligamento (só de quem está desligado). */
   left: string | null;
   notes: string | null;
+  /** Início da transição de ramo (050). */
+  transitionStarted?: string | null;
 };
 
 export type StateFunction = {
@@ -56,6 +58,8 @@ export type StateItem = {
   validityMonths: number | null;
   removeOnLeave: boolean;
   active: boolean;
+  /** Posição na diretoria (1 = primeiro). */
+  position?: number;
   /** Público → valor inicial (null = aplica sem valor inicial); público ausente = não se aplica. */
   audiences: Record<string, string | null>;
 };
@@ -114,15 +118,71 @@ export type StateCategory = {
   name: string;
   kind: "receita" | "despesa" | null;
   active: boolean;
+  parentId?: string | null;
+  position?: number;
+  ledgerCode?: string | null;
+  sellsItems?: boolean;
+  donation?: boolean;
+  transfer?: boolean;
 };
 export type StateNamed = { id: string; name: string; active: boolean };
+export type StateAccount = StateNamed & {
+  kind?: string;
+  bank?: string | null;
+  branch?: string | null;
+  number?: string | null;
+  openingBalance?: number;
+  openingDate?: string | null;
+  ledgerCode?: string | null;
+};
+export type StatePaymentMethod = StateNamed & { defaultAccount?: string | null };
+/** Mensalidades (Financeiro › Mensalidades). */
+export type StateFees = {
+  settings: { dueRule: string; dueDay: number; categoryId: string | null } | null;
+  years: {
+    year: number;
+    monthly: number;
+    annualDiscount: number;
+    annualDeadline: string | null;
+    siblingDiscount: number;
+    siblingFrom: number;
+  }[];
+  prices: { associateId: string; year: number; monthly: number; reason: string }[];
+  exemptions: { associateId: string; year: number; reason: string }[];
+  adultPayers: { associateId: string; year: number }[];
+  records: {
+    associateId: string;
+    year: number;
+    month: number;
+    status: string;
+    note: string | null;
+    debtId: string | null;
+  }[];
+};
+/** Linha de dívida (Devedores). */
+export type StateDebt = {
+  id: string;
+  associateId: string;
+  date: string;
+  amount: number;
+  description: string;
+  categoryId: string;
+  origin: string;
+  originEntryId: string | null;
+  /** Mês de mensalidade (AAAA-MM-01) da dívida de mês não pago. */
+  feeMonth: string | null;
+};
 /** Lançamento existente: data, conta, histórico e total identificam um lançamento sem `id` no CSV. */
 export type StateEntry = { id: string; date: string; account: string; name: string; total: number };
 export type StateFinance = {
   categories: StateCategory[];
-  accounts: StateNamed[];
-  paymentMethods: StateNamed[];
+  accounts: StateAccount[];
+  paymentMethods: StatePaymentMethod[];
   entries: StateEntry[];
+  fees?: StateFees;
+  debts?: StateDebt[];
+  /** Acordo de pagamento por associado. */
+  agreements?: Record<string, string>;
 };
 
 /** Ações (032): planos, órgãos, áreas, adultos, eventos e ações, para casar e comparar acoes-eventos.csv e acoes.csv. */
@@ -145,6 +205,11 @@ export type StateTaskEvent = {
   notes: string | null;
   /** Código da planilha de origem (chave da reimportação). */
   importCode: string | null;
+  /** Partes (EAD/presencial), datas alternativas, campos a definir e resultado. */
+  parts?: { mode: string; startsOn: string; endsOn: string | null; location: string | null }[];
+  alternatives?: { startsOn: string; endsOn: string | null }[];
+  pendingFields?: string[];
+  outcome?: string | null;
 };
 export type StateTask = {
   id: string;
@@ -176,6 +241,48 @@ export type StateTask = {
   dueKind: string;
   /** Como no CSV: `069; calendário; Doc01`. */
   origins: string;
+  /** Data marcada "a definir". */
+  datePending?: boolean;
+};
+/** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
+export type StateTasksExtra = {
+  plans: { id: string; year: number; title: string; startsOn: string; status: string; notes: string | null }[];
+  months: { year: number; month: string; serviceSectionId: string | null; notes: string | null }[];
+  organizers: { id: string; name: string; short: string | null; external: boolean; commemorative: boolean }[];
+  areas: {
+    id: string;
+    short: string;
+    name: string;
+    color: string | null;
+    sectionId: string | null;
+    members: string[];
+    directorates: string[];
+    alerts: string[];
+  }[];
+  spaces: { id: string; name: string; needsRequest: boolean }[];
+  bookings: {
+    id: string;
+    spaceId: string;
+    date: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    eventId: string | null;
+    sectionId: string | null;
+    areaId: string | null;
+    status: string;
+    notes: string | null;
+  }[];
+  checks: {
+    taskId: string;
+    period: string | null;
+    stageId: string | null;
+    sectionId: string | null;
+    associateId: string | null;
+    value: string | null;
+    doneOn: string | null;
+    note: string | null;
+  }[];
+  attendance: { eventId: string; associateId: string; answer: string | null; code: string | null }[];
 };
 export type StateTasks = {
   plans: { id: string; year: number }[];
@@ -187,6 +294,7 @@ export type StateTasks = {
   tasks: StateTask[];
   /** Vínculos guardados: texto da planilha (chave `nameKey`) → responsáveis ou "a definir". */
   aliases: StateResponsibleAlias[];
+  extra?: StateTasksExtra;
 };
 /** Vínculo de um texto de responsável da planilha (`task_responsible_aliases`). */
 export type StateResponsibleAlias = { key: string; source: string; refs: string[]; pending: boolean };

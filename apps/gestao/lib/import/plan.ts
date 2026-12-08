@@ -1,3 +1,23 @@
+import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
+import {
+  planTaskAreas,
+  planTaskAttendance,
+  planTaskBookings,
+  planTaskChecks,
+  planTaskOrganizers,
+  planTaskPlan,
+  planTaskSpaces,
+} from "@/lib/import/plan-tasks-extra";
+import {
+  categoryPayload,
+  planAccounts,
+  planCategories,
+  planDebts,
+  planFeeConfig,
+  planFeePeople,
+  planFeeRecords,
+  planPaymentMethods,
+} from "@/lib/import/plan-finance";
 import {
   aliasRows,
   type ResponsibleAliasRow,
@@ -31,7 +51,7 @@ import type {
   StateStatus,
 } from "@/lib/import/state";
 import { cleanText, nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
-import { planTaskEvents, planTasks, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
+import { planTaskEvents, planTasks, type PlannedTask, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
  * Plano da importação: compara cada linha lida com o que está no app (e com as linhas anteriores do mesmo envio) e
@@ -81,6 +101,9 @@ export type BatchPlan = {
   responsibleAliases: ResponsibleAliasRow[];
 };
 
+/** Rubrica conhecida durante o plano: do app ou criada por rubricas.csv do mesmo envio (sem `id`). */
+export type CategoryRef = Omit<StateCategory, "id"> & { id?: string };
+
 /** Item de controle conhecido durante o plano: do app ou criado por itens-controle.csv do mesmo envio. */
 type ItemRef = Omit<StateItem, "id"> & { id?: string };
 
@@ -114,6 +137,7 @@ const branchLabel = (value: string | null | undefined) => showChoice(BRANCH_CHOI
 export type PersonRef = {
   id?: string;
   name: string;
+  nickname?: string | null;
   birth: string | null;
   branch: string;
   active: boolean;
@@ -127,6 +151,8 @@ export type RelativeRef = {
   associateId: string | null;
   notes: string | null;
   line?: number;
+  /** Jovens ligados por responsaveis.csv do envio (`PlanContext.personKey`): controle.csv acha o familiar novo por eles. */
+  youths?: Set<string>;
 };
 
 type SectionRef = { id?: string; branch: string; name: string; active: boolean };
@@ -144,6 +170,22 @@ export class PlanContext {
   readonly statuses: StateStatus[];
   /** Materiais do inventário vistos em inventario-lotes.csv (nome comparável → controle). */
   readonly inventoryMaterials = new Map<string, { name: string; tracking: "lot" | "unit"; line: number }>();
+  /** Rubricas do app e as criadas por rubricas.csv do envio (sem `id`). */
+  readonly financeCategories: CategoryRef[];
+  /** Contas e formas de pagamento (nome comparável → nome e se está ativa), com as criadas no envio. */
+  readonly financeAccounts = new Map<string, { name: string; active: boolean }>();
+  readonly financeMethods = new Map<string, { name: string; active: boolean }>();
+  /** Ids de dívida conhecidos: do app, de dividas.csv e das linhas de dívida de lancamentos.csv. */
+  readonly debtIds = new Set<string>();
+  /** Meses de mensalidade marcados (`pessoa|AAAA-MM-01`), do app e de mensalidades.csv. */
+  readonly feeMonths = new Set<string>();
+  /** Ações de acoes.csv do envio, espaços de acoes-espacos.csv e siglas de acoes-areas.csv. */
+  readonly plannedTasks: PlannedTask[] = [];
+  readonly taskSpaces = new Set<string>();
+  /** Áreas de acoes-areas.csv do envio (sigla comparável → sigla e nome). */
+  readonly taskAreas = new Map<string, { short: string; name: string }>();
+  /** Famílias de inventario-familias.csv (nome comparável → código e linha). */
+  readonly inventoryFamilies = new Map<string, { code?: string; name: string; line: number }>();
   /** Nomes comparáveis de quem está em quarentena (018). */
   readonly quarantined: Set<string>;
   /** Eventos das Ações vistos em acoes-eventos.csv (acoes.csv do mesmo envio aponta para eles). */
@@ -163,6 +205,7 @@ export class PlanContext {
     this.people = state.people.map((person) => ({
       id: person.id,
       name: person.name,
+      nickname: person.nickname,
       birth: person.birth,
       branch: person.branch,
       active: person.active,
@@ -180,16 +223,32 @@ export class PlanContext {
     });
     this.byId = new Map(state.people.map((person) => [person.id, person]));
     this.quarantined = new Set((state.quarantined ?? []).map(nameKey));
+    const finance = state.finance;
+    this.financeCategories = finance.categories.map((category) => ({ ...category }));
+    for (const account of finance.accounts)
+      this.financeAccounts.set(nameKey(account.name), { name: account.name, active: account.active });
+    for (const method of finance.paymentMethods)
+      this.financeMethods.set(nameKey(method.name), { name: method.name, active: method.active });
+    for (const debt of finance.debts ?? []) this.debtIds.add(debt.id);
+    for (const record of finance.fees?.records ?? [])
+      this.feeMonths.add(`${record.associateId}|${record.year}-${String(record.month).padStart(2, "0")}-01`);
+  }
+
+  /** Chave da pessoa nos índices do plano: o id, ou nome + nascimento de quem é criado no envio sem id. */
+  personKey(person: PersonRef) {
+    return person.id ?? `n:${nameKey(person.name)}|${person.birth ?? ""}`;
   }
 
   /**
-   * Procura uma pessoa: pelo id; senão nome + nascimento; senão nome sem nascimento, se só houver um candidato.
-   * Sem resultado: `{}`. Mais de um: `{ error }`.
+   * Procura uma pessoa: pelo id; senão (sem id, ou id que não está no app) nome + nascimento; senão nome sem
+   * nascimento, se só houver um candidato. Sem resultado: `{}`. Mais de um: `{ error }`. Quem pessoas.csv cria com o
+   * id do arquivo entra em `people` com esse id, então os outros arquivos do envio o acham pelo id.
    */
-  findPerson(id: unknown, name: unknown, birth: unknown): { person?: PersonRef; error?: string } {
+  findPerson(id: unknown, name: unknown, birth: unknown): { person?: PersonRef; error?: string; byId?: boolean } {
     if (typeof id === "string") {
       const person = this.people.find((candidate) => candidate.id === id);
-      return person ? { person } : { error: `id ${id} não encontrado no app` };
+      // Id de outro banco (exportação de outro lugar): procura pelo nome, como sem id.
+      if (person) return { person, byId: true };
     }
     if (typeof name !== "string") return {};
     const key = nameKey(name);
@@ -314,15 +373,16 @@ export class PlanContext {
 
 type Planner = (file: ReadFile, ctx: PlanContext, batchErrors: string[]) => PlannedFile;
 
-function emptyPlan(file: ReadFile): PlannedFile {
+export function emptyPlan(file: ReadFile): PlannedFile {
   return { kind: file.kind, name: file.name, rows: [], warnings: [...file.warnings], creations: [], payload: [] };
 }
 
-function errorRow(row: ReadRow, label: string, errors: string[]): PlannedRow {
+export function errorRow(row: ReadRow, label: string, errors: string[]): PlannedRow {
   return { line: row.line, action: "erro", label, changes: [], errors, warnings: [] };
 }
 
-const str = (values: Values, key: string) => (typeof values[key] === "string" ? (values[key] as string) : undefined);
+export const str = (values: Values, key: string) =>
+  typeof values[key] === "string" ? (values[key] as string) : undefined;
 
 function planSections(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
@@ -387,6 +447,7 @@ const PERSON_FIELDS: { key: string; label: string; show: (value: string | null |
   { key: "joined", label: "entrada", show: showDate },
   { key: "promise", label: "promessa", show: showDate },
   { key: "notes", label: "observação", show: (value) => value ?? "" },
+  { key: "transitionStarted", label: "transição iniciada", show: showDate },
 ];
 
 function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -401,6 +462,8 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (found.error) errors.push(found.error);
     const existing = found.person?.id ? ctx.byId.get(found.person.id) : undefined;
     if (found.person && seen.has(found.person)) errors.push(`mesma pessoa da linha ${seen.get(found.person)}`);
+    if (typeof v.id === "string" && found.person && !found.byId)
+      warnings.push("o id do arquivo não está no app: a pessoa foi achada pelo nome");
     if (!found.person && name && ctx.quarantined.has(nameKey(name))) {
       warnings.push(
         "há um cadastro com este nome na lista de exclusão (Associados › Configurações › Excluídos): se for a mesma pessoa, restaure-o em vez de cadastrar de novo",
@@ -423,6 +486,9 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     }
     const joined = str(v, "joined") ?? existing?.joined ?? null;
     const promise = str(v, "promise") ?? existing?.promise ?? null;
+    const transition = str(v, "transitionStarted");
+    if (transition && transition > ctx.options.today) errors.push("transição iniciada no futuro");
+    if (transition && branch === "adulto") errors.push("adultos não têm transição de ramo");
     if (birth && promise && promise < birth) errors.push("promessa antes do nascimento");
     if (birth && joined && joined < birth) errors.push("entrada antes do nascimento");
 
@@ -486,9 +552,13 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
       payload.patrol = null;
     } else if (!patrolName) payload.patrol = null;
 
+    if (str(v, "situation") === "desligado" || (existing && !existing.active)) delete payload.transitionStarted;
     if (!found.person) {
+      if (typeof v.id === "string") payload.presetId = v.id;
       const person: PersonRef = {
+        ...(typeof v.id === "string" ? { id: v.id } : {}),
         name,
+        nickname: str(v, "nickname") ?? null,
         birth: str(v, "birth") ?? null,
         branch,
         active: situation !== "desligado",
@@ -518,11 +588,11 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     }
     payload.id = existing.id;
     // Achada pelo nome, a grafia do app fica (só o id renomeia).
-    if (typeof v.id !== "string") payload.name = existing.name;
+    if (!found.byId) payload.name = existing.name;
     const changes: Change[] = [];
     for (const field of PERSON_FIELDS) {
-      if (field.key === "name" && typeof v.id !== "string") continue;
-      const after = str(v, field.key);
+      if (field.key === "name" && !found.byId) continue;
+      const after = field.key in payload ? str(v, field.key) : undefined;
       const before = existing[field.key as keyof StatePerson] as string | null;
       if (after !== undefined && after !== before)
         changes.push({ field: field.label, before: field.show(before), after: field.show(after) });
@@ -546,7 +616,7 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
 }
 
 /** Pessoa citada em outro arquivo: precisa existir no app ou em pessoas.csv do mesmo envio. */
-function citedPerson(ctx: PlanContext, v: Values, errors: string[]): PersonRef | undefined {
+export function citedPerson(ctx: PlanContext, v: Values, errors: string[]): PersonRef | undefined {
   const found = ctx.findPerson(v.personId, v.person, v.personBirth);
   if (found.error) errors.push(found.error);
   else if (!found.person) errors.push(`"${str(v, "person") ?? ""}" não encontrada (cadastre em pessoas.csv)`);
@@ -554,13 +624,13 @@ function citedPerson(ctx: PlanContext, v: Values, errors: string[]): PersonRef |
 }
 
 /** Identificação da pessoa no payload: o id, se já existe; senão nome e nascimento (criada no mesmo envio). */
-function personPayload(person: PersonRef): Record<string, unknown> {
+export function personPayload(person: PersonRef): Record<string, unknown> {
   return person.id
     ? { personId: person.id }
     : { person: person.name, ...(person.birth ? { personBirth: person.birth } : {}) };
 }
 
-const yesNo = (value: boolean) => (value ? "sim" : "não");
+export const yesNo = (value: boolean) => (value ? "sim" : "não");
 
 function planFunctions(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
@@ -741,6 +811,7 @@ function planRelatives(file: ReadFile, ctx: PlanContext): PlannedFile {
           after: relativeAssociate.name,
         });
     }
+    (relative.youths ??= new Set()).add(ctx.personKey(youth));
     if (!link) {
       changes.push({
         field: "parentesco",
@@ -818,7 +889,7 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
         valueKind: str(v, "valueKind") ?? "situacao",
         validityMonths: (v.validityMonths as number | undefined) ?? null,
         removeOnLeave: (v.removeOnLeave as boolean | undefined) ?? false,
-        active: true,
+        active: (v.active as boolean | undefined) ?? true,
         audiences,
       };
       ctx.items.push(item);
@@ -873,7 +944,12 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
         initialLabel(existing.audiences[audience]),
         str(v, audience) !== undefined ? initialLabel(audiences[audience]) : undefined,
       );
-    const warnings = existing.active ? [] : ["item desativado: continua desativado (reative em Configurações › Itens)"];
+    compare("ordem", existing.position?.toString() ?? "", v.position?.toString());
+    compare("ativo", yesNo(existing.active), typeof v.active === "boolean" ? yesNo(v.active) : undefined);
+    const warnings =
+      existing.active || typeof v.active === "boolean"
+        ? []
+        : ["item desativado: continua desativado (reative em Configurações › Itens ou com ativo = sim)"];
     existing.audiences = audiences;
     if (str(v, "valueKind")) existing.valueKind = str(v, "valueKind")!;
     const action: RowAction = changes.length ? "atualiza" : "igual";
@@ -939,7 +1015,11 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
         : undefined;
       const candidates = ctx.relatives.filter(
         (r) =>
-          nameKey(r.name) === nameKey(name) && (!linked || (r.id && linked.has(r.id)) || (!r.id && youth && !youth.id)),
+          nameKey(r.name) === nameKey(name) &&
+          (!linked ||
+            (r.id && linked.has(r.id)) ||
+            (!r.id && youth && !youth.id) ||
+            (youth && r.youths?.has(ctx.personKey(youth)))),
       );
       if (candidates.length > 1) errors.push(`há ${candidates.length} familiares "${name}": informe o jovem`);
       else if (!candidates.length)
@@ -1232,8 +1312,95 @@ type MaterialAttrs = {
   consumable?: boolean;
   minimum?: number;
   description?: string;
+  materialActive?: boolean;
   line: number;
 };
+
+/** inventario-familias.csv: famílias (também as sem material), criadas na carga antes dos lotes. */
+function planInventoryFamilies(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const codes = new Map<string, number>();
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const name = str(v, "name") ?? "";
+    const code = str(v, "code");
+    if (code && !/^\d{3}$/.test(code)) errors.push(`código "${code}" deve ter 3 dígitos`);
+    const same = ctx.inventoryFamilies.get(nameKey(name));
+    if (same) errors.push(`mesma família da linha ${same.line}`);
+    if (code && codes.has(code)) errors.push(`código ${code} já é da linha ${codes.get(code)}`);
+    const label = [code, name].filter(Boolean).join(" ");
+    if (errors.length) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    if (code) codes.set(code, row.line);
+    ctx.inventoryFamilies.set(nameKey(name), { code, name, line: row.line });
+    const changes: Change[] = v.active === false ? [{ field: "ativa", before: "", after: "não" }] : [];
+    plan.rows.push({ line: row.line, action: "nova", label, changes, errors: [], warnings: [] });
+    plan.payload.push({ line: row.line, ...v });
+  }
+  return plan;
+}
+
+/** inventario-divisoes.csv: a árvore de divisões, na ordem da tela (também as vazias). */
+function planInventoryDivisions(file: ReadFile): PlannedFile {
+  const plan = emptyPlan(file);
+  const seen = new Map<string, number>();
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const path = locationPath(str(v, "location") ?? "");
+    if (!path.length) errors.push("divisão vazia");
+    if (path.some((part) => part.length > 80)) errors.push("parte da divisão com mais de 80 caracteres");
+    const key = path.map(nameKey).join("›");
+    if (seen.has(key)) errors.push(`mesma divisão da linha ${seen.get(key)}`);
+    const label = path.join(" › ");
+    if (errors.length) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    seen.set(key, row.line);
+    const changes: Change[] = [
+      ...(str(v, "description") ? [{ field: "descrição", before: "", after: str(v, "description")! }] : []),
+      ...(v.active === false ? [{ field: "ativa", before: "", after: "não" }] : []),
+    ];
+    plan.rows.push({ line: row.line, action: "nova", label, changes, errors: [], warnings: [] });
+    plan.payload.push({ line: row.line, ...v, location: label });
+  }
+  return plan;
+}
+
+const MATERIAL_FIELD_LABEL = {
+  familyCode: "código da família",
+  family: "família",
+  consumable: "consumível",
+  minimum: "mínimo",
+  materialDescription: "descrição",
+  materialActive: "material ativo",
+} as const;
+
+/** Posição do material na divisão: igual em todas as linhas do par. */
+function positionConflict(
+  positions: Map<string, { position: number; line: number }>,
+  key: string,
+  position: number | undefined,
+  line: number,
+): string | undefined {
+  if (position === undefined) return undefined;
+  const before = positions.get(key);
+  if (!before) positions.set(key, { position, line });
+  else if (before.position !== position) return `ordem diferente da linha ${before.line} (mesmo material e divisão)`;
+  return undefined;
+}
+
+/** Campos do lote/peça que vão como estão: aquisição, origem, fornecedor, nota, venda e ordem. */
+function lotExtras(v: Values) {
+  const out: Record<string, unknown> = {};
+  for (const key of ["acquired", "origin", "supplier", "invoice", "forSale", "salePrice", "position"])
+    if (v[key] !== undefined) out[key] = v[key];
+  return out;
+}
 
 function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string[]): PlannedFile {
   const plan = emptyPlan(file);
@@ -1249,7 +1416,9 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
 
   // Atributos do material: iguais em todas as linhas dele.
   const materials = new Map<string, MaterialAttrs>();
-  const families = new Map<string, { code?: string; name: string; line: number }>();
+  const families = new Map<string, { code?: string; name: string; line: number }>(
+    [...ctx.inventoryFamilies].map(([key, family]) => [key, { ...family }]),
+  );
   const conflicts = new Map<number, string[]>();
   const conflict = (line: number, message: string) => conflicts.set(line, [...(conflicts.get(line) ?? []), message]);
   for (const row of file.rows) {
@@ -1259,7 +1428,14 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
     const key = nameKey(name);
     const current = materials.get(key) ?? { name, line: row.line };
     materials.set(key, current);
-    for (const field of ["familyCode", "family", "consumable", "minimum", "materialDescription"] as const) {
+    for (const field of [
+      "familyCode",
+      "family",
+      "consumable",
+      "minimum",
+      "materialDescription",
+      "materialActive",
+    ] as const) {
       const value = v[field];
       if (value === undefined) continue;
       const target = field === "materialDescription" ? "description" : field;
@@ -1269,10 +1445,7 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
         before !== value &&
         !(typeof before === "string" && typeof value === "string" && nameKey(before) === nameKey(value))
       ) {
-        conflict(
-          row.line,
-          `${name}: ${field === "materialDescription" ? "descrição" : field === "familyCode" ? "código da família" : field === "family" ? "família" : field === "consumable" ? "consumível" : "mínimo"} diferente da linha ${current.line}`,
-        );
+        conflict(row.line, `${name}: ${MATERIAL_FIELD_LABEL[field]} diferente da linha ${current.line}`);
       }
     }
     const familyName = str(v, "family");
@@ -1295,6 +1468,7 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
   const locations = new Set<string>();
   const counts = new Map<string, { line: number; counts: Record<string, number> }>();
   const lotKeys = new Map<string, number>();
+  const positions = new Map<string, { position: number; line: number }>();
   for (const row of file.rows) {
     const v = row.values;
     const errors = [...row.errors, ...(conflicts.get(row.line) ?? [])];
@@ -1302,7 +1476,17 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
     const material = str(v, "material") ?? "";
     const attrs = materials.get(nameKey(material));
     const path = locationPath(str(v, "location") ?? "");
-    if (!path.length) errors.push("divisão vazia");
+    // Sem divisão: só o material (sem saldo em lugar nenhum), quantidade 0, sem contagens nem ordem.
+    const materialOnly = !path.length && !v.quantity && !Object.keys(row.dynamic).length && v.position === undefined;
+    if (!path.length && !materialOnly) errors.push("divisão vazia");
+    if (v.forSale === true && v.salePrice === undefined) errors.push("informe o preço de venda do lote à venda");
+    if (v.salePrice !== undefined && v.forSale !== true)
+      errors.push("preço de venda só em lote à venda (à venda = sim)");
+    const pairKey = `${nameKey(material)}|${path.map(nameKey).join("›")}`;
+    const positionError = path.length
+      ? positionConflict(positions, pairKey, v.position as number | undefined, row.line)
+      : undefined;
+    if (positionError) errors.push(positionError);
     if (path.some((part) => part.length > 80)) errors.push("parte da divisão com mais de 80 caracteres");
     const rowCounts: Record<string, number> = {};
     for (const [header, raw] of Object.entries(row.dynamic)) {
@@ -1316,14 +1500,16 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
     let quantity = v.quantity as number | undefined;
     const latest = Object.keys(rowCounts).sort().at(-1);
     if (quantity === undefined && latest) quantity = rowCounts[latest];
-    if (quantity === undefined) errors.push("informe a quantidade ou uma contagem");
-    const label = `${material} · ${path.join(" › ")}`;
+    if (quantity === undefined && !materialOnly && v.position === undefined)
+      errors.push("informe a quantidade ou uma contagem");
+    quantity ??= 0;
+    const label = path.length ? `${material} · ${path.join(" › ")}` : material;
     if (errors.length || !attrs) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
     }
 
-    const pathText = path.join(" › ");
+    const pathText = path.join(" › ") || null;
     for (let i = 1; i <= path.length; i++) locations.add(path.slice(0, i).map(nameKey).join("›"));
     ctx.inventoryMaterials.set(nameKey(material), { name: attrs.name, tracking: "lot", line: attrs.line });
     const lotKey = [
@@ -1332,6 +1518,7 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
       str(v, "condition") ?? "",
       str(v, "expires") ?? "",
       nameKey(str(v, "variant") ?? ""),
+      v.forSale === true ? String(v.salePrice) : "",
     ].join("|");
     if (quantity && lotKeys.has(lotKey))
       warnings.push(`mesmo lote da linha ${lotKeys.get(lotKey)}: as quantidades somam`);
@@ -1361,7 +1548,8 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
           ]
         : []),
     ];
-    if (!quantity) warnings.push("quantidade 0: não vira lote, só registra as contagens");
+    if (!quantity && Object.keys(rowCounts).length)
+      warnings.push("quantidade 0: não vira lote, só registra as contagens");
     plan.rows.push({ line: row.line, action: "nova", label, changes, errors: [], warnings });
     const familyCode = attrs.familyCode ?? (attrs.family ? families.get(nameKey(attrs.family))?.code : undefined);
     plan.payload.push({
@@ -1379,6 +1567,8 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
       ...(v.unitValue !== undefined ? { unitValue: v.unitValue } : {}),
       ...(str(v, "variant") ? { variant: str(v, "variant") } : {}),
       ...(str(v, "notes") ? { notes: str(v, "notes") } : {}),
+      ...(attrs.materialActive === false ? { materialActive: false } : {}),
+      ...lotExtras(v),
     });
   }
   // As contagens vão somadas por material e divisão, na primeira linha de cada par.
@@ -1393,12 +1583,10 @@ function planInventoryLots(file: ReadFile, ctx: PlanContext, batchErrors: string
   return plan;
 }
 
-function planInventoryUnits(file: ReadFile, ctx: PlanContext, batchErrors: string[]): PlannedFile {
+function planInventoryUnits(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
-  if (!ctx.inventoryMaterials.size && !ctx.state.inventory.appMovements) {
-    batchErrors.push(`${file.name}: envie junto com inventario-lotes.csv (a carga substitui o inventário inteiro).`);
-  }
   const tags = new Map<string, number>();
+  const positions = new Map<string, { position: number; line: number }>();
   const unitMaterials = new Map<string, { family?: string; line: number }>();
   for (const row of file.rows) {
     const v = row.values;
@@ -1417,6 +1605,13 @@ function planInventoryUnits(file: ReadFile, ctx: PlanContext, batchErrors: strin
     if (previous && str(v, "family") && previous.family && nameKey(previous.family) !== nameKey(str(v, "family")!))
       errors.push(`família diferente da linha ${previous.line}`);
     if (!path.length) errors.push("divisão vazia");
+    const positionError = positionConflict(
+      positions,
+      `${nameKey(material)}|${path.map(nameKey).join("›")}`,
+      v.position as number | undefined,
+      row.line,
+    );
+    if (positionError) errors.push(positionError);
     const label = `${tag ?? str(v, "legacyCode") ?? "sem etiqueta"} · ${material}`;
     if (errors.length) {
       plan.rows.push(errorRow(row, label, errors));
@@ -1440,10 +1635,10 @@ function planInventoryUnits(file: ReadFile, ctx: PlanContext, batchErrors: strin
 // Financeiro: lançamentos -----------------------------------------------------------------------------------------
 
 /** Rubrica pelo texto da planilha: código (`1.1`, `1.1.`, `1.1. Mensalidades`) ou nome único. */
-export function findCategory(
-  categories: StateCategory[],
+export function findCategory<T extends CategoryRef>(
+  categories: T[],
   text: string,
-): { category?: StateCategory; error?: string; warning?: string } {
+): { category?: T; error?: string; warning?: string } {
   const match = text.trim().match(/^(\d+(?:\.\d+)*)\.?(?:\s+(.+))?$/);
   if (match) {
     const category = categories.find((c) => c.code === match[1]);
@@ -1463,7 +1658,7 @@ export function findCategory(
 
 const entrySignature = (date: string, account: string, name: string, total: number) =>
   [date, nameKey(account), nameKey(name), total].join("|");
-const money = (cents: number) =>
+export const money = (cents: number) =>
   `${cents < 0 ? "-" : ""}R$ ${(Math.abs(cents) / 100)
     .toFixed(2)
     .replace(".", ",")
@@ -1477,7 +1672,9 @@ const money = (cents: number) =>
 function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
   const plan = emptyPlan(file);
   const finance = ctx.state.finance;
-  const categoriesById = new Map(finance.categories.map((category) => [category.id, category]));
+  const categoriesById = new Map(
+    ctx.financeCategories.filter((category) => category.id).map((category) => [category.id!, category]),
+  );
   const choices = ctx.options.categoryChoices ?? {};
   const byId = new Map(finance.entries.map((entry) => [entry.id, entry]));
   const remaining = new Map<string, number>();
@@ -1485,8 +1682,10 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
     const key = entrySignature(entry.date, entry.account, entry.name, entry.total);
     remaining.set(key, (remaining.get(key) ?? 0) + 1);
   }
-  const accounts = new Map(finance.accounts.map((a) => [nameKey(a.name), a.name]));
-  const methods = new Map(finance.paymentMethods.map((m) => [nameKey(m.name), m.name]));
+  // Contas e formas: do app e de contas.csv / formas-pagamento.csv do envio (as criadas inativas só ficam inativas no fim).
+  const accounts = ctx.financeAccounts;
+  const methods = ctx.financeMethods;
+  const debtIds = new Set(ctx.debtIds);
 
   // Linhas do mesmo `lançamento` juntas, na ordem da primeira.
   const groups = new Map<string, ReadRow[]>();
@@ -1501,7 +1700,10 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
     const errors = rows.flatMap((row) =>
       row.errors.map((error) => (rows.length > 1 ? `linha ${row.line}: ${error}` : error)),
     );
+    // Erros que só valem para criar (rubrica inativa…): um lançamento que já existe continua "igual".
+    const createErrors: string[] = [];
     const warnings: string[] = [];
+    const at = (row: ReadRow, text: string) => (rows.length > 1 ? `linha ${row.line}: ${text}` : text);
     const date = str(v, "date") ?? "";
     const account = str(v, "account");
     const method = str(v, "paymentMethod");
@@ -1519,14 +1721,10 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (date && date > ctx.options.today) errors.push("data no futuro");
 
     const notes: string[] = str(v, "notes") ? [str(v, "notes")!] : [];
-    const splits: {
-      category_id: string;
-      amount_cents: number;
-      description: string;
-      associate?: string;
-      document: string | null;
-      document_filed: boolean;
-    }[] = [];
+    const splits: Record<string, unknown>[] = [];
+    const shown: string[] = [];
+    const newDebts: string[] = [];
+    let total = 0;
     for (const row of rows) {
       const r = row.values;
       const text = str(r, "category");
@@ -1535,102 +1733,150 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
       const key = nameKey(text);
       const found = Object.hasOwn(choices, key)
         ? { category: categoriesById.get(choices[key]!), error: undefined, warning: undefined }
-        : findCategory(finance.categories, text);
+        : findCategory(ctx.financeCategories, text);
       if (found.error || !found.category) {
-        const error = found.error ?? `a rubrica escolhida para "${text}" não existe no app`;
-        errors.push(rows.length > 1 ? `linha ${row.line}: ${error}` : error);
+        errors.push(at(row, found.error ?? `a rubrica escolhida para "${text}" não existe no app`));
         continue;
       }
       if (found.warning) warnings.push(found.warning);
       const category = found.category;
-      if (!category.active) errors.push(`rubrica ${category.code} ${category.name} está inativa`);
+      if (!category.active) createErrors.push(at(row, `rubrica ${category.code} ${category.name} está inativa`));
       if (!category.kind) {
-        errors.push(`rubrica ${category.code} ${category.name} não é de receita nem de despesa`);
+        errors.push(at(row, `rubrica ${category.code} ${category.name} não é de receita nem de despesa`));
         continue;
       }
       if (amount === 0) {
-        errors.push("valor zero");
+        errors.push(at(row, "valor zero"));
         continue;
       }
-      const signed = category.kind === "despesa" ? -amount : amount;
+      const isDebt = str(r, "kind") === "divida";
       const description = str(r, "description") ?? str(r, "name") ?? str(v, "name") ?? category.name;
       const associateName = str(r, "associate");
-      let associate: string | undefined;
-      if (associateName) {
-        const person = ctx.findPerson(undefined, associateName, undefined);
-        if (person.person) associate = person.person.name;
+      let person: PersonRef | undefined;
+      if (associateName || typeof r.associateId === "string") {
+        const cited = ctx.findPerson(r.associateId, associateName, undefined);
+        if (cited.person) person = cited.person;
+        else if (isDebt || str(r, "paysDebt") || str(r, "fees"))
+          errors.push(
+            at(row, `associado "${associateName ?? r.associateId}" ${cited.error ? "ambíguo" : "não encontrado"}`),
+          );
         else {
           warnings.push(
-            `associado "${associateName}" ${person.error ? "ambíguo" : "não encontrado"}: o nome vai para a observação`,
+            `associado "${associateName}" ${cited.error ? "ambíguo" : "não encontrado"}: o nome vai para a observação`,
           );
           notes.push(`Associado na planilha: ${associateName}`);
         }
       }
-      splits.push({
-        category_id: category.id,
-        amount_cents: signed,
+      const base = {
+        ...categoryPayload(category),
+        amount_cents: 0,
         description: description.slice(0, 200),
+        ...(person ? personPayload(person) : {}),
+      };
+      const showPerson = person ? ` · ${person.name}` : "";
+      if (isDebt) {
+        if (category.kind !== "receita") errors.push(at(row, "linha de dívida precisa de rubrica de receita"));
+        if (!person && !errors.length) errors.push(at(row, "linha de dívida precisa do associado"));
+        const debtId = str(r, "debtId");
+        if (debtId) {
+          if (debtIds.has(debtId)) errors.push(at(row, `dívida ${debtId} repetida`));
+          newDebts.push(debtId);
+        }
+        splits.push({ ...base, kind: "divida", amount_cents: amount, ...(debtId ? { presetDebtId: debtId } : {}) });
+        shown.push(`dívida ${category.code} ${category.name} · ${money(amount)} · ${description}${showPerson}`);
+        continue;
+      }
+      if (str(r, "debtId")) errors.push(at(row, "dívida id só vale em linha do tipo dívida"));
+      const signed = category.kind === "despesa" ? -amount : amount;
+      total += signed;
+      const paysDebt = str(r, "paysDebt");
+      if (paysDebt) {
+        if (category.kind !== "receita") errors.push(at(row, "só rateio de receita paga dívida"));
+        else if (!person) errors.push(at(row, "rateio que paga dívida precisa do associado"));
+        else if (!debtIds.has(paysDebt))
+          errors.push(
+            at(row, `dívida ${paysDebt} não existe (dividas.csv, mensalidades.csv ou linha de dívida anterior)`),
+          );
+      }
+      const fees: string[] = [];
+      for (const piece of (str(r, "fees") ?? "")
+        .split(/[;,]/)
+        .map((part) => part.trim())
+        .filter(Boolean)) {
+        const month = /^(\d{1,2})\/(\d{4})$/.exec(piece);
+        if (!month || Number(month[1]) < 3 || Number(month[1]) > 12) {
+          errors.push(at(row, `mês de mensalidade "${piece}" inválido (use 03/2026; março a dezembro)`));
+          continue;
+        }
+        fees.push(`${month[2]}-${month[1]!.padStart(2, "0")}-01`);
+      }
+      if (fees.length && !person) errors.push(at(row, "rateio de mensalidade precisa do associado"));
+      if (fees.length && category.kind !== "receita") errors.push(at(row, "só rateio de receita paga mensalidade"));
+      splits.push({
+        ...base,
+        amount_cents: signed,
         document: str(r, "document") ?? null,
         document_filed: r.filed === true,
-        ...(associate ? { associate } : {}),
+        ...(paysDebt ? { debt_id: paysDebt } : {}),
+        ...(fees.length ? { fees } : {}),
       });
+      shown.push(
+        `${category.code} ${category.name} · ${money(signed)} · ${description}${showPerson}${paysDebt ? " · paga dívida" : ""}${fees.length ? ` · mensalidades ${fees.map((month) => showDate(month).slice(3)).join(", ")}` : ""}`,
+      );
     }
-    const name = (str(v, "name") ?? str(v, "description") ?? splits[0]?.description ?? "").slice(0, 200);
-    const total = splits.reduce((sum, split) => sum + split.amount_cents, 0);
-    const label = `${showDate(date)} · ${name || "sem histórico"} · ${money(total)}${rows.length > 1 ? ` (${rows.length} rateios)` : ""}`;
+    const name = (str(v, "name") ?? str(v, "description") ?? (splits[0]?.description as string) ?? "").slice(0, 200);
+    const label = `${showDate(date)} · ${name || "sem histórico"} · ${money(total)}${rows.length > 1 ? ` (${rows.length} linhas)` : ""}`;
     if (!errors.length && splits.length && total === 0) errors.push("o total do lançamento é zero");
 
     const id = str(v, "id");
-    if (id) {
-      if (!byId.has(id)) errors.push(`id ${id} não encontrado no app`);
+    if (id && byId.has(id)) {
       if (errors.length) {
         plan.rows.push(errorRow(first, label, errors));
         continue;
       }
+      for (const debtId of newDebts) ctx.debtIds.add(debtId);
       plan.rows.push({ line: first.line, action: "igual", label, changes: [], errors: [], warnings });
       continue;
     }
+    errors.push(...createErrors);
     if (!account) errors.push("conta é obrigatória para criar o lançamento");
     if (!method) errors.push("forma de pagamento é obrigatória para criar o lançamento");
-    if (account && finance.accounts.some((a) => !a.active && nameKey(a.name) === nameKey(account)))
-      errors.push(`a conta ${account} está inativa`);
-    if (method && finance.paymentMethods.some((m) => !m.active && nameKey(m.name) === nameKey(method)))
+    if (account && accounts.get(nameKey(account))?.active === false) errors.push(`a conta ${account} está inativa`);
+    if (method && methods.get(nameKey(method))?.active === false)
       errors.push(`a forma de pagamento ${method} está inativa`);
     if (errors.length || !splits.length || !account || !method) {
       plan.rows.push(errorRow(first, label, errors));
       continue;
     }
 
-    const signature = entrySignature(date, accounts.get(nameKey(account)) ?? account, name, total);
-    const left = remaining.get(signature) ?? 0;
+    const signature = entrySignature(date, accounts.get(nameKey(account))?.name ?? account, name, total);
+    const left = id ? 0 : (remaining.get(signature) ?? 0);
     if (left > 0) {
       remaining.set(signature, left - 1);
       plan.rows.push({ line: first.line, action: "igual", label, changes: [], errors: [], warnings });
       continue;
     }
+    for (const debtId of newDebts) {
+      ctx.debtIds.add(debtId);
+      debtIds.add(debtId);
+    }
     if (!accounts.has(nameKey(account))) {
-      accounts.set(nameKey(account), account);
+      accounts.set(nameKey(account), { name: account, active: true });
       plan.creations.push(`Nova conta "${account}"`);
     }
     if (!methods.has(nameKey(method))) {
-      methods.set(nameKey(method), method);
+      methods.set(nameKey(method), { name: method, active: true });
       plan.creations.push(`Nova forma de pagamento "${method}"`);
     }
-    const changes: Change[] = splits.map((split) => {
-      const category = finance.categories.find((c) => c.id === split.category_id)!;
-      return {
-        field: "rateio",
-        before: "",
-        after: `${category.code} ${category.name} · ${money(split.amount_cents)} · ${split.description}${split.associate ? ` · ${split.associate}` : ""}`,
-      };
-    });
+    const changes: Change[] = shown.map((after) => ({ field: "rateio", before: "", after }));
     plan.rows.push({ line: first.line, action: "nova", label, changes, errors: [], warnings });
     plan.payload.push({
       line: first.line,
+      ...(id ? { presetId: id } : {}),
       date,
       name,
-      account: accounts.get(nameKey(account)),
-      payment_method: methods.get(nameKey(method)),
+      account: accounts.get(nameKey(account))!.name,
+      payment_method: methods.get(nameKey(method))!.name,
       ...(notes.length ? { notes: notes.join("\n").slice(0, 2000) } : {}),
       total_cents: total,
       splits,
@@ -1639,18 +1885,66 @@ function planLedgerEntries(file: ReadFile, ctx: PlanContext): PlannedFile {
   return plan;
 }
 
+/**
+ * Contexto das Ações: os adultos do app e os criados por pessoas.csv do mesmo envio (com id), para os responsáveis,
+ * pessoas acompanhadas e membros de área de um banco novo.
+ */
+export function tasksWithBatchAdults(ctx: PlanContext) {
+  const tasks = ctx.state.tasks;
+  if (!tasks) return undefined;
+  const known = new Set(tasks.adults.map((adult) => adult.id));
+  const adults = ctx.people
+    .filter((person) => person.id && person.branch === "adulto" && !known.has(person.id))
+    .map((person) => ({ id: person.id!, name: person.name, nickname: person.nickname ?? null, active: person.active }));
+  // Áreas criadas no envio (acoes-areas.csv e as das seções novas, que o banco cria com a seção): id `n:<sigla>`,
+  // gravado como área nova (import_task_new_areas acha a criada pela sigla ou pelo nome).
+  const knownAreas = new Set(tasks.areas.flatMap((area) => [nameKey(area.short), nameKey(area.name)]));
+  const areas = [
+    ...[...ctx.taskAreas.values()],
+    ...ctx.sections
+      .filter((section) => !section.id && section.branch !== "adulto")
+      .map((section) => ({ short: section.name.slice(0, 16), name: section.name })),
+  ]
+    .filter((area) => {
+      const fresh = !knownAreas.has(nameKey(area.short)) && !knownAreas.has(nameKey(area.name));
+      knownAreas.add(nameKey(area.short)).add(nameKey(area.name));
+      return fresh;
+    })
+    .map((area) => ({ id: `${NEW_AREA_PREFIX}${area.short}`, short: area.short, name: area.name }));
+  return adults.length || areas.length
+    ? { ...tasks, adults: [...tasks.adults, ...adults], areas: [...tasks.areas, ...areas] }
+    : tasks;
+}
+
 const tasksContext = (ctx: PlanContext) => ({
-  tasks: ctx.state.tasks,
+  tasks: tasksWithBatchAdults(ctx),
   sections: ctx.sections,
   plannedEvents: ctx.plannedTaskEvents,
   responsibleChoices: ctx.options.responsibleChoices,
   responsibleForms: ctx.responsibleForms,
+  plannedTasks: ctx.plannedTasks,
 });
 
 const PLANNERS: Partial<Record<FileKind, Planner>> = {
+  "acoes-plano": planTaskPlan,
+  "acoes-orgaos": planTaskOrganizers,
+  "acoes-areas": planTaskAreas,
+  "acoes-espacos": planTaskSpaces,
   "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
+  "acoes-acompanhamento": planTaskChecks,
+  "acoes-presenca": planTaskAttendance,
+  "acoes-reservas": planTaskBookings,
+  rubricas: planCategories,
+  contas: planAccounts,
+  "formas-pagamento": planPaymentMethods,
+  "mensalidades-config": planFeeConfig,
+  "mensalidades-associados": planFeePeople,
+  mensalidades: planFeeRecords,
+  dividas: planDebts,
   lancamentos: planLedgerEntries,
+  "inventario-familias": planInventoryFamilies,
+  "inventario-divisoes": planInventoryDivisions,
   "inventario-lotes": planInventoryLots,
   "inventario-pecas": planInventoryUnits,
   "vida-escoteira": planLife,
@@ -1674,6 +1968,12 @@ export function planBatch(files: ReadFile[], state: ImportState, options: PlanOp
     const other = byKind.get(file.kind);
     if (other) errors.push(`${file.name} e ${other.name} são do mesmo tipo (${file.kind}.csv): envie um só.`);
     else byKind.set(file.kind, file);
+  }
+  // A carga do inventário substitui tudo: os outros arquivos dele só vão junto com os lotes.
+  for (const kind of ["inventario-familias", "inventario-divisoes", "inventario-pecas"] as const) {
+    const file = byKind.get(kind);
+    if (file && !byKind.has("inventario-lotes"))
+      errors.push(`${file.name}: envie junto com inventario-lotes.csv (a carga substitui o inventário inteiro).`);
   }
   const planned: PlannedFile[] = [];
   for (const kind of FILE_ORDER) {

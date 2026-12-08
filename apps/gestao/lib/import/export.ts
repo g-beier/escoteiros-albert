@@ -10,13 +10,23 @@ import {
   FUNCTION_CHOICES,
   ITEM_KIND_CHOICES,
   KINSHIP_CHOICES,
+  ACCOUNT_KIND_CHOICES,
+  ATTENDANCE_CHOICES,
+  BOOKING_STATUS_CHOICES,
+  CHECK_VALUE_CHOICES,
+  EVENT_OUTCOME_CHOICES,
+  PLAN_STATUS_CHOICES,
+  FEE_DUE_RULE_CHOICES,
+  FEE_STATUS_CHOICES,
+  ORIGIN_CHOICES,
   REGISTRATION_CHOICES,
   VALUE_KIND_CHOICES,
   fileSpec,
   type FileKind,
 } from "@/lib/import/contract";
-import type { ImportState, StateStatus, StateTasks } from "@/lib/import/state";
+import type { ImportState, StateFinance, StateStatus, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
+import { partText, pendingText, rangeText } from "@/lib/import/plan-tasks";
 import { writeImportCsv } from "@/lib/import/read";
 import { nameKey } from "@/lib/import/values";
 import { SERVICE_REF } from "@/lib/tasks/model";
@@ -40,6 +50,8 @@ export type PersonExport = {
   active: boolean;
   left_on: string | null;
   notes: string | null;
+  transition_started_on: string | null;
+  left_reason: string | null;
 };
 
 export type SectionExport = { branch: string; section: string; patrol: string | null; active: boolean };
@@ -62,8 +74,9 @@ export function peopleCsv(people: PersonExport[]): string {
       showDate(p.promise_date),
       p.active ? "ativo" : "desligado",
       p.active ? "" : showDate(p.left_on),
-      "",
+      p.active ? "" : p.left_reason,
       p.notes,
+      p.active ? showDate(p.transition_started_on) : "",
     ]),
   );
 }
@@ -147,19 +160,19 @@ const initial = (audiences: Record<string, string | null>, audience: string) =>
 export function itemsCsv(state: ImportState): string {
   return writeImportCsv(
     header("itens-controle"),
-    state.items
-      .filter((item) => item.active)
-      .map((item) => [
-        item.name,
-        showChoice(DIRECTORATE_CHOICES, item.directorate),
-        showChoice(ITEM_KIND_CHOICES, item.kind),
-        showChoice(VALUE_KIND_CHOICES, item.valueKind),
-        item.validityMonths,
-        yesNo(item.removeOnLeave),
-        initial(item.audiences, "jovem"),
-        initial(item.audiences, "adulto"),
-        initial(item.audiences, "responsavel"),
-      ]),
+    state.items.map((item) => [
+      item.name,
+      showChoice(DIRECTORATE_CHOICES, item.directorate),
+      showChoice(ITEM_KIND_CHOICES, item.kind),
+      showChoice(VALUE_KIND_CHOICES, item.valueKind),
+      item.validityMonths,
+      yesNo(item.removeOnLeave),
+      initial(item.audiences, "jovem"),
+      initial(item.audiences, "adulto"),
+      initial(item.audiences, "responsavel"),
+      item.position,
+      yesNo(item.active),
+    ]),
   );
 }
 
@@ -199,6 +212,11 @@ export function controlsCsv(state: ImportState): string {
   const people = state.people.filter((p) => p.active);
   const byId = new Map(people.map((p) => [p.id, p]));
   const rows: (string | null)[][] = [];
+  // Situação que sobrou fora do público do item (a matriz também ignora) não sai.
+  const cell = (id: string, audience: string) =>
+    items.map((item) =>
+      audience in item.audiences ? controlCell(statusOf.get(`${id}|${item.id}`), item.valueKind) : "",
+    );
   for (const p of people) {
     rows.push([
       p.branch === "adulto" ? "adulto" : "jovem",
@@ -207,14 +225,20 @@ export function controlsCsv(state: ImportState): string {
       showDate(p.birth),
       "",
       "",
-      ...items.map((item) => controlCell(statusOf.get(`${p.id}|${item.id}`), item.valueKind)),
+      ...cell(p.id, p.branch === "adulto" ? "adulto" : "jovem"),
     ]);
   }
-  for (const relative of state.relatives) {
+  // Familiares: pelo jovem de nome menor (os ids dos familiares não voltam iguais), em ordem de jovem e de nome.
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
+  const relativeRows = state.relatives.flatMap((relative) => {
     const youth = state.links
       .map((l) => (l.relativeId === relative.id ? byId.get(l.associateId) : undefined))
-      .find((p) => p && p.branch !== "adulto");
-    if (!youth) continue;
+      .filter((p) => p && p.branch !== "adulto")
+      .sort((a, b) => byName(a!, b!) || a!.id.localeCompare(b!.id))[0];
+    return youth ? [{ relative, youth }] : [];
+  });
+  relativeRows.sort((a, b) => byName(a.youth, b.youth) || byName(a.relative, b.relative));
+  for (const { relative, youth } of relativeRows) {
     rows.push([
       "familiar",
       "",
@@ -222,7 +246,7 @@ export function controlsCsv(state: ImportState): string {
       "",
       youth.name,
       showDate(youth.birth),
-      ...items.map((item) => controlCell(statusOf.get(`${relative.id}|${item.id}`), item.valueKind)),
+      ...cell(relative.id, "responsavel"),
     ]);
   }
   return writeImportCsv([...fixed, ...items.map((item) => item.name)], rows);
@@ -314,8 +338,45 @@ export function lifeCsv(state: ImportState): string {
   return writeImportCsv(header("vida-escoteira"), rows);
 }
 
-export type LotExport = {
-  location: string;
+/** Aquisição, origem, fornecedor, nota, ordem do material na divisão e se o material está ativo. */
+type AcquisitionExport = {
+  acquired_on: string | null;
+  origin: string;
+  supplier: string | null;
+  invoice: string | null;
+  position: number | null;
+  material_active: boolean;
+};
+
+const acquisitionCells = (row: AcquisitionExport) => [
+  showDate(row.acquired_on),
+  row.origin === "nao_informada" ? "" : showChoice(ORIGIN_CHOICES, row.origin),
+  row.supplier,
+  row.invoice,
+  row.position,
+  row.material_active ? "" : "não",
+];
+
+export type FamilyExport = { code: string | null; name: string; active: boolean };
+export type DivisionExport = { path: string; description: string | null; active: boolean };
+
+export function familiesCsv(families: FamilyExport[]): string {
+  return writeImportCsv(
+    header("inventario-familias"),
+    families.map((family) => [family.code, family.name, yesNo(family.active)]),
+  );
+}
+
+export function divisionsCsv(divisions: DivisionExport[]): string {
+  return writeImportCsv(
+    header("inventario-divisoes"),
+    divisions.map((division) => [division.path, division.description, yesNo(division.active)]),
+  );
+}
+
+export type LotExport = AcquisitionExport & {
+  /** Vazia = material sem saldo em nenhuma divisão. */
+  location: string | null;
   family_code: string | null;
   family: string | null;
   material: string;
@@ -329,9 +390,11 @@ export type LotExport = {
   variant: string | null;
   notes: string | null;
   counts: Record<string, number> | null;
+  for_sale: boolean;
+  sale_price_cents: number | null;
 };
 
-export type UnitExport = {
+export type UnitExport = AcquisitionExport & {
   tag: string | null;
   legacy_code: string | null;
   material: string;
@@ -365,6 +428,9 @@ export function lotsCsv(lots: LotExport[]): string {
       money(lot.unit_value_cents),
       lot.variant,
       lot.notes,
+      lot.for_sale ? "sim" : "",
+      lot.for_sale ? money(lot.sale_price_cents) : "",
+      ...acquisitionCells(lot),
       ...years.map((year) => lot.counts?.[year] ?? ""),
     ]),
   );
@@ -384,6 +450,152 @@ export function unitsCsv(units: UnitExport[]): string {
       unit.description,
       money(unit.unit_value_cents),
       unit.notes,
+      ...acquisitionCells(unit),
+    ]),
+  );
+}
+
+/** Pessoa citada (pessoa id + pessoa + nascimento), como nas outras planilhas. */
+type CitedExport = { person_id: string; person: string; birth_date: string | null };
+const citedCells = (r: CitedExport) => [r.person_id, r.person, showDate(r.birth_date)];
+const percent = (value: number) => String(value).replace(".", ",");
+const monthText = (iso: string) => showDate(iso).slice(3);
+
+export type CategoryExport = {
+  code: string;
+  name: string;
+  ledger_code: string | null;
+  sells_items: boolean;
+  donation: boolean;
+  active: boolean;
+};
+
+/** rubricas.csv: pais antes dos filhos (ordem do código); sem as raízes e as simples transferências. */
+export function categoriesCsv(rows: CategoryExport[]): string {
+  return writeImportCsv(
+    header("rubricas"),
+    rows.map((r) => [r.code, r.name, r.ledger_code, yesNo(r.sells_items), yesNo(r.donation), yesNo(r.active)]),
+  );
+}
+
+export type AccountExport = {
+  name: string;
+  kind: string;
+  bank: string | null;
+  branch: string | null;
+  number: string | null;
+  opening_balance_cents: number;
+  opening_date: string | null;
+  ledger_code: string | null;
+  active: boolean;
+};
+
+export function accountsCsv(rows: AccountExport[]): string {
+  return writeImportCsv(
+    header("contas"),
+    rows.map((r) => [
+      r.name,
+      showChoice(ACCOUNT_KIND_CHOICES, r.kind),
+      r.bank,
+      r.branch,
+      r.number,
+      money(r.opening_balance_cents),
+      showDate(r.opening_date),
+      r.ledger_code,
+      yesNo(r.active),
+    ]),
+  );
+}
+
+export type PaymentMethodExport = { name: string; default_account: string | null; active: boolean };
+
+export function paymentMethodsCsv(rows: PaymentMethodExport[]): string {
+  return writeImportCsv(
+    header("formas-pagamento"),
+    rows.map((r) => [r.name, r.default_account, yesNo(r.active)]),
+  );
+}
+
+/** mensalidades-config.csv: um ano por linha; o vencimento e a rubrica do grupo vão na primeira. */
+export function feeConfigCsv(fees: NonNullable<StateFinance["fees"]>, categoryCode: string | null): string {
+  const settings = fees.settings;
+  return writeImportCsv(
+    header("mensalidades-config"),
+    fees.years.map((y, index) => [
+      String(y.year),
+      money(y.monthly),
+      percent(y.annualDiscount),
+      showDate(y.annualDeadline),
+      percent(y.siblingDiscount),
+      String(y.siblingFrom),
+      index === 0 && settings ? showChoice(FEE_DUE_RULE_CHOICES, settings.dueRule) : "",
+      index === 0 && settings ? String(settings.dueDay) : "",
+      index === 0 ? (categoryCode ?? "") : "",
+    ]),
+  );
+}
+
+export type FeePersonExport = CitedExport & {
+  year: number;
+  price_cents: number | null;
+  price_reason: string | null;
+  exemption: string | null;
+  adult_pays: boolean;
+};
+
+export function feePeopleCsv(rows: FeePersonExport[]): string {
+  return writeImportCsv(
+    header("mensalidades-associados"),
+    rows.map((r) => [
+      ...citedCells(r),
+      String(r.year),
+      money(r.price_cents),
+      r.price_reason,
+      r.exemption,
+      r.adult_pays ? "sim" : "",
+    ]),
+  );
+}
+
+export type FeeRecordExport = CitedExport & { year: number; month: number; status: string; note: string | null };
+
+/** mensalidades.csv: mês com dívida sai como não pago (o pagamento volta pelos rateios de lancamentos.csv). */
+export function feeRecordsCsv(rows: FeeRecordExport[]): string {
+  return writeImportCsv(
+    header("mensalidades"),
+    rows.map((r) => [
+      ...citedCells(r),
+      String(r.year),
+      String(r.month),
+      showChoice(FEE_STATUS_CHOICES, r.status),
+      r.note,
+    ]),
+  );
+}
+
+export type DebtExport = CitedExport & {
+  id: string;
+  debt_date: string;
+  category_code: string;
+  amount_cents: number;
+  description: string;
+  fee_month: string | null;
+  agreement: string | null;
+};
+
+/** dividas.csv: as dívidas avulsas e as de mensalidade (as de dentro de um lançamento vão em lancamentos.csv). */
+export function debtsCsv(rows: DebtExport[]): string {
+  return writeImportCsv(
+    header("dividas"),
+    rows.map((r) => [
+      r.id,
+      ...citedCells(r),
+      showDate(r.debt_date),
+      r.category_code,
+      money(r.amount_cents),
+      r.description,
+      r.fee_month ? monthText(r.fee_month) : "",
+      r.agreement,
     ]),
   );
 }
@@ -402,8 +614,15 @@ export type EntryExport = {
   description: string;
   associate: string | null;
   notes: string | null;
-  /** Quantos rateios o lançamento tem: com mais de um, as linhas levam o id do lançamento também em `lançamento`. */
+  /** Quantas linhas o lançamento tem: com mais de uma, as linhas levam o id do lançamento também em `lançamento`. */
   split_count: number;
+  associate_id: string | null;
+  /** Linha de dívida dentro do lançamento (fora do total). */
+  is_debt: boolean;
+  debt_id: string | null;
+  pays_debt: string | null;
+  /** Meses de mensalidade pagos pelo rateio (AAAA-MM-01). */
+  fee_months: string[] | null;
 };
 
 /** Um rateio por linha, com o `id` do lançamento: reimportar dá tudo "igual". Valor sem sinal (o tipo vem da rubrica). */
@@ -412,7 +631,7 @@ export function entriesCsv(rows: EntryExport[]): string {
     header("lancamentos"),
     rows.map((r) => [
       r.entry_id,
-      r.split_count > 1 ? r.entry_id.slice(0, 8) : "",
+      r.split_count > 1 ? r.entry_id : "",
       showDate(r.entry_date),
       r.name,
       r.account,
@@ -424,6 +643,11 @@ export function entriesCsv(rows: EntryExport[]): string {
       r.description,
       r.associate,
       r.notes,
+      r.associate_id,
+      r.is_debt ? "dívida" : "",
+      r.debt_id,
+      r.pays_debt,
+      (r.fee_months ?? []).map(monthText).join("; "),
     ]),
   );
 }
@@ -476,6 +700,10 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       yesNo(e.attendance),
       e.notes,
       e.importCode,
+      (e.parts ?? []).map(partText).join("; "),
+      (e.alternatives ?? []).map(rangeText).join("; "),
+      pendingText(e.pendingFields ?? []),
+      e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
     ]),
   );
 }
@@ -529,8 +757,159 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         t.dueKind === "ate" ? "até" : t.dueKind === "mes" ? "no mês" : "na data",
         e && sameName && !(e.short && eventName === e.short) ? showDate(e.startsOn) : "",
         t.importCode,
+        t.datePending ? "sim" : "",
       ];
     }),
+  );
+}
+
+type ExportPerson = { id: string; name: string; birth: string | null };
+
+/** Pessoa citada pelo id (pessoa id + pessoa + nascimento). */
+function personCells(people: ExportPerson[]) {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  return (id: string | null) => {
+    const person = id ? byId.get(id) : undefined;
+    return person ? [person.id, person.name, showDate(person.birth)] : ["", "", ""];
+  };
+}
+
+/** acoes-plano.csv: um mês por linha; as colunas do plano na primeira linha do ano. */
+export function taskPlanCsv(extra: StateTasksExtra, sections: ExportSection[]): string {
+  const sectionName = new Map(sections.map((section) => [section.id, section.name]));
+  const rows: (string | null)[][] = [];
+  for (const plan of extra.plans) {
+    const months = extra.months.filter((month) => month.year === plan.year);
+    const planCells = [plan.title, showDate(plan.startsOn), showChoice(PLAN_STATUS_CHOICES, plan.status), plan.notes];
+    if (!months.length) rows.push([String(plan.year), ...planCells, "", "", ""]);
+    months.forEach((month, index) =>
+      rows.push([
+        String(plan.year),
+        ...(index === 0 ? planCells : ["", "", "", ""]),
+        showDate(month.month).slice(3),
+        month.serviceSectionId ? (sectionName.get(month.serviceSectionId) ?? "") : "",
+        month.notes,
+      ]),
+    );
+  }
+  return writeImportCsv(header("acoes-plano"), rows);
+}
+
+export function taskOrganizersCsv(extra: StateTasksExtra): string {
+  return writeImportCsv(
+    header("acoes-orgaos"),
+    extra.organizers.map((o) => [o.name, o.short, yesNo(o.external), yesNo(o.commemorative)]),
+  );
+}
+
+const DIRECTORATE_TEXT = (value: string) => showChoice(DIRECTORATE_CHOICES, value);
+
+export function taskAreasCsv(extra: StateTasksExtra, tasks: StateTasks, sections: ExportSection[]): string {
+  const sectionName = new Map(sections.map((section) => [section.id, section.name]));
+  const adult = new Map(tasks.adults.map((a) => [a.id, a.nickname ?? a.name]));
+  return writeImportCsv(
+    header("acoes-areas"),
+    extra.areas.map((a) => [
+      a.short,
+      a.name,
+      a.color,
+      a.sectionId ? (sectionName.get(a.sectionId) ?? "") : "",
+      a.sectionId
+        ? ""
+        : a.members
+            .map((id) => adult.get(id) ?? "")
+            .filter(Boolean)
+            .join("; "),
+      a.directorates.map(DIRECTORATE_TEXT).join("; "),
+      a.alerts.join("; "),
+    ]),
+  );
+}
+
+export function taskSpacesCsv(extra: StateTasksExtra): string {
+  return writeImportCsv(
+    header("acoes-espacos"),
+    extra.spaces.map((s) => [s.name, yesNo(s.needsRequest)]),
+  );
+}
+
+/** acoes-acompanhamento.csv: uma marca por linha, com o id da ação (o código e o nome só para conferir). */
+export function taskChecksCsv(
+  extra: StateTasksExtra,
+  tasks: StateTasks,
+  sections: ExportSection[],
+  people: ExportPerson[],
+): string {
+  const task = new Map(tasks.tasks.map((t) => [t.id, t]));
+  const sectionName = new Map(sections.map((section) => [section.id, section.name]));
+  const person = personCells(people);
+  return writeImportCsv(
+    header("acoes-acompanhamento"),
+    extra.checks.flatMap((c) => {
+      const t = task.get(c.taskId);
+      if (!t) return [];
+      const stage = c.stageId ? t.stages.find((s) => s.id === c.stageId) : undefined;
+      return [
+        [
+          t.id,
+          String(t.year),
+          t.importCode,
+          t.title,
+          c.period && t.cadence !== "unica" ? showDate(c.period).slice(3) : "",
+          stage?.label ?? "",
+          c.sectionId ? (sectionName.get(c.sectionId) ?? "") : "",
+          ...person(c.associateId),
+          c.value ? showChoice(CHECK_VALUE_CHOICES, c.value) : "",
+          showDate(c.doneOn),
+          c.note,
+        ],
+      ];
+    }),
+  );
+}
+
+export function taskAttendanceCsv(extra: StateTasksExtra, tasks: StateTasks, people: ExportPerson[]): string {
+  const event = new Map(tasks.events.map((e) => [e.id, e]));
+  const person = personCells(people);
+  return writeImportCsv(
+    header("acoes-presenca"),
+    extra.attendance.flatMap((a) => {
+      const e = event.get(a.eventId);
+      if (!e) return [];
+      return [
+        [
+          e.id,
+          String(e.year),
+          e.importCode,
+          e.title,
+          ...person(a.associateId),
+          a.answer ? showChoice(ATTENDANCE_CHOICES, a.answer) : "",
+          a.code,
+        ],
+      ];
+    }),
+  );
+}
+
+export function taskBookingsCsv(extra: StateTasksExtra, tasks: StateTasks, sections: ExportSection[]): string {
+  const space = new Map(extra.spaces.map((s) => [s.id, s.name]));
+  const event = new Map(tasks.events.map((e) => [e.id, e]));
+  const area = new Map(extra.areas.map((a) => [a.id, a.short]));
+  const sectionName = new Map(sections.map((section) => [section.id, section.name]));
+  return writeImportCsv(
+    header("acoes-reservas"),
+    extra.bookings.map((b) => [
+      space.get(b.spaceId) ?? "",
+      showDate(b.date),
+      b.startsAt,
+      b.endsAt,
+      b.eventId,
+      b.eventId ? (event.get(b.eventId)?.title ?? "") : "",
+      b.sectionId ? (sectionName.get(b.sectionId) ?? "") : "",
+      b.areaId ? (area.get(b.areaId) ?? "") : "",
+      showChoice(BOOKING_STATUS_CHOICES, b.status),
+      b.notes,
+    ]),
   );
 }
 
@@ -540,8 +919,8 @@ export function templateCsv(kind: FileKind): string {
   return writeImportCsv(spec.example.header, spec.example.rows);
 }
 
-/** Tipos com "Baixar dados atuais" (os outros chegam com os próximos arquivos do contrato). */
-export const EXPORTABLE: readonly FileKind[] = [
+/** Arquivos com "Dados atuais" (e no ZIP de "Exportar tudo"), na ordem de gravação. */
+export const EXPORTABLE = [
   "secoes",
   "itens-controle",
   "pessoas",
@@ -549,9 +928,28 @@ export const EXPORTABLE: readonly FileKind[] = [
   "responsaveis",
   "controle",
   "vida-escoteira",
+  "inventario-familias",
+  "inventario-divisoes",
   "inventario-lotes",
   "inventario-pecas",
+  "rubricas",
+  "contas",
+  "formas-pagamento",
+  "mensalidades-config",
+  "mensalidades-associados",
+  "mensalidades",
+  "dividas",
   "lancamentos",
+  "acoes-plano",
+  "acoes-orgaos",
+  "acoes-areas",
+  "acoes-espacos",
   "acoes-eventos",
   "acoes",
-];
+  "acoes-acompanhamento",
+  "acoes-presenca",
+  "acoes-reservas",
+] as const satisfies readonly FileKind[];
+export type ExportableKind = (typeof EXPORTABLE)[number];
+
+export const isExportable = (kind: string): kind is ExportableKind => (EXPORTABLE as readonly string[]).includes(kind);

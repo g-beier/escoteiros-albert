@@ -16,14 +16,14 @@ const filesSchema = z
   .array(
     z.object({
       name: z.string().max(200),
-      text: z.string().max(3_000_000),
+      text: z.string().max(20_000_000),
       corrections: z
         .record(z.string().regex(/^[1-9]\d{0,7}$/), z.record(z.string().max(40), z.string().max(120)))
         .optional(),
     }),
   )
   .min(1, "Escolha um arquivo.")
-  .max(12, "No máximo 12 arquivos por envio.");
+  .max(40, "No máximo 40 arquivos por envio.");
 
 const sectionChoicesSchema = z.record(
   z.string().max(120),

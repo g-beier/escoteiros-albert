@@ -2766,6 +2766,8 @@ CREATE FUNCTION public.control_status_check(p_group_id uuid, p_item_id uuid, p_a
     SET search_path TO ''
     AS $$
 DECLARE
+  -- Importação (exportar tudo → importar): OK sem data, de antes da regra, volta como estava.
+  restoring boolean := current_setting('geas.importing', true) = 'on';
   item public.control_items%rowtype;
 BEGIN
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id AND group_id = p_group_id;
@@ -2801,13 +2803,13 @@ BEGIN
     END;
   END IF;
   IF p_status_date > CURRENT_DATE THEN RAISE EXCEPTION 'A data da situação não pode ser futura'; END IF;
-  IF item.value_kind = 'data_registro' AND o_status = 'ok' AND p_status_date IS NULL THEN
+  IF item.value_kind = 'data_registro' AND o_status = 'ok' AND p_status_date IS NULL AND NOT restoring THEN
     RAISE EXCEPTION 'Informe a data do registro';
   END IF;
-  IF item.value_kind = 'data' AND o_status = 'ok' AND p_valid_until IS NULL THEN
+  IF item.value_kind = 'data' AND o_status = 'ok' AND p_valid_until IS NULL AND NOT restoring THEN
     RAISE EXCEPTION 'Informe a data';
   END IF;
-  IF item.value_kind = 'data_etapa' AND o_status = 'ok' AND p_status_date IS NULL THEN
+  IF item.value_kind = 'data_etapa' AND o_status = 'ok' AND p_status_date IS NULL AND NOT restoring THEN
     RAISE EXCEPTION 'Informe a data de início do estágio';
   END IF;
   IF char_length(p_note) > 200 THEN RAISE EXCEPTION 'Observação: no máximo 200 caracteres'; END IF;
@@ -4440,6 +4442,47 @@ $$;
 
 
 --
+-- Name: import_accounts(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_accounts(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  account public.accounts;
+  new_id uuid;
+  created int := 0;
+  updated int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      account := null;
+      if r->>'id' is not null then
+        select * into account from public.accounts where id = (r->>'id')::uuid and group_id = p_group_id;
+        if account.id is null then raise exception 'conta não encontrada'; end if;
+        perform public.update_account(account.id, r->>'name', (r->>'kind')::public.account_kind, r->>'bank', r->>'branch', r->>'number',
+          (r->>'openingBalance')::bigint, public.import_date(r, 'openingDate'), r->>'ledgerCode');
+        if account.active is distinct from (r->>'active')::boolean then perform public.set_account_active(account.id, (r->>'active')::boolean); end if;
+        updated := updated + 1;
+      else
+        new_id := public.create_account(p_group_id, r->>'name', (r->>'kind')::public.account_kind, r->>'bank', r->>'branch', r->>'number',
+          (r->>'openingBalance')::bigint, public.import_date(r, 'openingDate'), r->>'ledgerCode');
+        if not (r->>'active')::boolean then perform public.import_defer_inactive('accounts', new_id); end if;
+        created := created + 1;
+      end if;
+    exception when others then
+      raise exception 'contas.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('criadas', created, 'atualizadas', updated);
+end;
+$$;
+
+
+--
 -- Name: import_batch(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4455,11 +4498,16 @@ declare
   done jsonb;
 begin
   if p_files is null or jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) = 0 then raise exception 'Nada para importar'; end if;
+  -- A carga do inventário limpa uma vez por envio (import_inventory_wipe).
+  perform set_config('geas.inventory_wiped', '', true);
+  perform set_config('geas.import_inactive', '', true);
+  -- Durante o envio, regras novas não barram dados antigos que voltam como estavam (control_status_check).
+  perform set_config('geas.importing', 'on', true);
   for f in select value from jsonb_array_elements(p_files) loop
     kind := f->>'kind';
     rows := coalesce(f->'rows', '[]'::jsonb);
     if jsonb_typeof(rows) <> 'array' then raise exception '%: linhas inválidas', kind; end if;
-    if jsonb_array_length(rows) > 5000 then raise exception '%.csv: no máximo 5.000 linhas', kind; end if;
+    if jsonb_array_length(rows) > 50000 then raise exception '%.csv: no máximo 50.000 linhas', kind; end if;
     if jsonb_array_length(rows) = 0 then continue; end if;
     if kind in ('acoes', 'acoes-responsaveis') then rows := public.import_task_new_areas(p_group_id, rows); end if;
     if kind in ('acoes-eventos', 'acoes') then perform public.import_task_plans(p_group_id, rows); end if;
@@ -4471,19 +4519,99 @@ begin
       when 'responsaveis' then public.import_relatives(p_group_id, rows)
       when 'controle' then public.import_controls(p_group_id, rows)
       when 'vida-escoteira' then public.import_life(p_group_id, rows)
+      when 'inventario-familias' then public.import_inventory_families(p_group_id, rows)
+      when 'inventario-divisoes' then public.import_inventory_divisions(p_group_id, rows)
       when 'inventario-lotes' then public.import_inventory_lots(p_group_id, rows)
       when 'inventario-pecas' then public.import_inventory_units(p_group_id, rows)
+      when 'rubricas' then public.import_categories(p_group_id, rows)
+      when 'contas' then public.import_accounts(p_group_id, rows)
+      when 'formas-pagamento' then public.import_payment_methods(p_group_id, rows)
+      when 'mensalidades-config' then public.import_fee_config(p_group_id, rows)
+      when 'mensalidades-associados' then public.import_fee_people(p_group_id, rows)
+      when 'mensalidades' then public.import_fee_records(p_group_id, rows)
+      when 'dividas' then public.import_debts(p_group_id, rows)
       when 'lancamentos' then public.import_ledger_entries(p_group_id, rows)
+      when 'acoes-plano' then public.import_task_plan_rows(p_group_id, rows)
+      when 'acoes-orgaos' then public.import_task_organizers(p_group_id, rows)
+      when 'acoes-areas' then public.import_task_areas(p_group_id, rows)
+      when 'acoes-espacos' then public.import_task_spaces(p_group_id, rows)
       when 'acoes-eventos' then public.import_task_events(p_group_id, rows)
       when 'acoes-responsaveis' then public.import_task_responsible_aliases(p_group_id, rows)
       when 'acoes' then public.import_tasks(p_group_id, rows)
+      when 'acoes-acompanhamento' then public.import_task_checks(p_group_id, rows)
+      when 'acoes-presenca' then public.import_task_attendance(p_group_id, rows)
+      when 'acoes-reservas' then public.import_task_bookings(p_group_id, rows)
       else null end;
     if done is null then raise exception 'A importação de %.csv não está disponível', kind; end if;
     result := result || jsonb_build_object(kind, done);
   end loop;
+  perform public.import_finish_inactive(p_group_id);
+  perform set_config('geas.importing', '', true);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'import.batch', 'group', p_group_id::text, result);
   return result;
+end;
+$$;
+
+
+--
+-- Name: import_categories(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_categories(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  nodes jsonb := '[]';
+  done jsonb;
+  found uuid;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    -- Criada inativa: nasce ativa e fica inativa no fim do envio.
+    nodes := nodes || jsonb_build_array((r - 'line') || jsonb_build_object('active', r->>'id' is not null and coalesce((r->>'active')::boolean, true)
+      or r->>'id' is null));
+  end loop;
+  begin
+    done := public.save_category_tree(p_group_id, nodes, '[]'::jsonb);
+  exception when others then
+    raise exception 'rubricas.csv: %', sqlerrm;
+  end;
+  for r in select value from jsonb_array_elements(p_rows) where value->>'id' is null loop
+    select id into found from public.categories where group_id = p_group_id and code = substr(r->>'key', 3) and name = r->>'name';
+    if found is null then
+      raise exception 'rubricas.csv, linha %: a rubrica % ficaria com outro código (o app numera as irmãs em sequência: confira as que faltam no arquivo)',
+        r->>'line', substr(r->>'key', 3);
+    end if;
+    if not coalesce((r->>'active')::boolean, true) then perform public.import_defer_inactive('categories', found); end if;
+  end loop;
+  return done;
+end;
+$$;
+
+
+--
+-- Name: import_category_id(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_category_id(p_group_id uuid, p_row jsonb, p_key text DEFAULT 'category') RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Rubrica pelo id (do app) ou pelo código (criada por rubricas.csv do mesmo envio).
+declare found uuid;
+begin
+  if nullif(p_row->>(p_key || '_id'), '') is not null then
+    select id into found from public.categories where id = (p_row->>(p_key || '_id'))::uuid and group_id = p_group_id;
+  elsif nullif(p_row->>(p_key || '_code'), '') is not null then
+    select id into found from public.categories where group_id = p_group_id and code = p_row->>(p_key || '_code');
+  else
+    return null;
+  end if;
+  if found is null then raise exception 'rubrica % não encontrada', coalesce(p_row->>(p_key || '_code'), p_row->>(p_key || '_id')); end if;
+  return found;
 end;
 $$;
 
@@ -4517,6 +4645,8 @@ DECLARE
   r jsonb;
   line int;
   item public.control_items%rowtype;
+  placed jsonb := '[]'::jsonb;
+  item_id uuid;
   created int := 0;
   updated int := 0;
 BEGIN
@@ -4533,27 +4663,44 @@ BEGIN
         WHERE group_id = p_group_id AND public.import_name_key(name) = public.import_name_key(r->>'name');
       END IF;
       IF item.id IS NULL THEN
-        PERFORM public.control_item_create(
+        item_id := public.control_item_create(
           p_group_id, r->>'name', (r->>'kind')::public.control_item_kind,
           (r->>'directorate')::public.directorate, r->'audiences', (r->>'validityMonths')::int,
           COALESCE((r->>'removeOnLeave')::boolean, false),
           COALESCE((r->>'valueKind')::public.control_value_kind, 'situacao'),
           COALESCE((r->>'allowNo')::boolean, false)
         );
+        IF (r->>'active')::boolean IS FALSE THEN
+          SELECT * INTO item FROM public.control_items WHERE id = item_id;
+          PERFORM public.control_item_update(item.id, item.name, item.kind, item.directorate, r->'audiences',
+            item.validity_months, item.remove_on_leave, false, item.value_kind, item.allow_no);
+        END IF;
         created := created + 1;
       ELSE
         PERFORM public.control_item_update(
           item.id, item.name, COALESCE((r->>'kind')::public.control_item_kind, item.kind),
           COALESCE((r->>'directorate')::public.directorate, item.directorate), r->'audiences',
           COALESCE((r->>'validityMonths')::int, item.validity_months),
-          COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), item.active,
+          COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), COALESCE((r->>'active')::boolean, item.active),
           COALESCE((r->>'valueKind')::public.control_value_kind, item.value_kind),
           COALESCE((r->>'allowNo')::boolean, item.allow_no)
         );
         updated := updated + 1;
+        item_id := item.id;
+      END IF;
+      IF r ? 'position' THEN
+        placed := placed || jsonb_build_array(jsonb_build_object('id', item_id, 'position', (r->>'position')::int, 'line', line));
       END IF;
     EXCEPTION WHEN OTHERS THEN
       RAISE EXCEPTION 'itens-controle.csv, linha %: %', line, SQLERRM;
+    END;
+  END LOOP;
+  -- Ordem: da menor posição para a maior, cada item no seu lugar (os anteriores já estão certos).
+  FOR r IN SELECT value FROM jsonb_array_elements(placed) ORDER BY (value->>'position')::int, (value->>'line')::int LOOP
+    BEGIN
+      PERFORM public.control_item_place((r->>'id')::uuid, (r->>'position')::int);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE EXCEPTION 'itens-controle.csv, linha %: %', r->>'line', SQLERRM;
     END;
   END LOOP;
   RETURN jsonb_build_object('created', created, 'updated', updated);
@@ -4690,6 +4837,173 @@ $$;
 
 
 --
+-- Name: import_debts(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_debts(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  category uuid;
+  record_id uuid;
+  debt public.debts;
+  new_id uuid;
+  created int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      if r ? 'date' then
+        category := public.import_category_id(p_group_id, r);
+        if not exists (select 1 from public.categories where id = category and kind = 'receita') then raise exception 'a rubrica precisa ser de receita'; end if;
+        new_id := coalesce((r->>'presetId')::uuid, gen_random_uuid());
+        if r ? 'feeMonth' then
+          -- Dívida de mês não pago: mensalidades.csv já a criou (ou só marcou o mês, sem rubrica/valor): ganha id e valores do arquivo.
+          select id into record_id from public.fee_records
+          where associate_id = person and make_date(year, month, 1) = (r->>'feeMonth')::date;
+          if record_id is null then raise exception 'mensalidade % não marcada', r->>'feeMonth'; end if;
+          select * into debt from public.debts where fee_record_id = record_id;
+          if debt.id is not null then
+            update public.debts set id = new_id, debt_date = (r->>'date')::date, amount_cents = (r->>'amount')::bigint,
+              description = r->>'description', category_id = category, updated_at = now()
+            where id = debt.id;
+            update public.audit_events set entity_id = new_id::text where entity_type = 'debt' and entity_id = debt.id::text;
+          else
+            insert into public.debts(id, group_id, associate_id, debt_date, amount_cents, description, category_id, origin, fee_record_id, created_by, updated_by)
+            values (new_id, p_group_id, person, (r->>'date')::date, (r->>'amount')::bigint, r->>'description', category, 'mensalidade', record_id, auth.uid(), auth.uid());
+          end if;
+        else
+          insert into public.debts(id, group_id, associate_id, debt_date, amount_cents, description, category_id, origin, created_by, updated_by)
+          values (new_id, p_group_id, person, (r->>'date')::date, (r->>'amount')::bigint, r->>'description', category, 'manual', auth.uid(), auth.uid());
+          insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+          values (p_group_id, auth.uid(), 'debt.created', 'debt', new_id::text, jsonb_build_object('after', public.debt_snapshot(new_id), 'reason', 'importação'));
+        end if;
+        created := created + 1;
+      end if;
+      if r ? 'agreement' then perform public.set_debt_agreement(p_group_id, person, r->>'agreement'); end if;
+    exception when others then
+      raise exception 'dividas.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('dívidas', created);
+end;
+$$;
+
+
+--
+-- Name: import_defer_inactive(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_defer_inactive(p_table text, p_id uuid) RETURNS void
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  -- Conta, forma ou rubrica criada inativa no envio: nasce ativa (os lançamentos do envio a usam) e fica inativa no fim
+  -- (import_finish_inactive, chamada por import_batch).
+  select set_config('geas.import_inactive',
+    (coalesce(nullif(current_setting('geas.import_inactive', true), ''), '[]')::jsonb
+      || jsonb_build_array(jsonb_build_object('table', p_table, 'id', p_id)))::text, true);
+$$;
+
+
+--
+-- Name: import_fee_config(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_config(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  years int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.set_fee_year_settings(p_group_id, (r->>'year')::int, (r->>'monthly')::bigint, (r->>'annualDiscount')::numeric,
+        public.import_date(r, 'annualDeadline'), (r->>'siblingDiscount')::numeric, (r->>'siblingFrom')::int);
+      years := years + 1;
+      if r ? 'settings' then
+        perform public.set_fee_settings(p_group_id, (r->'settings'->>'dueRule')::public.fee_due_rule, (r->'settings'->>'dueDay')::int,
+          public.import_category_id(p_group_id, r->'settings'));
+      end if;
+    exception when others then
+      raise exception 'mensalidades-config.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('anos', years);
+end;
+$$;
+
+
+--
+-- Name: import_fee_people(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_people(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  done int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      if r ? 'price' then perform public.set_fee_associate_price(person, (r->>'year')::int, (r->>'price')::bigint, r->>'priceReason'); end if;
+      if r ? 'exemption' then perform public.set_fee_exemption(person, (r->>'year')::int, r->>'exemption'); end if;
+      if r ? 'adultPays' then perform public.set_fee_adult_pays(person, (r->>'year')::int, (r->>'adultPays')::boolean); end if;
+      done := done + 1;
+    exception when others then
+      raise exception 'mensalidades-associados.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('linhas', done);
+end;
+$$;
+
+
+--
+-- Name: import_fee_records(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_records(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  splits uuid[];
+  done int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      -- Os rateios já ligados ao mês continuam ligados (set_fee_record troca a lista).
+      select coalesce(array_agg(s.split_id), '{}') into splits from public.fee_record_splits s join public.fee_records f on f.id = s.fee_record_id
+      where f.associate_id = person and f.year = (r->>'year')::int and f.month = (r->>'month')::int;
+      perform public.set_fee_record(person, (r->>'year')::int, (r->>'month')::int, (r->>'status')::public.fee_status, r->>'note', splits);
+      done := done + 1;
+    exception when others then
+      raise exception 'mensalidades.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('meses', done);
+end;
+$$;
+
+
+--
 -- Name: import_find_associate(uuid, uuid, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4729,6 +5043,30 @@ begin
   if candidates > 1 then raise exception 'há % pessoas "%": informe o nascimento ou o id', candidates, p_name; end if;
   select id into found from public.associates where group_id = p_group_id and public.import_name_key(name) = key;
   return found;
+end;
+$$;
+
+
+--
+-- Name: import_finish_inactive(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_finish_inactive(p_group_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare x jsonb;
+begin
+  for x in select value from jsonb_array_elements(coalesce(nullif(current_setting('geas.import_inactive', true), ''), '[]')::jsonb) loop
+    case x->>'table'
+      when 'accounts' then perform public.set_account_active((x->>'id')::uuid, false);
+      when 'payment_methods' then perform public.set_payment_method_active((x->>'id')::uuid, false);
+      when 'categories' then
+        update public.categories set active = false where id = (x->>'id')::uuid and group_id = p_group_id;
+      else null;
+    end case;
+  end loop;
+  perform set_config('geas.import_inactive', '', true);
 end;
 $$;
 
@@ -4785,6 +5123,68 @@ $$;
 
 
 --
+-- Name: import_inventory_divisions(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_divisions(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  loc public.inventory_locations%rowtype;
+  loc_id uuid;
+  created int := 0;
+begin
+  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para importar no Inventário'; end if;
+  perform public.import_inventory_wipe(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      -- Na ordem do arquivo: cada divisão nova vai para o fim das irmãs (a ordem da tela).
+      loc_id := public.import_inventory_location(p_group_id, r->>'location');
+      select * into loc from public.inventory_locations where id = loc_id;
+      if loc.description is distinct from public.import_text(r, 'description') or loc.active is distinct from coalesce((r->>'active')::boolean, true) then
+        perform public.inventory_save_location(p_group_id, loc.id, loc.parent_id, loc.name, public.import_text(r, 'description'),
+          coalesce((r->>'active')::boolean, true));
+      end if;
+      created := created + 1;
+    exception when others then
+      raise exception 'inventario-divisoes.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('divisions', created);
+end;
+$$;
+
+
+--
+-- Name: import_inventory_families(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_families(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  created int := 0;
+begin
+  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para importar no Inventário'; end if;
+  perform public.import_inventory_wipe(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.inventory_save_family(p_group_id, null, r->>'name', public.import_text(r, 'code'), coalesce((r->>'active')::boolean, true));
+      created := created + 1;
+    exception when others then
+      raise exception 'inventario-familias.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('families', created);
+end;
+$$;
+
+
+--
 -- Name: import_inventory_family(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4835,6 +5235,7 @@ declare
   line int;
   material uuid;
   location uuid;
+  inactive uuid[] := '{}';
   y record;
   lots int := 0;
   counts int := 0;
@@ -4845,14 +5246,17 @@ begin
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
-      location := public.import_inventory_location(p_group_id, r->>'location');
+      location := case when public.import_text(r, 'location') is not null then public.import_inventory_location(p_group_id, r->>'location') end;
       material := public.import_inventory_material(p_group_id, r, 'lot');
       if coalesce((r->>'quantity')::int, 0) > 0 then
         perform public.inventory_add_lot(material, location, (r->>'quantity')::int, (r->>'condition')::public.inventory_condition,
-          (r->>'unitValue')::bigint, public.import_date(r, 'expires'), null, 'nao_informada', null, null, public.import_text(r, 'notes'),
-          public.import_text(r, 'variant'));
+          (r->>'unitValue')::bigint, public.import_date(r, 'expires'), public.import_date(r, 'acquired'),
+          coalesce((r->>'origin')::public.inventory_origin, 'nao_informada'), public.import_text(r, 'supplier'), public.import_text(r, 'invoice'),
+          public.import_text(r, 'notes'), public.import_text(r, 'variant'), coalesce((r->>'forSale')::boolean, false), (r->>'salePrice')::bigint);
         lots := lots + 1;
       end if;
+      perform public.import_inventory_position(p_group_id, material, location, (r->>'position')::int);
+      if (r->>'materialActive')::boolean is false then inactive := inactive || material; end if;
       for y in select key, value from jsonb_each_text(coalesce(r->'counts', '{}'::jsonb)) loop
         perform public.inventory_record_count(material, location, y.key::int, y.value::int, 'Importação CSV');
         counts := counts + 1;
@@ -4862,6 +5266,8 @@ begin
     end;
   end loop;
   perform set_config('inventory.channel', '', true);
+  -- Material desativado: depois do saldo (desativado não recebe lote nem peça).
+  update public.inventory_materials set active = false, updated_at = now() where id = any(inactive);
   return jsonb_build_object('lots', lots, 'counts', counts);
 end;
 $$;
@@ -4891,6 +5297,22 @@ $$;
 
 
 --
+-- Name: import_inventory_position(uuid, uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  -- Ordem do material na divisão (coluna ordem, 1 = primeiro): a carga grava direto, como inventory_order_materials.
+  insert into public.inventory_material_positions(group_id, material_id, location_id, position)
+  select p_group_id, p_material_id, p_location_id, p_position - 1
+  where p_position is not null and p_location_id is not null
+  on conflict (location_id, material_id) do update set position = excluded.position;
+$$;
+
+
+--
 -- Name: import_inventory_units(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4901,23 +5323,33 @@ CREATE FUNCTION public.import_inventory_units(p_group_id uuid, p_rows jsonb) RET
 declare
   r jsonb;
   line int;
+  material uuid;
+  location uuid;
+  inactive uuid[] := '{}';
   units int := 0;
 begin
   if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para importar no Inventário'; end if;
+  perform public.import_inventory_wipe(p_group_id);
   perform set_config('inventory.channel', 'importacao', true);
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
-      perform public.inventory_add_unit(public.import_inventory_material(p_group_id, r, 'unit'),
-        public.import_inventory_location(p_group_id, r->>'location'), public.import_text(r, 'tag'), public.import_text(r, 'legacyCode'),
-        public.import_text(r, 'description'), (r->>'condition')::public.inventory_condition, (r->>'unitValue')::bigint, null,
-        'nao_informada', null, null, public.import_text(r, 'notes'));
+      material := public.import_inventory_material(p_group_id, r, 'unit');
+      location := public.import_inventory_location(p_group_id, r->>'location');
+      perform public.inventory_add_unit(material, location, public.import_text(r, 'tag'), public.import_text(r, 'legacyCode'),
+        public.import_text(r, 'description'), (r->>'condition')::public.inventory_condition, (r->>'unitValue')::bigint,
+        public.import_date(r, 'acquired'), coalesce((r->>'origin')::public.inventory_origin, 'nao_informada'),
+        public.import_text(r, 'supplier'), public.import_text(r, 'invoice'), public.import_text(r, 'notes'));
+      perform public.import_inventory_position(p_group_id, material, location, (r->>'position')::int);
+      if (r->>'materialActive')::boolean is false then inactive := inactive || material; end if;
       units := units + 1;
     exception when others then
       raise exception 'inventario-pecas.csv, linha %: %', line, sqlerrm;
     end;
   end loop;
   perform set_config('inventory.channel', '', true);
+  -- Material desativado: depois do saldo (desativado não recebe lote nem peça).
+  update public.inventory_materials set active = false, updated_at = now() where id = any(inactive);
   return jsonb_build_object('units', units);
 end;
 $$;
@@ -4933,6 +5365,9 @@ CREATE FUNCTION public.import_inventory_wipe(p_group_id uuid) RETURNS void
     AS $$
 declare app int;
 begin
+  -- Uma vez por envio: famílias, divisões, lotes e peças entram na mesma carga.
+  if current_setting('geas.inventory_wiped', true) = 'sim' then return; end if;
+  perform set_config('geas.inventory_wiped', 'sim', true);
   select count(*) into app from public.inventory_movements where group_id = p_group_id and channel <> 'importacao';
   if app > 0 then
     raise exception 'O inventário já tem % registros feitos no app: a carga por CSV só substitui um inventário vazio ou carregado por CSV', app;
@@ -4964,13 +5399,21 @@ declare
   split jsonb;
   account_id uuid;
   method_id uuid;
-  associate_id uuid;
+  person_id uuid;
+  new_entry uuid;
+  found_split uuid;
+  used uuid[];
+  month_text text;
+  found_record uuid;
   splits jsonb;
-  created integer := 0;
+  debt_ids text;
+  created int := 0;
   new_accounts integer := 0;
   new_methods integer := 0;
 begin
   perform public.import_ledger_entries_guard(p_group_id);
+  -- Lançamentos antigos citam associados que já saíram (write_entry_splits aceita durante a importação).
+  perform set_config('geas.import_any_associate', 'on', true);
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into account_id from public.accounts where group_id = p_group_id and lower(name) = lower(trim(r->>'account'));
@@ -4984,26 +5427,63 @@ begin
         new_methods := new_methods + 1;
       end if;
       splits := '[]'::jsonb;
+      debt_ids := '';
       for split in select value from jsonb_array_elements(r->'splits') loop
-        associate_id := null;
-        if nullif(split->>'associate', '') is not null then
-          select min(a.id::text)::uuid into associate_id from public.associates a
+        person_id := null;
+        if split ? 'personId' or split ? 'person' then
+          person_id := public.import_cited_associate(p_group_id, split);
+        elsif nullif(split->>'associate', '') is not null then
+          select min(a.id::text)::uuid into person_id from public.associates a
           where a.group_id = p_group_id and lower(a.name) = lower(trim(split->>'associate'))
           having count(*) = 1;
         end if;
-        splits := splits || jsonb_build_array(jsonb_build_object(
-          'category_id', split->>'category_id', 'amount_cents', (split->>'amount_cents')::bigint,
-          'description', split->>'description', 'associate_id', associate_id,
-          'document', case when split ? 'document' then split->>'document' else r->>'document' end,
-          'document_filed', coalesce((split->>'document_filed')::boolean, (r->>'filed')::boolean, false)));
+        if split->>'kind' = 'divida' then
+          debt_ids := debt_ids || coalesce(split->>'presetDebtId', '-') || ',';
+          splits := splits || jsonb_build_array(jsonb_build_object('kind', 'divida',
+            'category_id', public.import_category_id(p_group_id, split), 'amount_cents', (split->>'amount_cents')::bigint,
+            'description', split->>'description', 'associate_id', person_id));
+        else
+          splits := splits || jsonb_build_array(jsonb_build_object(
+            'category_id', public.import_category_id(p_group_id, split), 'amount_cents', (split->>'amount_cents')::bigint,
+            'description', split->>'description', 'associate_id', person_id, 'debt_id', split->>'debt_id',
+            'document', case when split ? 'document' then split->>'document' else r->>'document' end,
+            'document_filed', coalesce((split->>'document_filed')::boolean, (r->>'filed')::boolean, false)));
+        end if;
       end loop;
-      perform public.create_ledger_entry(p_group_id, (r->>'date')::date, r->>'name', method_id, nullif(r->>'document', ''),
+      perform public.import_set_id('ledger_entries', (r->>'presetId')::uuid);
+      perform set_config('geas.import_id.debts', rtrim(debt_ids, ','), true);
+      new_entry := public.create_ledger_entry(p_group_id, (r->>'date')::date, r->>'name', method_id, nullif(r->>'document', ''),
         coalesce((r->>'filed')::boolean, false), (r->>'total_cents')::bigint, splits, account_id, nullif(r->>'notes', ''));
+      perform public.import_set_id('ledger_entries', null);
+      perform set_config('geas.import_id.debts', '', true);
+
+      -- Meses de mensalidade pagos por cada rateio: liga o rateio ao mês (cria o mês Pago se faltar).
+      used := '{}';
+      for split in select value from jsonb_array_elements(r->'splits') where value ? 'fees' loop
+        person_id := public.import_cited_associate(p_group_id, split);
+        select s.id into found_split from public.entry_splits s
+        where s.entry_id = new_entry and s.category_id = public.import_category_id(p_group_id, split)
+          and s.amount_cents = (split->>'amount_cents')::bigint and s.description = split->>'description'
+          and s.associate_id = person_id and not s.id = any(used)
+        order by s.created_at limit 1;
+        used := used || found_split;
+        for month_text in select value from jsonb_array_elements_text(split->'fees') loop
+          select id into found_record from public.fee_records
+          where associate_id = person_id and make_date(year, month, 1) = month_text::date;
+          if found_record is null then
+            perform public.set_fee_record(person_id, extract(year from month_text::date)::int, extract(month from month_text::date)::int,
+              'pago', null, array[found_split]);
+          else
+            insert into public.fee_record_splits(fee_record_id, split_id) values (found_record, found_split) on conflict do nothing;
+          end if;
+        end loop;
+      end loop;
       created := created + 1;
     exception when others then
       raise exception 'lancamentos.csv, linha %: %', r->>'line', sqlerrm;
     end;
   end loop;
+  perform set_config('geas.import_any_associate', '', true);
   return jsonb_build_object('lançamentos', created, 'contas', new_accounts, 'formas', new_methods);
 end;
 $$;
@@ -5126,6 +5606,55 @@ $$;
 
 
 --
+-- Name: import_payment_methods(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_payment_methods(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  method public.payment_methods;
+  method_id uuid;
+  account_id uuid;
+  created int := 0;
+  updated int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      method := null;
+      account_id := null;
+      if r->>'account' is not null then
+        select id into account_id from public.accounts where group_id = p_group_id and lower(name) = lower(trim(r->>'account'));
+        if account_id is null then raise exception 'conta % não encontrada', r->>'account'; end if;
+      end if;
+      if r->>'id' is not null then
+        select * into method from public.payment_methods where id = (r->>'id')::uuid and group_id = p_group_id;
+        if method.id is null then raise exception 'forma de pagamento não encontrada'; end if;
+        method_id := method.id;
+        updated := updated + 1;
+      else
+        method_id := public.create_payment_method(p_group_id, r->>'name');
+        created := created + 1;
+      end if;
+      if account_id is distinct from method.default_account_id then perform public.set_payment_method_default_account(method_id, account_id); end if;
+      if method.id is not null and method.active is distinct from (r->>'active')::boolean then
+        perform public.set_payment_method_active(method_id, (r->>'active')::boolean);
+      elsif method.id is null and not (r->>'active')::boolean then
+        perform public.import_defer_inactive('payment_methods', method_id);
+      end if;
+    exception when others then
+      raise exception 'formas-pagamento.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('criadas', created, 'atualizadas', updated);
+end;
+$$;
+
+
+--
 -- Name: import_people(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5155,12 +5684,17 @@ begin
         if branch is null then raise exception 'ramo é obrigatório para cadastrar'; end if;
         section_id := case when public.import_text(r, 'section') is not null then public.import_section(p_group_id, branch, public.import_text(r, 'section')) end;
         patrol_id := case when section_id is not null and public.import_text(r, 'patrol') is not null then public.import_patrol(section_id, public.import_text(r, 'patrol')) end;
+        perform public.import_set_id('associates', (r->>'presetId')::uuid);
         person_id := public.associates_create(p_group_id, r->>'name', branch, section_id, patrol_id,
           public.import_date(r, 'birth'), public.import_date(r, 'promise'), public.import_date(r, 'joined'), public.import_text(r, 'notes'));
+        perform public.import_set_id('associates', null);
         if public.import_text(r, 'nickname') is not null or r ? 'registration' then
           select * into a from public.associates where id = person_id;
           perform public.associates_update(person_id, a.name, a.birth_date, a.promise_date, a.joined_on, a.notes,
             coalesce((r->>'registration')::public.associate_registration, a.registration), public.import_text(r, 'nickname'));
+        end if;
+        if public.import_date(r, 'transitionStarted') is not null and r->>'situation' is distinct from 'desligado' then
+          perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
         end if;
         if r->>'situation' = 'desligado' then
           perform public.associates_leave(person_id, public.import_date(r, 'left'), public.import_text(r, 'leftReason'));
@@ -5195,6 +5729,10 @@ begin
         update public.associate_movements set movement_date = public.import_date(r, 'joined')
         where associate_id = person_id and kind = 'entrada' and movement_date <> public.import_date(r, 'joined');
       end if;
+      if public.import_date(r, 'transitionStarted') is not null
+        and public.import_date(r, 'transitionStarted') is distinct from a.transition_started_on then
+        perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
+      end if;
       if r->>'situation' = 'desligado' and a.active then
         perform public.associates_leave(person_id, public.import_date(r, 'left'), public.import_text(r, 'leftReason'));
       end if;
@@ -5204,6 +5742,31 @@ begin
     end;
   end loop;
   return jsonb_build_object('created', created, 'updated', updated);
+end;
+$$;
+
+
+--
+-- Name: import_preset_id(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_preset_id() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+-- Importação (exportar tudo → importar num banco novo): o id do CSV vira o id do registro criado, para os outros
+-- arquivos do envio acharem o mesmo registro. `import_set_id` arma o id para a próxima inserção nesta tabela; uma
+-- lista separada por vírgula arma as próximas, em ordem (`-` = id novo), para as linhas de dívida de um lançamento.
+declare
+  preset text := current_setting('geas.import_id.' || tg_table_name, true);
+  first text;
+begin
+  if coalesce(preset, '') <> '' then
+    first := split_part(preset, ',', 1);
+    if first not in ('', '-') then new.id := first::uuid; end if;
+    perform set_config('geas.import_id.' || tg_table_name, substr(preset, char_length(first) + 2), true);
+  end if;
+  return new;
 end;
 $$;
 
@@ -5378,6 +5941,18 @@ $$;
 
 
 --
+-- Name: import_set_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_set_id(p_table text, p_id uuid) RETURNS void
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  select set_config('geas.import_id.' || p_table, coalesce(p_id::text, ''), true);
+$$;
+
+
+--
 -- Name: import_statement_lines(uuid, uuid, jsonb, text, date, date, bigint, bigint, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5496,6 +6071,154 @@ $_$;
 
 
 --
+-- Name: import_task_areas(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; a public.task_areas; members uuid[]; saved uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      a := null;
+      if nullif(r->>'id', '') is not null then
+        select * into a from public.task_areas where id = (r->>'id')::uuid and group_id = p_group_id;
+      elsif r ? 'section' then
+        select * into a from public.task_areas where group_id = p_group_id and section_id = public.import_task_section(p_group_id, r);
+        if a.id is null then raise exception 'a seção % não tem área', r->>'section'; end if;
+      end if;
+      -- Área de seção: os membros são os escotistas dela (a lista do arquivo não vale).
+      if a.section_id is not null then
+        select coalesce(array_agg(associate_id), '{}') into members from public.task_area_members where area_id = a.id;
+      else
+        members := coalesce(array(select jsonb_array_elements_text(r->'members'))::uuid[], '{}');
+      end if;
+      saved := public.task_area_save_home_settings(p_group_id, a.id, r->>'name', r->>'short', nullif(r->>'color', ''), members,
+        coalesce(array(select jsonb_array_elements_text(r->'directorates'))::public.directorate[], '{}'),
+        coalesce(array(select jsonb_array_elements_text(r->'alerts')), '{}'));
+      -- A ordem do arquivo é a ordem das áreas (a da tela e da linha do tempo).
+      update public.task_areas set position = (r->>'line')::int - 2
+      where id = saved and position is distinct from (r->>'line')::int - 2;
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-areas.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('áreas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_attendance(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; event uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      if r ? 'eventId' then
+        select id into event from public.task_events where id = (r->>'eventId')::uuid and group_id = p_group_id;
+      else
+        select e.id into event from public.task_events e join public.task_plans p on p.id = e.plan_id
+        where e.group_id = p_group_id and p.year = (r->>'year')::int and lower(e.import_code) = lower(r->>'code');
+      end if;
+      if event is null then raise exception 'evento não encontrado'; end if;
+      perform public.task_attendance_set(event, public.import_cited_associate(p_group_id, r), nullif(r->>'answer', ''), r->>'answerCode');
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-presenca.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('respostas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_bookings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_bookings(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; space uuid; area uuid; saved uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      select id into space from public.task_spaces where group_id = p_group_id and lower(name) = lower(trim(r->>'space'));
+      if space is null then raise exception 'espaço "%" não encontrado', r->>'space'; end if;
+      area := null;
+      if nullif(r->>'area', '') is not null then
+        select id into area from public.task_areas where group_id = p_group_id and lower(short) = lower(trim(r->>'area'));
+        if area is null then raise exception 'área "%" não encontrada', r->>'area'; end if;
+      end if;
+      saved := public.task_booking_save(p_group_id, nullif(r->>'id', '')::uuid, space, (r->>'date')::date,
+        nullif(r->>'startsAt', '')::time, nullif(r->>'endsAt', '')::time, nullif(r->>'eventId', '')::uuid,
+        public.import_task_section(p_group_id, r), area, r->>'notes');
+      if (select status from public.task_space_bookings where id = saved) is distinct from r->>'status' then
+        perform public.task_booking_set_status(saved, r->>'status');
+      end if;
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-reservas.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('reservas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_checks(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_checks(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; t public.tasks; stage uuid; person uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      t := null;
+      if r ? 'taskId' then
+        select * into t from public.tasks where id = (r->>'taskId')::uuid and group_id = p_group_id;
+      else
+        select x.* into t from public.tasks x join public.task_plans p on p.id = x.plan_id
+        where x.group_id = p_group_id and p.year = (r->>'year')::int and lower(x.import_code) = lower(r->>'code');
+      end if;
+      if t.id is null then raise exception 'ação não encontrada'; end if;
+      stage := null;
+      if r ? 'stage' then
+        select id into stage from public.task_stages where task_id = t.id and public.import_name_key(label) = public.import_name_key(r->>'stage');
+        if stage is null then raise exception 'etapa "%" não existe na ação', r->>'stage'; end if;
+      end if;
+      person := case when r ? 'personId' or r ? 'person' then public.import_cited_associate(p_group_id, r) end;
+      perform public.task_check_set(t.id, (r->>'period')::date, public.import_task_section(p_group_id, r), nullif(r->>'value', ''),
+        (r->>'doneOn')::date, r->>'note', person, stage);
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-acompanhamento.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('marcas', done);
+end;
+$$;
+
+
+--
 -- Name: import_task_events(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5527,6 +6250,8 @@ begin
       end if;
       v_code := nullif(trim(r->>'import_code'), '');
       v_event := nullif(r->>'id', '')::uuid;
+      -- id de outro banco (exportar tudo → importar): o evento novo nasce com ele
+      perform public.import_set_id('task_events', (r->>'presetId')::uuid);
       if v_event is null and v_code is not null then
         select e.id into v_event from public.task_events e where e.plan_id = v_plan and lower(e.import_code) = lower(v_code);
       end if;
@@ -5539,10 +6264,17 @@ begin
         (r->>'starts_on')::date, nullif(r->>'ends_on', '')::date, r->>'time_text', r->>'location', r->>'theme',
         coalesce((r->>'highlight')::boolean, false), nullif(r->>'registration_until', '')::date, r->>'link',
         coalesce((r->>'attendance')::boolean, false), r->>'notes',
-        coalesce(array(select jsonb_array_elements_text(r->'section_ids'))::uuid[], '{}'));
+        public.import_task_section_ids(p_group_id, r->'section_ids'));
       if v_code is not null then
         update public.task_events set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
+      perform public.import_set_id('task_events', null);
+      if r ? 'parts' then perform public.task_event_parts_set(v_saved, r->'parts'); end if;
+      if r ? 'alternatives' then perform public.task_event_alternatives_set(v_saved, r->'alternatives'); end if;
+      if r ? 'pending_fields' then
+        perform public.task_pending_set('evento', v_saved, array(select jsonb_array_elements_text(r->'pending_fields')));
+      end if;
+      if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
       raise exception 'acoes-eventos.csv, linha %: %', r->>'line', sqlerrm;
@@ -5601,6 +6333,77 @@ begin
     out := out || jsonb_build_array(jsonb_set(r, array[field], refs));
   end loop;
   return out;
+end;
+$$;
+
+
+--
+-- Name: import_task_organizers(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_organizers(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; existing uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      existing := nullif(r->>'id', '')::uuid;
+      if existing is null then
+        select id into existing from public.task_organizers where group_id = p_group_id and lower(name) = lower(trim(r->>'name'));
+      end if;
+      perform public.task_organizer_save(p_group_id, existing, r->>'name', r->>'short',
+        coalesce((r->>'external')::boolean, false), coalesce((r->>'commemorative')::boolean, false));
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-orgaos.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('órgãos', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_plan_rows(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_plan_rows(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  p public.task_plans;
+  m public.task_plan_months;
+  plans int := 0;
+  months int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+      if p.id is null or r ?| array['title', 'startsOn', 'status', 'planNotes'] then
+        perform public.task_plan_save(p_group_id, p.id, (r->>'year')::int, coalesce(r->>'title', p.title),
+          coalesce((r->>'startsOn')::date, p.starts_on, make_date((r->>'year')::int - 1, 11, 1)),
+          coalesce(r->>'status', p.status), case when r ? 'planNotes' then r->>'planNotes' else p.notes end);
+        plans := plans + 1;
+        select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+      end if;
+      if r ? 'month' then
+        select * into m from public.task_plan_months where plan_id = p.id and month = (r->>'month')::date;
+        perform public.task_plan_month_save(p.id, (r->>'month')::date,
+          coalesce(public.import_task_section(p_group_id, r, 'service'), m.service_section_id),
+          case when r ? 'notes' then r->>'notes' else m.notes end);
+        months := months + 1;
+      end if;
+    exception when others then
+      raise exception 'acoes-plano.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('planos', plans, 'meses', months);
 end;
 $$;
 
@@ -5683,6 +6486,75 @@ $$;
 
 
 --
+-- Name: import_task_section(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_section(p_group_id uuid, p_row jsonb, p_prefix text DEFAULT 'section') RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Seção pelo id (do app) ou pelo nome (criada por secoes.csv do mesmo envio).
+declare found uuid;
+begin
+  if nullif(p_row->>(p_prefix || 'Id'), '') is not null then return (p_row->>(p_prefix || 'Id'))::uuid; end if;
+  if nullif(p_row->>p_prefix, '') is null then return null; end if;
+  select min(id::text)::uuid into found from public.sections
+  where group_id = p_group_id and public.import_name_key(name) = public.import_name_key(p_row->>p_prefix) having count(*) = 1;
+  if found is null then raise exception 'seção "%" não encontrada', p_row->>p_prefix; end if;
+  return found;
+end;
+$$;
+
+
+--
+-- Name: import_task_section_ids(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_section_ids(p_group_id uuid, p_ids jsonb) RETURNS uuid[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Seções das linhas de acoes-eventos.csv e acoes.csv: ids, ou `n:<nome>` para as criadas no mesmo envio.
+declare x text; found uuid; result uuid[] := '{}';
+begin
+  for x in select jsonb_array_elements_text(coalesce(p_ids, '[]')) loop
+    if x like 'n:%' then
+      found := public.import_task_section(p_group_id, jsonb_build_object('section', substr(x, 3)));
+    else
+      found := x::uuid;
+    end if;
+    result := result || found;
+  end loop;
+  return result;
+end;
+$$;
+
+
+--
+-- Name: import_task_spaces(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_spaces(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.task_space_save(p_group_id, nullif(r->>'id', '')::uuid, r->>'name', (r->>'needsRequest')::boolean);
+      done := done + 1;
+    exception when others then
+      raise exception 'acoes-espacos.csv, linha %: %', r->>'line', sqlerrm;
+    end;
+  end loop;
+  return jsonb_build_object('espaços', done);
+end;
+$$;
+
+
+--
 -- Name: import_tasks(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5723,17 +6595,23 @@ begin
           and t.event_id is not distinct from v_event and (v_code is null or t.import_code is null)
         limit 1;
       end if;
+      perform public.import_set_id('tasks', (r->>'presetId')::uuid);
       v_pending := null;
       if r ? 'responsible_pending' then
         select coalesce(pending_fields, '{}') into v_pending from public.tasks where id = v_task;
         v_pending := array(select f from unnest(coalesce(v_pending, '{}')) f where f <> 'responsavel');
         if (r->>'responsible_pending')::boolean then v_pending := v_pending || 'responsavel'::text; end if;
       end if;
+      if r ? 'date_pending' then
+        if v_pending is null then select coalesce(pending_fields, '{}') into v_pending from public.tasks where id = v_task; end if;
+        v_pending := array(select f from unnest(coalesce(v_pending, '{}')) f where f <> 'data');
+        if (r->>'date_pending')::boolean then v_pending := v_pending || 'data'::text; end if;
+      end if;
       v_saved := public.task_save(p_group_id, v_task, v_plan, (r->>'kind')::public.task_kind,
         (r->>'cadence')::public.task_cadence, r->>'title', r->>'short', v_event, nullif(r->>'starts_on', '')::date,
         nullif(r->>'due_on', '')::date, r->>'date_text',
         coalesce(array(select jsonb_array_elements_text(r->'months'))::smallint[], '{}'),
-        coalesce(array(select jsonb_array_elements_text(r->'section_ids'))::uuid[], '{}'),
+        public.import_task_section_ids(p_group_id, r->'section_ids'),
         nullif(r->>'remind_days', '')::int, r->>'notes', r->'responsibles', coalesce(r->'origins', '[]'),
         coalesce(nullif(r->>'unit', ''), 'grupo'), coalesce((r->>'group_line')::boolean, false),
         coalesce(array(select jsonb_array_elements_text(r->'people'))::uuid[], '{}'),
@@ -5741,6 +6619,7 @@ begin
       if v_code is not null then
         update public.tasks set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
+      perform public.import_set_id('tasks', null);
       if v_task is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
       raise exception 'acoes.csv, linha %: %', r->>'line', sqlerrm;
@@ -12478,7 +13357,7 @@ begin
     split_associate := nullif(split->>'associate_id', '')::uuid;
     if split_associate is not null and not exists (
       select 1 from public.associates a where a.id = split_associate and a.group_id = p_group_id
-        and (a.active or exists (select 1 from jsonb_array_elements(p_previous_splits) prev where nullif(prev->>'associate_id', '')::uuid = split_associate))
+        and (a.active or current_setting('geas.import_any_associate', true) = 'on' or exists (select 1 from jsonb_array_elements(p_previous_splits) prev where nullif(prev->>'associate_id', '')::uuid = split_associate))
     ) then raise exception 'Associado inválido'; end if;
 
     split_debt := nullif(split->>'debt_id', '')::uuid;
@@ -16679,6 +17558,13 @@ CREATE TRIGGER debts_sale_guard BEFORE DELETE ON public.debts FOR EACH ROW EXECU
 
 
 --
+-- Name: debts debts_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER debts_00_import_id BEFORE INSERT ON public.debts FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: entry_splits entry_splits_debt_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16742,10 +17628,24 @@ CREATE TRIGGER ledger_entry_reconciliation_on_update AFTER UPDATE OF total_cents
 
 
 --
+-- Name: ledger_entries ledger_entries_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ledger_entries_00_import_id BEFORE INSERT ON public.ledger_entries FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: associates pioneer_init_controls; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER pioneer_init_controls AFTER INSERT OR UPDATE OF branch ON public.associates FOR EACH ROW EXECUTE FUNCTION public.pioneer_init_controls_trigger();
+
+
+--
+-- Name: associates associates_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_00_import_id BEFORE INSERT ON public.associates FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
 
 
 --
@@ -16812,6 +17712,13 @@ CREATE TRIGGER task_events_contributor_review BEFORE INSERT OR UPDATE ON public.
 
 
 --
+-- Name: task_events task_events_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER task_events_00_import_id BEFORE INSERT ON public.task_events FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: task_space_bookings task_space_bookings_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16830,6 +17737,13 @@ CREATE TRIGGER tasks_contributor_review BEFORE INSERT OR UPDATE ON public.tasks 
 --
 
 CREATE TRIGGER tasks_shape_guard BEFORE INSERT OR UPDATE OF kind, cadence, due_on, due_kind ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.tasks_shape_guard();
+
+
+--
+-- Name: tasks tasks_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tasks_00_import_id BEFORE INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
 
 
 --
@@ -20913,11 +21827,32 @@ GRANT ALL ON FUNCTION public.ignore_statement_lines(p_ids uuid[], p_reason text)
 
 
 --
+-- Name: FUNCTION import_accounts(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_accounts(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_batch(p_group_id uuid, p_files jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_batch(p_group_id uuid, p_files jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.import_batch(p_group_id uuid, p_files jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION import_categories(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_categories(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_category_id(p_group_id uuid, p_row jsonb, p_key text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_category_id(p_group_id uuid, p_row jsonb, p_key text) FROM PUBLIC;
 
 
 --
@@ -20957,6 +21892,41 @@ REVOKE ALL ON FUNCTION public.import_date(p_row jsonb, p_key text) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION import_debts(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_debts(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_defer_inactive(p_table text, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_defer_inactive(p_table text, p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_config(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_config(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_people(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_people(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_records(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_records(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_find_associate(p_group_id uuid, p_id uuid, p_name text, p_birth date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -20964,10 +21934,31 @@ REVOKE ALL ON FUNCTION public.import_find_associate(p_group_id uuid, p_id uuid, 
 
 
 --
+-- Name: FUNCTION import_finish_inactive(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_finish_inactive(p_group_id uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_functions(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_functions(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_divisions(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_divisions(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_families(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_families(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --
@@ -20996,6 +21987,13 @@ REVOKE ALL ON FUNCTION public.import_inventory_lots(p_group_id uuid, p_rows json
 --
 
 REVOKE ALL ON FUNCTION public.import_inventory_material(p_group_id uuid, p_row jsonb, p_tracking public.inventory_tracking) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer) FROM PUBLIC;
 
 
 --
@@ -21049,10 +22047,24 @@ REVOKE ALL ON FUNCTION public.import_patrol(p_section_id uuid, p_name text) FROM
 
 
 --
+-- Name: FUNCTION import_payment_methods(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_payment_methods(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_people(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_people(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_preset_id(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_preset_id() FROM PUBLIC;
 
 
 --
@@ -21084,11 +22096,46 @@ REVOKE ALL ON FUNCTION public.import_sections(p_group_id uuid, p_rows jsonb) FRO
 
 
 --
+-- Name: FUNCTION import_set_id(p_table text, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_set_id(p_table text, p_id uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION import_task_areas(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_attendance(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_bookings(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_bookings(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_checks(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_checks(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --
@@ -21106,6 +22153,20 @@ REVOKE ALL ON FUNCTION public.import_task_new_areas(p_group_id uuid, p_rows json
 
 
 --
+-- Name: FUNCTION import_task_organizers(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_organizers(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_plan_rows(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_plan_rows(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_task_plans(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -21117,6 +22178,27 @@ REVOKE ALL ON FUNCTION public.import_task_plans(p_group_id uuid, p_rows jsonb) F
 --
 
 REVOKE ALL ON FUNCTION public.import_task_responsible_aliases(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_section(p_group_id uuid, p_row jsonb, p_prefix text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_section(p_group_id uuid, p_row jsonb, p_prefix text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_section_ids(p_group_id uuid, p_ids jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_section_ids(p_group_id uuid, p_ids jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_spaces(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_spaces(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --
