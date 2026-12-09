@@ -34,7 +34,7 @@ select is(public.inventory_bulk(:'gid_a', 'baixa', jsonb_build_array(jsonb_build
   jsonb_build_object('reason', 'consumo')), 1, 'baixa de tudo');
 select is((select quantity from public.inventory_lots where id = :'lot4'), 0, 'lote zerado');
 select throws_like(format($$select public.inventory_bulk(%L, 'baixa', jsonb_build_array(jsonb_build_object('material_id', %L, 'location_id', %L)), '{}')$$, :'gid_a', :'panela', :'coz'),
-  'Escolha o motivo%', 'baixa pede motivo');
+  'escolha_o_motivo_da_baixa', 'baixa pede motivo');
 
 -- Cadastro: família e consumível valem para o material (uma vez, mesmo em várias linhas).
 select is(public.inventory_bulk(:'gid_a', 'familia',
@@ -43,18 +43,18 @@ select is(public.inventory_bulk(:'gid_a', 'familia',
   jsonb_build_object('family_id', :'fam')), 2, 'família de 2 materiais');
 select is((select count(*)::int from public.inventory_materials where family_id = :'fam'), 2, 'família gravada');
 select throws_like(format($$select public.inventory_bulk(%L, 'familia', jsonb_build_array(jsonb_build_object('material_id', %L)), jsonb_build_object('family_id', %L))$$, :'gid_a', :'barraca', :'fam'),
-  '%peças com etiqueta de outra família%', 'peça etiquetada segura a família');
+  '{"key": "o_material_tem_pecas_com_etiqueta_de_outra_familia_troque_a"%', 'peça etiquetada segura a família');
 select is(public.inventory_bulk(:'gid_a', 'consumivel', jsonb_build_array(jsonb_build_object('material_id', :'fosforo')), jsonb_build_object('value', true)), 1, 'marca consumível');
 select throws_like(format($$select public.inventory_bulk(%L, 'consumivel', jsonb_build_array(jsonb_build_object('material_id', %L)), jsonb_build_object('value', true))$$, :'gid_a', :'barraca'),
-  '%controlado por peça%', 'peça não vira consumível');
+  '{"key": "o_material_e_controlado_por_peca_consumivel_e_so_por"%', 'peça não vira consumível');
 
 -- Permissão e isolamento.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select throws_like(format($$select public.inventory_bulk(%L, 'consumivel', jsonb_build_array(jsonb_build_object('material_id', %L)), jsonb_build_object('value', false))$$, :'gid_a', :'fosforo'),
-  'Sem permissão%', 'consulta não edita em massa');
+  'sem_permissao_para_alterar_o_inventario', 'consulta não edita em massa');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select throws_like(format($$select public.inventory_bulk(%L, 'consumivel', jsonb_build_array(jsonb_build_object('material_id', %L)), jsonb_build_object('value', false))$$, :'gid_a', :'fosforo'),
-  'Sem permissão%', 'outro grupo não edita');
+  'sem_permissao_para_alterar_o_inventario', 'outro grupo não edita');
 
 select * from finish();
 rollback;

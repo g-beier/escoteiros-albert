@@ -1,4 +1,5 @@
 import type { Fragment, PendingQuery, Row, TransactionSql } from "postgres";
+import { dbErrorText } from "@/lib/db-errors";
 import { DataError, type Db } from "@/lib/server/db";
 import { pool } from "./client";
 import type { Functions } from "./schema";
@@ -23,36 +24,16 @@ export const ownerDb = (): Db => ({ kind: "owner" }) as unknown as Db;
 export type Tx = TransactionSql;
 export type { Fragment };
 
-// Mensagens de vínculos familiares emitidas pelas funções SQL já instaladas.
-const relativeErrorLabels: Readonly<Record<string, string>> = {
-  "Só jovens têm responsáveis": "Só jovens têm vínculos familiares",
-  "O jovem não pode ser responsável por si mesmo": "O jovem não pode ser vinculado a si mesmo como familiar",
-  "Associado do responsável não encontrado": "Associado do familiar não encontrado",
-  "Responsável não encontrado ou sem permissão": "Familiar não encontrado ou sem permissão",
-  "Responsável não encontrado": "Familiar não encontrado",
-  "Este responsável já está vinculado ao jovem": "Este familiar já está vinculado ao jovem",
-  "associado do responsável não encontrado": "associado do familiar não encontrado",
-  "responsável não encontrado": "familiar não encontrado",
-};
-
 function toDataError(error: unknown): Error {
   if (error instanceof DataError) return error;
   const pg = error as { name?: string; message?: string; code?: string };
-  if (pg?.name === "PostgresError") {
-    const message = pg.message ?? "Erro no banco de dados.";
-    const label = Object.hasOwn(relativeErrorLabels, message)
-      ? relativeErrorLabels[message]
-      : message
-          .replace(/^responsável (?=".*" não encontrado$)/, "familiar ")
-          .replace(/^(há \d+ )responsáveis (?=".*"(?:: informe o jovem| no app)$)/, "$1familiares ");
-    return new DataError(label, pg.code);
-  }
+  if (pg?.name === "PostgresError") return new DataError(dbErrorText(pg.message ?? "Erro no banco de dados."), pg.code);
   if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
     return new DataError("Banco de dados indisponível. Tente de novo em instantes.", pg.code);
   return error instanceof Error ? error : new Error(String(error));
 }
 
-/** Executa `work` numa transação com o papel do `db`; erros do banco viram `DataError` com a mensagem do SQL. */
+/** Executa `work` numa transação com o papel do `db`; erros do banco viram `DataError` com o texto do catálogo (lib/db-errors.json). */
 export async function run<T>(db: Db, work: (sql: Tx) => Promise<T> | T): Promise<T> {
   const who = access(db);
   try {

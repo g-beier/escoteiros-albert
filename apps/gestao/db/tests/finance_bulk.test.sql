@@ -29,16 +29,16 @@ select is((select count(*)::int from public.ledger_entry_history(:'e1') h where 
 select is(public.set_entries_payment_method(:'gid_a', array[:'e1', :'e2']::uuid[], :'boleto'), 2, 'troca a forma de 2');
 select is((select count(*)::int from public.ledger_entries where id in (:'e1', :'e2') and payment_method_id = :'boleto'), 2, 'forma gravada');
 select is((select count(*)::int from public.ledger_entry_history(:'e1') where action = 'ledger_entry.updated'), 1, 'histórico com o retrato antes/depois');
-select throws_like(format($$select public.set_entries_payment_method(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'e1', :'pix_b'), 'Forma de pagamento inválida%', 'forma de outro grupo');
+select throws_like(format($$select public.set_entries_payment_method(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'e1', :'pix_b'), 'forma_de_pagamento_invalida_ou_inativa', 'forma de outro grupo');
 
 -- Rubrica
 select is(public.set_splits_category(:'gid_a', :'e1_splits'::uuid[], :'cat_d2'), 1, 'um lançamento alterado (2 rateios)');
 select is((select count(*)::int from public.entry_splits where entry_id = :'e1' and category_id = :'cat_d2'), 2, 'rateios na nova rubrica');
 select is((select sum(amount_cents)::int from public.entry_splits where entry_id = :'e1'), -3000, 'valores intactos');
 select throws_like(format($$select public.set_splits_category(%L, array[%L, %L]::uuid[], %L)$$, :'gid_a', (:'e1_splits'::uuid[])[1], :'e2_split', :'cat_d'),
-  '%selecione só rateios do mesmo tipo%', 'despesa não serve a rateio de entrada');
+  '{"key": "a_rubrica_e_de_mas_ha_rateio_de_em_selecione_so_rateios_do"%', 'despesa não serve a rateio de entrada');
 select throws_like(format($$select public.set_splits_category(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'split_a', :'cat_r2'),
-  '%ligados a mensalidades%', 'rateio de mensalidade só para rubrica de mensalidade');
+  'ha_rateios_ligados_a_mensalidades_eles_so_podem_ir_para_uma', 'rateio de mensalidade só para rubrica de mensalidade');
 select is((select count(*)::int from public.fee_record_splits where split_id = :'split_a'), 1, 'vínculo com a mensalidade intacto');
 
 -- Associado
@@ -46,19 +46,19 @@ select is(public.set_splits_associate(:'gid_a', array[:'e2_split']::uuid[], :'as
 select is((select associate_id from public.entry_splits where id = :'e2_split'), :'assoc_2'::uuid, 'associado gravado');
 select is(public.set_splits_associate(:'gid_a', array[:'e2_split']::uuid[], null), 1, 'tira o associado');
 select throws_like(format($$select public.set_splits_associate(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'split_a', :'assoc_2'),
-  '%ligados a mensalidades%', 'mensalidade não troca de associado em lote');
+  'ha_rateios_ligados_a_mensalidades_troque_o_associado_pela', 'mensalidade não troca de associado em lote');
 
 -- Permissão: o Editor (tesouraria) não faz em lote; revisa um lançamento de cada vez.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_a', :'e1'), '%ações em lote são do administrador%', 'editor não faz em lote');
-select throws_like(format($$select public.review_ledger_entries(%L, array[%L, %L]::uuid[])$$, :'gid_a', :'e1', :'e2'), 'Revisar em lote é do administrador%', 'editor não revisa em lote');
+select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_a', :'e1'), 'acoes_em_lote_sao_do_administrador_do_financeiro', 'editor não faz em lote');
+select throws_like(format($$select public.review_ledger_entries(%L, array[%L, %L]::uuid[])$$, :'gid_a', :'e1', :'e2'), 'revisar_em_lote_e_do_administrador_do_financeiro_marque_cada', 'editor não revisa em lote');
 
 -- Permissão e isolamento
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_a', :'e1'), '%ações em lote são do administrador%', 'consulta não altera');
+select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_a', :'e1'), 'acoes_em_lote_sao_do_administrador_do_financeiro', 'consulta não altera');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
-select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_b', :'e1'), 'Lançamento não encontrado%', 'lançamento de outro grupo');
-select throws_like(format($$select public.set_splits_category(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'e2_split', :'cat_r2'), '%ações em lote são do administrador%', 'outro grupo não edita');
+select throws_like(format($$select public.set_entries_document_filed(%L, array[%L]::uuid[], false)$$, :'gid_b', :'e1'), 'lancamento_nao_encontrado_ou_sem_permissao', 'lançamento de outro grupo');
+select throws_like(format($$select public.set_splits_category(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'e2_split', :'cat_r2'), 'acoes_em_lote_sao_do_administrador_do_financeiro', 'outro grupo não edita');
 
 select * from finish();
 rollback;

@@ -19,7 +19,7 @@ select public.create_debt_lines(:'gid_a', '2026-04-01', jsonb_build_array(
 select (:'lines'::uuid[])[1] as d1, (:'lines'::uuid[])[2] as d_lanche \gset
 select is((select (origin, category_id = :'cat_loja', paid_cents)::text from public.debt_rows(:'gid_a') where id = :'d1'), '(manual,t,0)', 'manual, na rubrica, aberta');
 select throws_like(format($$select public.create_debt_lines(%L, '2026-04-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Despesa', 'amount_cents', 100)))$$,
-  :'gid_a', :'assoc_a', :'cat_desp'), 'Escolha a rubrica de receita de cada linha de dívida', 'rubrica de despesa recusada');
+  :'gid_a', :'assoc_a', :'cat_desp'), 'escolha_a_rubrica_de_receita_de_cada_linha_de_divida', 'rubrica de despesa recusada');
 select lives_ok(format($$select public.set_debt_agreement(%L, %L, '2x de R$ 25')$$, :'gid_a', :'assoc_a'), 'acordo na conta');
 select is((select count(*)::int from public.debt_rows(:'gid_a') where associate_id = :'assoc_a' and agreement = '2x de R$ 25'), 2, 'todas as linhas da conta mostram o acordo');
 
@@ -34,13 +34,13 @@ select public.create_ledger_entry(:'gid_a', '2026-04-15', 'Ana parcela 1', :'pix
 select is((select paid_cents from public.debt_rows(:'gid_a') where id = :'d1'), 2000::bigint, 'parcela ligada paga');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-04-20', 'Ana a mais', %L, null, false, 4000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 4000, 'description', 'x acampamento', 'associate_id', %L, 'debt_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'d1', :'acc_a'), 'O pagamento passa do que falta%', 'não passa do que falta');
+  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'d1', :'acc_a'), '{"key": "o_pagamento_passa_do_que_falta_de_r"%', 'não passa do que falta');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-04-20', 'Outra rubrica', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'x acampamento', 'associate_id', %L, 'debt_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_a', :'assoc_a', :'d1', :'acc_a'), '%na rubrica da dívida', 'rubrica tem de ser a da dívida');
+  :'gid_a', :'pix_a', :'cat_a', :'assoc_a', :'d1', :'acc_a'), '{"key": "o_rateio_que_paga_tem_de_ser_na_rubrica_da_divida"%', 'rubrica tem de ser a da dívida');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-04-20', 'Outro associado', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'x acampamento', 'associate_id', %L, 'debt_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'bia', :'d1', :'acc_a'), '%do associado da dívida', 'associado tem de ser o da dívida');
+  :'gid_a', :'pix_a', :'cat_loja', :'bia', :'d1', :'acc_a'), '{"key": "o_rateio_que_paga_tem_de_ser_do_associado_da_divida"%', 'associado tem de ser o da dívida');
 select public.create_ledger_entry(:'gid_a', '2026-04-30', 'Ana parcela 2', :'pix_a', null, false, 3000,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_loja', 'amount_cents', 3000, 'description', 'Acampamento de abril', 'associate_id', :'assoc_a', 'debt_id', :'d1')), :'acc_a') as p2 \gset
 select is((select paid_cents from public.debt_rows(:'gid_a') where id = :'d1'), 5000::bigint, 'quitada');
@@ -54,10 +54,10 @@ select is((select paid_cents from public.debt_rows(:'gid_a') where id = :'d1'), 
 
 -- Regras de edição e exclusão da linha
 select throws_like(format($$select public.update_debt_line(%L, '2026-04-01', 4000, %L, 'Acampamento de abril')$$, :'d1', :'cat_loja'),
-  'O valor não pode ficar abaixo do que já foi pago', 'valor abaixo do pago');
+  'o_valor_nao_pode_ficar_abaixo_do_que_ja_foi_pago', 'valor abaixo do pago');
 select throws_like(format($$select public.update_debt_line(%L, '2026-04-01', 5000, %L, 'Acampamento de abril')$$, :'d1', :'cat_a'),
-  'A dívida já tem pagamento: a rubrica não muda', 'com pagamento, rubrica não muda');
-select throws_like(format($$select public.delete_debt(%L)$$, :'d1'), 'A dívida tem pagamento%', 'com pagamento, não exclui');
+  'a_divida_ja_tem_pagamento_a_rubrica_nao_muda', 'com pagamento, rubrica não muda');
+select throws_like(format($$select public.delete_debt(%L)$$, :'d1'), 'a_divida_tem_pagamento_exclua_ou_troque_os_rateios_que_a', 'com pagamento, não exclui');
 
 -- Excluir o lançamento pagador: a dívida reabre
 select public.delete_ledger_entry(:'p2');
@@ -82,7 +82,7 @@ select is((select count(*)::int from public.entry_splits where entry_id = :'parc
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-02', 'Sem associado', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'Camiseta'),
                     jsonb_build_object('kind', 'divida', 'category_id', %L, 'amount_cents', 500, 'description', 'Camiseta')), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'cat_loja', :'acc_a'), 'A linha de dívida precisa do associado%', 'linha de dívida exige associado');
+  :'gid_a', :'pix_a', :'cat_loja', :'cat_loja', :'acc_a'), 'a_linha_de_divida_precisa_do_associado_que_fica_devendo', 'linha de dívida exige associado');
 -- editar: a linha volta com o id e muda de valor
 select lives_ok(format($$select public.update_ledger_entry(%L, '2026-05-02', 'Bia lojinha', %L, null, false, 6000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 6000, 'description', 'Camiseta', 'associate_id', %L),
@@ -92,11 +92,11 @@ select is((select amount_cents from public.debts where id = :'d_diff'), 3000::bi
 -- pagar a dívida da diferença e tentar excluir o lançamento de origem
 select public.create_ledger_entry(:'gid_a', '2026-05-20', 'Bia paga', :'pix_a', null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_loja', 'amount_cents', 1000, 'description', 'Camiseta', 'associate_id', :'bia', 'debt_id', :'d_diff')), :'acc_a') as bia_paga \gset
-select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'parcial'), 'Este lançamento gerou dívida que já tem pagamento%',
+select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'parcial'), 'este_lancamento_gerou_divida_que_ja_tem_pagamento_exclua_ou',
   'origem com dívida paga não sai');
 select throws_like(format($$select public.update_ledger_entry(%L, '2026-05-02', 'Bia lojinha', %L, null, false, 6000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 6000, 'description', 'Camiseta', 'associate_id', %L)), %L, null)$$,
-  :'parcial', :'pix_a', :'cat_loja', :'bia', :'acc_a'), '%já tem pagamento: não sai', 'tirar do lançamento a linha paga');
+  :'parcial', :'pix_a', :'cat_loja', :'bia', :'acc_a'), '{"key": "a_divida_deste_lancamento_ja_tem_pagamento_nao_sai"%', 'tirar do lançamento a linha paga');
 select public.delete_ledger_entry(:'bia_paga');
 select lives_ok(format($$select public.delete_ledger_entry(%L)$$, :'parcial'), 'sem pagamento, sai');
 select is((select count(*)::int from public.debts where id = :'d_diff'), 0, 'e a dívida da diferença sai junto');
@@ -106,9 +106,9 @@ select public.set_fee_record(:'assoc_a', 2026, 4, 'nao_pago', 'não veio', null)
 select id as d_fee, fee_record_id as rec_apr from public.debts where fee_record_id = (select id from public.fee_records where associate_id = :'assoc_a' and year = 2026 and month = 4) \gset
 select is((select (origin, amount_cents, category_id = :'cat_a', description)::text from public.debts where id = :'d_fee'), '(mensalidade,2500,t,"Mensalidade abr./2026")',
   'dívida do mês na rubrica de mensalidade');
-select throws_like(format($$select public.delete_debt(%L)$$, :'d_fee'), 'Dívida de mensalidade%', 'não exclui em Devedores');
+select throws_like(format($$select public.delete_debt(%L)$$, :'d_fee'), 'divida_de_mensalidade_mude_o_mes_na_grade_de_mensalidades', 'não exclui em Devedores');
 select throws_like(format($$select public.update_debt_line(%L, '2026-04-01', 3000, %L, 'Mensalidade')$$, :'d_fee', :'cat_a'),
-  'Dívida de mensalidade%', 'valor de mensalidade não muda');
+  '{"key": "divida_de_valor_e_rubrica_vem_da_origem"%', 'valor de mensalidade não muda');
 -- receber: o mês vira Pago ligado ao rateio
 select public.create_ledger_entry(:'gid_a', '2026-05-05', 'Mensalidade abril', :'pix_a', null, false, 2500,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_a', 'amount_cents', 2500, 'description', 'Mensalidade abr./2026', 'associate_id', :'assoc_a', 'debt_id', :'d_fee')), :'acc_a') as fee_pay \gset
@@ -117,7 +117,7 @@ select is((select count(*)::int from public.fee_record_splits f join public.entr
   'mês ligado ao rateio que pagou');
 select lives_ok(format($$select public.set_fee_record(%L, 2026, 4, 'pago', 'pagou em maio', null)$$, :'assoc_a'), 'regravar o mês Pago (nota) mantém a dívida');
 select is((select count(*)::int from public.fee_record_splits where fee_record_id = :'rec_apr'), 1, 'e o vínculo com o rateio');
-select throws_like(format($$select public.set_fee_record(%L, 2026, 4, 'isento', null, null)$$, :'assoc_a'), 'Este mês tem dívida com pagamento%', 'com pagamento, não vira isento');
+select throws_like(format($$select public.set_fee_record(%L, 2026, 4, 'isento', null, null)$$, :'assoc_a'), 'este_mes_tem_divida_com_pagamento_exclua_ou_troque_o_rateio', 'com pagamento, não vira isento');
 select public.delete_ledger_entry(:'fee_pay');
 select is((select status::text from public.fee_records where id = :'rec_apr'), 'nao_pago', 'pagamento excluído: volta a Não pago');
 select lives_ok(format($$select public.set_fee_record(%L, 2026, 4, null, null, null)$$, :'assoc_a'), 'limpa o mês');
@@ -131,18 +131,18 @@ select is((select count(*)::int from public.debts d join public.fee_records r on
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.debt_rows(:'gid_a') where associate_id is null and payments is null and origin_entry_id is null), 2, 'consulta: anônimo');
 select throws_like(format($$select public.create_debt_lines(%L, '2026-04-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Consulta', 'amount_cents', 100)))$$,
-  :'gid_a', :'assoc_a', :'cat_loja'), 'Sem permissão%', 'consulta não lança');
-select throws_like(format($$select public.set_debt_agreement(%L, %L, 'x')$$, :'gid_a', :'assoc_a'), 'Sem permissão%', 'consulta não muda o acordo');
+  :'gid_a', :'assoc_a', :'cat_loja'), 'sem_permissao_para_lancar_no_financeiro', 'consulta não lança');
+select throws_like(format($$select public.set_debt_agreement(%L, %L, 'x')$$, :'gid_a', :'assoc_a'), 'sem_permissao_para_anotar_dividas', 'consulta não muda o acordo');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.debt_rows(:'gid_a')), 0, 'outro grupo não vê');
-select throws_like(format($$select public.delete_debt(%L)$$, :'d1'), 'Dívida não encontrada%', 'outro grupo não exclui');
+select throws_like(format($$select public.delete_debt(%L)$$, :'d1'), 'divida_nao_encontrada_ou_sem_permissao', 'outro grupo não exclui');
 
 -- Pagamento ligado não é trocado em lote
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.set_splits_category(%L, array(select id from public.entry_splits where entry_id = %L), %L)$$, :'gid_a', :'p1', :'cat_a'),
-  'Há rateios que pagam dívidas%', 'rubrica em lote recusa');
+  'ha_rateios_que_pagam_dividas_a_rubrica_deles_e_a_da_divida', 'rubrica em lote recusa');
 select throws_like(format($$select public.set_splits_associate(%L, array(select id from public.entry_splits where entry_id = %L), %L)$$, :'gid_a', :'p1', :'bia'),
-  'Há rateios que pagam dívidas%', 'associado em lote recusa');
+  'ha_rateios_que_pagam_dividas_o_associado_deles_e_o_da_divida', 'associado em lote recusa');
 
 select * from finish();
 rollback;

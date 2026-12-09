@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, calendarDays, monthRange, saturdays, shortRange } from "@/lib/tasks/dates";
+import { addMonths, calendarDays, monthRange, monthsLabel, saturdays, shortRange } from "@/lib/tasks/dates";
 import { joinPt, originsLabel, parseOrigins, sectionFill, serviceResolver } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
 import { cellText, monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
@@ -7,6 +7,8 @@ import {
   defaultMonth,
   indexChecks,
   missingMonths,
+  openSince,
+  taskDate,
   taskGrid,
   taskState,
   trackedMonths,
@@ -81,33 +83,68 @@ describe("rótulos", () => {
 
 const today = "2027-05-15";
 
-describe("ação com uma única marca e meses selecionados", () => {
-  const task = { ...base, kind: "sem_data", cadence: "unica", dueOn: "2027-11-20", months: [9, 11, 12] } as const;
+describe("sem data fixa feita uma vez: meses marcados no lugar do prazo", () => {
+  const task = { ...base, kind: "sem_data", cadence: "unica", months: [3, 6] } as const;
+  const action = { ...task, months: [...task.months] };
+  const months = monthRange("2026-11-01", "2027-12-01");
+  const visible = (checks: Map<string, TaskCheck>) => months.filter((m) => visibleIn(action, m, checks, plan));
 
-  it("omite os meses desmarcados e mantém a mesma marca antes e depois do prazo", () => {
-    const action = { ...task, months: [...task.months] };
+  it("prazo = fim do último mês marcado", () => {
+    expect(taskDate(action)).toBe("2027-06-30");
+    expect(taskDate({ ...action, months: [] })).toBe("2027-12-31");
+  });
+
+  it("feita em março: aparece só em março", () => {
+    const checks = indexChecks([check({ value: "ok", markedOn: "2027-03-10" })]);
+    expect(visible(checks)).toEqual(["2027-03-01"]);
+  });
+
+  it("pendente: segue nos meses seguintes, em aberto entre os marcados e atrasada depois do último", () => {
     const checks = indexChecks([check({ value: "nao" })]);
-    expect(visibleIn(action, "2027-09-01", checks, plan)).toBe(true);
-    expect(visibleIn(action, "2027-10-01", checks, plan)).toBe(false);
-    expect(visibleIn(action, "2027-11-01", checks, plan)).toBe(true);
-    expect(visibleIn(action, "2027-12-01", checks, plan)).toBe(true);
-    expect(taskGrid(action, "2027-11-01", checks, plan, "2027-11-20").cells[0][0].late).toBe(false);
-    const december = taskGrid(action, "2027-12-01", checks, plan, "2027-12-01");
-    expect(december.columns).toHaveLength(1);
-    expect(december.cells[0][0]).toMatchObject({ late: true, check: { value: "nao" } });
+    expect(visible(checks)).toEqual(monthRange("2027-03-01", "2027-12-01"));
+    expect(openSince(action, checks, plan, "2027-04-15")).toBe("2027-03-01");
+    expect(taskState(action, checks, plan, "2027-04-15")).toBe("em_dia");
+    expect(taskGrid(action, "2027-04-01", checks, plan, "2027-04-15").cells[0][0].late).toBe(false);
+    expect(missingMonths(action, checks, plan, "2027-04-15")).toEqual(["2027-03-01"]);
+    expect(taskState(action, checks, plan, "2027-06-30")).toBe("em_dia");
+    expect(taskState(action, checks, plan, "2027-07-01")).toBe("atrasada");
+    const july = taskGrid(action, "2027-07-01", checks, plan, "2027-07-01");
+    expect(july.columns).toHaveLength(1);
+    expect(july.cells[0][0]).toMatchObject({ late: true, check: { value: "nao" } });
   });
 
-  it("mantém a conclusão visível até o mês do prazo e oculta nos meses seguintes", () => {
-    const action = { ...task, months: [...task.months] };
-    const checks = indexChecks([check({ value: "ok", markedOn: "2027-11-18" })]);
-    expect(visibleIn(action, "2027-11-01", checks, plan)).toBe(true);
-    expect(visibleIn(action, "2027-12-01", checks, plan)).toBe(false);
+  it("antes do primeiro mês marcado não aparece nem fica em aberto", () => {
+    expect(visible(new Map()).includes("2027-02-01")).toBe(false);
+    expect(openSince(action, new Map(), plan, "2027-03-20")).toBeNull();
   });
 
-  it("permite acompanhar sem prazo, independentemente da data do evento ligado", () => {
-    const action = { ...task, months: [11], dueOn: null, eventStartsOn: "2027-10-20" };
-    expect(visibleIn(action, "2027-11-01", new Map(), plan)).toBe(true);
-    expect(taskState(action, new Map(), plan, "2027-11-30")).toBe("em_dia");
+  it("feita em maio, depois de passar março: aparece de março a maio", () => {
+    const checks = indexChecks([check({ value: "ok", markedOn: "2027-05-08" })]);
+    expect(visible(checks)).toEqual(["2027-03-01", "2027-04-01", "2027-05-01"]);
+  });
+
+  it("feita antes do primeiro mês marcado: aparece no primeiro, como feita", () => {
+    const checks = indexChecks([check({ value: "ok", doneOn: "2027-01-20" })]);
+    expect(visible(checks)).toEqual(["2027-03-01"]);
+    expect(taskState(action, checks, plan, today)).toBe("feita");
+  });
+
+  it("sem meses = todos os meses do ano do plano (a transição de novembro fica de fora)", () => {
+    const all = { ...action, months: [] };
+    expect(months.filter((m) => visibleIn(all, m, new Map(), plan))).toEqual(monthRange("2027-01-01", "2027-12-01"));
+  });
+
+  it("ignora a data do evento ligado", () => {
+    const linked = { ...action, months: [11], eventStartsOn: "2027-10-20" };
+    expect(taskDate(linked)).toBe("2027-11-30");
+    expect(taskState(linked, new Map(), plan, "2027-11-30")).toBe("em_dia");
+  });
+
+  it("rótulo dos meses", () => {
+    expect(monthsLabel([3, 6])).toBe("mar, jun");
+    expect(monthsLabel([2, 3, 4, 8])).toBe("fev-abr, ago");
+    expect(monthsLabel([])).toBe("");
+    expect(monthsLabel([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])).toBe("");
   });
 });
 

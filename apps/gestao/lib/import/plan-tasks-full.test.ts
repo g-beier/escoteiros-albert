@@ -1,0 +1,270 @@
+import { describe, expect, it } from "vitest";
+import {
+  taskAreasCsv,
+  taskAttendanceCsv,
+  taskBookingsCsv,
+  taskChecksCsv,
+  taskEventsCsv,
+  taskOrganizersCsv,
+  taskPlanCsv,
+  tasksCsv,
+  taskSpacesCsv,
+} from "@/lib/import/export";
+import { planBatch } from "@/lib/import/plan";
+import { readImportFile } from "@/lib/import/read";
+import { EMPTY_STATE, type ImportState, type StateTasks, type StateTasksExtra } from "@/lib/import/state";
+
+// Ida e volta das Ações inteiras: exportar (os mesmos escritores da tela) e planejar contra o mesmo estado dá "igual";
+// contra um banco novo cria tudo com os ids do arquivo e sem erros.
+
+const options = { filhotes: false, today: "2026-12-01" };
+const ADULT = "00000000-0000-4000-8000-0000000000a1";
+const EVENT = "00000000-0000-4000-8000-0000000000e1";
+const TASK = "00000000-0000-4000-8000-0000000000f1";
+const SECTION = { id: "s1", branch: "lobinho", name: "Alcateia", active: true };
+
+const extra: StateTasksExtra = {
+  plans: [
+    { id: "p27", year: 2027, title: "Programa 2027", startsOn: "2026-11-01", status: "em_execucao", notes: null },
+  ],
+  months: [
+    { year: 2027, month: "2026-11-01", serviceSectionId: "s1", notes: null },
+    { year: 2027, month: "2027-03-01", serviceSectionId: null, notes: "Março cheio" },
+  ],
+  organizers: [
+    { id: "o1", name: "GEAS", short: "GEAS", external: false, commemorative: false },
+    { id: "o2", name: "Distrito", short: null, external: true, commemorative: false },
+  ],
+  areas: [
+    {
+      id: "a1",
+      short: "DME",
+      name: "Diretoria de Métodos Educativos",
+      color: "azul",
+      sectionId: null,
+      members: [ADULT],
+      directorates: [],
+      alerts: ["educativos"],
+    },
+    {
+      id: "a2",
+      short: "Alcateia",
+      name: "Alcateia",
+      color: null,
+      sectionId: "s1",
+      members: [],
+      directorates: [],
+      alerts: [],
+    },
+  ],
+  spaces: [{ id: "sp1", name: "Sede", needsRequest: true }],
+  bookings: [
+    {
+      id: "b1",
+      spaceId: "sp1",
+      date: "2027-05-08",
+      startsAt: "08:00",
+      endsAt: "12:00",
+      eventId: EVENT,
+      sectionId: "s1",
+      areaId: "a1",
+      status: "confirmado",
+      notes: "Chave com a DME",
+    },
+  ],
+  checks: [
+    {
+      taskId: TASK,
+      period: null,
+      stageId: null,
+      sectionId: null,
+      associateId: null,
+      value: "ok",
+      doneOn: "2027-03-20",
+      note: "Feita",
+    },
+  ],
+  attendance: [{ eventId: EVENT, associateId: ADULT, answer: "sim", code: "ABC" }],
+};
+
+const tasks: StateTasks = {
+  plans: [{ id: "p27", year: 2027 }],
+  organizers: extra.organizers.map(({ id, name, short }) => ({ id, name, short })),
+  areas: extra.areas.map(({ id, short, name }) => ({ id, short, name })),
+  adults: [{ id: ADULT, name: "Pessoa Fictícia", nickname: "Fic", active: true }],
+  indicators: [],
+  events: [
+    {
+      id: EVENT,
+      year: 2027,
+      organizer: "GEAS",
+      title: "Curso Fictício",
+      short: null,
+      startsOn: "2027-03-01",
+      endsOn: "2027-05-08",
+      timeText: null,
+      location: null,
+      theme: null,
+      sectionIds: ["s1"],
+      highlight: false,
+      registrationUntil: null,
+      link: null,
+      attendance: true,
+      notes: null,
+      importCode: "c01",
+      parts: [
+        { mode: "ead", startsOn: "2027-03-01", endsOn: "2027-03-31", location: null },
+        { mode: "presencial", startsOn: "2027-05-08", endsOn: null, location: "Sede" },
+      ],
+      alternatives: [],
+      pendingFields: ["local"],
+      outcome: null,
+    },
+  ],
+  tasks: [
+    {
+      id: TASK,
+      year: 2027,
+      kind: "mes",
+      cadence: "unica",
+      title: "Ação Fictícia",
+      short: null,
+      eventId: null,
+      startsOn: "2027-03-01",
+      dueOn: "2027-03-31",
+      dateText: null,
+      months: [],
+      sectionIds: [],
+      remindDays: null,
+      notes: null,
+      responsibles: ["r:a1"],
+      responsiblePending: false,
+      importCode: "c02",
+      unit: "grupo",
+      groupLine: false,
+      stages: [],
+      people: [],
+      dueKind: "mes",
+      origins: "",
+      datePending: true,
+    },
+  ],
+  aliases: [],
+  extra,
+};
+
+const person = {
+  id: ADULT,
+  name: "Pessoa Fictícia",
+  nickname: "Fic",
+  birth: "1980-01-01",
+  branch: "adulto",
+  sectionId: null,
+  patrolId: null,
+  registration: "definitivo",
+  joined: null,
+  promise: null,
+  active: true,
+  left: null,
+  notes: null,
+};
+const state: ImportState = { ...EMPTY_STATE, sections: [SECTION], people: [person], tasks };
+const sections = [SECTION];
+const people = [{ id: ADULT, name: person.name, birth: person.birth }];
+
+function files() {
+  return {
+    "acoes-plano.csv": taskPlanCsv(extra, sections),
+    "acoes-orgaos.csv": taskOrganizersCsv(extra),
+    "acoes-areas.csv": taskAreasCsv(extra, tasks, sections),
+    "acoes-espacos.csv": taskSpacesCsv(extra),
+    "acoes-eventos.csv": taskEventsCsv(tasks, sections),
+    "acoes.csv": tasksCsv(tasks, sections),
+    "acoes-acompanhamento.csv": taskChecksCsv(extra, tasks, sections, people),
+    "acoes-presenca.csv": taskAttendanceCsv(extra, tasks, people),
+    "acoes-reservas.csv": taskBookingsCsv(extra, tasks, sections),
+  };
+}
+
+const plan = (current: ImportState) =>
+  planBatch(
+    Object.entries(files()).map(([name, text]) => readImportFile(name, text).file!),
+    current,
+    options,
+  );
+
+describe("exportar e reimportar as Ações inteiras", () => {
+  it("no mesmo banco: tudo igual", () => {
+    const result = plan(state);
+    expect(result.errors).toEqual([]);
+    for (const file of result.files)
+      expect(file.rows.map((row) => [file.name, row.action, row.errors])).toEqual(
+        file.rows.map(() => [file.name, "igual", []]),
+      );
+  });
+
+  it("num banco novo: cria tudo com os ids do arquivo", () => {
+    const fresh: ImportState = {
+      ...EMPTY_STATE,
+      people: [person],
+      tasks: {
+        ...tasks,
+        plans: [],
+        organizers: [{ id: "x1", name: "GEAS", short: "GEAS" }],
+        areas: [],
+        events: [],
+        tasks: [],
+        extra: {
+          plans: [],
+          months: [],
+          organizers: [{ id: "x1", name: "GEAS", short: "GEAS", external: false, commemorative: false }],
+          areas: [],
+          spaces: [],
+          bookings: [],
+          checks: [],
+          attendance: [],
+        },
+      },
+    };
+    // a seção vem de secoes.csv do mesmo envio
+    const secoes = readImportFile("secoes.csv", "ramo;seção\nlobinho;Alcateia\n").file!;
+    const result = planBatch(
+      [secoes, ...Object.entries(files()).map(([name, text]) => readImportFile(name, text).file!)],
+      fresh,
+      options,
+    );
+    expect(result.errors).toEqual([]);
+    for (const file of result.files)
+      expect(file.rows.map((row) => [file.name, row.line, row.errors])).toEqual(
+        file.rows.map((row) => [file.name, row.line, []]),
+      );
+    const byName = Object.fromEntries(result.files.map((file) => [file.name, file]));
+    expect(byName["acoes-eventos.csv"]!.payload[0]).toMatchObject({
+      presetId: EVENT,
+      section_ids: ["n:Alcateia"],
+      pending_fields: ["local"],
+      parts: [
+        expect.objectContaining({ mode: "ead" }),
+        expect.objectContaining({ mode: "presencial", location: "Sede" }),
+      ],
+    });
+    expect(byName["acoes.csv"]!.payload[0]).toMatchObject({
+      presetId: TASK,
+      date_pending: true,
+      responsibles: [{ new_area: "DME" }],
+    });
+    expect(byName["acoes-acompanhamento.csv"]!.payload[0]).toMatchObject({ taskId: TASK, value: "ok", note: "Feita" });
+    expect(byName["acoes-presenca.csv"]!.payload[0]).toMatchObject({
+      eventId: EVENT,
+      answer: "sim",
+      answerCode: "ABC",
+    });
+    expect(byName["acoes-reservas.csv"]!.payload[0]).toMatchObject({
+      space: "Sede",
+      eventId: EVENT,
+      section: "Alcateia",
+      area: "DME",
+      status: "confirmado",
+    });
+  });
+});

@@ -1,5 +1,5 @@
 # CI only: lint, types, tests and builds. Nothing deploys from here: the site goes up by manual
-# FTP and production migrations are applied by hand (`npm run db:migrate`, see CLAUDE.md, CI/CD).
+# FTP and the database schema (db/init/schema.sql) is applied by hand (see CLAUDE.md, CI/CD).
 #
 # The jobs below are required status checks in the "main: PR e checks" ruleset (CONTRIBUTING.md):
 # renaming a job's `name` means updating the ruleset too.
@@ -53,7 +53,7 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
-      # Postgres 17 + pgTAP and Azurite (db/compose.yaml); applies the migrations and writes .env.local
+      # Postgres 17 + pgTAP and Azurite (db/compose.yaml); initializes the schema and writes .env.local
       - name: Start local database and storage
         run: npm run infra:start
       - name: SQL tests

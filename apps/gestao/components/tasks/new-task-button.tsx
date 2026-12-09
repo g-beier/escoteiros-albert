@@ -12,7 +12,7 @@ import { TASK_KINDS, TASK_KIND_LABELS, type TaskKind } from "@/lib/tasks/model";
 
 /**
  * "Novo": um cadastro só para eventos e ações. A primeira pergunta é o tipo de cadastro; os campos seguintes são só os
- * que valem para ele (evento: data, órgão e a preparação; ação do mês: o mês; sem data fixa: uma vez com prazo "até",
+ * que valem para ele (evento: data, órgão e a preparação; ação do mês: o mês; sem data fixa: uma vez nos meses marcados,
  * etapas ou mês a mês; contínua: os meses), então tipo, acompanhamento e prazo nunca se sobrepõem (041).
  */
 export function NewDialog({

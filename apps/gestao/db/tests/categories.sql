@@ -95,16 +95,16 @@ do $$ begin
 end $$;
 
 \echo '--- recusas: ciclo, níveis, sinal, raiz, nome, pai excluído'
-select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Acampamento de Grupo'), jsonb_build_object('parent', pg_temp.id_of('Passagens')))), '[]', 'dentro dela mesma');
-select pg_temp.fails(pg_temp.nodes('{}', jsonb_build_array(jsonb_build_object('key', 'new:9', 'parent', pg_temp.id_of('Passagens'), 'position', 0, 'name', 'Fundo'))), '[]', '5 níveis');
-select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Acampamento de Grupo'), jsonb_build_object('parent', pg_temp.cat('1.6')))), '[]', 'ficou em Receitas');
-select pg_temp.fails(pg_temp.nodes(), jsonb_build_array(jsonb_build_object('id', pg_temp.cat('2'), 'target', pg_temp.cat('1'))), 'raízes');
-select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Passagens'), jsonb_build_object('name', ' x '))), '[]', 'nome com 2 a 100');
-select pg_temp.fails(pg_temp.nodes(), jsonb_build_array(jsonb_build_object('id', pg_temp.id_of('Jamboree'), 'target', pg_temp.cat('2.1'))), 'não encontrada');
+select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Acampamento de Grupo'), jsonb_build_object('parent', pg_temp.id_of('Passagens')))), '[]', 'dentro_dela_mesma');
+select pg_temp.fails(pg_temp.nodes('{}', jsonb_build_array(jsonb_build_object('key', 'new:9', 'parent', pg_temp.id_of('Passagens'), 'position', 0, 'name', 'Fundo'))), '[]', '5_niveis');
+select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Acampamento de Grupo'), jsonb_build_object('parent', pg_temp.cat('1.6')))), '[]', 'a_rubrica_ficou_em_mas_tem_rateios_de');
+select pg_temp.fails(pg_temp.nodes(), jsonb_build_array(jsonb_build_object('id', pg_temp.cat('2'), 'target', pg_temp.cat('1'))), 'raizes');
+select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Passagens'), jsonb_build_object('name', ' x '))), '[]', 'nome_com_2_a_100');
+select pg_temp.fails(pg_temp.nodes(), jsonb_build_array(jsonb_build_object('id', pg_temp.id_of('Jamboree'), 'target', pg_temp.cat('2.1'))), 'nao_encontrada');
 select pg_temp.fails(
   (select jsonb_agg(n) from jsonb_array_elements(pg_temp.nodes()) n where (n->>'id')::uuid <> pg_temp.id_of('Jamboree')),
-  jsonb_build_array(jsonb_build_object('id', pg_temp.id_of('Jamboree'), 'target', pg_temp.cat('2.1'))), 'rubrica pai inválida ou excluída');
-select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.cat('2.0'), jsonb_build_object('parent', pg_temp.cat('2.1')))), '[]', 'direto abaixo de 1 Receitas ou 2 Despesas');
+  jsonb_build_array(jsonb_build_object('id', pg_temp.id_of('Jamboree'), 'target', pg_temp.cat('2.1'))), 'rubrica_pai_invalida_ou_excluida');
+select pg_temp.fails(pg_temp.nodes(jsonb_build_object(pg_temp.cat('2.0'), jsonb_build_object('parent', pg_temp.cat('2.1')))), '[]', 'simples_transferencia_fica_direto_abaixo_de_1');
 -- rubrica sem rateios pode trocar de ramo (o tipo segue a nova raiz)
 select pg_temp.save(pg_temp.nodes(jsonb_build_object(pg_temp.id_of('Fórum de Jovens'), jsonb_build_object('parent', pg_temp.cat('1')))));
 do $$ begin
@@ -145,7 +145,7 @@ do $$ begin
   if (select name from public.categories where id = pg_temp.cat('1.0')) <> 'Simples transferência' then raise exception 'FALHOU: transferência continua 1.0'; end if;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated"}', true);
-select pg_temp.fails(pg_temp.nodes(), '[]', 'Sem permissão');
+select pg_temp.fails(pg_temp.nodes(), '[]', 'sem_permissao');
 reset role;
 \echo ok 1 - TUDO OK
 rollback;

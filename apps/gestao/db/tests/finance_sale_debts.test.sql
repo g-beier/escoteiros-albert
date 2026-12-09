@@ -32,15 +32,15 @@ select is((select amount_cents - paid_cents from public.debt_rows(:'gid_a') wher
 
 -- Recusas
 select throws_like(format($$select public.create_debt_lines(%L, '2026-05-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Lenço', 'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 3500)))))$$,
-  :'gid_a', :'assoc_a', :'cat_outra', :'lote'), '%não vende itens%', 'rubrica que não vende');
+  :'gid_a', :'assoc_a', :'cat_outra', :'lote'), '{"key": "a_rubrica_da_linha_nao_vende_itens_do_inventario"%', 'rubrica que não vende');
 select throws_like(format($$select public.create_debt_lines(%L, '2026-05-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Lenço', 'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 3500)))))$$,
-  :'gid_a', :'assoc_a', :'cat_loja', :'fora'), 'Lote à venda inválido', 'lote fora da venda');
+  :'gid_a', :'assoc_a', :'cat_loja', :'fora'), 'lote_a_venda_invalido', 'lote fora da venda');
 select throws_like(format($$select public.create_debt_lines(%L, '2026-05-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Lenço', 'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 9, 'unit_price_cents', 3500)))))$$,
-  :'gid_a', :'assoc_a', :'cat_loja', :'lote'), 'Estoque insuficiente%', 'sem estoque');
+  :'gid_a', :'assoc_a', :'cat_loja', :'lote'), '{"key": "estoque_insuficiente_de_faltam_ha_no_lote"%', 'sem estoque');
 select throws_like(format($$select public.update_debt_line(%L, '2026-05-01', 5000, %L, 'Lenço da promessa')$$,
-  :'debt', :'cat_loja'), 'Dívida de venda%', 'valor de dívida com itens não muda');
+  :'debt', :'cat_loja'), '{"key": "divida_de_valor_e_rubrica_vem_da_origem"%', 'valor de dívida com itens não muda');
 reset role;
-select throws_like(format($$delete from public.debts where id = %L$$, :'debt'), '%exclua em Devedores%', 'exclusão direta recusada');
+select throws_like(format($$delete from public.debts where id = %L$$, :'debt'), 'a_divida_tem_itens_vendidos_exclua_em_devedores_que_devolve', 'exclusão direta recusada');
 
 -- Receber: lançamentos com rateio ligado à dívida; parte agora (R$ 30), o resto depois.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
@@ -50,22 +50,22 @@ select is((select paid_cents from public.debt_rows(:'gid_a') where id = :'debt')
 select is((select quantity from public.inventory_lots where id = :'lote'), 8, 'receber não mexe no estoque');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-20', 'Pai', %L, null, false, 5000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 5000, 'description', 'Lenço', 'associate_id', %L, 'debt_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'debt', :'acc_a'), 'O pagamento passa do que falta%', 'não passa do que falta');
+  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'debt', :'acc_a'), '{"key": "o_pagamento_passa_do_que_falta_de_r"%', 'não passa do que falta');
 select public.create_ledger_entry(:'gid_a', '2026-05-20', 'Pai do associado', :'pix_a', null, false, 4000,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_loja', 'amount_cents', 4000, 'description', 'Lenço da promessa', 'associate_id', :'assoc_a', 'debt_id', :'debt')), :'acc_a') as pay2 \gset
 select is((select paid_cents from public.debt_rows(:'gid_a') where id = :'debt'), 7000::bigint, 'quitada');
 select throws_like(format($$select public.create_ledger_entry(%L, '2026-05-20', 'Pai', %L, null, false, 1000,
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'Lenço', 'debt_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'debt', :'acc_a'), '%do associado da dívida', 'pagamento sem o associado no rateio');
+  :'gid_a', :'pix_a', :'cat_loja', :'debt', :'acc_a'), '{"key": "o_rateio_que_paga_tem_de_ser_do_associado_da_divida"%', 'pagamento sem o associado no rateio');
 
 -- Quem só consulta não vende a pagar.
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.create_debt_lines(%L, '2026-05-01', jsonb_build_array(jsonb_build_object('associate_id', %L, 'category_id', %L, 'description', 'Lenço', 'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 1, 'unit_price_cents', 3500)))))$$,
-  :'gid_a', :'assoc_a', :'cat_loja', :'lote'), 'Sem permissão%', 'consulta não lança');
+  :'gid_a', :'assoc_a', :'cat_loja', :'lote'), 'sem_permissao_para_lancar_no_financeiro', 'consulta não lança');
 
 -- Excluir a dívida devolve os itens ao lote (sem pagamentos)
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select throws_like(format($$select public.delete_debt(%L)$$, :'debt'), 'A dívida tem pagamento%', 'com pagamento, não exclui');
+select throws_like(format($$select public.delete_debt(%L)$$, :'debt'), 'a_divida_tem_pagamento_exclua_ou_troque_os_rateios_que_a', 'com pagamento, não exclui');
 select public.delete_ledger_entry(:'pay1');
 select public.delete_ledger_entry(:'pay2');
 select lives_ok(format($$select public.delete_debt(%L)$$, :'debt'), 'exclui a dívida');
@@ -83,7 +83,7 @@ select throws_like(format($$select public.create_ledger_entry(%L, '2026-06-01', 
   jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 1000, 'description', 'Lenços', 'associate_id', %L,
       'items', jsonb_build_array(jsonb_build_object('lot_id', %L, 'quantity', 2, 'unit_price_cents', 3500))),
     jsonb_build_object('kind', 'divida', 'category_id', %L, 'amount_cents', 5000, 'description', 'Lenços', 'associate_id', %L)), %L)$$,
-  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'lote', :'cat_loja', :'assoc_a', :'acc_a'), 'Os itens vendidos de % somam R$ 70,00; recebido R$ 10,00 + a pagar R$ 50,00',
+  :'gid_a', :'pix_a', :'cat_loja', :'assoc_a', :'lote', :'cat_loja', :'assoc_a', :'acc_a'), '{"key": "os_itens_vendidos_de_somam_r_recebido_r_a_pagar_r"%',
   'itens = recebido + linha de dívida');
 
 -- Rateio sem associado (quem pagou) + linha de dívida do associado (quem deve), na mesma rubrica: fecha por rubrica (025)

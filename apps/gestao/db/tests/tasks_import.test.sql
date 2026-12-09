@@ -35,7 +35,7 @@ select is((select date_text from public.tasks where title = 'Inscrições no Enc
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
   jsonb_build_object('kind', 'acoes-eventos', 'rows', jsonb_build_array(jsonb_build_object(
     'line', 3, 'year', 2027, 'organizer', 'GEAS', 'title', 'X', 'section_ids', '[]'::jsonb))))),
-  'acoes-eventos.csv, linha 3: %', 'erro aponta arquivo e linha');
+  '{"key": "acoes_eventos_csv_linha"%informe_a_data_do_evento%', 'erro aponta arquivo e linha');
 
 -- 055: ano sem plano cria o plano (rascunho, desde novembro do ano anterior) e o evento entra nele
 select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
@@ -92,7 +92,7 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
   jsonb_build_object('kind', 'acoes-responsaveis', 'rows', jsonb_build_array(jsonb_build_object(
     'source_key', 'x', 'source', 'X', 'refs', '[{"area_id":"00000000-0000-0000-0000-000000000000"}]'::jsonb,
-    'pending', false))))), '%área não encontrada%', 'vínculo com área de fora é recusado');
+    'pending', false))))), '{"key": "acoes_responsaveis_area_nao_encontrada_em"%', 'vínculo com área de fora é recusado');
 select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
   jsonb_build_object('kind', 'acoes-eventos', 'rows', jsonb_build_array(jsonb_build_object(
     'line', 7, 'year', 2027, 'organizer', 'GEAS', 'title', 'Almoço', 'starts_on', '2027-12-11', 'import_code', 'd12CP',
@@ -119,7 +119,7 @@ select is((select count(distinct r.area_id)::int from public.task_responsibles r
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
   jsonb_build_object('kind', 'acoes', 'rows', jsonb_build_array(jsonb_build_object('line', 2, 'year', 2027))))),
-  'Só Editores das Ações importam%', 'sem papel nas Ações, não importa');
+  'so_editores_das_acoes_importam_acoes', 'sem papel nas Ações, não importa');
 
 select * from finish();
 rollback;

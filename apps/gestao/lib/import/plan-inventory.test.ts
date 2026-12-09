@@ -98,3 +98,110 @@ describe("inventario-pecas.csv", () => {
     });
   });
 });
+
+describe("exportar e reimportar o inventário inteiro", () => {
+  it("famílias, divisões, venda, aquisição, ordem e material sem saldo voltam no payload", async () => {
+    const { divisionsCsv, familiesCsv, lotsCsv, unitsCsv } = await import("@/lib/import/export");
+    const acquisition = {
+      acquired_on: "2025-01-10",
+      origin: "doacao",
+      supplier: "Fulano",
+      invoice: "NF 1",
+      position: 2,
+      material_active: true,
+    };
+    const lot = {
+      location: "Sede › Armário",
+      family_code: "002",
+      family: "Cozinha",
+      material: "Caneca",
+      material_description: null,
+      consumable: false,
+      minimum: null,
+      quantity: 5,
+      condition: "bom",
+      expires_on: null,
+      unit_value_cents: 1000,
+      variant: null,
+      notes: null,
+      counts: { "2026": 5 },
+      for_sale: true,
+      sale_price_cents: 1500,
+      ...acquisition,
+    };
+    const files = {
+      "inventario-familias.csv": familiesCsv([
+        { code: "002", name: "Cozinha", active: true },
+        { code: "950", name: "Vazia", active: false },
+      ]),
+      "inventario-divisoes.csv": divisionsCsv([
+        { path: "Sede", description: null, active: true },
+        { path: "Sede › Armário", description: "Perto da porta", active: true },
+      ]),
+      "inventario-lotes.csv": lotsCsv([
+        lot,
+        { ...lot, material: "Prato", quantity: 0, counts: null, for_sale: false, sale_price_cents: null, position: 1 },
+        {
+          ...lot,
+          location: null,
+          material: "Copo",
+          quantity: 0,
+          counts: null,
+          for_sale: false,
+          sale_price_cents: null,
+          position: null,
+          origin: "nao_informada",
+          acquired_on: null,
+          supplier: null,
+          invoice: null,
+          material_active: false,
+        },
+      ]),
+      "inventario-pecas.csv": unitsCsv([
+        {
+          tag: "GEAS-001-0001",
+          legacy_code: null,
+          material: "Barraca",
+          family_code: "001",
+          family: "Barracas",
+          location: "Sede › Armário",
+          condition: "bom",
+          description: null,
+          unit_value_cents: null,
+          notes: null,
+          ...acquisition,
+          position: 3,
+        },
+      ]),
+    };
+    const result = plan(files);
+    expect(result.errors).toEqual([]);
+    for (const file of result.files)
+      expect(file.rows.map((row) => [row.action, row.errors, row.warnings])).toEqual(
+        file.rows.map(() => ["nova", [], []]),
+      );
+    const [families, divisions, lots, units] = result.files;
+    expect(families!.payload[1]).toMatchObject({ code: "950", name: "Vazia", active: false });
+    expect(divisions!.payload[1]).toMatchObject({ location: "Sede › Armário", description: "Perto da porta" });
+    expect(lots!.payload[0]).toMatchObject({
+      forSale: true,
+      salePrice: 1500,
+      acquired: "2025-01-10",
+      origin: "doacao",
+      supplier: "Fulano",
+      invoice: "NF 1",
+      position: 2,
+      counts: { "2026": 5 },
+    });
+    expect(lots!.payload[1]).toMatchObject({ material: "Prato", quantity: 0, position: 1 });
+    expect(lots!.payload[2]).toMatchObject({ material: "Copo", location: null, quantity: 0, materialActive: false });
+    expect(units!.payload[0]).toMatchObject({ tag: "GEAS-001-0001", origin: "doacao", position: 3 });
+  });
+
+  it("famílias, divisões e peças só vão junto com os lotes", () => {
+    const result = plan({ "inventario-divisoes.csv": "divisão\nSede" });
+    expect(result.errors).toEqual([
+      "inventario-divisoes.csv: envie junto com inventario-lotes.csv (a carga substitui o inventário inteiro).",
+    ]);
+  });
+});

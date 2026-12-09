@@ -29,11 +29,11 @@ select is((select count(*)::int from public.ledger_entry_history((select id from
 select throws_like(format($$select public.import_batch(%L, jsonb_build_array(jsonb_build_object('kind', 'lancamentos', 'rows', jsonb_build_array(
   jsonb_build_object('line', 9, 'date', '2026-03-10', 'name', 'Errado', 'account', 'Mercado Pago', 'payment_method', 'PIX', 'total_cents', 100,
     'splits', jsonb_build_array(jsonb_build_object('category_id', %L, 'amount_cents', 100, 'description', 'x')))))))$$, :'gid_a', :'cat_d'),
-  'lancamentos.csv, linha 9:%', 'erro aponta a linha');
+  '{"key": "lancamentos_csv_linha"%rubrica_de_despesa_exige_valor_de_saida%', 'erro aponta a linha');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select throws_like(format($$select public.import_batch(%L, jsonb_build_array(jsonb_build_object('kind', 'lancamentos', 'rows', jsonb_build_array(jsonb_build_object('line', 2)))))$$, :'gid_a'),
-  '%administrador do Financeiro%', 'editor não importa lançamentos');
+  'importar_lancamentos_e_do_administrador_do_financeiro', 'editor não importa lançamentos');
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.import_ledger_entries(%L, '[]'::jsonb)$$, :'gid_a'), '%permission denied%', 'função interna não é chamada direto');
 

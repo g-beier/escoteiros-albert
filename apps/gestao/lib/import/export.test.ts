@@ -30,6 +30,7 @@ const STATE: ImportState = {
       active: true,
       left: null,
       notes: "Observação; com separador",
+      transitionStarted: "2026-03-01",
     },
     {
       id: "00000000-0000-4000-8000-000000000002",
@@ -66,6 +67,8 @@ describe("exportar e reimportar", () => {
         active: true,
         left_on: null,
         notes: "Observação; com separador",
+        transition_started_on: "2026-03-01",
+        left_reason: null,
       },
       {
         id: STATE.people[1]!.id,
@@ -81,6 +84,8 @@ describe("exportar e reimportar", () => {
         active: false,
         left_on: "2025-12-20",
         notes: null,
+        transition_started_on: null,
+        left_reason: "Mudou de cidade",
       },
     ]);
     const sections = sectionsCsv([
@@ -96,6 +101,86 @@ describe("exportar e reimportar", () => {
       );
       expect(file.payload).toEqual([]);
     }
+  });
+});
+
+describe("importar a exportação num banco novo", () => {
+  it("cria com o id do arquivo e os outros arquivos acham a pessoa por ele", async () => {
+    const { functionsCsv } = await import("@/lib/import/export");
+    const empty: ImportState = { ...STATE, people: [], sections: [], patrols: [] };
+    const id = "00000000-0000-4000-8000-0000000000aa";
+    const people = peopleCsv([
+      {
+        id,
+        name: "Carla Dias",
+        nickname: null,
+        birth_date: "1985-11-21",
+        branch: "adulto",
+        section: null,
+        patrol: null,
+        registration: "definitivo",
+        joined_on: "2019-03-01",
+        promise_date: null,
+        active: true,
+        left_on: null,
+        notes: null,
+        transition_started_on: null,
+        left_reason: null,
+      },
+    ]);
+    const functions = functionsCsv([
+      {
+        person_id: id,
+        person: "Carla Dias",
+        birth_date: "1985-11-21",
+        kind: "dirigente",
+        title: "Presidente",
+        section: null,
+        started_on: "2025-01-01",
+        ended_on: null,
+        elected: true,
+      },
+    ]);
+    const plan = planBatch(
+      [readImportFile("pessoas.csv", people).file!, readImportFile("funcoes.csv", functions).file!],
+      empty,
+      { filhotes: false, today: "2026-11-24" },
+    );
+    expect(plan.errors).toEqual([]);
+    const [peopleFile, functionsFile] = plan.files;
+    expect(peopleFile!.rows.map((row) => row.action)).toEqual(["nova"]);
+    expect(peopleFile!.payload[0]).toMatchObject({ presetId: id, name: "Carla Dias" });
+    expect(functionsFile!.rows.map((row) => [row.action, row.errors])).toEqual([["nova", []]]);
+    expect(functionsFile!.payload[0]).toMatchObject({ personId: id });
+  });
+
+  it("id que não está no app acha a pessoa pelo nome", () => {
+    const people = peopleCsv([
+      {
+        id: "00000000-0000-4000-8000-0000000000bb",
+        name: "Bruno Lima",
+        nickname: null,
+        birth_date: "2012-09-02",
+        branch: "escoteiro",
+        section: null,
+        patrol: null,
+        registration: "definitivo",
+        joined_on: null,
+        promise_date: null,
+        active: true,
+        left_on: null,
+        notes: null,
+        transition_started_on: null,
+        left_reason: null,
+      },
+    ]);
+    const plan = planBatch([readImportFile("pessoas.csv", people).file!], STATE, {
+      filhotes: false,
+      today: "2026-11-24",
+    });
+    const row = plan.files[0]!.rows[0]!;
+    expect(row.action).toBe("igual");
+    expect(row.warnings).toEqual(["o id do arquivo não está no app: a pessoa foi achada pelo nome"]);
   });
 });
 

@@ -21,6 +21,7 @@ const Selection = createContext<{
   ids: ReadonlySet<string>;
   toggle: (id: string, checked: boolean) => void;
   toggleAll: (checked: boolean) => void;
+  toggleMany: (ids: readonly string[], checked: boolean) => void;
   count: number;
 } | null>(null);
 
@@ -57,6 +58,15 @@ export function AssociateBulkEdit({
             return next;
           }),
         toggleAll: (on) => setChecked(on ? new Set(people.map((person) => person.id)) : new Set()),
+        toggleMany: (many, on) =>
+          setChecked((current) => {
+            const next = new Set(current);
+            for (const id of many) {
+              if (on) next.add(id);
+              else next.delete(id);
+            }
+            return next;
+          }),
       }}
     >
       {children}
@@ -237,6 +247,23 @@ export function AssociateSelectAll() {
       indeterminate={!checked && selection.ids.size > 0}
       disabled={selection.count === 0}
       onCheckedChange={(on) => selection.toggleAll(on === true)}
+    />
+  );
+}
+
+/** Seleciona ou limpa um bloco da lista (um cartão): `ids` = associados ativos dele. */
+export function AssociateSelectGroup({ ids, label }: { ids: readonly string[]; label: string }) {
+  const selection = useContext(Selection);
+  if (!selection) return null;
+  const marked = ids.filter((id) => selection.ids.has(id)).length;
+  const checked = ids.length > 0 && marked === ids.length;
+  return (
+    <Checkbox
+      aria-label={`Selecionar todos de ${label}`}
+      checked={checked}
+      indeterminate={!checked && marked > 0}
+      disabled={ids.length === 0}
+      onCheckedChange={(on) => selection.toggleMany(ids, on === true)}
     />
   );
 }

@@ -17,14 +17,14 @@ select public.create_ledger_entry(:'gid_a', '2026-04-02', 'Lanche', :'pix_a', nu
 -- Consulta não sinaliza
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.flag_ledger_entries_for_review(%L, array[%L]::uuid[], 'x')$$, :'gid_a', :'e1'),
-  'Sem permissão para sinalizar%', 'consulta não sinaliza');
+  'sem_permissao_para_sinalizar_lancamentos_neste_grupo', 'consulta não sinaliza');
 
 -- Colaborador sinaliza um, com motivo
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
 select throws_like(format($$select public.flag_ledger_entries_for_review(%L, array[%L]::uuid[], '   ')$$, :'gid_a', :'e1'),
-  'Escreva o motivo%', 'motivo obrigatório');
+  'escreva_o_motivo_o_que_precisa_ser_conferido', 'motivo obrigatório');
 select throws_like(format($$select public.flag_ledger_entries_for_review(%L, array[%L, %L]::uuid[], 'x')$$, :'gid_a', :'e1', :'e2'),
-  'Sinalizar em lote é do administrador%', 'colaborador não sinaliza em lote');
+  'sinalizar_em_lote_e_do_administrador_do_financeiro_sinalize', 'colaborador não sinaliza em lote');
 select is(public.flag_ledger_entries_for_review(:'gid_a', array[:'e1']::uuid[], '  valor não bate com a nota '), 1, 'colaborador sinaliza');
 select is((select review_status || ' | ' || review_note from public.ledger_entries where id = :'e1'),
   'para_revisar | valor não bate com a nota', 'para revisar, motivo sem espaços nas pontas');
@@ -32,12 +32,12 @@ select is((select details->>'reason' from public.ledger_entry_history(:'e1') whe
   'valor não bate com a nota', 'histórico com o motivo');
 select is(public.flag_ledger_entries_for_review(:'gid_a', array[:'e1']::uuid[], 'valor não bate com a nota'), 0, 'mesmo motivo: nada muda');
 select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'e1'),
-  'Lançamento já revisado%', 'colaborador não apaga o que já foi revisado (passou para revisar ao sinalizar)');
+  'lancamento_ja_revisado_peca_a_um_editor_do_financeiro_para', 'colaborador não apaga o que já foi revisado (passou para revisar ao sinalizar)');
 
 -- Editor revisa: motivo sai, fica no histórico
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select throws_like(format($$select public.flag_ledger_entries_for_review(%L, array[%L]::uuid[], 'x')$$, :'gid_a', :'entry_b'),
-  'Lançamento não encontrado%', 'lançamento de outro grupo');
+  'lancamento_nao_encontrado_neste_grupo', 'lançamento de outro grupo');
 select is(public.review_ledger_entries(:'gid_a', array[:'e1']::uuid[]), 1, 'editor revisa');
 select is((select review_status || ' | ' || coalesce(review_note, '-') from public.ledger_entries where id = :'e1'),
   'revisado | -', 'revisado, sem motivo');
@@ -52,7 +52,7 @@ select is((select count(*)::int from public.ledger_entries where id in (:'e1', :
 select is((select (details->>'bulk')::boolean from public.ledger_entry_history(:'e2') where action = 'ledger_entry.flagged'), true, 'lote no histórico');
 select is(public.flag_ledger_entries_for_review(:'gid_a', array[:'e2']::uuid[], 'outro motivo'), 1, 'troca o motivo de quem já estava para revisar');
 select throws_like(format($$select public.flag_ledger_entries_for_review(%L, array[%L]::uuid[], %L)$$, :'gid_a', :'e2', repeat('a', 501)),
-  'Motivo longo demais%', 'motivo até 500 caracteres');
+  'motivo_longo_demais_ate_500_caracteres', 'motivo até 500 caracteres');
 
 select * from finish();
 rollback;

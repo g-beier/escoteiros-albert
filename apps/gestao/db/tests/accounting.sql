@@ -76,7 +76,7 @@ do $$ begin
   perform public.update_category((select id from public.categories where name = 'Honorários'), (select parent_id from public.categories where name = 'Honorários'), 'X', null);
   raise exception 'consulta não pode alterar rubricas';
 exception when raise_exception then
-  if sqlerrm not like '%sem permissão%' then raise; end if;
+  if sqlerrm not like '%sem_permissao%' then raise; end if;
 end $$;
 do $$ begin
   if (select count(*) from public.ledger_entry_rows where external_ids @> array['FIT-A']) <> 2 then raise exception 'consulta deveria ler as visões'; end if;

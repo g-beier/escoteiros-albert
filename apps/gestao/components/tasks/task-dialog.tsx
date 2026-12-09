@@ -66,7 +66,7 @@ const TITLE_EXAMPLE: Record<TaskKind, string> = {
 
 /**
  * Campos de uma ação de um tipo, curtos como uma linha da planilha: o que é, quem responde, quando (só o que vale para o
- * tipo: o mês na ação do mês; uma vez com prazo "até", etapas ou mês a mês na sem data fixa; os meses na contínua),
+ * tipo: o mês na ação do mês; uma vez nos meses marcados, etapas ou mês a mês na sem data fixa; os meses na contínua),
  * por onde acompanhar e a origem. O resto fica em "Mais opções". Os campos ocultos vão junto (o diálogo não os conhece).
  */
 export function TaskFields({
@@ -195,42 +195,19 @@ export function TaskFields({
         </Field>
       )}
       {kind === "sem_data" && cadence === "unica" && (
-        <Field
-          id={id("due")}
-          name="dueOn"
-          label="Prazo: até (opcional)"
-          hint="Ex.: inventários até abril."
-          aside={
-            <PendingToggle
-              id={id("pending-date")}
-              field="data"
-              label="Prazo"
-              defaultChecked={task?.pendingFields.includes("data")}
-            />
+        <CheckList
+          key="meses-uma-vez"
+          name="month"
+          legend="Meses em que deve ser feita"
+          hint="Uma marca só. Aparece nos meses marcados; se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último."
+          className="sm:col-span-2"
+          options={monthOptions.filter((o) => Number(o.value) >= firstMonth)}
+          defaultValue={
+            sameKind && task?.cadence === "unica" && task.months.length
+              ? task.months.map(String)
+              : monthOptions.filter((o) => Number(o.value) >= firstMonth).map((o) => o.value)
           }
-        >
-          <Input
-            id={id("due")}
-            name="dueOn"
-            type="date"
-            defaultValue={sameKind && task?.dueKind === "ate" ? (task?.dueOn ?? "") : ""}
-            className="num"
-          />
-        </Field>
-      )}
-      {kind === "sem_data" && cadence === "unica" && (
-        <>
-          <CheckList
-            key="meses-uma-vez"
-            name="month"
-            legend="Meses acompanhados"
-            hint="A ação tem uma única marca. Depois do mês do prazo, aparece nos meses marcados enquanto estiver pendente. Sem seleção, segue o período padrão."
-            className="sm:col-span-2"
-            options={monthOptions.filter((o) => Number(o.value) >= firstMonth)}
-            defaultValue={sameKind && task?.cadence === "unica" ? task.months.map(String) : []}
-          />
-          {sameKind && task?.startsOn && <input type="hidden" name="startsOn" value={task.startsOn} />}
-        </>
+        />
       )}
       {cadence === "continua" && (
         <CheckList

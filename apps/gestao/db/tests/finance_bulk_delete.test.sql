@@ -1,7 +1,7 @@
 -- pgTAP: exclusão de lançamentos em lote (086): permissão, sucesso total, falha parcial com marcação para revisar
--- e observação (review_note quando já existe; senão notes), e limite de tamanho. Rode com `npm run test:db`.
+-- e observação gravada depois por delete_failed_notes (review_note quando já existe; senão notes), e limite de tamanho. Rode com `npm run test:db`.
 begin;
-select plan(19);
+select plan(22);
 \ir _fixture.psql
 
 select id as cat_d from public.categories where group_id = :'gid_a' and kind = 'despesa' and parent_id is not null
@@ -18,13 +18,13 @@ select public.create_ledger_entry(:'gid_a', '2026-04-02', 'Apagar 2', :'pix_a', 
 -- Permissão: somente Administrador do Financeiro
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.delete_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'e_del1'),
-  '%ações em lote são do administrador%', 'consulta não exclui em lote');
+  'acoes_em_lote_sao_do_administrador_do_financeiro', 'consulta não exclui em lote');
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select throws_like(format($$select public.delete_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_a', :'e_del1'),
-  '%ações em lote são do administrador%', 'editor não exclui em lote');
+  'acoes_em_lote_sao_do_administrador_do_financeiro', 'editor não exclui em lote');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select throws_like(format($$select public.delete_ledger_entries(%L, array[%L]::uuid[])$$, :'gid_b', :'e_del1'),
-  'Lançamento não encontrado%', 'admin de outro grupo não exclui');
+  'lancamento_nao_encontrado_ou_sem_permissao', 'admin de outro grupo não exclui');
 
 -- Sucesso total
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -66,6 +66,16 @@ select public.create_ledger_entry(:'gid_a', '2026-04-07', 'Pagamento dívida', :
 select public.delete_ledger_entries(:'gid_a',
   array[:'e_ok', :'e_no_rev_note', :'e_with_rev_note', :'e_debt_paid']::uuid[]) as part_res \gset
 
+-- O app traduz o motivo (chave) e grava a linha com delete_failed_notes; aqui a linha leva a própria chave.
+select jsonb_agg(jsonb_build_object('id', f->>'id', 'line', 'Tentativa de exclusão em lote: ' || (f->>'reason'))) as notes_items
+  from jsonb_array_elements(:'part_res'::jsonb->'failed') f \gset
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
+select throws_like(format($$select public.delete_failed_notes(%L, %L)$$, :'gid_a', :'notes_items'),
+  'sem_permissao_acoes_em_lote_sao_do_administrador_do', 'editor não grava a observação do lote');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select is(public.delete_failed_notes(:'gid_a', :'notes_items'::jsonb), 3, 'grava a linha nos 3 que falharam');
+select is(public.delete_failed_notes(:'gid_a', :'notes_items'::jsonb), 0, 'segunda chamada não repete a linha');
+
 select is((:'part_res'::jsonb->>'deleted')::int, 1, '1 excluído na falha parcial');
 select is(jsonb_array_length(:'part_res'::jsonb->'failed'), 3, '3 falhas registradas');
 select is((select count(*)::int from public.ledger_entries where id = :'e_ok'), 0, 'o que podia sair foi excluído');
@@ -87,7 +97,7 @@ select ok((select coalesce(notes, '') from public.ledger_entries where id = :'e_
 -- Sem notes nem review_note prévios: vai para para_revisar e grava no notes sem linha vazia antes
 select is((select review_status || '|' || coalesce(review_note, '-') from public.ledger_entries where id = :'e_debt_paid'),
   'para_revisar|-', 'dívida paga: fica para_revisar sem review_note');
-select ok((select notes from public.ledger_entries where id = :'e_debt_paid') like 'Tentativa de exclusão em lote:%dívida%',
+select ok((select notes from public.ledger_entries where id = :'e_debt_paid') like 'Tentativa de exclusão em lote:%divida%',
   'dívida paga: grava tentativa no notes');
 
 -- Auditoria

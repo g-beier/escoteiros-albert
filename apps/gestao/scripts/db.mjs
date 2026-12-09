@@ -302,7 +302,9 @@ function test() {
     "-w",
     "/tests",
     "-e",
-    "PGOPTIONS=-c search_path=public,extensions",
+    // Fuso do grupo: as funções contam "hoje" em America/Sao_Paulo; com a sessão em UTC (CI), o current_date
+    // dos testes passa a ser amanhã entre 21h e 0h e os testes que comparam datas falham.
+    "PGOPTIONS=-c search_path=public,extensions -c timezone=America/Sao_Paulo",
     "db",
     "pg_prove",
     "-U",

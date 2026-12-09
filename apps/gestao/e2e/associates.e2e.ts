@@ -78,15 +78,17 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await expect(page.getByText(troop)).toBeVisible();
   await expect(page.getByText("Nenhuma passagem registrada.")).toBeVisible();
 
-  // na lista: aba do ramo, só por ramo (seção e equipe como texto pequeno na linha)
+  // na lista: aba do ramo, um cartão por seção; seção e equipe na coluna própria da linha
   await page.goto("/associados?ramo=escoteiro");
   await expect(
     page.getByRole("navigation", { name: "Ramos" }).getByRole("link", { name: "Escoteiro" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("row").filter({ has: page.getByRole("link", { name: person }) })).toContainText(
-    `${troop} › ${patrol}`,
-  );
-  await expect(page.getByRole("cell", { name: new RegExp(`^${troop}`) })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: person }) })
+      .getByRole("cell", { name: `${troop} › ${patrol}` }),
+  ).toBeVisible();
   await page.getByRole("link", { name: person }).click();
 
   // passagem (cerimônia) só para o ramo seguinte: o Sênior, com a seção dele

@@ -23,12 +23,12 @@ select is((select finance_role::text from public.memberships where user_id = '00
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select ok(not public.can_edit_inventory(:'gid_a'), 'tesouraria com consulta no Inventário não edita');
-select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Tesouraria', null)$$, :'gid_a'), 'Sem permissão%', 'tesouraria não cria divisão');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'Apenas o administrador do módulo%', 'tesouraria não altera papéis');
+select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Tesouraria', null)$$, :'gid_a'), 'sem_permissao_para_alterar_divisoes', 'tesouraria não cria divisão');
+select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'tesouraria não altera papéis');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
 select ok(public.can_manage_inventory(:'gid_a'), 'gestor gerencia o Inventário');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'Apenas o administrador do módulo%', 'gestor não altera papéis');
+select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'gestor não altera papéis');
 
 -- Divisões (gestor) ---------------------------------------------------------------------------
 select public.inventory_save_location(:'gid_a', null, null, 'Cozinha', null) as coz \gset
@@ -37,19 +37,19 @@ select public.inventory_save_location(:'gid_a', null, :'est', 'Nível 2', null) 
 select public.inventory_save_location(:'gid_a', null, null, 'Vazia', null) as vazia \gset
 select is((select path from public.inventory_location_paths where id = :'niv'), 'Cozinha › Estante › Nível 2', 'caminho da divisão em árvore');
 select is((select depth from public.inventory_location_paths where id = :'niv'), 2, 'profundidade da divisão');
-select throws_like(format($$select public.inventory_save_location(%L, null, %L, 'estante', null)$$, :'gid_a', :'coz'), 'Já existe a divisão%', 'nome repetido no mesmo nível');
+select throws_like(format($$select public.inventory_save_location(%L, null, %L, 'estante', null)$$, :'gid_a', :'coz'), '{"key": "ja_existe_a_divisao_neste_nivel"%', 'nome repetido no mesmo nível');
 select lives_ok(format($$select public.inventory_save_location(%L, null, null, 'Estante', null)$$, :'gid_a'), 'mesmo nome em outro nível');
-select throws_like(format($$select public.inventory_save_location(%L, %L, %L, 'Cozinha', null)$$, :'gid_a', :'coz', :'niv'), 'Uma divisão não pode ficar dentro dela mesma%', 'ciclo barrado');
-select throws_like(format($$select public.inventory_save_location(%L, %L, %L, 'Cozinha', null)$$, :'gid_a', :'coz', :'coz'), 'Uma divisão não pode ficar dentro dela mesma%', 'divisão não é pai de si mesma');
+select throws_like(format($$select public.inventory_save_location(%L, %L, %L, 'Cozinha', null)$$, :'gid_a', :'coz', :'niv'), 'uma_divisao_nao_pode_ficar_dentro_dela_mesma', 'ciclo barrado');
+select throws_like(format($$select public.inventory_save_location(%L, %L, %L, 'Cozinha', null)$$, :'gid_a', :'coz', :'coz'), 'uma_divisao_nao_pode_ficar_dentro_dela_mesma', 'divisão não é pai de si mesma');
 select lives_ok(format($$select public.inventory_save_location(%L, %L, null, 'Vazia', null, false)$$, :'gid_a', :'vazia'), 'inativa divisão vazia');
 
 -- Ordem escolhida (034): divisão nova entra no fim; o gestor sobe/desce entre as irmãs.
 select is((select string_agg(name, ',' order by sort_key) from public.inventory_location_paths where group_id = :'gid_a' and depth = 0), 'Cozinha,Vazia,Estante', 'raízes na ordem de criação, não alfabética');
 select lives_ok(format($$select public.inventory_place_location((select id from public.inventory_locations where group_id = %L and parent_id is null and name = 'Estante'), %L, 'before')$$, :'gid_a', :'vazia'), 'gestor arrasta a divisão para antes de outra');
 select is((select string_agg(name, ',' order by sort_key) from public.inventory_location_paths where group_id = :'gid_a' and depth = 0), 'Cozinha,Estante,Vazia', 'nova ordem das raízes');
-select throws_like(format($$select public.inventory_place_location(%L, %L, 'inside')$$, :'coz', :'niv'), 'Uma divisão não pode ficar dentro dela mesma%', 'arrastar não cria ciclo');
-select throws_like(format($$select public.inventory_place_location(%L, %L, 'inside')$$, :'est', :'vazia'), 'Reative a divisão%', 'não entra em divisão inativa');
-select throws_like(format($$select public.inventory_place_location((select id from public.inventory_locations where group_id = %L and parent_id is null and name = 'Estante'), %L, 'inside')$$, :'gid_a', :'coz'), 'Já existe a divisão%', 'arrastar não repete nome no nível');
+select throws_like(format($$select public.inventory_place_location(%L, %L, 'inside')$$, :'coz', :'niv'), 'uma_divisao_nao_pode_ficar_dentro_dela_mesma', 'arrastar não cria ciclo');
+select throws_like(format($$select public.inventory_place_location(%L, %L, 'inside')$$, :'est', :'vazia'), 'reative_a_divisao_de_destino_antes_de_por_outra_dentro_dela', 'não entra em divisão inativa');
+select throws_like(format($$select public.inventory_place_location((select id from public.inventory_locations where group_id = %L and parent_id is null and name = 'Estante'), %L, 'inside')$$, :'gid_a', :'coz'), '{"key": "ja_existe_a_divisao_neste_nivel"%', 'arrastar não repete nome no nível');
 select public.inventory_save_location(:'gid_a', null, null, 'Despensa', null) as desp \gset
 select lives_ok(format($$select public.inventory_save_location(%L, %L, %L, 'Despensa', null)$$, :'gid_a', :'desp', :'coz'), 'muda de superior');
 select is((select string_agg(name, ',' order by sort_key) from public.inventory_location_paths where parent_id = :'coz'), 'Estante,Despensa', 'ao mudar de superior, entra no fim');
@@ -63,30 +63,30 @@ select is((select string_agg(name, ',' order by sort_key) from public.inventory_
 -- Famílias (gestor) ---------------------------------------------------------------------------
 select public.inventory_save_family(:'gid_a', null, 'Barracas', '001') as fam \gset
 select public.inventory_save_family(:'gid_a', null, 'Sem código', null) as fam_sem \gset
-select throws_like(format($$select public.inventory_save_family(%L, null, 'Lonas', '01')$$, :'gid_a'), 'O código da família tem 3 dígitos%', 'código com 3 dígitos');
-select throws_like(format($$select public.inventory_save_family(%L, null, 'Lonas', '001')$$, :'gid_a'), 'O código 001 já é de outra família', 'código único no grupo');
-select throws_like(format($$select public.inventory_save_family(%L, null, 'barracas', null)$$, :'gid_a'), 'Já existe a família%', 'nome de família único');
+select throws_like(format($$select public.inventory_save_family(%L, null, 'Lonas', '01')$$, :'gid_a'), 'o_codigo_da_familia_tem_3_digitos_ex_001', 'código com 3 dígitos');
+select throws_like(format($$select public.inventory_save_family(%L, null, 'Lonas', '001')$$, :'gid_a'), '{"key": "o_codigo_ja_e_de_outra_familia", "args": ["001"]}', 'código único no grupo');
+select throws_like(format($$select public.inventory_save_family(%L, null, 'barracas', null)$$, :'gid_a'), '{"key": "ja_existe_a_familia"%', 'nome de família único');
 
 -- Chefe: não mexe em divisões nem famílias ------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
 select ok(public.can_edit_inventory(:'gid_a') and not public.can_manage_inventory(:'gid_a'), 'chefe edita, mas não gerencia');
-select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Do chefe', null)$$, :'gid_a'), 'Sem permissão para alterar divisões', 'chefe não cria divisão');
-select throws_like(format($$select public.inventory_place_location(%L, %L, 'after')$$, :'coz', :'vazia'), 'Divisão não encontrada ou sem permissão', 'chefe não reordena divisões');
-select throws_like(format($$select public.inventory_save_family(%L, null, 'Do chefe', null)$$, :'gid_a'), 'Sem permissão para alterar famílias', 'chefe não cria família');
+select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Do chefe', null)$$, :'gid_a'), 'sem_permissao_para_alterar_divisoes', 'chefe não cria divisão');
+select throws_like(format($$select public.inventory_place_location(%L, %L, 'after')$$, :'coz', :'vazia'), 'divisao_nao_encontrada_ou_sem_permissao', 'chefe não reordena divisões');
+select throws_like(format($$select public.inventory_save_family(%L, null, 'Do chefe', null)$$, :'gid_a'), 'sem_permissao_para_alterar_familias', 'chefe não cria família');
 
 -- Materiais (chefe) ---------------------------------------------------------------------------
-select throws_like(format($$select public.inventory_save_material(%L, null, null, 'Gás', 'unit', true, null, null)$$, :'gid_a'), 'Consumível é controlado por quantidade', 'consumível só por lote');
+select throws_like(format($$select public.inventory_save_material(%L, null, null, 'Gás', 'unit', true, null, null)$$, :'gid_a'), 'consumivel_e_controlado_por_quantidade', 'consumível só por lote');
 select public.inventory_save_material(:'gid_a', null, null, 'Caneca', 'lot', false, 10, null) as can \gset
 select public.inventory_save_material(:'gid_a', null, :'fam', 'Barraca iglu', 'unit', false, null, null) as bar \gset
 select public.inventory_save_material(:'gid_a', null, :'fam_sem', 'Lampião', 'unit', false, null, null) as lamp \gset
-select throws_like(format($$select public.inventory_save_material(%L, null, null, 'caneca', 'lot', false, null, null)$$, :'gid_a'), 'Já existe o material%', 'nome de material único');
+select throws_like(format($$select public.inventory_save_material(%L, null, null, 'caneca', 'lot', false, null, null)$$, :'gid_a'), '{"key": "ja_existe_o_material"%', 'nome de material único');
 select is((select review_status::text from public.inventory_movements where material_id = :'can' and kind = 'edicao'), 'para_revisar', 'cadastro do chefe nasce para revisar');
 
 -- Lote: entrada, transferência, condição, ajuste, baixa ----------------------------------------
 select public.inventory_add_lot(:'can', :'coz', 12, 'bom', 500, null, null, null, null, null, null) as lot \gset
-select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'bar', :'coz'), 'Este material é controlado por peça%', 'peça não recebe lote');
-select throws_like(format($$select public.inventory_add_lot(%L, %L, 0, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'A quantidade deve ser positiva', 'lote com quantidade positiva');
-select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'vazia'), 'Escolha uma divisão ativa', 'divisão inativa não recebe material');
+select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'bar', :'coz'), 'este_material_e_controlado_por_peca_cadastre_as_pecas', 'peça não recebe lote');
+select throws_like(format($$select public.inventory_add_lot(%L, %L, 0, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'a_quantidade_deve_ser_positiva', 'lote com quantidade positiva');
+select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'vazia'), 'escolha_uma_divisao_ativa', 'divisão inativa não recebe material');
 select is((select origin::text from public.inventory_lots where id = :'lot'), 'nao_informada', 'origem padrão: não informada');
 
 select public.inventory_transfer_lot(:'lot', :'est', 4, 'metade') as lot2 \gset
@@ -95,36 +95,36 @@ select is((select quantity || '@' || (location_id = :'est') from public.inventor
 select is((select unit_value_cents from public.inventory_lots where id = :'lot2'), 500::bigint, 'lote novo herda o valor');
 select is(public.inventory_transfer_lot(:'lot2', :'niv', null, null), :'lot2'::uuid, 'transferência total move o próprio lote');
 select ok((select location_id = :'niv' from public.inventory_lots where id = :'lot2'), 'lote inteiro na nova divisão');
-select throws_like(format($$select public.inventory_transfer_lot(%L, %L, null, null)$$, :'lot2', :'niv'), 'O lote já está nesta divisão', 'transferência para a mesma divisão');
-select throws_like(format($$select public.inventory_transfer_lot(%L, %L, 99, null)$$, :'lot2', :'coz'), 'Quantidade inválida%', 'transferência maior que o lote');
+select throws_like(format($$select public.inventory_transfer_lot(%L, %L, null, null)$$, :'lot2', :'niv'), 'o_lote_ja_esta_nesta_divisao', 'transferência para a mesma divisão');
+select throws_like(format($$select public.inventory_transfer_lot(%L, %L, 99, null)$$, :'lot2', :'coz'), '{"key": "quantidade_invalida_o_lote_tem"%', 'transferência maior que o lote');
 
 select public.inventory_set_lot_condition(:'lot2', 'ruim', 1, null) as lot3 \gset
 select is((select quantity from public.inventory_lots where id = :'lot2'), 3, 'condição parcial tira do lote');
 select is((select quantity || ' ' || condition from public.inventory_lots where id = :'lot3'), '1 ruim', 'condição parcial cria lote com a nova condição');
-select throws_like(format($$select public.inventory_set_lot_condition(%L, 'ruim', null, null)$$, :'lot3'), 'O lote já está nesta condição', 'condição igual recusada');
+select throws_like(format($$select public.inventory_set_lot_condition(%L, 'ruim', null, null)$$, :'lot3'), 'o_lote_ja_esta_nesta_condicao', 'condição igual recusada');
 
-select throws_like(format($$select public.inventory_adjust_lot(%L, 9, null)$$, :'lot'), 'Explique o ajuste%', 'ajuste exige observação');
-select throws_like(format($$select public.inventory_adjust_lot(%L, 8, 'igual')$$, :'lot'), 'A quantidade não mudou', 'ajuste sem mudança recusado');
+select throws_like(format($$select public.inventory_adjust_lot(%L, 9, null)$$, :'lot'), 'explique_o_ajuste_na_observacao', 'ajuste exige observação');
+select throws_like(format($$select public.inventory_adjust_lot(%L, 8, 'igual')$$, :'lot'), 'a_quantidade_nao_mudou', 'ajuste sem mudança recusado');
 select lives_ok(format($$select public.inventory_adjust_lot(%L, 9, 'contagem')$$, :'lot'), 'ajuste com observação');
 select is((select details from public.inventory_movements where lot_id = :'lot' and kind = 'ajuste'), '{"to": 9, "from": 8}'::jsonb, 'ajuste guarda de/para');
 
-select throws_like(format($$select public.inventory_write_off_lot(%L, 1, null, null)$$, :'lot'), 'Escolha o motivo da baixa', 'baixa exige motivo');
-select throws_like(format($$select public.inventory_write_off_lot(%L, 10, 'perda', null)$$, :'lot'), 'Quantidade inválida%', 'baixa maior que o lote');
+select throws_like(format($$select public.inventory_write_off_lot(%L, 1, null, null)$$, :'lot'), 'escolha_o_motivo_da_baixa', 'baixa exige motivo');
+select throws_like(format($$select public.inventory_write_off_lot(%L, 10, 'perda', null)$$, :'lot'), '{"key": "quantidade_invalida_o_lote_tem"%', 'baixa maior que o lote');
 select lives_ok(format($$select public.inventory_write_off_lot(%L, 2, 'perda', 'sumiram')$$, :'lot'), 'baixa parcial');
 select lives_ok(format($$select public.inventory_write_off_lot(%L, null, 'descarte', null)$$, :'lot3'), 'baixa total');
 select is((select quantity from public.inventory_lots where id = :'lot') + (select quantity from public.inventory_lots where id = :'lot3'), 7, 'baixas descontadas do estoque');
 select is((select write_off_reason::text from public.inventory_movements where lot_id = :'lot3' and kind = 'baixa'), 'descarte', 'motivo da baixa no movimento');
 
-select throws_like(format($$select public.inventory_save_material(%L, %L, null, 'Caneca', 'unit', false, 10, null)$$, :'gid_a', :'can'), 'Não é possível trocar o controle%', 'controle não muda com estoque');
+select throws_like(format($$select public.inventory_save_material(%L, %L, null, 'Caneca', 'unit', false, 10, null)$$, :'gid_a', :'can'), 'nao_e_possivel_trocar_o_controle_peca_quantidade_de_um', 'controle não muda com estoque');
 
 -- Peças com etiqueta ---------------------------------------------------------------------------
-select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-1-1', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), 'A etiqueta segue o formato%', 'formato da etiqueta');
-select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-002-0001', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), 'A etiqueta deve começar com GEAS-001-%', 'etiqueta com o código da família');
-select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-001-0001', null, null, null, null, null, null, null, null, null)$$, :'lamp', :'est'), 'Defina a família do material%', 'etiqueta exige família com código');
-select throws_like(format($$select public.inventory_add_unit(%L, %L, null, null, null, null, null, null, null, null, null, null)$$, :'can', :'est'), 'Este material é controlado por quantidade%', 'lote não recebe peça');
+select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-1-1', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), 'a_etiqueta_segue_o_formato_geas_000_0000', 'formato da etiqueta');
+select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-002-0001', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), '{"key": "a_etiqueta_deve_comecar_com_geas_codigo_da_familia"%', 'etiqueta com o código da família');
+select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-001-0001', null, null, null, null, null, null, null, null, null)$$, :'lamp', :'est'), 'defina_a_familia_do_material_com_codigo_antes_de_etiquetar', 'etiqueta exige família com código');
+select throws_like(format($$select public.inventory_add_unit(%L, %L, null, null, null, null, null, null, null, null, null, null)$$, :'can', :'est'), 'este_material_e_controlado_por_quantidade_cadastre_um_lote', 'lote não recebe peça');
 select public.inventory_add_unit(:'bar', :'est', 'geas-001-0001', 'B1', 'verde', 'bom', 15000, null, 'compra', null, null, null) as u1 \gset
 select is((select tag from public.inventory_units where id = :'u1'), 'GEAS-001-0001', 'etiqueta normalizada em maiúsculas');
-select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-001-0001', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), 'A etiqueta GEAS-001-0001 já está em uso', 'etiqueta única');
+select throws_like(format($$select public.inventory_add_unit(%L, %L, 'GEAS-001-0001', null, null, null, null, null, null, null, null, null)$$, :'bar', :'est'), '{"key": "a_etiqueta_ja_esta_em_uso", "args": ["GEAS-001-0001"]}', 'etiqueta única');
 select public.inventory_add_unit(:'bar', :'est', null, 'B2', null, 'regular', 9000, null, null, null, null, null) as u2 \gset
 select is((select tag from public.inventory_units where id = :'u2'), null, 'etiqueta opcional');
 select lives_ok(format($$select public.inventory_add_unit(%L, %L, null, null, null, null, null, null, null, null, null, null)$$, :'lamp', :'est'), 'peça sem etiqueta em família sem código');
@@ -136,7 +136,7 @@ select is(public.inventory_next_tag(:'fam'), 'GEAS-001-0008', 'sugestão segue a
 select lives_ok(format($$select public.inventory_set_unit_condition(%L, 'regular', 'esteio torto')$$, :'u1'), 'condição da peça');
 select lives_ok(format($$select public.inventory_transfer_unit(%L, %L, null)$$, :'u1', :'coz'), 'transfere peça');
 select lives_ok(format($$select public.inventory_write_off_unit(%L, 'extravio', null)$$, :'u2'), 'baixa da peça');
-select throws_like(format($$select public.inventory_transfer_unit(%L, %L, null)$$, :'u2', :'coz'), 'Esta peça já foi baixada', 'peça baixada não se move');
+select throws_like(format($$select public.inventory_transfer_unit(%L, %L, null)$$, :'u2', :'coz'), 'esta_peca_ja_foi_baixada', 'peça baixada não se move');
 
 -- Estoque por material ------------------------------------------------------------------------
 select is((select quantity from public.inventory_material_rows where id = :'can'), 10, 'quantidade do material = soma dos lotes');
@@ -152,8 +152,8 @@ select is((select count(*)::int from public.inventory_movements where created_by
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
 select public.inventory_add_lot(:'can', :'coz', 3, null, null, '2027-05-31', null, 'doacao', null, null, null) as lot_g \gset
 select is((select review_status::text || (reviewed_by = created_by) from public.inventory_movements where lot_id = :'lot_g'), 'revisadotrue', 'movimento do gestor nasce revisado');
-select throws_like(format($$select public.inventory_save_family(%L, %L, 'Barracas', '002')$$, :'gid_a', :'fam'), 'Há peças etiquetadas%', 'código da família preso às etiquetas');
-select throws_like(format($$select public.inventory_save_location(%L, %L, null, 'Cozinha', null, false)$$, :'gid_a', :'coz'), 'Esvazie a divisão%', 'divisão com estoque não inativa');
+select throws_like(format($$select public.inventory_save_family(%L, %L, 'Barracas', '002')$$, :'gid_a', :'fam'), 'ha_pecas_etiquetadas_com_o_codigo_atual_desta_familia', 'código da família preso às etiquetas');
+select throws_like(format($$select public.inventory_save_location(%L, %L, null, 'Cozinha', null, false)$$, :'gid_a', :'coz'), 'esvazie_a_divisao_materiais_e_subdivisoes_ativas_antes_de', 'divisão com estoque não inativa');
 select is((select next_expiry from public.inventory_material_rows where id = :'can'), '2027-05-31'::date, 'próxima validade do material');
 
 -- Estoque por divisão (033): lotes com saldo e peças não baixadas ------------------------------------
@@ -183,16 +183,16 @@ select lives_ok(format($$select public.inventory_quick('adjust_lot', jsonb_build
 select is((select review_status::text || '/' || channel || '/' || (reviewed_by is null) from public.inventory_movements where lot_id = :'lot_adm' and kind = 'ajuste'), 'para_revisar/rapido/true', 'registro rápido do admin fica para revisar');
 select public.inventory_transfer_lot(:'lot_adm', :'est', 1, null) as lot_adm_t \gset
 select is((select review_status::text || '/' || channel from public.inventory_movements where lot_id = :'lot_adm_t' and kind = 'transferencia'), 'revisado/web', 'depois do rápido, a tela normal volta a nascer revisada');
-select throws_like($$select public.inventory_quick('apagar_tudo', '{}'::jsonb)$$, 'Ação de registro rápido desconhecida%', 'ação rápida desconhecida');
+select throws_like($$select public.inventory_quick('apagar_tudo', '{}'::jsonb)$$, '{"key": "acao_de_registro_rapido_desconhecida"%', 'ação rápida desconhecida');
 select public.inventory_quick('new_material', jsonb_build_object('group_id', :'gid_a', 'name', 'Lanterna rápida', 'tracking', 'lot', 'location_id', :'coz', 'quantity', 4, 'condition', 'bom'))->>'id' as quick_mat \gset
 select is((select string_agg(kind::text || ':' || review_status::text || ':' || channel, ',' order by id) from public.inventory_movements where material_id = :'quick_mat'), 'edicao:para_revisar:rapido,entrada:para_revisar:rapido', 'cadastro rápido: material e primeira entrada para revisar');
 
 -- Revisão pelo gestor (044) ------------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
-select throws_like(format($$select public.inventory_review_movements(%L, array[1::bigint], null)$$, :'gid_a'), 'Apenas o gestor%', 'chefe não revisa');
+select throws_like(format($$select public.inventory_review_movements(%L, array[1::bigint], null)$$, :'gid_a'), 'apenas_o_gestor_do_inventario_revisa_movimentos', 'chefe não revisa');
 select lives_ok(format($$select public.inventory_quick('adjust_lot', jsonb_build_object('lot_id', %L, 'quantity', 3, 'notes', 'chefe no celular'))$$, :'lot_adm'), 'chefe usa o registro rápido');
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
-select throws_like(format($$select public.inventory_review_movements(%L, array[1::bigint], null)$$, :'gid_b'), 'Apenas o gestor%', 'gestor não revisa outro grupo');
+select throws_like(format($$select public.inventory_review_movements(%L, array[1::bigint], null)$$, :'gid_b'), 'apenas_o_gestor_do_inventario_revisa_movimentos', 'gestor não revisa outro grupo');
 select is(public.inventory_review_movements(:'gid_a',
   array(select id from public.inventory_movements where group_id = :'gid_a' and review_status = 'para_revisar') || 999999999::bigint, ' conferido com o chefe '),
   (select count(*)::int from public.inventory_movements where group_id = :'gid_a' and review_status = 'para_revisar' and created_by is not null) +
@@ -221,15 +221,15 @@ select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
 select public.inventory_record_count(:'can', :'coz', 2025, 7, null) as cnt \gset
 select lives_ok(format($$select public.inventory_record_count(%L, %L, 2025, 9, 'recontado')$$, :'can', :'coz'), 'corrige a contagem do ano');
 select is((select quantity || '/' || count(*) over () from public.inventory_counts where group_id = :'gid_a'), '9/1', 'uma contagem por ano, material e divisão');
-select throws_like(format($$select public.inventory_record_count(%L, %L, 1990, 1, null)$$, :'can', :'coz'), 'Ano inválido', 'ano fora do intervalo');
+select throws_like(format($$select public.inventory_record_count(%L, %L, 1990, 1, null)$$, :'can', :'coz'), 'ano_invalido', 'ano fora do intervalo');
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
-select throws_like(format($$select public.inventory_record_count(%L, %L, 2025, 1, null)$$, :'can', :'coz'), 'Material não encontrado ou sem permissão', 'chefe não registra contagem');
+select throws_like(format($$select public.inventory_record_count(%L, %L, 2025, 1, null)$$, :'can', :'coz'), 'material_nao_encontrado_ou_sem_permissao', 'chefe não registra contagem');
 select throws_ok(format($$insert into public.inventory_counts(group_id, year, material_id, location_id, quantity) values (%L, 2024, %L, %L, 1)$$, :'gid_a', :'can', :'coz'), '42501', null, 'sem INSERT direto em contagens');
 
 -- Consulta lê, mas não altera -------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.inventory_materials where group_id = :'gid_a'), 4, 'consulta lê os materiais (com o do registro rápido)');
-select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'Material não encontrado ou sem permissão', 'consulta não dá entrada');
+select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'material_nao_encontrado_ou_sem_permissao', 'consulta não dá entrada');
 
 -- Grupo B não vê nem altera nada de A -----------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
@@ -238,10 +238,10 @@ select is((select count(*)::int from public.inventory_locations where group_id =
   + (select count(*)::int from public.inventory_movements where group_id = :'gid_a') + (select count(*)::int from public.inventory_families where group_id = :'gid_a'), 0, 'B não lê o inventário de A');
 select is((select count(*)::int from public.inventory_material_rows where group_id = :'gid_a') + (select count(*)::int from public.inventory_location_paths where group_id = :'gid_a')
   + (select count(*)::int from public.inventory_stock_by_location where group_id = :'gid_a') + (select count(*)::int from public.inventory_counts where group_id = :'gid_a'), 0, 'B não lê as visões de A');
-select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'Material não encontrado ou sem permissão', 'B não dá entrada em A');
-select throws_like(format($$select public.inventory_transfer_lot(%L, %L, null, null)$$, :'lot', :'coz'), 'Lote não encontrado ou sem permissão', 'B não move lote de A');
-select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Invasora', null)$$, :'gid_a'), 'Sem permissão%', 'B não cria divisão em A');
-select throws_like(format($$select public.inventory_next_tag(%L)$$, :'fam'), 'Família não encontrada', 'B não consulta etiquetas de A');
+select throws_like(format($$select public.inventory_add_lot(%L, %L, 1, null, null, null, null, null, null, null, null)$$, :'can', :'coz'), 'material_nao_encontrado_ou_sem_permissao', 'B não dá entrada em A');
+select throws_like(format($$select public.inventory_transfer_lot(%L, %L, null, null)$$, :'lot', :'coz'), 'lote_nao_encontrado_ou_sem_permissao', 'B não move lote de A');
+select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Invasora', null)$$, :'gid_a'), 'sem_permissao_para_alterar_divisoes', 'B não cria divisão em A');
+select throws_like(format($$select public.inventory_next_tag(%L)$$, :'fam'), 'familia_nao_encontrada', 'B não consulta etiquetas de A');
 -- Lotes iguais se juntam (046): mesma divisão, condição, validade e variação ---------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
 select public.inventory_save_material(:'gid_a', null, null, 'Distintivo de Promessa', 'lot', false, null, null) as dist \gset

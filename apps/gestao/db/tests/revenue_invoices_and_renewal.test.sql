@@ -45,14 +45,14 @@ select is((select issued_cents from public.revenue_invoice_group_totals
   where invoice_group_id = :'invoice_group' and reference_month = '2018-11-01'),
   80000::bigint, 'nota antiga da rubrica entra na conferência do grupo');
 select throws_like(format($$select public.revenue_invoice_group_save(%L, null, 'Outro grupo', array[%L]::uuid[])$$,
-  :'gid_a', :'cat_r2'), 'Uma das rubricas%', 'uma rubrica só pertence a um grupo');
+  :'gid_a', :'cat_r2'), 'uma_das_rubricas_selecionadas_ja_pertence_a_outro_grupo_de', 'uma rubrica só pertence a um grupo');
 select lives_ok(format($$select public.revenue_invoice_register_for_scope(%L, %L, null, '2018-11-01', '13', '2018-12-03', 60000)$$,
   :'gid_a', :'invoice_group'), 'registra uma nota para o grupo');
 select is((select pending_cents from public.revenue_invoice_group_totals
   where invoice_group_id = :'invoice_group' and reference_month = '2018-11-01'),
   0::bigint, 'nota do grupo cobre o saldo das duas rubricas');
 select throws_like(format($$select public.revenue_invoice_register_for_scope(%L, %L, null, '2018-11-01', '12', '2018-12-03', 80000)$$,
-  :'gid_a', :'invoice_group'), 'Esta nota já está registrada%', 'detecta duplicidade com a nota antiga');
+  :'gid_a', :'invoice_group'), 'esta_nota_ja_esta_registrada_para_o_mes_e_agrupamento', 'detecta duplicidade com a nota antiga');
 select is((select count(*)::int from public.revenue_invoice_group_totals where group_id = :'gid_a'
   and reference_month = '2018-11-01' and category_id in (:'cat_r', :'cat_r2')),
   0, 'as rubricas agrupadas não aparecem separadas');
@@ -107,7 +107,7 @@ select is((select issued_cents from public.revenue_invoice_group_totals
   4500::bigint, 'soma o valor documentado dos rateios com número próprio ou herdado');
 select split_id as linked_invoice_split from public.entry_split_rows where entry_id = :'revenue_entry' \gset
 select throws_like(format($$select public.set_split_document(%L, array[%L, %L]::uuid[], 'NF 100', true)$$,
-  :'gid_a', :'numbered_c', :'linked_invoice_split'), 'Há rateios com nota fiscal já vinculada%',
+  :'gid_a', :'numbered_c', :'linked_invoice_split'), 'ha_rateios_com_nota_fiscal_ja_vinculada_retire_esses_rateios',
   'protege notas já vinculadas e rejeita toda a seleção');
 select public.update_ledger_entry(:'other_receipt', '2018-12-12', 'Recebimento revisado', :'pix_a', null, false, 1500,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_r2', 'amount_cents', 1500, 'description', 'Parcela C')),

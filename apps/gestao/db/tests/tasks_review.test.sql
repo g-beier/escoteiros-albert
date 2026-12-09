@@ -49,7 +49,7 @@ select lives_ok(format($$select public.task_check_set(%L, null, null, null, curr
   'data futura aceita (prevista)');
 select ok((select planned from public.task_checks where task_id = :'acao_chefe'), 'marca prevista');
 select throws_like(format($$select public.task_check_set(%L, null, null, 'nao', current_date + 7, null)$$, :'acao_chefe'),
-  'Data futura é prevista%', 'NÃO com data futura recusado');
+  'data_futura_e_prevista_marque_ok_quando_acontecer', 'NÃO com data futura recusado');
 select lives_ok(format($$select public.task_check_set(%L, null, null, 'ok', current_date, null)$$, :'acao_chefe'),
   'confirma com a data de hoje');
 select ok(not (select planned from public.task_checks where task_id = :'acao_chefe'), 'confirmada deixa de ser prevista');
@@ -60,14 +60,14 @@ select is((select outcome from public.task_events where id = :'passado'), 'reali
 select is((select review_status from public.task_events where id = :'passado'), 'para_revisar',
   'confirmação de Colaborador fica para revisar');
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
-select throws_like(format($$select public.task_event_outcome_set(%L, 'cancelado')$$, :'passado'), 'Só quem responde%',
+select throws_like(format($$select public.task_event_outcome_set(%L, 'cancelado')$$, :'passado'), 'so_quem_responde_pelo_evento_ou_um_editor_das_acoes_confirma',
   'quem não responde não confirma');
 select throws_like(format($$select public.tasks_review(%L, array[%L]::uuid[], null, null)$$, :'gid_a', :'acao_chefe'),
-  'Só um Editor%', 'Colaborador não revisa');
+  'so_um_editor_das_acoes_revisa', 'Colaborador não revisa');
 
 -- Editor: evento futuro não fica realizado; marca da fila sem sinal fica para revisar; revisa tudo.
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select throws_like(format($$select public.task_event_outcome_set(%L, 'realizado')$$, :'futuro'), '%ainda não começou%',
+select throws_like(format($$select public.task_event_outcome_set(%L, 'realizado')$$, :'futuro'), 'o_evento_ainda_nao_comecou_para_mudar_a_data_edite_o_evento',
   'evento futuro não fica realizado');
 select lives_ok(format($$select public.task_event_outcome_set(%L, 'cancelado')$$, :'futuro'), 'evento futuro pode ser cancelado');
 select public.task_check_set(:'acao', null, null, 'nao', null, 'da fila', null, null, true);

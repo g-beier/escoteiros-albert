@@ -1,6 +1,7 @@
 # Importação por CSV: contrato
 
-Formato dos arquivos que povoam o Gestão (Associados e Inventário) pela tela **Importar** (`/importar`). Este documento
+Formato dos arquivos que povoam o Gestão (Associados, Inventário, Financeiro e Ações) pela tela **Importar**
+(`/importar`). Este documento
 é a especificação para quem converte as planilhas do grupo, à mão ou com IA: cole-o no pedido junto com a planilha.
 
 As tabelas de colunas abaixo são geradas de `lib/import/contract.ts` (`npm run import:doc --workspace=@geas/gestao`);
@@ -19,12 +20,31 @@ não as edite à mão.
 4. Importe. Linhas com erro ficam de fora e continuam listadas: corrija o CSV e envie de novo. Reenviar o mesmo arquivo
    não duplica nada (tudo aparece como "igual").
 
-Ordem em que o app grava (um arquivo pode citar pessoas de outro do mesmo envio): `secoes` → `itens-controle` →
-`pessoas` → `funcoes` → `responsaveis` → `controle` → `vida-escoteira` → `inventario-lotes` → `inventario-pecas`.
-Tudo numa transação só: um erro inesperado no banco desfaz o envio inteiro.
+Ordem em que o app grava (um arquivo pode citar o que outro do mesmo envio cria: pessoas, seções, rubricas, contas,
+dívidas, eventos, ações, áreas): `secoes` → `itens-controle` → `pessoas` → `funcoes` → `responsaveis` → `controle` →
+`vida-escoteira` → `inventario-familias` → `inventario-divisoes` → `inventario-lotes` → `inventario-pecas` → `rubricas`
+→ `contas` → `formas-pagamento` → `mensalidades-config` → `mensalidades-associados` → `mensalidades` → `dividas` →
+`lancamentos` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `acoes-eventos` → `acoes` →
+`acoes-acompanhamento` → `acoes-presenca` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
+desfaz o envio inteiro.
 
 Na mesma tela dá para baixar o **modelo vazio** de cada arquivo e os **dados atuais** no mesmo formato (com a coluna
 `id`): servem de exemplo e permitem exportar, corrigir numa planilha e reimportar.
+
+### Exportar tudo (cópia dos dados)
+
+**Exportar tudo (ZIP)** baixa um ZIP com os arquivos de todos os módulos que a pessoa lê. Enviado em **Importar** (o
+ZIP inteiro, sem descompactar), recria os dados num banco novo com os mesmos ids, e no mesmo banco mostra tudo
+"igual". Cada arquivo só grava com o papel que ele pede (Editor de Associados/Inventário/Ações, Administrador do
+Financeiro).
+
+- Ficam de fora: histórico de alterações, situação "para revisar" (tudo entra revisado), extrato OFX e conciliação,
+  itens vendidos da Lojinha nos lançamentos, recibos e anexos, preferências de cada usuário.
+- O inventário continua substituindo tudo (só sem movimentações feitas no app).
+- Itens de controle sem situação: num banco novo, a pessoa criada recebe a situação inicial do item (regra do app),
+  mesmo que no banco de origem a célula estivesse vazia.
+- Conta, forma de pagamento ou rubrica inativa entra ativa e é desativada no fim do envio, para os lançamentos
+  antigos do mesmo envio poderem usá-la.
 
 ## Regras para todos os arquivos
 
@@ -165,14 +185,16 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 | `jovem` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Se vale para jovens: `não`, `sim` (sem valor inicial) ou a situação gravada ao cadastrar (ex.: `pendente`). Na criação, vazio = não. | pendente |
 | `adulto` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para adultos. | pendente |
 | `familiar` (ou `responsavel`) |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para familiares. | não |
+| `ordem` (ou `posicao`) |  | inteiro 1–999 | Posição do item dentro da diretoria (1 = primeiro). Vazio: item novo vai para o fim. | 1 |
+| `ativo` |  | sim/não | Item desativado some da matriz. Na criação, vazio = sim. | sim |
 
 Exemplo:
 
 ```csv
-item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;familiar
-Ficha de saúde;métodos educativos;documento;situação;12;não;pendente;pendente;não
-Grupo de WhatsApp;comunicação;canal;situação;;sim;não;convidado;convidado
-Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
+item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;familiar;ordem;ativo
+Ficha de saúde;métodos educativos;documento;situação;12;não;pendente;pendente;não;;sim
+Grupo de WhatsApp;comunicação;canal;situação;;sim;não;convidado;convidado;;sim
+Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não;;sim
 ```
 
 ### `pessoas.csv`: Pessoas (associados)
@@ -201,15 +223,16 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não
 | `desligado em` (ou `desligamento`, `saida`) | se situação desligado | data dd/mm/aaaa | Data do desligamento. |  |
 | `motivo` (ou `motivo do desligamento`) |  | texto (até 120) | Motivo do desligamento. |  |
 | `observação` (ou `observacao`, `obs`, `notas`) |  | texto (até 500) | Observação geral. |  |
+| `transição iniciada` (ou `transicao`, `inicio da transicao`, `partida programada`) |  | data dd/mm/aaaa | Início da transição para o próximo ramo (Pioneiro: partida programada). Só jovens ativos. |  |
 
 Exemplo:
 
 ```csv
-id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação
-;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;
-;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;
-;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;
-;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;
+id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação;transição iniciada
+;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;;
+;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;;
+;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;;
+;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;
 ```
 
 ### `funcoes.csv`: Funções dos adultos
@@ -329,6 +352,49 @@ pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;títul
 ;Bruno Lima;02/09/2012;anotação;;;;;;;;Ficha antiga cita acampamento regional em 2021.;;
 ```
 
+### `inventario-familias.csv`: Inventário: famílias de materiais
+
+- **Uma linha por:** família.
+- **Identificação:** nome da família.
+- **Reimportar:** Substitui junto com inventario-lotes.csv, que precisa vir no mesmo envio.
+- Opcional: famílias citadas em inventario-lotes.csv e inventario-pecas.csv também são criadas. Este arquivo traz as famílias sem material e as desativadas.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `código` (ou `codigo`, `família código`, `codigo da familia`) |  | texto (até 3) | Código de 3 dígitos (usado na etiqueta GEAS-<código>-0000). | 001 |
+| `família` (ou `familia`, `nome`) | sim | texto (até 80) | Nome da família. | Barracas |
+| `ativa` |  | sim/não | Padrão: sim. | sim |
+
+Exemplo:
+
+```csv
+código;família;ativa
+001;Barracas;sim
+002;Cozinha;sim
+```
+
+### `inventario-divisoes.csv`: Inventário: divisões
+
+- **Uma linha por:** divisão (com o caminho inteiro).
+- **Identificação:** caminho da divisão.
+- **Reimportar:** Substitui junto com inventario-lotes.csv, que precisa vir no mesmo envio.
+- A ordem das linhas é a ordem das divisões na tela (entre irmãs). Divisões citadas só em inventario-lotes.csv e inventario-pecas.csv também são criadas, depois destas.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > `. | Almoxarifado › Estante 1 |
+| `descrição` (ou `descricao`) |  | texto (até 500) | Descrição da divisão. |  |
+| `ativa` |  | sim/não | Padrão: sim. | sim |
+
+Exemplo:
+
+```csv
+divisão;descrição;ativa
+Almoxarifado;;sim
+Almoxarifado › Estante 1;Perto da porta;sim
+Almoxarifado › Barracas;;sim
+```
+
 ### `inventario-lotes.csv`: Inventário: materiais por quantidade (lotes)
 
 - **Uma linha por:** lote: um material numa divisão, numa condição (e validade e variação).
@@ -337,7 +403,7 @@ pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;títul
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
-| `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > ` (criada se não existir). | Almoxarifado › Estante 1 |
+| `divisão` (ou `divisao`, `local`) | se se quantidade, contagem ou ordem | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > ` (criada se não existir). Vazia com quantidade 0: só o cadastro do material. | Almoxarifado › Estante 1 |
 | `família código` (ou `codigo da familia`) |  | texto (3) | Código de 3 dígitos da família. | 002 |
 | `família` (ou `familia`) |  | texto (até 80) | Nome da família (criada se não existir). | Cozinha |
 | `material` (ou `item`, `nome`) | sim | texto (até 120) | Nome do material; o mesmo nome em várias linhas é o mesmo material. | Panela 10 L |
@@ -350,15 +416,23 @@ pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;títul
 | `valor unitário` (ou `valor unit`, `valor`) |  | valor 1.234,56 | Valor de uma unidade. | 89,90 |
 | `variação` (ou `variacao`) |  | texto (até 80) | Diferencia lotes do mesmo material (ex.: modelo antigo, tamanho P). |  |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação do lote. |  |
+| `à venda` (ou `a venda`, `lojinha`) |  | sim/não | Lote à venda na Lojinha. Padrão: não. |  |
+| `preço de venda` (ou `preco de venda`, `preco lojinha`) |  | valor 1.234,56 | Preço de venda de uma unidade (obrigatório à venda). |  |
+| `aquisição` (ou `aquisicao`, `data de aquisicao`) |  | data dd/mm/aaaa | Data de aquisição. |  |
+| `origem` (ou `origem do material`) |  | `compra`, `doação`, `fabricação`, `não informada` | compra, doação, fabricação ou não informada (padrão). |  |
+| `fornecedor` |  | texto (até 120) | Fornecedor ou doador. |  |
+| `nota fiscal` (ou `nf`, `nota`) |  | texto (até 60) | Número da nota fiscal ou recibo. |  |
+| `ordem` (ou `posicao`) |  | inteiro 1–1000 | Posição do material na lista da divisão (1 = primeiro); a mesma em todas as linhas do material na divisão. Vazio = sem posição (depois dos ordenados, por nome). |  |
+| `material ativo` (ou `ativo`) |  | sim/não | Material desativado não aparece para novos registros. Padrão: sim. |  |
 | `contagem AAAA` |  |  | Uma coluna por ano de conferência (ex.: `contagem 2025`, `contagem 2026`): a quantidade contada naquele ano, no histórico do material e da divisão. | 4 |
 
 Exemplo:
 
 ```csv
-divisão;família código;família;material;descrição do material;consumível;mínimo;quantidade;condição;validade;valor unitário;variação;observação;contagem 2025;contagem 2026
-Cozinha e despensa › Armário 1;002;Cozinha;Panela 10 L;;não;;3;bom;;89,90;;;4;3
-Cozinha e despensa › Armário 1;002;Cozinha;Panela 10 L;;não;;1;ruim;;89,90;;Alça solta;1;1
-Alcateia;005;Primeiros socorros;Soro fisiológico 250 mL;;sim;4;;;31/08/2027;6,50;;;10;6
+divisão;família código;família;material;descrição do material;consumível;mínimo;quantidade;condição;validade;valor unitário;variação;observação;contagem 2025;contagem 2026;à venda;preço de venda;aquisição;origem;fornecedor;nota fiscal;ordem;material ativo
+Cozinha e despensa › Armário 1;002;Cozinha;Panela 10 L;;não;;3;bom;;89,90;;;4;3;;;;;;;;
+Cozinha e despensa › Armário 1;002;Cozinha;Panela 10 L;;não;;1;ruim;;89,90;;Alça solta;1;1;;;;;;;;
+Alcateia;005;Primeiros socorros;Soro fisiológico 250 mL;;sim;4;;;31/08/2027;6,50;;;10;6;;;;;;;;
 ```
 
 ### `inventario-pecas.csv`: Inventário: peças etiquetadas
@@ -379,12 +453,195 @@ Alcateia;005;Primeiros socorros;Soro fisiológico 250 mL;;sim;4;;;31/08/2027;6,5
 | `descrição` (ou `descricao`) |  | texto (até 500) | O que identifica a peça. | Azul, sobreteto remendado |
 | `valor` (ou `valor unitario`) |  | valor 1.234,56 | Valor da peça. | 450,00 |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação. |  |
+| `aquisição` (ou `aquisicao`, `data de aquisicao`) |  | data dd/mm/aaaa | Data de aquisição. |  |
+| `origem` (ou `origem do material`) |  | `compra`, `doação`, `fabricação`, `não informada` | compra, doação, fabricação ou não informada (padrão). |  |
+| `fornecedor` |  | texto (até 120) | Fornecedor ou doador. |  |
+| `nota fiscal` (ou `nf`, `nota`) |  | texto (até 60) | Número da nota fiscal ou recibo. |  |
+| `ordem` (ou `posicao`) |  | inteiro 1–1000 | Posição do material na lista da divisão (1 = primeiro); a mesma em todas as linhas do material na divisão. Vazio = sem posição (depois dos ordenados, por nome). |  |
+| `material ativo` (ou `ativo`) |  | sim/não | Material desativado não aparece para novos registros. Padrão: sim. |  |
 
 Exemplo:
 
 ```csv
-etiqueta;código antigo;material;família código;família;divisão;condição;descrição;valor;observação
-GEAS-001-0001;B1;Barraca iglu 4 pessoas;001;Barracas;Almoxarifado › Barracas;bom;Azul, sobreteto remendado;450,00;Conferida em 10/01/2026
+etiqueta;código antigo;material;família código;família;divisão;condição;descrição;valor;observação;aquisição;origem;fornecedor;nota fiscal;ordem;material ativo
+GEAS-001-0001;B1;Barraca iglu 4 pessoas;001;Barracas;Almoxarifado › Barracas;bom;Azul, sobreteto remendado;450,00;Conferida em 10/01/2026;;;;;;
+```
+
+### `rubricas.csv`: Financeiro: rubricas (plano de contas)
+
+- **Uma linha por:** rubrica.
+- **Identificação:** código (`1.1`); as raízes 1 Receitas e 2 Despesas já existem.
+- **Reimportar:** Atualiza as rubricas com o mesmo código e cria as que faltam (a rubrica pai pelo código); nunca apaga.
+- A simples transferência (`1.0`, `2.0`) já existe e não é criada por aqui.
+- Uma rubrica nova pode ser usada em lancamentos.csv e dividas.csv do mesmo envio.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `código` (ou `codigo`, `cod`) | sim | texto (até 20) | Código da rubrica (`1.1`, `2.3.1`). A rubrica pai é o código sem o último número; a posição entre as irmãs vem do último número. | 1.1 |
+| `rubrica` (ou `nome`) | ao criar | texto (até 100) | Nome da rubrica. | Mensalidades |
+| `conta contábil` (ou `conta contabil`, `codigo contabil`) |  | texto (até 20) | Código no plano de contas da contabilidade (`0.0.0.0.0000`). |  |
+| `venda de itens` (ou `lojinha`, `vende itens`) |  | sim/não | Só receitas: os rateios trazem itens vendidos do inventário. Na criação, vazio = não. | não |
+| `doação` (ou `doacao`) |  | sim/não | Só receitas: pede recibo de doação. Na criação, vazio = não. | não |
+| `ativa` |  | sim/não | Na criação, vazio = sim. | sim |
+
+Exemplo:
+
+```csv
+código;rubrica;conta contábil;venda de itens;doação;ativa
+1.1;Mensalidades;;não;não;sim
+1.7;Lojinha;;sim;não;sim
+2.6.2;Alimentação de acampamento;;não;não;sim
+```
+
+### `contas.csv`: Financeiro: contas
+
+- **Uma linha por:** conta (banco, carteira digital ou caixa).
+- **Identificação:** nome da conta.
+- **Reimportar:** Atualiza as colunas preenchidas; cria as contas que faltam; nunca apaga.
+- Contas citadas em lancamentos.csv também são criadas (do tipo corrente).
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `conta` (ou `nome`) | sim | texto (até 60) | Nome da conta. | Mercado Pago |
+| `tipo` |  | `corrente`, `poupança`, `caixa`, `outro` | Na criação, vazio = corrente. | corrente |
+| `banco` |  | texto (até 60) | Banco. |  |
+| `agência` (ou `agencia`) |  | texto (até 20) | Agência. |  |
+| `número` (ou `numero`, `conta numero`) |  | texto (até 30) | Número da conta. |  |
+| `saldo inicial` |  | valor 1.234,56 (negativo com -) | Saldo na data do saldo inicial. | 0,00 |
+| `data do saldo` (ou `data do saldo inicial`) |  | data dd/mm/aaaa | Data do saldo inicial. |  |
+| `conta contábil` (ou `conta contabil`) |  | texto (até 20) | Código no plano de contas da contabilidade. |  |
+| `ativa` |  | sim/não | Na criação, vazio = sim. | sim |
+
+Exemplo:
+
+```csv
+conta;tipo;banco;agência;número;saldo inicial;data do saldo;conta contábil;ativa
+Mercado Pago;corrente;Mercado Pago;;;0,00;;;sim
+Caixa;caixa;;;;150,00;01/01/2026;;sim
+```
+
+### `formas-pagamento.csv`: Financeiro: formas de pagamento
+
+- **Uma linha por:** forma de pagamento.
+- **Identificação:** nome da forma.
+- **Reimportar:** Atualiza as colunas preenchidas; cria as formas que faltam; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `forma` (ou `forma de pagamento`, `nome`) | sim | texto (até 60) | Nome da forma de pagamento. | PIX |
+| `conta padrão` (ou `conta padrao`, `conta`) |  | texto (até 60) | Conta sugerida para os lançamentos desta forma (contas.csv ou já cadastrada). | Mercado Pago |
+| `ativa` |  | sim/não | Na criação, vazio = sim. | sim |
+
+Exemplo:
+
+```csv
+forma;conta padrão;ativa
+PIX;Mercado Pago;sim
+Dinheiro;Caixa;sim
+```
+
+### `mensalidades-config.csv`: Financeiro: mensalidades, valores do ano
+
+- **Uma linha por:** ano.
+- **Identificação:** ano.
+- **Reimportar:** Atualiza o ano (valores e descontos) e o vencimento do grupo; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano` | sim | inteiro 2000–2100 | Ano. | 2026 |
+| `valor mensal` (ou `mensalidade`, `valor`) | ao criar | valor 1.234,56 | Mensalidade do ano. | 50,00 |
+| `desconto anual` (ou `desconto anual %`) |  | percentual 0–100 (12,5) | Desconto (%) para quem paga o ano de uma vez. Padrão: 0. | 10 |
+| `prazo do anual` (ou `prazo anual`) |  | data dd/mm/aaaa | Até quando vale o desconto anual. | 31/03/2026 |
+| `desconto irmãos` (ou `desconto irmaos %`, `desconto de irmaos`) |  | percentual 0–100 (12,5) | Desconto (%) para irmãos (mesmo responsável financeiro). Padrão: 0. | 20 |
+| `irmão a partir de` (ou `irmao a partir de`, `a partir do irmao`) |  | inteiro 2–10 | A partir de qual irmão vale o desconto (2 = do segundo). Padrão: 2. | 2 |
+| `vencimento` |  | `dia fixo`, `dia útil`, `fim do mês` | Regra de vencimento do grupo (vale para todos os anos; a primeira linha preenchida vale). | dia fixo |
+| `dia` (ou `dia do vencimento`) |  | inteiro 1–28 | Dia do vencimento (dia fixo ou dia útil). | 10 |
+| `rubrica` |  | texto (até 200) | Rubrica das mensalidades (código), usada nas dívidas de mês não pago. | 1.1 |
+
+Exemplo:
+
+```csv
+ano;valor mensal;desconto anual;prazo do anual;desconto irmãos;irmão a partir de;vencimento;dia;rubrica
+2026;50,00;10;31/03/2026;20;2;dia fixo;10;1.1
+```
+
+### `mensalidades-associados.csv`: Financeiro: mensalidades, casos de cada associado no ano
+
+- **Uma linha por:** associado × ano com preço individual, isenção ou adulto que paga.
+- **Identificação:** pessoa + ano.
+- **Reimportar:** Grava o que vier preenchido; célula vazia não muda (para tirar uma isenção ou um preço, use a tela).
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `ano` | sim | inteiro 2000–2100 | Ano. | 2026 |
+| `preço individual` (ou `preco individual`, `mensalidade individual`) |  | valor 1.234,56 | Mensalidade combinada para esta pessoa no ano (vence o desconto de irmãos). |  |
+| `motivo do preço` (ou `motivo do preco`) | se preço individual | texto (até 120) | Por que o preço é diferente. |  |
+| `isenção` (ou `isencao`, `isento`, `motivo da isencao`) |  | texto (até 120) | Motivo da isenção do ano (preenchido = isento). | Bolsa |
+| `adulto paga` (ou `paga mensalidade`) |  | sim/não | Adulto que paga mensalidade no ano (adultos são isentos por padrão). |  |
+
+Exemplo:
+
+```csv
+pessoa id;pessoa;nascimento;ano;preço individual;motivo do preço;isenção;adulto paga
+;Ana Souza;14/05/2015;2026;;;Bolsa;
+;Carla Dias;21/11/1985;2026;;;;sim
+```
+
+### `mensalidades.csv`: Financeiro: mensalidades, situação de cada mês
+
+- **Uma linha por:** associado × ano × mês marcado no controle.
+- **Identificação:** pessoa + ano + mês.
+- **Reimportar:** Grava a situação e a observação de cada linha; nunca apaga.
+- Mês com dívida sai como não pago, mesmo se já foi pago: os rateios de lancamentos.csv que pagam a dívida o deixam pago de novo.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `ano` | sim | inteiro 2000–2100 | Ano. | 2026 |
+| `mês` (ou `mes`) | sim | inteiro 3–12 | Mês (3 a 12: março a dezembro). | 3 |
+| `situação` (ou `situacao`, `status`) | sim | `pago`, `atenção`, `não pago`, `isento` | Não pago cria a dívida do mês (detalhada em dividas.csv); pago com pagamento vem dos rateios de lancamentos.csv. | pago |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 200) | Observação do mês. |  |
+
+Exemplo:
+
+```csv
+pessoa id;pessoa;nascimento;ano;mês;situação;observação
+;Ana Souza;14/05/2015;2026;3;pago;
+;Ana Souza;14/05/2015;2026;4;não pago;Combinou pagar em maio
+```
+
+### `dividas.csv`: Financeiro: dívidas (Devedores) fora dos lançamentos
+
+- **Uma linha por:** linha de dívida avulsa ou de mensalidade.
+- **Identificação:** `dívida id`; sem ele, pessoa + data + rubrica + valor + descrição.
+- **Reimportar:** Cria as dívidas que não existem; as que existem ficam como estão. Nunca apaga.
+- As dívidas lançadas dentro de um lançamento vão em lancamentos.csv (tipo dívida).
+- Os pagamentos são os rateios de lancamentos.csv com a coluna paga dívida.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `dívida id` (ou `divida_id`) |  | id do app | Id da dívida (vem da exportação; os rateios de lancamentos.csv que a pagam citam este id). |  |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `data` | sim | data dd/mm/aaaa | Data da dívida. | 10/04/2026 |
+| `rubrica` | sim | texto (até 200) | Rubrica de receita (código). | 1.1 |
+| `valor` | sim | valor 1.234,56 | Valor da dívida. | 50,00 |
+| `descrição` (ou `descricao`) | sim | texto (até 200) | Descrição da linha. | Camiseta |
+| `mensalidade` (ou `mes da mensalidade`) |  | mês mm/aaaa ou data | Dívida de mês não pago (mm/aaaa): é a dívida criada por mensalidades.csv; aqui só ganha o id, valor e descrição. |  |
+| `acordo` (ou `acordo de pagamento`) |  | texto (até 300) | Acordo de pagamento da conta do associado (o mesmo em todas as linhas dele; o último preenchido vale). |  |
+
+Exemplo:
+
+```csv
+dívida id;pessoa id;pessoa;nascimento;data;rubrica;valor;descrição;mensalidade;acordo
+;;Ana Souza;14/05/2015;10/04/2026;1.7;35,00;Camiseta;;Paga em 2 vezes
+;;Ana Souza;14/05/2015;01/04/2026;1.1;50,00;Mensalidade abr./2026;04/2026;
 ```
 
 ### `lancamentos.csv`: Financeiro: lançamentos (só administradores do Financeiro)
@@ -410,14 +667,105 @@ GEAS-001-0001;B1;Barraca iglu 4 pessoas;001;Barracas;Almoxarifado › Barracas;b
 | `descrição` (ou `descricao`, `descrição do rateio`) |  | texto (até 200) | Descrição do rateio. Vazio = o histórico. | Mensalidade |
 | `associado` (ou `nome do associado`) |  | texto (até 120) | Associado do rateio, pelo nome. Não encontrado: o rateio fica sem associado e o nome vai para a observação do lançamento. | Ana Souza |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação do lançamento. |  |
+| `associado id` (ou `associado_id`) |  | id do app | Id do associado do rateio (vem da exportação); com ele, o nome não precisa bater. |  |
+| `tipo` |  | `rateio`, `dívida` | rateio (dinheiro que entrou ou saiu) ou dívida (linha a receber dentro do lançamento, fora do total; precisa de associado). Vazio = rateio. |  |
+| `dívida id` (ou `divida id`) |  | id do app | Tipo dívida: id da linha de dívida (vem da exportação; os pagamentos citam este id). |  |
+| `paga dívida` (ou `paga divida`) |  | id do app | Rateio que paga uma dívida: o id dela (dividas.csv, mensalidade ou linha de dívida de um lançamento anterior). |  |
+| `mensalidades` (ou `meses`) |  | texto (até 200) | Meses de mensalidade que o rateio paga, separados por `;` (`03/2026; 04/2026`), do associado do rateio. |  |
 
 Exemplo:
 
 ```csv
-id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;rubrica;descrição;associado;observação
-;;10/03/2026;Mensalidade março;Mercado Pago;PIX;;não;30,00;1.1;Mensalidade;Ana Souza;
-;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;40,00;2.6.2;Legumes;;
-;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;12,50;2.6.4;Copos;;
+id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;rubrica;descrição;associado;observação;associado id;tipo;dívida id;paga dívida;mensalidades
+;;10/03/2026;Mensalidade março;Mercado Pago;PIX;;não;30,00;1.1;Mensalidade;Ana Souza;;;;;;
+;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;40,00;2.6.2;Legumes;;;;;;;
+;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;12,50;2.6.4;Copos;;;;;;;
+```
+
+### `acoes-plano.csv`: Ações: Programa de Grupo do ano e seção de serviço de cada mês
+
+- **Uma linha por:** mês do plano (as colunas do plano vão em qualquer linha do ano).
+- **Identificação:** ano + mês.
+- **Reimportar:** Cria o plano do ano se faltar e grava o que vier preenchido; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano` | sim | inteiro 2020–2100 | Ano do plano. | 2027 |
+| `título` (ou `titulo`, `plano`) |  | texto (até 120) | Título do plano. Padrão: Programa de Grupo AAAA. | Programa de Grupo 2027 |
+| `início do plano` (ou `inicio do plano`, `transicao`) |  | data dd/mm/aaaa | Quando o plano começa (pode ser no ano anterior: transição). Padrão: 1º de novembro do ano anterior. | 01/11/2026 |
+| `situação` (ou `situacao`) |  | `rascunho`, `em execução`, `encerrado` | Situação do plano. Padrão: rascunho. | em execução |
+| `observação do plano` (ou `observacao do plano`) |  | texto (até 2000) | Observação do plano. |  |
+| `mês` (ou `mes`) |  | mês mm/aaaa ou data | Mês (mm/aaaa). Vazio = a linha só traz as colunas do plano. | 03/2027 |
+| `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
+| `observação do mês` (ou `observacao do mes`, `nota do mes`) |  | texto (até 500) | Observação do mês. |  |
+
+Exemplo:
+
+```csv
+ano;título;início do plano;situação;observação do plano;mês;seção de serviço;observação do mês
+2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;
+2027;;;;;04/2027;Tropa Escoteira Gaivota;Mês do aniversário
+```
+
+### `acoes-orgaos.csv`: Ações: órgãos (linhas da linha do tempo)
+
+- **Uma linha por:** órgão.
+- **Identificação:** nome do órgão.
+- **Reimportar:** Atualiza as colunas preenchidas e cria os que faltam (na ordem do arquivo); nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `órgão` (ou `orgao`, `nome`) | sim | texto (até 80) | Nome do órgão. | Região SC |
+| `nome curto` (ou `sigla`) |  | texto (até 20) | Nome curto. | Região |
+| `de fora` (ou `externo`) |  | sim/não | Órgão de fora do grupo. Na criação, vazio = não. | sim |
+| `datas especiais` (ou `comemorativo`) |  | sim/não | Só datas comemorativas (nunca riscadas). Na criação, vazio = não. | não |
+
+Exemplo:
+
+```csv
+órgão;nome curto;de fora;datas especiais
+Região SC;Região;sim;não
+```
+
+### `acoes-areas.csv`: Ações: áreas (responsáveis por ações)
+
+- **Uma linha por:** área.
+- **Identificação:** sigla; a área de uma seção casa pela seção.
+- **Reimportar:** Atualiza as colunas preenchidas e cria as que faltam; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `sigla` | sim | texto (até 40) | Sigla da área. | DME |
+| `área` (ou `area`, `nome`) |  | texto (até 80) | Nome da área. Na criação, vazio = a sigla. | Diretoria de Métodos Educativos |
+| `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
+| `seção` (ou `secao`) |  | texto (até 60) | Área de uma seção (criada pelo app com a seção): casa por ela. |  |
+| `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela e esta coluna é ignorada. | Giba; Manu |
+| `diretorias do controle` (ou `diretorias`) |  | texto (até 400) | Diretorias do Controle que a área acompanha, separadas por `;`. | métodos educativos |
+| `avisos no início` (ou `avisos`) |  | texto (até 200) | Avisos que os membros veem no Início, separados por `;`: associados, financeiro, inventario, educativos. | associados |
+
+Exemplo:
+
+```csv
+sigla;área;cor;seção;membros;diretorias do controle;avisos no início
+DME;Diretoria de Métodos Educativos;azul;;"Giba; Manu";métodos educativos;associados
+```
+
+### `acoes-espacos.csv`: Ações: espaços para reservar
+
+- **Uma linha por:** espaço.
+- **Identificação:** nome do espaço.
+- **Reimportar:** Atualiza e cria (na ordem do arquivo); nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `espaço` (ou `espaco`, `nome`) | sim | texto (até 80) | Nome do espaço. | Salão |
+| `precisa pedido` (ou `pedido`, `precisa de pedido`) |  | sim/não | A reserva precisa ser confirmada. Na criação, vazio = não. | sim |
+
+Exemplo:
+
+```csv
+espaço;precisa pedido
+Salão;sim
 ```
 
 ### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)
@@ -446,13 +794,17 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha o evento pelo código mesmo com o nome mudado. |  |
+| `partes` |  | texto (até 1000) | Partes do evento (curso EAD + presencial), separadas por `;`: modalidade, início e fim (`EAD 01/03/2027-30/04/2027; Presencial 22/05/2027-23/05/2027 Sede`). O texto depois das datas é o local. Vazio = não muda. |  |
+| `datas alternativas` (ou `data alternativa`) |  | texto (até 400) | Outras datas possíveis, separadas por `;` (`17/04/2027; 24/04/2027-25/04/2027`). Com elas, a data fica a definir. |  |
+| `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
+| `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código;partes;datas alternativas;a definir;resultado
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -465,16 +817,16 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 |---|---|---|---|---|
 | `id` |  | id do app | Id da ação no app (vem da exportação). |  |
 | `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo. | 2027 |
-| `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `ação do mês` | Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (com prazo `até`, opcional), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo. | evento |
+| `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `ação do mês` | Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (nos `meses` marcados, que fazem o papel do prazo), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo. | evento |
 | `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
 | `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
 | `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
 | `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações. | Presidente; DME; chefias |
 | `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; uma vez para ação do mês e sem data fixa; todo mês do ano para contínua). `mensal` só vale para evento; `por etapas` e `todo mês do ano` em sem data fixa. |  |
-| `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). | 01/02/2027 |
-| `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). |  |
+| `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). Vazio na sem data fixa. | 01/02/2027 |
+| `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). Vazio na sem data fixa: os `meses` fazem o papel do prazo. |  |
 | `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 120) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
-| `meses` | se contínua | texto (até 60) | Meses acompanhados (contínua ou sem data fixa com acompanhamento uma vez): `3;4;5` ou `mar;abr;mai`. |  |
+| `meses` | se contínua | texto (até 60) | Meses acompanhados: `3;4;5` ou `mar;abr;mai`. Contínua: os meses da obrigação. Sem data fixa feita uma vez: os meses em que deve ser feita (vazio = todos); se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último. |  |
 | `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens. |  |
 | `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
 | `avisar` (ou `avisar dias`) |  | inteiro 0–120 | Dias antes da data para o aviso no Início. Vazio = padrão do tipo. |  |
@@ -486,15 +838,97 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `prazo` |  | `na data`, `até`, `no mês` | Como ler a `data`: na data, até a data, ou no mês (ação do mês: qualquer dia daquele mês). Padrão: na data. |  |
 | `data do evento` |  | data dd/mm/aaaa | Início do evento, quando há mais de um evento com o mesmo nome no ano (ex.: dois Almoços). |  |
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado. |  |
+| `data a definir` |  | sim/não | A data da ação ainda está a definir (fica em vermelho). |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;até;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;no mês;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;até;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;no mês;;;
+```
+
+### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)
+
+- **Uma linha por:** marca: ação × período (mês ou etapa) × seção ou pessoa.
+- **Identificação:** ação + período + seção ou pessoa.
+- **Reimportar:** Grava a marca, a data e a observação de cada linha (data futura = prevista, como na tela); nunca apaga.
+- Pessoa só nas ações acompanhadas por pessoa (nominal).
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ação id` (ou `acao id`, `acao_id`) |  | id do app | Id da ação (vem da exportação). |  |
+| `ano` | se sem ação id | inteiro 2020–2100 | Ano do plano. | 2027 |
+| `código` (ou `codigo`) | se sem ação id | texto (até 40) | Código da ação (acoes.csv). | A12 |
+| `ação` (ou `acao`) |  | texto (até 200) | Nome da ação (só para conferir; não muda nada). | Reunião de pais |
+| `mês` (ou `mes`, `periodo`) |  | mês mm/aaaa ou data | Mês da marca (mm/aaaa), nas ações mensais e contínuas. | 03/2027 |
+| `etapa` |  | texto (até 60) | Etapa (nome), nas ações por etapas. |  |
+| `seção` (ou `secao`) |  | texto (até 60) | Seção da linha, nas ações por seção (vazio = linha do grupo). | Alcateia Seeonee |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | se nas ações por pessoa | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `marca` |  | `OK`, `NÃO`, `-----` | OK, NÃO ou ----- (não se aplica). Vazio = só data ou observação. | OK |
+| `feita em` (ou `data`) |  | data dd/mm/aaaa | Quando foi feita (futura = prevista). | 15/03/2027 |
+| `observação` (ou `observacao`, `nota`) |  | texto (até 500) | Observação da marca. |  |
+
+Exemplo:
+
+```csv
+ação id;ano;código;ação;mês;etapa;seção;pessoa id;pessoa;nascimento;marca;feita em;observação
+;2027;A12;Reunião de pais;03/2027;;Alcateia Seeonee;;;;OK;15/03/2027;
+```
+
+### `acoes-presenca.csv`: Ações: previsão de presença nos eventos
+
+- **Uma linha por:** evento × adulto.
+- **Identificação:** evento + pessoa.
+- **Reimportar:** Grava a resposta e o código de cada linha; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `evento id` (ou `evento_id`) |  | id do app | Id do evento (vem da exportação). |  |
+| `ano` | se sem evento id | inteiro 2020–2100 | Ano do plano. | 2027 |
+| `código do evento` (ou `codigo do evento`) | se sem evento id | texto (até 40) | Código do evento (acoes-eventos.csv). | E05 |
+| `evento` |  | texto (até 200) | Nome do evento (só para conferir). | Indaba |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `resposta` |  | `sim`, `não`, `parcial` | Vai ao evento? | sim |
+| `código` (ou `cod`) |  | texto (até 8) | Código curto da resposta (até 8 caracteres). |  |
+
+Exemplo:
+
+```csv
+evento id;ano;código do evento;evento;pessoa id;pessoa;nascimento;resposta;código
+;2027;E05;Indaba;;Carla Dias;21/11/1985;sim;
+```
+
+### `acoes-reservas.csv`: Ações: reservas de espaços
+
+- **Uma linha por:** reserva.
+- **Identificação:** espaço + data + início + fim.
+- **Reimportar:** Cria as reservas que faltam e atualiza a situação e a observação; nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `espaço` (ou `espaco`) | sim | texto (até 80) | Espaço (acoes-espacos.csv). | Salão |
+| `data` | sim | data dd/mm/aaaa | Dia da reserva. | 20/03/2027 |
+| `início` (ou `inicio`, `das`) |  | texto (até 5) | Hora de início (hh:mm). | 14:00 |
+| `fim` (ou `ate`) |  | texto (até 5) | Hora do fim (hh:mm). | 17:30 |
+| `evento id` (ou `evento_id`) |  | id do app | Id do evento da reserva (vem da exportação). |  |
+| `evento` |  | texto (até 200) | Nome do evento (só para conferir). |  |
+| `seção` (ou `secao`) |  | texto (até 60) | Seção que usa o espaço. | Alcateia Seeonee |
+| `área` (ou `area`) |  | texto (até 40) | Área que usa o espaço (sigla). |  |
+| `situação` (ou `situacao`) |  | `pedido`, `confirmado` | Situação. Na criação, vazio = pedido. | confirmado |
+| `observação` (ou `observacao`) |  | texto (até 500) | Observação. |  |
+
+Exemplo:
+
+```csv
+espaço;data;início;fim;evento id;evento;seção;área;situação;observação
+Salão;20/03/2027;14:00;17:30;;;Alcateia Seeonee;;confirmado;
 ```
 
 Situações aceitas nas células de `controle.csv` (e como valor inicial em `itens-controle.csv`):

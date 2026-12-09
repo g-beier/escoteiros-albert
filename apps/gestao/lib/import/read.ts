@@ -1,12 +1,14 @@
 import { readCsv } from "@/lib/csv-reader";
 import { FILES, fileSpec, type Column, type FileKind, type FileSpec } from "@/lib/import/contract";
 import {
+  cleanMultiline,
   cleanText,
   parseCents,
   parseChoice,
   parseDate,
   parseInteger,
   parseMonthOrDate,
+  parsePercent,
   parseYesNo,
   type Parsed,
 } from "@/lib/import/values";
@@ -58,7 +60,7 @@ export type ReadFile = {
 
 export type ReadResult = { file?: ReadFile; error?: string };
 
-const MAX_ROWS = 5000;
+const MAX_ROWS = 50000;
 
 function headerNames(column: Column) {
   return [column.header, ...(column.aliases ?? [])].map(normalizeText);
@@ -111,6 +113,12 @@ export function parseCell(column: Column, raw: string): Parsed<string | number |
   const type = column.type;
   switch (type.kind) {
     case "texto":
+      // Observações (texto longo) voltam com as quebras de linha da exportação.
+      if (type.max >= 500 && /[\r\n]/.test(raw)) {
+        const multiline = cleanMultiline(raw);
+        if (multiline.length > type.max) return { error: `${column.header}: máximo de ${type.max} caracteres` };
+        return { value: multiline };
+      }
       if (type.min && text.length < type.min) return { error: `${column.header}: mínimo de ${type.min} caracteres` };
       if (text.length > type.max) return { error: `${column.header}: máximo de ${type.max} caracteres` };
       return { value: text };
@@ -127,7 +135,9 @@ export function parseCell(column: Column, raw: string): Parsed<string | number |
     case "inteiro":
       return parseInteger(text, type.min, type.max);
     case "dinheiro":
-      return parseCents(text);
+      return parseCents(text, type.signed);
+    case "percentual":
+      return parsePercent(text);
     case "lista":
       return parseChoice(text, type.choices);
     case "situacao_controle":
@@ -190,12 +200,11 @@ export function readImportFile(name: string, text: string, kind?: FileKind, corr
     const errors: string[] = [];
     const overrides = corrections?.[line];
     function parseValue(column: Column, input: string) {
-      const raw = cleanText(input);
-      if (!raw) {
+      if (!cleanText(input)) {
         if (column.required === "sempre") errors.push(`${column.header} vazio`);
         return;
       }
-      const parsed = parseCell(column, raw);
+      const parsed = parseCell(column, input);
       if (parsed.error !== undefined)
         errors.push(parsed.error.startsWith(column.header) ? parsed.error : `${column.header}: ${parsed.error}`);
       else values[column.key] = parsed.value;
@@ -234,7 +243,8 @@ export function writeImportCsv(
   rows: readonly (readonly (string | number | null | undefined)[])[],
 ): string {
   const escape = (value: string | number | null | undefined) => {
-    const text = value == null ? "" : String(value);
+    // Espaço não separável (o app formata "R$ 6,00" com ele) sai como espaço: a leitura o trata assim.
+    const text = value == null ? "" : String(value).replace(/\u00a0/g, " ");
     return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return "﻿" + [header, ...rows].map((row) => row.map(escape).join(";")).join("\r\n") + "\r\n";

@@ -58,7 +58,7 @@ do $$ begin
   perform public.set_fee_record((select id from public.associates where name = 'Bia'), 2026, 4, 'pago', null,
     array(select id from public.entry_splits where description = 'lojinha'));
   raise exception 'FALHOU: rateio de outra rubrica aceito';
-exception when raise_exception then if sqlerrm not like 'Rateio inválido%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%rateio_invalido%' then raise; end if;
 end $$;
 
 \echo '--- limpar, isentar e configurar'
@@ -73,7 +73,7 @@ end $$;
 do $$ begin
   perform public.set_fee_settings((select group_id from public.fee_settings limit 1), 'dia_fixo', 31, null);
   raise exception 'FALHOU: dia 31 aceito';
-exception when raise_exception then if sqlerrm not like 'Dia do vencimento%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%dia_do_vencimento%' then raise; end if;
 end $$;
 
 \echo '--- valor do ano e sugestão de atenção com nota'
@@ -81,7 +81,7 @@ select public.set_fee_year_settings(:'gid', 2026, 6000, 10, '2026-03-31');
 do $$ begin
   perform public.set_fee_year_settings((select group_id from public.fee_settings limit 1), 2026, 6000, 10, null);
   raise exception 'FALHOU: desconto sem data aceito';
-exception when raise_exception then if sqlerrm not like 'Informe a data-limite%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%informe_a_data_limite%' then raise; end if;
 end $$;
 select public.confirm_fee_suggestions(jsonb_build_array(jsonb_build_object('associateId', :'ana', 'year', 2026, 'month', 6, 'splitId', :'s_ana', 'status', 'atencao', 'note', 'pagou R$ 30,00 de R$ 60,00')));
 do $$ begin
@@ -117,7 +117,7 @@ do $$ begin
   if (select monthly_cents::text || ':' || reason from public.fee_associate_prices) <> '4000:Irmãos' then raise exception 'FALHOU: valor individual'; end if;
   perform public.set_fee_associate_price((select id from public.associates where name = 'Bia'), 2026, 3000, '');
   raise exception 'FALHOU: valor sem motivo aceito';
-exception when raise_exception then if sqlerrm not like 'Informe o motivo%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%informe_o_motivo%' then raise; end if;
 end $$;
 select public.set_fee_associate_price(:'bia', 2026, null, null);
 do $$ begin if exists (select 1 from public.fee_associate_prices) then raise exception 'FALHOU: remover valor individual'; end if; end $$;
@@ -168,7 +168,7 @@ do $$ begin
   if exists (select 1 from public.fee_adult_payers) then raise exception 'FALHOU: voltar a ser isento'; end if;
   perform public.set_fee_adult_pays((select id from public.associates where name = 'Caio'), 2027, true);
   raise exception 'FALHOU: jovem marcado como adulto que paga';
-exception when raise_exception then if sqlerrm not like 'Só adultos%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%so_adultos%' then raise; end if;
 end $$;
 
 \echo '--- consulta lê, não grava'
@@ -177,7 +177,7 @@ do $$ begin
   if (select count(*) from public.fee_records) <> 4 then raise exception 'FALHOU: consulta deveria ler'; end if;
   perform public.set_fee_exemption((select id from public.associates where name = 'Ana'), 2026, 'x x');
   raise exception 'FALHOU: consulta gravou';
-exception when raise_exception then if sqlerrm not like '%sem permissão%' then raise; end if;
+exception when raise_exception then if sqlerrm not like '%sem_permissao%' then raise; end if;
 end $$;
 reset role;
 \echo ok 1 - TUDO OK

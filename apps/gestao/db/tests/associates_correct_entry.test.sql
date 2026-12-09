@@ -16,10 +16,10 @@ select is(
   array['2019-01-07'::date, '2021-03-04'::date, '2022-04-05'::date],
   'desligamento e reingresso são preservados'
 );
-select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '2021-04-01'), 'A entrada inicial precisa vir antes%', 'valida ordem dos movimentos');
-select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '1989-01-01'), 'A entrada não pode ser antes do nascimento%', 'valida data de nascimento');
+select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '2021-04-01'), 'a_entrada_inicial_precisa_vir_antes_dos_outros_movimentos_do', 'valida ordem dos movimentos');
+select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '1989-01-01'), 'a_entrada_nao_pode_ser_antes_do_nascimento', 'valida data de nascimento');
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '2019-01-01'), 'Associado não encontrado ou sem permissão%', 'consulta não altera a entrada');
+select throws_like(format('select public.associates_correct_entry(%L, %L)', :'person', '2019-01-01'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não altera a entrada');
 
 select * from finish();
 rollback;

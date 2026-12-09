@@ -29,21 +29,21 @@ select public.rename_import_profile(:'p1', '  Nubank (conta do grupo)  ');
 do $$ begin
   if (select name from public.import_profiles where id = current_setting('test.p1')::uuid) <> 'Nubank (conta do grupo)' then raise exception 'FALHOU: nome'; end if;
   begin perform public.rename_import_profile(current_setting('test.p1')::uuid, 'itaú ofx'); raise exception 'FALHOU: nome repetido aceito';
-  exception when others then if sqlerrm not like '%Já existe%' then raise; end if; end;
+  exception when others then if sqlerrm not like '%ja_existe%' then raise; end if; end;
   begin perform public.rename_import_profile(current_setting('test.p1')::uuid, 'x'); raise exception 'FALHOU: nome curto aceito';
-  exception when others then if sqlerrm not like '%2 a 80%' then raise; end if; end;
+  exception when others then if sqlerrm not like '%2_a_80%' then raise; end if; end;
 end $$;
 
 \echo '--- 2. consulta e outro grupo não alteram'
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', true);
 do $$ begin
   begin perform public.delete_import_profile(current_setting('test.p1')::uuid); raise exception 'FALHOU: consulta excluiu';
-  exception when others then if sqlerrm not like '%Perfil não encontrado%' then raise; end if; end;
+  exception when others then if sqlerrm not like '%perfil_nao_encontrado%' then raise; end if; end;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e3","role":"authenticated"}', true);
 do $$ begin
   begin perform public.rename_import_profile(current_setting('test.p1')::uuid, 'Invadido'); raise exception 'FALHOU: outro grupo renomeou';
-  exception when others then if sqlerrm not like '%Perfil não encontrado%' then raise; end if; end;
+  exception when others then if sqlerrm not like '%perfil_nao_encontrado%' then raise; end if; end;
 end $$;
 
 \echo '--- 3. excluir: a importação fica, sem perfil e com a cópia das configurações'

@@ -37,6 +37,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-virtual": "3.14.21",
     "exceljs": "^4.4.0",
+    "fflate": "^0.8.4",
     "jose": "^6.2.18",
     "next": "^16.0.0",
     "postgres": "^4.1.1",

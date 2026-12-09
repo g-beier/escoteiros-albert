@@ -57,7 +57,7 @@ select is(public.section_delete_preview(:'gid_a') -> 'conflicts' -> (:'velha' ||
   'prévia só oferece destino do mesmo ramo');
 select is(public.section_delete_preview(:'gid_a') -> 'function_conflicts' -> (:'velha' || ':' || :'nova'), '["Chefe Dupla"]'::jsonb,
   'prévia lista quem ficaria com duas funções');
-select throws_like(format($$select public.section_delete(%L, %L, 'outra')$$, :'velha', :'nova'), 'Escolha o que fazer%',
+select throws_like(format($$select public.section_delete(%L, %L, 'outra')$$, :'velha', :'nova'), 'escolha_o_que_fazer_com_as_funcoes_repetidas',
   'modo das funções inválido recusado');
 
 -- Modo "ambas" (padrão) num savepoint: as duas funções ficam no destino.
@@ -68,15 +68,15 @@ select is((select count(*)::int from public.associate_functions where associate_
 rollback to savepoint ambas;
 
 -- Regras do destino.
-select throws_like(format($$select public.section_delete(%L)$$, :'velha'), '%tem vínculos%', 'com vínculos, destino obrigatório');
-select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'tropa'), '%mesmo ramo%', 'destino de outro ramo recusado');
-select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'velha'), '%outra seção%', 'destino igual à origem recusado');
+select throws_like(format($$select public.section_delete(%L)$$, :'velha'), '{"key": "a_secao_tem_vinculos_escolha_a_secao_que_vai_recebe_los"%', 'com vínculos, destino obrigatório');
+select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'tropa'), '{"key": "o_destino_precisa_ser_do_mesmo_ramo"%', 'destino de outro ramo recusado');
+select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'velha'), 'escolha_outra_secao_como_destino', 'destino igual à origem recusado');
 select public.update_section(:'vazia', 'Alcateia Vazia', false);
-select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'vazia'), '%inativa%', 'destino inativo recusado');
+select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'vazia'), 'a_secao_de_destino_esta_inativa_reative_a_antes', 'destino inativo recusado');
 
 -- Sem permissão (consulta).
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'nova'), '%sem permissão%', 'consulta não exclui');
+select throws_like(format($$select public.section_delete(%L, %L)$$, :'velha', :'nova'), 'secao_nao_encontrada_ou_sem_permissao', 'consulta não exclui');
 
 -- Transferência.
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset

@@ -124,9 +124,11 @@ export const refPayload = (ref: string): ResponsibleAliasRow["refs"][number] =>
     ? { service: true }
     : ref.startsWith(NEW_AREA_PREFIX)
       ? { new_area: ref.slice(2) }
-      : ref.startsWith("r:")
-        ? { area_id: ref.slice(2) }
-        : { associate_id: ref.slice(2) };
+      : ref.startsWith(`r:${NEW_AREA_PREFIX}`)
+        ? { new_area: ref.slice(4) }
+        : ref.startsWith("r:")
+          ? { area_id: ref.slice(2) }
+          : { associate_id: ref.slice(2) };
 
 /**
  * Resolve a coluna de responsáveis de uma linha. Pedaços diretos (área, adulto, seção de serviço, a definir) não entram

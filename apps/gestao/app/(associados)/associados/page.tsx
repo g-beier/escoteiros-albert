@@ -15,14 +15,32 @@ import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
-import { AssociateBulkEdit, AssociateSelect, AssociateSelectAll } from "@/components/associates/bulk-edit";
+import {
+  AssociateBulkEdit,
+  AssociateSelect,
+  AssociateSelectAll,
+  AssociateSelectGroup,
+} from "@/components/associates/bulk-edit";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { activeFunctionKinds, scouterSections } from "@/lib/associates/controls";
 import { transitionOf } from "@/lib/associates/alerts";
-import { listGroups, matchesQuery, type ListGroup } from "@/lib/associates/list";
+import {
+  cardSorts,
+  DEFAULT_CARD_SORT,
+  nextCardSort,
+  listGroups,
+  matchesQuery,
+  placeOf,
+  sortRows,
+  withCardSort,
+  type CardSort,
+  type CardSortField,
+  type ListGroup,
+} from "@/lib/associates/list";
+import { HEAD_TRIGGER, HeadIcons } from "@/components/shell/column-head";
 import {
   ageInYears,
   ageLabel,
@@ -39,12 +57,21 @@ import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 
-type Search = { ramo?: string; situacao?: string; q?: string; revisao?: string; excluido?: string };
+type Search = {
+  ramo?: string;
+  situacao?: string;
+  q?: string;
+  revisao?: string;
+  excluido?: string;
+  /** Ordem de cada cartão, `<cartão>:<campo>` (`cardSorts`); sem valor = por nome. */
+  ordem?: string | string[];
+};
 
 /**
- * Lista de associados: abas por ramo, um grupo por ramo (sem seções) e adultos em Escotistas, Diretores e Sem
- * função (pela função ativa; quem tem as duas aparece nos dois). Filtro de situação e efetivo no topo.
- * `revisao=para_revisar`: só os cadastros do registro rápido ainda não revisados (049).
+ * Lista de associados em cartões lado a lado (1 a 3 colunas conforme a tela), para os dados ficarem perto do nome:
+ * na aba Todos um cartão por ramo (adultos com Escotistas, Diretores… dentro), na aba de um ramo de jovens um por
+ * seção, na aba Adultos um por função (pela função ativa; quem tem várias aparece em cada uma). Filtro de situação e
+ * efetivo no topo. `revisao=para_revisar`: só os cadastros do registro rápido ainda não revisados (049).
  */
 export default async function AssociatesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
@@ -96,7 +123,6 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   const shownActive = shown.filter((a) => a.active).length;
   const shownInactive = shown.length - shownActive;
   const canBulk = Boolean(catalog && selectable.size);
-  const columns = canBulk ? 4 : 3;
 
   // Abas mantêm busca e situação; trocam só o ramo.
   const hrefFor = (ramo: string) => {
@@ -107,44 +133,139 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
     if (onlyReview) next.set("revisao", "para_revisar");
     return next.size ? `/associados?${next}` : "/associados";
   };
-  const tab = BRANCH_TABS.find((t) => t.value === branch) ?? BRANCH_TABS[0];
-
-  const table = (
-    <div className="overflow-x-auto">
-      <Table className="min-w-130">
-        <TableCaption className="sr-only">Associados por ramo</TableCaption>
+  // Ordem por cartão: os cabeçalhos são links que trocam só a do cartão e mantêm o resto da URL.
+  const sorts = cardSorts(params.ordem);
+  const sortHref = (card: string, sort: CardSort) => {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(params))
+      if (key !== "ordem" && key !== "excluido" && typeof value === "string") next.set(key, value);
+    for (const value of withCardSort(sorts, card, sort)) next.append("ordem", value);
+    return next.size ? `/associados?${next}` : "/associados";
+  };
+  const scouterFor = (row: { id: string }) => scouterOf.get(row.id);
+  const renderTable = (card: string, tableGroups: ListGroup[], caption: string) => {
+    const sort = sorts.get(card) ?? DEFAULT_CARD_SORT;
+    const head = (field: CardSortField, label: React.ReactNode, title: string) => (
+      <Link
+        href={sortHref(card, nextCardSort(sort, field))}
+        scroll={false}
+        className={cn(HEAD_TRIGGER, sort.field === field && "text-foreground")}
+        title={
+          sort.field === field
+            ? `${title} (${sort.dir === "asc" ? "crescente" : "decrescente"}; clique para inverter)`
+            : title
+        }
+      >
+        {label}
+        <HeadIcons sorted={sort.field === field} dir={sort.dir} />
+      </Link>
+    );
+    const ariaSort = (field: CardSortField) =>
+      sort.field === field ? (sort.dir === "asc" ? "ascending" : "descending") : undefined;
+    return (
+      // min-w-0: a regra antiga de `table` (theme.css) pede 720px e faria a tabela vazar do cartão.
+      <Table className="min-w-0 table-fixed">
+        <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {canBulk && (
               <TableHead className="w-10">
-                <AssociateSelectAll />
+                <AssociateSelectGroup
+                  label={caption}
+                  ids={tableGroups.flatMap((group) => group.rows.filter((row) => row.active).map((row) => row.id))}
+                />
               </TableHead>
             )}
-            <TableHead>Nome</TableHead>
-            <TableHead className={cn("w-24 text-right")}>Idade</TableHead>
-            <TableHead className={cn("w-28")}>Nascimento</TableHead>
+            <TableHead aria-sort={ariaSort("nome")}>{head("nome", "Nome", "Ordenar por nome")}</TableHead>
+            {/* Cartão estreito (container < 40rem): coluna menor, rótulo e conteúdo só com a equipe. */}
+            <TableHead className="w-28 max-sm:hidden @min-[40rem]:w-48" aria-sort={ariaSort("equipe")}>
+              {head(
+                "equipe",
+                <>
+                  <span className="@min-[40rem]:hidden">Equipe</span>
+                  <span className="hidden @min-[40rem]:inline">Seção / Equipe</span>
+                </>,
+                "Ordenar por seção e equipe",
+              )}
+            </TableHead>
+            <TableHead className="w-20 text-right">Idade</TableHead>
+            <TableHead className="w-24 max-sm:hidden" aria-sort={ariaSort("nascimento")}>
+              {head("nascimento", "Nasc.", "Ordenar por data de nascimento")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {groups.map((group) => (
+          {tableGroups.map((group) => (
             <Fragment key={group.key}>
-              <GroupRow group={group} columns={columns} />
-              {group.rows.map((row) => (
+              <GroupRow group={group} canBulk={canBulk} />
+              {sortRows(group.rows, sort, group.key === "adulto-escotista" ? scouterFor : undefined).map((row) => (
                 <AssociateLine
                   key={row.id}
                   associate={row}
                   today={today}
                   canBulk={canBulk}
-                  indent={group.level === "sub"}
-                  scouterOf={group.key === "adulto-escotista" ? scouterOf.get(row.id) : undefined}
+                  scouterOf={group.key === "adulto-escotista" ? scouterFor(row) : undefined}
                 />
               ))}
             </Fragment>
           ))}
         </TableBody>
       </Table>
-    </div>
+    );
+  };
+
+  const count = (
+    <SectionCount>
+      {status !== "desligados" && `${shownActive} ${shownActive === 1 ? "ativo" : "ativos"}`}
+      {status === "todos" && " · "}
+      {status !== "ativos" && `${shownInactive} ${shownInactive === 1 ? "desligado" : "desligados"}`}
+    </SectionCount>
   );
+  const withBulk = (content: React.ReactNode) =>
+    canBulk && catalog ? (
+      <AssociateBulkEdit key={hrefFor(branch)} catalog={catalog} today={today} people={[...selectable.values()]}>
+        {content}
+      </AssociateBulkEdit>
+    ) : (
+      content
+    );
+
+  const body =
+    groups.length === 0 ? (
+      <SectionCard>
+        <SectionHeader title={BRANCH_TABS.find((t) => t.value === branch)?.label ?? "Associados"}>
+          {count}
+        </SectionHeader>
+        <EmptyState title="Nenhum associado encontrado." />
+      </SectionCard>
+    ) : (
+      withBulk(
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            {canBulk ? (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <AssociateSelectAll /> Selecionar todos
+              </label>
+            ) : (
+              <span />
+            )}
+            {count}
+          </div>
+          <div className="columns-md gap-4">
+            {listCards(groups, branch).map((card) => (
+              <SectionCard key={card.key} className="@container mb-4 break-inside-avoid">
+                <SectionHeader title={card.label}>
+                  <SectionCount>
+                    <span className="num">{card.count}</span>
+                  </SectionCount>
+                </SectionHeader>
+                {renderTable(card.key, card.groups, card.label)}
+              </SectionCard>
+            ))}
+          </div>
+        </div>,
+      )
+    );
 
   return (
     <div className="shell">
@@ -210,24 +331,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             .
           </p>
         )}
-        <SectionCard>
-          <SectionHeader title={branch ? tab.label : "Todos os associados"}>
-            <SectionCount>
-              {status !== "desligados" && `${shownActive} ${shownActive === 1 ? "ativo" : "ativos"}`}
-              {status === "todos" && " · "}
-              {status !== "ativos" && `${shownInactive} ${shownInactive === 1 ? "desligado" : "desligados"}`}
-            </SectionCount>
-          </SectionHeader>
-          {groups.length === 0 ? (
-            <EmptyState title="Nenhum associado encontrado." />
-          ) : canBulk && catalog ? (
-            <AssociateBulkEdit key={hrefFor(branch)} catalog={catalog} today={today} people={[...selectable.values()]}>
-              {table}
-            </AssociateBulkEdit>
-          ) : (
-            table
-          )}
-        </SectionCard>
+        {body}
       </PageBody>
     </div>
   );
@@ -245,20 +349,67 @@ function reviewToggle(params: Search, on: boolean) {
   return next.size ? `/associados?${next}` : "/associados";
 }
 
-/** Subtítulo: ramo ou, nos adultos, o grupo por função (Escotistas, Diretores, Honoríficos, Comissão Fiscal) ou Sem função. */
-function GroupRow({ group, columns }: { group: ListGroup; columns: number }) {
+type ListCard = { key: string; label: string; count: number; groups: ListGroup[] };
+
+/**
+ * Cartões da lista: na aba Todos, um por ramo (adultos com seus subgrupos dentro); na aba de um ramo de
+ * jovens, um por seção; na aba Adultos, um por função.
+ */
+function listCards(groups: ListGroup[], branch: string): ListCard[] {
+  if (!branch) {
+    const cards: ListCard[] = [];
+    for (const group of groups) {
+      if (group.level === "root")
+        cards.push({
+          key: group.key,
+          label: group.label,
+          count: group.count,
+          groups: group.rows.length ? [{ ...group, label: "", rows: group.rows }] : [],
+        });
+      else cards.at(-1)?.groups.push(group);
+    }
+    return cards.map((card) => ({ ...card, groups: card.groups.filter((g) => g.label || g.rows.length) }));
+  }
+  if (branch === "adulto")
+    return groups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      count: group.count,
+      groups: [{ ...group, label: "" }],
+    }));
+  const bySection = new Map<string, AssociateProfile[]>();
+  for (const row of groups.flatMap((group) => group.rows)) {
+    const section = row.section || "Sem seção";
+    bySection.set(section, [...(bySection.get(section) ?? []), row]);
+  }
+  return [...bySection.entries()]
+    .sort(([a], [b]) => (a === "Sem seção" ? 1 : b === "Sem seção" ? -1 : a.localeCompare(b, "pt-BR")))
+    .map(([section, rows]) => ({
+      key: section,
+      label: section,
+      count: rows.length,
+      groups: [{ key: section, level: "root", label: "", count: rows.length, rows }],
+    }));
+}
+
+/** Subtítulo dentro do cartão Adultos da aba Todos: o grupo por função (Escotistas, Diretores…) ou Sem função. */
+function GroupRow({ group, canBulk }: { group: ListGroup; canBulk: boolean }) {
+  if (!group.label) return null;
+  const label = (
+    <>
+      {group.label} <span className="num font-normal text-muted-foreground">({group.count})</span>
+    </>
+  );
+  const visible = canBulk ? 5 : 4;
+  // Abaixo de `sm` Seção e Nasc. somem; um colSpan maior que as colunas visíveis criaria colunas fantasmas na
+  // tabela `table-fixed` e espremeria o nome. Uma célula por tamanho de tela, a outra fica `display: none`.
   return (
     <TableRow className="hover:bg-transparent">
-      <TableCell
-        colSpan={columns}
-        className={cn(
-          group.level === "root"
-            ? "bg-secondary pt-3 text-sm font-bold"
-            : "bg-muted/60 text-xs font-semibold text-muted-foreground",
-        )}
-        style={group.level === "sub" ? { paddingLeft: "0.75rem" } : undefined}
-      >
-        {group.label} <span className="num font-normal text-muted-foreground">({group.count})</span>
+      <TableCell colSpan={visible} className="bg-muted/60 text-xs font-semibold text-muted-foreground max-sm:hidden">
+        {label}
+      </TableCell>
+      <TableCell colSpan={visible - 2} className="bg-muted/60 text-xs font-semibold text-muted-foreground sm:hidden">
+        {label}
       </TableCell>
     </TableRow>
   );
@@ -269,16 +420,14 @@ function AssociateLine({
   associate,
   today,
   canBulk,
-  indent,
   scouterOf,
 }: {
   associate: AssociateProfile;
   today: string;
   canBulk: boolean;
-  indent: boolean;
   scouterOf?: string[];
 }) {
-  const place = scouterOf?.join(", ") || [associate.section, associate.patrol].filter(Boolean).join(" › ");
+  const place = placeOf(associate, scouterOf);
   return (
     <TableRow
       className={cn(
@@ -289,20 +438,48 @@ function AssociateLine({
       {canBulk && (
         <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
       )}
-      <TableCell className={cn("whitespace-normal")} style={indent ? { paddingLeft: "2rem" } : undefined}>
-        <Link href={`/associados/${associate.id}`} className="font-medium uppercase hover:underline">
-          {associate.name}
-        </Link>
-        {place && <span className="ml-2 text-[11px] text-muted-foreground">{place}</span>}
-        {associate.review_status === "para_revisar" && (
-          <Badge variant="caution" className="ml-2 align-middle">
-            Revisar
-          </Badge>
-        )}
-        {!associate.active && (
-          <Badge variant="outline" className="ml-2 align-middle">
-            Desligado{associate.left_on && ` em ${dateBR(associate.left_on)}`}
-          </Badge>
+      {/* Nome numa linha só: o que não cabe vira reticências e o nome inteiro fica no `title`. */}
+      <TableCell>
+        <span className="flex min-w-0 items-center gap-2">
+          <Link
+            href={`/associados/${associate.id}`}
+            title={associate.name}
+            className="min-w-0 truncate font-medium uppercase hover:underline"
+          >
+            {associate.name}
+          </Link>
+          {associate.review_status === "para_revisar" && (
+            <Badge variant="caution" className="shrink-0">
+              Revisar
+            </Badge>
+          )}
+          {!associate.active && (
+            // A data só no cartão largo: no estreito ela tomaria a coluna toda e o nome sumiria.
+            <Badge
+              variant="outline"
+              className="shrink-0"
+              title={associate.left_on ? `Desligado em ${dateBR(associate.left_on)}` : undefined}
+            >
+              Desligado
+              {associate.left_on && <span className="hidden @min-[40rem]:inline"> em {dateBR(associate.left_on)}</span>}
+            </Badge>
+          )}
+        </span>
+      </TableCell>
+      <TableCell className="text-xs text-muted-foreground max-sm:hidden" title={place || undefined}>
+        {associate.patrol && !scouterOf?.length ? (
+          // A equipe (folha) tem prioridade. No cartão estreito aparece sozinha. No largo, "Seção ›" vem antes dela
+          // se couber inteira: a linha é invertida (row-reverse) e quebra; sem espaço, a seção desce para uma segunda
+          // linha escondida (altura de uma linha) e fica só a equipe, com reticências se nem ela couber.
+          <>
+            <span className="sr-only">{place}</span>
+            <span aria-hidden className="flex max-h-4 min-w-0 flex-row-reverse flex-wrap justify-end overflow-hidden">
+              <span className="max-w-full min-w-0 truncate">{associate.patrol}</span>
+              <span className="hidden shrink-0 whitespace-nowrap @min-[40rem]:inline">{associate.section} ›&nbsp;</span>
+            </span>
+          </>
+        ) : (
+          <span className="block truncate">{place || "—"}</span>
         )}
       </TableCell>
       <TableCell className="py-0 text-right num">
@@ -311,7 +488,7 @@ function AssociateLine({
           {ageLabel(ageInYears(associate.birth_date, today))}
         </span>
       </TableCell>
-      <TableCell className={cn("num")}>{associate.birth_date ? dateBR(associate.birth_date) : "—"}</TableCell>
+      <TableCell className="num max-sm:hidden">{associate.birth_date ? dateBR(associate.birth_date) : "—"}</TableCell>
     </TableRow>
   );
 }

@@ -380,9 +380,9 @@ declare
   movements bigint;
   entry_count int;
 begin
-  if p_date is null then raise exception 'Informe a data'; end if;
+  if p_date is null then raise exception 'informe_a_data'; end if;
   select id, opening_balance_cents, opening_date into acc from public.accounts where id = p_account_id;
-  if acc.id is null then raise exception 'Conta não encontrada'; end if;
+  if acc.id is null then raise exception 'conta_nao_encontrada'; end if;
 
   -- O saldo inicial vale no começo de opening_date; antes dela o sistema não sabe o saldo.
   if acc.opening_date is not null and p_date < acc.opening_date then
@@ -428,9 +428,9 @@ CREATE FUNCTION public.add_associate_movement(p_associate_id uuid, p_date date, 
 declare associate_group uuid; new_id uuid;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if p_date is null or p_kind is null then raise exception 'Informe a data e o tipo'; end if;
-  if char_length(trim(p_reason)) > 120 then raise exception 'Motivo: no máximo 120 caracteres'; end if;
+  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if p_date is null or p_kind is null then raise exception 'informe_a_data_e_o_tipo'; end if;
+  if char_length(trim(p_reason)) > 120 then raise exception 'motivo_no_maximo_120_caracteres'; end if;
   insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason, created_by)
   values (associate_group, p_associate_id, p_date, p_kind, nullif(trim(p_reason), ''), auth.uid())
   returning id into new_id;
@@ -459,18 +459,18 @@ declare
   new_id uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   select * into path_parts from public.attachment_path_entry(p_storage_path);
   if path_parts.group_id is distinct from entry_group or path_parts.entry_id is distinct from p_entry_id then
-    raise exception 'Caminho do anexo inválido';
+    raise exception 'caminho_do_anexo_invalido';
   end if;
-  if clean_name = '' then raise exception 'Informe o nome do arquivo'; end if;
+  if clean_name = '' then raise exception 'informe_o_nome_do_arquivo'; end if;
   clean_name := left(clean_name, 200);
 
   if object_type not in ('application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif') then
-    raise exception 'Tipo de arquivo não aceito: envie PDF, JPG, PNG ou HEIC';
+    raise exception 'tipo_de_arquivo_nao_aceito_envie_pdf_jpg_png_ou_heic';
   end if;
-  if object_size < 1 or object_size > 10485760 then raise exception 'O arquivo deve ter até 10 MB'; end if;
+  if object_size < 1 or object_size > 10485760 then raise exception 'o_arquivo_deve_ter_ate_10_mb'; end if;
 
   insert into public.entry_attachments(group_id, entry_id, storage_path, file_name, content_type, size_bytes, uploaded_by)
   values (entry_group, p_entry_id, p_storage_path, clean_name, object_type, object_size, auth.uid())
@@ -501,22 +501,22 @@ declare
   ass public.module_role := coalesce(p_associates_role, 'none');
   tsk public.module_role := coalesce(p_tasks_role, 'none');
 begin
-  if not public.is_any_module_admin(p_group_id) then raise exception 'Apenas administradores podem cadastrar usuários'; end if;
+  if not public.is_any_module_admin(p_group_id) then raise exception 'apenas_administradores_podem_cadastrar_usuarios'; end if;
   if (fin <> 'none' and public.finance_role_of(p_group_id) <> 'admin')
     or (inv <> 'none' and public.inventory_role_of(p_group_id) <> 'admin')
     or (ass <> 'none' and public.associates_role_of(p_group_id) <> 'admin')
     or (tsk <> 'none' and public.tasks_role_of(p_group_id) <> 'admin') then
-    raise exception 'Você só pode dar acesso aos módulos que administra';
+    raise exception 'voce_so_pode_dar_acesso_aos_modulos_que_administra';
   end if;
   if fin = 'none' and inv = 'none' and ass = 'none' and tsk = 'none' then
-    raise exception 'Dê acesso a pelo menos um módulo';
+    raise exception 'de_acesso_a_pelo_menos_um_modulo';
   end if;
-  if clean_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'E-mail inválido'; end if;
+  if clean_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'e_mail_invalido'; end if;
   insert into auth.users(email) values (clean_email)
   on conflict (email) do update set banned_until = null
   returning id into target;
   if exists (select 1 from public.memberships where group_id = p_group_id and user_id = target) then
-    raise exception 'Este e-mail já tem acesso ao grupo: mude o papel na lista';
+    raise exception 'este_e_mail_ja_tem_acesso_ao_grupo_mude_o_papel_na_lista';
   end if;
   insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
   values (p_group_id, target, fin, inv, ass, tsk);
@@ -539,8 +539,8 @@ CREATE FUNCTION public.admin_bootstrap_group(p_admin_email text, p_group_name te
 declare admin_id uuid; new_group_id uuid;
 begin
   select id into admin_id from auth.users where lower(email) = lower(trim(p_admin_email));
-  if admin_id is null then raise exception 'Crie e confirme o usuário administrativo antes de iniciar o grupo'; end if;
-  if exists (select 1 from public.memberships where user_id = admin_id) then raise exception 'Usuário já pertence a um grupo'; end if;
+  if admin_id is null then raise exception 'crie_e_confirme_o_usuario_administrativo_antes_de_iniciar_o'; end if;
+  if exists (select 1 from public.memberships where user_id = admin_id) then raise exception 'usuario_ja_pertence_a_um_grupo'; end if;
   insert into public.groups(name) values (trim(p_group_name)) returning id into new_group_id;
   insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
   values (new_group_id, admin_id, 'admin', 'admin', 'admin', 'admin');
@@ -566,17 +566,17 @@ CREATE FUNCTION public.admin_link_member_associate(p_group_id uuid, p_user_id uu
 declare old_associate uuid; a record;
 begin
   if public.associates_role_of(p_group_id) <> 'admin' then
-    raise exception 'Apenas o administrador do Associados liga o acesso ao associado';
+    raise exception 'apenas_o_administrador_do_associados_liga_o_acesso_ao';
   end if;
   select m.associate_id into old_associate from public.memberships m where m.group_id = p_group_id and m.user_id = p_user_id for update;
-  if not found then raise exception 'Usuário não encontrado no grupo'; end if;
+  if not found then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
   if p_associate_id is not distinct from old_associate then return; end if;
   if p_associate_id is not null then
     select id, branch into a from public.associates where id = p_associate_id and group_id = p_group_id;
-    if not found then raise exception 'Associado não encontrado no grupo'; end if;
-    if a.branch <> 'adulto' then raise exception 'Só um associado adulto pode ser ligado a um acesso'; end if;
+    if not found then raise exception 'associado_nao_encontrado_no_grupo'; end if;
+    if a.branch <> 'adulto' then raise exception 'so_um_associado_adulto_pode_ser_ligado_a_um_acesso'; end if;
     if exists (select 1 from public.memberships where group_id = p_group_id and associate_id = p_associate_id and user_id <> p_user_id) then
-      raise exception 'Este associado já está ligado a outro acesso';
+      raise exception 'este_associado_ja_esta_ligado_a_outro_acesso';
     end if;
   end if;
   update public.memberships set associate_id = p_associate_id where group_id = p_group_id and user_id = p_user_id;
@@ -597,10 +597,10 @@ CREATE FUNCTION public.admin_remove_member(p_group_id uuid, p_user_id uuid) RETU
     AS $_$
 declare m public.memberships%rowtype; module text;
 begin
-  if not public.is_any_module_admin(p_group_id) then raise exception 'Apenas administradores podem remover usuários'; end if;
-  if p_user_id = auth.uid() then raise exception 'Você não pode remover seu próprio acesso'; end if;
+  if not public.is_any_module_admin(p_group_id) then raise exception 'apenas_administradores_podem_remover_usuarios'; end if;
+  if p_user_id = auth.uid() then raise exception 'voce_nao_pode_remover_seu_proprio_acesso'; end if;
   select * into m from public.memberships where group_id = p_group_id and user_id = p_user_id;
-  if not found then raise exception 'Usuário não encontrado no grupo'; end if;
+  if not found then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
   foreach module in array array['finance', 'inventory', 'associates', 'tasks'] loop
     if public.module_role_of(p_group_id, module) = 'admin' then
       -- sem a regra "último administrador" aqui: quem chama administra o módulo e continua nele
@@ -629,20 +629,20 @@ declare old_role public.module_role; col text; last_admin boolean;
 begin
   col := case p_module when 'finance' then 'finance_role' when 'inventory' then 'inventory_role'
     when 'associates' then 'associates_role' when 'tasks' then 'tasks_role' end;
-  if col is null then raise exception 'Módulo inválido'; end if;
-  if p_role is null then raise exception 'Escolha o papel'; end if;
+  if col is null then raise exception 'modulo_invalido'; end if;
+  if p_role is null then raise exception 'escolha_o_papel'; end if;
   if public.module_role_of(p_group_id, p_module) <> 'admin' then
-    raise exception 'Apenas o administrador do módulo pode alterar papéis nele';
+    raise exception 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele';
   end if;
   execute format('select %I from public.memberships where group_id = $1 and user_id = $2 for update', col)
     into old_role using p_group_id, p_user_id;
-  if old_role is null then raise exception 'Usuário não encontrado no grupo'; end if;
+  if old_role is null then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
   if old_role = p_role then return; end if;
   if old_role = 'admin' then
-    if p_user_id = auth.uid() then raise exception 'Você não pode tirar sua própria função de administrador'; end if;
+    if p_user_id = auth.uid() then raise exception 'voce_nao_pode_tirar_sua_propria_funcao_de_administrador'; end if;
     execute format('select count(*) <= 1 from public.memberships where group_id = $1 and %I = ''admin''', col)
       into last_admin using p_group_id;
-    if last_admin then raise exception 'O módulo precisa manter pelo menos um administrador'; end if;
+    if last_admin then raise exception 'o_modulo_precisa_manter_pelo_menos_um_administrador'; end if;
   end if;
   execute format('update public.memberships set %I = $3 where group_id = $1 and user_id = $2', col)
     using p_group_id, p_user_id, p_role;
@@ -757,21 +757,21 @@ declare
 begin
   select * into a from public.associates where id = p_id for update;
   if not found or not public.can_manage_associates(a.group_id) or a.review_status <> 'para_revisar' then
-    raise exception 'Cadastro fora da revisão ou sem permissão.';
+    raise exception 'cadastro_fora_da_revisao_ou_sem_permissao';
   end if;
-  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'Informe o motivo, com até 400 caracteres.'; end if;
+  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select id, details, created_at into change from public.audit_events
   where group_id = a.group_id and entity_id = a.id::text and action = 'associate.updated'
   order by id desc limit 1;
   current_state := public.associate_snapshot(a.id);
   if not found or change.created_at is distinct from a.updated_at or change.details->'after' is distinct from current_state
     or change.created_at <= a.reviewed_at then
-    raise exception 'Sem versão anterior confirmada. Corrija o cadastro na ficha.';
+    raise exception 'sem_versao_anterior_confirmada_corrija_o_cadastro_na_ficha';
   end if;
   previous := change.details->'before';
   if previous is null or previous->'active' is distinct from current_state->'active'
     or previous->'branch' is distinct from current_state->'branch' then
-    raise exception 'Esta alteração requer correção na ficha do associado.';
+    raise exception 'esta_alteracao_requer_correcao_na_ficha_do_associado';
   end if;
   perform public.associates_update(a.id, previous->>'name', (previous->>'birth_date')::date,
     (previous->>'promise_date')::date, (previous->>'joined_on')::date, previous->>'notes',
@@ -796,15 +796,15 @@ CREATE FUNCTION public.associates_add_function(p_associate_id uuid, p_kind publi
 declare a public.associates%rowtype; new_id uuid; clean_title text := nullif(regexp_replace(trim(coalesce(p_title, '')), '\s+', ' ', 'g'), '');
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.branch <> 'adulto' then raise exception 'Só adultos têm função'; end if;
-  if not a.active then raise exception 'Associado desligado: reingresse antes de adicionar função'; end if;
-  if p_kind is null then raise exception 'Escolha o tipo da função'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch <> 'adulto' then raise exception 'so_adultos_tem_funcao'; end if;
+  if not a.active then raise exception 'associado_desligado_reingresse_antes_de_adicionar_funcao'; end if;
+  if p_kind is null then raise exception 'escolha_o_tipo_da_funcao'; end if;
   perform public.associates_check_function_section(a.group_id, p_kind, p_section_id, null);
-  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de diretor é eleita'; end if;
-  if char_length(clean_title) > 80 then raise exception 'Cargo: no máximo 80 caracteres'; end if;
-  if p_started_on > current_date then raise exception 'O início da função não pode ser futuro'; end if;
-  if public.associates_function_taken(a.id, p_kind, p_section_id, clean_title, null) then raise exception 'O associado já tem esta função ativa'; end if;
+  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'so_a_funcao_de_diretor_e_eleita'; end if;
+  if char_length(clean_title) > 80 then raise exception 'cargo_no_maximo_80_caracteres'; end if;
+  if p_started_on > current_date then raise exception 'o_inicio_da_funcao_nao_pode_ser_futuro'; end if;
+  if public.associates_function_taken(a.id, p_kind, p_section_id, clean_title, null) then raise exception 'o_associado_ja_tem_esta_funcao_ativa'; end if;
   insert into public.associate_functions(group_id, associate_id, kind, section_id, title, started_on, elected, created_by)
   values (a.group_id, a.id, p_kind, p_section_id, clean_title, p_started_on, coalesce(p_elected, false), auth.uid())
   returning id into new_id;
@@ -830,18 +830,18 @@ declare
   selected_branch public.scout_branch;
 begin
   if not public.can_manage_associates(p_group_id) then
-    raise exception 'Só editores podem editar associados em lote';
+    raise exception 'so_editores_podem_editar_associados_em_lote';
   end if;
-  if coalesce(cardinality(p_ids), 0) = 0 then raise exception 'Selecione pelo menos um associado'; end if;
-  if p_operation is null or p_operation not in ('placement', 'leave') then raise exception 'Ação em lote inválida'; end if;
+  if coalesce(cardinality(p_ids), 0) = 0 then raise exception 'selecione_pelo_menos_um_associado'; end if;
+  if p_operation is null or p_operation not in ('placement', 'leave') then raise exception 'acao_em_lote_invalida'; end if;
   if p_operation = 'placement' then
     if p_section_id is not null then
       perform 1 from public.sections where id = p_section_id and group_id = p_group_id and active for share;
-      if not found then raise exception 'Escolha uma seção ativa deste grupo'; end if;
+      if not found then raise exception 'escolha_uma_secao_ativa_deste_grupo'; end if;
     end if;
     if p_patrol_id is not null then
       perform 1 from public.patrols where id = p_patrol_id and section_id = p_section_id and active for share;
-      if not found then raise exception 'Escolha uma equipe ativa da seção'; end if;
+      if not found then raise exception 'escolha_uma_equipe_ativa_da_secao'; end if;
     end if;
   end if;
 
@@ -851,13 +851,13 @@ begin
     order by id for update
   loop
     selected_count := selected_count + 1;
-    if not a.active then raise exception '% já está desligado. Revise a seleção.', a.name; end if;
+    if not a.active then raise exception '%', public.err('ja_esta_desligado_revise_a_selecao', jsonb_build_array(a.name)); end if;
     if p_operation = 'leave' then
       perform public.associates_leave(a.id, p_date, p_reason);
     else
       selected_branch := coalesce(selected_branch, a.branch);
       if a.branch = 'adulto' or a.branch <> selected_branch then
-        raise exception 'Para alterar seção ou equipe, selecione jovens do mesmo ramo';
+        raise exception 'para_alterar_secao_ou_equipe_selecione_jovens_do_mesmo_ramo';
       end if;
       if a.section_id is not distinct from p_section_id and a.patrol_id is not distinct from p_patrol_id then
         continue;
@@ -868,7 +868,7 @@ begin
     changed_count := changed_count + 1;
   end loop;
   if selected_count <> cardinality(p_ids) then
-    raise exception 'A seleção mudou. Atualize a página e selecione os associados novamente.';
+    raise exception 'a_selecao_mudou_atualize_a_pagina_e_selecione_os_associados';
   end if;
   return changed_count;
 end;
@@ -886,8 +886,8 @@ CREATE FUNCTION public.associates_cancel_deletion(p_associate_id uuid) RETURNS v
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.deletion_due_on is null then raise exception 'Este associado não está na lista de exclusão'; end if;
+  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.deletion_due_on is null then raise exception 'este_associado_nao_esta_na_lista_de_exclusao'; end if;
   update public.associates set deletion_due_on = null, deletion_requested_at = null, deletion_requested_by = null, deletion_reason = null,
     updated_at = now()
   where id = a.id;
@@ -908,13 +908,13 @@ CREATE FUNCTION public.associates_check_details(p_name text, p_birth_date date, 
     AS $$
 declare clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
-  if char_length(clean_name) not between 2 and 120 then raise exception 'Informe um nome com 2 a 120 caracteres'; end if;
-  if p_birth_date > current_date then raise exception 'A data de nascimento não pode ser futura'; end if;
-  if p_promise_date > current_date then raise exception 'A data da promessa não pode ser futura'; end if;
-  if p_joined_on > current_date then raise exception 'A data de entrada não pode ser futura'; end if;
-  if p_promise_date < p_birth_date then raise exception 'A promessa não pode ser antes do nascimento'; end if;
-  if p_joined_on < p_birth_date then raise exception 'A entrada não pode ser antes do nascimento'; end if;
-  if char_length(trim(p_notes)) > 500 then raise exception 'Observações: no máximo 500 caracteres'; end if;
+  if char_length(clean_name) not between 2 and 120 then raise exception 'informe_um_nome_com_2_a_120_caracteres'; end if;
+  if p_birth_date > current_date then raise exception 'a_data_de_nascimento_nao_pode_ser_futura'; end if;
+  if p_promise_date > current_date then raise exception 'a_data_da_promessa_nao_pode_ser_futura'; end if;
+  if p_joined_on > current_date then raise exception 'a_data_de_entrada_nao_pode_ser_futura'; end if;
+  if p_promise_date < p_birth_date then raise exception 'a_promessa_nao_pode_ser_antes_do_nascimento'; end if;
+  if p_joined_on < p_birth_date then raise exception 'a_entrada_nao_pode_ser_antes_do_nascimento'; end if;
+  if char_length(trim(p_notes)) > 500 then raise exception 'observacoes_no_maximo_500_caracteres'; end if;
   return clean_name;
 end;
 $$;
@@ -930,12 +930,12 @@ CREATE FUNCTION public.associates_check_function_section(p_group_id uuid, p_kind
     AS $$
 begin
   if p_kind = 'escotista' then
-    if p_section_id is null then raise exception 'Escolha a seção do escotista'; end if;
+    if p_section_id is null then raise exception 'escolha_a_secao_do_escotista'; end if;
     if not exists (select 1 from public.sections where id = p_section_id and group_id = p_group_id and (active or id = p_current)) then
-      raise exception 'Seção não encontrada ou inativa';
+      raise exception 'secao_nao_encontrada_ou_inativa';
     end if;
   elsif p_section_id is not null then
-    raise exception 'Só a função de escotista tem seção';
+    raise exception 'so_a_funcao_de_escotista_tem_secao';
   end if;
 end;
 $$;
@@ -951,17 +951,17 @@ CREATE FUNCTION public.associates_check_placement(p_group_id uuid, p_branch publ
     AS $$
 declare section_row public.sections%rowtype;
 begin
-  if p_branch is null then raise exception 'Escolha o ramo'; end if;
-  if p_branch = 'adulto' and p_section_id is not null then raise exception 'Adultos não têm seção: são só o ramo'; end if;
+  if p_branch is null then raise exception 'escolha_o_ramo'; end if;
+  if p_branch = 'adulto' and p_section_id is not null then raise exception 'adultos_nao_tem_secao_sao_so_o_ramo'; end if;
   if p_section_id is not null then
     select * into section_row from public.sections where id = p_section_id and group_id = p_group_id;
-    if section_row.id is null then raise exception 'Seção não encontrada'; end if;
-    if section_row.branch <> p_branch then raise exception 'A seção não é deste ramo'; end if;
+    if section_row.id is null then raise exception 'secao_nao_encontrada'; end if;
+    if section_row.branch <> p_branch then raise exception 'a_secao_nao_e_deste_ramo'; end if;
   end if;
   if p_patrol_id is not null then
-    if p_section_id is null then raise exception 'Escolha a seção da equipe'; end if;
+    if p_section_id is null then raise exception 'escolha_a_secao_da_equipe'; end if;
     if not exists (select 1 from public.patrols where id = p_patrol_id and section_id = p_section_id) then
-      raise exception 'A equipe não é desta seção';
+      raise exception 'a_equipe_nao_e_desta_secao';
     end if;
   end if;
 end;
@@ -1043,20 +1043,20 @@ declare
 begin
   select * into a from public.associates where id = p_associate_id for update;
   if a.id is null or not public.can_manage_associates(a.group_id) then
-    raise exception 'Associado não encontrado ou sem permissão';
+    raise exception 'associado_nao_encontrado_ou_sem_permissao';
   end if;
-  if p_date is null then raise exception 'Informe a data de entrada'; end if;
+  if p_date is null then raise exception 'informe_a_data_de_entrada'; end if;
   perform public.associates_check_details(a.name, a.birth_date, a.promise_date, p_date, a.notes);
 
   select * into entry from public.associate_movements
     where associate_id = a.id and kind = 'entrada'
     order by movement_date, created_at, id limit 1 for update;
-  if entry.id is null then raise exception 'Entrada inicial não encontrada'; end if;
+  if entry.id is null then raise exception 'entrada_inicial_nao_encontrada'; end if;
   if exists (
     select 1 from public.associate_movements
     where associate_id = a.id and id <> entry.id and movement_date < p_date
   ) then
-    raise exception 'A entrada inicial precisa vir antes dos outros movimentos do associado';
+    raise exception 'a_entrada_inicial_precisa_vir_antes_dos_outros_movimentos_do';
   end if;
   if entry.movement_date = p_date and a.joined_on is not distinct from p_date then return; end if;
 
@@ -1080,7 +1080,7 @@ CREATE FUNCTION public.associates_create(p_group_id uuid, p_name text, p_branch 
     AS $$
 declare new_id uuid; clean_name text;
 begin
-  if not public.can_write_associates(p_group_id) then raise exception 'Sem permissão para cadastrar associados neste grupo'; end if;
+  if not public.can_write_associates(p_group_id) then raise exception 'sem_permissao_para_cadastrar_associados_neste_grupo'; end if;
   clean_name := public.associates_check_details(p_name, p_birth_date, p_promise_date, p_joined_on, p_notes);
   perform public.associates_check_placement(p_group_id, p_branch, p_section_id, p_patrol_id);
   insert into public.associates(group_id, name, branch, section_id, patrol_id, active, birth_date, promise_date, joined_on, notes)
@@ -1126,7 +1126,7 @@ CREATE FUNCTION public.associates_delete_function(p_function_id uuid) RETURNS vo
 declare f public.associate_functions%rowtype; before_state jsonb;
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'Função não encontrada ou sem permissão'; end if;
+  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
   before_state := public.associate_function_snapshot(f.id);
   delete from public.associate_functions where id = f.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -1156,11 +1156,11 @@ CREATE FUNCTION public.associates_end_function(p_function_id uuid, p_ended_on da
 declare f public.associate_functions%rowtype;
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'Função não encontrada ou sem permissão'; end if;
-  if f.ended_on is not null then raise exception 'A função já está encerrada'; end if;
-  if p_ended_on is null then raise exception 'Informe a data de término'; end if;
-  if p_ended_on > current_date then raise exception 'O término da função não pode ser futuro'; end if;
-  if p_ended_on < f.started_on then raise exception 'O término não pode ser antes do início (%)', to_char(f.started_on, 'DD/MM/YYYY'); end if;
+  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
+  if f.ended_on is not null then raise exception 'a_funcao_ja_esta_encerrada'; end if;
+  if p_ended_on is null then raise exception 'informe_a_data_de_termino'; end if;
+  if p_ended_on > current_date then raise exception 'o_termino_da_funcao_nao_pode_ser_futuro'; end if;
+  if p_ended_on < f.started_on then raise exception '%', public.err('o_termino_nao_pode_ser_antes_do_inicio', jsonb_build_array(to_char(f.started_on, 'DD/MM/YYYY'))); end if;
   update public.associate_functions set ended_on = p_ended_on where id = f.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (f.group_id, auth.uid(), 'associate.function_ended', 'associate', f.associate_id::text, public.associate_function_snapshot(f.id));
@@ -1214,13 +1214,13 @@ CREATE FUNCTION public.associates_leave(p_associate_id uuid, p_date date, p_reas
 declare a public.associates%rowtype; last_entry date; to_remove int;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if not a.active then raise exception 'O associado já está desligado'; end if;
-  if p_date is null then raise exception 'Informe a data do desligamento'; end if;
-  if p_date > current_date then raise exception 'A data do desligamento não pode ser futura'; end if;
-  if char_length(trim(p_reason)) > 120 then raise exception 'Motivo: no máximo 120 caracteres'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if not a.active then raise exception 'o_associado_ja_esta_desligado'; end if;
+  if p_date is null then raise exception 'informe_a_data_do_desligamento'; end if;
+  if p_date > current_date then raise exception 'a_data_do_desligamento_nao_pode_ser_futura'; end if;
+  if char_length(trim(p_reason)) > 120 then raise exception 'motivo_no_maximo_120_caracteres'; end if;
   select max(movement_date) into last_entry from public.associate_movements where associate_id = a.id and kind = 'entrada';
-  if p_date < last_entry then raise exception 'O desligamento não pode ser antes da última entrada (%)', to_char(last_entry, 'DD/MM/YYYY'); end if;
+  if p_date < last_entry then raise exception '%', public.err('o_desligamento_nao_pode_ser_antes_da_ultima_entrada', jsonb_build_array(to_char(last_entry, 'DD/MM/YYYY'))); end if;
   insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason, created_by)
   values (a.group_id, a.id, p_date, 'saida', nullif(trim(p_reason), ''), auth.uid());
   update public.associates set active = false, updated_at = now() where id = a.id;
@@ -1246,14 +1246,14 @@ CREATE FUNCTION public.associates_move(p_associate_id uuid, p_date date, p_branc
 declare a public.associates%rowtype; new_id uuid; next_branch public.scout_branch;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.branch = 'adulto' then raise exception 'Passagem é só de jovens'; end if;
-  if not a.active then raise exception 'Associado desligado: reingresse antes da passagem'; end if;
-  if p_date is null then raise exception 'Informe a data da passagem'; end if;
-  if p_date > current_date then raise exception 'A data da passagem não pode ser futura'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch = 'adulto' then raise exception 'passagem_e_so_de_jovens'; end if;
+  if not a.active then raise exception 'associado_desligado_reingresse_antes_da_passagem'; end if;
+  if p_date is null then raise exception 'informe_a_data_da_passagem'; end if;
+  if p_date > current_date then raise exception 'a_data_da_passagem_nao_pode_ser_futura'; end if;
   next_branch := public.associates_next_branch(a.branch);
   if p_branch is distinct from next_branch then
-    raise exception 'A passagem é para o ramo seguinte (%); para corrigir ramo, seção ou equipe, edite o cadastro', next_branch;
+    raise exception '%', public.err('a_passagem_e_para_o_ramo_seguinte_para_corrigir_ramo_secao', jsonb_build_array(next_branch));
   end if;
   perform public.associates_check_placement(a.group_id, p_branch, p_section_id, p_patrol_id);
   insert into public.associate_moves(group_id, associate_id, move_date, from_branch, to_branch, from_section_id, to_section_id, to_patrol_id, created_by)
@@ -1339,7 +1339,7 @@ CREATE FUNCTION public.associates_quarantine(p_group_id uuid) RETURNS TABLE(id u
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao'; end if;
   return query
     select a.id, a.name, a.branch, a.active, a.deletion_due_on, a.deletion_requested_at, u.email::text, a.deletion_reason
     from public.associates a left join auth.users u on u.id = a.deletion_requested_by
@@ -1374,13 +1374,13 @@ CREATE FUNCTION public.associates_rejoin(p_associate_id uuid, p_date date, p_rea
 declare a public.associates%rowtype; last_exit date;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.active then raise exception 'O associado já está ativo'; end if;
-  if p_date is null then raise exception 'Informe a data do reingresso'; end if;
-  if p_date > current_date then raise exception 'A data do reingresso não pode ser futura'; end if;
-  if char_length(trim(p_reason)) > 120 then raise exception 'Motivo: no máximo 120 caracteres'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.active then raise exception 'o_associado_ja_esta_ativo'; end if;
+  if p_date is null then raise exception 'informe_a_data_do_reingresso'; end if;
+  if p_date > current_date then raise exception 'a_data_do_reingresso_nao_pode_ser_futura'; end if;
+  if char_length(trim(p_reason)) > 120 then raise exception 'motivo_no_maximo_120_caracteres'; end if;
   select max(movement_date) into last_exit from public.associate_movements where associate_id = a.id and kind = 'saida';
-  if p_date < last_exit then raise exception 'O reingresso não pode ser antes do último desligamento (%)', to_char(last_exit, 'DD/MM/YYYY'); end if;
+  if p_date < last_exit then raise exception '%', public.err('o_reingresso_nao_pode_ser_antes_do_ultimo_desligamento', jsonb_build_array(to_char(last_exit, 'DD/MM/YYYY'))); end if;
   insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason, created_by)
   values (a.group_id, a.id, p_date, 'entrada', nullif(trim(p_reason), ''), auth.uid());
   update public.associates set active = true, updated_at = now() where id = a.id;
@@ -1402,15 +1402,15 @@ CREATE FUNCTION public.associates_request_deletion(p_associate_id uuid, p_reason
 declare a public.associates%rowtype; clean_reason text := nullif(regexp_replace(trim(coalesce(p_reason, '')), '\s+', ' ', 'g'), ''); due date;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.deletion_due_on is not null then raise exception 'A exclusão deste associado já foi pedida'; end if;
-  if clean_reason is null then raise exception 'Informe o motivo da exclusão'; end if;
-  if char_length(clean_reason) > 200 then raise exception 'Motivo: no máximo 200 caracteres'; end if;
+  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.deletion_due_on is not null then raise exception 'a_exclusao_deste_associado_ja_foi_pedida'; end if;
+  if clean_reason is null then raise exception 'informe_o_motivo_da_exclusao'; end if;
+  if char_length(clean_reason) > 200 then raise exception 'motivo_no_maximo_200_caracteres'; end if;
   if exists (select 1 from public.entry_splits where associate_id = a.id) or exists (select 1 from public.debts where associate_id = a.id) then
-    raise exception 'Tem lançamentos ou dívidas no Financeiro: mova-os para o associado correto (Detalhamento) antes de excluir';
+    raise exception 'tem_lancamentos_ou_dividas_no_financeiro_mova_os_para_o';
   end if;
   if exists (select 1 from public.memberships where associate_id = a.id) then
-    raise exception 'Está ligado a um acesso: desvincule em Usuários antes de excluir';
+    raise exception 'esta_ligado_a_um_acesso_desvincule_em_usuarios_antes_de';
   end if;
   due := current_date + public.associates_deletion_days();
   update public.associates set deletion_due_on = due, deletion_requested_at = now(), deletion_requested_by = auth.uid(),
@@ -1434,7 +1434,7 @@ CREATE FUNCTION public.associates_review(p_group_id uuid, p_associate_ids uuid[]
     AS $$
 declare done_id uuid; total integer := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para revisar associados neste grupo'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_revisar_associados_neste_grupo'; end if;
   for done_id in
     update public.associates set review_status = 'revisado', reviewed_by = auth.uid(), reviewed_at = now()
     where group_id = p_group_id and id = any(p_associate_ids) and review_status = 'para_revisar'
@@ -1518,7 +1518,7 @@ CREATE FUNCTION public.associates_seed_control_items(p_group_id uuid) RETURNS in
     AS $$
 declare created int;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para alterar itens de controle neste grupo'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo'; end if;
   created := public.control_items_seed(p_group_id);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'control_items.seeded', 'control_item', p_group_id::text, jsonb_build_object('created', created));
@@ -1538,10 +1538,10 @@ CREATE FUNCTION public.associates_set_transition(p_associate_id uuid, p_date dat
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.branch = 'adulto' then raise exception 'Adultos não têm transição de ramo'; end if;
-  if not a.active then raise exception 'O associado está desligado'; end if;
-  if p_date > (now() at time zone 'America/Sao_Paulo')::date then raise exception 'A data de início não pode ser no futuro'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch = 'adulto' then raise exception 'adultos_nao_tem_transicao_de_ramo'; end if;
+  if not a.active then raise exception 'o_associado_esta_desligado'; end if;
+  if p_date > (now() at time zone 'America/Sao_Paulo')::date then raise exception 'a_data_de_inicio_nao_pode_ser_no_futuro'; end if;
   update public.associates set transition_started_on = p_date, updated_at = now() where id = p_associate_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (a.group_id, auth.uid(), case when p_date is null then 'associate.transition_cleared' else 'associate.transition_started' end,
@@ -1611,15 +1611,15 @@ CREATE FUNCTION public.associates_update(p_associate_id uuid, p_name text, p_bir
 declare a public.associates%rowtype; before_state jsonb; clean_name text; clean_nickname text := nullif(trim(coalesce(p_nickname, '')), '');
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   clean_name := public.associates_check_details(p_name, p_birth_date, p_promise_date, p_joined_on, p_notes);
-  if p_registration is null then raise exception 'Escolha o registro (provisório ou definitivo)'; end if;
-  if char_length(clean_nickname) > 8 then raise exception 'Apelido: no máximo 8 caracteres'; end if;
+  if p_registration is null then raise exception 'escolha_o_registro_provisorio_ou_definitivo'; end if;
+  if char_length(clean_nickname) > 8 then raise exception 'apelido_no_maximo_8_caracteres'; end if;
   if p_branch is not null then
     perform public.associates_check_placement(a.group_id, p_branch, p_section_id, p_patrol_id);
     if a.branch = 'adulto' and p_branch <> 'adulto' and exists (
       select 1 from public.associate_functions f where f.associate_id = a.id and (f.ended_on is null or f.ended_on > current_date)) then
-      raise exception 'Adulto com função ativa: encerre as funções antes de mudar o ramo';
+      raise exception 'adulto_com_funcao_ativa_encerre_as_funcoes_antes_de_mudar_o';
     end if;
   end if;
   before_state := public.associate_snapshot(p_associate_id);
@@ -1649,18 +1649,18 @@ declare f public.associate_functions%rowtype; a public.associates%rowtype; befor
   clean_title text := nullif(regexp_replace(trim(coalesce(p_title, '')), '\s+', ' ', 'g'), '');
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'Função não encontrada ou sem permissão'; end if;
+  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
   select * into a from public.associates where id = f.associate_id;
-  if a.branch <> 'adulto' then raise exception 'Só adultos têm função'; end if;
-  if p_kind is null then raise exception 'Escolha o tipo da função'; end if;
+  if a.branch <> 'adulto' then raise exception 'so_adultos_tem_funcao'; end if;
+  if p_kind is null then raise exception 'escolha_o_tipo_da_funcao'; end if;
   perform public.associates_check_function_section(f.group_id, p_kind, p_section_id, f.section_id);
-  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'Só a função de diretor é eleita'; end if;
-  if char_length(clean_title) > 80 then raise exception 'Cargo: no máximo 80 caracteres'; end if;
-  if p_started_on > current_date then raise exception 'O início da função não pode ser futuro'; end if;
-  if p_ended_on > current_date then raise exception 'O término da função não pode ser futuro'; end if;
-  if p_ended_on < p_started_on then raise exception 'O término não pode ser antes do início (%)', to_char(p_started_on, 'DD/MM/YYYY'); end if;
+  if coalesce(p_elected, false) and p_kind <> 'dirigente' then raise exception 'so_a_funcao_de_diretor_e_eleita'; end if;
+  if char_length(clean_title) > 80 then raise exception 'cargo_no_maximo_80_caracteres'; end if;
+  if p_started_on > current_date then raise exception 'o_inicio_da_funcao_nao_pode_ser_futuro'; end if;
+  if p_ended_on > current_date then raise exception 'o_termino_da_funcao_nao_pode_ser_futuro'; end if;
+  if p_ended_on < p_started_on then raise exception '%', public.err('o_termino_nao_pode_ser_antes_do_inicio', jsonb_build_array(to_char(p_started_on, 'DD/MM/YYYY'))); end if;
   if (p_ended_on is null or p_ended_on > current_date) and public.associates_function_taken(a.id, p_kind, p_section_id, clean_title, f.id) then
-    raise exception 'O associado já tem esta função ativa';
+    raise exception 'o_associado_ja_tem_esta_funcao_ativa';
   end if;
   before_state := public.associate_function_snapshot(f.id);
   update public.associate_functions set kind = p_kind, section_id = p_section_id, title = clean_title, started_on = p_started_on,
@@ -1828,6 +1828,21 @@ $$;
 
 
 --
+-- Name: err(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- Mensagens de erro: o banco só manda a chave; o texto para o usuário fica no app (lib/db-errors.json).
+-- Sem parâmetros: raise exception 'chave';
+-- Com parâmetros: raise exception '%', public.err('chave', jsonb_build_array(a, b)); -- {1}, {2} no texto
+CREATE FUNCTION public.err(p_key text, p_args jsonb DEFAULT '[]'::jsonb) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('key', p_key, 'args', coalesce(p_args, '[]'::jsonb))::text;
+$$;
+
+
+--
 -- Name: bulk_audit_entries(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1861,8 +1876,8 @@ CREATE FUNCTION public.bulk_ids(p_ids uuid[], p_what text) RETURNS uuid[]
 declare ids uuid[];
 begin
   select coalesce(array_agg(distinct x), '{}') into ids from unnest(p_ids) x where x is not null;
-  if cardinality(ids) = 0 then raise exception 'Selecione ao menos um %', p_what; end if;
-  if cardinality(ids) > 500 then raise exception 'Seleção grande demais: no máximo 500 de cada vez'; end if;
+  if cardinality(ids) = 0 then raise exception '%', public.err('selecione_ao_menos_um', jsonb_build_array(p_what)); end if;
+  if cardinality(ids) > 500 then raise exception 'selecao_grande_demais_no_maximo_500_de_cada_vez'; end if;
   return ids;
 end;
 $$;
@@ -1878,14 +1893,14 @@ CREATE FUNCTION public.bulk_lock_entries(p_group_id uuid, p_entry_ids uuid[]) RE
     AS $$
 BEGIN
   IF NOT public.can_admin_finance(p_group_id) THEN
-    RAISE EXCEPTION 'ações em lote são do administrador do Financeiro';
+    raise exception 'acoes_em_lote_sao_do_administrador_do_financeiro';
   END IF;
   PERFORM 1 FROM public.ledger_entries WHERE id = ANY(p_entry_ids) ORDER BY id FOR UPDATE;
   IF (
     SELECT count(*) FROM public.ledger_entries
     WHERE id = ANY(p_entry_ids) AND group_id = p_group_id
   ) <> cardinality(p_entry_ids) THEN
-    RAISE EXCEPTION 'Lançamento não encontrado ou sem permissão';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao';
   END IF;
 END;
 $$;
@@ -2129,7 +2144,7 @@ begin
   if new.transfer and not exists (
     select 1 from public.categories p where p.id = new.parent_id and p.parent_id is null and p.code is not null
   ) then
-    raise exception 'A rubrica % (simples transferência) fica direto abaixo de 1 Receitas ou 2 Despesas', new.name;
+    raise exception '%', public.err('a_rubrica_simples_transferencia_fica_direto_abaixo_de_1', jsonb_build_array(new.name));
   end if;
   return new;
 end;
@@ -2206,10 +2221,10 @@ CREATE FUNCTION public.check_category_kind_fits(p_ids uuid[], p_kind public.cate
     AS $$
 begin
   if p_kind = 'receita' and exists (select 1 from public.entry_splits where category_id = any(p_ids) and amount_cents < 0) then
-    raise exception 'Há rateios de despesa (saída) nesta rubrica ou nas de baixo: ela não pode ir para Receitas';
+    raise exception 'ha_rateios_de_despesa_saida_nesta_rubrica_ou_nas_de_baixo';
   end if;
   if p_kind = 'despesa' and exists (select 1 from public.entry_splits where category_id = any(p_ids) and amount_cents > 0) then
-    raise exception 'Há rateios de receita (entrada) nesta rubrica ou nas de baixo: ela não pode ir para Despesas';
+    raise exception 'ha_rateios_de_receita_entrada_nesta_rubrica_ou_nas_de_baixo';
   end if;
 end;
 $$;
@@ -2253,10 +2268,10 @@ CREATE FUNCTION public.check_category_parent(p_group_id uuid, p_parent_id uuid, 
 declare parent public.categories;
 begin
   select * into parent from public.categories where id = p_parent_id and group_id = p_group_id;
-  if parent.id is null then raise exception 'Rubrica pai não encontrada'; end if;
-  if parent.code is null then raise exception 'A rubrica pai precisa estar na árvore (ter código)'; end if;
+  if parent.id is null then raise exception 'rubrica_pai_nao_encontrada'; end if;
+  if parent.code is null then raise exception 'a_rubrica_pai_precisa_estar_na_arvore_ter_codigo'; end if;
   if array_length(public.category_code_key(parent.code), 1) + 1 + p_height > 5 then
-    raise exception 'A árvore de rubricas tem no máximo 5 níveis (ex.: 2.1.1.1.1)';
+    raise exception 'a_arvore_de_rubricas_tem_no_maximo_5_niveis_ex_2_1_1_1_1';
   end if;
   return parent;
 end;
@@ -2290,7 +2305,7 @@ CREATE FUNCTION public.client_submission_record(p_group_id uuid, p_client_key uu
     AS $$
 begin
   if not public.client_submission_allowed(p_group_id, p_kind) then
-    raise exception 'Sem permissão para registrar.' using errcode = '42501';
+    raise exception 'sem_permissao_para_registrar' using errcode = '42501';
   end if;
   insert into public.client_submissions (group_id, client_key, kind, result_id)
   values (p_group_id, p_client_key, p_kind, p_result_id)
@@ -2352,11 +2367,11 @@ declare
   item_status public.fee_status;
   done int := 0;
 begin
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Nenhuma sugestão'; end if;
-  if jsonb_array_length(p_items) > 5000 then raise exception 'Sugestões demais de uma vez'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'nenhuma_sugestao'; end if;
+  if jsonb_array_length(p_items) > 5000 then raise exception 'sugestoes_demais_de_uma_vez'; end if;
   for item, idx in select value, ordinality from jsonb_array_elements(p_items) with ordinality
   loop
-    if coalesce(item->>'status', 'pago') not in ('pago', 'atencao') then raise exception 'Sugestão %: status inválido', idx; end if;
+    if coalesce(item->>'status', 'pago') not in ('pago', 'atencao') then raise exception '%', public.err('sugestao_status_invalido', jsonb_build_array(idx)); end if;
     item_status := coalesce(item->>'status', 'pago')::public.fee_status;
     select coalesce(array_agg(rs.split_id), '{}') into existing_splits
     from public.fee_records r join public.fee_record_splits rs on rs.fee_record_id = r.id
@@ -2365,7 +2380,7 @@ begin
       perform public.set_fee_record((item->>'associateId')::uuid, (item->>'year')::int, (item->>'month')::int, item_status,
         left(item->>'note', 200), existing_splits || (item->>'splitId')::uuid);
     exception when others then
-      raise exception 'Sugestão %: %', idx, sqlerrm;
+      raise exception '%', public.err('sugestao', jsonb_build_array(idx, sqlerrm));
     end;
     done := done + 1;
   end loop;
@@ -2396,23 +2411,23 @@ CREATE FUNCTION public.control_item_check(p_group_id uuid, p_item_id uuid, p_nam
     AS $$
 declare clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g'); x jsonb; seen text[] := '{}';
 begin
-  if char_length(clean_name) not between 2 and 80 then raise exception 'Informe um nome com 2 a 80 caracteres'; end if;
-  if p_kind is null then raise exception 'Escolha o tipo do item'; end if;
-  if p_directorate is null then raise exception 'Escolha a diretoria'; end if;
-  if p_audiences is null or jsonb_typeof(p_audiences) <> 'array' or jsonb_array_length(p_audiences) = 0 then raise exception 'Escolha a quem o item se aplica'; end if;
+  if char_length(clean_name) not between 2 and 80 then raise exception 'informe_um_nome_com_2_a_80_caracteres'; end if;
+  if p_kind is null then raise exception 'escolha_o_tipo_do_item'; end if;
+  if p_directorate is null then raise exception 'escolha_a_diretoria'; end if;
+  if p_audiences is null or jsonb_typeof(p_audiences) <> 'array' or jsonb_array_length(p_audiences) = 0 then raise exception 'escolha_a_quem_o_item_se_aplica'; end if;
   for x in select value from jsonb_array_elements(p_audiences) loop
     if jsonb_typeof(x) <> 'object' or not pg_input_is_valid(coalesce(x->>'audience', ''), 'public.control_audience') then
-      raise exception 'Público inválido';
+      raise exception 'publico_invalido';
     end if;
-    if (x->>'audience') = any(seen) then raise exception 'Público repetido: %', x->>'audience'; end if;
+    if (x->>'audience') = any(seen) then raise exception '%', public.err('publico_repetido', jsonb_build_array(x->>'audience')); end if;
     seen := seen || (x->>'audience');
     if nullif(x->>'initial_status', '') is not null and not pg_input_is_valid(x->>'initial_status', 'public.control_status') then
-      raise exception 'Valor inicial inválido';
+      raise exception 'valor_inicial_invalido';
     end if;
   end loop;
-  if p_validity_months is not null and p_validity_months not between 1 and 120 then raise exception 'Validade: de 1 a 120 meses'; end if;
+  if p_validity_months is not null and p_validity_months not between 1 and 120 then raise exception 'validade_de_1_a_120_meses'; end if;
   if exists (select 1 from public.control_items where group_id = p_group_id and lower(name) = lower(clean_name) and id is distinct from p_item_id) then
-    raise exception 'Já existe o item %', clean_name;
+    raise exception '%', public.err('ja_existe_o_item', jsonb_build_array(clean_name));
   end if;
   return clean_name;
 end;
@@ -2432,7 +2447,7 @@ DECLARE
   clean_name text;
 BEGIN
   IF NOT public.can_manage_associates(p_group_id) THEN
-    RAISE EXCEPTION 'Sem permissão para alterar itens de controle neste grupo';
+    raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo';
   END IF;
   clean_name := public.control_item_check(p_group_id, NULL, p_name, p_kind, p_directorate, p_audiences, p_validity_months);
   INSERT INTO public.control_items(group_id, name, kind, value_kind, allow_no, directorate, validity_months, remove_on_leave, position)
@@ -2462,7 +2477,7 @@ BEGIN
   IF NEW.initial_status = 'nao' AND NOT EXISTS (
     SELECT 1 FROM public.control_items WHERE id = NEW.item_id AND allow_no
   ) THEN
-    RAISE EXCEPTION 'O item não permite o valor inicial Não';
+    raise exception 'o_item_nao_permite_o_valor_inicial_nao';
   END IF;
   RETURN NEW;
 END;
@@ -2480,8 +2495,8 @@ CREATE FUNCTION public.control_item_place(p_item_id uuid, p_position integer, p_
 declare item public.control_items%rowtype; target_dir public.directorate; total int; target int; old_position int;
 begin
   select * into item from public.control_items where id = p_item_id for update;
-  if item.id is null or not public.can_manage_associates(item.group_id) then raise exception 'Item não encontrado ou sem permissão'; end if;
-  if p_position is null then raise exception 'Informe a posição'; end if;
+  if item.id is null or not public.can_manage_associates(item.group_id) then raise exception 'item_nao_encontrado_ou_sem_permissao'; end if;
+  if p_position is null then raise exception 'informe_a_posicao'; end if;
   target_dir := coalesce(p_directorate, item.directorate);
   perform public.control_items_renumber(item.group_id, item.directorate);
   select position into old_position from public.control_items where id = item.id;
@@ -2585,7 +2600,7 @@ DECLARE
 BEGIN
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id FOR UPDATE;
   IF item.id IS NULL OR NOT public.can_manage_associates(item.group_id) THEN
-    RAISE EXCEPTION 'Item não encontrado ou sem permissão';
+    raise exception 'item_nao_encontrado_ou_sem_permissao';
   END IF;
   clean_name := public.control_item_check(
     item.group_id, item.id, p_name, p_kind, p_directorate, p_audiences, p_validity_months
@@ -2766,21 +2781,23 @@ CREATE FUNCTION public.control_status_check(p_group_id uuid, p_item_id uuid, p_a
     SET search_path TO ''
     AS $$
 DECLARE
+  -- Importação (exportar tudo → importar): OK sem data, de antes da regra, volta como estava.
+  restoring boolean := current_setting('geas.importing', true) = 'on';
   item public.control_items%rowtype;
 BEGIN
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id AND group_id = p_group_id;
-  IF item.id IS NULL THEN RAISE EXCEPTION 'Item de controle não encontrado'; END IF;
-  IF NOT item.active THEN RAISE EXCEPTION 'O item % está desativado', item.name; END IF;
+  IF item.id IS NULL THEN raise exception 'item_de_controle_nao_encontrado'; END IF;
+  IF NOT item.active THEN raise exception '%', public.err('o_item_esta_desativado', jsonb_build_array(item.name)); END IF;
   IF p_audience IS NULL OR NOT public.control_item_applies(item.id, p_audience) THEN
-    RAISE EXCEPTION 'O item % não se aplica a este %', item.name, p_who;
+    raise exception '%', public.err('o_item_nao_se_aplica_a_este', jsonb_build_array(item.name, p_who));
   END IF;
   IF p_status = 'nao' AND NOT item.allow_no THEN
-    RAISE EXCEPTION 'O item % não permite o valor Não', item.name;
+    raise exception '%', public.err('o_item_nao_permite_o_valor_nao', jsonb_build_array(item.name));
   END IF;
   IF p_value_year IS NOT NULL AND item.value_kind <> 'ano' THEN
-    RAISE EXCEPTION 'O item % não guarda ano', item.name;
+    raise exception '%', public.err('o_item_nao_guarda_ano', jsonb_build_array(item.name));
   END IF;
-  IF p_value_year NOT BETWEEN 1900 AND 2100 THEN RAISE EXCEPTION 'Ano: de 1900 a 2100'; END IF;
+  IF p_value_year NOT BETWEEN 1900 AND 2100 THEN raise exception 'ano_de_1900_a_2100'; END IF;
 
   o_status := COALESCE(
     p_status,
@@ -2793,31 +2810,31 @@ BEGIN
   );
   IF o_status IS NULL THEN
     RAISE EXCEPTION '%', CASE item.value_kind
-      WHEN 'ano' THEN 'Informe o ano ou escolha a situação'
-      WHEN 'data' THEN 'Informe a data ou escolha a situação'
-      WHEN 'data_registro' THEN 'Informe a data ou escolha a situação'
-      WHEN 'data_etapa' THEN 'Informe a data de início ou escolha a situação'
-      ELSE 'Escolha a situação'
+      WHEN 'ano' THEN 'informe_o_ano_ou_escolha_a_situacao'
+      WHEN 'data' THEN 'informe_a_data_ou_escolha_a_situacao'
+      WHEN 'data_registro' THEN 'informe_a_data_ou_escolha_a_situacao'
+      WHEN 'data_etapa' THEN 'informe_a_data_de_inicio_ou_escolha_a_situacao'
+      ELSE 'escolha_a_situacao'
     END;
   END IF;
-  IF p_status_date > CURRENT_DATE THEN RAISE EXCEPTION 'A data da situação não pode ser futura'; END IF;
-  IF item.value_kind = 'data_registro' AND o_status = 'ok' AND p_status_date IS NULL THEN
-    RAISE EXCEPTION 'Informe a data do registro';
+  IF p_status_date > CURRENT_DATE THEN raise exception 'a_data_da_situacao_nao_pode_ser_futura'; END IF;
+  IF item.value_kind = 'data_registro' AND o_status = 'ok' AND p_status_date IS NULL AND NOT restoring THEN
+    raise exception 'informe_a_data_do_registro';
   END IF;
-  IF item.value_kind = 'data' AND o_status = 'ok' AND p_valid_until IS NULL THEN
-    RAISE EXCEPTION 'Informe a data';
+  IF item.value_kind = 'data' AND o_status = 'ok' AND p_valid_until IS NULL AND NOT restoring THEN
+    raise exception 'informe_a_data';
   END IF;
-  IF item.value_kind = 'data_etapa' AND o_status = 'ok' AND p_status_date IS NULL THEN
-    RAISE EXCEPTION 'Informe a data de início do estágio';
+  IF item.value_kind = 'data_etapa' AND o_status = 'ok' AND p_status_date IS NULL AND NOT restoring THEN
+    raise exception 'informe_a_data_de_inicio_do_estagio';
   END IF;
-  IF char_length(p_note) > 200 THEN RAISE EXCEPTION 'Observação: no máximo 200 caracteres'; END IF;
+  IF char_length(p_note) > 200 THEN raise exception 'observacao_no_maximo_200_caracteres'; END IF;
 
   o_valid_until := p_valid_until;
   IF o_status = 'ok' AND o_valid_until IS NULL AND item.validity_months IS NOT NULL THEN
     o_valid_until := (COALESCE(p_status_date, CURRENT_DATE) + make_interval(months => item.validity_months))::date;
   END IF;
   IF item.value_kind NOT IN ('data', 'data_registro') AND o_valid_until < p_status_date THEN
-    RAISE EXCEPTION 'A validade não pode ser antes da data';
+    raise exception 'a_validade_nao_pode_ser_antes_da_data';
   END IF;
 END;
 $$;
@@ -2834,7 +2851,7 @@ CREATE FUNCTION public.control_status_clear(p_associate_id uuid, p_item_id uuid)
 declare associate_group uuid; before_state jsonb;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_write_associates(associate_group) then raise exception 'Associado não encontrado ou sem permissão'; end if;
+  if associate_group is null or not public.can_write_associates(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.control_status_snapshot(p_associate_id, p_item_id);
   if before_state is null then return; end if;
   delete from public.control_statuses where associate_id = p_associate_id and item_id = p_item_id;
@@ -2855,7 +2872,7 @@ CREATE FUNCTION public.control_status_clear_relative(p_relative_id uuid, p_item_
 declare relative_group uuid; before_state jsonb;
 begin
   select group_id into relative_group from public.relatives where id = p_relative_id;
-  if relative_group is null or not public.can_write_associates(relative_group) then raise exception 'Responsável não encontrado ou sem permissão'; end if;
+  if relative_group is null or not public.can_write_associates(relative_group) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.control_status_snapshot_relative(p_relative_id, p_item_id);
   if before_state is null then return; end if;
   delete from public.control_statuses where relative_id = p_relative_id and item_id = p_item_id;
@@ -2876,7 +2893,7 @@ CREATE FUNCTION public.control_status_set(p_associate_id uuid, p_item_id uuid, p
 declare a public.associates%rowtype; before_state jsonb; checked record; clean_note text := nullif(trim(coalesce(p_note, '')), '');
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
+  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   select * into checked from public.control_status_check(a.group_id, p_item_id, case
     when a.branch = 'pioneiro' and not public.control_item_applies(p_item_id, 'jovem')
       then 'responsavel'::public.control_audience
@@ -2905,7 +2922,7 @@ CREATE FUNCTION public.control_status_set_relative(p_relative_id uuid, p_item_id
 declare r public.relatives%rowtype; before_state jsonb; checked record; clean_note text := nullif(trim(coalesce(p_note, '')), '');
 begin
   select * into r from public.relatives where id = p_relative_id;
-  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'Responsável não encontrado ou sem permissão'; end if;
+  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   select * into checked from public.control_status_check(r.group_id, p_item_id, 'responsavel', 'responsável', p_status, p_status_date, p_valid_until, clean_note, p_value_year);
   before_state := public.control_status_snapshot_relative(r.id, p_item_id);
   insert into public.control_statuses(group_id, relative_id, item_id, status, status_date, valid_until, value_year, note, updated_by, updated_at)
@@ -2961,7 +2978,7 @@ DECLARE
   changed integer := 0;
 BEGIN
   IF p_people IS NULL OR jsonb_typeof(p_people) <> 'array' OR jsonb_array_length(p_people) NOT BETWEEN 1 AND 1000 THEN
-    RAISE EXCEPTION 'A lista de pessoas é inválida.';
+    raise exception 'a_lista_de_pessoas_e_invalida';
   END IF;
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_people) x(value)
@@ -2969,56 +2986,56 @@ BEGIN
       OR COALESCE(jsonb_typeof(value->'id'), '') <> 'string'
       OR COALESCE(value->>'id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       OR COALESCE(jsonb_typeof(value->'relative'), '') <> 'boolean'
-  ) THEN RAISE EXCEPTION 'A lista de pessoas é inválida.'; END IF;
+  ) THEN raise exception 'a_lista_de_pessoas_e_invalida'; END IF;
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_people) x(value)
     GROUP BY value->>'id', value->>'relative' HAVING count(*) > 1
-  ) THEN RAISE EXCEPTION 'Pessoa repetida na lista.'; END IF;
+  ) THEN raise exception 'pessoa_repetida_na_lista'; END IF;
 
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id FOR UPDATE;
-  IF NOT FOUND OR NOT item.active THEN RAISE EXCEPTION 'Item de controle não encontrado ou inativo.'; END IF;
+  IF NOT FOUND OR NOT item.active THEN raise exception 'item_de_controle_nao_encontrado_ou_inativo'; END IF;
   IF NOT public.can_manage_associates(item.group_id) THEN
-    RAISE EXCEPTION 'Sem permissão para padronizar o controle.';
+    raise exception 'sem_permissao_para_padronizar_o_controle';
   END IF;
   IF p_status = 'nao' AND NOT item.allow_no THEN
-    RAISE EXCEPTION 'O item não permite o valor Não.';
+    raise exception 'o_item_nao_permite_o_valor_nao_2';
   END IF;
   IF p_value_year IS NOT NULL AND item.value_kind <> 'ano' THEN
-    RAISE EXCEPTION 'O item não guarda ano.';
+    raise exception 'o_item_nao_guarda_ano_2';
   END IF;
 
   CASE item.value_kind
     WHEN 'situacao' THEN
       IF p_status IS NULL OR p_valid_until IS NOT NULL OR p_value_year IS NOT NULL THEN
-        RAISE EXCEPTION 'Informe uma situação compatível com a coluna.';
+        raise exception 'informe_uma_situacao_compativel_com_a_coluna';
       END IF;
     WHEN 'ano' THEN
       IF p_valid_until IS NOT NULL OR
         (p_status = 'nao' AND p_value_year IS NOT NULL) OR
         (p_status IS NULL OR p_status = 'ok') AND (p_value_year IS NULL OR p_value_year NOT BETWEEN 1900 AND 2100) OR
         p_status NOT IN ('nao', 'ok') AND p_value_year IS NOT NULL THEN
-        RAISE EXCEPTION 'Informe um ano compatível com a coluna.';
+        raise exception 'informe_um_ano_compativel_com_a_coluna';
       END IF;
     WHEN 'data' THEN
       IF p_value_year IS NOT NULL OR
         (p_status = 'nao' AND p_valid_until IS NOT NULL) OR
         (p_status IS NULL OR p_status = 'ok') AND p_valid_until IS NULL OR
         p_status NOT IN ('nao', 'ok') AND p_valid_until IS NOT NULL THEN
-        RAISE EXCEPTION 'Informe uma data compatível com a coluna.';
+        raise exception 'informe_uma_data_compativel_com_a_coluna';
       END IF;
     WHEN 'data_registro' THEN
       IF p_value_year IS NOT NULL OR p_valid_until IS NOT NULL OR
         (p_status = 'nao' AND p_status_date IS NOT NULL) OR
         (p_status IS NULL OR p_status = 'ok') AND p_status_date IS NULL OR
         p_status NOT IN ('nao', 'ok') AND p_status_date IS NOT NULL THEN
-        RAISE EXCEPTION 'Informe uma data ou situação compatível com a coluna.';
+        raise exception 'informe_uma_data_ou_situacao_compativel_com_a_coluna';
       END IF;
     WHEN 'data_etapa' THEN
       IF p_value_year IS NOT NULL OR p_valid_until IS NOT NULL OR
         p_status IN ('pendente', 'ok') AND p_status_date IS NULL OR
         p_status NOT IN ('pendente', 'ok') AND p_status_date IS NOT NULL OR
         p_status IS NULL AND p_status_date IS NULL THEN
-        RAISE EXCEPTION 'Informe a data de início ou uma situação compatível com a coluna.';
+        raise exception 'informe_a_data_de_inicio_ou_uma_situacao_compativel_com_a';
       END IF;
   END CASE;
 
@@ -3181,10 +3198,10 @@ CREATE FUNCTION public.create_account(p_group_id uuid, p_name text, p_kind publi
     AS $$
 declare new_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar contas neste grupo'; end if;
-  if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'Informe o nome da conta'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_contas_neste_grupo'; end if;
+  if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'informe_o_nome_da_conta'; end if;
   if exists (select 1 from public.accounts where group_id = p_group_id and lower(name) = lower(trim(p_name))) then
-    raise exception 'Já existe uma conta com esse nome';
+    raise exception 'ja_existe_uma_conta_com_esse_nome';
   end if;
   insert into public.accounts(group_id, name, kind, bank, branch, number, opening_balance_cents, opening_date, ledger_code)
   values (p_group_id, trim(p_name), coalesce(p_kind, 'corrente'), nullif(trim(p_bank), ''), nullif(trim(p_branch), ''),
@@ -3207,8 +3224,8 @@ CREATE FUNCTION public.create_category(p_group_id uuid, p_parent_id uuid, p_name
     AS $$
 declare new_id uuid; parent public.categories;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar rubricas neste grupo'; end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'Informe um nome com 2 a 100 caracteres'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'informe_um_nome_com_2_a_100_caracteres'; end if;
   parent := public.check_category_parent(p_group_id, p_parent_id, 0);
   insert into public.categories(group_id, parent_id, position, name, ledger_code, kind)
   values (p_group_id, parent.id, public.next_category_position(parent.id), trim(p_name), nullif(trim(p_ledger_code), ''), parent.kind)
@@ -3243,24 +3260,24 @@ declare
   position_ integer;
   result uuid[] := '{}';
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'Sem permissão para lançar no Financeiro'; end if;
-  if p_debt_date is null then raise exception 'Informe a data'; end if;
-  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'Informe ao menos uma linha de dívida'; end if;
+  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
+  if p_debt_date is null then raise exception 'informe_a_data'; end if;
+  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'informe_ao_menos_uma_linha_de_divida'; end if;
   for line in select value from jsonb_array_elements(p_lines) loop
     line_associate := nullif(line->>'associate_id', '')::uuid;
     line_category := nullif(line->>'category_id', '')::uuid;
     line_description := nullif(trim(line->>'description'), '');
     has_items := jsonb_typeof(line->'items') = 'array' and jsonb_array_length(line->'items') > 0;
     if not exists (select 1 from public.associates where id = line_associate and group_id = p_group_id and active) then
-      raise exception 'Escolha o associado de cada linha de dívida';
+      raise exception 'escolha_o_associado_de_cada_linha_de_divida';
     end if;
     if not exists (select 1 from public.categories where id = line_category and group_id = p_group_id and active and kind = 'receita') then
-      raise exception 'Escolha a rubrica de receita de cada linha de dívida';
+      raise exception 'escolha_a_rubrica_de_receita_de_cada_linha_de_divida';
     end if;
-    if line_description is null or char_length(line_description) not between 2 and 200 then raise exception 'Descrição: de 2 a 200 caracteres'; end if;
-    if has_items and not public.category_sells_items(line_category) then raise exception 'A rubrica da linha “%” não vende itens do inventário', line_description; end if;
+    if line_description is null or char_length(line_description) not between 2 and 200 then raise exception 'descricao_de_2_a_200_caracteres'; end if;
+    if has_items and not public.category_sells_items(line_category) then raise exception '%', public.err('a_rubrica_da_linha_nao_vende_itens_do_inventario', jsonb_build_array(line_description)); end if;
     line_amount := coalesce(nullif(line->>'amount_cents', '')::bigint, 0);
-    if not has_items and line_amount <= 0 then raise exception 'Informe o valor da linha “%”', line_description; end if;
+    if not has_items and line_amount <= 0 then raise exception '%', public.err('informe_o_valor_da_linha', jsonb_build_array(line_description)); end if;
 
     perform 1 from public.debts where associate_id = line_associate for update;
     insert into public.debts(group_id, associate_id, debt_date, amount_cents, description, category_id, origin, created_by, updated_by)
@@ -3273,15 +3290,15 @@ begin
       for item in select value from jsonb_array_elements(line->'items') loop
         item_lot := null;
         select * into item_lot from public.inventory_lots where id = nullif(item->>'lot_id', '')::uuid and group_id = p_group_id and for_sale;
-        if item_lot.id is null then raise exception 'Lote à venda inválido'; end if;
-        if coalesce((item->>'quantity')::integer, 0) <= 0 then raise exception 'Informe a quantidade de cada item vendido'; end if;
-        if (item->>'unit_price_cents')::bigint is null or (item->>'unit_price_cents')::bigint < 0 then raise exception 'Informe o preço de cada item vendido'; end if;
+        if item_lot.id is null then raise exception 'lote_a_venda_invalido'; end if;
+        if coalesce((item->>'quantity')::integer, 0) <= 0 then raise exception 'informe_a_quantidade_de_cada_item_vendido'; end if;
+        if (item->>'unit_price_cents')::bigint is null or (item->>'unit_price_cents')::bigint < 0 then raise exception 'informe_o_preco_de_cada_item_vendido'; end if;
         insert into public.entry_sale_items(group_id, debt_id, material_id, lot_id, quantity, unit_price_cents, position)
         values (p_group_id, line_id, item_lot.material_id, item_lot.id, (item->>'quantity')::integer, (item->>'unit_price_cents')::bigint, position_);
         total := total + (item->>'quantity')::integer * (item->>'unit_price_cents')::bigint;
         position_ := position_ + 1;
       end loop;
-      if total <= 0 then raise exception 'A venda precisa de valor maior que zero'; end if;
+      if total <= 0 then raise exception 'a_venda_precisa_de_valor_maior_que_zero'; end if;
       update public.debts set amount_cents = total where id = line_id;
       perform public.sync_sales(null, line_id);
     end if;
@@ -3311,17 +3328,17 @@ declare
   split_description text;
   created int := 0;
 begin
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Nenhuma linha selecionada'; end if;
-  if jsonb_array_length(p_items) > 500 then raise exception 'Crie no máximo 500 lançamentos por vez'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'nenhuma_linha_selecionada'; end if;
+  if jsonb_array_length(p_items) > 500 then raise exception 'crie_no_maximo_500_lancamentos_por_vez'; end if;
   for item, idx in select value, ordinality from jsonb_array_elements(p_items) with ordinality
   loop
     select * into line from public.statement_lines where id = (item->>'lineId')::uuid;
-    if line.id is null then raise exception 'Item %: linha do extrato não encontrada', idx; end if;
+    if line.id is null then raise exception '%', public.err('item_linha_do_extrato_nao_encontrada', jsonb_build_array(idx)); end if;
     category := nullif(item->>'categoryId', '')::uuid;
     if category is null then
       select id into category from public.categories
       where group_id = line.group_id and active and code = case when line.amount_cents > 0 then '1' else '2' end;
-      if category is null then raise exception 'Cadastre (ou reative) as rubricas raiz 1 Receitas e 2 Despesas'; end if;
+      if category is null then raise exception 'cadastre_ou_reative_as_rubricas_raiz_1_receitas_e_2_despesas'; end if;
     end if;
     entry_name := left(coalesce(nullif(trim(item->>'name'), ''), line.counterparty, line.description), 200);
     if char_length(entry_name) < 2 then entry_name := 'Extrato ' || to_char(line.line_date, 'DD/MM'); end if;
@@ -3332,7 +3349,7 @@ begin
         nullif(item->>'paymentMethodId', '')::uuid, null, false, line.amount_cents,
         jsonb_build_array(jsonb_build_object('category_id', category, 'amount_cents', line.amount_cents, 'description', split_description)));
     exception when others then
-      raise exception 'Linha de % (%): %', to_char(line.line_date, 'DD/MM/YYYY'), left(coalesce(line.counterparty, line.description), 40), sqlerrm;
+      raise exception '%', public.err('linha_de', jsonb_build_array(to_char(line.line_date, 'DD/MM/YYYY'), left(coalesce(line.counterparty, line.description), 40), sqlerrm));
     end;
     created := created + 1;
   end loop;
@@ -3354,9 +3371,9 @@ declare
   new_entry_id uuid;
 begin
   select * into line from public.statement_lines where id = p_statement_line_id for update;
-  if line.id is null or not public.can_edit_group(line.group_id) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
-  if line.status <> 'aberta' then raise exception 'A linha do extrato já foi conciliada ou ignorada'; end if;
-  if p_total_cents is distinct from line.amount_cents then raise exception 'O total do lançamento precisa ser igual ao valor da linha do extrato'; end if;
+  if line.id is null or not public.can_edit_group(line.group_id) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line.status <> 'aberta' then raise exception 'a_linha_do_extrato_ja_foi_conciliada_ou_ignorada'; end if;
+  if p_total_cents is distinct from line.amount_cents then raise exception 'o_total_do_lancamento_precisa_ser_igual_ao_valor_da_linha_do'; end if;
 
   new_entry_id := public.create_ledger_entry(line.group_id, coalesce(p_entry_date, line.line_date), p_name, p_payment_method_id,
     p_document, p_document_filed, p_total_cents, p_splits, line.account_id, p_notes);
@@ -3376,15 +3393,15 @@ CREATE FUNCTION public.create_ledger_entry(p_group_id uuid, p_entry_date date, p
     AS $$
 declare new_entry_id uuid; entry_account uuid;
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'Sem permissão para lançar neste grupo'; end if;
+  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_lancar_neste_grupo'; end if;
   perform public.validate_entry_totals(p_total_cents, p_splits);
   if not exists (select 1 from public.payment_methods where id = p_payment_method_id and group_id = p_group_id and active) then
-    raise exception 'Forma de pagamento inválida';
+    raise exception 'forma_de_pagamento_invalida';
   end if;
   if p_account_id is not null and not exists (select 1 from public.accounts where id = p_account_id and group_id = p_group_id and active) then
-    raise exception 'Conta inválida';
+    raise exception 'conta_invalida';
   end if;
-  if char_length(p_notes) > 2000 then raise exception 'Observações: no máximo 2.000 caracteres'; end if;
+  if char_length(p_notes) > 2000 then raise exception 'observacoes_no_maximo_2_000_caracteres'; end if;
   entry_account := public.resolve_entry_account(p_group_id, p_payment_method_id, p_account_id);
 
   insert into public.ledger_entries (group_id, entry_date, name, account_id, payment_method_id, document, document_filed, total_cents, created_by, notes)
@@ -3410,11 +3427,11 @@ declare section_group uuid; section_branch public.scout_branch; new_id uuid;
   clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id, branch into section_group, section_branch from public.sections where id = p_section_id;
-  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'Seção não encontrada ou sem permissão'; end if;
-  if section_branch not in ('lobinho', 'escoteiro', 'senior') then raise exception 'Esta seção não se divide em equipes'; end if;
-  if char_length(clean_name) not between 2 and 60 then raise exception 'Informe um nome de equipe com 2 a 60 caracteres'; end if;
+  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if section_branch not in ('lobinho', 'escoteiro', 'senior') then raise exception 'esta_secao_nao_se_divide_em_equipes'; end if;
+  if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_equipe_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.patrols where section_id = p_section_id and lower(name) = lower(clean_name)) then
-    raise exception 'Já existe a equipe % nesta seção', clean_name;
+    raise exception '%', public.err('ja_existe_a_equipe_nesta_secao', jsonb_build_array(clean_name));
   end if;
   insert into public.patrols(group_id, section_id, name) values (section_group, p_section_id, clean_name) returning id into new_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -3434,10 +3451,10 @@ CREATE FUNCTION public.create_payment_method(p_group_id uuid, p_name text) RETUR
     AS $$
 declare new_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar formas de pagamento neste grupo'; end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'Informe um nome com 2 a 60 caracteres'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_formas_de_pagamento_neste_grupo'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'informe_um_nome_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.payment_methods where group_id = p_group_id and lower(name) = lower(trim(p_name))) then
-    raise exception 'Já existe uma forma de pagamento com esse nome';
+    raise exception 'ja_existe_uma_forma_de_pagamento_com_esse_nome';
   end if;
   insert into public.payment_methods(group_id, name) values (p_group_id, trim(p_name)) returning id into new_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -3478,12 +3495,12 @@ CREATE FUNCTION public.create_section(p_group_id uuid, p_branch public.scout_bra
     AS $$
 declare new_id uuid; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para alterar seções neste grupo'; end if;
-  if p_branch is null then raise exception 'Escolha o ramo da seção'; end if;
-  if p_branch = 'adulto' then raise exception 'Adultos não têm seção: são só o ramo'; end if;
-  if char_length(clean_name) not between 2 and 60 then raise exception 'Informe um nome de seção com 2 a 60 caracteres'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_alterar_secoes_neste_grupo'; end if;
+  if p_branch is null then raise exception 'escolha_o_ramo_da_secao'; end if;
+  if p_branch = 'adulto' then raise exception 'adultos_nao_tem_secao_sao_so_o_ramo'; end if;
+  if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_secao_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.sections where group_id = p_group_id and lower(name) = lower(clean_name)) then
-    raise exception 'Já existe a seção %', clean_name;
+    raise exception '%', public.err('ja_existe_a_secao', jsonb_build_array(clean_name));
   end if;
   insert into public.sections(group_id, branch, name) values (p_group_id, p_branch, clean_name) returning id into new_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -3563,7 +3580,7 @@ CREATE FUNCTION public.debt_sale_delete_guard() RETURNS trigger
     AS $$
 begin
   if exists (select 1 from public.entry_sale_draws where debt_id = old.id) then
-    raise exception 'A dívida tem itens vendidos: exclua em Devedores, que devolve os itens ao estoque';
+    raise exception 'a_divida_tem_itens_vendidos_exclua_em_devedores_que_devolve';
   end if;
   return old;
 end;
@@ -3624,7 +3641,7 @@ CREATE FUNCTION public.delete_associate_movement(p_movement_id uuid) RETURNS voi
 declare movement public.associate_movements%rowtype;
 begin
   select * into movement from public.associate_movements where id = p_movement_id for update;
-  if movement.id is null or not public.can_edit_group(movement.group_id) then raise exception 'Movimentação não encontrada ou sem permissão'; end if;
+  if movement.id is null or not public.can_edit_group(movement.group_id) then raise exception 'movimentacao_nao_encontrada_ou_sem_permissao'; end if;
   delete from public.associate_movements where id = p_movement_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (movement.group_id, auth.uid(), 'associate.movement_removed', 'associate', movement.associate_id::text,
@@ -3644,12 +3661,12 @@ CREATE FUNCTION public.delete_debt(p_id uuid) RETURNS void
 declare debt_group uuid; before_state jsonb;
 begin
   select group_id into debt_group from public.debts where id = p_id;
-  if debt_group is null or not public.can_edit_group(debt_group) then raise exception 'Dívida não encontrada ou sem permissão'; end if;
+  if debt_group is null or not public.can_edit_group(debt_group) then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
   if exists (select 1 from public.entry_splits where debt_id = p_id) then
-    raise exception 'A dívida tem pagamento: exclua ou troque os rateios que a pagam antes';
+    raise exception 'a_divida_tem_pagamento_exclua_ou_troque_os_rateios_que_a';
   end if;
   if exists (select 1 from public.debts where id = p_id and fee_record_id is not null) then
-    raise exception 'Dívida de mensalidade: mude o mês na grade de Mensalidades';
+    raise exception 'divida_de_mensalidade_mude_o_mes_na_grade_de_mensalidades';
   end if;
   before_state := public.debt_snapshot(p_id);
   -- itens vendidos voltam ao estoque (022)
@@ -3673,7 +3690,7 @@ CREATE FUNCTION public.delete_entry_attachment(p_attachment_id uuid) RETURNS tex
 declare attachment public.entry_attachments;
 begin
   select * into attachment from public.entry_attachments where id = p_attachment_id for update;
-  if attachment.id is null or not public.can_write_finance(attachment.group_id) then raise exception 'Anexo não encontrado ou sem permissão'; end if;
+  if attachment.id is null or not public.can_write_finance(attachment.group_id) then raise exception 'anexo_nao_encontrado_ou_sem_permissao'; end if;
   delete from public.entry_attachments where id = p_attachment_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (attachment.group_id, auth.uid(), 'ledger_entry.attachment_removed', 'ledger_entry', attachment.entry_id::text,
@@ -3697,7 +3714,7 @@ declare
   used_by int;
 begin
   select * into profile from public.import_profiles where id = p_profile_id for update;
-  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'Perfil não encontrado'; end if;
+  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'perfil_nao_encontrado'; end if;
   select count(*) into used_by from public.statement_imports where profile_id = profile.id;
 
   delete from public.import_profiles where id = profile.id;
@@ -3724,11 +3741,8 @@ declare
   deleted_ids uuid[] := '{}';
   failed_items jsonb := '[]'::jsonb;
   err_msg text;
-  attempt_line text;
   entry_row public.ledger_entries%rowtype;
-  has_review_note boolean;
   target_field text;
-  new_note text;
 begin
   perform public.bulk_lock_entries(p_group_id, ids);
 
@@ -3737,30 +3751,17 @@ begin
       perform public.delete_ledger_entry(v_id);
       deleted_ids := array_append(deleted_ids, v_id);
     exception when others then
-      err_msg := coalesce(nullif(btrim(sqlerrm), ''), 'Erro ao excluir lançamento');
-      attempt_line := 'Tentativa de exclusão em lote: ' ||
-        case when char_length(err_msg) > 220 then left(err_msg, 219) || '…' else err_msg end;
+      -- err_msg é a chave (ou o JSON de public.err): o app traduz e grava a linha na observação com delete_failed_notes.
+      err_msg := coalesce(nullif(btrim(sqlerrm), ''), 'erro_ao_excluir_lancamento');
 
       select * into entry_row from public.ledger_entries where id = v_id;
-      has_review_note := nullif(btrim(coalesce(entry_row.review_note, ''), E' \t\r\n'), '') is not null;
-
-      if has_review_note then
-        target_field := 'review_note';
-        new_note := public.append_entry_note(entry_row.review_note, attempt_line, 500);
-        update public.ledger_entries
-        set review_status = 'para_revisar',
-            review_note = new_note,
-            updated_at = now()
-        where id = v_id;
-      else
-        target_field := 'notes';
-        new_note := public.append_entry_note(entry_row.notes, attempt_line, 2000);
-        update public.ledger_entries
-        set review_status = 'para_revisar',
-            notes = new_note,
-            updated_at = now()
-        where id = v_id;
-      end if;
+      target_field := case
+        when nullif(btrim(coalesce(entry_row.review_note, ''), E' \t\r\n'), '') is not null then 'review_note'
+        else 'notes' end;
+      update public.ledger_entries
+      set review_status = 'para_revisar',
+          updated_at = now()
+      where id = v_id;
 
       insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
       values (
@@ -3772,7 +3773,6 @@ begin
         jsonb_build_object(
           'error', err_msg,
           'field', target_field,
-          'note', attempt_line,
           'was_reviewed', entry_row.review_status = 'revisado',
           'bulk', true
         )
@@ -3794,6 +3794,57 @@ $$;
 
 
 --
+-- Name: delete_failed_notes(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- Depois de delete_ledger_entries: grava na observação de cada lançamento que não saiu a linha com o motivo já
+-- traduzido pelo app (p_items = [{id, line}]). Só uma vez por falha registrada pelo próprio usuário.
+CREATE FUNCTION public.delete_failed_notes(p_group_id uuid, p_items jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  item jsonb;
+  line text;
+  event public.audit_events%rowtype;
+  entry_row public.ledger_entries%rowtype;
+  written integer := 0;
+begin
+  if not public.can_admin_finance(p_group_id) then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
+  if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'acao_em_lote_invalida'; end if;
+
+  for item in select value from jsonb_array_elements(p_items) loop
+    line := btrim(coalesce(item->>'line', ''), E' \t\r\n');
+    if line = '' or char_length(line) > 300 then raise exception 'acao_em_lote_invalida'; end if;
+
+    select * into event from public.audit_events a
+    where a.group_id = p_group_id and a.action = 'ledger_entry.delete_failed' and a.entity_type = 'ledger_entry'
+      and a.entity_id = item->>'id' and a.actor_id = auth.uid() and not a.details ? 'note'
+    order by a.id desc limit 1
+    for update;
+    if event.id is null then continue; end if;
+
+    select * into entry_row from public.ledger_entries where id = (item->>'id')::uuid and group_id = p_group_id for update;
+    if entry_row.id is null then continue; end if;
+
+    if event.details->>'field' = 'review_note' then
+      update public.ledger_entries
+      set review_note = public.append_entry_note(entry_row.review_note, line, 500), updated_at = now()
+      where id = entry_row.id;
+    else
+      update public.ledger_entries
+      set notes = public.append_entry_note(entry_row.notes, line, 2000), updated_at = now()
+      where id = entry_row.id;
+    end if;
+    update public.audit_events set details = details || jsonb_build_object('note', line) where id = event.id;
+    written := written + 1;
+  end loop;
+  return written;
+end;
+$$;
+
+
+--
 -- Name: delete_ledger_entry(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3804,13 +3855,13 @@ CREATE FUNCTION public.delete_ledger_entry(p_entry_id uuid) RETURNS void
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (entry_group, auth.uid(), 'ledger_entry.deleted', 'ledger_entry', p_entry_id::text,
     jsonb_build_object('before', public.ledger_entry_snapshot(p_entry_id)));
   -- dívidas geradas pela diferença (023): saem junto se não tiverem pagamento
   if exists (select 1 from public.debts d join public.entry_splits s on s.debt_id = d.id where d.origin_entry_id = p_entry_id and s.entry_id <> p_entry_id) then
-    raise exception 'Este lançamento gerou dívida que já tem pagamento: exclua ou troque os pagamentos antes';
+    raise exception 'este_lancamento_gerou_divida_que_ja_tem_pagamento_exclua_ou';
   end if;
   delete from public.debts where origin_entry_id = p_entry_id;
   -- itens vendidos voltam ao estoque (019)
@@ -3836,7 +3887,7 @@ declare
   removed int;
 begin
   select * into import_row from public.statement_imports where id = p_import_id for update;
-  if import_row.id is null or not public.can_edit_group(import_row.group_id) then raise exception 'Importação não encontrada ou sem permissão'; end if;
+  if import_row.id is null or not public.can_edit_group(import_row.group_id) then raise exception 'importacao_nao_encontrada_ou_sem_permissao'; end if;
   select array_agg(distinct rl.link_set_id) into set_ids
   from public.reconciliation_links rl join public.statement_lines l on l.id = rl.statement_line_id
   where l.import_id = p_import_id;
@@ -3900,10 +3951,10 @@ declare r public.donation_receipts%rowtype; line text;
 begin
   select * into r from public.donation_receipts where id = p_receipt_id for update;
   if r.id is null or not public.can_edit_group(r.group_id) then
-    raise exception 'Recibo não encontrado ou sem permissão para cancelar';
+    raise exception 'recibo_nao_encontrado_ou_sem_permissao_para_cancelar';
   end if;
-  if r.canceled_at is not null then raise exception 'Recibo já cancelado'; end if;
-  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Informe o motivo do cancelamento'; end if;
+  if r.canceled_at is not null then raise exception 'recibo_ja_cancelado'; end if;
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'informe_o_motivo_do_cancelamento'; end if;
   update public.donation_receipts set canceled_at = now(), canceled_by = auth.uid(), cancel_reason = btrim(p_reason)
     where id = r.id;
   if r.kind = 'pagamento' and r.entry_id is not null then
@@ -3936,33 +3987,33 @@ declare e public.ledger_entries%rowtype; signature uuid; used bigint; y int; n i
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
   if e.id is null or not public.can_edit_group(e.group_id) then
-    raise exception 'Lançamento não encontrado ou sem permissão para emitir recibos';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_emitir';
   end if;
-  if e.total_cents <= 0 then raise exception 'Recibo de doação só para lançamento de receita'; end if;
+  if e.total_cents <= 0 then raise exception 'recibo_de_doacao_so_para_lancamento_de_receita'; end if;
   if exists (select 1 from public.donation_receipt_waivers where entry_id = e.id) then
-    raise exception 'Este lançamento está dispensado de recibo (doação de empresa): desfaça a dispensa antes';
+    raise exception 'este_lancamento_esta_dispensado_de_recibo_doacao_de_empresa';
   end if;
-  if char_length(btrim(coalesce(p_donor_name, ''))) < 3 then raise exception 'Informe o nome completo do doador'; end if;
+  if char_length(btrim(coalesce(p_donor_name, ''))) < 3 then raise exception 'informe_o_nome_completo_do_doador'; end if;
   if not (public.cpf_valid(p_donor_document) or public.cnpj_valid(p_donor_document)) then
-    raise exception 'CPF ou CNPJ do doador inválido';
+    raise exception 'cpf_ou_cnpj_do_doador_invalido';
   end if;
-  if coalesce(p_amount_cents, 0) <= 0 then raise exception 'Informe o valor da doação'; end if;
-  if p_received_on is null then raise exception 'Informe a data do recebimento'; end if;
+  if coalesce(p_amount_cents, 0) <= 0 then raise exception 'informe_o_valor_da_doacao'; end if;
+  if p_received_on is null then raise exception 'informe_a_data_do_recebimento'; end if;
   if p_payment_kind is null or p_payment_kind not in ('pix', 'transferencia', 'dinheiro', 'outra') then
-    raise exception 'Escolha a forma de pagamento';
+    raise exception 'escolha_a_forma_de_pagamento';
   end if;
   if p_payment_kind = 'outra' and char_length(btrim(coalesce(p_payment_other, ''))) < 2 then
-    raise exception 'Especifique a outra forma de pagamento';
+    raise exception 'especifique_a_outra_forma_de_pagamento';
   end if;
   select coalesce(sum(amount_cents), 0) into used from public.donation_receipts
     where entry_id = e.id and canceled_at is null;
   if used + p_amount_cents > e.total_cents then
-    raise exception 'O valor passa do total do lançamento (R$ % já em outros recibos)', public.brl(used);
+    raise exception '%', public.err('o_valor_passa_do_total_do_lancamento_r_ja_em_outros_recibos', jsonb_build_array(public.brl(used)));
   end if;
   select id into signature from public.donation_signatures where group_id = e.group_id
     order by created_at desc, id desc limit 1;
   if signature is null then
-    raise exception 'Cadastre a assinatura do presidente em Configurações › Recibos antes de emitir';
+    raise exception 'cadastre_a_assinatura_do_presidente_em_configuracoes_recibos';
   end if;
 
   y := extract(year from p_received_on)::int;
@@ -3998,18 +4049,18 @@ CREATE FUNCTION public.donation_signature_set(p_group_id uuid, p_president_name 
 declare image bytea := p_png; previous public.donation_signatures%rowtype; new_id uuid;
 begin
   if not public.can_admin_finance(p_group_id) then
-    raise exception 'Sem permissão: a assinatura dos recibos é do administrador do Financeiro';
+    raise exception 'sem_permissao_a_assinatura_dos_recibos_e_do_administrador_do';
   end if;
-  if char_length(btrim(coalesce(p_president_name, ''))) < 3 then raise exception 'Informe o nome do presidente'; end if;
-  if not public.cpf_valid(p_president_cpf) then raise exception 'CPF do presidente inválido'; end if;
+  if char_length(btrim(coalesce(p_president_name, ''))) < 3 then raise exception 'informe_o_nome_do_presidente'; end if;
+  if not public.cpf_valid(p_president_cpf) then raise exception 'cpf_do_presidente_invalido'; end if;
   select * into previous from public.donation_signatures where group_id = p_group_id
     order by created_at desc, id desc limit 1;
   if image is null then
-    if previous.id is null then raise exception 'Envie a imagem da assinatura (PNG)'; end if;
+    if previous.id is null then raise exception 'envie_a_imagem_da_assinatura_png'; end if;
     image := previous.png;
   end if;
-  if substring(image from 1 for 8) <> '\x89504e470d0a1a0a'::bytea then raise exception 'A assinatura precisa ser um PNG'; end if;
-  if octet_length(image) > 1048576 then raise exception 'Assinatura: no máximo 1 MB'; end if;
+  if substring(image from 1 for 8) <> '\x89504e470d0a1a0a'::bytea then raise exception 'a_assinatura_precisa_ser_um_png'; end if;
+  if octet_length(image) > 1048576 then raise exception 'assinatura_no_maximo_1_mb'; end if;
   insert into public.donation_signatures(group_id, president_name, president_cpf, png, created_by)
     values (p_group_id, btrim(p_president_name), p_president_cpf, image, auth.uid()) returning id into new_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -4035,7 +4086,7 @@ declare w public.donation_receipt_waivers%rowtype;
 begin
   select * into w from public.donation_receipt_waivers where entry_id = p_entry_id for update;
   if w.entry_id is null or not public.can_edit_group(w.group_id) then
-    raise exception 'Dispensa não encontrada ou sem permissão';
+    raise exception 'dispensa_nao_encontrada_ou_sem_permissao';
   end if;
   delete from public.donation_receipt_waivers where entry_id = w.entry_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -4057,14 +4108,14 @@ declare e public.ledger_entries%rowtype;
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
   if e.id is null or not public.can_edit_group(e.group_id) then
-    raise exception 'Lançamento não encontrado ou sem permissão para dispensar o recibo';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_dispensar_o';
   end if;
-  if e.total_cents <= 0 then raise exception 'Dispensa de recibo só para lançamento de receita'; end if;
+  if e.total_cents <= 0 then raise exception 'dispensa_de_recibo_so_para_lancamento_de_receita'; end if;
   if exists (select 1 from public.donation_receipts where entry_id = e.id and canceled_at is null) then
-    raise exception 'O lançamento já tem recibo emitido: cancele o recibo antes de dispensar';
+    raise exception 'o_lancamento_ja_tem_recibo_emitido_cancele_o_recibo_antes_de';
   end if;
-  if char_length(btrim(coalesce(p_donor_name, ''))) < 3 then raise exception 'Informe o nome da empresa doadora'; end if;
-  if not public.cnpj_valid(p_donor_cnpj) then raise exception 'CNPJ da empresa inválido'; end if;
+  if char_length(btrim(coalesce(p_donor_name, ''))) < 3 then raise exception 'informe_o_nome_da_empresa_doadora'; end if;
+  if not public.cnpj_valid(p_donor_cnpj) then raise exception 'cnpj_da_empresa_invalido'; end if;
   insert into public.donation_receipt_waivers(entry_id, group_id, donor_name, donor_cnpj, created_by)
     values (e.id, e.group_id, btrim(p_donor_name), p_donor_cnpj, auth.uid())
   on conflict (entry_id) do update set donor_name = excluded.donor_name, donor_cnpj = excluded.donor_cnpj,
@@ -4116,7 +4167,7 @@ CREATE FUNCTION public.entry_sale_delete_guard() RETURNS trigger
     AS $$
 begin
   if exists (select 1 from public.entry_sale_draws where entry_id = old.id) then
-    raise exception 'O lançamento “%” tem itens vendidos: exclua pelo formulário do lançamento, que devolve os itens ao estoque', old.name;
+    raise exception '%', public.err('o_lancamento_tem_itens_vendidos_exclua_pelo_formulario_do', jsonb_build_array(old.name));
   end if;
   return old;
 end;
@@ -4134,7 +4185,7 @@ CREATE FUNCTION public.entry_sale_split_guard() RETURNS trigger
 begin
   if exists (select 1 from public.entry_sale_items where split_id = old.id)
     and (new.entry_id <> old.entry_id or (new.category_id <> old.category_id and not public.category_sells_items(new.category_id))) then
-    raise exception 'O rateio “%” tem itens vendidos: altere pelo formulário do lançamento', old.description;
+    raise exception '%', public.err('o_rateio_tem_itens_vendidos_altere_pelo_formulario_do', jsonb_build_array(old.description));
   end if;
   return new;
 end;
@@ -4154,13 +4205,12 @@ begin
   if tg_op <> 'DELETE' and new.debt_id is not null then
     select * into debt from public.debts where id = new.debt_id;
     select group_id into entry_group from public.ledger_entries where id = new.entry_id;
-    if debt.id is null or debt.group_id <> entry_group then raise exception 'Dívida não encontrada'; end if;
-    if new.category_id <> debt.category_id then raise exception 'O rateio que paga “%” tem de ser na rubrica da dívida', debt.description; end if;
-    if new.associate_id is distinct from debt.associate_id then raise exception 'O rateio que paga “%” tem de ser do associado da dívida', debt.description; end if;
-    if new.amount_cents <= 0 then raise exception 'O rateio que paga “%” tem de ser uma entrada', debt.description; end if;
+    if debt.id is null or debt.group_id <> entry_group then raise exception 'divida_nao_encontrada'; end if;
+    if new.category_id <> debt.category_id then raise exception '%', public.err('o_rateio_que_paga_tem_de_ser_na_rubrica_da_divida', jsonb_build_array(debt.description)); end if;
+    if new.associate_id is distinct from debt.associate_id then raise exception '%', public.err('o_rateio_que_paga_tem_de_ser_do_associado_da_divida', jsonb_build_array(debt.description)); end if;
+    if new.amount_cents <= 0 then raise exception '%', public.err('o_rateio_que_paga_tem_de_ser_uma_entrada', jsonb_build_array(debt.description)); end if;
     if public.debt_paid_cents(debt.id) > debt.amount_cents then
-      raise exception 'O pagamento passa do que falta de “%” (R$ %)', debt.description,
-        to_char((debt.amount_cents - (public.debt_paid_cents(debt.id) - new.amount_cents)) / 100.0, 'FM999G990D00');
+      raise exception '%', public.err('o_pagamento_passa_do_que_falta_de_r', jsonb_build_array(debt.description, to_char((debt.amount_cents - (public.debt_paid_cents(debt.id) - new.amount_cents)) / 100.0, 'FM999G990D00')));
     end if;
   end if;
   if tg_op <> 'INSERT' and old.debt_id is not null then perform public.debt_settle_fee(old.debt_id); end if;
@@ -4323,16 +4373,16 @@ declare
   total integer := 0;
 begin
   if not public.can_write_finance(p_group_id) then
-    raise exception 'Sem permissão para sinalizar lançamentos neste grupo';
+    raise exception 'sem_permissao_para_sinalizar_lancamentos_neste_grupo';
   end if;
   if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.can_admin_finance(p_group_id) then
-    raise exception 'Sinalizar em lote é do administrador do Financeiro: sinalize cada lançamento no próprio lançamento';
+    raise exception 'sinalizar_em_lote_e_do_administrador_do_financeiro_sinalize';
   end if;
-  if reason is null then raise exception 'Escreva o motivo: o que precisa ser conferido'; end if;
-  if char_length(reason) > 500 then raise exception 'Motivo longo demais (até 500 caracteres)'; end if;
+  if reason is null then raise exception 'escreva_o_motivo_o_que_precisa_ser_conferido'; end if;
+  if char_length(reason) > 500 then raise exception 'motivo_longo_demais_ate_500_caracteres'; end if;
   if exists (select 1 from unnest(p_entry_ids) x
              where not exists (select 1 from public.ledger_entries e where e.id = x and e.group_id = p_group_id)) then
-    raise exception 'Lançamento não encontrado neste grupo';
+    raise exception 'lancamento_nao_encontrado_neste_grupo';
   end if;
 
   for flagged in
@@ -4370,7 +4420,7 @@ CREATE FUNCTION public.group_users(p_group_id uuid) RETURNS TABLE(user_id uuid, 
     AS $$
 begin
   if not public.is_any_module_admin(p_group_id) then
-    raise exception 'Apenas administradores gerenciam usuários';
+    raise exception 'apenas_administradores_gerenciam_usuarios';
   end if;
   return query
   select m.user_id, u.email, u.last_sign_in_at, m.finance_role, m.inventory_role, m.associates_role, m.tasks_role,
@@ -4408,9 +4458,9 @@ CREATE FUNCTION public.ignore_statement_line(p_id uuid, p_reason text) RETURNS v
 declare line_group uuid; line_status public.statement_line_status;
 begin
   select group_id, status into line_group, line_status from public.statement_lines where id = p_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
-  if line_status <> 'aberta' then raise exception 'Só linhas abertas podem ser ignoradas'; end if;
-  if char_length(trim(coalesce(p_reason, ''))) not between 2 and 200 then raise exception 'Informe o motivo (até 200 caracteres)'; end if;
+  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_status <> 'aberta' then raise exception 'so_linhas_abertas_podem_ser_ignoradas'; end if;
+  if char_length(trim(coalesce(p_reason, ''))) not between 2 and 200 then raise exception 'informe_o_motivo_ate_200_caracteres'; end if;
   update public.statement_lines set status = 'ignorada', ignored_reason = trim(p_reason) where id = p_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (line_group, auth.uid(), 'statement_line.ignored', 'statement_line', p_id::text, jsonb_build_object('reason', trim(p_reason)));
@@ -4428,13 +4478,54 @@ CREATE FUNCTION public.ignore_statement_lines(p_ids uuid[], p_reason text) RETUR
     AS $$
 declare line_id uuid; done int := 0;
 begin
-  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'Nenhuma linha selecionada'; end if;
-  if cardinality(p_ids) > 1000 then raise exception 'Seleção grande demais'; end if;
+  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'nenhuma_linha_selecionada'; end if;
+  if cardinality(p_ids) > 1000 then raise exception 'selecao_grande_demais'; end if;
   foreach line_id in array p_ids loop
     perform public.ignore_statement_line(line_id, p_reason);
     done := done + 1;
   end loop;
   return done;
+end;
+$$;
+
+
+--
+-- Name: import_accounts(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_accounts(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  account public.accounts;
+  new_id uuid;
+  created int := 0;
+  updated int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      account := null;
+      if r->>'id' is not null then
+        select * into account from public.accounts where id = (r->>'id')::uuid and group_id = p_group_id;
+        if account.id is null then raise exception 'conta_nao_encontrada_2'; end if;
+        perform public.update_account(account.id, r->>'name', (r->>'kind')::public.account_kind, r->>'bank', r->>'branch', r->>'number',
+          (r->>'openingBalance')::bigint, public.import_date(r, 'openingDate'), r->>'ledgerCode');
+        if account.active is distinct from (r->>'active')::boolean then perform public.set_account_active(account.id, (r->>'active')::boolean); end if;
+        updated := updated + 1;
+      else
+        new_id := public.create_account(p_group_id, r->>'name', (r->>'kind')::public.account_kind, r->>'bank', r->>'branch', r->>'number',
+          (r->>'openingBalance')::bigint, public.import_date(r, 'openingDate'), r->>'ledgerCode');
+        if not (r->>'active')::boolean then perform public.import_defer_inactive('accounts', new_id); end if;
+        created := created + 1;
+      end if;
+    exception when others then
+      raise exception '%', public.err('contas_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('criadas', created, 'atualizadas', updated);
 end;
 $$;
 
@@ -4454,12 +4545,17 @@ declare
   result jsonb := '{}'::jsonb;
   done jsonb;
 begin
-  if p_files is null or jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) = 0 then raise exception 'Nada para importar'; end if;
+  if p_files is null or jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) = 0 then raise exception 'nada_para_importar'; end if;
+  -- A carga do inventário limpa uma vez por envio (import_inventory_wipe).
+  perform set_config('geas.inventory_wiped', '', true);
+  perform set_config('geas.import_inactive', '', true);
+  -- Durante o envio, regras novas não barram dados antigos que voltam como estavam (control_status_check).
+  perform set_config('geas.importing', 'on', true);
   for f in select value from jsonb_array_elements(p_files) loop
     kind := f->>'kind';
     rows := coalesce(f->'rows', '[]'::jsonb);
-    if jsonb_typeof(rows) <> 'array' then raise exception '%: linhas inválidas', kind; end if;
-    if jsonb_array_length(rows) > 5000 then raise exception '%.csv: no máximo 5.000 linhas', kind; end if;
+    if jsonb_typeof(rows) <> 'array' then raise exception '%', public.err('linhas_invalidas', jsonb_build_array(kind)); end if;
+    if jsonb_array_length(rows) > 50000 then raise exception '%', public.err('csv_no_maximo_50_000_linhas', jsonb_build_array(kind)); end if;
     if jsonb_array_length(rows) = 0 then continue; end if;
     if kind in ('acoes', 'acoes-responsaveis') then rows := public.import_task_new_areas(p_group_id, rows); end if;
     if kind in ('acoes-eventos', 'acoes') then perform public.import_task_plans(p_group_id, rows); end if;
@@ -4471,19 +4567,98 @@ begin
       when 'responsaveis' then public.import_relatives(p_group_id, rows)
       when 'controle' then public.import_controls(p_group_id, rows)
       when 'vida-escoteira' then public.import_life(p_group_id, rows)
+      when 'inventario-familias' then public.import_inventory_families(p_group_id, rows)
+      when 'inventario-divisoes' then public.import_inventory_divisions(p_group_id, rows)
       when 'inventario-lotes' then public.import_inventory_lots(p_group_id, rows)
       when 'inventario-pecas' then public.import_inventory_units(p_group_id, rows)
+      when 'rubricas' then public.import_categories(p_group_id, rows)
+      when 'contas' then public.import_accounts(p_group_id, rows)
+      when 'formas-pagamento' then public.import_payment_methods(p_group_id, rows)
+      when 'mensalidades-config' then public.import_fee_config(p_group_id, rows)
+      when 'mensalidades-associados' then public.import_fee_people(p_group_id, rows)
+      when 'mensalidades' then public.import_fee_records(p_group_id, rows)
+      when 'dividas' then public.import_debts(p_group_id, rows)
       when 'lancamentos' then public.import_ledger_entries(p_group_id, rows)
+      when 'acoes-plano' then public.import_task_plan_rows(p_group_id, rows)
+      when 'acoes-orgaos' then public.import_task_organizers(p_group_id, rows)
+      when 'acoes-areas' then public.import_task_areas(p_group_id, rows)
+      when 'acoes-espacos' then public.import_task_spaces(p_group_id, rows)
       when 'acoes-eventos' then public.import_task_events(p_group_id, rows)
       when 'acoes-responsaveis' then public.import_task_responsible_aliases(p_group_id, rows)
       when 'acoes' then public.import_tasks(p_group_id, rows)
+      when 'acoes-acompanhamento' then public.import_task_checks(p_group_id, rows)
+      when 'acoes-presenca' then public.import_task_attendance(p_group_id, rows)
+      when 'acoes-reservas' then public.import_task_bookings(p_group_id, rows)
       else null end;
-    if done is null then raise exception 'A importação de %.csv não está disponível', kind; end if;
+    if done is null then raise exception '%', public.err('a_importacao_de_csv_nao_esta_disponivel', jsonb_build_array(kind)); end if;
     result := result || jsonb_build_object(kind, done);
   end loop;
+  perform public.import_finish_inactive(p_group_id);
+  perform set_config('geas.importing', '', true);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'import.batch', 'group', p_group_id::text, result);
   return result;
+end;
+$$;
+
+
+--
+-- Name: import_categories(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_categories(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  nodes jsonb := '[]';
+  done jsonb;
+  found uuid;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    -- Criada inativa: nasce ativa e fica inativa no fim do envio.
+    nodes := nodes || jsonb_build_array((r - 'line') || jsonb_build_object('active', r->>'id' is not null and coalesce((r->>'active')::boolean, true)
+      or r->>'id' is null));
+  end loop;
+  begin
+    done := public.save_category_tree(p_group_id, nodes, '[]'::jsonb);
+  exception when others then
+    raise exception '%', public.err('rubricas_csv', jsonb_build_array(sqlerrm));
+  end;
+  for r in select value from jsonb_array_elements(p_rows) where value->>'id' is null loop
+    select id into found from public.categories where group_id = p_group_id and code = substr(r->>'key', 3) and name = r->>'name';
+    if found is null then
+      raise exception '%', public.err('rubricas_csv_linha_a_rubrica_ficaria_com_outro_codigo_o_app', jsonb_build_array(r->>'line', substr(r->>'key', 3)));
+    end if;
+    if not coalesce((r->>'active')::boolean, true) then perform public.import_defer_inactive('categories', found); end if;
+  end loop;
+  return done;
+end;
+$$;
+
+
+--
+-- Name: import_category_id(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_category_id(p_group_id uuid, p_row jsonb, p_key text DEFAULT 'category') RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Rubrica pelo id (do app) ou pelo código (criada por rubricas.csv do mesmo envio).
+declare found uuid;
+begin
+  if nullif(p_row->>(p_key || '_id'), '') is not null then
+    select id into found from public.categories where id = (p_row->>(p_key || '_id'))::uuid and group_id = p_group_id;
+  elsif nullif(p_row->>(p_key || '_code'), '') is not null then
+    select id into found from public.categories where group_id = p_group_id and code = p_row->>(p_key || '_code');
+  else
+    return null;
+  end if;
+  if found is null then raise exception '%', public.err('rubrica_nao_encontrada', jsonb_build_array(coalesce(p_row->>(p_key || '_code'), p_row->>(p_key || '_id')))); end if;
+  return found;
 end;
 $$;
 
@@ -4499,7 +4674,7 @@ CREATE FUNCTION public.import_cited_associate(p_group_id uuid, p_row jsonb) RETU
 declare found uuid;
 begin
   found := public.import_find_associate(p_group_id, (p_row->>'personId')::uuid, p_row->>'person', public.import_date(p_row, 'personBirth'));
-  if found is null then raise exception '"%" não encontrada (cadastre em pessoas.csv)', p_row->>'person'; end if;
+  if found is null then raise exception '%', public.err('nao_encontrada_cadastre_em_pessoas_csv', jsonb_build_array(p_row->>'person')); end if;
   return found;
 end;
 $$;
@@ -4517,43 +4692,62 @@ DECLARE
   r jsonb;
   line int;
   item public.control_items%rowtype;
+  placed jsonb := '[]'::jsonb;
+  item_id uuid;
   created int := 0;
   updated int := 0;
 BEGIN
-  IF NOT public.can_manage_associates(p_group_id) THEN RAISE EXCEPTION 'Sem permissão para importar no Associados'; END IF;
+  IF NOT public.can_manage_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
     line := (r->>'line')::int;
     BEGIN
       item := NULL;
       IF r ? 'itemId' THEN
         SELECT * INTO item FROM public.control_items WHERE id = (r->>'itemId')::uuid AND group_id = p_group_id;
-        IF item.id IS NULL THEN RAISE EXCEPTION 'item não encontrado'; END IF;
+        IF item.id IS NULL THEN raise exception 'item_nao_encontrado'; END IF;
       ELSE
         SELECT * INTO item FROM public.control_items
         WHERE group_id = p_group_id AND public.import_name_key(name) = public.import_name_key(r->>'name');
       END IF;
       IF item.id IS NULL THEN
-        PERFORM public.control_item_create(
+        item_id := public.control_item_create(
           p_group_id, r->>'name', (r->>'kind')::public.control_item_kind,
           (r->>'directorate')::public.directorate, r->'audiences', (r->>'validityMonths')::int,
           COALESCE((r->>'removeOnLeave')::boolean, false),
           COALESCE((r->>'valueKind')::public.control_value_kind, 'situacao'),
           COALESCE((r->>'allowNo')::boolean, false)
         );
+        IF (r->>'active')::boolean IS FALSE THEN
+          SELECT * INTO item FROM public.control_items WHERE id = item_id;
+          PERFORM public.control_item_update(item.id, item.name, item.kind, item.directorate, r->'audiences',
+            item.validity_months, item.remove_on_leave, false, item.value_kind, item.allow_no);
+        END IF;
         created := created + 1;
       ELSE
         PERFORM public.control_item_update(
           item.id, item.name, COALESCE((r->>'kind')::public.control_item_kind, item.kind),
           COALESCE((r->>'directorate')::public.directorate, item.directorate), r->'audiences',
           COALESCE((r->>'validityMonths')::int, item.validity_months),
-          COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), item.active,
+          COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), COALESCE((r->>'active')::boolean, item.active),
           COALESCE((r->>'valueKind')::public.control_value_kind, item.value_kind),
           COALESCE((r->>'allowNo')::boolean, item.allow_no)
         );
         updated := updated + 1;
+        item_id := item.id;
+      END IF;
+      IF r ? 'position' THEN
+        placed := placed || jsonb_build_array(jsonb_build_object('id', item_id, 'position', (r->>'position')::int, 'line', line));
       END IF;
     EXCEPTION WHEN OTHERS THEN
-      RAISE EXCEPTION 'itens-controle.csv, linha %: %', line, SQLERRM;
+      raise exception '%', public.err('itens_controle_csv_linha', jsonb_build_array(line, SQLERRM));
+    END;
+  END LOOP;
+  -- Ordem: da menor posição para a maior, cada item no seu lugar (os anteriores já estão certos).
+  FOR r IN SELECT value FROM jsonb_array_elements(placed) ORDER BY (value->>'position')::int, (value->>'line')::int LOOP
+    BEGIN
+      PERFORM public.control_item_place((r->>'id')::uuid, (r->>'position')::int);
+    EXCEPTION WHEN OTHERS THEN
+      raise exception '%', public.err('itens_controle_csv_linha', jsonb_build_array(r->>'line', SQLERRM));
     END;
   END LOOP;
   RETURN jsonb_build_object('created', created, 'updated', updated);
@@ -4573,18 +4767,18 @@ declare youth uuid; found uuid; total int;
 begin
   if p_row ? 'relativeId' then
     select id into found from public.relatives where id = (p_row->>'relativeId')::uuid and group_id = p_group_id;
-    if found is null then raise exception 'responsável não encontrado'; end if;
+    if found is null then raise exception 'familiar_nao_encontrado'; end if;
     return found;
   end if;
   if public.import_text(p_row, 'youth') is not null then
     youth := public.import_find_associate(p_group_id, null, public.import_text(p_row, 'youth'), public.import_date(p_row, 'youthBirth'));
-    if youth is null then raise exception 'jovem "%" não encontrado', public.import_text(p_row, 'youth'); end if;
+    if youth is null then raise exception '%', public.err('jovem_nao_encontrado', jsonb_build_array(public.import_text(p_row, 'youth'))); end if;
   end if;
   select count(*), min(r.id::text)::uuid into total, found from public.relatives r
   where r.group_id = p_group_id and public.import_name_key(r.name) = public.import_name_key(p_row->>'relative')
     and (youth is null or exists (select 1 from public.relative_links l where l.relative_id = r.id and l.associate_id = youth));
-  if total = 0 then raise exception 'responsável "%" não encontrado', p_row->>'relative'; end if;
-  if total > 1 then raise exception 'há % responsáveis "%": informe o jovem', total, p_row->>'relative'; end if;
+  if total = 0 then raise exception '%', public.err('familiar_nao_encontrado_2', jsonb_build_array(p_row->>'relative')); end if;
+  if total > 1 then raise exception '%', public.err('ha_familiares_informe_o_jovem', jsonb_build_array(total, p_row->>'relative')); end if;
   return found;
 end;
 $$;
@@ -4611,7 +4805,7 @@ DECLARE
   cells int := 0;
   people int := 0;
 BEGIN
-  IF NOT public.can_manage_associates(p_group_id) THEN RAISE EXCEPTION 'Sem permissão para importar no Associados'; END IF;
+  IF NOT public.can_manage_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
     line := (r->>'line')::int;
     BEGIN
@@ -4628,7 +4822,7 @@ BEGIN
           SELECT * INTO item FROM public.control_items
           WHERE group_id = p_group_id AND public.import_name_key(name) = public.import_name_key(c->>'item');
         END IF;
-        IF item.id IS NULL THEN RAISE EXCEPTION 'item "%" não encontrado', c->>'item'; END IF;
+        IF item.id IS NULL THEN raise exception '%', public.err('item_nao_encontrado_2', jsonb_build_array(c->>'item')); END IF;
         cur := NULL;
         SELECT * INTO cur FROM public.control_statuses
         WHERE item_id = item.id AND (associate_id = person OR relative_id = relative);
@@ -4663,13 +4857,13 @@ BEGIN
               COALESCE((c->>'year')::int, CASE WHEN keeps THEN cur.value_year END));
           END IF;
         EXCEPTION WHEN OTHERS THEN
-          RAISE EXCEPTION '%: %', item.name, SQLERRM;
+          raise exception '%', public.err('item_com_erro', jsonb_build_array(item.name, SQLERRM));
         END;
         cells := cells + 1;
       END LOOP;
       people := people + 1;
     EXCEPTION WHEN OTHERS THEN
-      RAISE EXCEPTION 'controle.csv, linha %: %', line, SQLERRM;
+      raise exception '%', public.err('controle_csv_linha', jsonb_build_array(line, SQLERRM));
     END;
   END LOOP;
   RETURN jsonb_build_object('updated', people, 'cells', cells);
@@ -4690,6 +4884,173 @@ $$;
 
 
 --
+-- Name: import_debts(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_debts(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  category uuid;
+  record_id uuid;
+  debt public.debts;
+  new_id uuid;
+  created int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      if r ? 'date' then
+        category := public.import_category_id(p_group_id, r);
+        if not exists (select 1 from public.categories where id = category and kind = 'receita') then raise exception 'a_rubrica_precisa_ser_de_receita'; end if;
+        new_id := coalesce((r->>'presetId')::uuid, gen_random_uuid());
+        if r ? 'feeMonth' then
+          -- Dívida de mês não pago: mensalidades.csv já a criou (ou só marcou o mês, sem rubrica/valor): ganha id e valores do arquivo.
+          select id into record_id from public.fee_records
+          where associate_id = person and make_date(year, month, 1) = (r->>'feeMonth')::date;
+          if record_id is null then raise exception '%', public.err('mensalidade_nao_marcada', jsonb_build_array(r->>'feeMonth')); end if;
+          select * into debt from public.debts where fee_record_id = record_id;
+          if debt.id is not null then
+            update public.debts set id = new_id, debt_date = (r->>'date')::date, amount_cents = (r->>'amount')::bigint,
+              description = r->>'description', category_id = category, updated_at = now()
+            where id = debt.id;
+            update public.audit_events set entity_id = new_id::text where entity_type = 'debt' and entity_id = debt.id::text;
+          else
+            insert into public.debts(id, group_id, associate_id, debt_date, amount_cents, description, category_id, origin, fee_record_id, created_by, updated_by)
+            values (new_id, p_group_id, person, (r->>'date')::date, (r->>'amount')::bigint, r->>'description', category, 'mensalidade', record_id, auth.uid(), auth.uid());
+          end if;
+        else
+          insert into public.debts(id, group_id, associate_id, debt_date, amount_cents, description, category_id, origin, created_by, updated_by)
+          values (new_id, p_group_id, person, (r->>'date')::date, (r->>'amount')::bigint, r->>'description', category, 'manual', auth.uid(), auth.uid());
+          insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+          values (p_group_id, auth.uid(), 'debt.created', 'debt', new_id::text, jsonb_build_object('after', public.debt_snapshot(new_id), 'reason', 'importação'));
+        end if;
+        created := created + 1;
+      end if;
+      if r ? 'agreement' then perform public.set_debt_agreement(p_group_id, person, r->>'agreement'); end if;
+    exception when others then
+      raise exception '%', public.err('dividas_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('dívidas', created);
+end;
+$$;
+
+
+--
+-- Name: import_defer_inactive(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_defer_inactive(p_table text, p_id uuid) RETURNS void
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  -- Conta, forma ou rubrica criada inativa no envio: nasce ativa (os lançamentos do envio a usam) e fica inativa no fim
+  -- (import_finish_inactive, chamada por import_batch).
+  select set_config('geas.import_inactive',
+    (coalesce(nullif(current_setting('geas.import_inactive', true), ''), '[]')::jsonb
+      || jsonb_build_array(jsonb_build_object('table', p_table, 'id', p_id)))::text, true);
+$$;
+
+
+--
+-- Name: import_fee_config(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_config(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  years int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.set_fee_year_settings(p_group_id, (r->>'year')::int, (r->>'monthly')::bigint, (r->>'annualDiscount')::numeric,
+        public.import_date(r, 'annualDeadline'), (r->>'siblingDiscount')::numeric, (r->>'siblingFrom')::int);
+      years := years + 1;
+      if r ? 'settings' then
+        perform public.set_fee_settings(p_group_id, (r->'settings'->>'dueRule')::public.fee_due_rule, (r->'settings'->>'dueDay')::int,
+          public.import_category_id(p_group_id, r->'settings'));
+      end if;
+    exception when others then
+      raise exception '%', public.err('mensalidades_config_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('anos', years);
+end;
+$$;
+
+
+--
+-- Name: import_fee_people(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_people(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  done int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      if r ? 'price' then perform public.set_fee_associate_price(person, (r->>'year')::int, (r->>'price')::bigint, r->>'priceReason'); end if;
+      if r ? 'exemption' then perform public.set_fee_exemption(person, (r->>'year')::int, r->>'exemption'); end if;
+      if r ? 'adultPays' then perform public.set_fee_adult_pays(person, (r->>'year')::int, (r->>'adultPays')::boolean); end if;
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('mensalidades_associados_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('linhas', done);
+end;
+$$;
+
+
+--
+-- Name: import_fee_records(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_fee_records(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  person uuid;
+  splits uuid[];
+  done int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      -- Os rateios já ligados ao mês continuam ligados (set_fee_record troca a lista).
+      select coalesce(array_agg(s.split_id), '{}') into splits from public.fee_record_splits s join public.fee_records f on f.id = s.fee_record_id
+      where f.associate_id = person and f.year = (r->>'year')::int and f.month = (r->>'month')::int;
+      perform public.set_fee_record(person, (r->>'year')::int, (r->>'month')::int, (r->>'status')::public.fee_status, r->>'note', splits);
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('mensalidades_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('meses', done);
+end;
+$$;
+
+
+--
 -- Name: import_find_associate(uuid, uuid, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4706,7 +5067,7 @@ declare
 begin
   if p_id is not null then
     select id into found from public.associates where id = p_id and group_id = p_group_id;
-    if found is null then raise exception 'id % não encontrado no app', p_id; end if;
+    if found is null then raise exception '%', public.err('id_nao_encontrado_no_app', jsonb_build_array(p_id)); end if;
     return found;
   end if;
   if key = '' then return null; end if;
@@ -4714,21 +5075,45 @@ begin
   into candidates, exact, undated
   from public.associates where group_id = p_group_id and public.import_name_key(name) = key;
   if p_birth is not null then
-    if exact > 1 then raise exception 'há % pessoas "%" com o mesmo nascimento', exact, p_name; end if;
+    if exact > 1 then raise exception '%', public.err('ha_pessoas_com_o_mesmo_nascimento', jsonb_build_array(exact, p_name)); end if;
     if exact = 1 then
       select id into found from public.associates where group_id = p_group_id and public.import_name_key(name) = key and birth_date = p_birth;
       return found;
     end if;
-    if undated > 1 then raise exception 'há % pessoas "%" sem nascimento no app: informe o id', undated, p_name; end if;
+    if undated > 1 then raise exception '%', public.err('ha_pessoas_sem_nascimento_no_app_informe_o_id', jsonb_build_array(undated, p_name)); end if;
     if undated = 1 and candidates = 1 then
       select id into found from public.associates where group_id = p_group_id and public.import_name_key(name) = key;
       return found;
     end if;
     return null;
   end if;
-  if candidates > 1 then raise exception 'há % pessoas "%": informe o nascimento ou o id', candidates, p_name; end if;
+  if candidates > 1 then raise exception '%', public.err('ha_pessoas_informe_o_nascimento_ou_o_id', jsonb_build_array(candidates, p_name)); end if;
   select id into found from public.associates where group_id = p_group_id and public.import_name_key(name) = key;
   return found;
+end;
+$$;
+
+
+--
+-- Name: import_finish_inactive(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_finish_inactive(p_group_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare x jsonb;
+begin
+  for x in select value from jsonb_array_elements(coalesce(nullif(current_setting('geas.import_inactive', true), ''), '[]')::jsonb) loop
+    case x->>'table'
+      when 'accounts' then perform public.set_account_active((x->>'id')::uuid, false);
+      when 'payment_methods' then perform public.set_payment_method_active((x->>'id')::uuid, false);
+      when 'categories' then
+        update public.categories set active = false where id = (x->>'id')::uuid and group_id = p_group_id;
+      else null;
+    end case;
+  end loop;
+  perform set_config('geas.import_inactive', '', true);
 end;
 $$;
 
@@ -4752,7 +5137,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para importar no Associados'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -4761,7 +5146,7 @@ begin
       section_id := case when public.import_text(r, 'section') is not null then public.import_section_by_name(p_group_id, public.import_text(r, 'section')) end;
       if r ? 'functionId' then
         select * into f from public.associate_functions where id = (r->>'functionId')::uuid and associate_id = person;
-        if f.id is null then raise exception 'função não encontrada'; end if;
+        if f.id is null then raise exception 'funcao_nao_encontrada'; end if;
         perform public.associates_update_function(f.id, f.kind, f.section_id, coalesce(public.import_text(r, 'title'), f.title),
           coalesce(public.import_date(r, 'started'), f.started_on), coalesce(public.import_date(r, 'ended'), f.ended_on),
           coalesce((r->>'elected')::boolean, f.elected));
@@ -4776,10 +5161,72 @@ begin
         created := created + 1;
       end if;
     exception when others then
-      raise exception 'funcoes.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('funcoes_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   return jsonb_build_object('created', created, 'updated', updated);
+end;
+$$;
+
+
+--
+-- Name: import_inventory_divisions(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_divisions(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  loc public.inventory_locations%rowtype;
+  loc_id uuid;
+  created int := 0;
+begin
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  perform public.import_inventory_wipe(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      -- Na ordem do arquivo: cada divisão nova vai para o fim das irmãs (a ordem da tela).
+      loc_id := public.import_inventory_location(p_group_id, r->>'location');
+      select * into loc from public.inventory_locations where id = loc_id;
+      if loc.description is distinct from public.import_text(r, 'description') or loc.active is distinct from coalesce((r->>'active')::boolean, true) then
+        perform public.inventory_save_location(p_group_id, loc.id, loc.parent_id, loc.name, public.import_text(r, 'description'),
+          coalesce((r->>'active')::boolean, true));
+      end if;
+      created := created + 1;
+    exception when others then
+      raise exception '%', public.err('inventario_divisoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('divisions', created);
+end;
+$$;
+
+
+--
+-- Name: import_inventory_families(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_families(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  created int := 0;
+begin
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  perform public.import_inventory_wipe(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.inventory_save_family(p_group_id, null, r->>'name', public.import_text(r, 'code'), coalesce((r->>'active')::boolean, true));
+      created := created + 1;
+    exception when others then
+      raise exception '%', public.err('inventario_familias_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('families', created);
 end;
 $$;
 
@@ -4816,7 +5263,7 @@ begin
     where group_id = p_group_id and parent_id is not distinct from parent and public.import_name_key(name) = public.import_name_key(part);
     parent := coalesce(found, public.inventory_save_location(p_group_id, null, parent, part, null));
   end loop;
-  if parent is null then raise exception 'divisão vazia'; end if;
+  if parent is null then raise exception 'divisao_vazia'; end if;
   return parent;
 end;
 $$;
@@ -4835,33 +5282,39 @@ declare
   line int;
   material uuid;
   location uuid;
+  inactive uuid[] := '{}';
   y record;
   lots int := 0;
   counts int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para importar no Inventário'; end if;
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
   perform public.import_inventory_wipe(p_group_id);
   perform set_config('inventory.channel', 'importacao', true);
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
-      location := public.import_inventory_location(p_group_id, r->>'location');
+      location := case when public.import_text(r, 'location') is not null then public.import_inventory_location(p_group_id, r->>'location') end;
       material := public.import_inventory_material(p_group_id, r, 'lot');
       if coalesce((r->>'quantity')::int, 0) > 0 then
         perform public.inventory_add_lot(material, location, (r->>'quantity')::int, (r->>'condition')::public.inventory_condition,
-          (r->>'unitValue')::bigint, public.import_date(r, 'expires'), null, 'nao_informada', null, null, public.import_text(r, 'notes'),
-          public.import_text(r, 'variant'));
+          (r->>'unitValue')::bigint, public.import_date(r, 'expires'), public.import_date(r, 'acquired'),
+          coalesce((r->>'origin')::public.inventory_origin, 'nao_informada'), public.import_text(r, 'supplier'), public.import_text(r, 'invoice'),
+          public.import_text(r, 'notes'), public.import_text(r, 'variant'), coalesce((r->>'forSale')::boolean, false), (r->>'salePrice')::bigint);
         lots := lots + 1;
       end if;
+      perform public.import_inventory_position(p_group_id, material, location, (r->>'position')::int);
+      if (r->>'materialActive')::boolean is false then inactive := inactive || material; end if;
       for y in select key, value from jsonb_each_text(coalesce(r->'counts', '{}'::jsonb)) loop
         perform public.inventory_record_count(material, location, y.key::int, y.value::int, 'Importação CSV');
         counts := counts + 1;
       end loop;
     exception when others then
-      raise exception 'inventario-lotes.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('inventario_lotes_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   perform set_config('inventory.channel', '', true);
+  -- Material desativado: depois do saldo (desativado não recebe lote nem peça).
+  update public.inventory_materials set active = false, updated_at = now() where id = any(inactive);
   return jsonb_build_object('lots', lots, 'counts', counts);
 end;
 $$;
@@ -4879,7 +5332,7 @@ declare m public.inventory_materials%rowtype;
 begin
   select * into m from public.inventory_materials where group_id = p_group_id and public.import_name_key(name) = public.import_name_key(p_row->>'material');
   if m.id is not null then
-    if m.tracking <> p_tracking then raise exception '% já é material %', m.name, case m.tracking when 'lot' then 'por quantidade' else 'por peça' end; end if;
+    if m.tracking <> p_tracking then raise exception '%', public.err('ja_e_material', jsonb_build_array(m.name, case m.tracking when 'lot' then 'por quantidade' else 'por peça' end)); end if;
     return m.id;
   end if;
   return public.inventory_save_material(p_group_id, null,
@@ -4887,6 +5340,22 @@ begin
     p_row->>'material', p_tracking, coalesce((p_row->>'consumable')::boolean, false), (p_row->>'minimum')::int,
     public.import_text(p_row, 'materialDescription'));
 end;
+$$;
+
+
+--
+-- Name: import_inventory_position(uuid, uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  -- Ordem do material na divisão (coluna ordem, 1 = primeiro): a carga grava direto, como inventory_order_materials.
+  insert into public.inventory_material_positions(group_id, material_id, location_id, position)
+  select p_group_id, p_material_id, p_location_id, p_position - 1
+  where p_position is not null and p_location_id is not null
+  on conflict (location_id, material_id) do update set position = excluded.position;
 $$;
 
 
@@ -4901,23 +5370,33 @@ CREATE FUNCTION public.import_inventory_units(p_group_id uuid, p_rows jsonb) RET
 declare
   r jsonb;
   line int;
+  material uuid;
+  location uuid;
+  inactive uuid[] := '{}';
   units int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para importar no Inventário'; end if;
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  perform public.import_inventory_wipe(p_group_id);
   perform set_config('inventory.channel', 'importacao', true);
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
-      perform public.inventory_add_unit(public.import_inventory_material(p_group_id, r, 'unit'),
-        public.import_inventory_location(p_group_id, r->>'location'), public.import_text(r, 'tag'), public.import_text(r, 'legacyCode'),
-        public.import_text(r, 'description'), (r->>'condition')::public.inventory_condition, (r->>'unitValue')::bigint, null,
-        'nao_informada', null, null, public.import_text(r, 'notes'));
+      material := public.import_inventory_material(p_group_id, r, 'unit');
+      location := public.import_inventory_location(p_group_id, r->>'location');
+      perform public.inventory_add_unit(material, location, public.import_text(r, 'tag'), public.import_text(r, 'legacyCode'),
+        public.import_text(r, 'description'), (r->>'condition')::public.inventory_condition, (r->>'unitValue')::bigint,
+        public.import_date(r, 'acquired'), coalesce((r->>'origin')::public.inventory_origin, 'nao_informada'),
+        public.import_text(r, 'supplier'), public.import_text(r, 'invoice'), public.import_text(r, 'notes'));
+      perform public.import_inventory_position(p_group_id, material, location, (r->>'position')::int);
+      if (r->>'materialActive')::boolean is false then inactive := inactive || material; end if;
       units := units + 1;
     exception when others then
-      raise exception 'inventario-pecas.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('inventario_pecas_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   perform set_config('inventory.channel', '', true);
+  -- Material desativado: depois do saldo (desativado não recebe lote nem peça).
+  update public.inventory_materials set active = false, updated_at = now() where id = any(inactive);
   return jsonb_build_object('units', units);
 end;
 $$;
@@ -4933,9 +5412,12 @@ CREATE FUNCTION public.import_inventory_wipe(p_group_id uuid) RETURNS void
     AS $$
 declare app int;
 begin
+  -- Uma vez por envio: famílias, divisões, lotes e peças entram na mesma carga.
+  if current_setting('geas.inventory_wiped', true) = 'sim' then return; end if;
+  perform set_config('geas.inventory_wiped', 'sim', true);
   select count(*) into app from public.inventory_movements where group_id = p_group_id and channel <> 'importacao';
   if app > 0 then
-    raise exception 'O inventário já tem % registros feitos no app: a carga por CSV só substitui um inventário vazio ou carregado por CSV', app;
+    raise exception '%', public.err('o_inventario_ja_tem_registros_feitos_no_app_a_carga_por_csv', jsonb_build_array(app));
   end if;
   delete from public.inventory_movements where group_id = p_group_id;
   delete from public.inventory_counts where group_id = p_group_id;
@@ -4964,13 +5446,21 @@ declare
   split jsonb;
   account_id uuid;
   method_id uuid;
-  associate_id uuid;
+  person_id uuid;
+  new_entry uuid;
+  found_split uuid;
+  used uuid[];
+  month_text text;
+  found_record uuid;
   splits jsonb;
-  created integer := 0;
+  debt_ids text;
+  created int := 0;
   new_accounts integer := 0;
   new_methods integer := 0;
 begin
   perform public.import_ledger_entries_guard(p_group_id);
+  -- Lançamentos antigos citam associados que já saíram (write_entry_splits aceita durante a importação).
+  perform set_config('geas.import_any_associate', 'on', true);
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into account_id from public.accounts where group_id = p_group_id and lower(name) = lower(trim(r->>'account'));
@@ -4984,26 +5474,63 @@ begin
         new_methods := new_methods + 1;
       end if;
       splits := '[]'::jsonb;
+      debt_ids := '';
       for split in select value from jsonb_array_elements(r->'splits') loop
-        associate_id := null;
-        if nullif(split->>'associate', '') is not null then
-          select min(a.id::text)::uuid into associate_id from public.associates a
+        person_id := null;
+        if split ? 'personId' or split ? 'person' then
+          person_id := public.import_cited_associate(p_group_id, split);
+        elsif nullif(split->>'associate', '') is not null then
+          select min(a.id::text)::uuid into person_id from public.associates a
           where a.group_id = p_group_id and lower(a.name) = lower(trim(split->>'associate'))
           having count(*) = 1;
         end if;
-        splits := splits || jsonb_build_array(jsonb_build_object(
-          'category_id', split->>'category_id', 'amount_cents', (split->>'amount_cents')::bigint,
-          'description', split->>'description', 'associate_id', associate_id,
-          'document', case when split ? 'document' then split->>'document' else r->>'document' end,
-          'document_filed', coalesce((split->>'document_filed')::boolean, (r->>'filed')::boolean, false)));
+        if split->>'kind' = 'divida' then
+          debt_ids := debt_ids || coalesce(split->>'presetDebtId', '-') || ',';
+          splits := splits || jsonb_build_array(jsonb_build_object('kind', 'divida',
+            'category_id', public.import_category_id(p_group_id, split), 'amount_cents', (split->>'amount_cents')::bigint,
+            'description', split->>'description', 'associate_id', person_id));
+        else
+          splits := splits || jsonb_build_array(jsonb_build_object(
+            'category_id', public.import_category_id(p_group_id, split), 'amount_cents', (split->>'amount_cents')::bigint,
+            'description', split->>'description', 'associate_id', person_id, 'debt_id', split->>'debt_id',
+            'document', case when split ? 'document' then split->>'document' else r->>'document' end,
+            'document_filed', coalesce((split->>'document_filed')::boolean, (r->>'filed')::boolean, false)));
+        end if;
       end loop;
-      perform public.create_ledger_entry(p_group_id, (r->>'date')::date, r->>'name', method_id, nullif(r->>'document', ''),
+      perform public.import_set_id('ledger_entries', (r->>'presetId')::uuid);
+      perform set_config('geas.import_id.debts', rtrim(debt_ids, ','), true);
+      new_entry := public.create_ledger_entry(p_group_id, (r->>'date')::date, r->>'name', method_id, nullif(r->>'document', ''),
         coalesce((r->>'filed')::boolean, false), (r->>'total_cents')::bigint, splits, account_id, nullif(r->>'notes', ''));
+      perform public.import_set_id('ledger_entries', null);
+      perform set_config('geas.import_id.debts', '', true);
+
+      -- Meses de mensalidade pagos por cada rateio: liga o rateio ao mês (cria o mês Pago se faltar).
+      used := '{}';
+      for split in select value from jsonb_array_elements(r->'splits') where value ? 'fees' loop
+        person_id := public.import_cited_associate(p_group_id, split);
+        select s.id into found_split from public.entry_splits s
+        where s.entry_id = new_entry and s.category_id = public.import_category_id(p_group_id, split)
+          and s.amount_cents = (split->>'amount_cents')::bigint and s.description = split->>'description'
+          and s.associate_id = person_id and not s.id = any(used)
+        order by s.created_at limit 1;
+        used := used || found_split;
+        for month_text in select value from jsonb_array_elements_text(split->'fees') loop
+          select id into found_record from public.fee_records
+          where associate_id = person_id and make_date(year, month, 1) = month_text::date;
+          if found_record is null then
+            perform public.set_fee_record(person_id, extract(year from month_text::date)::int, extract(month from month_text::date)::int,
+              'pago', null, array[found_split]);
+          else
+            insert into public.fee_record_splits(fee_record_id, split_id) values (found_record, found_split) on conflict do nothing;
+          end if;
+        end loop;
+      end loop;
       created := created + 1;
     exception when others then
-      raise exception 'lancamentos.csv, linha %: %', r->>'line', sqlerrm;
+      raise exception '%', public.err('lancamentos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
     end;
   end loop;
+  perform set_config('geas.import_any_associate', '', true);
   return jsonb_build_object('lançamentos', created, 'contas', new_accounts, 'formas', new_methods);
 end;
 $$;
@@ -5018,7 +5545,7 @@ CREATE FUNCTION public.import_ledger_entries_guard(p_group_id uuid) RETURNS void
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_admin_finance(p_group_id) then raise exception 'Importar lançamentos é do administrador do Financeiro'; end if;
+  if not public.can_admin_finance(p_group_id) then raise exception 'importar_lancamentos_e_do_administrador_do_financeiro'; end if;
 end;
 $$;
 
@@ -5039,7 +5566,7 @@ declare
   old record;
   people int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para importar no Associados'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -5088,7 +5615,7 @@ begin
       if r ? 'notes' then perform public.life_notes_set(person, r->>'notes'); end if;
       people := people + 1;
     exception when others then
-      raise exception 'vida-escoteira.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('vida_escoteira_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   return jsonb_build_object('people', people);
@@ -5126,6 +5653,55 @@ $$;
 
 
 --
+-- Name: import_payment_methods(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_payment_methods(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  method public.payment_methods;
+  method_id uuid;
+  account_id uuid;
+  created int := 0;
+  updated int := 0;
+begin
+  perform public.import_ledger_entries_guard(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      method := null;
+      account_id := null;
+      if r->>'account' is not null then
+        select id into account_id from public.accounts where group_id = p_group_id and lower(name) = lower(trim(r->>'account'));
+        if account_id is null then raise exception '%', public.err('conta_nao_encontrada_3', jsonb_build_array(r->>'account')); end if;
+      end if;
+      if r->>'id' is not null then
+        select * into method from public.payment_methods where id = (r->>'id')::uuid and group_id = p_group_id;
+        if method.id is null then raise exception 'forma_de_pagamento_nao_encontrada'; end if;
+        method_id := method.id;
+        updated := updated + 1;
+      else
+        method_id := public.create_payment_method(p_group_id, r->>'name');
+        created := created + 1;
+      end if;
+      if account_id is distinct from method.default_account_id then perform public.set_payment_method_default_account(method_id, account_id); end if;
+      if method.id is not null and method.active is distinct from (r->>'active')::boolean then
+        perform public.set_payment_method_active(method_id, (r->>'active')::boolean);
+      elsif method.id is null and not (r->>'active')::boolean then
+        perform public.import_defer_inactive('payment_methods', method_id);
+      end if;
+    exception when others then
+      raise exception '%', public.err('formas_pagamento_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('criadas', created, 'atualizadas', updated);
+end;
+$$;
+
+
+--
 -- Name: import_people(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5144,7 +5720,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para importar no Associados'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -5152,15 +5728,20 @@ begin
 
       if person_id is null then
         branch := (r->>'branch')::public.scout_branch;
-        if branch is null then raise exception 'ramo é obrigatório para cadastrar'; end if;
+        if branch is null then raise exception 'ramo_e_obrigatorio_para_cadastrar'; end if;
         section_id := case when public.import_text(r, 'section') is not null then public.import_section(p_group_id, branch, public.import_text(r, 'section')) end;
         patrol_id := case when section_id is not null and public.import_text(r, 'patrol') is not null then public.import_patrol(section_id, public.import_text(r, 'patrol')) end;
+        perform public.import_set_id('associates', (r->>'presetId')::uuid);
         person_id := public.associates_create(p_group_id, r->>'name', branch, section_id, patrol_id,
           public.import_date(r, 'birth'), public.import_date(r, 'promise'), public.import_date(r, 'joined'), public.import_text(r, 'notes'));
+        perform public.import_set_id('associates', null);
         if public.import_text(r, 'nickname') is not null or r ? 'registration' then
           select * into a from public.associates where id = person_id;
           perform public.associates_update(person_id, a.name, a.birth_date, a.promise_date, a.joined_on, a.notes,
             coalesce((r->>'registration')::public.associate_registration, a.registration), public.import_text(r, 'nickname'));
+        end if;
+        if public.import_date(r, 'transitionStarted') is not null and r->>'situation' is distinct from 'desligado' then
+          perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
         end if;
         if r->>'situation' = 'desligado' then
           perform public.associates_leave(person_id, public.import_date(r, 'left'), public.import_text(r, 'leftReason'));
@@ -5195,15 +5776,44 @@ begin
         update public.associate_movements set movement_date = public.import_date(r, 'joined')
         where associate_id = person_id and kind = 'entrada' and movement_date <> public.import_date(r, 'joined');
       end if;
+      if public.import_date(r, 'transitionStarted') is not null
+        and public.import_date(r, 'transitionStarted') is distinct from a.transition_started_on then
+        perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
+      end if;
       if r->>'situation' = 'desligado' and a.active then
         perform public.associates_leave(person_id, public.import_date(r, 'left'), public.import_text(r, 'leftReason'));
       end if;
       updated := updated + 1;
     exception when others then
-      raise exception 'pessoas.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('pessoas_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   return jsonb_build_object('created', created, 'updated', updated);
+end;
+$$;
+
+
+--
+-- Name: import_preset_id(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_preset_id() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+-- Importação (exportar tudo → importar num banco novo): o id do CSV vira o id do registro criado, para os outros
+-- arquivos do envio acharem o mesmo registro. `import_set_id` arma o id para a próxima inserção nesta tabela; uma
+-- lista separada por vírgula arma as próximas, em ordem (`-` = id novo), para as linhas de dívida de um lançamento.
+declare
+  preset text := current_setting('geas.import_id.' || tg_table_name, true);
+  first text;
+begin
+  if coalesce(preset, '') <> '' then
+    first := split_part(preset, ',', 1);
+    if first not in ('', '-') then new.id := first::uuid; end if;
+    perform set_config('geas.import_id.' || tg_table_name, substr(preset, char_length(first) + 2), true);
+  end if;
+  return new;
 end;
 $$;
 
@@ -5229,7 +5839,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para importar no Associados'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -5239,20 +5849,20 @@ begin
       rel_assoc := null;
       if r ? 'relativeAssociateId' then
         select id into rel_assoc from public.associates where id = (r->>'relativeAssociateId')::uuid and group_id = p_group_id;
-        if rel_assoc is null then raise exception 'associado do responsável não encontrado'; end if;
+        if rel_assoc is null then raise exception 'associado_do_familiar_nao_encontrado'; end if;
       elsif public.import_text(r, 'relativeAssociate') is not null then
         rel_assoc := public.import_find_associate(p_group_id, null, public.import_text(r, 'relativeAssociate'), null);
-        if rel_assoc is null then raise exception 'associado "%" não encontrado', public.import_text(r, 'relativeAssociate'); end if;
+        if rel_assoc is null then raise exception '%', public.err('associado_nao_encontrado', jsonb_build_array(public.import_text(r, 'relativeAssociate'))); end if;
       end if;
 
       rel := null;
       if r ? 'relativeId' then
         select * into rel from public.relatives where id = (r->>'relativeId')::uuid and group_id = p_group_id;
-        if rel.id is null then raise exception 'responsável não encontrado'; end if;
+        if rel.id is null then raise exception 'familiar_nao_encontrado'; end if;
       else
         select count(*) into total from public.relatives
         where group_id = p_group_id and public.import_name_key(name) = public.import_name_key(r->>'relative');
-        if total > 1 then raise exception 'há % responsáveis "%" no app', total, r->>'relative'; end if;
+        if total > 1 then raise exception '%', public.err('ha_familiares_no_app', jsonb_build_array(total, r->>'relative')); end if;
         select * into rel from public.relatives
         where group_id = p_group_id and public.import_name_key(name) = public.import_name_key(r->>'relative');
         if rel.id is null and rel_assoc is not null then
@@ -5285,7 +5895,7 @@ begin
         perform public.relatives_rename(rel.id, rel.name, coalesce(rel_assoc, rel.associate_id), coalesce(public.import_text(r, 'notes'), rel.notes));
       end if;
     exception when others then
-      raise exception 'responsaveis.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('responsaveis_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   return jsonb_build_object('created', created, 'updated', updated);
@@ -5322,8 +5932,8 @@ declare found uuid; total int;
 begin
   select count(*), min(id::text)::uuid into total, found from public.sections
   where group_id = p_group_id and branch <> 'adulto' and public.import_name_key(name) = public.import_name_key(p_name);
-  if total = 0 then raise exception 'seção "%" não cadastrada', p_name; end if;
-  if total > 1 then raise exception 'há % seções "%" em ramos diferentes', total, p_name; end if;
+  if total = 0 then raise exception '%', public.err('secao_nao_cadastrada', jsonb_build_array(p_name)); end if;
+  if total > 1 then raise exception '%', public.err('ha_secoes_em_ramos_diferentes', jsonb_build_array(total, p_name)); end if;
   return found;
 end;
 $$;
@@ -5347,7 +5957,7 @@ declare
   current_name text;
   changed int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para importar no Associados'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -5369,11 +5979,23 @@ begin
       end if;
       changed := changed + 1;
     exception when others then
-      raise exception 'secoes.csv, linha %: %', line, sqlerrm;
+      raise exception '%', public.err('secoes_csv_linha', jsonb_build_array(line, sqlerrm));
     end;
   end loop;
   return jsonb_build_object('rows', changed);
 end;
+$$;
+
+
+--
+-- Name: import_set_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_set_id(p_table text, p_id uuid) RETURNS void
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  select set_config('geas.import_id.' || p_table, coalesce(p_id::text, ''), true);
 $$;
 
 
@@ -5399,50 +6021,50 @@ declare
   new_import_id uuid;
 begin
   select group_id, active into account_group, account_active from public.accounts where id = p_account_id;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'Conta não encontrada ou sem permissão'; end if;
-  if not account_active then raise exception 'A conta está inativa'; end if;
+  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if not account_active then raise exception 'a_conta_esta_inativa'; end if;
 
   if p_profile_id is not null then
     select coalesce(used_settings, p.settings) into used_settings from public.import_profiles p where p.id = p_profile_id and p.group_id = account_group;
-    if not found then raise exception 'Perfil de importação inválido'; end if;
+    if not found then raise exception 'perfil_de_importacao_invalido'; end if;
   end if;
-  if used_settings is not null and jsonb_typeof(used_settings) <> 'object' then raise exception 'Configurações do perfil inválidas'; end if;
+  if used_settings is not null and jsonb_typeof(used_settings) <> 'object' then raise exception 'configuracoes_do_perfil_invalidas'; end if;
 
-  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'Nenhuma linha para importar'; end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'nenhuma_linha_para_importar'; end if;
   total := jsonb_array_length(p_lines);
-  if total > 10000 then raise exception 'Arquivo grande demais: importe no máximo 10.000 linhas por vez'; end if;
+  if total > 10000 then raise exception 'arquivo_grande_demais_importe_no_maximo_10_000_linhas_por'; end if;
 
   for line, idx in select value, ordinality from jsonb_array_elements(p_lines) with ordinality
   loop
-    if jsonb_typeof(line) <> 'object' then raise exception 'Linha %: formato inválido', idx; end if;
+    if jsonb_typeof(line) <> 'object' then raise exception '%', public.err('linha_formato_invalido', jsonb_build_array(idx)); end if;
     if jsonb_typeof(line->'date') is distinct from 'string' or (line->>'date') !~ '^\d{4}-\d{2}-\d{2}$'
       or not pg_input_is_valid(line->>'date', 'date') then
-      raise exception 'Linha %: data inválida', idx;
+      raise exception '%', public.err('linha_data_invalida', jsonb_build_array(idx));
     end if;
     if (case when jsonb_typeof(line->'amountCents') = 'number' and pg_input_is_valid(line->>'amountCents', 'bigint')
       then (line->>'amountCents')::bigint = 0 else true end) then
-      raise exception 'Linha %: valor inválido (centavos inteiros, diferente de zero)', idx;
+      raise exception '%', public.err('linha_valor_invalido_centavos_inteiros_diferente_de_zero', jsonb_build_array(idx));
     end if;
     if jsonb_typeof(line->'description') is distinct from 'string' or char_length(trim(line->>'description')) not between 1 and 500 then
-      raise exception 'Linha %: histórico obrigatório (até 500 caracteres)', idx;
+      raise exception '%', public.err('linha_historico_obrigatorio_ate_500_caracteres', jsonb_build_array(idx));
     end if;
     if exists (select 1 from unnest(array['kind', 'counterparty', 'externalId', 'payee']) k
       where line ? k and jsonb_typeof(line->k) <> 'null' and (jsonb_typeof(line->k) <> 'string' or char_length(line->>k) > 200)) then
-      raise exception 'Linha %: tipo, favorecido ou identificador inválido (texto de até 200 caracteres)', idx;
+      raise exception '%', public.err('linha_tipo_favorecido_ou_identificador_invalido_texto_de_ate', jsonb_build_array(idx));
     end if;
     if exists (select 1 from unnest(array['trnType', 'checkNumber', 'reference']) k
       where line ? k and jsonb_typeof(line->k) <> 'null' and (jsonb_typeof(line->k) <> 'string' or char_length(line->>k) > case k when 'trnType' then 20 else 60 end)) then
-      raise exception 'Linha %: TRNTYPE, CHECKNUM ou REFNUM inválido', idx;
+      raise exception '%', public.err('linha_trntype_checknum_ou_refnum_invalido', jsonb_build_array(idx));
     end if;
-    if line ? 'skip' and jsonb_typeof(line->'skip') not in ('boolean', 'null') then raise exception 'Linha %: skip inválido', idx; end if;
+    if line ? 'skip' and jsonb_typeof(line->'skip') not in ('boolean', 'null') then raise exception '%', public.err('linha_skip_invalido', jsonb_build_array(idx)); end if;
     if line ? 'balanceCents' and jsonb_typeof(line->'balanceCents') <> 'null'
       and (jsonb_typeof(line->'balanceCents') <> 'number' or not pg_input_is_valid(line->>'balanceCents', 'bigint')) then
-      raise exception 'Linha %: saldo inválido (centavos inteiros)', idx;
+      raise exception '%', public.err('linha_saldo_invalido_centavos_inteiros', jsonb_build_array(idx));
     end if;
   end loop;
 
   select min((value->>'date')::date), max((value->>'date')::date) into first_date, last_date from jsonb_array_elements(p_lines);
-  if coalesce(p_period_from, first_date) > coalesce(p_period_to, last_date) then raise exception 'Período inválido'; end if;
+  if coalesce(p_period_from, first_date) > coalesce(p_period_to, last_date) then raise exception 'periodo_invalido'; end if;
 
   insert into public.statement_imports(group_id, account_id, profile_id, profile_settings, file_name, imported_by,
     period_from, period_to, opening_balance_cents, closing_balance_cents)
@@ -5496,6 +6118,154 @@ $_$;
 
 
 --
+-- Name: import_task_areas(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; a public.task_areas; members uuid[]; saved uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      a := null;
+      if nullif(r->>'id', '') is not null then
+        select * into a from public.task_areas where id = (r->>'id')::uuid and group_id = p_group_id;
+      elsif r ? 'section' then
+        select * into a from public.task_areas where group_id = p_group_id and section_id = public.import_task_section(p_group_id, r);
+        if a.id is null then raise exception '%', public.err('a_secao_nao_tem_area', jsonb_build_array(r->>'section')); end if;
+      end if;
+      -- Área de seção: os membros são os escotistas dela (a lista do arquivo não vale).
+      if a.section_id is not null then
+        select coalesce(array_agg(associate_id), '{}') into members from public.task_area_members where area_id = a.id;
+      else
+        members := coalesce(array(select jsonb_array_elements_text(r->'members'))::uuid[], '{}');
+      end if;
+      saved := public.task_area_save_home_settings(p_group_id, a.id, r->>'name', r->>'short', nullif(r->>'color', ''), members,
+        coalesce(array(select jsonb_array_elements_text(r->'directorates'))::public.directorate[], '{}'),
+        coalesce(array(select jsonb_array_elements_text(r->'alerts')), '{}'));
+      -- A ordem do arquivo é a ordem das áreas (a da tela e da linha do tempo).
+      update public.task_areas set position = (r->>'line')::int - 2
+      where id = saved and position is distinct from (r->>'line')::int - 2;
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_areas_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('áreas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_attendance(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; event uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      if r ? 'eventId' then
+        select id into event from public.task_events where id = (r->>'eventId')::uuid and group_id = p_group_id;
+      else
+        select e.id into event from public.task_events e join public.task_plans p on p.id = e.plan_id
+        where e.group_id = p_group_id and p.year = (r->>'year')::int and lower(e.import_code) = lower(r->>'code');
+      end if;
+      if event is null then raise exception 'evento_nao_encontrado'; end if;
+      perform public.task_attendance_set(event, public.import_cited_associate(p_group_id, r), nullif(r->>'answer', ''), r->>'answerCode');
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_presenca_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('respostas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_bookings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_bookings(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; space uuid; area uuid; saved uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      select id into space from public.task_spaces where group_id = p_group_id and lower(name) = lower(trim(r->>'space'));
+      if space is null then raise exception '%', public.err('espaco_nao_encontrado', jsonb_build_array(r->>'space')); end if;
+      area := null;
+      if nullif(r->>'area', '') is not null then
+        select id into area from public.task_areas where group_id = p_group_id and lower(short) = lower(trim(r->>'area'));
+        if area is null then raise exception '%', public.err('area_nao_encontrada', jsonb_build_array(r->>'area')); end if;
+      end if;
+      saved := public.task_booking_save(p_group_id, nullif(r->>'id', '')::uuid, space, (r->>'date')::date,
+        nullif(r->>'startsAt', '')::time, nullif(r->>'endsAt', '')::time, nullif(r->>'eventId', '')::uuid,
+        public.import_task_section(p_group_id, r), area, r->>'notes');
+      if (select status from public.task_space_bookings where id = saved) is distinct from r->>'status' then
+        perform public.task_booking_set_status(saved, r->>'status');
+      end if;
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_reservas_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('reservas', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_checks(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_checks(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; t public.tasks; stage uuid; person uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      t := null;
+      if r ? 'taskId' then
+        select * into t from public.tasks where id = (r->>'taskId')::uuid and group_id = p_group_id;
+      else
+        select x.* into t from public.tasks x join public.task_plans p on p.id = x.plan_id
+        where x.group_id = p_group_id and p.year = (r->>'year')::int and lower(x.import_code) = lower(r->>'code');
+      end if;
+      if t.id is null then raise exception 'acao_nao_encontrada'; end if;
+      stage := null;
+      if r ? 'stage' then
+        select id into stage from public.task_stages where task_id = t.id and public.import_name_key(label) = public.import_name_key(r->>'stage');
+        if stage is null then raise exception '%', public.err('etapa_nao_existe_na_acao', jsonb_build_array(r->>'stage')); end if;
+      end if;
+      person := case when r ? 'personId' or r ? 'person' then public.import_cited_associate(p_group_id, r) end;
+      perform public.task_check_set(t.id, (r->>'period')::date, public.import_task_section(p_group_id, r), nullif(r->>'value', ''),
+        (r->>'doneOn')::date, r->>'note', person, stage);
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_acompanhamento_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('marcas', done);
+end;
+$$;
+
+
+--
 -- Name: import_task_events(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5514,11 +6284,11 @@ declare
   updated integer := 0;
   organizers integer := 0;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só Editores das Ações importam eventos'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_eventos'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into v_plan from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
-      if v_plan is null then raise exception 'não há Programa de Grupo de %', r->>'year'; end if;
+      if v_plan is null then raise exception '%', public.err('nao_ha_programa_de_grupo_de', jsonb_build_array(r->>'year')); end if;
       select id into v_organizer from public.task_organizers
       where group_id = p_group_id and lower(name) = lower(trim(r->>'organizer'));
       if v_organizer is null then
@@ -5527,6 +6297,8 @@ begin
       end if;
       v_code := nullif(trim(r->>'import_code'), '');
       v_event := nullif(r->>'id', '')::uuid;
+      -- id de outro banco (exportar tudo → importar): o evento novo nasce com ele
+      perform public.import_set_id('task_events', (r->>'presetId')::uuid);
       if v_event is null and v_code is not null then
         select e.id into v_event from public.task_events e where e.plan_id = v_plan and lower(e.import_code) = lower(v_code);
       end if;
@@ -5539,13 +6311,20 @@ begin
         (r->>'starts_on')::date, nullif(r->>'ends_on', '')::date, r->>'time_text', r->>'location', r->>'theme',
         coalesce((r->>'highlight')::boolean, false), nullif(r->>'registration_until', '')::date, r->>'link',
         coalesce((r->>'attendance')::boolean, false), r->>'notes',
-        coalesce(array(select jsonb_array_elements_text(r->'section_ids'))::uuid[], '{}'));
+        public.import_task_section_ids(p_group_id, r->'section_ids'));
       if v_code is not null then
         update public.task_events set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
+      perform public.import_set_id('task_events', null);
+      if r ? 'parts' then perform public.task_event_parts_set(v_saved, r->'parts'); end if;
+      if r ? 'alternatives' then perform public.task_event_alternatives_set(v_saved, r->'alternatives'); end if;
+      if r ? 'pending_fields' then
+        perform public.task_pending_set('evento', v_saved, array(select jsonb_array_elements_text(r->'pending_fields')));
+      end if;
+      if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
-      raise exception 'acoes-eventos.csv, linha %: %', r->>'line', sqlerrm;
+      raise exception '%', public.err('acoes_eventos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
     end;
   end loop;
   return jsonb_build_object('eventos novos', created, 'eventos atualizados', updated, 'órgãos', organizers);
@@ -5570,7 +6349,7 @@ declare
   area uuid;
   out jsonb := '[]'::jsonb;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só Editores das Ações importam ações'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     field := case when r ? 'refs' then 'refs' when r ? 'responsibles' then 'responsibles' end;
     if field is null or jsonb_typeof(r->field) <> 'array'
@@ -5582,7 +6361,7 @@ begin
     for ref in select value from jsonb_array_elements(r->field) loop
       if ref ? 'new_area' then
         v_name := public.tasks_clean(ref->>'new_area');
-        if v_name is null or length(v_name) > 40 then raise exception 'área nova sem sigla válida'; end if;
+        if v_name is null or length(v_name) > 40 then raise exception 'area_nova_sem_sigla_valida'; end if;
         select a.id into area from public.task_areas a
         where a.group_id = p_group_id and (lower(a.short) = lower(v_name) or lower(a.name) = lower(v_name))
         order by lower(a.short) = lower(v_name) desc limit 1;
@@ -5601,6 +6380,77 @@ begin
     out := out || jsonb_build_array(jsonb_set(r, array[field], refs));
   end loop;
   return out;
+end;
+$$;
+
+
+--
+-- Name: import_task_organizers(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_organizers(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; existing uuid; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      existing := nullif(r->>'id', '')::uuid;
+      if existing is null then
+        select id into existing from public.task_organizers where group_id = p_group_id and lower(name) = lower(trim(r->>'name'));
+      end if;
+      perform public.task_organizer_save(p_group_id, existing, r->>'name', r->>'short',
+        coalesce((r->>'external')::boolean, false), coalesce((r->>'commemorative')::boolean, false));
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_orgaos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('órgãos', done);
+end;
+$$;
+
+
+--
+-- Name: import_task_plan_rows(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_plan_rows(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  p public.task_plans;
+  m public.task_plan_months;
+  plans int := 0;
+  months int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+      if p.id is null or r ?| array['title', 'startsOn', 'status', 'planNotes'] then
+        perform public.task_plan_save(p_group_id, p.id, (r->>'year')::int, coalesce(r->>'title', p.title),
+          coalesce((r->>'startsOn')::date, p.starts_on, make_date((r->>'year')::int - 1, 11, 1)),
+          coalesce(r->>'status', p.status), case when r ? 'planNotes' then r->>'planNotes' else p.notes end);
+        plans := plans + 1;
+        select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
+      end if;
+      if r ? 'month' then
+        select * into m from public.task_plan_months where plan_id = p.id and month = (r->>'month')::date;
+        perform public.task_plan_month_save(p.id, (r->>'month')::date,
+          coalesce(public.import_task_section(p_group_id, r, 'service'), m.service_section_id),
+          case when r ? 'notes' then r->>'notes' else m.notes end);
+        months := months + 1;
+      end if;
+    exception when others then
+      raise exception '%', public.err('acoes_plano_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('planos', plans, 'meses', months);
 end;
 $$;
 
@@ -5643,26 +6493,26 @@ declare
   saved integer := 0;
   before jsonb;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só Editores das Ações importam ações'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     if nullif(trim(r->>'source_key'), '') is null or nullif(trim(r->>'source'), '') is null then
-      raise exception 'acoes-responsaveis: texto do responsável vazio';
+      raise exception 'acoes_responsaveis_texto_do_responsavel_vazio';
     end if;
     if jsonb_typeof(coalesce(r->'refs', '[]')) <> 'array' then
-      raise exception 'acoes-responsaveis: vínculo inválido de "%"', r->>'source';
+      raise exception '%', public.err('acoes_responsaveis_vinculo_invalido_de', jsonb_build_array(r->>'source'));
     end if;
     for ref in select value from jsonb_array_elements(coalesce(r->'refs', '[]')) loop
       if ref ? 'area_id' then
         if not exists (select 1 from public.task_areas where id = (ref->>'area_id')::uuid and group_id = p_group_id) then
-          raise exception 'acoes-responsaveis: área não encontrada em "%"', r->>'source';
+          raise exception '%', public.err('acoes_responsaveis_area_nao_encontrada_em', jsonb_build_array(r->>'source'));
         end if;
       elsif ref ? 'associate_id' then
         if not exists (select 1 from public.associates where id = (ref->>'associate_id')::uuid and group_id = p_group_id
           and branch = 'adulto') then
-          raise exception 'acoes-responsaveis: só adultos do grupo podem ser responsáveis ("%")', r->>'source';
+          raise exception '%', public.err('acoes_responsaveis_so_adultos_do_grupo_podem_ser', jsonb_build_array(r->>'source'));
         end if;
       elsif not coalesce((ref->>'service')::boolean, false) then
-        raise exception 'acoes-responsaveis: vínculo inválido de "%"', r->>'source';
+        raise exception '%', public.err('acoes_responsaveis_vinculo_invalido_de', jsonb_build_array(r->>'source'));
       end if;
     end loop;
     select to_jsonb(a) into before from public.task_responsible_aliases a
@@ -5678,6 +6528,75 @@ begin
     saved := saved + 1;
   end loop;
   return jsonb_build_object('vínculos de responsáveis', saved);
+end;
+$$;
+
+
+--
+-- Name: import_task_section(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_section(p_group_id uuid, p_row jsonb, p_prefix text DEFAULT 'section') RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Seção pelo id (do app) ou pelo nome (criada por secoes.csv do mesmo envio).
+declare found uuid;
+begin
+  if nullif(p_row->>(p_prefix || 'Id'), '') is not null then return (p_row->>(p_prefix || 'Id'))::uuid; end if;
+  if nullif(p_row->>p_prefix, '') is null then return null; end if;
+  select min(id::text)::uuid into found from public.sections
+  where group_id = p_group_id and public.import_name_key(name) = public.import_name_key(p_row->>p_prefix) having count(*) = 1;
+  if found is null then raise exception '%', public.err('secao_nao_encontrada_2', jsonb_build_array(p_row->>p_prefix)); end if;
+  return found;
+end;
+$$;
+
+
+--
+-- Name: import_task_section_ids(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_section_ids(p_group_id uuid, p_ids jsonb) RETURNS uuid[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Seções das linhas de acoes-eventos.csv e acoes.csv: ids, ou `n:<nome>` para as criadas no mesmo envio.
+declare x text; found uuid; result uuid[] := '{}';
+begin
+  for x in select jsonb_array_elements_text(coalesce(p_ids, '[]')) loop
+    if x like 'n:%' then
+      found := public.import_task_section(p_group_id, jsonb_build_object('section', substr(x, 3)));
+    else
+      found := x::uuid;
+    end if;
+    result := result || found;
+  end loop;
+  return result;
+end;
+$$;
+
+
+--
+-- Name: import_task_spaces(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.import_task_spaces(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r jsonb; done int := 0;
+begin
+  perform public.tasks_require_manage(p_group_id);
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      perform public.task_space_save(p_group_id, nullif(r->>'id', '')::uuid, r->>'name', (r->>'needsRequest')::boolean);
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('acoes_espacos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('espaços', done);
 end;
 $$;
 
@@ -5701,16 +6620,16 @@ declare
   created integer := 0;
   updated integer := 0;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só Editores das Ações importam ações'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into v_plan from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
-      if v_plan is null then raise exception 'não há Programa de Grupo de %', r->>'year'; end if;
+      if v_plan is null then raise exception '%', public.err('nao_ha_programa_de_grupo_de', jsonb_build_array(r->>'year')); end if;
       v_event := nullif(r->>'event_id', '')::uuid;
       if v_event is null and nullif(r->>'event_title', '') is not null then
         select e.id into v_event from public.task_events e
         where e.plan_id = v_plan and lower(e.title) = lower(r->>'event_title') and e.starts_on = (r->>'event_starts_on')::date;
-        if v_event is null then raise exception 'evento "%" não encontrado', r->>'event_title'; end if;
+        if v_event is null then raise exception '%', public.err('evento_nao_encontrado_2', jsonb_build_array(r->>'event_title')); end if;
       end if;
       v_code := nullif(trim(r->>'import_code'), '');
       v_task := nullif(r->>'id', '')::uuid;
@@ -5723,17 +6642,23 @@ begin
           and t.event_id is not distinct from v_event and (v_code is null or t.import_code is null)
         limit 1;
       end if;
+      perform public.import_set_id('tasks', (r->>'presetId')::uuid);
       v_pending := null;
       if r ? 'responsible_pending' then
         select coalesce(pending_fields, '{}') into v_pending from public.tasks where id = v_task;
         v_pending := array(select f from unnest(coalesce(v_pending, '{}')) f where f <> 'responsavel');
         if (r->>'responsible_pending')::boolean then v_pending := v_pending || 'responsavel'::text; end if;
       end if;
+      if r ? 'date_pending' then
+        if v_pending is null then select coalesce(pending_fields, '{}') into v_pending from public.tasks where id = v_task; end if;
+        v_pending := array(select f from unnest(coalesce(v_pending, '{}')) f where f <> 'data');
+        if (r->>'date_pending')::boolean then v_pending := v_pending || 'data'::text; end if;
+      end if;
       v_saved := public.task_save(p_group_id, v_task, v_plan, (r->>'kind')::public.task_kind,
         (r->>'cadence')::public.task_cadence, r->>'title', r->>'short', v_event, nullif(r->>'starts_on', '')::date,
         nullif(r->>'due_on', '')::date, r->>'date_text',
         coalesce(array(select jsonb_array_elements_text(r->'months'))::smallint[], '{}'),
-        coalesce(array(select jsonb_array_elements_text(r->'section_ids'))::uuid[], '{}'),
+        public.import_task_section_ids(p_group_id, r->'section_ids'),
         nullif(r->>'remind_days', '')::int, r->>'notes', r->'responsibles', coalesce(r->'origins', '[]'),
         coalesce(nullif(r->>'unit', ''), 'grupo'), coalesce((r->>'group_line')::boolean, false),
         coalesce(array(select jsonb_array_elements_text(r->'people'))::uuid[], '{}'),
@@ -5741,9 +6666,10 @@ begin
       if v_code is not null then
         update public.tasks set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
+      perform public.import_set_id('tasks', null);
       if v_task is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
-      raise exception 'acoes.csv, linha %: %', r->>'line', sqlerrm;
+      raise exception '%', public.err('acoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
     end;
   end loop;
   return jsonb_build_object('ações novas', created, 'ações atualizadas', updated);
@@ -5777,12 +6703,12 @@ declare m public.inventory_materials; target public.inventory_lots; result uuid;
   sale boolean := coalesce(p_for_sale, false); price bigint := case when coalesce(p_for_sale, false) then p_sale_price_cents end;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'Material não encontrado ou sem permissão'; end if;
-  if m.tracking <> 'lot' then raise exception 'Este material é controlado por peça: cadastre as peças'; end if;
-  if p_quantity is null or p_quantity <= 0 then raise exception 'A quantidade deve ser positiva'; end if;
-  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
-  if sale and not public.can_manage_inventory(m.group_id) then raise exception 'Só o Editor do Inventário põe lotes à venda'; end if;
-  if price is not null and price < 0 then raise exception 'O preço de venda não pode ser negativo'; end if;
+  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if m.tracking <> 'lot' then raise exception 'este_material_e_controlado_por_peca_cadastre_as_pecas'; end if;
+  if p_quantity is null or p_quantity <= 0 then raise exception 'a_quantidade_deve_ser_positiva'; end if;
+  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
+  if sale and not public.can_manage_inventory(m.group_id) then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
+  if price is not null and price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
   perform public.inventory_check_location(m.group_id, p_location_id);
   target := public.inventory_matching_lot(m.id, p_location_id, p_condition, p_expires_on, p_variant, null, sale, price);
   if target.id is not null then
@@ -5818,9 +6744,9 @@ CREATE FUNCTION public.inventory_add_unit(p_material_id uuid, p_location_id uuid
 declare m public.inventory_materials; new_id uuid; clean_tag text;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'Material não encontrado ou sem permissão'; end if;
-  if m.tracking <> 'unit' then raise exception 'Este material é controlado por quantidade: cadastre um lote'; end if;
-  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
+  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if m.tracking <> 'unit' then raise exception 'este_material_e_controlado_por_quantidade_cadastre_um_lote'; end if;
+  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
   perform public.inventory_check_location(m.group_id, p_location_id);
   clean_tag := public.inventory_check_tag(m.group_id, m.id, null, p_tag);
   insert into public.inventory_units(group_id, material_id, location_id, tag, legacy_code, description, condition, unit_value_cents, acquired_on, origin, supplier, invoice, notes)
@@ -5844,9 +6770,9 @@ CREATE FUNCTION public.inventory_adjust_lot(p_lot_id uuid, p_quantity integer, p
     AS $$
 declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id);
 begin
-  if p_quantity is null or p_quantity < 0 then raise exception 'Informe a quantidade contada'; end if;
-  if p_quantity = lot.quantity then raise exception 'A quantidade não mudou'; end if;
-  if app_private.clean_multiline_text(p_notes) is null then raise exception 'Explique o ajuste na observação'; end if;
+  if p_quantity is null or p_quantity < 0 then raise exception 'informe_a_quantidade_contada'; end if;
+  if p_quantity = lot.quantity then raise exception 'a_quantidade_nao_mudou'; end if;
+  if app_private.clean_multiline_text(p_notes) is null then raise exception 'explique_o_ajuste_na_observacao'; end if;
   update public.inventory_lots set quantity = p_quantity, updated_at = now() where id = lot.id;
   perform public.inventory_log(lot.group_id, 'ajuste', lot.material_id, lot.id, null, abs(p_quantity - lot.quantity), null, null, null, null, null, p_notes,
     jsonb_build_object('from', lot.quantity, 'to', p_quantity));
@@ -5874,23 +6800,23 @@ declare
   family public.inventory_families;
   done uuid[] := '{}';
 begin
-  if not public.can_edit_inventory(p_group_id) then raise exception 'Sem permissão para alterar o inventário'; end if;
-  if p_action not in ('transferir', 'condicao', 'baixa', 'familia', 'consumivel', 'venda') then raise exception 'Ação desconhecida: %', p_action; end if;
-  if jsonb_typeof(p_targets) <> 'array' or jsonb_array_length(p_targets) = 0 then raise exception 'Selecione pelo menos um material'; end if;
-  if jsonb_array_length(p_targets) > 1000 then raise exception 'Selecione até 1000 linhas de cada vez'; end if;
+  if not public.can_edit_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_o_inventario'; end if;
+  if p_action not in ('transferir', 'condicao', 'baixa', 'familia', 'consumivel', 'venda') then raise exception '%', public.err('acao_desconhecida', jsonb_build_array(p_action)); end if;
+  if jsonb_typeof(p_targets) <> 'array' or jsonb_array_length(p_targets) = 0 then raise exception 'selecione_pelo_menos_um_material'; end if;
+  if jsonb_array_length(p_targets) > 1000 then raise exception 'selecione_ate_1000_linhas_de_cada_vez'; end if;
   if p_action = 'transferir' then perform public.inventory_check_location(p_group_id, to_location); end if;
-  if p_action = 'baixa' and reason is null then raise exception 'Escolha o motivo da baixa'; end if;
+  if p_action = 'baixa' and reason is null then raise exception 'escolha_o_motivo_da_baixa'; end if;
   if p_action = 'familia' and p_args ? 'family_id' and nullif(p_args->>'family_id', '') is not null then
     select * into family from public.inventory_families where id = (p_args->>'family_id')::uuid and group_id = p_group_id;
-    if family.id is null then raise exception 'Família não encontrada'; end if;
+    if family.id is null then raise exception 'familia_nao_encontrada'; end if;
   end if;
-  if p_action = 'consumivel' and jsonb_typeof(p_args->'value') <> 'boolean' then raise exception 'Informe se é consumível'; end if;
-  if p_action = 'venda' and jsonb_typeof(p_args->'value') <> 'boolean' then raise exception 'Informe se fica à venda'; end if;
+  if p_action = 'consumivel' and jsonb_typeof(p_args->'value') <> 'boolean' then raise exception 'informe_se_e_consumivel'; end if;
+  if p_action = 'venda' and jsonb_typeof(p_args->'value') <> 'boolean' then raise exception 'informe_se_fica_a_venda'; end if;
 
   for target in select * from jsonb_array_elements(p_targets) loop
     select * into material from public.inventory_materials
     where id = (target->>'material_id')::uuid and group_id = p_group_id for update;
-    if material.id is null then raise exception 'Material não encontrado'; end if;
+    if material.id is null then raise exception 'material_nao_encontrado'; end if;
 
     if p_action in ('familia', 'consumivel') then
       if material.id = any(done) then continue; end if;
@@ -5899,14 +6825,14 @@ begin
         if material.family_id is not distinct from family.id then continue; end if;
         if exists (select 1 from public.inventory_units u where u.material_id = material.id and u.tag is not null
                    and substr(u.tag, 6, 3) is distinct from family.code) then
-          raise exception 'O material % tem peças com etiqueta de outra família: troque a família no cadastro dele', material.name;
+          raise exception '%', public.err('o_material_tem_pecas_com_etiqueta_de_outra_familia_troque_a', jsonb_build_array(material.name));
         end if;
         perform public.inventory_save_material(p_group_id, material.id, family.id, material.name, material.tracking, material.consumable,
           material.minimum_quantity, material.description, material.active);
       else
         if material.consumable = (p_args->>'value')::boolean then continue; end if;
         if material.tracking <> 'lot' and (p_args->>'value')::boolean then
-          raise exception 'O material % é controlado por peça: consumível é só por quantidade', material.name;
+          raise exception '%', public.err('o_material_e_controlado_por_peca_consumivel_e_so_por', jsonb_build_array(material.name));
         end if;
         perform public.inventory_save_material(p_group_id, material.id, material.family_id, material.name, material.tracking,
           (p_args->>'value')::boolean, material.minimum_quantity, material.description, material.active);
@@ -5964,7 +6890,7 @@ CREATE FUNCTION public.inventory_check_location(p_group_id uuid, p_location_id u
     AS $$
 begin
   if p_location_id is null or not exists (select 1 from public.inventory_locations where id = p_location_id and group_id = p_group_id and active) then
-    raise exception 'Escolha uma divisão ativa';
+    raise exception 'escolha_uma_divisao_ativa';
   end if;
 end;
 $$;
@@ -5981,12 +6907,12 @@ CREATE FUNCTION public.inventory_check_tag(p_group_id uuid, p_material_id uuid, 
 declare clean_tag text := upper(public.inventory_clean(p_tag)); family_code text;
 begin
   if clean_tag is null then return null; end if;
-  if clean_tag !~ '^GEAS-[0-9]{3}-[0-9]{4}$' then raise exception 'A etiqueta segue o formato GEAS-000-0000'; end if;
+  if clean_tag !~ '^GEAS-[0-9]{3}-[0-9]{4}$' then raise exception 'a_etiqueta_segue_o_formato_geas_000_0000'; end if;
   select f.code into family_code from public.inventory_materials m left join public.inventory_families f on f.id = m.family_id where m.id = p_material_id;
-  if family_code is null then raise exception 'Defina a família do material, com código, antes de etiquetar'; end if;
-  if substr(clean_tag, 6, 3) <> family_code then raise exception 'A etiqueta deve começar com GEAS-%- (código da família)', family_code; end if;
+  if family_code is null then raise exception 'defina_a_familia_do_material_com_codigo_antes_de_etiquetar'; end if;
+  if substr(clean_tag, 6, 3) <> family_code then raise exception '%', public.err('a_etiqueta_deve_comecar_com_geas_codigo_da_familia', jsonb_build_array(family_code)); end if;
   if exists (select 1 from public.inventory_units where group_id = p_group_id and tag = clean_tag and id is distinct from p_unit_id) then
-    raise exception 'A etiqueta % já está em uso', clean_tag;
+    raise exception '%', public.err('a_etiqueta_ja_esta_em_uso', jsonb_build_array(clean_tag));
   end if;
   return clean_tag;
 end;
@@ -6061,7 +6987,7 @@ CREATE FUNCTION public.inventory_lock_lot(p_lot_id uuid) RETURNS public.inventor
 declare lot public.inventory_lots;
 begin
   select * into lot from public.inventory_lots where id = p_lot_id for update;
-  if lot.id is null or not public.can_edit_inventory(lot.group_id) then raise exception 'Lote não encontrado ou sem permissão'; end if;
+  if lot.id is null or not public.can_edit_inventory(lot.group_id) then raise exception 'lote_nao_encontrado_ou_sem_permissao'; end if;
   return lot;
 end;
 $$;
@@ -6112,8 +7038,8 @@ CREATE FUNCTION public.inventory_lock_unit(p_unit_id uuid) RETURNS public.invent
 declare unit public.inventory_units;
 begin
   select * into unit from public.inventory_units where id = p_unit_id for update;
-  if unit.id is null or not public.can_edit_inventory(unit.group_id) then raise exception 'Peça não encontrada ou sem permissão'; end if;
-  if unit.written_off_at is not null then raise exception 'Esta peça já foi baixada'; end if;
+  if unit.id is null or not public.can_edit_inventory(unit.group_id) then raise exception 'peca_nao_encontrada_ou_sem_permissao'; end if;
+  if unit.written_off_at is not null then raise exception 'esta_peca_ja_foi_baixada'; end if;
   return unit;
 end;
 $$;
@@ -6207,7 +7133,7 @@ CREATE FUNCTION public.inventory_next_tag(p_family_id uuid) RETURNS text
 declare fam public.inventory_families; last_number integer;
 begin
   select * into fam from public.inventory_families where id = p_family_id;
-  if fam.id is null or not public.is_group_member(fam.group_id) then raise exception 'Família não encontrada'; end if;
+  if fam.id is null or not public.is_group_member(fam.group_id) then raise exception 'familia_nao_encontrada'; end if;
   if fam.code is null then return null; end if;
   select max(substr(tag, 10, 4)::integer) into last_number from public.inventory_units where group_id = fam.group_id and tag like 'GEAS-' || fam.code || '-%';
   return 'GEAS-' || fam.code || '-' || lpad((coalesce(last_number, 0) + 1)::text, 4, '0');
@@ -6226,12 +7152,12 @@ CREATE FUNCTION public.inventory_order_materials(p_location_id uuid, p_material_
 declare loc public.inventory_locations; ids uuid[] := coalesce(p_material_ids, '{}'); before_ids uuid[];
 begin
   select * into loc from public.inventory_locations where id = p_location_id;
-  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'Divisão não encontrada ou sem permissão'; end if;
-  if cardinality(ids) > 1000 then raise exception 'No máximo 1000 materiais por divisão'; end if;
-  if array_position(ids, null) is not null then raise exception 'Material inválido'; end if;
-  if (select count(distinct x) from unnest(ids) x) <> cardinality(ids) then raise exception 'Material repetido na ordem'; end if;
+  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
+  if cardinality(ids) > 1000 then raise exception 'no_maximo_1000_materiais_por_divisao'; end if;
+  if array_position(ids, null) is not null then raise exception 'material_invalido'; end if;
+  if (select count(distinct x) from unnest(ids) x) <> cardinality(ids) then raise exception 'material_repetido_na_ordem'; end if;
   if (select count(*) from public.inventory_materials where id = any(ids) and group_id = loc.group_id) <> cardinality(ids) then
-    raise exception 'Material não encontrado';
+    raise exception 'material_nao_encontrado';
   end if;
   perform 1 from public.inventory_locations where id = loc.id for update;
   select coalesce(array_agg(material_id order by position), '{}') into before_ids
@@ -6260,22 +7186,22 @@ CREATE FUNCTION public.inventory_place_location(p_id uuid, p_target uuid, p_plac
 declare loc public.inventory_locations; target public.inventory_locations; new_parent uuid; ids uuid[]; idx integer;
 begin
   select * into loc from public.inventory_locations where id = p_id;
-  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'Divisão não encontrada ou sem permissão'; end if;
+  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
   select * into target from public.inventory_locations where id = p_target and group_id = loc.group_id;
-  if target.id is null then raise exception 'Divisão de destino não encontrada'; end if;
-  if p_place not in ('before', 'after', 'inside') then raise exception 'Solte antes, depois ou dentro de uma divisão'; end if;
-  if p_id = p_target then raise exception 'Uma divisão não pode ficar dentro dela mesma'; end if;
+  if target.id is null then raise exception 'divisao_de_destino_nao_encontrada'; end if;
+  if p_place not in ('before', 'after', 'inside') then raise exception 'solte_antes_depois_ou_dentro_de_uma_divisao'; end if;
+  if p_id = p_target then raise exception 'uma_divisao_nao_pode_ficar_dentro_dela_mesma'; end if;
   new_parent := case when p_place = 'inside' then target.id else target.parent_id end;
   if new_parent is not null and p_id = any(coalesce((select ancestors from public.inventory_location_paths where id = new_parent), '{}'::uuid[])) then
-    raise exception 'Uma divisão não pode ficar dentro dela mesma';
+    raise exception 'uma_divisao_nao_pode_ficar_dentro_dela_mesma';
   end if;
   if new_parent is distinct from loc.parent_id then
     if new_parent is not null and not (select active from public.inventory_locations where id = new_parent) then
-      raise exception 'Reative a divisão de destino antes de pôr outra dentro dela';
+      raise exception 'reative_a_divisao_de_destino_antes_de_por_outra_dentro_dela';
     end if;
     if exists (select 1 from public.inventory_locations where group_id = loc.group_id and parent_id is not distinct from new_parent
       and lower(name) = lower(loc.name) and id <> p_id) then
-      raise exception 'Já existe a divisão % neste nível', loc.name;
+      raise exception '%', public.err('ja_existe_a_divisao_neste_nivel', jsonb_build_array(loc.name));
     end if;
   end if;
   -- Trava as irmãs de destino durante a renumeração.
@@ -6343,7 +7269,7 @@ begin
     when 'adjust_lot' then
       perform public.inventory_adjust_lot((a->>'lot_id')::uuid, (a->>'quantity')::integer, a->>'notes');
     else
-      raise exception 'Ação de registro rápido desconhecida: %', p_action;
+      raise exception '%', public.err('acao_de_registro_rapido_desconhecida', jsonb_build_array(p_action));
   end case;
   -- O setting vale até o fim da transação: desliga para não marcar o que vier depois nela.
   perform set_config('inventory.channel', '', true);
@@ -6363,10 +7289,10 @@ CREATE FUNCTION public.inventory_record_count(p_material_id uuid, p_location_id 
 declare m public.inventory_materials; result uuid; previous integer;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_manage_inventory(m.group_id) then raise exception 'Material não encontrado ou sem permissão'; end if;
-  if p_year is null or p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
-  if p_quantity is null or p_quantity < 0 then raise exception 'Informe a quantidade contada'; end if;
-  if not exists (select 1 from public.inventory_locations where id = p_location_id and group_id = m.group_id) then raise exception 'Divisão não encontrada'; end if;
+  if m.id is null or not public.can_manage_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if p_year is null or p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
+  if p_quantity is null or p_quantity < 0 then raise exception 'informe_a_quantidade_contada'; end if;
+  if not exists (select 1 from public.inventory_locations where id = p_location_id and group_id = m.group_id) then raise exception 'divisao_nao_encontrada'; end if;
   select quantity into previous from public.inventory_counts where group_id = m.group_id and year = p_year and material_id = m.id and location_id = p_location_id;
   insert into public.inventory_counts(group_id, year, material_id, location_id, quantity, notes, recorded_by)
   values (m.group_id, p_year, m.id, p_location_id, p_quantity, app_private.clean_multiline_text(p_notes), auth.uid())
@@ -6391,9 +7317,9 @@ CREATE FUNCTION public.inventory_review_movements(p_group_id uuid, p_ids bigint[
     AS $$
 declare note text := app_private.clean_multiline_text(p_notes); marked integer;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'Apenas o gestor do inventário revisa movimentos'; end if;
-  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'Escolha os movimentos a revisar'; end if;
-  if char_length(note) > 500 then raise exception 'Nota muito longa (máximo 500 caracteres)'; end if;
+  if not public.can_manage_inventory(p_group_id) then raise exception 'apenas_o_gestor_do_inventario_revisa_movimentos'; end if;
+  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'escolha_os_movimentos_a_revisar'; end if;
+  if char_length(note) > 500 then raise exception 'nota_muito_longa_maximo_500_caracteres'; end if;
   with done as (
     update public.inventory_movements set review_status = 'revisado', reviewed_by = auth.uid(), reviewed_at = now(), review_notes = note
     where group_id = p_group_id and id = any(p_ids) and review_status = 'para_revisar'
@@ -6433,24 +7359,24 @@ CREATE FUNCTION public.inventory_save_family(p_group_id uuid, p_id uuid, p_name 
     AS $_$
 declare clean_name text := public.inventory_clean(p_name); clean_code text := public.inventory_clean(p_code); result uuid := p_id;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para alterar famílias'; end if;
-  if clean_name is null or char_length(clean_name) not between 2 and 80 then raise exception 'Informe um nome de família com 2 a 80 caracteres'; end if;
-  if clean_code is not null and clean_code !~ '^[0-9]{3}$' then raise exception 'O código da família tem 3 dígitos (ex.: 001)'; end if;
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_familias'; end if;
+  if clean_name is null or char_length(clean_name) not between 2 and 80 then raise exception 'informe_um_nome_de_familia_com_2_a_80_caracteres'; end if;
+  if clean_code is not null and clean_code !~ '^[0-9]{3}$' then raise exception 'o_codigo_da_familia_tem_3_digitos_ex_001'; end if;
   if exists (select 1 from public.inventory_families where group_id = p_group_id and lower(name) = lower(clean_name) and id is distinct from p_id) then
-    raise exception 'Já existe a família %', clean_name;
+    raise exception '%', public.err('ja_existe_a_familia', jsonb_build_array(clean_name));
   end if;
   if clean_code is not null and exists (select 1 from public.inventory_families where group_id = p_group_id and code = clean_code and id is distinct from p_id) then
-    raise exception 'O código % já é de outra família', clean_code;
+    raise exception '%', public.err('o_codigo_ja_e_de_outra_familia', jsonb_build_array(clean_code));
   end if;
   if p_id is null then
     insert into public.inventory_families(group_id, name, code, active) values (p_group_id, clean_name, clean_code, coalesce(p_active, true)) returning id into result;
   else
     if exists (select 1 from public.inventory_units u join public.inventory_materials m on m.id = u.material_id
       where m.family_id = p_id and u.tag is not null and substr(u.tag, 6, 3) is distinct from clean_code) then
-      raise exception 'Há peças etiquetadas com o código atual desta família';
+      raise exception 'ha_pecas_etiquetadas_com_o_codigo_atual_desta_familia';
     end if;
     update public.inventory_families set name = clean_name, code = clean_code, active = coalesce(p_active, true) where id = p_id and group_id = p_group_id;
-    if not found then raise exception 'Família não encontrada'; end if;
+    if not found then raise exception 'familia_nao_encontrada'; end if;
   end if;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), case when p_id is null then 'inventory.family_created' else 'inventory.family_updated' end, 'inventory_family', result::text,
@@ -6470,14 +7396,14 @@ CREATE FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_par
     AS $$
 declare clean_name text := public.inventory_clean(p_name); result uuid := p_id; old_parent uuid;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'Sem permissão para alterar divisões'; end if;
-  if clean_name is null or char_length(clean_name) > 80 then raise exception 'Informe um nome de divisão com até 80 caracteres'; end if;
+  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if clean_name is null or char_length(clean_name) > 80 then raise exception 'informe_um_nome_de_divisao_com_ate_80_caracteres'; end if;
   if p_parent_id is not null and not exists (select 1 from public.inventory_locations where id = p_parent_id and group_id = p_group_id) then
-    raise exception 'Divisão superior não encontrada';
+    raise exception 'divisao_superior_nao_encontrada';
   end if;
   if exists (select 1 from public.inventory_locations where group_id = p_group_id and parent_id is not distinct from p_parent_id
     and lower(name) = lower(clean_name) and id is distinct from p_id) then
-    raise exception 'Já existe a divisão % neste nível', clean_name;
+    raise exception '%', public.err('ja_existe_a_divisao_neste_nivel', jsonb_build_array(clean_name));
   end if;
   if p_id is null then
     insert into public.inventory_locations(group_id, parent_id, name, description, active, position)
@@ -6485,15 +7411,15 @@ begin
     returning id into result;
   else
     select parent_id into old_parent from public.inventory_locations where id = p_id and group_id = p_group_id;
-    if not found then raise exception 'Divisão não encontrada'; end if;
+    if not found then raise exception 'divisao_nao_encontrada'; end if;
     if p_parent_id is not null and p_id = any(coalesce((select ancestors from public.inventory_location_paths where id = p_parent_id), '{}'::uuid[])) then
-      raise exception 'Uma divisão não pode ficar dentro dela mesma';
+      raise exception 'uma_divisao_nao_pode_ficar_dentro_dela_mesma';
     end if;
     if not coalesce(p_active, true) and (
       exists (select 1 from public.inventory_lots where location_id = p_id and quantity > 0)
       or exists (select 1 from public.inventory_units where location_id = p_id and written_off_at is null)
       or exists (select 1 from public.inventory_locations where parent_id = p_id and active)
-    ) then raise exception 'Esvazie a divisão (materiais e subdivisões ativas) antes de inativá-la'; end if;
+    ) then raise exception 'esvazie_a_divisao_materiais_e_subdivisoes_ativas_antes_de'; end if;
     update public.inventory_locations set parent_id = p_parent_id, name = clean_name, description = app_private.clean_multiline_text(p_description), active = coalesce(p_active, true),
       position = case when p_parent_id is distinct from old_parent then public.inventory_next_location_position(p_group_id, p_parent_id) else position end
     where id = p_id;
@@ -6516,16 +7442,16 @@ CREATE FUNCTION public.inventory_save_material(p_group_id uuid, p_id uuid, p_fam
     AS $$
 declare clean_name text := public.inventory_clean(p_name); result uuid := p_id; old public.inventory_materials;
 begin
-  if not public.can_edit_inventory(p_group_id) then raise exception 'Sem permissão para alterar materiais'; end if;
-  if clean_name is null or char_length(clean_name) not between 2 and 120 then raise exception 'Informe um nome de material com 2 a 120 caracteres'; end if;
-  if p_tracking is null then raise exception 'Escolha se o material é controlado por peça ou por quantidade'; end if;
-  if coalesce(p_consumable, false) and p_tracking <> 'lot' then raise exception 'Consumível é controlado por quantidade'; end if;
-  if p_minimum_quantity is not null and p_minimum_quantity < 0 then raise exception 'O estoque mínimo não pode ser negativo'; end if;
+  if not public.can_edit_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_materiais'; end if;
+  if clean_name is null or char_length(clean_name) not between 2 and 120 then raise exception 'informe_um_nome_de_material_com_2_a_120_caracteres'; end if;
+  if p_tracking is null then raise exception 'escolha_se_o_material_e_controlado_por_peca_ou_por'; end if;
+  if coalesce(p_consumable, false) and p_tracking <> 'lot' then raise exception 'consumivel_e_controlado_por_quantidade'; end if;
+  if p_minimum_quantity is not null and p_minimum_quantity < 0 then raise exception 'o_estoque_minimo_nao_pode_ser_negativo'; end if;
   if p_family_id is not null and not exists (select 1 from public.inventory_families where id = p_family_id and group_id = p_group_id) then
-    raise exception 'Família não encontrada';
+    raise exception 'familia_nao_encontrada';
   end if;
   if exists (select 1 from public.inventory_materials where group_id = p_group_id and lower(name) = lower(clean_name) and id is distinct from p_id) then
-    raise exception 'Já existe o material %', clean_name;
+    raise exception '%', public.err('ja_existe_o_material', jsonb_build_array(clean_name));
   end if;
   if p_id is null then
     insert into public.inventory_materials(group_id, family_id, name, tracking, consumable, minimum_quantity, description, active, created_by)
@@ -6535,9 +7461,9 @@ begin
       jsonb_build_object('action', 'material_created', 'name', clean_name, 'tracking', p_tracking));
   else
     select * into old from public.inventory_materials where id = p_id and group_id = p_group_id for update;
-    if old.id is null then raise exception 'Material não encontrado'; end if;
+    if old.id is null then raise exception 'material_nao_encontrado'; end if;
     if old.tracking <> p_tracking and (exists (select 1 from public.inventory_lots where material_id = p_id) or exists (select 1 from public.inventory_units where material_id = p_id)) then
-      raise exception 'Não é possível trocar o controle (peça/quantidade) de um material que já tem estoque';
+      raise exception 'nao_e_possivel_trocar_o_controle_peca_quantidade_de_um';
     end if;
     update public.inventory_materials set family_id = p_family_id, name = clean_name, tracking = p_tracking, consumable = coalesce(p_consumable, false),
       minimum_quantity = p_minimum_quantity, description = app_private.clean_multiline_text(p_description), active = coalesce(p_active, true), updated_at = now()
@@ -6576,8 +7502,8 @@ CREATE FUNCTION public.inventory_set_lot_condition(p_lot_id uuid, p_condition pu
     AS $$
 declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id); qty integer := coalesce(p_quantity, lot.quantity); target uuid;
 begin
-  if p_condition is not distinct from lot.condition then raise exception 'O lote já está nesta condição'; end if;
-  if qty <= 0 or qty > lot.quantity then raise exception 'Quantidade inválida: o lote tem %', lot.quantity; end if;
+  if p_condition is not distinct from lot.condition then raise exception 'o_lote_ja_esta_nesta_condicao'; end if;
+  if qty <= 0 or qty > lot.quantity then raise exception '%', public.err('quantidade_invalida_o_lote_tem', jsonb_build_array(lot.quantity)); end if;
   target := public.inventory_split_lot(lot, qty, lot.location_id, p_condition);
   perform public.inventory_log(lot.group_id, 'condicao', lot.material_id, target, null, qty, null, null, lot.condition, p_condition, null, p_notes,
     jsonb_build_object('source_lot_id', lot.id));
@@ -6601,10 +7527,10 @@ declare
   price bigint := case when coalesce(p_for_sale, false) then p_sale_price_cents end;
   target uuid;
 begin
-  if not public.can_manage_inventory(lot.group_id) then raise exception 'Só o Editor do Inventário põe lotes à venda'; end if;
-  if price is not null and price < 0 then raise exception 'O preço de venda não pode ser negativo'; end if;
-  if lot.for_sale = sale and lot.sale_price_cents is not distinct from price then raise exception 'O lote já está assim'; end if;
-  if qty <= 0 or qty > lot.quantity then raise exception 'Quantidade inválida: o lote tem %', lot.quantity; end if;
+  if not public.can_manage_inventory(lot.group_id) then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
+  if price is not null and price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
+  if lot.for_sale = sale and lot.sale_price_cents is not distinct from price then raise exception 'o_lote_ja_esta_assim'; end if;
+  if qty <= 0 or qty > lot.quantity then raise exception '%', public.err('quantidade_invalida_o_lote_tem', jsonb_build_array(lot.quantity)); end if;
   target := public.inventory_split_lot(lot, qty, lot.location_id, lot.condition, sale, price);
   perform public.inventory_log(lot.group_id, 'edicao', lot.material_id, target, null, qty, null, null, null, null, null, null,
     jsonb_build_object('action', 'lot_sale', 'source_lot_id', lot.id,
@@ -6625,7 +7551,7 @@ CREATE FUNCTION public.inventory_set_unit_condition(p_unit_id uuid, p_condition 
     AS $$
 declare unit public.inventory_units := public.inventory_lock_unit(p_unit_id);
 begin
-  if p_condition is not distinct from unit.condition then raise exception 'A peça já está nesta condição'; end if;
+  if p_condition is not distinct from unit.condition then raise exception 'a_peca_ja_esta_nesta_condicao'; end if;
   update public.inventory_units set condition = p_condition, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'condicao', unit.material_id, null, unit.id, 1, null, null, unit.condition, p_condition, null, p_notes, '{}'::jsonb);
 end;
@@ -6689,8 +7615,8 @@ CREATE FUNCTION public.inventory_transfer_lot(p_lot_id uuid, p_to_location_id uu
 declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id); qty integer := coalesce(p_quantity, lot.quantity); target uuid;
 begin
   perform public.inventory_check_location(lot.group_id, p_to_location_id);
-  if p_to_location_id = lot.location_id then raise exception 'O lote já está nesta divisão'; end if;
-  if qty <= 0 or qty > lot.quantity then raise exception 'Quantidade inválida: o lote tem %', lot.quantity; end if;
+  if p_to_location_id = lot.location_id then raise exception 'o_lote_ja_esta_nesta_divisao'; end if;
+  if qty <= 0 or qty > lot.quantity then raise exception '%', public.err('quantidade_invalida_o_lote_tem', jsonb_build_array(lot.quantity)); end if;
   target := public.inventory_split_lot(lot, qty, p_to_location_id, lot.condition);
   perform public.inventory_log(lot.group_id, 'transferencia', lot.material_id, target, null, qty, lot.location_id, p_to_location_id, null, null, null, p_notes,
     jsonb_build_object('source_lot_id', lot.id));
@@ -6710,7 +7636,7 @@ CREATE FUNCTION public.inventory_transfer_unit(p_unit_id uuid, p_to_location_id 
 declare unit public.inventory_units := public.inventory_lock_unit(p_unit_id);
 begin
   perform public.inventory_check_location(unit.group_id, p_to_location_id);
-  if p_to_location_id = unit.location_id then raise exception 'A peça já está nesta divisão'; end if;
+  if p_to_location_id = unit.location_id then raise exception 'a_peca_ja_esta_nesta_divisao'; end if;
   update public.inventory_units set location_id = p_to_location_id, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'transferencia', unit.material_id, null, unit.id, 1, unit.location_id, p_to_location_id, null, null, null, p_notes, '{}'::jsonb);
 end;
@@ -6733,30 +7659,30 @@ declare
 begin
   select * into m from public.inventory_movements where id = p_id for update;
   if not found or not public.can_manage_inventory(m.group_id) or m.review_status <> 'para_revisar' then
-    raise exception 'Movimentação fora da revisão ou sem permissão.';
+    raise exception 'movimentacao_fora_da_revisao_ou_sem_permissao';
   end if;
-  if reason is null or char_length(reason) > 400 then raise exception 'Informe o motivo, com até 400 caracteres.'; end if;
+  if reason is null or char_length(reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   if m.kind = 'ajuste' and m.lot_id is not null and m.details ? 'from' and m.details ? 'to' then
     lot := public.inventory_lock_lot(m.lot_id);
     if lot.quantity is distinct from (m.details->>'to')::int
       or exists (select 1 from public.inventory_movements where material_id = m.material_id and id > m.id) then
-      raise exception 'O material teve movimentações posteriores. Faça a correção na ficha.';
+      raise exception 'o_material_teve_movimentacoes_posteriores_faca_a_correcao_na';
     end if;
     perform public.inventory_adjust_lot(lot.id, (m.details->>'from')::int, reason);
   elsif m.unit_id is not null and m.kind in ('condicao', 'transferencia') then
     unit := public.inventory_lock_unit(m.unit_id);
     if exists (select 1 from public.inventory_movements where unit_id = unit.id and id > m.id) then
-      raise exception 'A peça teve movimentações posteriores. Faça a correção na ficha.';
+      raise exception 'a_peca_teve_movimentacoes_posteriores_faca_a_correcao_na';
     end if;
     if m.kind = 'condicao' and unit.condition = m.to_condition and m.from_condition is not null then
       perform public.inventory_set_unit_condition(unit.id, m.from_condition, reason);
     elsif m.kind = 'transferencia' and unit.location_id = m.to_location_id and m.from_location_id is not null then
       perform public.inventory_transfer_unit(unit.id, m.from_location_id, reason);
     else
-      raise exception 'A peça mudou desde a movimentação. Faça a correção na ficha.';
+      raise exception 'a_peca_mudou_desde_a_movimentacao_faca_a_correcao_na_ficha';
     end if;
   else
-    raise exception 'Esta movimentação requer correção na ficha do material.';
+    raise exception 'esta_movimentacao_requer_correcao_na_ficha_do_material';
   end if;
   perform public.inventory_review_movements(m.group_id, array[m.id], 'Desfeito. ' || reason);
 end;
@@ -6773,7 +7699,7 @@ CREATE FUNCTION public.inventory_update_lot(p_lot_id uuid, p_unit_value_cents bi
     AS $$
 declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id);
 begin
-  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
+  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
   update public.inventory_lots set unit_value_cents = p_unit_value_cents, expires_on = p_expires_on, acquired_on = p_acquired_on,
     origin = coalesce(p_origin, 'nao_informada'), supplier = public.inventory_clean(p_supplier), invoice = public.inventory_clean(p_invoice),
     notes = app_private.clean_multiline_text(p_notes), variant = public.inventory_clean(p_variant), updated_at = now()
@@ -6794,7 +7720,7 @@ CREATE FUNCTION public.inventory_update_unit(p_unit_id uuid, p_tag text, p_legac
     AS $$
 declare unit public.inventory_units := public.inventory_lock_unit(p_unit_id); clean_tag text;
 begin
-  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'O valor não pode ser negativo'; end if;
+  if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
   clean_tag := public.inventory_check_tag(unit.group_id, unit.material_id, unit.id, p_tag);
   update public.inventory_units set tag = clean_tag, legacy_code = public.inventory_clean(p_legacy_code), description = app_private.clean_multiline_text(p_description),
     unit_value_cents = p_unit_value_cents, acquired_on = p_acquired_on, origin = coalesce(p_origin, 'nao_informada'),
@@ -6816,8 +7742,8 @@ CREATE FUNCTION public.inventory_write_off_lot(p_lot_id uuid, p_quantity integer
     AS $$
 declare lot public.inventory_lots := public.inventory_lock_lot(p_lot_id); qty integer := coalesce(p_quantity, lot.quantity);
 begin
-  if p_reason is null then raise exception 'Escolha o motivo da baixa'; end if;
-  if qty <= 0 or qty > lot.quantity then raise exception 'Quantidade inválida: o lote tem %', lot.quantity; end if;
+  if p_reason is null then raise exception 'escolha_o_motivo_da_baixa'; end if;
+  if qty <= 0 or qty > lot.quantity then raise exception '%', public.err('quantidade_invalida_o_lote_tem', jsonb_build_array(lot.quantity)); end if;
   update public.inventory_lots set quantity = quantity - qty, updated_at = now() where id = lot.id;
   perform public.inventory_log(lot.group_id, 'baixa', lot.material_id, lot.id, null, qty, lot.location_id, null, null, null, p_reason, p_notes,
     jsonb_build_object('from', lot.quantity, 'to', lot.quantity - qty));
@@ -6835,7 +7761,7 @@ CREATE FUNCTION public.inventory_write_off_unit(p_unit_id uuid, p_reason public.
     AS $$
 declare unit public.inventory_units := public.inventory_lock_unit(p_unit_id);
 begin
-  if p_reason is null then raise exception 'Escolha o motivo da baixa'; end if;
+  if p_reason is null then raise exception 'escolha_o_motivo_da_baixa'; end if;
   update public.inventory_units set written_off_at = now(), write_off_reason = p_reason, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'baixa', unit.material_id, null, unit.id, 1, unit.location_id, null, null, null, p_reason, p_notes, '{}'::jsonb);
 end;
@@ -6884,7 +7810,7 @@ begin
       select 1 from public.audit_events a
       where a.entity_type = 'ledger_entry' and a.entity_id = old.id::text and a.action in ('ledger_entry.reviewed', 'ledger_entry.flagged')
     ) then
-      raise exception 'Lançamento já revisado: peça a um editor do Financeiro para apagar';
+      raise exception 'lancamento_ja_revisado_peca_a_um_editor_do_financeiro_para';
     end if;
     return old;
   end if;
@@ -6947,8 +7873,7 @@ begin
   select * into r from public.donation_receipts where entry_id = old.id and canceled_at is null
     order by year, number limit 1;
   if r.id is not null then
-    raise exception 'Lançamento com recibo de % nº % emitido: cancele o recibo antes',
-      case r.kind when 'pagamento' then 'pagamento' else 'doação' end, public.receipt_number(r.number, r.year);
+    raise exception '%', public.err('lancamento_com_recibo_de_n_emitido_cancele_o_recibo_antes', jsonb_build_array(case r.kind when 'pagamento' then 'pagamento' else 'doação' end, public.receipt_number(r.number, r.year)));
   end if;
   return old;
 end;
@@ -7020,19 +7945,19 @@ declare
 begin
   select * into e from public.ledger_entries where id = p_id for update;
   if not found or not public.can_edit_group(e.group_id) or e.review_status <> 'para_revisar' then
-    raise exception 'Lançamento fora da revisão ou sem permissão.';
+    raise exception 'lancamento_fora_da_revisao_ou_sem_permissao';
   end if;
-  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'Informe o motivo, com até 400 caracteres.'; end if;
+  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select id, details, created_at into change from public.audit_events
   where group_id = e.group_id and entity_id = e.id::text and action = 'ledger_entry.updated'
   order by id desc limit 1;
   current_state := public.ledger_entry_snapshot(e.id);
   if not found or change.details->'after' is distinct from current_state or change.created_at <= e.reviewed_at then
-    raise exception 'Sem versão anterior confirmada. Corrija o lançamento pelo formulário.';
+    raise exception 'sem_versao_anterior_confirmada_corrija_o_lancamento_pelo';
   end if;
   previous := change.details->'before';
   if previous is null or previous - array['name', 'notes'] is distinct from current_state - array['name', 'notes'] then
-    raise exception 'Esta alteração requer correção no lançamento.';
+    raise exception 'esta_alteracao_requer_correcao_no_lancamento';
   end if;
   update public.ledger_entries set name = previous->>'name', notes = previous->>'notes', updated_at = now()
   where id = e.id;
@@ -7096,7 +8021,7 @@ declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
   if a.id is null or not public.can_manage_associates(a.group_id) then
-    raise exception 'Associado não encontrado ou sem permissão';
+    raise exception 'associado_nao_encontrado_ou_sem_permissao';
   end if;
   return a;
 end;
@@ -7114,7 +8039,7 @@ CREATE FUNCTION public.life_event_delete(p_event_id uuid) RETURNS void
 declare e public.associate_life_events%rowtype; a public.associates%rowtype;
 begin
   select * into e from public.associate_life_events where id = p_event_id;
-  if e.id is null then raise exception 'Evento não encontrado'; end if;
+  if e.id is null then raise exception 'evento_nao_encontrado_3'; end if;
   a := public.life_associate_for_edit(e.associate_id);
   delete from public.associate_life_events where id = e.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -7137,11 +8062,11 @@ declare a public.associates%rowtype; saved uuid;
   clean_description text := nullif(btrim(coalesce(p_description, '')), '');
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_date is null then raise exception 'Informe a data do evento'; end if;
-  if p_date > public.life_today() then raise exception 'A data do evento não pode ser futura'; end if;
-  if clean_title is null then raise exception 'Informe o título do evento'; end if;
-  if char_length(clean_title) > 80 then raise exception 'Título: no máximo 80 caracteres'; end if;
-  if char_length(clean_description) > 1000 then raise exception 'Descrição: no máximo 1000 caracteres'; end if;
+  if p_date is null then raise exception 'informe_a_data_do_evento'; end if;
+  if p_date > public.life_today() then raise exception 'a_data_do_evento_nao_pode_ser_futura'; end if;
+  if clean_title is null then raise exception 'informe_o_titulo_do_evento'; end if;
+  if char_length(clean_title) > 80 then raise exception 'titulo_no_maximo_80_caracteres'; end if;
+  if char_length(clean_description) > 1000 then raise exception 'descricao_no_maximo_1000_caracteres'; end if;
   if p_event_id is null then
     insert into public.associate_life_events(group_id, associate_id, event_date, title, description, created_by)
     values (a.group_id, a.id, p_date, clean_title, clean_description, auth.uid())
@@ -7149,7 +8074,7 @@ begin
   else
     update public.associate_life_events set event_date = p_date, title = clean_title, description = clean_description
     where id = p_event_id and associate_id = a.id returning id into saved;
-    if saved is null then raise exception 'Evento não encontrado'; end if;
+    if saved is null then raise exception 'evento_nao_encontrado_3'; end if;
   end if;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (a.group_id, auth.uid(), case when p_event_id is null then 'associate.life_event_added' else 'associate.life_event_updated' end,
@@ -7170,7 +8095,7 @@ CREATE FUNCTION public.life_exclusion_delete(p_exclusion_id uuid) RETURNS void
 declare e public.associate_life_exclusions%rowtype; a public.associates%rowtype;
 begin
   select * into e from public.associate_life_exclusions where id = p_exclusion_id;
-  if e.id is null then raise exception 'Período não encontrado'; end if;
+  if e.id is null then raise exception 'periodo_nao_encontrado'; end if;
   a := public.life_associate_for_edit(e.associate_id);
   delete from public.associate_life_exclusions where id = e.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -7191,21 +8116,21 @@ CREATE FUNCTION public.life_exclusion_save(p_associate_id uuid, p_exclusion_id u
 declare a public.associates%rowtype; saved uuid; clash record; clean_note text := nullif(btrim(coalesce(p_note, '')), '');
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_started_on is null or p_ended_on is null then raise exception 'Informe o início e o fim'; end if;
-  if p_ended_on <= p_started_on then raise exception 'O fim deve ser depois do início'; end if;
-  if p_started_on > public.life_today() then raise exception 'O início não pode ser futuro'; end if;
-  if p_reason is null or p_reason not in ('frequencia', 'licenca', 'suspensao', 'outro') then raise exception 'Escolha o motivo'; end if;
+  if p_started_on is null or p_ended_on is null then raise exception 'informe_o_inicio_e_o_fim'; end if;
+  if p_ended_on <= p_started_on then raise exception 'o_fim_deve_ser_depois_do_inicio'; end if;
+  if p_started_on > public.life_today() then raise exception 'o_inicio_nao_pode_ser_futuro'; end if;
+  if p_reason is null or p_reason not in ('frequencia', 'licenca', 'suspensao', 'outro') then raise exception 'escolha_o_motivo'; end if;
   if p_reason = 'licenca' and p_ended_on - p_started_on <= 60 then
-    raise exception 'Licença de até 60 dias conta como atividade (POR, Regra 173): não precisa ser lançada';
+    raise exception 'licenca_de_ate_60_dias_conta_como_atividade_por_regra_173';
   end if;
-  if p_reason = 'outro' and clean_note is null then raise exception 'Descreva o motivo na observação'; end if;
-  if char_length(clean_note) > 500 then raise exception 'Observação: no máximo 500 caracteres'; end if;
+  if p_reason = 'outro' and clean_note is null then raise exception 'descreva_o_motivo_na_observacao'; end if;
+  if char_length(clean_note) > 500 then raise exception 'observacao_no_maximo_500_caracteres'; end if;
   select started_on, ended_on into clash from public.associate_life_exclusions
   where associate_id = a.id and id is distinct from p_exclusion_id
     and daterange(started_on, ended_on, '[)') && daterange(p_started_on, p_ended_on, '[)')
   order by started_on limit 1;
   if found then
-    raise exception 'Sobrepõe outro período não contabilizado (% a %)', to_char(clash.started_on, 'DD/MM/YYYY'), to_char(clash.ended_on, 'DD/MM/YYYY');
+    raise exception '%', public.err('sobrepoe_outro_periodo_nao_contabilizado_a', jsonb_build_array(to_char(clash.started_on, 'DD/MM/YYYY'), to_char(clash.ended_on, 'DD/MM/YYYY')));
   end if;
   if p_exclusion_id is null then
     insert into public.associate_life_exclusions(group_id, associate_id, started_on, ended_on, reason, note, created_by)
@@ -7214,7 +8139,7 @@ begin
   else
     update public.associate_life_exclusions set started_on = p_started_on, ended_on = p_ended_on, reason = p_reason, note = clean_note
     where id = p_exclusion_id and associate_id = a.id returning id into saved;
-    if saved is null then raise exception 'Período não encontrado'; end if;
+    if saved is null then raise exception 'periodo_nao_encontrado'; end if;
   end if;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (a.group_id, auth.uid(), case when p_exclusion_id is null then 'associate.life_exclusion_added' else 'associate.life_exclusion_updated' end,
@@ -7357,7 +8282,7 @@ CREATE FUNCTION public.life_notes_set(p_associate_id uuid, p_notes text) RETURNS
 declare a public.associates%rowtype; clean text := nullif(btrim(coalesce(p_notes, '')), '');
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if char_length(clean) > 4000 then raise exception 'Anotações: no máximo 4000 caracteres'; end if;
+  if char_length(clean) > 4000 then raise exception 'anotacoes_no_maximo_4000_caracteres'; end if;
   update public.associates set life_notes = clean, updated_at = now() where id = a.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (a.group_id, auth.uid(), 'associate.life_notes_set', 'associate', a.id::text, jsonb_build_object('length', char_length(clean)));
@@ -7375,19 +8300,18 @@ CREATE FUNCTION public.life_period_check(p_associate_id uuid, p_branch public.sc
     AS $$
 declare clash record;
 begin
-  if p_branch is null then raise exception 'Escolha o ramo do período'; end if;
-  if p_started_on is null then raise exception 'Informe o início do período'; end if;
-  if p_started_on > public.life_today() then raise exception 'O início do período não pode ser futuro'; end if;
-  if p_ended_on is not null and p_ended_on <= p_started_on then raise exception 'O fim do período deve ser depois do início'; end if;
-  if p_ended_on > public.life_today() then raise exception 'O fim do período não pode ser futuro: deixe vazio enquanto vigente'; end if;
-  if char_length(p_place) > 80 then raise exception 'Outro grupo: no máximo 80 caracteres'; end if;
+  if p_branch is null then raise exception 'escolha_o_ramo_do_periodo'; end if;
+  if p_started_on is null then raise exception 'informe_o_inicio_do_periodo'; end if;
+  if p_started_on > public.life_today() then raise exception 'o_inicio_do_periodo_nao_pode_ser_futuro'; end if;
+  if p_ended_on is not null and p_ended_on <= p_started_on then raise exception 'o_fim_do_periodo_deve_ser_depois_do_inicio'; end if;
+  if p_ended_on > public.life_today() then raise exception 'o_fim_do_periodo_nao_pode_ser_futuro_deixe_vazio_enquanto'; end if;
+  if char_length(p_place) > 80 then raise exception 'outro_grupo_no_maximo_80_caracteres'; end if;
   select started_on, ended_on into clash from public.associate_life_periods
   where associate_id = p_associate_id and id is distinct from p_except
     and daterange(started_on, ended_on, '[)') && daterange(p_started_on, p_ended_on, '[)')
   order by started_on limit 1;
   if found then
-    raise exception 'O período se sobrepõe a outro (% a %)', to_char(clash.started_on, 'DD/MM/YYYY'),
-      coalesce(to_char(clash.ended_on, 'DD/MM/YYYY'), 'hoje');
+    raise exception '%', public.err('o_periodo_se_sobrepoe_a_outro_a', jsonb_build_array(to_char(clash.started_on, 'DD/MM/YYYY'), coalesce(to_char(clash.ended_on, 'DD/MM/YYYY'), 'hoje')));
   end if;
 end;
 $$;
@@ -7404,7 +8328,7 @@ CREATE FUNCTION public.life_period_delete(p_period_id uuid) RETURNS void
 declare p public.associate_life_periods%rowtype; a public.associates%rowtype;
 begin
   select * into p from public.associate_life_periods where id = p_period_id;
-  if p.id is null then raise exception 'Período não encontrado'; end if;
+  if p.id is null then raise exception 'periodo_nao_encontrado'; end if;
   a := public.life_associate_for_edit(p.associate_id);
   delete from public.associate_life_periods where id = p.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -7428,7 +8352,7 @@ begin
   if p_period_id is not null then
     before := public.life_period_snapshot(p_period_id);
     if not exists (select 1 from public.associate_life_periods where id = p_period_id and associate_id = a.id) then
-      raise exception 'Período não encontrado';
+      raise exception 'periodo_nao_encontrado';
     end if;
   end if;
   perform public.life_period_check(a.id, p_branch, p_started_on, p_ended_on, clean_place, p_period_id);
@@ -7473,13 +8397,13 @@ CREATE FUNCTION public.life_period_switch(p_associate_id uuid, p_date date, p_br
 declare a public.associates%rowtype; open_period public.associate_life_periods%rowtype;
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_date is null then raise exception 'Informe a data'; end if;
-  if p_date > public.life_today() then raise exception 'A data não pode ser futura'; end if;
+  if p_date is null then raise exception 'informe_a_data'; end if;
+  if p_date > public.life_today() then raise exception 'a_data_nao_pode_ser_futura'; end if;
   select * into open_period from public.associate_life_periods where associate_id = a.id and ended_on is null;
-  if open_period.id is null and p_branch is null then raise exception 'Não há período vigente para encerrar'; end if;
+  if open_period.id is null and p_branch is null then raise exception 'nao_ha_periodo_vigente_para_encerrar'; end if;
   if open_period.id is not null then
     if p_date < open_period.started_on then
-      raise exception 'O período vigente começou em %: escolha uma data depois', to_char(open_period.started_on, 'DD/MM/YYYY');
+      raise exception '%', public.err('o_periodo_vigente_comecou_em_escolha_uma_data_depois', jsonb_build_array(to_char(open_period.started_on, 'DD/MM/YYYY')));
     elsif p_date = open_period.started_on then
       delete from public.associate_life_periods where id = open_period.id;
     else
@@ -7509,8 +8433,8 @@ CREATE FUNCTION public.life_periods_add(p_associate_id uuid, p_periods jsonb, p_
 declare a public.associates%rowtype; item jsonb; total int := 0; p_branch public.scout_branch; p_start date; p_end date; clean_place text;
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_source not in ('cadastro', 'planilha') then raise exception 'Origem inválida'; end if;
-  if jsonb_typeof(p_periods) <> 'array' or jsonb_array_length(p_periods) = 0 then raise exception 'Nenhum período para incluir'; end if;
+  if p_source not in ('cadastro', 'planilha') then raise exception 'origem_invalida'; end if;
+  if jsonb_typeof(p_periods) <> 'array' or jsonb_array_length(p_periods) = 0 then raise exception 'nenhum_periodo_para_incluir'; end if;
   for item in select value from jsonb_array_elements(p_periods) loop
     p_branch := (item->>'branch')::public.scout_branch;
     p_start := (item->>'started_on')::date;
@@ -7540,8 +8464,8 @@ CREATE FUNCTION public.life_star_deliver(p_associate_id uuid, p_star integer, p_
 declare a public.associates%rowtype;
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_star is null or p_star < 1 or p_star > 99 then raise exception 'Estrela inválida'; end if;
-  if p_date > public.life_today() then raise exception 'A data da entrega não pode ser futura'; end if;
+  if p_star is null or p_star < 1 or p_star > 99 then raise exception 'estrela_invalida'; end if;
+  if p_date > public.life_today() then raise exception 'a_data_da_entrega_nao_pode_ser_futura'; end if;
   insert into public.associate_stars(associate_id, star, group_id, delivered_on, updated_by)
   values (a.id, p_star, a.group_id, p_date, auth.uid())
   on conflict (associate_id, star) do update set delivered_on = excluded.delivered_on, updated_by = auth.uid(), updated_at = now();
@@ -7564,7 +8488,7 @@ CREATE FUNCTION public.life_star_set_branch(p_associate_id uuid, p_star integer,
 declare a public.associates%rowtype;
 begin
   a := public.life_associate_for_edit(p_associate_id);
-  if p_star is null or p_star < 1 or p_star > 99 then raise exception 'Estrela inválida'; end if;
+  if p_star is null or p_star < 1 or p_star > 99 then raise exception 'estrela_invalida'; end if;
   insert into public.associate_stars(associate_id, star, group_id, branch, updated_by)
   values (a.id, p_star, a.group_id, p_branch, auth.uid())
   on conflict (associate_id, star) do update set branch = excluded.branch, updated_by = auth.uid(), updated_at = now();
@@ -7611,11 +8535,11 @@ begin
   select coalesce(array_agg(distinct x), '{}') into entry_ids from unnest(p_ledger_entry_ids) x where x is not null;
   line_count := cardinality(line_ids);
   entry_count := cardinality(entry_ids);
-  if line_count = 0 or entry_count = 0 then raise exception 'Selecione ao menos uma linha do extrato e um lançamento'; end if;
+  if line_count = 0 or entry_count = 0 then raise exception 'selecione_ao_menos_uma_linha_do_extrato_e_um_lancamento'; end if;
   if line_count > 1 and entry_count > 1 then
-    raise exception 'Vincule uma linha a vários lançamentos ou um lançamento a várias linhas, não vários com vários';
+    raise exception 'vincule_uma_linha_a_varios_lancamentos_ou_um_lancamento_a';
   end if;
-  if line_count > 200 or entry_count > 200 then raise exception 'Seleção grande demais'; end if;
+  if line_count > 200 or entry_count > 200 then raise exception 'selecao_grande_demais'; end if;
 
   -- trava as linhas e os lançamentos na mesma ordem para evitar corridas
   perform 1 from public.statement_lines where id = any(line_ids) order by id for update;
@@ -7623,13 +8547,13 @@ begin
 
   select min(group_id::text)::uuid, min(account_id::text)::uuid into first_group, first_account
   from public.statement_lines where id = any(line_ids);
-  if first_group is null or not public.can_edit_group(first_group) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
+  if first_group is null or not public.can_edit_group(first_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
 
   if (select count(*) from public.statement_lines where id = any(line_ids) and group_id = first_group and account_id = first_account) <> line_count then
-    raise exception 'As linhas do extrato precisam ser da mesma conta';
+    raise exception 'as_linhas_do_extrato_precisam_ser_da_mesma_conta';
   end if;
   if (select count(*) from public.ledger_entries where id = any(entry_ids) and group_id = first_group) <> entry_count then
-    raise exception 'Lançamento não encontrado ou sem permissão';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao';
   end if;
   -- Lançamentos ainda em "A definir" (digitados sem conta) passam para a conta do extrato ao vincular.
   for moved in
@@ -7643,22 +8567,22 @@ begin
       jsonb_build_object('from', moved.from_account, 'to', first_account, 'reason', 'conciliação'));
   end loop;
   if exists (select 1 from public.ledger_entries where id = any(entry_ids) and account_id <> first_account) then
-    raise exception 'Os lançamentos precisam ser da mesma conta do extrato';
+    raise exception 'os_lancamentos_precisam_ser_da_mesma_conta_do_extrato';
   end if;
   if exists (select 1 from public.statement_lines where id = any(line_ids) and status <> 'aberta') then
-    raise exception 'Alguma linha do extrato já foi conciliada ou ignorada';
+    raise exception 'alguma_linha_do_extrato_ja_foi_conciliada_ou_ignorada';
   end if;
   if exists (select 1 from public.reconciliation_links where ledger_entry_id = any(entry_ids)) then
-    raise exception 'Algum lançamento já está conciliado';
+    raise exception 'algum_lancamento_ja_esta_conciliado';
   end if;
   if exists (select 1 from public.ledger_entries where id = any(entry_ids) and outside_statement) then
-    raise exception 'Algum lançamento está marcado como fora do extrato';
+    raise exception 'algum_lancamento_esta_marcado_como_fora_do_extrato';
   end if;
 
   select sum(amount_cents) into line_sum from public.statement_lines where id = any(line_ids);
   select sum(total_cents) into entry_sum from public.ledger_entries where id = any(entry_ids);
   if line_sum <> entry_sum then
-    raise exception 'As somas não batem: extrato % e lançamentos % (centavos)', line_sum, entry_sum;
+    raise exception '%', public.err('as_somas_nao_batem_extrato_e_lancamentos_centavos', jsonb_build_array(line_sum, entry_sum));
   end if;
 
   -- cada lado soma o próprio valor: 1:N usa o total de cada lançamento; N:1, o valor de cada linha
@@ -7730,22 +8654,22 @@ declare
 begin
   select coalesce(array_agg(distinct entry_id), '{}') into entry_ids from public.entry_splits where id = any(ids);
   perform public.bulk_lock_entries(p_group_id, entry_ids);
-  if cardinality(entry_ids) < 2 then raise exception 'Marque rateios de pelo menos dois lançamentos para agrupar'; end if;
-  if new_date is null then raise exception 'Informe a data do lançamento'; end if;
-  if char_length(new_name) not between 2 and 200 then raise exception 'Informe um histórico com 2 a 200 caracteres'; end if;
-  if not exists (select 1 from public.accounts where id = new_account and group_id = p_group_id and active) then raise exception 'Escolha uma conta ativa'; end if;
-  if not exists (select 1 from public.payment_methods where id = new_method and group_id = p_group_id and active) then raise exception 'Escolha uma forma de pagamento ativa'; end if;
-  if char_length(p_entry->>'document') > 60 then raise exception 'Documento: no máximo 60 caracteres'; end if;
-  if char_length(new_notes) > 2000 then raise exception 'Observações: no máximo 2.000 caracteres'; end if;
+  if cardinality(entry_ids) < 2 then raise exception 'marque_rateios_de_pelo_menos_dois_lancamentos_para_agrupar'; end if;
+  if new_date is null then raise exception 'informe_a_data_do_lancamento'; end if;
+  if char_length(new_name) not between 2 and 200 then raise exception 'informe_um_historico_com_2_a_200_caracteres'; end if;
+  if not exists (select 1 from public.accounts where id = new_account and group_id = p_group_id and active) then raise exception 'escolha_uma_conta_ativa'; end if;
+  if not exists (select 1 from public.payment_methods where id = new_method and group_id = p_group_id and active) then raise exception 'escolha_uma_forma_de_pagamento_ativa'; end if;
+  if char_length(p_entry->>'document') > 60 then raise exception 'documento_no_maximo_60_caracteres'; end if;
+  if char_length(new_notes) > 2000 then raise exception 'observacoes_no_maximo_2_000_caracteres'; end if;
   if exists (select 1 from public.reconciliation_links where ledger_entry_id = any(entry_ids)) then
-    raise exception 'Há lançamento conciliado com o extrato: desfaça a conciliação antes de agrupar';
+    raise exception 'ha_lancamento_conciliado_com_o_extrato_desfaca_a_conciliacao';
   end if;
 
   -- continua o registro do primeiro rateio marcado (ordem de `p_split_ids`)
   select s.entry_id into target_id from public.entry_splits s where s.id = any(ids) order by array_position(p_split_ids, s.id) limit 1;
   sources := array_remove(entry_ids, target_id);
   if exists (select 1 from public.entry_attachments where entry_id = any(sources)) then
-    raise exception 'Há comprovante num lançamento que seria agrupado: marque primeiro um rateio do lançamento que tem o comprovante';
+    raise exception 'ha_comprovante_num_lancamento_que_seria_agrupado_marque';
   end if;
 
   before := public.ledger_entry_snapshot(target_id);
@@ -7765,7 +8689,7 @@ begin
     updated_at = now()
   where id = target_id;
   if (select total_cents from public.ledger_entries where id = target_id) = 0 then
-    raise exception 'Agrupados, os rateios somam zero: um lançamento não pode ter total zero';
+    raise exception 'agrupados_os_rateios_somam_zero_um_lancamento_nao_pode_ter';
   end if;
 
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -7811,16 +8735,16 @@ declare
 begin
   select coalesce(array_agg(distinct x), '{}') into entry_ids from unnest(p_entry_ids) x where x is not null;
   entry_count := cardinality(entry_ids);
-  if entry_count = 0 then raise exception 'Selecione ao menos um lançamento'; end if;
-  if entry_count > 500 then raise exception 'Seleção grande demais: no máximo 500 lançamentos por vez'; end if;
+  if entry_count = 0 then raise exception 'selecione_ao_menos_um_lancamento'; end if;
+  if entry_count > 500 then raise exception 'selecao_grande_demais_no_maximo_500_lancamentos_por_vez'; end if;
 
   select group_id into target_group from public.accounts where id = p_account_id and active;
-  if target_group is null then raise exception 'Conta inválida'; end if;
-  if not public.can_admin_finance(target_group) then raise exception 'Sem permissão: ações em lote são do administrador do Financeiro'; end if;
+  if target_group is null then raise exception 'conta_invalida'; end if;
+  if not public.can_admin_finance(target_group) then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
 
   perform 1 from public.ledger_entries where id = any(entry_ids) order by id for update;
   if (select count(*) from public.ledger_entries where id = any(entry_ids) and group_id = target_group) <> entry_count then
-    raise exception 'Lançamento não encontrado ou sem permissão';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao';
   end if;
 
   select count(distinct rl.link_set_id) into unlinked_count
@@ -7896,27 +8820,27 @@ declare e public.ledger_entries%rowtype; used bigint; y int; n int; new_id uuid;
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
   if e.id is null or not public.can_edit_group(e.group_id) then
-    raise exception 'Lançamento não encontrado ou sem permissão para emitir recibos';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_emitir';
   end if;
-  if e.total_cents >= 0 then raise exception 'Recibo de pagamento só para lançamento de despesa'; end if;
-  if char_length(btrim(coalesce(p_payee_name, ''))) < 3 then raise exception 'Informe o nome completo de quem recebeu'; end if;
+  if e.total_cents >= 0 then raise exception 'recibo_de_pagamento_so_para_lancamento_de_despesa'; end if;
+  if char_length(btrim(coalesce(p_payee_name, ''))) < 3 then raise exception 'informe_o_nome_completo_de_quem_recebeu'; end if;
   if not (public.cpf_valid(p_payee_document) or public.cnpj_valid(p_payee_document)) then
-    raise exception 'CPF ou CNPJ de quem recebeu inválido';
+    raise exception 'cpf_ou_cnpj_de_quem_recebeu_invalido';
   end if;
-  if coalesce(p_amount_cents, 0) <= 0 then raise exception 'Informe o valor pago'; end if;
-  if p_received_on is null then raise exception 'Informe a data do recebimento'; end if;
-  if char_length(btrim(coalesce(p_description, ''))) < 3 then raise exception 'Informe a que se refere o pagamento'; end if;
-  if char_length(btrim(p_description)) > 300 then raise exception 'Descrição: no máximo 300 caracteres'; end if;
+  if coalesce(p_amount_cents, 0) <= 0 then raise exception 'informe_o_valor_pago'; end if;
+  if p_received_on is null then raise exception 'informe_a_data_do_recebimento'; end if;
+  if char_length(btrim(coalesce(p_description, ''))) < 3 then raise exception 'informe_a_que_se_refere_o_pagamento'; end if;
+  if char_length(btrim(p_description)) > 300 then raise exception 'descricao_no_maximo_300_caracteres'; end if;
   if p_payment_kind is null or p_payment_kind not in ('pix', 'transferencia', 'dinheiro', 'outra') then
-    raise exception 'Escolha a forma de pagamento';
+    raise exception 'escolha_a_forma_de_pagamento';
   end if;
   if p_payment_kind = 'outra' and char_length(btrim(coalesce(p_payment_other, ''))) < 2 then
-    raise exception 'Especifique a outra forma de pagamento';
+    raise exception 'especifique_a_outra_forma_de_pagamento';
   end if;
   select coalesce(sum(amount_cents), 0) into used from public.donation_receipts
     where entry_id = e.id and canceled_at is null;
   if used + p_amount_cents > -e.total_cents then
-    raise exception 'O valor passa do total do lançamento (R$ % já em outros recibos)', public.brl(used);
+    raise exception '%', public.err('o_valor_passa_do_total_do_lancamento_r_ja_em_outros_recibos', jsonb_build_array(public.brl(used)));
   end if;
 
   y := extract(year from p_received_on)::int;
@@ -7928,7 +8852,7 @@ begin
   line := public.receipt_notes_line(n, y);
   new_notes := case when coalesce(btrim(e.notes), '') = '' then line else rtrim(e.notes, E'\n ') || E'\n' || line end;
   if char_length(new_notes) > 2000 then
-    raise exception 'A observação do lançamento está cheia: encurte-a para caber o número do recibo';
+    raise exception 'a_observacao_do_lancamento_esta_cheia_encurte_a_para_caber_o';
   end if;
 
   insert into public.donation_receipts(group_id, kind, year, number, entry_id, donor_name, donor_document,
@@ -7999,9 +8923,9 @@ CREATE FUNCTION public.preview_statement_lines(p_account_id uuid, p_period_from 
 declare account_group uuid; result jsonb;
 begin
   select group_id into account_group from public.accounts where id = p_account_id;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'Conta não encontrada ou sem permissão'; end if;
-  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then raise exception 'Linhas inválidas'; end if;
-  if jsonb_array_length(p_lines) > 10000 then raise exception 'Arquivo grande demais: no máximo 10.000 linhas por vez'; end if;
+  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then raise exception 'linhas_invalidas_2'; end if;
+  if jsonb_array_length(p_lines) > 10000 then raise exception 'arquivo_grande_demais_no_maximo_10_000_linhas_por_vez'; end if;
 
   with input as (
     select t.ord,
@@ -8113,17 +9037,17 @@ declare
   new_entry uuid;
   previous_request public.registration_renewal_reviews;
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'Sem permissão para registrar a renovação.'; end if;
+  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_registrar_a_renovacao'; end if;
   select * into person from public.associates where id = p_associate_id and group_id = p_group_id and active for update;
-  if not found then raise exception 'Associado ativo não encontrado.'; end if;
+  if not found then raise exception 'associado_ativo_nao_encontrado'; end if;
   select * into previous_request from public.registration_renewal_reviews where id = p_request_id;
   if found then
     if previous_request.associate_id <> person.id or previous_request.created_by is distinct from auth.uid()
-      or previous_request.entry_id is null then raise exception 'Esta renovação já foi registrada.'; end if;
+      or previous_request.entry_id is null then raise exception 'esta_renovacao_ja_foi_registrada'; end if;
     return previous_request.entry_id;
   end if;
   if exists (select 1 from public.registration_renewal_reviews where associate_id = person.id and decision is null) then
-    raise exception 'Já existe uma renovação para revisar na ficha do associado.';
+    raise exception 'ja_existe_uma_renovacao_para_revisar_na_ficha_do_associado';
   end if;
   if p_total_cents >= 0 or not exists (
     select 1 from jsonb_array_elements(p_splits) s
@@ -8134,7 +9058,7 @@ begin
           and r.expense_category_id is not null and r.expense_category_id <> c.id
       )
       and (s->>'associate_id')::uuid = person.id and (s->>'amount_cents')::bigint < 0
-  ) then raise exception 'Vincule ao associado um rateio de despesa da renovação.'; end if;
+  ) then raise exception 'vincule_ao_associado_um_rateio_de_despesa_da_renovacao'; end if;
 
   select i.id, i.directorate into validity_id, validity_directorate
   from public.control_items i
@@ -8150,7 +9074,7 @@ begin
   order by (directorate = validity_directorate) desc, position, id
   limit 1;
   if validity_id is null or year_id is null
-  then raise exception 'Configure a validade e o ano-base do registro no Controle de Dados.'; end if;
+  then raise exception 'configure_a_validade_e_o_ano_base_do_registro_no_controle_de'; end if;
 
   perform 1 from public.control_statuses where associate_id = person.id and item_id in (validity_id, year_id)
     order by item_id for update;
@@ -8158,7 +9082,7 @@ begin
   old_year := public.control_status_snapshot(person.id, year_id);
   new_date := (coalesce((old_validity->>'valid_until')::date,
     case when person.registration = 'provisorio' then p_date end) + interval '12 months')::date;
-  if new_date is null then raise exception 'Informe a validade anterior no Controle de Dados antes de renovar.'; end if;
+  if new_date is null then raise exception 'informe_a_validade_anterior_no_controle_de_dados_antes_de'; end if;
 
   new_entry := public.create_ledger_entry(p_group_id, p_date, p_name, p_payment_method_id, p_document,
     p_document_filed, p_total_cents, p_splits, p_account_id, p_notes);
@@ -8196,10 +9120,10 @@ declare snapshot_item_id uuid;
 begin
   select * into review from public.registration_renewal_reviews where id = p_id for update;
   if not found or not public.can_manage_associates(review.group_id) then
-    raise exception 'Renovação não encontrada ou sem permissão.';
+    raise exception 'renovacao_nao_encontrada_ou_sem_permissao';
   end if;
-  if review.decision is not null then raise exception 'Esta renovação já foi revisada.'; end if;
-  if p_decision is null or p_decision not in ('accept', 'correct', 'undo') then raise exception 'Escolha a decisão.'; end if;
+  if review.decision is not null then raise exception 'esta_renovacao_ja_foi_revisada'; end if;
+  if p_decision is null or p_decision not in ('accept', 'correct', 'undo') then raise exception 'escolha_a_decisao'; end if;
 
   perform 1 from public.control_statuses
   where associate_id = review.associate_id and item_id in (review.validity_item_id, review.year_item_id)
@@ -8207,9 +9131,9 @@ begin
   if p_decision = 'undo' then
     if public.control_status_snapshot(review.associate_id, review.validity_item_id) is distinct from review.next_validity
       or public.control_status_snapshot(review.associate_id, review.year_item_id) is distinct from review.next_year then
-      raise exception 'A ficha mudou depois da renovação. Confira os valores atuais antes de corrigir.';
+      raise exception 'a_ficha_mudou_depois_da_renovacao_confira_os_valores_atuais';
     end if;
-    if nullif(trim(p_reason), '') is null then raise exception 'Informe o motivo para desfazer.'; end if;
+    if nullif(trim(p_reason), '') is null then raise exception 'informe_o_motivo_para_desfazer'; end if;
     for snapshot_item_id, snapshot in
       select review.validity_item_id, review.previous_validity
       union all
@@ -8226,7 +9150,7 @@ begin
     end loop;
   elsif p_decision = 'correct' then
     if p_validity is null or p_year is null or p_year not between 1900 and 2100 then
-      raise exception 'Informe a validade e o ano-base.';
+      raise exception 'informe_a_validade_e_o_ano_base';
     end if;
     perform public.control_status_set(review.associate_id, review.validity_item_id, 'ok', current_date, p_validity, null, null);
     perform public.control_status_set(review.associate_id, review.year_item_id, 'ok', current_date, null, null, p_year);
@@ -8254,9 +9178,9 @@ CREATE FUNCTION public.reject_reconciliation_suggestion(p_statement_line_id uuid
 declare line_group uuid;
 begin
   select group_id into line_group from public.statement_lines where id = p_statement_line_id;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
+  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   if not exists (select 1 from public.ledger_entries where id = p_ledger_entry_id and group_id = line_group) then
-    raise exception 'Lançamento não encontrado ou sem permissão';
+    raise exception 'lancamento_nao_encontrado_ou_sem_permissao';
   end if;
   insert into public.reconciliation_rejections(statement_line_id, ledger_entry_id, rejected_by)
   values (p_statement_line_id, p_ledger_entry_id, auth.uid())
@@ -8352,8 +9276,8 @@ CREATE FUNCTION public.relatives_check_associate(p_associate_id uuid) RETURNS uu
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.branch = 'adulto' then raise exception 'Só jovens têm responsáveis'; end if;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch = 'adulto' then raise exception 'so_jovens_tem_familiares'; end if;
   return a.group_id;
 end;
 $$;
@@ -8369,11 +9293,11 @@ CREATE FUNCTION public.relatives_check_details(p_group_id uuid, p_name text, p_r
     AS $$
 declare clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
-  if char_length(clean_name) not between 2 and 120 then raise exception 'Informe um nome com 2 a 120 caracteres'; end if;
+  if char_length(clean_name) not between 2 and 120 then raise exception 'informe_um_nome_com_2_a_120_caracteres'; end if;
   if p_relative_associate_id is not null and not exists (select 1 from public.associates where id = p_relative_associate_id and group_id = p_group_id) then
-    raise exception 'Associado do responsável não encontrado';
+    raise exception 'associado_do_familiar_nao_encontrado_2';
   end if;
-  if char_length(trim(p_notes)) > 200 then raise exception 'Observações: no máximo 200 caracteres'; end if;
+  if char_length(trim(p_notes)) > 200 then raise exception 'observacoes_no_maximo_200_caracteres'; end if;
   return clean_name;
 end;
 $$;
@@ -8389,9 +9313,9 @@ CREATE FUNCTION public.relatives_check_kinship(p_kinship public.relative_kinship
     AS $$
 declare clean_note text := nullif(regexp_replace(trim(coalesce(p_kinship_note, '')), '\s+', ' ', 'g'), '');
 begin
-  if p_kinship is null then raise exception 'Escolha o parentesco'; end if;
-  if p_kinship = 'outro' and clean_note is null then raise exception 'Descreva o parentesco (ex.: irmã, avó)'; end if;
-  if char_length(clean_note) > 40 then raise exception 'Parentesco: no máximo 40 caracteres'; end if;
+  if p_kinship is null then raise exception 'escolha_o_parentesco'; end if;
+  if p_kinship = 'outro' and clean_note is null then raise exception 'descreva_o_parentesco_ex_irma_avo'; end if;
+  if char_length(clean_note) > 40 then raise exception 'parentesco_no_maximo_40_caracteres'; end if;
   return clean_note;
 end;
 $$;
@@ -8410,7 +9334,7 @@ begin
   gid := public.relatives_check_associate(p_associate_id);
   clean_name := public.relatives_check_details(gid, p_name, p_relative_associate_id, null);
   clean_note := public.relatives_check_kinship(p_kinship, p_kinship_note);
-  if p_relative_associate_id = p_associate_id then raise exception 'O jovem não pode ser responsável por si mesmo'; end if;
+  if p_relative_associate_id = p_associate_id then raise exception 'o_jovem_nao_pode_ser_familiar_de_si_mesmo'; end if;
   insert into public.relatives(group_id, name, associate_id) values (gid, clean_name, p_relative_associate_id) returning id into new_id;
   link_id := public.relatives_insert_link(gid, p_associate_id, new_id, p_kinship, clean_note, p_legal, p_financial);
   if not exists (select 1 from public.associates where id = p_relative_associate_id and active) then
@@ -8434,10 +9358,10 @@ CREATE FUNCTION public.relatives_insert_link(p_group_id uuid, p_associate_id uui
 declare new_id uuid;
 begin
   if p_relative_id in (select id from public.relatives where associate_id = p_associate_id) then
-    raise exception 'O jovem não pode ser responsável por si mesmo';
+    raise exception 'o_jovem_nao_pode_ser_familiar_de_si_mesmo';
   end if;
   if exists (select 1 from public.relative_links where associate_id = p_associate_id and relative_id = p_relative_id) then
-    raise exception 'Este responsável já está vinculado ao jovem';
+    raise exception 'este_familiar_ja_esta_vinculado_ao_jovem';
   end if;
   insert into public.relative_links(group_id, associate_id, relative_id, kinship, kinship_note, legal, financial, position)
   values (p_group_id, p_associate_id, p_relative_id, p_kinship, p_kinship_note, coalesce(p_legal, false), coalesce(p_financial, false),
@@ -8459,7 +9383,7 @@ CREATE FUNCTION public.relatives_link(p_associate_id uuid, p_relative_id uuid, p
 declare gid uuid; clean_note text; link_id uuid;
 begin
   gid := public.relatives_check_associate(p_associate_id);
-  if not exists (select 1 from public.relatives where id = p_relative_id and group_id = gid) then raise exception 'Responsável não encontrado'; end if;
+  if not exists (select 1 from public.relatives where id = p_relative_id and group_id = gid) then raise exception 'familiar_nao_encontrado_3'; end if;
   clean_note := public.relatives_check_kinship(p_kinship, p_kinship_note);
   link_id := public.relatives_insert_link(gid, p_associate_id, p_relative_id, p_kinship, clean_note, p_legal, p_financial);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -8480,10 +9404,10 @@ CREATE FUNCTION public.relatives_rename(p_relative_id uuid, p_name text, p_relat
 declare r public.relatives%rowtype; clean_name text;
 begin
   select * into r from public.relatives where id = p_relative_id for update;
-  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'Responsável não encontrado ou sem permissão'; end if;
+  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   clean_name := public.relatives_check_details(r.group_id, p_name, p_relative_associate_id, p_notes);
   if exists (select 1 from public.relative_links where relative_id = r.id and associate_id = p_relative_associate_id) then
-    raise exception 'O jovem não pode ser responsável por si mesmo';
+    raise exception 'o_jovem_nao_pode_ser_familiar_de_si_mesmo';
   end if;
   update public.relatives set name = clean_name, associate_id = p_relative_associate_id, notes = nullif(trim(p_notes), ''), updated_at = now()
   where id = r.id;
@@ -8509,7 +9433,7 @@ declare
   before_state jsonb;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'Vínculo não encontrado ou sem permissão'; end if;
+  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   if l.financial and not exists (
     select 1 from public.associates where id = l.associate_id and branch = 'pioneiro'
   ) then return; end if;
@@ -8536,7 +9460,7 @@ CREATE FUNCTION public.relatives_unlink(p_link_id uuid) RETURNS void
 declare l public.relative_links%rowtype; before_state jsonb; removed boolean := false;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'Vínculo não encontrado ou sem permissão'; end if;
+  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.relative_link_snapshot(l.id);
   delete from public.relative_links where id = l.id;
   if not exists (select 1 from public.relative_links where relative_id = l.relative_id)
@@ -8563,7 +9487,7 @@ CREATE FUNCTION public.relatives_update_link(p_link_id uuid, p_kinship public.re
 declare l public.relative_links%rowtype; clean_note text; before_state jsonb;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'Vínculo não encontrado ou sem permissão'; end if;
+  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   clean_note := public.relatives_check_kinship(p_kinship, p_kinship_note);
   before_state := public.relative_link_snapshot(l.id);
   update public.relative_links set kinship = p_kinship, kinship_note = clean_note, legal = coalesce(p_legal, false), financial = coalesce(p_financial, false)
@@ -8588,10 +9512,10 @@ declare
   new_name text := trim(coalesce(p_name, ''));
 begin
   select * into profile from public.import_profiles where id = p_profile_id for update;
-  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'Perfil não encontrado'; end if;
-  if char_length(new_name) not between 2 and 80 then raise exception 'Informe um nome de perfil com 2 a 80 caracteres'; end if;
+  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'perfil_nao_encontrado'; end if;
+  if char_length(new_name) not between 2 and 80 then raise exception 'informe_um_nome_de_perfil_com_2_a_80_caracteres'; end if;
   if exists (select 1 from public.import_profiles where group_id = profile.group_id and lower(name) = lower(new_name) and id <> profile.id) then
-    raise exception 'Já existe um perfil com esse nome';
+    raise exception 'ja_existe_um_perfil_com_esse_nome';
   end if;
   if new_name = profile.name then return; end if;
 
@@ -8642,8 +9566,8 @@ CREATE FUNCTION public.reopen_statement_line(p_id uuid) RETURNS void
 declare line_group uuid; line_status public.statement_line_status; previous_reason text;
 begin
   select group_id, status, ignored_reason into line_group, line_status, previous_reason from public.statement_lines where id = p_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
-  if line_status <> 'ignorada' then raise exception 'Só linhas ignoradas podem ser reabertas (para conciliadas, desfaça o vínculo)'; end if;
+  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_status <> 'ignorada' then raise exception 'so_linhas_ignoradas_podem_ser_reabertas_para_conciliadas'; end if;
   update public.statement_lines set status = 'aberta', ignored_reason = null where id = p_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (line_group, auth.uid(), 'statement_line.reopened', 'statement_line', p_id::text, jsonb_build_object('previous_reason', previous_reason));
@@ -8756,29 +9680,29 @@ declare
   chosen uuid[] := coalesce(p_categories, '{}');
   previous jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para configurar os grupos de notas.'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_configurar_os_grupos_de_notas'; end if;
   if clean_name is null or char_length(clean_name) not between 2 and 100 then
-    raise exception 'Informe um nome de 2 a 100 caracteres.';
+    raise exception 'informe_um_nome_de_2_a_100_caracteres';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('revenue_invoice_groups:' || p_group_id, 0));
   if exists (
     select 1 from unnest(chosen) as selected(id)
     left join public.revenue_invoice_eligible_categories c on c.id = selected.id and c.group_id = p_group_id
     where c.id is null
-  ) then raise exception 'Escolha apenas rubricas de receita elegíveis deste grupo.'; end if;
+  ) then raise exception 'escolha_apenas_rubricas_de_receita_elegiveis_deste_grupo'; end if;
   if exists (
     select 1 from public.revenue_invoice_group_categories c
     where c.category_id = any(chosen) and c.invoice_group_id is distinct from saved_id
-  ) then raise exception 'Uma das rubricas selecionadas já pertence a outro grupo de notas.'; end if;
+  ) then raise exception 'uma_das_rubricas_selecionadas_ja_pertence_a_outro_grupo_de'; end if;
   if saved_id is null then
-    if cardinality(chosen) = 0 then raise exception 'Escolha pelo menos uma rubrica.'; end if;
+    if cardinality(chosen) = 0 then raise exception 'escolha_pelo_menos_uma_rubrica'; end if;
     insert into public.revenue_invoice_groups(group_id, name) values (p_group_id, clean_name) returning id into saved_id;
   else
     select jsonb_build_object('name', g.name, 'categories', array(
       select c.category_id from public.revenue_invoice_group_categories c where c.invoice_group_id = g.id order by c.category_id
     )) into previous
     from public.revenue_invoice_groups g where g.id = saved_id and g.group_id = p_group_id;
-    if not found then raise exception 'Grupo de notas não encontrado.'; end if;
+    if not found then raise exception 'grupo_de_notas_nao_encontrado'; end if;
     update public.revenue_invoice_groups set name = clean_name where id = saved_id;
   end if;
   delete from public.revenue_invoice_group_categories where invoice_group_id = saved_id and not (category_id = any(chosen));
@@ -8789,7 +9713,7 @@ begin
   values (p_group_id, auth.uid(), 'finance.revenue_invoice_group_saved', 'revenue_invoice_group', saved_id::text,
     jsonb_build_object('before', previous, 'after', jsonb_build_object('name', clean_name, 'categories', chosen)));
 exception when unique_violation then
-  raise exception 'Já existe um grupo de notas com esse nome.';
+  raise exception 'ja_existe_um_grupo_de_notas_com_esse_nome';
 end;
 $$;
 
@@ -8816,21 +9740,21 @@ CREATE FUNCTION public.revenue_invoice_register_for_scope(p_group_id uuid, p_inv
     AS $$
 declare invoice_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para registrar notas fiscais.'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_registrar_notas_fiscais'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('revenue_invoice_groups:' || p_group_id, 0));
   if num_nonnulls(p_invoice_group_id, p_category_id) <> 1 or not exists (
     select 1 from public.revenue_invoice_group_totals t
     where t.group_id = p_group_id and t.reference_month = p_month and t.cash_cents > 0
       and t.invoice_group_id is not distinct from p_invoice_group_id
       and t.category_id is not distinct from p_category_id
-  ) then raise exception 'Não há receitas neste agrupamento e mês. Atualize a página para conferir a configuração.'; end if;
+  ) then raise exception 'nao_ha_receitas_neste_agrupamento_e_mes_atualize_a_pagina'; end if;
   if exists (
     select 1 from public.revenue_invoices i
     left join public.revenue_invoice_group_categories m on m.category_id = i.category_id
     where i.group_id = p_group_id and i.reference_month = p_month and i.number = trim(p_number)
       and coalesce(i.invoice_group_id, m.invoice_group_id) is not distinct from p_invoice_group_id
       and (p_invoice_group_id is not null or i.category_id = p_category_id)
-  ) then raise exception 'Esta nota já está registrada para o mês e agrupamento.'; end if;
+  ) then raise exception 'esta_nota_ja_esta_registrada_para_o_mes_e_agrupamento'; end if;
   insert into public.revenue_invoices(group_id, invoice_group_id, category_id, reference_month, number, issued_on, amount_cents)
   values (p_group_id, p_invoice_group_id, p_category_id, p_month, trim(p_number), p_issued_on, p_amount_cents)
   returning id into invoice_id;
@@ -8852,9 +9776,9 @@ CREATE FUNCTION public.review_ledger_entries(p_group_id uuid, p_entry_ids uuid[]
     AS $$
 declare done record; total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para revisar lançamentos neste grupo'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_revisar_lancamentos_neste_grupo'; end if;
   if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.can_admin_finance(p_group_id) then
-    raise exception 'Revisar em lote é do administrador do Financeiro: marque cada lançamento no próprio lançamento';
+    raise exception 'revisar_em_lote_e_do_administrador_do_financeiro_marque_cada';
   end if;
   for done in
     with before as (
@@ -8904,8 +9828,8 @@ declare
   moved int;
   entry_count int := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar rubricas neste grupo'; end if;
-  if jsonb_typeof(p_nodes) <> 'array' or jsonb_typeof(p_deleted) <> 'array' then raise exception 'Dados inválidos'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
+  if jsonb_typeof(p_nodes) <> 'array' or jsonb_typeof(p_deleted) <> 'array' then raise exception 'dados_invalidos'; end if;
   perform 1 from public.categories where group_id = p_group_id for update;
   select jsonb_object_agg(id, public.category_snapshot(id)) into before from public.categories where group_id = p_group_id;
 
@@ -8913,12 +9837,12 @@ begin
   if exists (
     select 1 from unnest(deleted_ids) d
     where not exists (select 1 from public.categories c where c.id = d and c.group_id = p_group_id and not (c.parent_id is null and c.code is not null))
-  ) then raise exception 'Rubrica excluída inválida (as raízes 1 e 2 não saem)'; end if;
+  ) then raise exception 'rubrica_excluida_invalida_as_raizes_1_e_2_nao_saem'; end if;
 
   -- 1. chaves: rubricas existentes conferidas; novas inseridas fora da árvore (pai e código vêm depois)
   for node in select value from jsonb_array_elements(p_nodes) loop
     if char_length(trim(coalesce(node->>'name', ''))) not between 2 and 100 then
-      raise exception 'Rubrica “%”: informe um nome com 2 a 100 caracteres', coalesce(trim(node->>'name'), '');
+      raise exception '%', public.err('rubrica_informe_um_nome_com_2_a_100_caracteres', jsonb_build_array(coalesce(trim(node->>'name'), '')));
     end if;
     if nullif(node->>'id', '') is null then
       insert into public.categories(group_id, name) values (p_group_id, trim(node->>'name')) returning id into new_id;
@@ -8928,7 +9852,7 @@ begin
       node_id := (node->>'id')::uuid;
       if node_id = any(deleted_ids) or not exists (
         select 1 from public.categories where id = node_id and group_id = p_group_id and not (parent_id is null and code is not null)
-      ) then raise exception 'Rubrica “%” não encontrada', node->>'name'; end if;
+      ) then raise exception '%', public.err('rubrica_nao_encontrada_2', jsonb_build_array(node->>'name')); end if;
       keys := keys || jsonb_build_object(node->>'key', node_id);
     end if;
   end loop;
@@ -8939,7 +9863,7 @@ begin
     new_parent := coalesce(keys->>(node->>'parent'), case when node->>'parent' ~ '^[0-9a-f-]{36}$' then node->>'parent' end)::uuid;
     if new_parent is null or new_parent = any(deleted_ids)
       or not exists (select 1 from public.categories where id = new_parent and group_id = p_group_id) then
-      raise exception 'Rubrica “%”: rubrica pai inválida ou excluída', node->>'name';
+      raise exception '%', public.err('rubrica_rubrica_pai_invalida_ou_excluida', jsonb_build_array(node->>'name'));
     end if;
     update public.categories set
       parent_id = new_parent,
@@ -8964,8 +9888,8 @@ begin
        and not exists (select 1 from tree where tree.id = c.id)) as orphans,
     (select max(depth) from tree) as depth
   into bad;
-  if bad.orphans > 0 then raise exception 'A árvore ficou com uma rubrica dentro dela mesma'; end if;
-  if bad.depth > 4 then raise exception 'A árvore de rubricas tem no máximo 5 níveis (ex.: 2.1.1.1.1)'; end if;
+  if bad.orphans > 0 then raise exception 'a_arvore_ficou_com_uma_rubrica_dentro_dela_mesma'; end if;
+  if bad.depth > 4 then raise exception 'a_arvore_de_rubricas_tem_no_maximo_5_niveis_ex_2_1_1_1_1'; end if;
 
   -- 4. exclusões: rateios para o destino (com evento no histórico de cada lançamento), depois as rubricas
   for del in select value from jsonb_array_elements(p_deleted) loop
@@ -8976,7 +9900,7 @@ begin
       and group_id = p_group_id and not id = any(deleted_ids);
     if target.id is null then
       if exists (select 1 from public.entry_splits where category_id = node_id) then
-        raise exception 'Escolha a rubrica que recebe os rateios de “%”', before->(node_id::text)->>'name';
+        raise exception '%', public.err('escolha_a_rubrica_que_recebe_os_rateios_de', jsonb_build_array(before->(node_id::text)->>'name'));
       end if;
       continue;
     end if;
@@ -9012,23 +9936,22 @@ begin
   where c.group_id = p_group_id and ((c.kind = 'receita' and s.amount_cents < 0) or (c.kind = 'despesa' and s.amount_cents > 0))
   limit 1;
   if found then
-    raise exception 'A rubrica % % ficou em %, mas tem rateios de %', bad.code, bad.name,
-      case bad.kind when 'receita' then 'Receitas' else 'Despesas' end, case bad.kind when 'receita' then 'despesa (saída)' else 'receita (entrada)' end;
+    raise exception '%', public.err('a_rubrica_ficou_em_mas_tem_rateios_de', jsonb_build_array(bad.code, bad.name, case bad.kind when 'receita' then 'Receitas' else 'Despesas' end, case bad.kind when 'receita' then 'despesa (saída)' else 'receita (entrada)' end));
   end if;
 
   -- 5b. Lojinha (019): só receitas vendem itens; rubrica com itens vendidos continua vendendo
   select c.code, c.name into bad from public.categories c
   where c.group_id = p_group_id and c.sells_items and c.kind is distinct from 'receita' limit 1;
-  if found then raise exception 'A rubrica % % é de despesa: só receitas vendem itens do inventário', bad.code, bad.name; end if;
+  if found then raise exception '%', public.err('a_rubrica_e_de_despesa_so_receitas_vendem_itens_do', jsonb_build_array(bad.code, bad.name)); end if;
   select c.code, c.name into bad from public.entry_sale_items i join public.entry_splits s on s.id = i.split_id
     join public.categories c on c.id = s.category_id
   where i.group_id = p_group_id and not public.category_sells_items(c.id) limit 1;
-  if found then raise exception 'A rubrica % % tem lançamentos com itens vendidos: continue marcando "venda de itens"', bad.code, bad.name; end if;
+  if found then raise exception '%', public.err('a_rubrica_tem_lancamentos_com_itens_vendidos_continue', jsonb_build_array(bad.code, bad.name)); end if;
 
   -- 5c. Doações (048): só receitas
   select c.code, c.name into bad from public.categories c
   where c.group_id = p_group_id and c.donation and c.kind is distinct from 'receita' limit 1;
-  if found then raise exception 'A rubrica % % é de despesa: só receitas são doação', bad.code, bad.name; end if;
+  if found then raise exception '%', public.err('a_rubrica_e_de_despesa_so_receitas_sao_doacao', jsonb_build_array(bad.code, bad.name)); end if;
 
   -- 6. auditoria das criadas e alteradas (inclusive código renumerado)
   for item in select id from public.categories where group_id = p_group_id loop
@@ -9061,13 +9984,13 @@ declare
   profile_id uuid := p_profile_id;
   before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar perfis de importação neste grupo'; end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 2 and 80 then raise exception 'Informe um nome de perfil com 2 a 80 caracteres'; end if;
-  if p_format is null or p_format not in ('csv', 'ofx') then raise exception 'Formato de arquivo inválido'; end if;
-  if p_settings is null or jsonb_typeof(p_settings) <> 'object' then raise exception 'Configurações do perfil inválidas'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_perfis_de_importacao_neste_grupo'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 80 then raise exception 'informe_um_nome_de_perfil_com_2_a_80_caracteres'; end if;
+  if p_format is null or p_format not in ('csv', 'ofx') then raise exception 'formato_de_arquivo_invalido'; end if;
+  if p_settings is null or jsonb_typeof(p_settings) <> 'object' then raise exception 'configuracoes_do_perfil_invalidas'; end if;
   if exists (select 1 from public.import_profiles where group_id = p_group_id and lower(name) = lower(trim(p_name))
     and id is distinct from p_profile_id) then
-    raise exception 'Já existe um perfil com esse nome';
+    raise exception 'ja_existe_um_perfil_com_esse_nome';
   end if;
 
   if profile_id is null then
@@ -9080,7 +10003,7 @@ begin
   else
     select jsonb_build_object('name', name, 'format', format, 'header_signature', header_signature, 'settings', settings)
     into before_state from public.import_profiles where id = profile_id and group_id = p_group_id for update;
-    if before_state is null then raise exception 'Perfil não encontrado'; end if;
+    if before_state is null then raise exception 'perfil_nao_encontrado'; end if;
     update public.import_profiles set
       name = trim(p_name), format = p_format, header_signature = nullif(trim(p_header_signature), ''),
       settings = p_settings, updated_by = auth.uid(), updated_at = now()
@@ -9133,10 +10056,10 @@ declare
   same_name uuid;
   dropped_functions jsonb := '[]'::jsonb;
 begin
-  if p_functions not in ('ambas', 'anterior') then raise exception 'Escolha o que fazer com as funções repetidas'; end if;
+  if p_functions not in ('ambas', 'anterior') then raise exception 'escolha_o_que_fazer_com_as_funcoes_repetidas'; end if;
   select * into origin from public.sections where id = p_section_id;
   if origin.id is null or not public.can_manage_associates(origin.group_id) then
-    raise exception 'Seção não encontrada ou sem permissão';
+    raise exception 'secao_nao_encontrada_ou_sem_permissao';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('section_delete:' || origin.group_id::text, 0));
 
@@ -9145,12 +10068,12 @@ begin
 
   if p_target_id is not null then
     select * into target from public.sections where id = p_target_id;
-    if target.id is null or target.group_id <> origin.group_id then raise exception 'Seção de destino não encontrada'; end if;
-    if target.id = origin.id then raise exception 'Escolha outra seção como destino'; end if;
-    if target.branch <> origin.branch then raise exception 'O destino precisa ser do mesmo ramo (%)', origin.branch; end if;
-    if not target.active then raise exception 'A seção de destino está inativa; reative-a antes'; end if;
+    if target.id is null or target.group_id <> origin.group_id then raise exception 'secao_de_destino_nao_encontrada'; end if;
+    if target.id = origin.id then raise exception 'escolha_outra_secao_como_destino'; end if;
+    if target.branch <> origin.branch then raise exception '%', public.err('o_destino_precisa_ser_do_mesmo_ramo', jsonb_build_array(origin.branch)); end if;
+    if not target.active then raise exception 'a_secao_de_destino_esta_inativa_reative_a_antes'; end if;
   elsif has_links then
-    raise exception 'A seção “%” tem vínculos: escolha a seção que vai recebê-los', origin.name;
+    raise exception '%', public.err('a_secao_tem_vinculos_escolha_a_secao_que_vai_recebe_los', jsonb_build_array(origin.name));
   end if;
 
   if target.id is not null then
@@ -9232,7 +10155,7 @@ CREATE FUNCTION public.section_delete_preview(p_group_id uuid) RETURNS jsonb
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'Sem permissão para gerir seções'; end if;
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_gerir_secoes'; end if;
   return jsonb_build_object(
     'links', coalesce((select jsonb_object_agg(s.id, public.section_link_counts(s.id))
                        from public.sections s where s.group_id = p_group_id), '{}'::jsonb),
@@ -9422,7 +10345,7 @@ CREATE FUNCTION public.set_account_active(p_account_id uuid, p_active boolean) R
 declare account_group uuid; cleared int := 0;
 begin
   select group_id into account_group from public.accounts where id = p_account_id for update;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'Conta não encontrada ou sem permissão'; end if;
+  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   update public.accounts set active = coalesce(p_active, false), updated_at = now() where id = p_account_id;
   if not coalesce(p_active, false) then
     update public.payment_methods set default_account_id = null where default_account_id = p_account_id;
@@ -9446,7 +10369,7 @@ CREATE FUNCTION public.set_category_active(p_category_id uuid, p_active boolean)
 declare category_group uuid;
 begin
   select group_id into category_group from public.categories where id = p_category_id for update;
-  if category_group is null or not public.can_edit_group(category_group) then raise exception 'Rubrica não encontrada ou sem permissão'; end if;
+  if category_group is null or not public.can_edit_group(category_group) then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
   update public.categories set active = coalesce(p_active, false) where id = p_category_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (category_group, auth.uid(), case when p_active then 'category.activated' else 'category.deactivated' end, 'category',
@@ -9465,9 +10388,9 @@ CREATE FUNCTION public.set_debt_agreement(p_group_id uuid, p_associate_id uuid, 
     AS $$
 declare clean text := nullif(trim(p_agreement), ''); before text;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para anotar dívidas'; end if;
-  if not exists (select 1 from public.associates where id = p_associate_id and group_id = p_group_id) then raise exception 'Associado não encontrado'; end if;
-  if char_length(clean) > 300 then raise exception 'Acordo: no máximo 300 caracteres'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_anotar_dividas'; end if;
+  if not exists (select 1 from public.associates where id = p_associate_id and group_id = p_group_id) then raise exception 'associado_nao_encontrado_2'; end if;
+  if char_length(clean) > 300 then raise exception 'acordo_no_maximo_300_caracteres'; end if;
   select agreement into before from public.debt_accounts where associate_id = p_associate_id;
   insert into public.debt_accounts(group_id, associate_id, agreement, updated_by) values (p_group_id, p_associate_id, clean, auth.uid())
   on conflict (associate_id) do update set agreement = excluded.agreement, updated_by = excluded.updated_by, updated_at = now();
@@ -9487,7 +10410,7 @@ CREATE FUNCTION public.set_entries_document_filed(p_group_id uuid, p_entry_ids u
     AS $$
 declare ids uuid[] := public.bulk_ids(p_entry_ids, 'lançamento'); changed record; total integer := 0;
 begin
-  if p_filed is null then raise exception 'Escolha arquivado ou pendente'; end if;
+  if p_filed is null then raise exception 'escolha_arquivado_ou_pendente'; end if;
   perform public.bulk_lock_entries(p_group_id, ids);
   for changed in
     update public.ledger_entries e set document_filed = p_filed, updated_at = now()
@@ -9519,7 +10442,7 @@ declare ids uuid[] := public.bulk_ids(p_entry_ids, 'lançamento'); before jsonb;
 begin
   perform public.bulk_lock_entries(p_group_id, ids);
   if not exists (select 1 from public.payment_methods where id = p_payment_method_id and group_id = p_group_id and active) then
-    raise exception 'Forma de pagamento inválida ou inativa';
+    raise exception 'forma_de_pagamento_invalida_ou_inativa';
   end if;
   select public.bulk_snapshots(array_agg(id)) into before from public.ledger_entries where id = any(ids) and payment_method_id <> p_payment_method_id;
   if before is null or before = '{}'::jsonb then return 0; end if;
@@ -9540,7 +10463,7 @@ CREATE FUNCTION public.set_entry_document_filed(p_entry_id uuid, p_filed boolean
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   update public.ledger_entries set document_filed = p_filed, updated_at = now() where id = p_entry_id;
   perform public.set_entry_manual_documents(p_entry_id);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -9576,9 +10499,9 @@ CREATE FUNCTION public.set_fee_adult_pays(p_associate_id uuid, p_year integer, p
 declare a public.associates;
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_edit_group(a.group_id) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if a.branch <> 'adulto' then raise exception 'Só adultos são isentos por padrão'; end if;
-  if p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
+  if a.id is null or not public.can_edit_group(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch <> 'adulto' then raise exception 'so_adultos_sao_isentos_por_padrao'; end if;
+  if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if p_pays then
     insert into public.fee_adult_payers(group_id, associate_id, year, updated_by) values (a.group_id, a.id, p_year, auth.uid())
     on conflict (associate_id, year) do nothing;
@@ -9602,15 +10525,15 @@ CREATE FUNCTION public.set_fee_associate_price(p_associate_id uuid, p_year integ
 declare associate_group uuid; before_state jsonb; new_reason text := nullif(trim(p_reason), '');
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
+  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   select jsonb_build_object('monthly_cents', p.monthly_cents, 'reason', p.reason) into before_state
   from public.fee_associate_prices p where p.associate_id = p_associate_id and p.year = p_year;
   if p_monthly_cents is null then
     delete from public.fee_associate_prices where associate_id = p_associate_id and year = p_year;
   else
-    if p_monthly_cents < 0 then raise exception 'Valor inválido'; end if;
-    if new_reason is null or char_length(new_reason) not between 2 and 120 then raise exception 'Informe o motivo (2 a 120 caracteres)'; end if;
+    if p_monthly_cents < 0 then raise exception 'valor_invalido'; end if;
+    if new_reason is null or char_length(new_reason) not between 2 and 120 then raise exception 'informe_o_motivo_2_a_120_caracteres'; end if;
     insert into public.fee_associate_prices(group_id, associate_id, year, monthly_cents, reason, updated_by)
     values (associate_group, p_associate_id, p_year, p_monthly_cents, new_reason, auth.uid())
     on conflict (associate_id, year) do update set monthly_cents = excluded.monthly_cents, reason = excluded.reason,
@@ -9635,12 +10558,12 @@ CREATE FUNCTION public.set_fee_exemption(p_associate_id uuid, p_year integer, p_
 declare associate_group uuid; reason text := nullif(trim(p_reason), '');
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
+  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if reason is null then
     delete from public.fee_exemptions where associate_id = p_associate_id and year = p_year;
   else
-    if char_length(reason) not between 2 and 120 then raise exception 'Informe o motivo (2 a 120 caracteres)'; end if;
+    if char_length(reason) not between 2 and 120 then raise exception 'informe_o_motivo_2_a_120_caracteres'; end if;
     insert into public.fee_exemptions(group_id, associate_id, year, reason, updated_by)
     values (associate_group, p_associate_id, p_year, reason, auth.uid())
     on conflict (associate_id, year) do update set reason = excluded.reason, updated_by = excluded.updated_by, updated_at = now();
@@ -9670,10 +10593,10 @@ declare
   month_cents bigint;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'Associado não encontrado ou sem permissão'; end if;
-  if p_month not between 3 and 12 then raise exception 'Mês inválido (março a dezembro)'; end if;
-  if p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
-  if char_length(p_note) > 200 then raise exception 'Nota: no máximo 200 caracteres'; end if;
+  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if p_month not between 3 and 12 then raise exception 'mes_invalido_marco_a_dezembro'; end if;
+  if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
+  if char_length(p_note) > 200 then raise exception 'nota_no_maximo_200_caracteres'; end if;
 
   select id into record_id from public.fee_records where associate_id = p_associate_id and year = p_year and month = p_month for update;
   before_state := case when record_id is null then null else public.fee_record_snapshot(record_id) end;
@@ -9683,7 +10606,7 @@ begin
   if debt.id is not null and coalesce(p_status::text, '') <> 'nao_pago' then
     if exists (select 1 from public.entry_splits where debt_id = debt.id) then
       if p_status is distinct from 'pago' then
-        raise exception 'Este mês tem dívida com pagamento: exclua ou troque o rateio que a paga antes de mudar';
+        raise exception 'este_mes_tem_divida_com_pagamento_exclua_ou_troque_o_rateio';
       end if;
     else
       delete from public.debts where id = debt.id;
@@ -9699,7 +10622,7 @@ begin
       select 1 from unnest(coalesce(p_split_ids, '{}')) x
       where not exists (select 1 from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
         where s.id = x and e.group_id = associate_group and s.associate_id = p_associate_id and s.category_id = any(categories))
-    ) then raise exception 'Rateio inválido: use um rateio de mensalidade deste associado'; end if;
+    ) then raise exception 'rateio_invalido_use_um_rateio_de_mensalidade_deste_associado'; end if;
 
     insert into public.fee_records(group_id, associate_id, year, month, status, note, updated_by)
     values (associate_group, p_associate_id, p_year, p_month, p_status, nullif(trim(p_note), ''), auth.uid())
@@ -9743,12 +10666,12 @@ CREATE FUNCTION public.set_fee_settings(p_group_id uuid, p_due_rule public.fee_d
     AS $$
 declare before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar as configurações de mensalidade'; end if;
-  if p_due_rule is null then raise exception 'Escolha a regra de vencimento'; end if;
-  if p_due_rule = 'dia_fixo' and coalesce(p_due_day, 0) not between 1 and 28 then raise exception 'Dia do vencimento entre 1 e 28'; end if;
-  if p_due_rule = 'dia_util' and coalesce(p_due_day, 0) not between 1 and 20 then raise exception 'Dia útil entre 1 e 20'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
+  if p_due_rule is null then raise exception 'escolha_a_regra_de_vencimento'; end if;
+  if p_due_rule = 'dia_fixo' and coalesce(p_due_day, 0) not between 1 and 28 then raise exception 'dia_do_vencimento_entre_1_e_28'; end if;
+  if p_due_rule = 'dia_util' and coalesce(p_due_day, 0) not between 1 and 20 then raise exception 'dia_util_entre_1_e_20'; end if;
   if p_category_id is not null and not exists (select 1 from public.categories where id = p_category_id and group_id = p_group_id) then
-    raise exception 'Rubrica inválida';
+    raise exception 'rubrica_invalida';
   end if;
   select to_jsonb(s) - 'group_id' - 'updated_by' - 'updated_at' into before_state from public.fee_settings s where s.group_id = p_group_id;
   insert into public.fee_settings(group_id, due_rule, due_day, category_id, updated_by)
@@ -9772,13 +10695,13 @@ CREATE FUNCTION public.set_fee_year_settings(p_group_id uuid, p_year integer, p_
     AS $$
 declare before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para alterar as configurações de mensalidade'; end if;
-  if p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
-  if coalesce(p_monthly_cents, 0) <= 0 then raise exception 'Informe o valor da mensalidade'; end if;
-  if coalesce(p_discount_pct, 0) not between 0 and 100 then raise exception 'Desconto entre 0 e 100%%'; end if;
-  if coalesce(p_discount_pct, 0) > 0 and p_deadline is null then raise exception 'Informe a data-limite do desconto'; end if;
-  if coalesce(p_sibling_pct, 0) not between 0 and 100 then raise exception 'Desconto de irmãos entre 0 e 100%%'; end if;
-  if coalesce(p_sibling_from, 2) not between 2 and 10 then raise exception 'O desconto de irmãos começa do 2º ao 10º irmão'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
+  if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
+  if coalesce(p_monthly_cents, 0) <= 0 then raise exception 'informe_o_valor_da_mensalidade'; end if;
+  if coalesce(p_discount_pct, 0) not between 0 and 100 then raise exception 'desconto_entre_0_e_100'; end if;
+  if coalesce(p_discount_pct, 0) > 0 and p_deadline is null then raise exception 'informe_a_data_limite_do_desconto'; end if;
+  if coalesce(p_sibling_pct, 0) not between 0 and 100 then raise exception 'desconto_de_irmaos_entre_0_e_100'; end if;
+  if coalesce(p_sibling_from, 2) not between 2 and 10 then raise exception 'o_desconto_de_irmaos_comeca_do_2_ao_10_irmao'; end if;
   select to_jsonb(s) - 'group_id' - 'updated_by' - 'updated_at' into before_state from public.fee_year_settings s where s.group_id = p_group_id and s.year = p_year;
   insert into public.fee_year_settings(group_id, year, monthly_cents, annual_discount_pct, annual_deadline, sibling_discount_pct,
     sibling_discount_from, updated_by)
@@ -9807,9 +10730,9 @@ CREATE FUNCTION public.set_ledger_entry_account(p_entry_id uuid, p_account_id uu
 declare entry_group uuid; old_account uuid;
 begin
   select group_id, account_id into entry_group, old_account from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   if p_account_id is null or not exists (select 1 from public.accounts where id = p_account_id and group_id = entry_group and active) then
-    raise exception 'Conta inválida';
+    raise exception 'conta_invalida';
   end if;
   if p_account_id = old_account then return; end if;
   update public.ledger_entries set account_id = p_account_id, updated_at = now() where id = p_entry_id;
@@ -9831,9 +10754,9 @@ CREATE FUNCTION public.set_ledger_entry_outside_statement(p_entry_id uuid, p_out
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   if coalesce(p_outside, false) and exists (select 1 from public.reconciliation_links where ledger_entry_id = p_entry_id) then
-    raise exception 'O lançamento está conciliado com o extrato; desfaça o vínculo antes';
+    raise exception 'o_lancamento_esta_conciliado_com_o_extrato_desfaca_o_vinculo';
   end if;
   update public.ledger_entries set outside_statement = coalesce(p_outside, false), updated_at = now() where id = p_entry_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -9854,7 +10777,7 @@ CREATE FUNCTION public.set_payment_method_active(p_payment_method_id uuid, p_act
 declare method_group uuid;
 begin
   select group_id into method_group from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'Forma de pagamento não encontrada ou sem permissão'; end if;
+  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   update public.payment_methods set active = coalesce(p_active, false) where id = p_payment_method_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (method_group, auth.uid(), case when p_active then 'payment_method.activated' else 'payment_method.deactivated' end,
@@ -9874,9 +10797,9 @@ CREATE FUNCTION public.set_payment_method_default_account(p_payment_method_id uu
 declare method_group uuid; previous uuid;
 begin
   select group_id, default_account_id into method_group, previous from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'Forma de pagamento não encontrada ou sem permissão'; end if;
+  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   if p_account_id is not null and not exists (select 1 from public.accounts where id = p_account_id and group_id = method_group and active) then
-    raise exception 'Conta inválida';
+    raise exception 'conta_invalida';
   end if;
   update public.payment_methods set default_account_id = p_account_id where id = p_payment_method_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -9897,16 +10820,16 @@ CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents
 declare before_state jsonb;
 begin
   if not public.can_edit_group(p_group_id) then
-    raise exception 'Sem permissão para alterar as configurações de registro';
+    raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
   end if;
   if p_expense_category_id is not null and not exists (
     select 1 from public.categories
     where id = p_expense_category_id and group_id = p_group_id and active and kind = 'despesa' and parent_id is not null
-  ) then raise exception 'Escolha uma rubrica de despesa ativa'; end if;
+  ) then raise exception 'escolha_uma_rubrica_de_despesa_ativa'; end if;
   if p_income_category_id is not null and not exists (
     select 1 from public.categories
     where id = p_income_category_id and group_id = p_group_id and active and kind = 'receita' and parent_id is not null
-  ) then raise exception 'Escolha uma rubrica de receita ativa'; end if;
+  ) then raise exception 'escolha_uma_rubrica_de_receita_ativa'; end if;
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
   select to_jsonb(s) - 'group_id' into before_state from public.registration_settings s where s.group_id = p_group_id;
@@ -9937,9 +10860,9 @@ declare
   changed record;
   total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para documentar rateios.'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_documentar_rateios'; end if;
   if clean_document is null or char_length(clean_document) > 60 then
-    raise exception 'Informe um número de documento de até 60 caracteres.';
+    raise exception 'informe_um_numero_de_documento_de_ate_60_caracteres';
   end if;
 
   perform 1 from public.ledger_entries e
@@ -9947,10 +10870,10 @@ begin
     order by e.id for update;
   if (select count(*) from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
       where e.group_id = p_group_id and s.id = any(ids)) <> cardinality(ids) then
-    raise exception 'Um dos rateios selecionados mudou ou não está acessível.';
+    raise exception 'um_dos_rateios_selecionados_mudou_ou_nao_esta_acessivel';
   end if;
   if exists (select 1 from public.entry_splits where id = any(ids) and revenue_invoice_id is not null) then
-    raise exception 'Há rateios com nota fiscal já vinculada. Retire esses rateios da seleção.';
+    raise exception 'ha_rateios_com_nota_fiscal_ja_vinculada_retire_esses_rateios';
   end if;
 
   for changed in
@@ -9992,14 +10915,14 @@ declare
   changed record;
   total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'Sem permissão para documentar rateios.'; end if;
-  if p_filed is null then raise exception 'Escolha arquivado ou pendente.'; end if;
+  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_documentar_rateios'; end if;
+  if p_filed is null then raise exception 'escolha_arquivado_ou_pendente'; end if;
   perform 1 from public.ledger_entries e
     where e.group_id = p_group_id and exists (select 1 from public.entry_splits s where s.entry_id = e.id and s.id = any(ids))
     order by e.id for update;
   if (select count(*) from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
       where e.group_id = p_group_id and s.id = any(ids)) <> cardinality(ids) then
-    raise exception 'Um dos rateios selecionados mudou ou não está acessível.';
+    raise exception 'um_dos_rateios_selecionados_mudou_ou_nao_esta_acessivel';
   end if;
   for changed in
     update public.entry_splits s set document_filed = p_filed
@@ -10030,16 +10953,16 @@ declare ids uuid[] := public.bulk_ids(p_split_ids, 'rateio'); entry_ids uuid[]; 
 begin
   select coalesce(array_agg(distinct entry_id), '{}') into entry_ids from public.entry_splits where id = any(ids);
   perform public.bulk_lock_entries(p_group_id, entry_ids);
-  if (select count(*) from public.entry_splits where id = any(ids)) <> cardinality(ids) then raise exception 'Rateio não encontrado'; end if;
+  if (select count(*) from public.entry_splits where id = any(ids)) <> cardinality(ids) then raise exception 'rateio_nao_encontrado'; end if;
   if p_associate_id is not null and not exists (select 1 from public.associates where id = p_associate_id and group_id = p_group_id and active) then
-    raise exception 'Associado inválido ou desligado';
+    raise exception 'associado_invalido_ou_desligado';
   end if;
   if exists (select 1 from public.fee_record_splits f join public.entry_splits s on s.id = f.split_id
              where s.id = any(ids) and s.associate_id is distinct from p_associate_id) then
-    raise exception 'Há rateios ligados a mensalidades: troque o associado pela tela de Mensalidades';
+    raise exception 'ha_rateios_ligados_a_mensalidades_troque_o_associado_pela';
   end if;
   if exists (select 1 from public.entry_splits s where s.id = any(ids) and s.debt_id is not null and s.associate_id is distinct from p_associate_id) then
-    raise exception 'Há rateios que pagam dívidas: o associado deles é o da dívida';
+    raise exception 'ha_rateios_que_pagam_dividas_o_associado_deles_e_o_da_divida';
   end if;
 
   select public.bulk_snapshots(array_agg(distinct entry_id)) into before from public.entry_splits where id = any(ids) and associate_id is distinct from p_associate_id;
@@ -10068,22 +10991,21 @@ declare
 begin
   select coalesce(array_agg(distinct entry_id), '{}') into entry_ids from public.entry_splits where id = any(ids);
   perform public.bulk_lock_entries(p_group_id, entry_ids);
-  if (select count(*) from public.entry_splits where id = any(ids)) <> cardinality(ids) then raise exception 'Rateio não encontrado'; end if;
+  if (select count(*) from public.entry_splits where id = any(ids)) <> cardinality(ids) then raise exception 'rateio_nao_encontrado'; end if;
   select * into target from public.categories where id = p_category_id and group_id = p_group_id and active;
-  if target.id is null then raise exception 'Rubrica inválida ou inativa'; end if;
+  if target.id is null then raise exception 'rubrica_invalida_ou_inativa'; end if;
 
   select s.amount_cents, e.name into bad from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
   where s.id = any(ids) and ((target.kind = 'receita' and s.amount_cents < 0) or (target.kind = 'despesa' and s.amount_cents > 0)) limit 1;
   if found then
-    raise exception 'A rubrica % é de %, mas há rateio de % (em "%"): selecione só rateios do mesmo tipo',
-      target.name, target.kind, case when bad.amount_cents < 0 then 'saída' else 'entrada' end, bad.name;
+    raise exception '%', public.err('a_rubrica_e_de_mas_ha_rateio_de_em_selecione_so_rateios_do', jsonb_build_array(target.name, target.kind, case when bad.amount_cents < 0 then 'saída' else 'entrada' end, bad.name));
   end if;
   if exists (select 1 from public.entry_splits where id = any(ids) and debt_id is not null and category_id <> p_category_id) then
-    raise exception 'Há rateios que pagam dívidas: a rubrica deles é a da dívida';
+    raise exception 'ha_rateios_que_pagam_dividas_a_rubrica_deles_e_a_da_divida';
   end if;
   if not (target.id = any(fees)) and exists (select 1 from public.fee_record_splits f where f.split_id = any(ids) and f.split_id in (
       select id from public.entry_splits where id = any(ids) and category_id <> p_category_id)) then
-    raise exception 'Há rateios ligados a mensalidades: eles só podem ir para uma rubrica de mensalidade';
+    raise exception 'ha_rateios_ligados_a_mensalidades_eles_so_podem_ir_para_uma';
   end if;
 
   select public.bulk_snapshots(array_agg(distinct entry_id)) into before from public.entry_splits where id = any(ids) and category_id <> p_category_id;
@@ -10115,11 +11037,11 @@ begin
   select coalesce(array_agg(distinct entry_id), '{}') into entry_ids from public.entry_splits where id = any(ids);
   perform public.bulk_lock_entries(p_group_id, entry_ids);
   if exists (select 1 from public.reconciliation_links where ledger_entry_id = any(entry_ids)) then
-    raise exception 'Há lançamento conciliado com o extrato: desfaça a conciliação antes de desagrupar (o total mudaria)';
+    raise exception 'ha_lancamento_conciliado_com_o_extrato_desfaca_a_conciliacao_2';
   end if;
   if exists (select 1 from public.entry_splits where entry_id = any(entry_ids) and debt_id is not null)
     or exists (select 1 from public.debts where origin_entry_id = any(entry_ids)) then
-    raise exception 'Há lançamento que paga ou gerou dívida: desagrupe-o no próprio lançamento';
+    raise exception 'ha_lancamento_que_paga_ou_gerou_divida_desagrupe_o_no';
   end if;
 
   for entry in select * from public.ledger_entries where id = any(entry_ids) order by entry_date, created_at loop
@@ -10139,13 +11061,13 @@ begin
     update public.ledger_entries set total_cents = (select sum(amount_cents) from public.entry_splits where entry_id = entry.id), updated_at = now()
     where id = entry.id;
     if (select total_cents from public.ledger_entries where id = entry.id) = 0 then
-      raise exception 'O lançamento "%" ficaria com total zero', entry.name;
+      raise exception '%', public.err('o_lancamento_ficaria_com_total_zero', jsonb_build_array(entry.name));
     end if;
     insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
     values (p_group_id, auth.uid(), 'ledger_entry.updated', 'ledger_entry', entry.id::text,
       jsonb_build_object('before', before, 'after', public.ledger_entry_snapshot(entry.id), 'reason', 'desagrupado'));
   end loop;
-  if created = 0 then raise exception 'Marque rateios de lançamentos com mais de um rateio para desagrupar'; end if;
+  if created = 0 then raise exception 'marque_rateios_de_lancamentos_com_mais_de_um_rateio_para'; end if;
   return created;
 end;
 $$;
@@ -10219,7 +11141,7 @@ declare
   material_name text;
   previous_channel text := coalesce(current_setting('inventory.channel', true), '');
 begin
-  if (p_entry_id is null) = (p_debt_id is null) then raise exception 'Informe o lançamento ou a dívida'; end if;
+  if (p_entry_id is null) = (p_debt_id is null) then raise exception 'informe_o_lancamento_ou_a_divida'; end if;
   if p_entry_id is not null then
     select group_id, 'Venda: ' || name into owner_group, label from public.ledger_entries where id = p_entry_id;
     owner := jsonb_build_object('entry_id', p_entry_id);
@@ -10249,8 +11171,7 @@ begin
     else
       if lot.quantity < r.sold - r.drawn then
         select name into material_name from public.inventory_materials where id = lot.material_id;
-        raise exception 'Estoque insuficiente de %: faltam % (há % no lote)', material_name || coalesce(' · ' || lot.variant, ''),
-          r.sold - r.drawn - lot.quantity, lot.quantity;
+        raise exception '%', public.err('estoque_insuficiente_de_faltam_ha_no_lote', jsonb_build_array(material_name || coalesce(' · ' || lot.variant, ''), r.sold - r.drawn - lot.quantity, lot.quantity));
       end if;
       update public.inventory_lots set quantity = quantity - (r.sold - r.drawn), updated_at = now() where id = lot.id;
       perform public.inventory_log(owner_group, 'baixa', lot.material_id, lot.id, null, r.sold - r.drawn, lot.location_id, null, null, null, 'venda',
@@ -10277,9 +11198,9 @@ CREATE FUNCTION public.task_alert_prefs_save(p_group_id uuid, p_scope text, p_wi
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_read_tasks(p_group_id) then raise exception 'Sem acesso às Ações'; end if;
-  if p_scope not in ('minhas', 'area', 'todas') then raise exception 'Escopo inválido'; end if;
-  if p_window_days is null or p_window_days not between 1 and 90 then raise exception 'Janela de 1 a 90 dias'; end if;
+  if not public.can_read_tasks(p_group_id) then raise exception 'sem_acesso_as_acoes'; end if;
+  if p_scope not in ('minhas', 'area', 'todas') then raise exception 'escopo_invalido'; end if;
+  if p_window_days is null or p_window_days not between 1 and 90 then raise exception 'janela_de_1_a_90_dias'; end if;
   insert into public.task_alert_prefs(group_id, user_id, scope, window_days)
   values (p_group_id, auth.uid(), p_scope, p_window_days)
   on conflict (group_id, user_id) do update set scope = excluded.scope, window_days = excluded.window_days;
@@ -10338,11 +11259,11 @@ CREATE FUNCTION public.task_area_delete(p_id uuid) RETURNS void
 declare a public.task_areas%rowtype;
 begin
   select * into a from public.task_areas where id = p_id;
-  if a.id is null then raise exception 'Área não encontrada'; end if;
+  if a.id is null then raise exception 'area_nao_encontrada_2'; end if;
   perform public.tasks_require_manage(a.group_id);
-  if a.section_id is not null then raise exception 'A área de uma seção sai junto com a seção'; end if;
+  if a.section_id is not null then raise exception 'a_area_de_uma_secao_sai_junto_com_a_secao'; end if;
   if exists (select 1 from public.task_responsibles where area_id = a.id) then
-    raise exception 'A área responde por ações: troque o responsável delas antes de apagar';
+    raise exception 'a_area_responde_por_acoes_troque_o_responsavel_delas_antes';
   end if;
   delete from public.task_areas where id = a.id;
   perform public.tasks_audit(a.group_id, 'task_area.deleted', 'task_area', a.id, jsonb_build_object('name', a.name));
@@ -10361,11 +11282,11 @@ CREATE FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name text, p
 declare saved uuid;
 begin
   perform public.tasks_require_manage(p_group_id);
-  if public.tasks_clean(p_name) is null then raise exception 'Informe o nome da área'; end if;
-  if public.tasks_clean(p_short) is null then raise exception 'Informe a sigla da área'; end if;
+  if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_da_area'; end if;
+  if public.tasks_clean(p_short) is null then raise exception 'informe_a_sigla_da_area'; end if;
   if exists (select 1 from unnest(coalesce(p_member_ids, '{}')) m(id)
     where not exists (select 1 from public.associates a where a.id = m.id and a.group_id = p_group_id and a.branch = 'adulto')) then
-    raise exception 'Só adultos do grupo podem ser membros de uma área';
+    raise exception 'so_adultos_do_grupo_podem_ser_membros_de_uma_area';
   end if;
   if p_id is null then
     insert into public.task_areas(group_id, name, short, color, position)
@@ -10375,7 +11296,7 @@ begin
   else
     update public.task_areas set name = public.tasks_clean(p_name), short = public.tasks_clean(p_short), color = p_color
     where id = p_id and group_id = p_group_id returning id into saved;
-    if saved is null then raise exception 'Área não encontrada'; end if;
+    if saved is null then raise exception 'area_nao_encontrada_2'; end if;
   end if;
   delete from public.task_area_members where area_id = saved and associate_id <> all(coalesce(p_member_ids, '{}'));
   insert into public.task_area_members(area_id, associate_id, group_id)
@@ -10383,7 +11304,7 @@ begin
   perform public.tasks_audit(p_group_id, 'task_area.saved', 'task_area', saved,
     jsonb_build_object('name', p_name, 'short', p_short, 'members', p_member_ids));
   return saved;
-exception when unique_violation then raise exception 'Já existe uma área com essa sigla';
+exception when unique_violation then raise exception 'ja_existe_uma_area_com_essa_sigla';
 end;
 $$;
 
@@ -10405,7 +11326,7 @@ begin
   if exists (
     select 1 from unnest(p_modules) m
     where m is null or m not in ('associados', 'acoes', 'financeiro', 'inventario', 'educativos')
-  ) then raise exception 'Escolha um tipo de aviso válido.'; end if;
+  ) then raise exception 'escolha_um_tipo_de_aviso_valido'; end if;
   select coalesce(array_agg(distinct m order by m), '{}') into selected from unnest(p_modules) m where m <> 'acoes';
   saved := public.task_area_save_with_control(p_group_id, p_id, p_name, p_short, p_color, p_member_ids, p_directorates);
   select home_alert_modules into previous from public.task_areas where id = saved;
@@ -10494,16 +11415,16 @@ CREATE FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid,
 declare e public.task_events%rowtype; clean_code text := public.tasks_clean(p_code);
 begin
   select * into e from public.task_events where id = p_event_id;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'Evento não encontrado ou sem permissão'; end if;
-  if not e.attendance then raise exception 'O evento não pede previsão de presença'; end if;
+  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
+  if not e.attendance then raise exception 'o_evento_nao_pede_previsao_de_presenca'; end if;
   if not public.can_manage_tasks(e.group_id) and p_associate_id is distinct from public.tasks_my_associate(e.group_id) then
-    raise exception 'Você só responde a sua própria presença';
+    raise exception 'voce_so_responde_a_sua_propria_presenca';
   end if;
   if not exists (select 1 from public.associates where id = p_associate_id and group_id = e.group_id and branch = 'adulto') then
-    raise exception 'Só adultos do grupo respondem presença';
+    raise exception 'so_adultos_do_grupo_respondem_presenca';
   end if;
-  if p_answer is not null and p_answer not in ('sim', 'nao', 'parcial') then raise exception 'Resposta inválida'; end if;
-  if char_length(clean_code) > 8 then raise exception 'Código: no máximo 8 caracteres'; end if;
+  if p_answer is not null and p_answer not in ('sim', 'nao', 'parcial') then raise exception 'resposta_invalida'; end if;
+  if char_length(clean_code) > 8 then raise exception 'codigo_no_maximo_8_caracteres'; end if;
   if p_answer is null and clean_code is null then
     delete from public.task_attendance where event_id = e.id and associate_id = p_associate_id;
   else
@@ -10529,9 +11450,9 @@ CREATE FUNCTION public.task_booking_delete(p_booking_id uuid) RETURNS void
 declare b public.task_space_bookings%rowtype;
 begin
   select * into b from public.task_space_bookings where id = p_booking_id for update;
-  if b.id is null or not public.can_write_tasks(b.group_id) then raise exception 'Reserva não encontrada ou sem permissão'; end if;
+  if b.id is null or not public.can_write_tasks(b.group_id) then raise exception 'reserva_nao_encontrada_ou_sem_permissao'; end if;
   if not public.can_manage_tasks(b.group_id) and b.created_by is distinct from auth.uid() then
-    raise exception 'Só quem pediu ou um Editor cancela a reserva';
+    raise exception 'so_quem_pediu_ou_um_editor_cancela_a_reserva';
   end if;
   delete from public.task_space_bookings where id = b.id;
   perform public.tasks_audit(b.group_id, 'task_booking.deleted', 'task_booking', b.id,
@@ -10557,8 +11478,8 @@ begin
       or (b.starts_at < new.ends_at and new.starts_at < b.ends_at))
   limit 1;
   if found then
-    raise exception 'O espaço já está reservado nesse horário (%)', coalesce(to_char(clash.starts_at, 'HH24:MI') || '–'
-      || to_char(clash.ends_at, 'HH24:MI'), 'o dia todo');
+    raise exception '%', public.err('o_espaco_ja_esta_reservado_nesse_horario', jsonb_build_array(coalesce(to_char(clash.starts_at, 'HH24:MI') || '–'
+      || to_char(clash.ends_at, 'HH24:MI'), 'o dia todo')));
   end if;
   return new;
 end;
@@ -10575,19 +11496,19 @@ CREATE FUNCTION public.task_booking_save(p_group_id uuid, p_booking_id uuid, p_s
     AS $$
 declare saved uuid; b public.task_space_bookings%rowtype; manager boolean := public.can_manage_tasks(p_group_id);
 begin
-  if not public.can_write_tasks(p_group_id) then raise exception 'Sem permissão para esta alteração'; end if;
+  if not public.can_write_tasks(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
   if not exists (select 1 from public.task_spaces where id = p_space_id and group_id = p_group_id) then
-    raise exception 'Escolha o espaço';
+    raise exception 'escolha_o_espaco';
   end if;
-  if p_booked_on is null then raise exception 'Informe a data'; end if;
-  if (p_starts_at is null) <> (p_ends_at is null) then raise exception 'Informe início e fim, ou deixe os dois vazios (dia todo)'; end if;
-  if p_ends_at <= p_starts_at then raise exception 'O fim deve ser depois do início'; end if;
+  if p_booked_on is null then raise exception 'informe_a_data'; end if;
+  if (p_starts_at is null) <> (p_ends_at is null) then raise exception 'informe_inicio_e_fim_ou_deixe_os_dois_vazios_dia_todo'; end if;
+  if p_ends_at <= p_starts_at then raise exception 'o_fim_deve_ser_depois_do_inicio'; end if;
   perform public.tasks_section_of_group(p_group_id, p_section_id);
   if p_event_id is not null and not exists (select 1 from public.task_events where id = p_event_id and group_id = p_group_id) then
-    raise exception 'Evento não encontrado';
+    raise exception 'evento_nao_encontrado_3';
   end if;
   if p_area_id is not null and not exists (select 1 from public.task_areas where id = p_area_id and group_id = p_group_id) then
-    raise exception 'Área não encontrada';
+    raise exception 'area_nao_encontrada_2';
   end if;
   if p_booking_id is null then
     insert into public.task_space_bookings(group_id, space_id, booked_on, starts_at, ends_at, event_id, section_id, area_id,
@@ -10597,8 +11518,8 @@ begin
     returning id into saved;
   else
     select * into b from public.task_space_bookings where id = p_booking_id and group_id = p_group_id for update;
-    if b.id is null then raise exception 'Reserva não encontrada'; end if;
-    if not manager and b.created_by is distinct from auth.uid() then raise exception 'Só quem pediu ou um Editor altera a reserva'; end if;
+    if b.id is null then raise exception 'reserva_nao_encontrada'; end if;
+    if not manager and b.created_by is distinct from auth.uid() then raise exception 'so_quem_pediu_ou_um_editor_altera_a_reserva'; end if;
     update public.task_space_bookings set space_id = p_space_id, booked_on = p_booked_on, starts_at = p_starts_at,
       ends_at = p_ends_at, event_id = p_event_id, section_id = p_section_id, area_id = p_area_id,
       notes = public.tasks_clean(p_notes), status = case when manager then status else 'pedido' end
@@ -10623,9 +11544,9 @@ CREATE FUNCTION public.task_booking_set_status(p_booking_id uuid, p_status text)
 declare b public.task_space_bookings%rowtype;
 begin
   select * into b from public.task_space_bookings where id = p_booking_id for update;
-  if b.id is null then raise exception 'Reserva não encontrada'; end if;
+  if b.id is null then raise exception 'reserva_nao_encontrada'; end if;
   perform public.tasks_require_manage(b.group_id);
-  if p_status not in ('pedido', 'confirmado') then raise exception 'Situação inválida'; end if;
+  if p_status not in ('pedido', 'confirmado') then raise exception 'situacao_invalida'; end if;
   update public.task_space_bookings set status = p_status where id = b.id;
   perform public.tasks_audit(b.group_id, 'task_booking.status', 'task_booking', b.id, jsonb_build_object('from', b.status, 'to', p_status));
 end;
@@ -10648,47 +11569,47 @@ declare
   review text;
 begin
   select * into t from public.tasks where id = p_task_id;
-  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'Ação não encontrada ou sem permissão'; end if;
+  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
   if not public.can_manage_tasks(t.group_id) and not public.task_is_mine(t.id) then
-    raise exception 'Só quem responde pela ação ou um Editor das Ações marca o acompanhamento';
+    raise exception 'so_quem_responde_pela_acao_ou_um_editor_das_acoes_marca_o';
   end if;
   select year into plan_year from public.task_plans where id = t.plan_id;
-  if p_value is not null and p_value not in ('ok', 'nao', 'na') then raise exception 'Marca inválida'; end if;
+  if p_value is not null and p_value not in ('ok', 'nao', 'na') then raise exception 'marca_invalida'; end if;
 
   -- período
-  if t.cadence in ('mensal', 'continua') and m is null then raise exception 'Informe o mês'; end if;
+  if t.cadence in ('mensal', 'continua') and m is null then raise exception 'informe_o_mes'; end if;
   if t.cadence = 'continua' and extract(month from m)::smallint <> all(t.months) then
-    raise exception 'A ação não é acompanhada nesse mês';
+    raise exception 'a_acao_nao_e_acompanhada_nesse_mes';
   end if;
   if t.cadence = 'etapas' then
     if p_stage_id is null or not exists (select 1 from public.task_stages where id = p_stage_id and task_id = t.id) then
-      raise exception 'Informe a etapa';
+      raise exception 'informe_a_etapa';
     end if;
     m := null;
   elsif p_stage_id is not null then
-    raise exception 'A ação não é acompanhada por etapas';
+    raise exception 'a_acao_nao_e_acompanhada_por_etapas';
   end if;
   if t.cadence = 'unica' then m := null; end if;
 
   -- unidade
-  if p_section_id is not null and p_associate_id is not null then raise exception 'Marque uma seção ou uma pessoa'; end if;
+  if p_section_id is not null and p_associate_id is not null then raise exception 'marque_uma_secao_ou_uma_pessoa'; end if;
   if t.unit = 'grupo' and (p_section_id is not null or p_associate_id is not null) then
-    raise exception 'A ação é acompanhada pelo grupo';
+    raise exception 'a_acao_e_acompanhada_pelo_grupo';
   end if;
   if t.unit = 'secao' then
-    if p_associate_id is not null then raise exception 'A ação é acompanhada por seção'; end if;
-    if p_section_id is null and not t.group_line then raise exception 'Escolha a seção'; end if;
+    if p_associate_id is not null then raise exception 'a_acao_e_acompanhada_por_secao'; end if;
+    if p_section_id is null and not t.group_line then raise exception 'escolha_a_secao'; end if;
     if p_section_id is not null and not exists (select 1 from public.task_sections where task_id = t.id and section_id = p_section_id) then
-      raise exception 'A ação não é acompanhada nessa seção';
+      raise exception 'a_acao_nao_e_acompanhada_nessa_secao';
     end if;
   end if;
   if t.unit = 'pessoa' then
-    if p_section_id is not null then raise exception 'A ação é acompanhada por pessoa'; end if;
+    if p_section_id is not null then raise exception 'a_acao_e_acompanhada_por_pessoa'; end if;
     if p_associate_id is null or not exists (select 1 from public.task_people where task_id = t.id and associate_id = p_associate_id) then
-      raise exception 'A pessoa não é acompanhada nesta ação';
+      raise exception 'a_pessoa_nao_e_acompanhada_nesta_acao';
     end if;
   end if;
-  if is_planned and p_value in ('nao', 'na') then raise exception 'Data futura é prevista: marque OK quando acontecer'; end if;
+  if is_planned and p_value in ('nao', 'na') then raise exception 'data_futura_e_prevista_marque_ok_quando_acontecer'; end if;
   review := case when p_quick or public.tasks_role_of(t.group_id) = 'contributor' then 'para_revisar' else 'revisado' end;
 
   select to_jsonb(c) - 'id' - 'group_id' into before from public.task_checks c
@@ -10730,9 +11651,9 @@ declare
 begin
   select * into c from public.task_checks where id = p_id for update;
   if not found or not public.can_manage_tasks(c.group_id) or c.review_status <> 'para_revisar' then
-    raise exception 'Marca fora da revisão ou sem permissão.';
+    raise exception 'marca_fora_da_revisao_ou_sem_permissao';
   end if;
-  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'Informe o motivo, com até 400 caracteres.'; end if;
+  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select details into change from public.audit_events
   where group_id = c.group_id and entity_id = c.task_id::text and action = 'task.checked'
     and (details->>'period')::date is not distinct from c.period
@@ -10743,7 +11664,7 @@ begin
   order by id desc limit 1;
   if not found or change->'after' is distinct from jsonb_build_object(
     'value', c.value, 'done_on', c.done_on, 'note', c.note, 'planned', c.planned
-  ) then raise exception 'Sem versão anterior confirmada. Corrija a marca no acompanhamento.'; end if;
+  ) then raise exception 'sem_versao_anterior_confirmada_corrija_a_marca_no'; end if;
   previous := change->'before';
   if previous is null or previous = 'null'::jsonb then
     delete from public.task_checks where id = c.id;
@@ -10801,15 +11722,15 @@ begin
     select group_id, review_status, updated_at, reviewed_at into target from public.tasks where id = p_id for update;
   end if;
   if not found or not public.can_manage_tasks(target.group_id) or target.review_status <> 'para_revisar' then
-    raise exception 'Registro fora da revisão ou sem permissão.';
+    raise exception 'registro_fora_da_revisao_ou_sem_permissao';
   end if;
-  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'Informe o motivo, com até 400 caracteres.'; end if;
+  if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
   select id, action, details, created_at into change from public.audit_events
   where group_id = target.group_id and entity_type = entity and entity_id = p_id::text
     and action in (entity || '.updated', 'task_event.outcome')
   order by id desc limit 1;
   if not found or change.created_at is distinct from target.updated_at or change.created_at <= target.reviewed_at then
-    raise exception 'Sem versão anterior confirmada. Corrija o registro pelo formulário.';
+    raise exception 'sem_versao_anterior_confirmada_corrija_o_registro_pelo';
   end if;
   previous := change.details->'before';
   if p_event and change.action = 'task_event.outcome' then
@@ -10818,7 +11739,7 @@ begin
     current_state := case when p_event then public.task_event_snapshot(p_id) else public.task_snapshot(p_id) end;
     if change.details->'after' is distinct from current_state or previous is null or previous = 'null'::jsonb
       or previous - (restored_fields || review_fields) is distinct from current_state - (restored_fields || review_fields) then
-      raise exception 'Esta alteração requer correção pelo formulário.';
+      raise exception 'esta_alteracao_requer_correcao_pelo_formulario';
     end if;
     if p_event then
       update public.task_events set title = previous->>'title', short = previous->>'short', time_text = previous->>'time_text',
@@ -10851,11 +11772,11 @@ CREATE FUNCTION public.task_event_alternatives_set(p_event_id uuid, p_dates json
 declare e public.task_events%rowtype; item jsonb; s date; f date; before jsonb; after jsonb;
 begin
   e := public.task_event_for_edit(p_event_id);
-  if jsonb_typeof(coalesce(p_dates, '[]')) <> 'array' then raise exception 'Datas alternativas inválidas'; end if;
-  if jsonb_array_length(coalesce(p_dates, '[]')) > 5 then raise exception 'No máximo 5 datas alternativas'; end if;
+  if jsonb_typeof(coalesce(p_dates, '[]')) <> 'array' then raise exception 'datas_alternativas_invalidas'; end if;
+  if jsonb_array_length(coalesce(p_dates, '[]')) > 5 then raise exception 'no_maximo_5_datas_alternativas'; end if;
   if jsonb_array_length(coalesce(p_dates, '[]')) > 0
     and exists (select 1 from public.task_event_parts where event_id = e.id) then
-    raise exception 'Evento com partes não tem datas alternativas';
+    raise exception 'evento_com_partes_nao_tem_datas_alternativas';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object('starts_on', starts_on, 'ends_on', ends_on) order by starts_on), '[]')
     into before from public.task_event_alternatives where event_id = e.id;
@@ -10863,8 +11784,8 @@ begin
   for item in select value from jsonb_array_elements(coalesce(p_dates, '[]')) loop
     s := nullif(item->>'starts_on', '')::date;
     f := nullif(nullif(item->>'ends_on', '')::date, s);
-    if s is null then raise exception 'Informe cada data alternativa'; end if;
-    if f is not null and f < s then raise exception 'O fim da data alternativa deve ser depois do início'; end if;
+    if s is null then raise exception 'informe_cada_data_alternativa'; end if;
+    if f is not null and f < s then raise exception 'o_fim_da_data_alternativa_deve_ser_depois_do_inicio'; end if;
     if s = e.starts_on and f is not distinct from e.ends_on then continue; end if;
     if exists (select 1 from public.task_event_alternatives where event_id = e.id and starts_on = s
       and ends_on is not distinct from f) then continue; end if;
@@ -10914,7 +11835,7 @@ begin
     select 1 from unnest(p_delete_task_ids) as requested(id)
     where not exists (select 1 from public.tasks where id = requested.id and event_id = e.id)
   ) then
-    raise exception 'Uma ação selecionada não está mais vinculada ao evento. Atualize a lista e tente novamente.';
+    raise exception 'uma_acao_selecionada_nao_esta_mais_vinculada_ao_evento';
   end if;
 
   for t in select x.id from public.tasks x where x.event_id = e.id order by x.id for update loop
@@ -10935,7 +11856,7 @@ begin
 
   -- Confere de novo os vínculos selecionados, inclusive se outra sessão desvinculou uma ação.
   if exists (select 1 from public.tasks where id = any(p_delete_task_ids)) then
-    raise exception 'Uma ação selecionada não está mais vinculada ao evento. Atualize a lista e tente novamente.';
+    raise exception 'uma_acao_selecionada_nao_esta_mais_vinculada_ao_evento';
   end if;
 
   delete from public.task_events where id = e.id;
@@ -11002,10 +11923,10 @@ CREATE FUNCTION public.task_event_for_edit(p_event_id uuid) RETURNS public.task_
 declare e public.task_events%rowtype;
 begin
   select * into e from public.task_events where id = p_event_id for update;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'Evento não encontrado ou sem permissão'; end if;
+  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
   if not public.can_manage_tasks(e.group_id) and e.created_by is distinct from auth.uid()
     and not exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)) then
-    raise exception 'Só quem criou o evento, quem responde por ele ou um Editor das Ações pode alterá-lo';
+    raise exception 'so_quem_criou_o_evento_quem_responde_por_ele_ou_um_editor';
   end if;
   return e;
 end;
@@ -11035,13 +11956,13 @@ CREATE FUNCTION public.task_event_outcome_set(p_event_id uuid, p_outcome text) R
 declare e public.task_events%rowtype;
 begin
   select * into e from public.task_events where id = p_event_id;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'Evento não encontrado ou sem permissão'; end if;
+  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
   if not public.can_manage_tasks(e.group_id) and not public.task_event_is_mine(e.id) then
-    raise exception 'Só quem responde pelo evento ou um Editor das Ações confirma a realização';
+    raise exception 'so_quem_responde_pelo_evento_ou_um_editor_das_acoes_confirma';
   end if;
-  if p_outcome is not null and p_outcome not in ('realizado', 'cancelado') then raise exception 'Situação inválida'; end if;
+  if p_outcome is not null and p_outcome not in ('realizado', 'cancelado') then raise exception 'situacao_invalida'; end if;
   if p_outcome = 'realizado' and e.starts_on > public.tasks_today() then
-    raise exception 'O evento ainda não começou: para mudar a data, edite o evento';
+    raise exception 'o_evento_ainda_nao_comecou_para_mudar_a_data_edite_o_evento';
   end if;
   update public.task_events set outcome = p_outcome, outcome_by = auth.uid(), outcome_at = now(), updated_at = now()
   where id = e.id;
@@ -11062,11 +11983,11 @@ CREATE FUNCTION public.task_event_parts_set(p_event_id uuid, p_parts jsonb) RETU
 declare e public.task_events%rowtype; item jsonb; s date; f date; m text; pos int := 0; before jsonb; after jsonb;
 begin
   e := public.task_event_for_edit(p_event_id);
-  if jsonb_typeof(coalesce(p_parts, '[]')) <> 'array' then raise exception 'Partes inválidas'; end if;
-  if jsonb_array_length(coalesce(p_parts, '[]')) > 6 then raise exception 'No máximo 6 partes'; end if;
+  if jsonb_typeof(coalesce(p_parts, '[]')) <> 'array' then raise exception 'partes_invalidas'; end if;
+  if jsonb_array_length(coalesce(p_parts, '[]')) > 6 then raise exception 'no_maximo_6_partes'; end if;
   if jsonb_array_length(coalesce(p_parts, '[]')) > 0
     and exists (select 1 from public.task_event_alternatives where event_id = e.id) then
-    raise exception 'Evento com partes não tem datas alternativas';
+    raise exception 'evento_com_partes_nao_tem_datas_alternativas';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object('mode', mode, 'starts_on', starts_on, 'ends_on', ends_on,
     'location', location) order by starts_on, position), '[]') into before
@@ -11076,9 +11997,9 @@ begin
     m := item->>'mode';
     s := nullif(item->>'starts_on', '')::date;
     f := nullif(nullif(item->>'ends_on', '')::date, s);
-    if m is null or m not in ('ead', 'presencial') then raise exception 'Modalidade da parte inválida'; end if;
-    if s is null then raise exception 'Informe o início de cada parte'; end if;
-    if f is not null and f < s then raise exception 'O fim da parte deve ser depois do início'; end if;
+    if m is null or m not in ('ead', 'presencial') then raise exception 'modalidade_da_parte_invalida'; end if;
+    if s is null then raise exception 'informe_o_inicio_de_cada_parte'; end if;
+    if f is not null and f < s then raise exception 'o_fim_da_parte_deve_ser_depois_do_inicio'; end if;
     insert into public.task_event_parts(event_id, group_id, mode, starts_on, ends_on, location, position)
       values (e.id, e.group_id, m, s, f, left(coalesce(item->>'location', ''), 120), pos);
     pos := pos + 1;
@@ -11104,19 +12025,19 @@ CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_
     AS $$
 declare saved uuid; before jsonb; e public.task_events%rowtype;
 begin
-  if not public.can_write_tasks(p_group_id) then raise exception 'Sem permissão para esta alteração'; end if;
+  if not public.can_write_tasks(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
   if not exists (select 1 from public.task_plans where id = p_plan_id and group_id = p_group_id) then
-    raise exception 'Plano não encontrado';
+    raise exception 'plano_nao_encontrado';
   end if;
   if not exists (select 1 from public.task_organizers where id = p_organizer_id and group_id = p_group_id) then
-    raise exception 'Escolha o órgão do evento';
+    raise exception 'escolha_o_orgao_do_evento';
   end if;
-  if public.tasks_clean(p_title) is null then raise exception 'Informe o nome do evento'; end if;
-  if p_starts_on is null then raise exception 'Informe a data do evento'; end if;
-  if p_ends_on is not null and p_ends_on < p_starts_on then raise exception 'O fim do evento deve ser depois do início'; end if;
+  if public.tasks_clean(p_title) is null then raise exception 'informe_o_nome_do_evento'; end if;
+  if p_starts_on is null then raise exception 'informe_a_data_do_evento'; end if;
+  if p_ends_on is not null and p_ends_on < p_starts_on then raise exception 'o_fim_do_evento_deve_ser_depois_do_inicio'; end if;
   if exists (select 1 from unnest(coalesce(p_section_ids, '{}')) s(id)
     where not exists (select 1 from public.sections x where x.id = s.id and x.group_id = p_group_id)) then
-    raise exception 'Seção não encontrada no grupo';
+    raise exception 'secao_nao_encontrada_no_grupo';
   end if;
   if p_event_id is null then
     insert into public.task_events(group_id, plan_id, organizer_id, title, short, starts_on, ends_on, time_text, location,
@@ -11128,7 +12049,7 @@ begin
     returning id into saved;
   else
     e := public.task_event_for_edit(p_event_id);
-    if e.group_id <> p_group_id then raise exception 'Evento não encontrado'; end if;
+    if e.group_id <> p_group_id then raise exception 'evento_nao_encontrado_3'; end if;
     before := public.task_event_snapshot(e.id);
     update public.task_events set plan_id = p_plan_id, organizer_id = p_organizer_id, title = public.tasks_clean(p_title),
       short = public.tasks_clean(p_short), starts_on = p_starts_on, ends_on = nullif(p_ends_on, p_starts_on),
@@ -11223,9 +12144,9 @@ CREATE FUNCTION public.task_for_edit(p_task_id uuid) RETURNS public.tasks
 declare t public.tasks%rowtype;
 begin
   select * into t from public.tasks where id = p_task_id for update;
-  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'Ação não encontrada ou sem permissão'; end if;
+  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
   if not public.can_manage_tasks(t.group_id) and t.created_by is distinct from auth.uid() and not public.task_is_mine(t.id) then
-    raise exception 'Só quem responde pela ação, quem a criou ou um Editor das Ações pode alterá-la';
+    raise exception 'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das';
   end if;
   return t;
 end;
@@ -11281,10 +12202,10 @@ CREATE FUNCTION public.task_organizer_delete(p_id uuid) RETURNS void
 declare o public.task_organizers%rowtype;
 begin
   select * into o from public.task_organizers where id = p_id;
-  if o.id is null then raise exception 'Órgão não encontrado'; end if;
+  if o.id is null then raise exception 'orgao_nao_encontrado'; end if;
   perform public.tasks_require_manage(o.group_id);
   if exists (select 1 from public.task_events where organizer_id = o.id) then
-    raise exception 'O órgão tem eventos: mude os eventos de órgão antes de apagar';
+    raise exception 'o_orgao_tem_eventos_mude_os_eventos_de_orgao_antes_de_apagar';
   end if;
   delete from public.task_organizers where id = o.id;
   perform public.tasks_audit(o.group_id, 'task_organizer.deleted', 'task_organizer', o.id, jsonb_build_object('name', o.name));
@@ -11303,7 +12224,7 @@ CREATE FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name te
 declare saved uuid;
 begin
   perform public.tasks_require_manage(p_group_id);
-  if public.tasks_clean(p_name) is null then raise exception 'Informe o nome do órgão'; end if;
+  if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_do_orgao'; end if;
   if p_id is null then
     insert into public.task_organizers(group_id, name, short, external, position, commemorative)
     values (p_group_id, public.tasks_clean(p_name), public.tasks_clean(p_short), coalesce(p_external, true),
@@ -11314,12 +12235,12 @@ begin
     update public.task_organizers set name = public.tasks_clean(p_name), short = public.tasks_clean(p_short),
       external = coalesce(p_external, external), commemorative = coalesce(p_commemorative, commemorative)
     where id = p_id and group_id = p_group_id returning id into saved;
-    if saved is null then raise exception 'Órgão não encontrado'; end if;
+    if saved is null then raise exception 'orgao_nao_encontrado'; end if;
   end if;
   perform public.tasks_audit(p_group_id, 'task_organizer.saved', 'task_organizer', saved,
     jsonb_build_object('name', p_name, 'commemorative', p_commemorative));
   return saved;
-exception when unique_violation then raise exception 'Já existe um órgão com esse nome';
+exception when unique_violation then raise exception 'ja_existe_um_orgao_com_esse_nome';
 end;
 $$;
 
@@ -11336,7 +12257,7 @@ declare fields text[] := array(select distinct f from unnest(coalesce(p_fields, 
   e public.task_events%rowtype; t public.tasks%rowtype;
 begin
   if p_kind = 'evento' then
-    if not fields <@ array['data', 'horario', 'local', 'tema'] then raise exception 'Campo a definir inválido'; end if;
+    if not fields <@ array['data', 'horario', 'local', 'tema'] then raise exception 'campo_a_definir_invalido'; end if;
     e := public.task_event_for_edit(p_id);
     if e.pending_fields = fields then return; end if;
     update public.task_events set pending_fields = fields, updated_at = now() where id = e.id;
@@ -11344,7 +12265,7 @@ begin
       jsonb_build_object('before', jsonb_build_object('pending_fields', e.pending_fields),
         'after', jsonb_build_object('pending_fields', fields)));
   elsif p_kind = 'acao' then
-    if not fields <@ array['data', 'responsavel'] then raise exception 'Campo a definir inválido'; end if;
+    if not fields <@ array['data', 'responsavel'] then raise exception 'campo_a_definir_invalido'; end if;
     t := public.task_for_edit(p_id);
     if t.pending_fields = fields then return; end if;
     update public.tasks set pending_fields = fields, updated_at = now() where id = t.id;
@@ -11352,7 +12273,7 @@ begin
       jsonb_build_object('before', jsonb_build_object('pending_fields', t.pending_fields),
         'after', jsonb_build_object('pending_fields', fields)));
   else
-    raise exception 'Tipo inválido';
+    raise exception 'tipo_invalido';
   end if;
 end;
 $$;
@@ -11384,10 +12305,10 @@ CREATE FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_serv
 declare p public.task_plans%rowtype; m date := date_trunc('month', p_month)::date;
 begin
   select * into p from public.task_plans where id = p_plan_id;
-  if p.id is null then raise exception 'Plano não encontrado'; end if;
+  if p.id is null then raise exception 'plano_nao_encontrado'; end if;
   perform public.tasks_require_manage(p.group_id);
   perform public.tasks_section_of_group(p.group_id, p_service_section_id);
-  if m is null then raise exception 'Informe o mês'; end if;
+  if m is null then raise exception 'informe_o_mes'; end if;
   if p_service_section_id is null and public.tasks_clean(p_notes) is null then
     delete from public.task_plan_months where plan_id = p.id and month = m;
   else
@@ -11411,8 +12332,8 @@ CREATE FUNCTION public.task_plan_months_save(p_plan_id uuid, p_months jsonb) RET
     AS $$
 declare m jsonb; saved integer := 0;
 begin
-  if jsonb_typeof(coalesce(p_months, '[]')) <> 'array' then raise exception 'Meses inválidos'; end if;
-  if jsonb_array_length(p_months) > 24 then raise exception 'No máximo 24 meses por vez'; end if;
+  if jsonb_typeof(coalesce(p_months, '[]')) <> 'array' then raise exception 'meses_invalidos'; end if;
+  if jsonb_array_length(p_months) > 24 then raise exception 'no_maximo_24_meses_por_vez'; end if;
   for m in select value from jsonb_array_elements(p_months) loop
     perform public.task_plan_month_save(p_plan_id, (m->>'month')::date, nullif(m->>'service_section_id', '')::uuid,
       m->>'notes');
@@ -11434,13 +12355,13 @@ CREATE FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year in
 declare saved uuid; clean_title text := public.tasks_clean(p_title);
 begin
   perform public.tasks_require_manage(p_group_id);
-  if p_year is null or p_year not between 2000 and 2100 then raise exception 'Ano inválido'; end if;
+  if p_year is null or p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   clean_title := coalesce(clean_title, 'Programa de Grupo ' || p_year);
-  if p_starts_on is null then raise exception 'Informe o início do acompanhamento'; end if;
-  if p_starts_on > make_date(p_year, 12, 31) then raise exception 'O acompanhamento deve começar até o fim do ano do plano'; end if;
-  if coalesce(p_status, 'rascunho') not in ('rascunho', 'em_execucao', 'encerrado') then raise exception 'Situação inválida'; end if;
+  if p_starts_on is null then raise exception 'informe_o_inicio_do_acompanhamento'; end if;
+  if p_starts_on > make_date(p_year, 12, 31) then raise exception 'o_acompanhamento_deve_comecar_ate_o_fim_do_ano_do_plano'; end if;
+  if coalesce(p_status, 'rascunho') not in ('rascunho', 'em_execucao', 'encerrado') then raise exception 'situacao_invalida'; end if;
   if exists (select 1 from public.task_plans where group_id = p_group_id and year = p_year and id is distinct from p_plan_id) then
-    raise exception 'Já existe o plano de %', p_year;
+    raise exception '%', public.err('ja_existe_o_plano_de', jsonb_build_array(p_year));
   end if;
   if p_plan_id is null then
     insert into public.task_plans(group_id, year, title, starts_on, status, notes)
@@ -11452,7 +12373,7 @@ begin
     update public.task_plans set year = p_year, title = clean_title, starts_on = date_trunc('month', p_starts_on)::date,
       status = coalesce(p_status, status), notes = app_private.clean_multiline_text(p_notes), updated_at = now()
     where id = p_plan_id and group_id = p_group_id returning id into saved;
-    if saved is null then raise exception 'Plano não encontrado'; end if;
+    if saved is null then raise exception 'plano_nao_encontrado'; end if;
     perform public.tasks_audit(p_group_id, 'task_plan.updated', 'task_plan', saved, jsonb_build_object('year', p_year, 'status', p_status));
   end if;
   return saved;
@@ -11495,47 +12416,51 @@ declare
   v_unit text := coalesce(p_unit, 'grupo'); v_due_kind text := coalesce(p_due_kind, 'dia'); v_pending text[];
   v_months smallint[] := '{}';
 begin
-  if not public.can_write_tasks(p_group_id) then raise exception 'Sem permissão para esta alteração'; end if;
+  if not public.can_write_tasks(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
   select * into plan from public.task_plans where id = p_plan_id and group_id = p_group_id;
-  if plan.id is null then raise exception 'Plano não encontrado'; end if;
-  if p_kind is null then raise exception 'Escolha o tipo da ação'; end if;
-  if p_cadence is null then raise exception 'Escolha como a ação é acompanhada'; end if;
-  if v_unit not in ('grupo', 'secao', 'pessoa') then raise exception 'Escolha por onde a ação é acompanhada'; end if;
-  if v_due_kind not in ('dia', 'ate', 'mes') then raise exception 'Prazo inválido'; end if;
-  if public.tasks_clean(p_title) is null then raise exception 'Informe o que é a ação'; end if;
+  if plan.id is null then raise exception 'plano_nao_encontrado'; end if;
+  if p_kind is null then raise exception 'escolha_o_tipo_da_acao'; end if;
+  if p_cadence is null then raise exception 'escolha_como_a_acao_e_acompanhada'; end if;
+  if v_unit not in ('grupo', 'secao', 'pessoa') then raise exception 'escolha_por_onde_a_acao_e_acompanhada'; end if;
+  if v_due_kind not in ('dia', 'ate', 'mes') then raise exception 'prazo_invalido'; end if;
+  if public.tasks_clean(p_title) is null then raise exception 'informe_o_que_e_a_acao'; end if;
   if p_event_id is not null then
     select * into ev from public.task_events where id = p_event_id and group_id = p_group_id;
-    if ev.id is null then raise exception 'Evento não encontrado'; end if;
+    if ev.id is null then raise exception 'evento_nao_encontrado_3'; end if;
   elsif p_kind = 'evento' and not exists (
     select 1 from public.tasks
     where id = p_task_id and group_id = p_group_id and kind = 'evento' and event_id is null
   ) then
-    raise exception 'Escolha o evento que a ação acompanha';
+    raise exception 'escolha_o_evento_que_a_acao_acompanha';
   end if;
   if p_cadence = 'continua' or (p_kind = 'sem_data' and p_cadence = 'unica') then
     v_months := array(select distinct m from unnest(p_months) m where m between 1 and 12 order by m);
   end if;
-  if p_cadence = 'continua' and cardinality(v_months) = 0 then raise exception 'Marque os meses acompanhados'; end if;
-  if jsonb_typeof(coalesce(p_stages, '[]')) <> 'array' then raise exception 'Etapas inválidas'; end if;
-  if p_cadence = 'etapas' and jsonb_array_length(coalesce(p_stages, '[]')) = 0 then raise exception 'Informe as etapas'; end if;
-  if v_unit = 'secao' and coalesce(cardinality(p_section_ids), 0) = 0 then raise exception 'Escolha as seções acompanhadas'; end if;
-  if v_unit = 'pessoa' and coalesce(cardinality(p_people), 0) = 0 then raise exception 'Escolha as pessoas acompanhadas'; end if;
-  if v_due_kind = 'mes' and due is null then raise exception 'Escolha o mês da ação'; end if;
+  if p_cadence = 'continua' and cardinality(v_months) = 0 then raise exception 'marque_os_meses_acompanhados'; end if;
+  -- sem data fixa feita uma vez: os meses marcados fazem o papel do prazo (e do início); nenhum = todos
+  if p_kind = 'sem_data' and p_cadence = 'unica' and cardinality(v_months) = 0 then
+    v_months := array(select generate_series(1, 12))::smallint[];
+  end if;
+  if jsonb_typeof(coalesce(p_stages, '[]')) <> 'array' then raise exception 'etapas_invalidas'; end if;
+  if p_cadence = 'etapas' and jsonb_array_length(coalesce(p_stages, '[]')) = 0 then raise exception 'informe_as_etapas'; end if;
+  if v_unit = 'secao' and coalesce(cardinality(p_section_ids), 0) = 0 then raise exception 'escolha_as_secoes_acompanhadas'; end if;
+  if v_unit = 'pessoa' and coalesce(cardinality(p_people), 0) = 0 then raise exception 'escolha_as_pessoas_acompanhadas'; end if;
+  if v_due_kind = 'mes' and due is null then raise exception 'escolha_o_mes_da_acao'; end if;
   if v_due_kind = 'mes' then due := (date_trunc('month', due) + interval '1 month - 1 day')::date; end if;
   if p_cadence = 'mensal' and starts is null then starts := greatest(date_trunc('month', public.tasks_today())::date, plan.starts_on); end if;
-  if due is not null and starts is not null and due < starts then raise exception 'A data da ação deve ser depois do início'; end if;
+  if due is not null and starts is not null and due < starts then raise exception 'a_data_da_acao_deve_ser_depois_do_inicio'; end if;
   -- campos a definir (043): nulo mantém os de antes
   if p_pending_fields is null then
     select pending_fields into v_pending from public.tasks where id = p_task_id;
     v_pending := coalesce(v_pending, '{}');
   else
     v_pending := array(select distinct f from unnest(p_pending_fields) f order by f);
-    if not v_pending <@ array['data', 'responsavel'] then raise exception 'Campo a definir inválido'; end if;
+    if not v_pending <@ array['data', 'responsavel'] then raise exception 'campo_a_definir_invalido'; end if;
   end if;
-  if jsonb_typeof(coalesce(p_responsibles, '[]')) <> 'array' then raise exception 'Responsáveis inválidos'; end if;
+  if jsonb_typeof(coalesce(p_responsibles, '[]')) <> 'array' then raise exception 'responsaveis_invalidos'; end if;
   -- sem responsável só com o responsável marcado a definir
   if jsonb_array_length(coalesce(p_responsibles, '[]')) = 0 and not 'responsavel' = any(v_pending) then
-    raise exception 'Escolha pelo menos um responsável ou marque o responsável como a definir';
+    raise exception 'escolha_pelo_menos_um_responsavel_ou_marque_o_responsavel';
   end if;
 
   if p_task_id is null then
@@ -11549,7 +12474,7 @@ begin
     returning id into saved;
   else
     t := public.task_for_edit(p_task_id);
-    if t.group_id <> p_group_id then raise exception 'Ação não encontrada'; end if;
+    if t.group_id <> p_group_id then raise exception 'acao_nao_encontrada_2'; end if;
     before := public.task_snapshot(t.id);
     update public.tasks set plan_id = p_plan_id, kind = p_kind, cadence = p_cadence, title = public.tasks_clean(p_title),
       short = public.tasks_clean(p_short), event_id = p_event_id, starts_on = starts, due_on = due,
@@ -11567,13 +12492,13 @@ begin
     if item ? 'associate_id' and nullif(item->>'associate_id', '') is not null then
       if not exists (select 1 from public.associates where id = (item->>'associate_id')::uuid and group_id = p_group_id
         and branch = 'adulto') then
-        raise exception 'Só adultos do grupo podem ser responsáveis';
+        raise exception 'so_adultos_do_grupo_podem_ser_responsaveis';
       end if;
       insert into public.task_responsibles(task_id, group_id, associate_id, position)
       values (saved, p_group_id, (item->>'associate_id')::uuid, pos) on conflict do nothing;
     elsif item ? 'area_id' and nullif(item->>'area_id', '') is not null then
       if not exists (select 1 from public.task_areas where id = (item->>'area_id')::uuid and group_id = p_group_id) then
-        raise exception 'Área não encontrada';
+        raise exception 'area_nao_encontrada_2';
       end if;
       insert into public.task_responsibles(task_id, group_id, area_id, position)
       values (saved, p_group_id, (item->>'area_id')::uuid, pos) on conflict do nothing;
@@ -11581,7 +12506,7 @@ begin
       insert into public.task_responsibles(task_id, group_id, service, position)
       values (saved, p_group_id, true, pos) on conflict do nothing;
     else
-      raise exception 'Responsável inválido';
+      raise exception 'responsavel_invalido';
     end if;
     pos := pos + 1;
   end loop;
@@ -11590,18 +12515,18 @@ begin
   for item in select value from jsonb_array_elements(coalesce(p_origins, '[]')) loop
     if item->>'kind' = 'indicador' then
       if not exists (select 1 from public.planning_indicators where code = item->>'code') then
-        raise exception 'Indicador % não existe no catálogo', item->>'code';
+        raise exception '%', public.err('indicador_nao_existe_no_catalogo', jsonb_build_array(item->>'code'));
       end if;
       insert into public.task_origins(task_id, group_id, kind, indicator_code, position)
       values (saved, p_group_id, 'indicador', item->>'code', pos);
     elsif item->>'kind' = 'calendario' then
       insert into public.task_origins(task_id, group_id, kind, position) values (saved, p_group_id, 'calendario', pos);
     elsif item->>'kind' = 'documento' then
-      if public.tasks_clean(item->>'label') is null then raise exception 'Informe o documento de origem'; end if;
+      if public.tasks_clean(item->>'label') is null then raise exception 'informe_o_documento_de_origem'; end if;
       insert into public.task_origins(task_id, group_id, kind, label, position)
       values (saved, p_group_id, 'documento', left(public.tasks_clean(item->>'label'), 40), pos);
     else
-      raise exception 'Origem inválida';
+      raise exception 'origem_invalida';
     end if;
     pos := pos + 1;
   end loop;
@@ -11609,7 +12534,7 @@ begin
   -- seções (unidade seção) e pessoas (unidade pessoa); o resto some
   if exists (select 1 from unnest(coalesce(p_section_ids, '{}')) s(id)
     where not exists (select 1 from public.sections x where x.id = s.id and x.group_id = p_group_id)) then
-    raise exception 'Seção não encontrada no grupo';
+    raise exception 'secao_nao_encontrada_no_grupo';
   end if;
   delete from public.task_sections where task_id = saved
     and (v_unit <> 'secao' or section_id <> all(coalesce(p_section_ids, '{}')));
@@ -11619,7 +12544,7 @@ begin
   end if;
   if exists (select 1 from unnest(coalesce(p_people, '{}')) p(id)
     where not exists (select 1 from public.associates a where a.id = p.id and a.group_id = p_group_id)) then
-    raise exception 'Pessoa não encontrada no grupo';
+    raise exception 'pessoa_nao_encontrada_no_grupo';
   end if;
   delete from public.task_people where task_id = saved;
   if v_unit = 'pessoa' then
@@ -11635,11 +12560,11 @@ begin
       st_label := public.tasks_clean(item->>'label');
       st_from := date_trunc('month', nullif(item->>'starts_on', '')::date)::date;
       st_to := date_trunc('month', nullif(item->>'ends_on', '')::date)::date;
-      if st_label is null or char_length(st_label) > 40 then raise exception 'Informe o nome de cada etapa (até 40 letras)'; end if;
-      if st_from is null or st_to is null then raise exception 'Informe os meses da etapa %', st_label; end if;
-      if st_to < st_from then raise exception 'A etapa % termina antes de começar', st_label; end if;
+      if st_label is null or char_length(st_label) > 40 then raise exception 'informe_o_nome_de_cada_etapa_ate_40_letras'; end if;
+      if st_from is null or st_to is null then raise exception '%', public.err('informe_os_meses_da_etapa', jsonb_build_array(st_label)); end if;
+      if st_to < st_from then raise exception '%', public.err('a_etapa_termina_antes_de_comecar', jsonb_build_array(st_label)); end if;
       if st_from < date_trunc('month', plan.starts_on)::date or st_to > make_date(plan.year, 12, 1) then
-        raise exception 'A etapa % fica fora do plano', st_label;
+        raise exception '%', public.err('a_etapa_fica_fora_do_plano', jsonb_build_array(st_label));
       end if;
       st_id := nullif(item->>'id', '')::uuid;
       if st_id is null then
@@ -11700,10 +12625,10 @@ CREATE FUNCTION public.task_space_delete(p_id uuid) RETURNS void
 declare s public.task_spaces%rowtype;
 begin
   select * into s from public.task_spaces where id = p_id;
-  if s.id is null then raise exception 'Espaço não encontrado'; end if;
+  if s.id is null then raise exception 'espaco_nao_encontrado_2'; end if;
   perform public.tasks_require_manage(s.group_id);
   if exists (select 1 from public.task_space_bookings where space_id = s.id and booked_on >= public.tasks_today()) then
-    raise exception 'O espaço tem reservas futuras: cancele-as antes de apagar';
+    raise exception 'o_espaco_tem_reservas_futuras_cancele_as_antes_de_apagar';
   end if;
   delete from public.task_spaces where id = s.id;
   perform public.tasks_audit(s.group_id, 'task_space.deleted', 'task_space', s.id, jsonb_build_object('name', s.name));
@@ -11722,7 +12647,7 @@ CREATE FUNCTION public.task_space_save(p_group_id uuid, p_id uuid, p_name text, 
 declare saved uuid;
 begin
   perform public.tasks_require_manage(p_group_id);
-  if public.tasks_clean(p_name) is null then raise exception 'Informe o nome do espaço'; end if;
+  if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_do_espaco'; end if;
   if p_id is null then
     insert into public.task_spaces(group_id, name, needs_request, position)
     values (p_group_id, public.tasks_clean(p_name), coalesce(p_needs_request, false),
@@ -11731,11 +12656,11 @@ begin
   else
     update public.task_spaces set name = public.tasks_clean(p_name), needs_request = coalesce(p_needs_request, needs_request)
     where id = p_id and group_id = p_group_id returning id into saved;
-    if saved is null then raise exception 'Espaço não encontrado'; end if;
+    if saved is null then raise exception 'espaco_nao_encontrado_2'; end if;
   end if;
   perform public.tasks_audit(p_group_id, 'task_space.saved', 'task_space', saved, jsonb_build_object('name', p_name));
   return saved;
-exception when unique_violation then raise exception 'Já existe um espaço com esse nome';
+exception when unique_violation then raise exception 'ja_existe_um_espaco_com_esse_nome';
 end;
 $$;
 
@@ -11882,7 +12807,7 @@ declare tbl text;
 begin
   perform public.tasks_require_manage(p_group_id);
   tbl := case p_kind when 'orgaos' then 'task_organizers' when 'areas' then 'task_areas' when 'espacos' then 'task_spaces' end;
-  if tbl is null then raise exception 'Lista inválida'; end if;
+  if tbl is null then raise exception 'lista_invalida'; end if;
   execute format('update public.%I t set position = o.pos - 1 from unnest($2) with ordinality o(id, pos)
     where t.id = o.id and t.group_id = $1', tbl) using p_group_id, p_ids;
   perform public.tasks_audit(p_group_id, 'tasks.reordered', p_kind, null, jsonb_build_object('ids', p_ids));
@@ -11899,7 +12824,7 @@ CREATE FUNCTION public.tasks_require_manage(p_group_id uuid) RETURNS void
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só Editores das Ações podem fazer esta alteração'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_podem_fazer_esta_alteracao'; end if;
 end;
 $$;
 
@@ -11914,7 +12839,7 @@ CREATE FUNCTION public.tasks_review(p_group_id uuid, p_task_ids uuid[], p_event_
     AS $$
 declare total integer := 0; n integer;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'Só um Editor das Ações revisa'; end if;
+  if not public.can_manage_tasks(p_group_id) then raise exception 'so_um_editor_das_acoes_revisa'; end if;
   update public.tasks set review_status = 'revisado', reviewed_by = auth.uid(), reviewed_at = now()
   where group_id = p_group_id and id = any(coalesce(p_task_ids, '{}')) and review_status = 'para_revisar';
   get diagnostics n = row_count; total := total + n;
@@ -11972,7 +12897,7 @@ CREATE FUNCTION public.tasks_section_of_group(p_group_id uuid, p_section_id uuid
     AS $$
 begin
   if p_section_id is not null and not exists (select 1 from public.sections where id = p_section_id and group_id = p_group_id) then
-    raise exception 'Seção não encontrada no grupo';
+    raise exception 'secao_nao_encontrada_no_grupo';
   end if;
 end;
 $$;
@@ -12033,20 +12958,20 @@ CREATE FUNCTION public.tasks_shape_guard() RETURNS trigger
     AS $$
 begin
   if new.kind = 'evento' and new.cadence <> 'mensal' then
-    raise exception 'A ação de um evento é acompanhada mês a mês até o evento';
+    raise exception 'a_acao_de_um_evento_e_acompanhada_mes_a_mes_ate_o_evento';
   elsif new.kind = 'mes' then
-    if new.due_kind <> 'mes' or new.due_on is null then raise exception 'Escolha o mês da ação do mês'; end if;
-    if new.cadence <> 'unica' then raise exception 'A ação do mês tem um registro só'; end if;
+    if new.due_kind <> 'mes' or new.due_on is null then raise exception 'escolha_o_mes_da_acao_do_mes'; end if;
+    if new.cadence <> 'unica' then raise exception 'a_acao_do_mes_tem_um_registro_so'; end if;
   elsif new.kind = 'sem_data' then
     if new.cadence = 'mensal' then
-      raise exception 'Na ação sem data fixa, escolha acompanhar uma vez, por etapas ou mês a mês';
+      raise exception 'na_acao_sem_data_fixa_escolha_acompanhar_uma_vez_por_etapas';
     end if;
-    if new.due_on is not null and (new.cadence <> 'unica' or new.due_kind <> 'ate') then
-      raise exception 'Na ação sem data fixa, o prazo é só "até" uma data, quando ela é feita uma vez';
+    if new.due_on is not null or new.starts_on is not null then
+      raise exception 'na_acao_sem_data_fixa_os_meses_marcados_fazem_o_papel_do_prazo';
     end if;
   elsif new.kind = 'continua' then
-    if new.cadence <> 'continua' then raise exception 'A ação contínua é acompanhada nos meses escolhidos'; end if;
-    if new.due_on is not null then raise exception 'A ação contínua não tem prazo'; end if;
+    if new.cadence <> 'continua' then raise exception 'a_acao_continua_e_acompanhada_nos_meses_escolhidos'; end if;
+    if new.due_on is not null then raise exception 'a_acao_continua_nao_tem_prazo'; end if;
   end if;
   return new;
 end;
@@ -12079,8 +13004,8 @@ declare
   splits uuid[];
   done int := 0;
 begin
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Nenhuma sugestão'; end if;
-  if jsonb_array_length(p_items) > 5000 then raise exception 'Sugestões demais de uma vez'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'nenhuma_sugestao'; end if;
+  if jsonb_array_length(p_items) > 5000 then raise exception 'sugestoes_demais_de_uma_vez'; end if;
   for item in select value from jsonb_array_elements(p_items)
   loop
     select * into rec from public.fee_records
@@ -12112,9 +13037,9 @@ CREATE FUNCTION public.unlink_reconciliation(p_statement_line_id uuid) RETURNS v
 declare line_group uuid; set_ids uuid[];
 begin
   select group_id into line_group from public.statement_lines where id = p_statement_line_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'Linha do extrato não encontrada ou sem permissão'; end if;
+  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   select array_agg(distinct link_set_id) into set_ids from public.reconciliation_links where statement_line_id = p_statement_line_id;
-  if set_ids is null then raise exception 'A linha não está conciliada'; end if;
+  if set_ids is null then raise exception 'a_linha_nao_esta_conciliada'; end if;
   perform public.dissolve_reconciliation_sets(set_ids, 'desfeito');
 end;
 $$;
@@ -12131,10 +13056,10 @@ CREATE FUNCTION public.update_account(p_account_id uuid, p_name text, p_kind pub
 declare account_group uuid; before_state jsonb;
 begin
   select group_id into account_group from public.accounts where id = p_account_id for update;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'Conta não encontrada ou sem permissão'; end if;
-  if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'Informe o nome da conta'; end if;
+  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'informe_o_nome_da_conta'; end if;
   if exists (select 1 from public.accounts where group_id = account_group and id <> p_account_id and lower(name) = lower(trim(p_name))) then
-    raise exception 'Já existe uma conta com esse nome';
+    raise exception 'ja_existe_uma_conta_com_esse_nome';
   end if;
   before_state := public.account_snapshot(p_account_id);
   update public.accounts set
@@ -12166,14 +13091,14 @@ CREATE FUNCTION public.update_category(p_category_id uuid, p_parent_id uuid, p_n
 declare cat public.categories; parent public.categories; before_state jsonb; subtree uuid[]; height int;
 begin
   select * into cat from public.categories where id = p_category_id for update;
-  if cat.id is null or not public.can_edit_group(cat.group_id) then raise exception 'Rubrica não encontrada ou sem permissão'; end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'Informe um nome com 2 a 100 caracteres'; end if;
+  if cat.id is null or not public.can_edit_group(cat.group_id) then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'informe_um_nome_com_2_a_100_caracteres'; end if;
   before_state := public.category_snapshot(p_category_id);
   if p_parent_id is distinct from cat.parent_id then
-    if cat.parent_id is null and cat.code is not null then raise exception 'As rubricas raiz (1 Receitas, 2 Despesas) não mudam de lugar'; end if;
-    if p_parent_id is null then raise exception 'Escolha a rubrica pai'; end if;
+    if cat.parent_id is null and cat.code is not null then raise exception 'as_rubricas_raiz_1_receitas_2_despesas_nao_mudam_de_lugar'; end if;
+    if p_parent_id is null then raise exception 'escolha_a_rubrica_pai'; end if;
     select array_agg(id), max(depth) into subtree, height from public.category_subtree(p_category_id);
-    if p_parent_id = any(subtree) then raise exception 'Uma rubrica não pode ficar dentro dela mesma'; end if;
+    if p_parent_id = any(subtree) then raise exception 'uma_rubrica_nao_pode_ficar_dentro_dela_mesma'; end if;
     parent := public.check_category_parent(cat.group_id, p_parent_id, height);
     perform public.check_category_kind_fits(subtree, parent.kind);
     update public.categories set parent_id = parent.id, position = public.next_category_position(parent.id) where id = p_category_id;
@@ -12198,20 +13123,20 @@ CREATE FUNCTION public.update_debt_line(p_id uuid, p_debt_date date, p_amount_ce
 declare old public.debts; before_state jsonb; clean_description text := nullif(trim(p_description), '');
 begin
   select * into old from public.debts where id = p_id for update;
-  if old.id is null or not public.can_edit_group(old.group_id) then raise exception 'Dívida não encontrada ou sem permissão'; end if;
-  if p_debt_date is null then raise exception 'Informe a data da dívida'; end if;
-  if p_amount_cents is null or p_amount_cents <= 0 then raise exception 'Informe um valor maior que zero'; end if;
+  if old.id is null or not public.can_edit_group(old.group_id) then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
+  if p_debt_date is null then raise exception 'informe_a_data_da_divida'; end if;
+  if p_amount_cents is null or p_amount_cents <= 0 then raise exception 'informe_um_valor_maior_que_zero'; end if;
   if not exists (select 1 from public.categories where id = p_category_id and group_id = old.group_id and kind = 'receita') then
-    raise exception 'Escolha a rubrica de receita da dívida';
+    raise exception 'escolha_a_rubrica_de_receita_da_divida';
   end if;
-  if clean_description is null or char_length(clean_description) not between 2 and 200 then raise exception 'Descrição: de 2 a 200 caracteres'; end if;
+  if clean_description is null or char_length(clean_description) not between 2 and 200 then raise exception 'descricao_de_2_a_200_caracteres'; end if;
   if (old.fee_record_id is not null or old.origin = 'venda') and (old.amount_cents <> p_amount_cents or old.category_id <> p_category_id) then
-    raise exception 'Dívida de %: valor e rubrica vêm da origem', case when old.fee_record_id is not null then 'mensalidade' else 'venda' end;
+    raise exception '%', public.err('divida_de_valor_e_rubrica_vem_da_origem', jsonb_build_array(case when old.fee_record_id is not null then 'mensalidade' else 'venda' end));
   end if;
   if old.category_id <> p_category_id and exists (select 1 from public.entry_splits where debt_id = p_id) then
-    raise exception 'A dívida já tem pagamento: a rubrica não muda';
+    raise exception 'a_divida_ja_tem_pagamento_a_rubrica_nao_muda';
   end if;
-  if p_amount_cents < public.debt_paid_cents(p_id) then raise exception 'O valor não pode ficar abaixo do que já foi pago'; end if;
+  if p_amount_cents < public.debt_paid_cents(p_id) then raise exception 'o_valor_nao_pode_ficar_abaixo_do_que_ja_foi_pago'; end if;
   before_state := public.debt_snapshot(p_id);
   update public.debts set debt_date = p_debt_date, amount_cents = p_amount_cents, category_id = p_category_id, description = clean_description,
     updated_by = auth.uid(), updated_at = now()
@@ -12240,17 +13165,17 @@ declare split_documents jsonb;
 begin
   select group_id, payment_method_id, account_id into entry_group, old_payment_method, old_account
   from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'Lançamento não encontrado ou sem permissão'; end if;
+  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   perform public.validate_entry_totals(p_total_cents, p_splits);
   if not exists (
     select 1 from public.payment_methods where id = p_payment_method_id and group_id = entry_group
       and (active or id = old_payment_method)
-  ) then raise exception 'Forma de pagamento inválida'; end if;
+  ) then raise exception 'forma_de_pagamento_invalida'; end if;
   if p_account_id is not null and not exists (
     select 1 from public.accounts where id = p_account_id and group_id = entry_group and (active or id = old_account)
-  ) then raise exception 'Conta inválida'; end if;
+  ) then raise exception 'conta_invalida'; end if;
 
-  if char_length(p_notes) > 2000 then raise exception 'Observações: no máximo 2.000 caracteres'; end if;
+  if char_length(p_notes) > 2000 then raise exception 'observacoes_no_maximo_2_000_caracteres'; end if;
 
   before_state := public.ledger_entry_snapshot(p_entry_id);
 
@@ -12301,10 +13226,10 @@ CREATE FUNCTION public.update_patrol(p_patrol_id uuid, p_name text, p_active boo
 declare patrol_group uuid; patrol_section uuid; before_state jsonb; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id, section_id into patrol_group, patrol_section from public.patrols where id = p_patrol_id;
-  if patrol_group is null or not public.can_manage_associates(patrol_group) then raise exception 'Patrulha não encontrada ou sem permissão'; end if;
-  if char_length(clean_name) not between 2 and 60 then raise exception 'Informe um nome de patrulha com 2 a 60 caracteres'; end if;
+  if patrol_group is null or not public.can_manage_associates(patrol_group) then raise exception 'patrulha_nao_encontrada_ou_sem_permissao'; end if;
+  if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_patrulha_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.patrols where section_id = patrol_section and lower(name) = lower(clean_name) and id <> p_patrol_id) then
-    raise exception 'Já existe a patrulha % nesta seção', clean_name;
+    raise exception '%', public.err('ja_existe_a_patrulha_nesta_secao', jsonb_build_array(clean_name));
   end if;
   before_state := public.patrol_snapshot(p_patrol_id);
   update public.patrols set name = clean_name, active = coalesce(p_active, active), updated_at = now() where id = p_patrol_id;
@@ -12326,10 +13251,10 @@ CREATE FUNCTION public.update_payment_method(p_payment_method_id uuid, p_name te
 declare method_group uuid; previous text;
 begin
   select group_id, name into method_group, previous from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'Forma de pagamento não encontrada ou sem permissão'; end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'Informe um nome com 2 a 60 caracteres'; end if;
+  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'informe_um_nome_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.payment_methods where group_id = method_group and id <> p_payment_method_id and lower(name) = lower(trim(p_name))) then
-    raise exception 'Já existe uma forma de pagamento com esse nome';
+    raise exception 'ja_existe_uma_forma_de_pagamento_com_esse_nome';
   end if;
   update public.payment_methods set name = trim(p_name) where id = p_payment_method_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -12350,10 +13275,10 @@ CREATE FUNCTION public.update_section(p_section_id uuid, p_name text, p_active b
 declare section_group uuid; before_state jsonb; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id into section_group from public.sections where id = p_section_id;
-  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'Seção não encontrada ou sem permissão'; end if;
-  if char_length(clean_name) not between 2 and 60 then raise exception 'Informe um nome de seção com 2 a 60 caracteres'; end if;
+  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_secao_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.sections where group_id = section_group and lower(name) = lower(clean_name) and id <> p_section_id) then
-    raise exception 'Já existe a seção %', clean_name;
+    raise exception '%', public.err('ja_existe_a_secao', jsonb_build_array(clean_name));
   end if;
   before_state := public.section_snapshot(p_section_id);
   update public.sections set name = clean_name, active = coalesce(p_active, active), updated_at = now() where id = p_section_id;
@@ -12374,18 +13299,18 @@ CREATE FUNCTION public.validate_entry_totals(p_total_cents bigint, p_splits json
     AS $$
 declare split_total bigint;
 begin
-  if p_total_cents = 0 then raise exception 'O total não pode ser zero'; end if;
+  if p_total_cents = 0 then raise exception 'o_total_nao_pode_ser_zero'; end if;
   if jsonb_typeof(p_splits) <> 'array'
     or not exists (select 1 from jsonb_array_elements(p_splits) where coalesce(value->>'kind', 'rateio') <> 'divida') then
-    raise exception 'Informe ao menos uma rubrica';
+    raise exception 'informe_ao_menos_uma_rubrica';
   end if;
   if exists (select 1 from jsonb_array_elements(p_splits) where coalesce(value->>'kind', 'rateio') <> 'divida'
       and coalesce((value->>'amount_cents')::bigint, 0) = 0) then
-    raise exception 'O valor de cada rubrica não pode ser zero';
+    raise exception 'o_valor_de_cada_rubrica_nao_pode_ser_zero';
   end if;
   select coalesce(sum((value->>'amount_cents')::bigint), 0) into split_total from jsonb_array_elements(p_splits)
   where coalesce(value->>'kind', 'rateio') <> 'divida';
-  if split_total <> p_total_cents then raise exception 'A soma das rubricas deve ser igual ao total'; end if;
+  if split_total <> p_total_cents then raise exception 'a_soma_das_rubricas_deve_ser_igual_ao_total'; end if;
 end;
 $$;
 
@@ -12430,7 +13355,7 @@ begin
   from jsonb_array_elements(p_splits) where value->>'kind' = 'divida';
   for line in select * from public.debts where origin_entry_id = p_entry_id and not (id = any(kept)) loop
     if exists (select 1 from public.entry_splits where debt_id = line.id) then
-      raise exception 'A dívida “%” deste lançamento já tem pagamento: não sai', line.description;
+      raise exception '%', public.err('a_divida_deste_lancamento_ja_tem_pagamento_nao_sai', jsonb_build_array(line.description));
     end if;
     delete from public.debts where id = line.id;
   end loop;
@@ -12440,23 +13365,23 @@ begin
     split_amount := coalesce(nullif(split->>'amount_cents', '')::bigint, 0);
     split_debt := nullif(split->>'debt_id', '')::uuid;
     if not exists (select 1 from public.categories c where c.id = split_category and c.group_id = p_group_id and c.kind = 'receita') then
-      raise exception 'A linha de dívida precisa de uma rubrica de receita';
+      raise exception 'a_linha_de_divida_precisa_de_uma_rubrica_de_receita';
     end if;
     if split_associate is null or not exists (select 1 from public.associates a where a.id = split_associate and a.group_id = p_group_id) then
-      raise exception 'A linha de dívida precisa do associado que fica devendo';
+      raise exception 'a_linha_de_divida_precisa_do_associado_que_fica_devendo';
     end if;
-    if split_amount <= 0 then raise exception 'Informe o valor de cada linha de dívida'; end if;
-    if char_length(trim(coalesce(split->>'description', ''))) not between 2 and 200 then raise exception 'Descreva cada linha de dívida'; end if;
+    if split_amount <= 0 then raise exception 'informe_o_valor_de_cada_linha_de_divida'; end if;
+    if char_length(trim(coalesce(split->>'description', ''))) not between 2 and 200 then raise exception 'descreva_cada_linha_de_divida'; end if;
     if split_debt is null then
       insert into public.debts(group_id, associate_id, debt_date, amount_cents, description, category_id, origin, origin_entry_id, created_by, updated_by)
       values (p_group_id, split_associate, entry_date, split_amount, trim(split->>'description'), split_category, 'lancamento', p_entry_id, auth.uid(), auth.uid());
     else
       select * into line from public.debts where id = split_debt and origin_entry_id = p_entry_id for update;
-      if line.id is null then raise exception 'Linha de dívida não encontrada neste lançamento'; end if;
+      if line.id is null then raise exception 'linha_de_divida_nao_encontrada_neste_lancamento'; end if;
       if (line.category_id <> split_category or line.associate_id <> split_associate) and exists (select 1 from public.entry_splits where debt_id = line.id) then
-        raise exception 'A dívida “%” já tem pagamento: rubrica e associado não mudam', line.description;
+        raise exception '%', public.err('a_divida_ja_tem_pagamento_rubrica_e_associado_nao_mudam', jsonb_build_array(line.description));
       end if;
-      if split_amount < public.debt_paid_cents(line.id) then raise exception 'A dívida “%” não pode ficar abaixo do que já foi pago', line.description; end if;
+      if split_amount < public.debt_paid_cents(line.id) then raise exception '%', public.err('a_divida_nao_pode_ficar_abaixo_do_que_ja_foi_pago', jsonb_build_array(line.description)); end if;
       update public.debts set category_id = split_category, associate_id = split_associate, amount_cents = split_amount,
         description = trim(split->>'description'), debt_date = entry_date, updated_by = auth.uid(), updated_at = now()
       where id = line.id;
@@ -12471,21 +13396,21 @@ begin
     select c.kind into category_kind from public.categories c
     where c.id = split_category and c.group_id = p_group_id
       and (c.active or exists (select 1 from jsonb_array_elements(p_previous_splits) prev where (prev->>'category_id')::uuid = split_category));
-    if not found then raise exception 'Rubrica inválida'; end if;
-    if category_kind = 'receita' and split_amount < 0 then raise exception 'Rubrica de receita exige valor de entrada'; end if;
-    if category_kind = 'despesa' and split_amount > 0 then raise exception 'Rubrica de despesa exige valor de saída'; end if;
+    if not found then raise exception 'rubrica_invalida'; end if;
+    if category_kind = 'receita' and split_amount < 0 then raise exception 'rubrica_de_receita_exige_valor_de_entrada'; end if;
+    if category_kind = 'despesa' and split_amount > 0 then raise exception 'rubrica_de_despesa_exige_valor_de_saida'; end if;
 
     split_associate := nullif(split->>'associate_id', '')::uuid;
     if split_associate is not null and not exists (
       select 1 from public.associates a where a.id = split_associate and a.group_id = p_group_id
-        and (a.active or exists (select 1 from jsonb_array_elements(p_previous_splits) prev where nullif(prev->>'associate_id', '')::uuid = split_associate))
-    ) then raise exception 'Associado inválido'; end if;
+        and (a.active or current_setting('geas.import_any_associate', true) = 'on' or exists (select 1 from jsonb_array_elements(p_previous_splits) prev where nullif(prev->>'associate_id', '')::uuid = split_associate))
+    ) then raise exception 'associado_invalido'; end if;
 
     split_debt := nullif(split->>'debt_id', '')::uuid;
     has_items := jsonb_typeof(split->'items') = 'array' and jsonb_array_length(split->'items') > 0;
-    if split_debt is not null and has_items then raise exception 'Rateio que paga dívida não tem itens vendidos (já saíram na venda)'; end if;
+    if split_debt is not null and has_items then raise exception 'rateio_que_paga_divida_nao_tem_itens_vendidos_ja_sairam_na'; end if;
 
-    if char_length(split->>'document') > 60 then raise exception 'Documento do rateio: no máximo 60 caracteres'; end if;
+    if char_length(split->>'document') > 60 then raise exception 'documento_do_rateio_no_maximo_60_caracteres'; end if;
     insert into public.entry_splits (entry_id, category_id, amount_cents, description, associate_id, debt_id, document, document_filed)
     values (p_entry_id, split_category, split_amount, trim(split->>'description'), split_associate, split_debt,
       case when split ? 'document' then nullif(btrim(split->>'document'), '') else entry_document end,
@@ -12494,7 +13419,7 @@ begin
 
     if has_items then
       if not public.category_sells_items(split_category) then
-        raise exception 'A rubrica do rateio “%” não vende itens do inventário', trim(split->>'description');
+        raise exception '%', public.err('a_rubrica_do_rateio_nao_vende_itens_do_inventario', jsonb_build_array(trim(split->>'description')));
       end if;
       item_position := 0;
       for item in select value from jsonb_array_elements(split->'items') loop
@@ -12502,11 +13427,11 @@ begin
         select * into item_lot from public.inventory_lots l
         where l.id = nullif(item->>'lot_id', '')::uuid and l.group_id = p_group_id
           and (l.for_sale or exists (select 1 from public.entry_sale_draws d where d.entry_id = p_entry_id and d.lot_id = l.id));
-        if item_lot.id is null then raise exception 'Lote à venda inválido'; end if;
+        if item_lot.id is null then raise exception 'lote_a_venda_invalido'; end if;
         item_quantity := (item->>'quantity')::integer;
         item_price := (item->>'unit_price_cents')::bigint;
-        if item_quantity is null or item_quantity <= 0 then raise exception 'Informe a quantidade de cada item vendido'; end if;
-        if item_price is null or item_price < 0 then raise exception 'Informe o preço de cada item vendido'; end if;
+        if item_quantity is null or item_quantity <= 0 then raise exception 'informe_a_quantidade_de_cada_item_vendido'; end if;
+        if item_price is null or item_price < 0 then raise exception 'informe_o_preco_de_cada_item_vendido'; end if;
         insert into public.entry_sale_items(group_id, entry_id, split_id, material_id, lot_id, quantity, unit_price_cents, position)
         values (p_group_id, p_entry_id, split_id, item_lot.material_id, item_lot.id, item_quantity, item_price, item_position);
         item_position := item_position + 1;
@@ -12524,8 +13449,7 @@ begin
     received := coalesce((select sum(amount_cents) from public.entry_splits where entry_id = p_entry_id and category_id = sale.category_id), 0);
     owed := coalesce((select sum(amount_cents) from public.debts where origin_entry_id = p_entry_id and category_id = sale.category_id), 0);
     if sale.items_cents <> received + owed then
-      raise exception 'Os itens vendidos de % somam R$ %; recebido R$ % + a pagar R$ %', sale.category_name,
-        public.brl(sale.items_cents), public.brl(received), public.brl(owed);
+      raise exception '%', public.err('os_itens_vendidos_de_somam_r_recebido_r_a_pagar_r', jsonb_build_array(sale.category_name, public.brl(sale.items_cents), public.brl(received), public.brl(owed)));
     end if;
   end loop;
 
@@ -16679,6 +17603,13 @@ CREATE TRIGGER debts_sale_guard BEFORE DELETE ON public.debts FOR EACH ROW EXECU
 
 
 --
+-- Name: debts debts_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER debts_00_import_id BEFORE INSERT ON public.debts FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: entry_splits entry_splits_debt_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16742,10 +17673,24 @@ CREATE TRIGGER ledger_entry_reconciliation_on_update AFTER UPDATE OF total_cents
 
 
 --
+-- Name: ledger_entries ledger_entries_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ledger_entries_00_import_id BEFORE INSERT ON public.ledger_entries FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: associates pioneer_init_controls; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER pioneer_init_controls AFTER INSERT OR UPDATE OF branch ON public.associates FOR EACH ROW EXECUTE FUNCTION public.pioneer_init_controls_trigger();
+
+
+--
+-- Name: associates associates_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_00_import_id BEFORE INSERT ON public.associates FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
 
 
 --
@@ -16812,6 +17757,13 @@ CREATE TRIGGER task_events_contributor_review BEFORE INSERT OR UPDATE ON public.
 
 
 --
+-- Name: task_events task_events_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER task_events_00_import_id BEFORE INSERT ON public.task_events FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
+
+
+--
 -- Name: task_space_bookings task_space_bookings_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16829,7 +17781,14 @@ CREATE TRIGGER tasks_contributor_review BEFORE INSERT OR UPDATE ON public.tasks 
 -- Name: tasks tasks_shape_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER tasks_shape_guard BEFORE INSERT OR UPDATE OF kind, cadence, due_on, due_kind ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.tasks_shape_guard();
+CREATE TRIGGER tasks_shape_guard BEFORE INSERT OR UPDATE OF kind, cadence, starts_on, due_on, due_kind ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.tasks_shape_guard();
+
+
+--
+-- Name: tasks tasks_00_import_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tasks_00_import_id BEFORE INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.import_preset_id();
 
 
 --
@@ -20736,6 +21695,14 @@ GRANT ALL ON FUNCTION public.delete_import_profile(p_profile_id uuid) TO authent
 
 
 --
+-- Name: FUNCTION delete_failed_notes(p_group_id uuid, p_items jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.delete_failed_notes(p_group_id uuid, p_items jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.delete_failed_notes(p_group_id uuid, p_items jsonb) TO authenticated;
+
+
+--
 -- Name: FUNCTION delete_ledger_entries(p_group_id uuid, p_entry_ids uuid[]); Type: ACL; Schema: public; Owner: -
 --
 
@@ -20913,11 +21880,32 @@ GRANT ALL ON FUNCTION public.ignore_statement_lines(p_ids uuid[], p_reason text)
 
 
 --
+-- Name: FUNCTION import_accounts(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_accounts(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_batch(p_group_id uuid, p_files jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_batch(p_group_id uuid, p_files jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.import_batch(p_group_id uuid, p_files jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION import_categories(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_categories(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_category_id(p_group_id uuid, p_row jsonb, p_key text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_category_id(p_group_id uuid, p_row jsonb, p_key text) FROM PUBLIC;
 
 
 --
@@ -20957,6 +21945,41 @@ REVOKE ALL ON FUNCTION public.import_date(p_row jsonb, p_key text) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION import_debts(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_debts(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_defer_inactive(p_table text, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_defer_inactive(p_table text, p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_config(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_config(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_people(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_people(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_fee_records(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_fee_records(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_find_associate(p_group_id uuid, p_id uuid, p_name text, p_birth date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -20964,10 +21987,31 @@ REVOKE ALL ON FUNCTION public.import_find_associate(p_group_id uuid, p_id uuid, 
 
 
 --
+-- Name: FUNCTION import_finish_inactive(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_finish_inactive(p_group_id uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_functions(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_functions(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_divisions(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_divisions(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_families(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_families(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --
@@ -20996,6 +22040,13 @@ REVOKE ALL ON FUNCTION public.import_inventory_lots(p_group_id uuid, p_rows json
 --
 
 REVOKE ALL ON FUNCTION public.import_inventory_material(p_group_id uuid, p_row jsonb, p_tracking public.inventory_tracking) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_inventory_position(p_group_id uuid, p_material_id uuid, p_location_id uuid, p_position integer) FROM PUBLIC;
 
 
 --
@@ -21049,10 +22100,24 @@ REVOKE ALL ON FUNCTION public.import_patrol(p_section_id uuid, p_name text) FROM
 
 
 --
+-- Name: FUNCTION import_payment_methods(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_payment_methods(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_people(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_people(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_preset_id(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_preset_id() FROM PUBLIC;
 
 
 --
@@ -21084,11 +22149,46 @@ REVOKE ALL ON FUNCTION public.import_sections(p_group_id uuid, p_rows jsonb) FRO
 
 
 --
+-- Name: FUNCTION import_set_id(p_table text, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_set_id(p_table text, p_id uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.import_statement_lines(p_account_id uuid, p_profile_id uuid, p_profile_settings jsonb, p_file_name text, p_period_from date, p_period_to date, p_opening_balance_cents bigint, p_closing_balance_cents bigint, p_lines jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION import_task_areas(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_attendance(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_bookings(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_bookings(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_checks(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_checks(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --
@@ -21106,6 +22206,20 @@ REVOKE ALL ON FUNCTION public.import_task_new_areas(p_group_id uuid, p_rows json
 
 
 --
+-- Name: FUNCTION import_task_organizers(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_organizers(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_plan_rows(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_plan_rows(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION import_task_plans(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -21117,6 +22231,27 @@ REVOKE ALL ON FUNCTION public.import_task_plans(p_group_id uuid, p_rows jsonb) F
 --
 
 REVOKE ALL ON FUNCTION public.import_task_responsible_aliases(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_section(p_group_id uuid, p_row jsonb, p_prefix text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_section(p_group_id uuid, p_row jsonb, p_prefix text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_section_ids(p_group_id uuid, p_ids jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_section_ids(p_group_id uuid, p_ids jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION import_task_spaces(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.import_task_spaces(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 
 --

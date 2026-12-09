@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionKind } from "./controls";
-import { listGroups, matchesQuery } from "./list";
+import { cardSorts, listGroups, matchesQuery, nextCardSort, sortRows, withCardSort } from "./list";
 import type { AssociateProfile, ScoutBranch } from "./model";
 
 const person = (name: string, branch: ScoutBranch, section_id: string | null = null): AssociateProfile => ({
@@ -62,5 +62,75 @@ describe("lista de associados", () => {
     expect(matchesQuery("José Antônio", "jose ANTO")).toBe(true);
     expect(matchesQuery("Ana", "bia")).toBe(false);
     expect(matchesQuery("Ana", " ")).toBe(true);
+  });
+});
+
+describe("ordem dos cartões", () => {
+  const at = (name: string, birth: string | null, section: string | null, patrol: string | null) => ({
+    ...person(name, "escoteiro"),
+    birth_date: birth,
+    section,
+    patrol,
+  });
+  const card = [
+    at("Caio", "2013-05-01", "Tropa", "Águia"),
+    at("Ana", null, "Tropa", "Lobo"),
+    at("Bia", "2012-01-10", "Tropa", null),
+    at("Duda", "2012-01-10", "Tropa", "Águia"),
+  ];
+  const names = (rows: AssociateProfile[]) => rows.map((row) => row.name);
+
+  it("lê só valores conhecidos e deixa a padrão (nome crescente) fora da URL", () => {
+    const sorts = cardSorts([
+      "lobinho:nascimento-desc",
+      "Tropa Sênior:equipe",
+      "x:idade",
+      "y:nome",
+      "z:nome-desc",
+      ":nascimento",
+    ]);
+    expect([...sorts]).toEqual([
+      ["lobinho", { field: "nascimento", dir: "desc" }],
+      ["Tropa Sênior", { field: "equipe", dir: "asc" }],
+      ["z", { field: "nome", dir: "desc" }],
+    ]);
+    expect(withCardSort(sorts, "lobinho", { field: "nome", dir: "asc" })).toEqual([
+      "Tropa Sênior:equipe",
+      "z:nome-desc",
+    ]);
+    expect(withCardSort(sorts, "escoteiro", { field: "nascimento", dir: "desc" })).toContain(
+      "escoteiro:nascimento-desc",
+    );
+  });
+
+  it("o mesmo cabeçalho inverte a direção; outro começa crescente", () => {
+    expect(nextCardSort({ field: "nascimento", dir: "asc" }, "nascimento")).toEqual({
+      field: "nascimento",
+      dir: "desc",
+    });
+    expect(nextCardSort({ field: "nascimento", dir: "desc" }, "nascimento")).toEqual({
+      field: "nascimento",
+      dir: "asc",
+    });
+    expect(nextCardSort({ field: "nascimento", dir: "desc" }, "nome")).toEqual({ field: "nome", dir: "asc" });
+  });
+
+  it("ordena por nome, nascimento e seção › equipe nas duas direções, vazios sempre no fim", () => {
+    const asc = (field: "nome" | "nascimento" | "equipe") => ({ field, dir: "asc" as const });
+    const desc = (field: "nome" | "nascimento" | "equipe") => ({ field, dir: "desc" as const });
+    expect(names(sortRows(card, asc("nome")))).toEqual(["Ana", "Bia", "Caio", "Duda"]);
+    expect(names(sortRows(card, desc("nome")))).toEqual(["Duda", "Caio", "Bia", "Ana"]);
+    expect(names(sortRows(card, asc("nascimento")))).toEqual(["Bia", "Duda", "Caio", "Ana"]);
+    expect(names(sortRows(card, desc("nascimento")))).toEqual(["Caio", "Bia", "Duda", "Ana"]);
+    expect(names(sortRows(card, asc("equipe")))).toEqual(["Caio", "Duda", "Ana", "Bia"]);
+    expect(names(sortRows(card, desc("equipe")))).toEqual(["Ana", "Caio", "Duda", "Bia"]);
+    const scouter = { ...person("Eva", "adulto"), section: null };
+    expect(
+      names(
+        sortRows([at("Zé", null, null, null), scouter], asc("equipe"), (row) =>
+          row.id === "Eva" ? ["Alcateia"] : undefined,
+        ),
+      ),
+    ).toEqual(["Eva", "Zé"]);
   });
 });

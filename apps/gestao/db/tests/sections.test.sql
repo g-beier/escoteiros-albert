@@ -11,13 +11,13 @@ select public.create_section(:'gid_a', 'escoteiro', 'Tropa Teste') as tropa_a \g
 select public.create_patrol(:'tropa_a', 'Patrulha Lobo') as pat_a \gset
 select public.create_patrol(:'tropa_a', 'Patrulha Águia') as pat_a2 \gset
 
-select throws_like(format($$select public.create_section(%L, 'senior', 'alcateia teste')$$, :'gid_a'), 'Já existe a seção%', 'nome de seção repetido (sem diferenciar maiúsculas)');
-select throws_like(format($$select public.create_patrol(%L, 'patrulha lobo')$$, :'tropa_a'), 'Já existe a equipe%', 'patrulha repetida na seção');
-select throws_like(format($$select public.create_section(%L, 'lobinho', 'X')$$, :'gid_a'), 'Informe um nome de seção%', 'nome curto recusado');
+select throws_like(format($$select public.create_section(%L, 'senior', 'alcateia teste')$$, :'gid_a'), '{"key": "ja_existe_a_secao"%', 'nome de seção repetido (sem diferenciar maiúsculas)');
+select throws_like(format($$select public.create_patrol(%L, 'patrulha lobo')$$, :'tropa_a'), '{"key": "ja_existe_a_equipe_nesta_secao"%', 'patrulha repetida na seção');
+select throws_like(format($$select public.create_section(%L, 'lobinho', 'X')$$, :'gid_a'), 'informe_um_nome_de_secao_com_2_a_60_caracteres', 'nome curto recusado');
 -- 030: Adultos não têm seção; o Clã Pioneiro não se divide em equipes.
-select throws_like(format($$select public.create_section(%L, 'adulto', 'Diretoria')$$, :'gid_a'), 'Adultos não têm seção%', 'sem seção de Adulto');
+select throws_like(format($$select public.create_section(%L, 'adulto', 'Diretoria')$$, :'gid_a'), 'adultos_nao_tem_secao_sao_so_o_ramo', 'sem seção de Adulto');
 select public.create_section(:'gid_a', 'pioneiro', 'Clã Teste') as cla_a \gset
-select throws_like(format($$select public.create_patrol(%L, 'Equipe Indevida')$$, :'cla_a'), 'Esta seção não se divide%', 'Clã Pioneiro sem equipes');
+select throws_like(format($$select public.create_patrol(%L, 'Equipe Indevida')$$, :'cla_a'), 'esta_secao_nao_se_divide_em_equipes', 'Clã Pioneiro sem equipes');
 select lives_ok(format($$select public.update_section(%L, 'Alcateia Renomeada', null)$$, :'sec_a'), 'renomeia seção');
 select lives_ok(format($$select public.update_patrol(%L, 'Patrulha Águia', false)$$, :'pat_a2'), 'inativa patrulha');
 select is((select active from public.patrols where id = :'pat_a2'), false, 'patrulha inativa');
@@ -42,14 +42,14 @@ select is((select section || ' › ' || patrol from public.associate_rows where 
 -- Consulta lê, mas não cadastra.
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.sections where group_id = :'gid_a'), 3, 'consulta lê as seções do grupo');
-select throws_like(format($$select public.create_section(%L, 'senior', 'Tropa Sênior')$$, :'gid_a'), 'Sem permissão%', 'consulta não cria seção');
+select throws_like(format($$select public.create_section(%L, 'senior', 'Tropa Sênior')$$, :'gid_a'), 'sem_permissao_para_alterar_secoes_neste_grupo', 'consulta não cria seção');
 
 -- Grupo B não vê nem altera nada de A.
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.sections where group_id = :'gid_a') + (select count(*)::int from public.patrols where group_id = :'gid_a'), 0, 'B não lê seções nem patrulhas de A');
 select is((select count(*)::int from public.associate_rows where group_id = :'gid_a'), 0, 'B não lê associate_rows de A');
-select throws_like(format($$select public.update_section(%L, 'Invadida', false)$$, :'sec_a'), 'Seção não encontrada%', 'B não altera seção de A');
-select throws_like(format($$select public.create_patrol(%L, 'Invasora')$$, :'tropa_a'), 'Seção não encontrada%', 'B não cria patrulha em A');
+select throws_like(format($$select public.update_section(%L, 'Invadida', false)$$, :'sec_a'), 'secao_nao_encontrada_ou_sem_permissao', 'B não altera seção de A');
+select throws_like(format($$select public.create_patrol(%L, 'Invasora')$$, :'tropa_a'), 'secao_nao_encontrada_ou_sem_permissao', 'B não cria patrulha em A');
 select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a' and action in ('section.created', 'section.updated', 'patrol.created', 'patrol.updated')), 7,

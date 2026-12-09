@@ -75,7 +75,7 @@ do $$ begin
   perform public.account_balance_before(current_setting('test.acc')::uuid, '2026-03-01');
   raise exception 'FALHOU: intruso leu o saldo';
 exception when others then
-  if sqlerrm not like '%Conta não encontrada%' then raise; end if;
+  if sqlerrm not like '%conta_nao_encontrada%' then raise; end if;
 end $$;
 
 \echo ok 1 - TUDO OK
