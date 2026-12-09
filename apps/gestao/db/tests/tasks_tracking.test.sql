@@ -68,9 +68,9 @@ select throws_like(format($$select public.task_check_set(%L, '2027-01-10', null,
   'a_acao_nao_e_acompanhada_nesse_mes', 'janeiro não se aplica');
 
 -- inscrição num curso: nominal (pessoas acompanhadas, não os responsáveis)
-select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Inscrição no CI', null, null, null, '2027-05-20',
-  null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'dme')), '[]', 'pessoa', false,
-  array[:'vol1', :'vol2']::uuid[], 'ate') as ci \gset
+select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Inscrição no CI', null, null, null, null,
+  null, '{1,2,3,4,5}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'dme')), '[]', 'pessoa', false,
+  array[:'vol1', :'vol2']::uuid[], 'dia') as ci \gset
 select is((select jsonb_array_length(people) from public.task_rows where id = :'ci'), 2, 'pessoas na visão');
 select lives_ok(format($$select public.task_check_set(%L, null, null, 'ok', '2026-11-20', null, %L)$$, :'ci', :'vol1'),
   'marca a pessoa');
@@ -94,7 +94,7 @@ select throws_like(format($$select public.task_save(%L, null, %L, 'continua', 'c
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'etapas', 'Etapas com prazo', null, null, null,
   '2027-04-10', null, null, null, null, null, %L, '[]', p_due_kind => 'ate',
   p_stages => '[{"label": "1º semestre", "starts_on": "2027-01-01", "ends_on": "2027-07-01"}]')$$, :'gid_a', :'plano', :resp),
-  'na_acao_sem_data_fixa_o_prazo_e_so_ate_uma_data_quando_ela_e', 'sem data fixa: prazo só na uma vez');
+  'na_acao_sem_data_fixa_os_meses_marcados_fazem_o_papel_do_prazo', 'sem data fixa: sem prazo');
 select throws_like(format($$select public.task_save(%L, null, %L, 'mes', 'etapas', 'Mês em etapas', null, null, null,
   '2027-04-10', null, null, null, null, null, %L, '[]', p_due_kind => 'mes',
   p_stages => '[{"label": "1º semestre", "starts_on": "2027-01-01", "ends_on": "2027-07-01"}]')$$, :'gid_a', :'plano', :resp),

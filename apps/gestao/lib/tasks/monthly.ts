@@ -25,6 +25,7 @@ import {
 import {
   indexChecks,
   planMonths,
+  openSince,
   selectedSingleMonths,
   taskGrid,
   taskState,
@@ -81,6 +82,8 @@ export type MonthCard = {
   /** cells[linha][coluna] */
   cells: GridCellView[][];
   state: TaskState;
+  /** Sem data fixa feita uma vez: primeiro mês marcado que passou sem ela feita ("Em aberto desde mar."). */
+  openSince: string | null;
   /** Hoje (São Paulo) no servidor: a caixa decide "prevista" / "a confirmar" (050). */
   today: string;
 };
@@ -190,6 +193,7 @@ export function monthCard(input: {
     origin: originsLabel(task.origins),
     ...gridView(),
     state: taskState(task, checks, plan, today),
+    openSince: openSince(task, checks, plan, today),
     today,
   };
 }

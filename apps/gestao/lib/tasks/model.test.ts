@@ -8,7 +8,11 @@ describe("tipos das Ações sem sobreposição (041)", () => {
     expect(kindShapeErrors("mes", "unica", "2027-09-30", "mes")).toEqual([]);
     expect(kindShapeErrors("mes", "unica", null, "mes")).toEqual(["Escolha o mês da ação do mês"]);
     expect(kindShapeErrors("mes", "etapas", "2027-09-30", "mes")).toHaveLength(1);
-    expect(kindShapeErrors("sem_data", "unica", "2027-04-30", "ate")).toEqual([]);
+    expect(kindShapeErrors("sem_data", "unica", "2027-04-30", "ate")).toHaveLength(1);
+    expect(kindShapeErrors("sem_data", "unica", null, "dia", [3, 6])).toEqual([]);
+    expect(kindShapeErrors("sem_data", "unica", null, "dia", [])).toEqual([
+      "Marque os meses em que a ação deve ser feita",
+    ]);
     expect(kindShapeErrors("sem_data", "unica", null, "dia")).toEqual([]);
     expect(kindShapeErrors("sem_data", "etapas", null, "dia")).toEqual([]);
     expect(kindShapeErrors("sem_data", "continua", null, "dia")).toEqual([]);
@@ -23,7 +27,7 @@ describe("tipos das Ações sem sobreposição (041)", () => {
     for (const kind of TASK_KINDS) {
       const cadence = KIND_RULES[kind].cadences[0];
       const due = kind === "mes" ? "2027-09-30" : null;
-      expect(kindShapeErrors(kind, cadence, due, defaultDueKind(kind, !!due))).toEqual([]);
+      expect(kindShapeErrors(kind, cadence, due, defaultDueKind(kind))).toEqual([]);
     }
   });
 });

@@ -535,7 +535,15 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     if ((!refs || refs.length === 0) && !responsiblePending && !errors.some((e) => e.includes("sem vínculo")))
       errors.push("informe os responsáveis");
     const monthsText = str(v, "months");
-    const months = monthsText !== undefined ? parseMonths(monthsText) : (current?.months ?? []);
+    const readMonths = monthsText !== undefined ? parseMonths(monthsText) : (current?.months ?? []);
+    // sem data fixa feita uma vez sem meses = todos os meses do ano
+    const months =
+      finalKind === "sem_data" &&
+      cadence === "unica" &&
+      readMonths?.length === 0 &&
+      (monthsText !== undefined || !current)
+        ? Array.from({ length: 12 }, (_, i) => i + 1)
+        : readMonths;
     if (months === null) errors.push(`meses "${monthsText}" não reconhecidos (use 3;4;5 ou mar;abr;mai)`);
     if (cadence === "continua" && months && months.length === 0) errors.push("contínua precisa dos meses");
     const secText = str(v, "sections");
@@ -561,11 +569,13 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
     if (unit === "pessoa" && people.length === 0) errors.push("por pessoa precisa das pessoas");
     const dueText = str(v, "dueOn") !== undefined ? str(v, "dueOn") : current?.dueOn;
     const dueKind = (str(v, "dueKind") ??
-      (finalKind && (kind || !current) ? defaultDueKind(finalKind, !!dueText) : current?.dueKind) ??
+      (finalKind && (kind || !current) ? defaultDueKind(finalKind) : current?.dueKind) ??
       "dia") as DueKind;
     // tipo, acompanhamento e prazo que combinam (o banco recusa os outros: 041)
     if (finalKind && cadence && isTaskCadence(cadence))
       for (const e of kindShapeErrors(finalKind, cadence, dueText, dueKind)) errors.push(e.toLowerCase());
+    if (finalKind === "sem_data" && str(v, "startsOn"))
+      errors.push("na ação sem data fixa, os meses marcados dizem quando começa (deixe início vazio)");
     const originsText = str(v, "origins") ?? current?.origins ?? "";
     const origins = parseOrigins(originsText);
     for (const o of origins)

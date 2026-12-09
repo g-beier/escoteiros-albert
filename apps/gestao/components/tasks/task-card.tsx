@@ -12,6 +12,7 @@ import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
 import type { MonthCard } from "@/lib/tasks/monthly";
 import type { TaskState } from "@/lib/tasks/periods";
+import { monthName } from "@/lib/tasks/dates";
 import { taskEventContext } from "@/lib/tasks/labels";
 import { taskPendingFields, type TaskRow } from "@/lib/tasks/model";
 
@@ -153,6 +154,11 @@ export function TaskCardView({
           </div>
           {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
           {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+          {card.openSince && card.state === "em_dia" && (
+            <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
+              Em aberto desde {monthName(card.openSince).slice(0, 3).toLowerCase()}.
+            </Badge>
+          )}
           <div className="ml-auto flex shrink-0 items-center">
             {card.canEdit && (
               <RowActionsButton

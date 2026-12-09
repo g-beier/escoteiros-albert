@@ -112,7 +112,6 @@ function runs(months: Month[]): Month[][] {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const firstDay = (m: Month) => `01/${pad(m.month)}/${m.year}`;
-const lastDay = (m: Month) => `${pad(new Date(Date.UTC(m.year, m.month, 0)).getUTCDate())}/${pad(m.month)}/${m.year}`;
 const monthText = (m: Month, year: number) =>
   `${ABBR[m.month - 1]}${m.year === year ? "" : `/${String(m.year).slice(2)}`}`;
 const rangeText = (run: Month[], year: number) =>
@@ -327,7 +326,8 @@ async function main() {
               run,
             }));
           })
-        : runs(months).length > 1
+        : // uma vez = meses do ano do plano; vários trechos (ou meses do ano anterior) viram etapas, uma marca em cada
+          runs(months).length > 1 || months.some((m) => m.year !== year)
           ? runs(months).map((run) => ({ label: rangeText(run, year), run }))
           : [];
       if (segments.length) {
@@ -343,9 +343,7 @@ async function main() {
           ...common,
           tipo: "sem data fixa",
           acompanhamento: "uma vez",
-          início: firstDay(months[0]),
-          data: lastDay(months.at(-1)!),
-          prazo: "até",
+          meses: months.map((m) => String(m.month)).join(";"),
         });
       }
       continue;

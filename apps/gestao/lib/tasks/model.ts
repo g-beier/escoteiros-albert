@@ -21,8 +21,7 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
   evento: "Tem data marcada. Vai para Datas e para o calendário; a preparação é acompanhada mês a mês até ele.",
   mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Vai para Datas, no mês escolhido.",
-  sem_data:
-    "Feita ao longo do ano: uma vez (com prazo “até”, se houver, ou “a partir de”), ou por etapas, ou registrando cada ocorrência.",
+  sem_data: "Feita ao longo do ano: uma vez (nos meses marcados), ou por etapas, ou registrando cada ocorrência.",
   continua: "Obrigação dos meses escolhidos, marcada OK ou NÃO em cada um.",
 };
 
@@ -48,7 +47,7 @@ export const TASK_CADENCE_HELP: Record<TaskCadence, string> = {
   mensal: "Uma coluna por mês, do início do acompanhamento até o mês do prazo.",
   continua: "A grade mostra apenas os meses selecionados.",
   etapas: "Cada etapa ganha uma coluna a partir do mês em que começa.",
-  unica: "Um único registro, com ou sem prazo.",
+  unica: "Um único registro, nos meses marcados.",
 };
 
 /** Por quem a ação é acompanhada (as linhas da grade). */
@@ -91,8 +90,9 @@ export function stagePreset(kind: "semestres" | "bimestres", year: number): Task
 
 /**
  * O que cada tipo aceita (espelha o gatilho `tasks_shape_guard`, 041): acompanhamentos possíveis (o primeiro é o
- * padrão) e o prazo. Evento: mês a mês até o evento. Ação do mês: uma vez, no mês. Sem data fixa: uma vez (prazo "até"
- * opcional), por etapas ou mês a mês (cada ocorrência registrada). Contínua: meses escolhidos, sem prazo.
+ * padrão) e o prazo. Evento: mês a mês até o evento. Ação do mês: uma vez, no mês. Sem data fixa: uma vez (nos meses
+ * marcados, que fazem o papel do prazo), por etapas ou mês a mês (cada ocorrência registrada). Contínua: meses
+ * escolhidos, sem prazo.
  */
 export const KIND_RULES: Record<
   TaskKind,
@@ -100,7 +100,7 @@ export const KIND_RULES: Record<
 > = {
   evento: { cadences: ["mensal"], due: "evento" },
   mes: { cadences: ["unica"], due: "mes" },
-  sem_data: { cadences: ["unica", "etapas", "continua"], due: "ate" },
+  sem_data: { cadences: ["unica", "etapas", "continua"], due: "nenhum" },
   continua: { cadences: ["continua"], due: "nenhum" },
 };
 
@@ -466,11 +466,9 @@ export const isTaskUnit = (value: unknown): value is TaskUnit =>
 export const isDueKind = (value: unknown): value is DueKind =>
   typeof value === "string" && (DUE_KINDS as readonly string[]).includes(value);
 
-/** Prazo padrão de cada tipo quando a ação não diz outro (sem data fixa com data = "até"). */
-export function defaultDueKind(kind: TaskKind, hasDue: boolean): DueKind {
-  if (kind === "mes") return "mes";
-  if (kind === "sem_data" && hasDue) return "ate";
-  return "dia";
+/** Prazo padrão de cada tipo quando a ação não diz outro. */
+export function defaultDueKind(kind: TaskKind): DueKind {
+  return kind === "mes" ? "mes" : "dia";
 }
 
 /**
@@ -482,6 +480,8 @@ export function kindShapeErrors(
   cadence: TaskCadence,
   dueOn: string | null | undefined,
   dueKind: DueKind,
+  /** Meses marcados (contínua e sem data fixa feita uma vez). */
+  months?: readonly number[],
 ): string[] {
   const rules = KIND_RULES[kind];
   const errors: string[] = [];
@@ -497,8 +497,13 @@ export function kindShapeErrors(
     );
   }
   if (rules.due === "mes" && (dueKind !== "mes" || !dueOn)) errors.push("Escolha o mês da ação do mês");
-  if (rules.due === "ate" && dueOn && (cadence !== "unica" || dueKind !== "ate"))
-    errors.push("Na ação sem data fixa, o prazo é só “até” uma data, quando ela é feita uma vez");
-  if (rules.due === "nenhum" && dueOn) errors.push("A ação contínua não tem prazo");
+  if (rules.due === "nenhum" && dueOn)
+    errors.push(
+      kind === "sem_data"
+        ? "Na ação sem data fixa, os meses marcados fazem o papel do prazo"
+        : "A ação contínua não tem prazo",
+    );
+  if (kind === "sem_data" && cadence === "unica" && months && months.length === 0)
+    errors.push("Marque os meses em que a ação deve ser feita");
   return errors;
 }

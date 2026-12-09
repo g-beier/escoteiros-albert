@@ -12437,6 +12437,10 @@ begin
     v_months := array(select distinct m from unnest(p_months) m where m between 1 and 12 order by m);
   end if;
   if p_cadence = 'continua' and cardinality(v_months) = 0 then raise exception 'marque_os_meses_acompanhados'; end if;
+  -- sem data fixa feita uma vez: os meses marcados fazem o papel do prazo (e do início); nenhum = todos
+  if p_kind = 'sem_data' and p_cadence = 'unica' and cardinality(v_months) = 0 then
+    v_months := array(select generate_series(1, 12))::smallint[];
+  end if;
   if jsonb_typeof(coalesce(p_stages, '[]')) <> 'array' then raise exception 'etapas_invalidas'; end if;
   if p_cadence = 'etapas' and jsonb_array_length(coalesce(p_stages, '[]')) = 0 then raise exception 'informe_as_etapas'; end if;
   if v_unit = 'secao' and coalesce(cardinality(p_section_ids), 0) = 0 then raise exception 'escolha_as_secoes_acompanhadas'; end if;
@@ -12962,8 +12966,8 @@ begin
     if new.cadence = 'mensal' then
       raise exception 'na_acao_sem_data_fixa_escolha_acompanhar_uma_vez_por_etapas';
     end if;
-    if new.due_on is not null and (new.cadence <> 'unica' or new.due_kind <> 'ate') then
-      raise exception 'na_acao_sem_data_fixa_o_prazo_e_so_ate_uma_data_quando_ela_e';
+    if new.due_on is not null or new.starts_on is not null then
+      raise exception 'na_acao_sem_data_fixa_os_meses_marcados_fazem_o_papel_do_prazo';
     end if;
   elsif new.kind = 'continua' then
     if new.cadence <> 'continua' then raise exception 'a_acao_continua_e_acompanhada_nos_meses_escolhidos'; end if;
@@ -17777,7 +17781,7 @@ CREATE TRIGGER tasks_contributor_review BEFORE INSERT OR UPDATE ON public.tasks 
 -- Name: tasks tasks_shape_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER tasks_shape_guard BEFORE INSERT OR UPDATE OF kind, cadence, due_on, due_kind ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.tasks_shape_guard();
+CREATE TRIGGER tasks_shape_guard BEFORE INSERT OR UPDATE OF kind, cadence, starts_on, due_on, due_kind ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.tasks_shape_guard();
 
 
 --

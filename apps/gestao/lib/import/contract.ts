@@ -2881,7 +2881,7 @@ export const FILES: readonly FileSpec[] = [
           ],
         },
         required: "sempre",
-        help: "Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (com prazo `até`, opcional), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo.",
+        help: "Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (nos `meses` marcados, que fazem o papel do prazo), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo.",
         example: "evento",
       },
       {
@@ -2942,7 +2942,7 @@ export const FILES: readonly FileSpec[] = [
         header: "início",
         aliases: ["inicio", "a partir de"],
         type: { kind: "data" },
-        help: "Início do acompanhamento (mensal: uma linha por mês daqui até a data).",
+        help: "Início do acompanhamento (mensal: uma linha por mês daqui até a data). Vazio na sem data fixa.",
         example: "01/02/2027",
       },
       {
@@ -2950,7 +2950,7 @@ export const FILES: readonly FileSpec[] = [
         header: "data",
         aliases: ["data do prazo"],
         type: { kind: "data" },
-        help: "Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições).",
+        help: "Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). Vazio na sem data fixa: os `meses` fazem o papel do prazo.",
         example: "",
       },
       {
@@ -2966,7 +2966,7 @@ export const FILES: readonly FileSpec[] = [
         header: "meses",
         type: text(60, 1),
         required: "contínua",
-        help: "Meses acompanhados (contínua ou sem data fixa com acompanhamento uma vez): `3;4;5` ou `mar;abr;mai`.",
+        help: "Meses acompanhados: `3;4;5` ou `mar;abr;mai`. Contínua: os meses da obrigação. Sem data fixa feita uma vez: os meses em que deve ser feita (vazio = todos); se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último.",
         example: "",
       },
       {

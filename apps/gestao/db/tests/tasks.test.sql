@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(65);
+select plan(69);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -45,8 +45,17 @@ select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Preparaç
   '2027-05-01', null, null, null, 15, null, jsonb_build_array(jsonb_build_object('area_id', :'area_tropa')),
   '[{"kind": "calendario"}, {"kind": "indicador", "code": "059"}]') as prep \gset
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Avaliação da Pastelada', null, null, null,
-  '2027-05-10', 'Até 10.5', null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')),
-  '[{"kind": "documento", "label": "Doc01"}]', p_due_kind => 'ate') as pastel \gset
+  null, 'Até 10.5', '{4,5}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')),
+  '[{"kind": "documento", "label": "Doc01"}]') as pastel \gset
+select is((select months from public.tasks where id = :'pastel'), '{4,5}'::smallint[], 'sem data fixa uma vez: meses marcados');
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Com prazo', null, null, null,
+  '2027-05-10', null, '{5}', null, null, null, %L, '[]', p_due_kind => 'ate')$$, :'gid_a', :'plano',
+  jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
+  'na_acao_sem_data_fixa_os_meses_marcados_fazem_o_papel_do_prazo', 'sem data fixa: os meses fazem o papel do prazo');
+select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Com início', null, null,
+  '2027-03-01', null, null, '{5}', null, null, null, %L, '[]')$$, :'gid_a', :'plano',
+  jsonb_build_array(jsonb_build_object('area_id', :'area_dme'))),
+  'na_acao_sem_data_fixa_os_meses_marcados_fazem_o_papel_do_prazo', 'sem data fixa: nem início');
 select public.task_save(:'gid_a', null, :'plano', 'continua', 'continua', 'Comprovantes digitalizados', null, null, null,
   null, null, '{3,4,5}'::smallint[], null, null, null, jsonb_build_array(jsonb_build_object('associate_id', :'chefe')), '[]') as cont \gset
 select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'unica', 'Sem responsável', null, null, null,
@@ -92,6 +101,8 @@ select throws_like(format($$select public.task_save(%L, null, %L, 'sem_data', 'u
   null, null, null, null, null, '[]', '[]')$$, :'gid_a', :'plano'), 'escolha_pelo_menos_um_responsavel_ou_marque_o_responsavel', 'sem responsável, recusa');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Sem dono ainda', null, null, null, null, null, null,
   null, null, null, '[]', '[]', p_pending_fields => '{responsavel}') as sem_dono \gset
+select is((select months from public.tasks where id = :'sem_dono'), '{1,2,3,4,5,6,7,8,9,10,11,12}'::smallint[],
+  'sem data fixa uma vez sem meses: todos');
 select is((select pending_fields from public.tasks where id = :'sem_dono'), '{responsavel}'::text[], 'responsável a definir libera salvar sem responsável');
 select public.task_save(:'gid_a', :'sem_dono', :'plano', 'sem_data', 'unica', 'Sem dono ainda', null, null, null, null, null, null,
   null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') \gset
@@ -149,7 +160,7 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'Editor confirma');
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Reservar ônibus', null, :'agg', null,
-  '2027-04-20', null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]', p_due_kind => 'ate') as onibus \gset
+  null, null, '{3,4}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as onibus \gset
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Publicar programação', null, :'agg', null,
   null, null, null, null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as divulgar \gset
 select throws_like(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'cont'),
@@ -157,8 +168,8 @@ select throws_like(format($$select public.task_event_delete(%L, array[%L]::uuid[
 select lives_ok(format($$select public.task_event_delete(%L, array[%L]::uuid[])$$, :'agg', :'divulgar'),
   'apaga o evento e desvincula as ações não selecionadas');
 select ok(not exists(select 1 from public.tasks where id = :'divulgar'), 'exclui somente a ação escolhida');
-select ok(exists(select 1 from public.tasks where id = :'onibus' and event_id is null and due_on = '2027-04-20'),
-  'a ação vinculada fica com o prazo original');
+select ok(exists(select 1 from public.tasks where id = :'onibus' and event_id is null and months = '{3,4}'),
+  'a ação vinculada fica com os meses marcados');
 select ok(exists(select 1 from public.tasks where id = :'prep' and event_id is null and due_on is not null and cadence = 'mensal'),
   'a preparação fica com sua data e o acompanhamento mensal');
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.updated'

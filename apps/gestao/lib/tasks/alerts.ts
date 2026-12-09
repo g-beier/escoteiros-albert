@@ -58,7 +58,7 @@ export function tasksOverview(input: {
     const state = taskState(task, index, plan, today);
     if (state === "feita") continue;
     if (state === "atrasada") overview.late.push({ task, days });
-    if (missingMonths(task, index, plan, today).includes(lastMonth)) overview.unmarked.push({ task, days });
+    else if (missingMonths(task, index, plan, today).includes(lastMonth)) overview.unmarked.push({ task, days });
     if (date && days !== null && days >= 0) {
       const remind = task.remindDays ?? DEFAULT_REMIND_DAYS[task.kind];
       if (date <= horizon || days <= remind) overview.upcoming.push({ task, days });

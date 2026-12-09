@@ -56,6 +56,22 @@ export function monthHeading(month: string, withYear = false): string {
   return withYear ? `${name.slice(0, 3)}/${month.slice(2, 4)}` : name;
 }
 
+/**
+ * Meses marcados (1–12) como texto curto, em trechos: "mar-mai", "mar, jun", "fev-abr, ago"; nenhum ou todos = vazio.
+ */
+export function monthsLabel(months: number[]): string {
+  const sorted = [...new Set(months)].filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b);
+  if (!sorted.length || sorted.length === 12) return "";
+  const short = (m: number) => MONTHS[m - 1].slice(0, 3).toLowerCase();
+  const runs: number[][] = [];
+  for (const m of sorted) {
+    const last = runs.at(-1);
+    if (last && m === last.at(-1)! + 1) last.push(m);
+    else runs.push([m]);
+  }
+  return runs.map((r) => (r.length === 1 ? short(r[0]) : `${short(r[0])}-${short(r.at(-1)!)}`)).join(", ");
+}
+
 /** "Maio de 2027". */
 export const monthTitle = (month: string) => `${monthName(month)} de ${month.slice(0, 4)}`;
 

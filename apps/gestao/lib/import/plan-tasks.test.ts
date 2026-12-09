@@ -83,9 +83,32 @@ describe("importação das Ações", () => {
     );
     const rows = planBatch([list], state, options).files[0].rows;
     expect(rows[0].errors).toContain("a ação contínua não tem prazo");
-    expect(rows[1].errors.join(" | ")).toMatch(/só “até” uma data/);
+    expect(rows[1].errors.join(" | ")).toMatch(/os meses marcados fazem o papel do prazo/);
     expect(rows[2].errors).toContain("escolha o mês da ação do mês");
     expect(rows[3].errors).toEqual([]);
+  });
+
+  it("sem data fixa feita uma vez: só meses (vazio = todos); data e início são erro", () => {
+    const list = read(
+      "acoes.csv",
+      [
+        "ano;tipo;ação;responsáveis;por;início;data;meses",
+        '2027;sem data fixa;Com meses;DME;grupo;;;"mar;jun"',
+        "2027;sem data fixa;Sem meses;DME;grupo;;;",
+        "2027;sem data fixa;Com prazo;DME;grupo;;30/04/2027;4",
+        "2027;sem data fixa;Com início;DME;grupo;01/03/2027;;4",
+      ].join("\n") + "\n",
+    );
+    const file = planBatch([list], state, options).files[0];
+    const rows = file.rows;
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[1].errors).toEqual([]);
+    expect(file.payload.map((p) => (p as { months: number[] }).months)).toEqual([
+      [3, 6],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    ]);
+    expect(rows[2].errors.join(" | ")).toMatch(/os meses marcados fazem o papel do prazo/);
+    expect(rows[3].errors.join(" | ")).toMatch(/deixe início vazio/);
   });
 
   it("sem acesso às Ações, as linhas são erro", () => {

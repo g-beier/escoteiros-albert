@@ -12,7 +12,7 @@ import {
   type TaskOrigin,
   type TaskRow,
 } from "@/lib/tasks/model";
-import { monthName, optionsLabel, shortRange } from "@/lib/tasks/dates";
+import { monthName, monthsLabel, optionsLabel, shortRange } from "@/lib/tasks/dates";
 import { BRANCH_COLORS } from "@/lib/associates/reports";
 
 /** "A", "A e B", "A, B e C" (como a planilha: "Presidente, DME e chefias"). */
@@ -161,10 +161,12 @@ export function eventDatesLabel(
 
 export function taskDateLabel(
   task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn" | "eventRegistrationUntil"> &
-    Partial<Pick<TaskRow, "cadence" | "dueKind" | "eventAlternatives" | "eventParts">>,
+    Partial<Pick<TaskRow, "cadence" | "dueKind" | "eventAlternatives" | "eventParts" | "months">>,
   year?: number,
 ): string {
   if (task.dateText) return task.dateText;
+  // sem data fixa feita uma vez: os meses marcados são o prazo ("mar, jun"; todos = "Sem data fixa")
+  if (task.kind === "sem_data" && task.cadence === "unica") return monthsLabel(task.months ?? []) || "Sem data fixa";
   if (task.dueOn && task.dueKind === "mes") return monthName(task.dueOn);
   if (task.dueOn && task.dueKind === "ate") return `Até ${shortRange(task.dueOn, null, year)}`;
   if (task.dueOn) return shortRange(task.dueOn, null, year);
