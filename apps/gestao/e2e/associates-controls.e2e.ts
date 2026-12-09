@@ -153,11 +153,12 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
 
   const groupOf = async () => {
     await page.goto(`/associados?ramo=adulto&q=${encodeURIComponent(adult)}`);
-    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: adult }) });
-    await expect(row).toHaveCount(1);
-    return row.locator("xpath=preceding-sibling::tr[td[@colspan]][1]");
+    // na aba Adultos, um cartão por função: o nome da tabela (legenda) é a função
+    const table = page.getByRole("table").filter({ has: page.getByRole("link", { name: adult }) });
+    await expect(table).toHaveCount(1);
+    return table;
   };
-  await expect(await groupOf()).toContainText("Sem função");
+  await expect(await groupOf()).toHaveAccessibleName("Sem função");
 
   await page.goto(detail);
   await page.getByRole("button", { name: "Adicionar função" }).click();
@@ -182,7 +183,7 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   await expect(functionsTable).toContainText("Escotista: Assistente de seção");
 
   // na lista, entre os escotistas, com a seção; e contado na seção
-  await expect(await groupOf()).toContainText("Escotistas");
+  await expect(await groupOf()).toHaveAccessibleName("Escotistas");
   await expect(page.getByRole("row").filter({ has: page.getByRole("link", { name: adult }) })).toContainText(troop);
   await page.goto("/associados/configuracoes/secoes");
   const troopRow = page.getByRole("row").filter({ has: page.getByRole("textbox", { name: `Nome da seção ${troop}` }) });

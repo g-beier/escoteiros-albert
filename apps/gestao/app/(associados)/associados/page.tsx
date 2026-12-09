@@ -454,8 +454,14 @@ function AssociateLine({
             </Badge>
           )}
           {!associate.active && (
-            <Badge variant="outline" className="shrink-0">
-              Desligado{associate.left_on && ` em ${dateBR(associate.left_on)}`}
+            // A data só no cartão largo: no estreito ela tomaria a coluna toda e o nome sumiria.
+            <Badge
+              variant="outline"
+              className="shrink-0"
+              title={associate.left_on ? `Desligado em ${dateBR(associate.left_on)}` : undefined}
+            >
+              Desligado
+              {associate.left_on && <span className="hidden @min-[40rem]:inline"> em {dateBR(associate.left_on)}</span>}
             </Badge>
           )}
         </span>
