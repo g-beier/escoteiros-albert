@@ -39,31 +39,28 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
     return Array.from({ length: 6 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter((w) => w.some((d) => d.inMonth));
   }, [year, month]);
 
-  const toggle = (iso: string) =>
+  // a confirmação fica fora da transição: dentro dela o diálogo só apareceria depois que a transição acabasse
+  const toggle = async (iso: string) => {
+    const existing = byDay.get(iso) ?? [];
+    if (existing.length > 1) {
+      toast.info("Há mais de um lançamento nesta data: selecione a coluna na grade para excluir um deles.");
+      return;
+    }
+    const s = existing[0];
+    if (s && s.marks > 0) {
+      const ok = await confirmAction({
+        title: `Excluir o lançamento de ${longDay(iso)}${s.label ? ` (${s.label})` : ""}?`,
+        description: `As ${s.marks} marcas dessa coluna também são apagadas.`,
+        confirmLabel: "Excluir",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     startTransition(async () => {
-      const existing = byDay.get(iso) ?? [];
-      if (existing.length > 1) {
-        toast.info("Há mais de um lançamento nesta data: selecione a coluna na grade para excluir um deles.");
-        return;
-      }
-      if (existing.length === 1) {
-        const s = existing[0];
-        if (s.marks > 0) {
-          const ok = await confirmAction({
-            title: `Excluir o lançamento de ${longDay(iso)}${s.label ? ` (${s.label})` : ""}?`,
-            description: `As ${s.marks} marcas dessa coluna também são apagadas.`,
-            confirmLabel: "Excluir",
-            destructive: true,
-          });
-          if (!ok) return;
-        }
-        const result = await deleteSession(s.id);
-        if (result.error) toast.error(result.error);
-        return;
-      }
-      const result = await saveSession(null, iso, "");
+      const result = s ? await deleteSession(s.id) : await saveSession(null, iso, "");
       if (result.error) toast.error(result.error);
     });
+  };
 
   return (
     <Popover>

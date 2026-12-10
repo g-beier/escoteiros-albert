@@ -76,13 +76,18 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
   tudo"; conversor `npm run attendance:csv` (Docs 12 e 45).
 - **Configurações › Frequência.** Período de atividades dos jovens por ano (a grade mostra só os sábados do
   primeiro ao último; marcas fora ficam guardadas) e percentual dos adultos a destacar (abaixo dele, em vermelho).
+- **Pendências no Início.** Sábados passados sem marca por seção (escotistas da seção e DME), lançamentos de adultos
+  sem marca (DME) e jovens com 3 faltas seguidas ou 5 no ano (só contagens). Na grade, ícone de alerta ao lado do
+  nome; no popover a DME dá OK e as faltas até ali deixam de contar.
+- **Registro rápido dos jovens** (`/rapido/frequencia`, Editores do Associados): seção em abas, sábado com setas
+  (abre no último), chamada com caixas (marcada = OK; vazia = F ao salvar, menos FJ/?/– já lançados), "Todos
+  presentes", "Sem atividade". Grava só o que mudou. Sem sinal: a tela abre do cache (todas as seções do último
+  sábado) e a chamada vai para a fila (`frequencia`, com `base` por célula: se a grade mudou, "Enviar por cima").
 
 **Falta:**
 1. **PDFs** (A4 paisagem, datas nas colunas, como diário de classe): jovens por seção e semestre, com legenda;
    adultos com rótulos na vertical e o percentual ao lado do nome.
-2. **Registro rápido** `/rapido/frequencia` (Editores do Associados): jovens · seção ou adultos, data (último
-   sábado / lançamentos), lista de nomes com botões grandes, "Todos presentes" e só as exceções; fila sem sinal
-   (`frequencia`, conflito com `base` como as marcas das Ações).
+2. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
 3. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
 4. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
 

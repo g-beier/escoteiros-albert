@@ -3,8 +3,16 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { isAdultMark, isSaturday, isYouthMark, type AdultMark, type YouthMark } from "@/lib/associates/attendance";
+import {
+  isAdultMark,
+  isSaturday,
+  isYouthMark,
+  type AdultMark,
+  type RollCall,
+  type YouthMark,
+} from "@/lib/associates/attendance";
 import * as attendance from "@/lib/server/associates/attendance";
+import * as alerts from "@/lib/server/associates/attendance-alerts";
 import type { AdultCellRef, YouthCellRef } from "@/lib/server/associates/attendance";
 import { associatesEditorOrError } from "@/lib/server/session";
 
@@ -87,6 +95,7 @@ export async function setSectionOff(sectionId: string, day: string, off: boolean
     if (!UUID.test(sectionId) || !DATE.test(day) || !isSaturday(day)) throw new InputError("Data inválida.");
     await attendance.setSectionOff(db, sectionId, day, off);
     revalidatePath("/associados/frequencia", "layout");
+    revalidatePath("/rapido/frequencia");
   });
 }
 
@@ -122,6 +131,61 @@ export async function saveAttendanceSettings(input: {
     if (pct !== undefined) await attendance.setAdultHighlight(db, groupId, pct);
     revalidatePath("/associados/frequencia", "layout");
     revalidatePath("/associados/configuracoes/frequencia");
+  });
+}
+
+/**
+ * Chamada do registro rápido (com sinal ou pela fila): grava OK/F de um sábado e uma seção. Como as marcas das Ações,
+ * compara com a marca atual: igual à desejada = já feito; igual à `base` = grava; outra = alguém mudou desde então,
+ * recusa tudo com `conflict` (a fila oferece "Enviar por cima", `force`).
+ */
+export async function saveRollCall(call: RollCall, force = false): Promise<ActionResult & { conflict?: boolean }> {
+  let conflict = false;
+  const result = await runAction(editor, async ({ db, groupId }) => {
+    if (!UUID.test(call?.sectionId ?? "") || !DATE.test(call?.day ?? "") || !isSaturday(call.day))
+      throw new InputError("Chamada inválida. Recarregue a página.");
+    const cells = Array.isArray(call.cells) ? call.cells : [];
+    if (!cells.length || cells.length > 500) throw new InputError("Chamada inválida. Recarregue a página.");
+    for (const cell of cells)
+      if (
+        !UUID.test(cell?.associateId ?? "") ||
+        (cell.want !== "ok" && cell.want !== "f") ||
+        (cell.base !== null && !isYouthMark(cell.base))
+      )
+        throw new InputError("Chamada inválida. Recarregue a página.");
+    const current = await attendance.youthMarksAt(
+      db,
+      groupId,
+      call.sectionId,
+      call.day,
+      cells.map((c) => c.associateId),
+    );
+    const todo = cells.filter((cell) => (current.get(cell.associateId) ?? null) !== cell.want);
+    const changed = todo.filter((cell) => (current.get(cell.associateId) ?? null) !== cell.base);
+    if (changed.length && !force) {
+      conflict = true;
+      throw new InputError(
+        `${changed.length === 1 ? "1 marca mudou" : `${changed.length} marcas mudaram`} na grade desde a chamada. Confira na Frequência ou envie por cima.`,
+      );
+    }
+    for (const mark of ["ok", "f"] as const) {
+      const refs = todo
+        .filter((cell) => cell.want === mark)
+        .map((cell) => ({ associate_id: cell.associateId, section_id: call.sectionId, day: call.day }));
+      if (refs.length) await attendance.setYouth(db, groupId, refs, mark);
+    }
+  });
+  return conflict ? { ...result, conflict } : result;
+}
+
+/** DME dá OK no alerta de faltas do jovem: as faltas até `throughDay` deixam de contar. */
+export async function acknowledgeAbsences(associateId: string, throughDay: string): Promise<ActionResult> {
+  return runAction(editor, async ({ db, groupId }) => {
+    if (!UUID.test(associateId) || !DATE.test(throughDay))
+      throw new InputError("Alerta inválido. Recarregue a página.");
+    await alerts.acknowledgeAbsences(db, groupId, associateId, throughDay);
+    revalidatePath("/associados/frequencia", "layout");
+    revalidatePath("/");
   });
 }
 

@@ -55,6 +55,14 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const isoDate = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
 /** Sábados do ano, em `AAAA-MM-DD`. */
+/** Chamada do registro rápido (/rapido/frequencia): um sábado, uma seção; também é o que a fila sem sinal guarda. */
+export type RollCall = {
+  sectionId: string;
+  day: string;
+  /** Cada jovem: a marca que a chamada grava e a que a tela mostrava (`base`, null = sem marca). */
+  cells: { associateId: string; want: "ok" | "f"; base: YouthMark | null }[];
+};
+
 /** Período de atividades dos jovens no ano: primeiro e último sábado mostrados na grade. */
 export type AttendancePeriod = { startsOn: string; endsOn: string };
 

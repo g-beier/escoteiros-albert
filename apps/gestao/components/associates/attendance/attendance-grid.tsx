@@ -15,6 +15,9 @@ import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
+import { IconAlertTriangle, IconEraser } from "@tabler/icons-react";
+import { countAbsences, type AbsenceCount } from "@/lib/associates/attendance-alerts";
+import { AbsenceFlag } from "./absence-flag";
 import { useFitHeight } from "@/components/shell/use-fit-height";
 import { cn } from "@geas/ui/lib/utils";
 import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
@@ -63,6 +66,36 @@ const MARK_TONE: Record<AnyMark, string> = {
   na: "text-muted-foreground",
 };
 
+/** Cor do símbolo sem o fundo da célula (menu de contexto, legenda em texto). */
+const MARK_TEXT_TONE: Record<AnyMark, string> = { ...MARK_TONE, averiguar: "text-caution" };
+
+/** Primeira tecla que marca (O, F, J, ?, -; S, N): mostrada no menu para ensinar o atalho. */
+function shortcutOf(kind: GridKind, mark: AnyMark): string {
+  const keys: Record<string, AnyMark> = kind === "jovens" ? YOUTH_KEYS : ADULT_KEYS;
+  return (Object.keys(keys).find((key) => keys[key] === mark) ?? "").toUpperCase();
+}
+
+/** Item de marca no menu: símbolo centrado numa coluna fixa, o nome e a tecla à direita. */
+const OFF_SWATCH = (
+  <span className="mx-auto block h-3.5 w-5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-border)_0_2px,transparent_2px_5px)]" />
+);
+
+function MenuMark({ symbol, text, shortcut = "" }: { symbol: React.ReactNode; text: string; shortcut?: string }) {
+  return (
+    <span className="flex w-full items-center gap-2">
+      <span className="w-6 shrink-0 text-center font-semibold" aria-hidden>
+        {symbol}
+      </span>
+      <span className="flex-1">{text}</span>
+      {shortcut && (
+        <kbd className="ml-4 font-sans text-[11px] text-muted-foreground" aria-hidden>
+          {shortcut}
+        </kbd>
+      )}
+    </span>
+  );
+}
+
 const initState = (groups: GridGroup[]): CellState[][] =>
   groups.flatMap((g) => g.rows.map((row) => row.cells.map((cell) => ({ mark: cell.mark, review: cell.review }))));
 
@@ -106,6 +139,29 @@ export function AttendanceGrid({
     setSource(groups);
     setState(state);
   }
+  // Alerta de faltas recalculado das marcas na tela: acompanha cada marca sem ir ao servidor.
+  const absences = useMemo(() => {
+    const map = new Map<string, string>();
+    if (kind !== "jovens") return map;
+    const today = columns.filter((col) => col.past).at(-1)?.day ?? "";
+    const days = columns.map((col) => col.day);
+    const byPerson = new Map<string, { through: string; byDay: Map<number, "ok" | "f"> }>();
+    flat.forEach((f, r) => {
+      if (f.row.ackThrough === undefined) return;
+      let person = byPerson.get(f.row.associateId);
+      if (!person) byPerson.set(f.row.associateId, (person = { through: f.row.ackThrough, byDay: new Map() }));
+      state[r].forEach((value, c) => {
+        const mark = value.mark;
+        if (f.row.cells[c].off || (mark !== "ok" && mark !== "f")) return;
+        if (mark === "ok" || !person.byDay.has(c)) person.byDay.set(c, mark);
+      });
+    });
+    for (const [id, person] of byPerson) {
+      const count = countAbsences(days, person.byDay, person.through, today);
+      if (count) map.set(id, encodeAbsence(count));
+    }
+    return map;
+  }, [kind, columns, flat, state]);
   const stateRef = useRef(state);
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -408,11 +464,15 @@ export function AttendanceGrid({
     }
     if (!canEdit) return [];
     // sábado sem atividade: o clique direito desfaz (ou marca, com a seleção dentro de um bloco)
+    const offLabel = (text: string) => <MenuMark symbol={OFF_SWATCH} text={text} />;
     const dayOff =
       inside && block?.sectionId
-        ? { label: blockAllOff ? "Teve atividade" : "Sem atividade nesta seção", onSelect: toggleOff }
-        : !inside && clicked?.off && clicked.sectionId
-          ? { label: "Teve atividade", onSelect: () => setOff(clicked.sectionId!, [columns[c].day], false) }
+        ? { label: offLabel(blockAllOff ? "Teve atividade" : "Sem atividade nesta seção"), onSelect: toggleOff }
+        : !inside && kind === "jovens" && clicked?.sectionId
+          ? {
+              label: offLabel(clicked.off ? "Teve atividade" : "Sem atividade nesta seção"),
+              onSelect: () => setOff(clicked.sectionId!, [columns[c].day], !clicked.off),
+            }
           : null;
     if (!cells.length) return dayOff ? [[dayOff]] : [];
     const marks = (kind === "jovens" ? YOUTH_MARKS : ADULT_MARKS) as readonly AnyMark[];
@@ -421,17 +481,34 @@ export function AttendanceGrid({
     return [
       marks.map((mark) => ({
         label: (
-          <span className="flex w-full items-center gap-2">
-            <span className={cn("w-8 font-semibold", MARK_TONE[mark])}>{MARK_TEXT[mark]}</span>
-            {MARK_LABELS[mark]}
-          </span>
+          <MenuMark
+            symbol={<span className={MARK_TEXT_TONE[mark]}>{MARK_TEXT[mark]}</span>}
+            text={MARK_LABELS[mark]}
+            shortcut={shortcutOf(kind, mark)}
+          />
         ),
         onSelect: () => applyMark(cells, mark),
       })),
-      [{ label: "Limpar", onSelect: () => applyMark(cells, null) }],
+      [
+        {
+          label: (
+            <MenuMark
+              symbol={<IconEraser className="mx-auto size-3.5 text-muted-foreground" />}
+              text="Limpar"
+              shortcut="Del"
+            />
+          ),
+          onSelect: () => applyMark(cells, null),
+        },
+      ],
       [
         withMark.length > 0 && {
-          label: review ? "Tirar de “para revisar”" : "Marcar para revisar",
+          label: (
+            <MenuMark
+              symbol={<span className="mx-auto block size-1.5 rounded-full bg-primary" />}
+              text={review ? "Tirar de “para revisar”" : "Marcar para revisar"}
+            />
+          ),
           onSelect: () => applyReview(withMark, !review),
         },
       ],
@@ -524,6 +601,8 @@ export function AttendanceGrid({
                     sel={rect && r >= rect.r0 && r <= rect.r1 ? rect.c0 * 10000 + rect.c1 : -1}
                     selEdge={rect ? (r === rect.r0 ? EDGE_TOP : 0) | (r === rect.r1 ? EDGE_BOTTOM : 0) : 0}
                     activeCol={single && active?.r === r ? active.c : -1}
+                    canEdit={canEdit}
+                    absence={absences.get(f.row.associateId) ?? ""}
                   />
                 </RowGroup>
               ))}
@@ -546,6 +625,12 @@ export function AttendanceGrid({
       <Legend kind={kind} />
     </div>
   );
+}
+
+const encodeAbsence = (a: AbsenceCount) => `${a.kind}|${a.streak}|${a.absences}|${a.lastDay}`;
+function decodeAbsence(text: string): AbsenceCount {
+  const [kind, streak, absences, lastDay] = text.split("|");
+  return { kind: kind as AbsenceCount["kind"], streak: Number(streak), absences: Number(absences), lastDay };
 }
 
 function fitPos(pos: Pos | null, rows: number, cols: number): Pos | null {
@@ -799,6 +884,8 @@ const Row = memo(function Row({
   sel,
   selEdge,
   activeCol,
+  canEdit,
+  absence,
 }: {
   r: number;
   row: GridRow;
@@ -809,6 +896,9 @@ const Row = memo(function Row({
   /** EDGE_TOP / EDGE_BOTTOM quando esta linha é a primeira / a última da seleção. */
   selEdge: number;
   activeCol: number;
+  canEdit: boolean;
+  /** Alerta de faltas codificado (encodeAbsence), "" = nenhum: texto, para o memo comparar barato. */
+  absence: string;
 }) {
   const c0 = sel < 0 ? -1 : Math.floor(sel / 10000);
   const c1 = sel < 0 ? -1 : sel % 10000;
@@ -824,6 +914,14 @@ const Row = memo(function Row({
       >
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate", c0 >= 0 && "font-semibold")}>{row.name}</span>
+          {absence && (
+            <AbsenceFlag
+              associateId={row.associateId}
+              count={decodeAbsence(absence)}
+              name={row.name}
+              canEdit={canEdit}
+            />
+          )}
           {row.tag && (
             <span className="shrink-0 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{row.tag}</span>
           )}
@@ -1276,6 +1374,13 @@ function Legend({ kind }: { kind: GridKind }) {
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-5 w-8 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-border)_0_2px,transparent_2px_6px)]" />
           Sem atividade na seção
+        </span>
+      )}
+      {kind === "jovens" && (
+        <span className="inline-flex items-center gap-1.5">
+          <IconAlertTriangle className="size-3.5 text-destructive" aria-hidden />
+          3 faltas seguidas
+          <IconAlertTriangle className="ml-1 size-3.5 text-caution" aria-hidden />5 no ano
         </span>
       )}
       <span className="inline-flex items-center gap-1.5">

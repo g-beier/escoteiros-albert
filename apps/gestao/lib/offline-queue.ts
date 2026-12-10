@@ -1,8 +1,10 @@
 // Fila do registro rápido sem sinal (app instalável): o que foi digitado fica guardado neste aparelho (IndexedDB,
 // banco `geas-fila`, o mesmo que public/offline.html lê) e o `OfflineQueue` (components/shell/offline-queue.tsx) envia
 // quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Material novo, o Associado novo
-// e as marcas do acompanhamento das Ações (as telas que o service worker guarda para abrir sem sinal); o comprovante continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
+// as marcas do acompanhamento das Ações e a chamada da frequência dos jovens (as telas que o service worker guarda para abrir sem sinal); o comprovante continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
 // de uma resposta perdida não grava duas vezes. Só roda no navegador.
+
+import type { RollCall } from "@/lib/associates/attendance";
 
 const DB_NAME = "geas-fila";
 const STORE = "envios";
@@ -37,6 +39,8 @@ export type QueuedItem = {
   | { kind: "retirada" | "material" | "associado"; payload: [string, string][] }
   /** Marca do acompanhamento: campos do `setCheck`, com `base` (a marca que a pessoa viu) para detectar conflito. */
   | { kind: "marca"; payload: [string, string][] }
+  /** Chamada da frequência dos jovens (/rapido/frequencia): chave fixa por seção e sábado, a nova troca a anterior. */
+  | { kind: "frequencia"; payload: RollCall }
 );
 
 export type NewQueuedItem = Omit<QueuedItem, "key" | "createdAt" | "error" | "conflict"> &

@@ -47,22 +47,27 @@ export async function youthYear(
   marks: YouthMarkRow[];
   offDays: { section_id: string; day: string }[];
   period: AttendancePeriod | null;
+  /** OKs da DME no alerta de faltas: associado → último sábado visto. */
+  acks: Map<string, string>;
 }> {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   return run(db, async (sql) => {
-    const [marks, offDays, periods] = await Promise.all([
+    const [marks, offDays, periods, acks] = await Promise.all([
       sql`select associate_id, section_id, day, mark, review_status from public.attendance_youth_marks
           where group_id = ${groupId} and day between ${from} and ${to} limit 200000`,
       sql`select section_id, day from public.attendance_section_off
           where group_id = ${groupId} and day between ${from} and ${to} limit 10000`,
       sql`select starts_on::text as "startsOn", ends_on::text as "endsOn" from public.attendance_periods
           where group_id = ${groupId} and year = ${year}`,
+      sql`select associate_id, through_day::text as through_day from public.attendance_absence_acks
+          where group_id = ${groupId} limit 10000`,
     ]);
     return {
       marks: [...marks] as unknown as YouthMarkRow[],
       offDays: [...offDays] as unknown as { section_id: string; day: string }[],
       period: (periods[0] as unknown as AttendancePeriod | undefined) ?? null,
+      acks: new Map(acks.map((a) => [a.associate_id as string, a.through_day as string])),
     };
   });
 }
@@ -98,6 +103,16 @@ export async function setYouth(db: Db, groupId: string, cells: YouthCellRef[], m
 
 export async function setAdult(db: Db, groupId: string, cells: AdultCellRef[], mark: AdultMark | null) {
   return rpc(db, "attendance_adult_set", { p_group_id: groupId, p_cells: cells, p_mark: mark });
+}
+
+/** Marcas atuais de células dos jovens (chamada do registro rápido: compara com o que a tela mostrou). */
+export async function youthMarksAt(db: Db, groupId: string, sectionId: string, day: string, associateIds: string[]) {
+  return run(db, async (sql) => {
+    const rows = await sql`select associate_id, mark from public.attendance_youth_marks
+      where group_id = ${groupId} and section_id = ${sectionId} and day = ${day}
+        and associate_id = any(${associateIds}::uuid[])`;
+    return new Map(rows.map((r) => [r.associate_id as string, r.mark as YouthMark]));
+  });
 }
 
 /** Configuração da frequência: períodos de atividades por ano e o percentual a destacar nos adultos. */

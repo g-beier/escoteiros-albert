@@ -4,7 +4,7 @@
 -- (frequencia-jovens.csv, frequencia-adultos.csv) por import_batch.
 -- Rode com `npm run test:db`.
 begin;
-select plan(36);
+select plan(40);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -94,6 +94,14 @@ select lives_ok(format($$select public.attendance_period_set(%L, 2026, null, nul
 select is((select count(*)::int from public.attendance_periods where group_id = :'gid_a'), 0, 'período apagado');
 select lives_ok(format($$select public.attendance_settings_set(%L, 70)$$, :'gid_a'), 'grava o destaque');
 select throws_like(format($$select public.attendance_settings_set(%L, 0)$$, :'gid_a'), 'percentual_de_frequencia_invalido', 'percentual fora de 1 a 100');
+
+-- OK da DME no alerta de faltas
+select lives_ok(format($$select public.attendance_absence_ack(%L, %L, '2026-03-21')$$, :'gid_a', :'lobo'), 'DME dá OK nas faltas');
+select lives_ok(format($$select public.attendance_absence_ack(%L, %L, '2026-03-07')$$, :'gid_a', :'lobo'), 'OK mais antigo não volta atrás');
+select is((select through_day from public.attendance_absence_acks where associate_id = :'lobo'), '2026-03-21'::date, 'vale até o último sábado visto');
+select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
+select throws_like(format($$select public.attendance_absence_ack(%L, %L, '2026-04-04')$$, :'gid_a', :'lobo'),
+  'sem_permissao_frequencia', 'só Editor do Associados dá OK');
 
 select * from finish();
 rollback;

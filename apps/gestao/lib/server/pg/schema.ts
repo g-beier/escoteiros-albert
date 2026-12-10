@@ -207,6 +207,13 @@ export type Tables = {
     deletion_requested_by: string | null;
     deletion_reason: string | null;
   };
+  attendance_absence_acks: {
+    group_id: string;
+    associate_id: string;
+    through_day: string;
+    created_by: string | null;
+    created_at: string;
+  };
   attendance_adult_marks: {
     group_id: string;
     session_id: string;
@@ -1345,10 +1352,12 @@ export type Functions = {
   associates_update: { Args: { p_associate_id: string; p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string; p_registration: Enums["associate_registration"]; p_nickname: string; p_branch?: Enums["scout_branch"]; p_section_id?: string; p_patrol_id?: string }; Returns: undefined };
   associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
+  attendance_absence_ack: { Args: { p_group_id: string; p_associate_id: string; p_through_day: string }; Returns: undefined };
   attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string }[] };
   attendance_adult_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
   attendance_period_set: { Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string }; Returns: undefined };
   attendance_review_set: { Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string }; Returns: number };
+  attendance_section_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   attendance_section_off_set: { Args: { p_section_id: string; p_day: string; p_off: boolean }; Returns: undefined };
   attendance_session_delete: { Args: { p_id: string }; Returns: undefined };
   attendance_session_save: { Args: { p_group_id: string; p_id: string; p_day: string; p_label: string }; Returns: string };

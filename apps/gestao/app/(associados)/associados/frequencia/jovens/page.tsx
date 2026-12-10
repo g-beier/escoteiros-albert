@@ -44,6 +44,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
     offDays: data.offDays,
     hidden: new Set(hidden),
     onlyReview: search.revisar === "1",
+    acks: data.acks,
   });
   const filterSections = catalog.sections
     .filter((s) => s.branch !== "adulto" && (s.active || hidden.includes(s.id)))

@@ -25139,6 +25139,117 @@ REVOKE ALL ON FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_h
 GRANT ALL ON FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_highlight_pct integer) TO authenticated;
 
 --
+-- Name: attendance_absence_acks; Type: TABLE; Schema: public; Owner: -
+-- Alerta de faltas visto pela DME: as faltas até through_day não contam mais para o alerta do jovem.
+--
+
+CREATE TABLE public.attendance_absence_acks (
+    group_id uuid NOT NULL,
+    associate_id uuid NOT NULL,
+    through_day date NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.attendance_absence_acks
+    ADD CONSTRAINT attendance_absence_acks_pkey PRIMARY KEY (associate_id);
+ALTER TABLE ONLY public.attendance_absence_acks
+    ADD CONSTRAINT attendance_absence_acks_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_absence_acks
+    ADD CONSTRAINT attendance_absence_acks_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
+ALTER TABLE public.attendance_absence_acks ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "associates readers read absence acks" ON public.attendance_absence_acks FOR SELECT
+  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+GRANT SELECT ON TABLE public.attendance_absence_acks TO authenticated;
+
+--
+-- Name: attendance_absence_ack(uuid, uuid, date); Type: FUNCTION; Schema: public; Owner: -
+-- A DME (Editor do Associados) dá OK no alerta de faltas: as faltas até p_through_day deixam de contar.
+--
+
+CREATE FUNCTION public.attendance_absence_ack(p_group_id uuid, p_associate_id uuid, p_through_day date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare old date;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_through_day is null or not exists (
+    select 1 from public.associates a where a.id = p_associate_id and a.group_id = p_group_id and a.deletion_due_on is null
+  ) then
+    raise exception 'associado_nao_encontrado_2';
+  end if;
+  select through_day into old from public.attendance_absence_acks where associate_id = p_associate_id for update;
+  if old is not null and old >= p_through_day then return; end if;
+  insert into public.attendance_absence_acks (group_id, associate_id, through_day, created_by)
+  values (p_group_id, p_associate_id, p_through_day, auth.uid())
+  on conflict (associate_id) do update
+    set through_day = excluded.through_day, created_by = excluded.created_by, created_at = now();
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.absence_ack', 'associate', p_associate_id::text,
+    jsonb_build_object('through_day', p_through_day, 'before', old));
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.attendance_absence_ack(p_group_id uuid, p_associate_id uuid, p_through_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_absence_ack(p_group_id uuid, p_associate_id uuid, p_through_day date) TO authenticated;
+
+--
+-- Name: attendance_section_data(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+-- Para o chefe sem acesso ao Associados: o que a frequência do ano precisa para os avisos das seções em que é
+-- escotista hoje (seções, jovens que passaram por elas, marcas, sábados sem atividade, período e OKs da DME).
+--
+
+CREATE FUNCTION public.attendance_section_data(p_group_id uuid, p_year integer) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  with my_sections as (
+    select distinct f.section_id
+    from public.memberships m
+    join public.associates me on me.id = m.associate_id and me.active
+    join public.associate_functions f on f.associate_id = me.id
+    where m.group_id = p_group_id and m.user_id = auth.uid()
+      and f.kind = 'escotista' and f.section_id is not null
+      and (f.started_on is null or f.started_on <= current_date)
+      and (f.ended_on is null or f.ended_on >= current_date)
+  ),
+  youth as (
+    select a.* from public.associates a
+    where a.group_id = p_group_id and a.branch <> 'adulto' and a.deletion_due_on is null
+      and (a.section_id in (select section_id from my_sections)
+        or exists (select 1 from public.associate_moves mv where mv.associate_id = a.id
+          and (mv.from_section_id in (select section_id from my_sections) or mv.to_section_id in (select section_id from my_sections))))
+  )
+  select jsonb_build_object(
+    'sections', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'branch', s.branch, 'active', s.active))
+      from public.sections s where s.id in (select section_id from my_sections)), '[]'::jsonb),
+    'people', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', y.id, 'name', y.name, 'nickname', y.nickname, 'branch', y.branch, 'active', y.active, 'section_id', y.section_id,
+        'joined_on', y.joined_on, 'left_on', case when y.active then null else (select max(mm.movement_date) from public.associate_movements mm where mm.associate_id = y.id and mm.kind = 'saida') end, 'transition_started_on', y.transition_started_on,
+        'moves', coalesce((select jsonb_agg(jsonb_build_object('move_date', mv.move_date, 'from_section_id', mv.from_section_id,
+            'to_section_id', mv.to_section_id, 'to_branch', mv.to_branch)) from public.associate_moves mv where mv.associate_id = y.id), '[]'::jsonb),
+        'movements', coalesce((select jsonb_agg(jsonb_build_object('movement_date', mm.movement_date, 'kind', mm.kind))
+            from public.associate_movements mm where mm.associate_id = y.id), '[]'::jsonb)))
+      from youth y), '[]'::jsonb),
+    'marks', coalesce((select jsonb_agg(jsonb_build_object('associate_id', k.associate_id, 'section_id', k.section_id,
+        'day', k.day, 'mark', k.mark, 'review_status', k.review_status))
+      from public.attendance_youth_marks k
+      where k.group_id = p_group_id and k.section_id in (select section_id from my_sections)
+        and extract(year from k.day) = p_year), '[]'::jsonb),
+    'offDays', coalesce((select jsonb_agg(jsonb_build_object('section_id', o.section_id, 'day', o.day))
+      from public.attendance_section_off o
+      where o.section_id in (select section_id from my_sections) and extract(year from o.day) = p_year), '[]'::jsonb),
+    'period', (select jsonb_build_object('startsOn', p.starts_on, 'endsOn', p.ends_on)
+      from public.attendance_periods p where p.group_id = p_group_id and p.year = p_year),
+    'acks', coalesce((select jsonb_agg(jsonb_build_object('associate_id', c.associate_id, 'through_day', c.through_day))
+      from public.attendance_absence_acks c where c.associate_id in (select id from youth)), '[]'::jsonb));
+$$;
+
+REVOKE ALL ON FUNCTION public.attendance_section_data(p_group_id uuid, p_year integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_section_data(p_group_id uuid, p_year integer) TO authenticated;
+
+--
 
 
 

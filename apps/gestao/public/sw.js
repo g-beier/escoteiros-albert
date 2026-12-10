@@ -3,7 +3,8 @@
  *
  * Guarda, por versão do app (`?v=<build>` no registro; versão nova apaga tudo o que a anterior guardou):
  * - os arquivos do Next (/_next/static, nome com hash), os ícones e a página "Sem conexão" (/offline.html);
- * - as telas do registro rápido em PAGES (menu, lançamento, material novo, associado novo), para abrirem sem sinal. São
+ * - as telas do registro rápido em PAGES (menu, lançamento, material novo, associado novo, frequência), para abrirem
+ *   sem sinal. São
  *   páginas da pessoa logada, com dados do grupo (formas de pagamento, divisões, famílias, seções): ficam só no
  *   cache deste aparelho, nunca em cache compartilhado, e são apagadas ao sair da conta ou ao abrir o login. Com rede,
  *   sempre a versão do servidor (e a cópia é atualizada); sem rede, a cópia. O app pede para pré-carregar (mensagem
@@ -25,7 +26,9 @@ const PAGES_CACHE = `${VERSION}-paginas`;
 const SHELL = ["/offline.html", "/icons/icon-192.png"];
 /** Telas que abrem sem sinal (as que registram pela fila). */
 // No dev (`modo=dev`), nenhuma: o carregador do Turbopack precisa do servidor e a tela abriria sem funcionar.
-const PAGES = DEV ? [] : ["/rapido", "/rapido/lancamento", "/rapido/inventario/novo", "/rapido/associado"];
+const PAGES = DEV
+  ? []
+  : ["/rapido", "/rapido/lancamento", "/rapido/inventario/novo", "/rapido/associado", "/rapido/frequencia"];
 /** Páginas de mês do acompanhamento das Ações: a do mês atual (pré-carregada) e as últimas abertas com sinal. */
 const MONTH = /^\/acoes\/mes\/\d{4}-\d{2}$/;
 const MONTH_INDEX = "/acoes/mes";

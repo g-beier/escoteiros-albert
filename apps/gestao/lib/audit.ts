@@ -149,6 +149,7 @@ const ACTION_TITLES: Record<string, string> = {
   "attendance.day_off": "Marcou sábado sem atividade",
   "attendance.period_set": "Mudou o período de atividades dos jovens",
   "attendance.settings_set": "Mudou a frequência a destacar dos adultos",
+  "attendance.absence_ack": "Deu OK no alerta de faltas",
   "attendance.day_on": "Desfez sábado sem atividade",
   "attendance.session_created": "Incluiu lançamento de frequência",
   "attendance.session_updated": "Alterou lançamento de frequência",

@@ -61,6 +61,11 @@ export type GridRow = {
   tag?: string;
   /** Adultos: % de presença no ano. */
   percent?: number | null;
+  /**
+   * Jovens ativos: último sábado já visto pela DME no alerta de faltas ("" = nenhum OK). A grade conta as faltas a
+   * partir das marcas que mostra (countAbsences), então o alerta acompanha cada marca. Ausente = não conta (inativo).
+   */
+  ackThrough?: string;
   cells: GridCell[];
 };
 
@@ -91,6 +96,8 @@ export function youthGrid(input: {
   offDays: { section_id: string; day: string }[];
   hidden: Set<string>;
   onlyReview: boolean;
+  /** OKs da DME no alerta de faltas: associado → último sábado visto. */
+  acks?: Map<string, string>;
 }): { columns: GridColumn[]; groups: GridGroup[]; review: number } {
   const days = periodSaturdays(input.year, input.period ?? null);
   const columns: GridColumn[] = days.map((day, i) => ({
@@ -127,6 +134,7 @@ export function youthGrid(input: {
           name: titleName(row.person.name),
           fullName: titleName(row.person.name),
           tag: row.transition ? "em transição" : undefined,
+          ackThrough: row.person.active ? (input.acks?.get(row.person.id) ?? "") : undefined,
           cells: row.cells.map((c) => ({
             mark: c.mark,
             derived: c.derived,
