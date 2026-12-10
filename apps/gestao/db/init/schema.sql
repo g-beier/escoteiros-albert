@@ -1776,6 +1776,7 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
         when 'relative' then (select x.name from public.relatives x where x.id = e.entity_id::uuid)
         when 'control_item' then (select x.name from public.control_items x where x.id = e.entity_id::uuid)
         when 'section' then (select x.name from public.sections x where x.id = e.entity_id::uuid)
+        when 'attendance_session' then (select to_char(x.day, 'DD/MM/YYYY') || coalesce(' ' || x.label, '') from public.attendance_sessions x where x.id = e.entity_id::uuid)
         when 'patrol' then (select x.name from public.patrols x where x.id = e.entity_id::uuid)
         when 'ledger_entry' then (select x.name from public.ledger_entries x where x.id = e.entity_id::uuid)
         when 'category' then (select x.code || ' ' || x.name from public.categories x where x.id = e.entity_id::uuid)
@@ -1809,7 +1810,7 @@ CREATE FUNCTION public.audit_module(p_action text) RETURNS text
     when split_part(p_action, '.', 1) in ('ledger_entry', 'account', 'category', 'debt', 'debt_account', 'fee', 'payment_method',
       'reconciliation', 'statement', 'statement_line', 'import_profile', 'donation_signature', 'donation_receipt', 'registration') then 'financeiro'
     when split_part(p_action, '.', 1) in ('associate', 'associates', 'relative', 'control_status', 'control_item', 'control_items', 'section',
-      'patrol') then 'associados'
+      'patrol', 'attendance') then 'associados'
     else 'geral'
   end;
 $$;
@@ -4567,6 +4568,8 @@ begin
       when 'responsaveis' then public.import_relatives(p_group_id, rows)
       when 'controle' then public.import_controls(p_group_id, rows)
       when 'vida-escoteira' then public.import_life(p_group_id, rows)
+      when 'frequencia-jovens' then public.import_attendance_youth(p_group_id, rows)
+      when 'frequencia-adultos' then public.import_attendance_adult(p_group_id, rows)
       when 'inventario-familias' then public.import_inventory_families(p_group_id, rows)
       when 'inventario-divisoes' then public.import_inventory_divisions(p_group_id, rows)
       when 'inventario-lotes' then public.import_inventory_lots(p_group_id, rows)
@@ -10105,6 +10108,15 @@ begin
     update public.associate_moves set from_section_id = target.id where from_section_id = origin.id;
     update public.associate_moves set to_section_id = target.id where to_section_id = origin.id;
 
+    -- Frequência: marca repetida no mesmo sábado, fica a do destino.
+    delete from public.attendance_youth_marks o where o.section_id = origin.id
+      and exists (select 1 from public.attendance_youth_marks t
+                  where t.section_id = target.id and t.associate_id = o.associate_id and t.day = o.day);
+    update public.attendance_youth_marks set section_id = target.id where section_id = origin.id;
+    delete from public.attendance_section_off o where o.section_id = origin.id
+      and exists (select 1 from public.attendance_section_off t where t.section_id = target.id and t.day = o.day);
+    update public.attendance_section_off set section_id = target.id where section_id = origin.id;
+
     -- Ações: vínculos repetidos ficam um só; marcas em conflito, fica a do destino.
     delete from public.task_sections o where o.section_id = origin.id
       and exists (select 1 from public.task_sections t where t.section_id = target.id and t.task_id = o.task_id);
@@ -10210,6 +10222,8 @@ CREATE FUNCTION public.section_link_counts(p_section_id uuid) RETURNS jsonb
     'events', (select count(*) from public.task_event_sections where section_id = p_section_id),
     'months', (select count(*) from public.task_plan_months where service_section_id = p_section_id),
     'bookings', (select count(*) from public.task_space_bookings where section_id = p_section_id),
+    'attendance', (select count(*) from public.attendance_youth_marks where section_id = p_section_id)
+                + (select count(*) from public.attendance_section_off where section_id = p_section_id),
     'responsibles', (select count(*) from public.task_responsibles r join public.task_areas a on a.id = r.area_id
                      where a.section_id = p_section_id)
   );
@@ -24551,6 +24565,579 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,DELETE,UPDATE ON T
 
 --
 -- PostgreSQL database dump complete
+
+--
+-- Frequência (Associados, 071): presença dos jovens nos sábados de atividade, por seção, e dos adultos nos
+-- lançamentos (data + rótulo) feitos pelo Editor. Escritas só pelas funções attendance_* (Editor do Associados);
+-- leitura por quem lê Associados. Marca ausente = célula vazia (jovens: sem marca; adultos: a confirmar).
+--
+
+CREATE TABLE public.attendance_youth_marks (
+    group_id uuid NOT NULL,
+    associate_id uuid NOT NULL,
+    section_id uuid NOT NULL,
+    day date NOT NULL,
+    mark text NOT NULL,
+    review_status text DEFAULT 'revisado'::text NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_youth_marks_mark_check CHECK ((mark = ANY (ARRAY['ok'::text, 'f'::text, 'fj'::text, 'averiguar'::text, 'na'::text]))),
+    CONSTRAINT attendance_youth_marks_review_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text]))),
+    CONSTRAINT attendance_youth_marks_saturday CHECK ((EXTRACT(isodow FROM day) = (6)::numeric))
+);
+
+CREATE TABLE public.attendance_section_off (
+    group_id uuid NOT NULL,
+    section_id uuid NOT NULL,
+    day date NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_section_off_saturday CHECK ((EXTRACT(isodow FROM day) = (6)::numeric))
+);
+
+CREATE TABLE public.attendance_sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_id uuid NOT NULL,
+    day date NOT NULL,
+    label text,
+    "position" integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_sessions_label_check CHECK (((char_length(label) >= 1) AND (char_length(label) <= 40)))
+);
+
+CREATE TABLE public.attendance_adult_marks (
+    group_id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    associate_id uuid NOT NULL,
+    mark text NOT NULL,
+    review_status text DEFAULT 'revisado'::text NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_adult_marks_mark_check CHECK ((mark = ANY (ARRAY['sim'::text, 'nao'::text, 'na'::text]))),
+    CONSTRAINT attendance_adult_marks_review_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text])))
+);
+
+ALTER TABLE ONLY public.attendance_youth_marks
+    ADD CONSTRAINT attendance_youth_marks_pkey PRIMARY KEY (associate_id, section_id, day);
+ALTER TABLE ONLY public.attendance_section_off
+    ADD CONSTRAINT attendance_section_off_pkey PRIMARY KEY (section_id, day);
+ALTER TABLE ONLY public.attendance_sessions
+    ADD CONSTRAINT attendance_sessions_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.attendance_adult_marks
+    ADD CONSTRAINT attendance_adult_marks_pkey PRIMARY KEY (session_id, associate_id);
+
+CREATE INDEX attendance_youth_marks_group_day_idx ON public.attendance_youth_marks USING btree (group_id, day);
+CREATE INDEX attendance_section_off_group_day_idx ON public.attendance_section_off USING btree (group_id, day);
+CREATE INDEX attendance_sessions_group_day_idx ON public.attendance_sessions USING btree (group_id, day);
+CREATE INDEX attendance_adult_marks_associate_idx ON public.attendance_adult_marks USING btree (associate_id);
+
+ALTER TABLE ONLY public.attendance_youth_marks
+    ADD CONSTRAINT attendance_youth_marks_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_youth_marks
+    ADD CONSTRAINT attendance_youth_marks_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_youth_marks
+    ADD CONSTRAINT attendance_youth_marks_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_section_off
+    ADD CONSTRAINT attendance_section_off_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_section_off
+    ADD CONSTRAINT attendance_section_off_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_sessions
+    ADD CONSTRAINT attendance_sessions_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_adult_marks
+    ADD CONSTRAINT attendance_adult_marks_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_adult_marks
+    ADD CONSTRAINT attendance_adult_marks_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.attendance_sessions(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.attendance_adult_marks
+    ADD CONSTRAINT attendance_adult_marks_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
+
+ALTER TABLE public.attendance_youth_marks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_section_off ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_adult_marks ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "associates readers read youth attendance" ON public.attendance_youth_marks FOR SELECT
+  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+CREATE POLICY "associates readers read section off days" ON public.attendance_section_off FOR SELECT
+  USING (public.can_read_associates(group_id));
+CREATE POLICY "associates readers read attendance sessions" ON public.attendance_sessions FOR SELECT
+  USING (public.can_read_associates(group_id));
+CREATE POLICY "associates readers read adult attendance" ON public.attendance_adult_marks FOR SELECT
+  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+
+GRANT SELECT ON TABLE public.attendance_youth_marks TO authenticated;
+GRANT SELECT ON TABLE public.attendance_section_off TO authenticated;
+GRANT SELECT ON TABLE public.attendance_sessions TO authenticated;
+GRANT SELECT ON TABLE public.attendance_adult_marks TO authenticated;
+
+--
+-- Name: attendance_youth_set(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+-- Grava (ou limpa, com p_mark nulo) a mesma marca em várias células [{associate_id, section_id, day}].
+-- Mudar a marca não mexe na revisão; uma marca nova nasce revisada.
+--
+
+CREATE FUNCTION public.attendance_youth_set(p_group_id uuid, p_cells jsonb, p_mark text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare changed integer := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_mark is not null and p_mark not in ('ok', 'f', 'fj', 'averiguar', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
+  if jsonb_typeof(p_cells) <> 'array' or jsonb_array_length(p_cells) = 0 or jsonb_array_length(p_cells) > 5000 then
+    raise exception 'celulas_de_frequencia_invalidas';
+  end if;
+  if exists (select 1 from (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c
+      where c.associate_id is null or c.section_id is null or c.day is null or extract(isodow from c.day) <> 6
+        or not exists (select 1 from public.associates a where a.id = c.associate_id and a.group_id = p_group_id
+                       and a.deletion_due_on is null)
+        or not exists (select 1 from public.sections s where s.id = c.section_id and s.group_id = p_group_id)) then
+    raise exception 'celulas_de_frequencia_invalidas';
+  end if;
+
+  if p_mark is null then
+    delete from public.attendance_youth_marks m using (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c
+      where m.associate_id = c.associate_id and m.section_id = c.section_id and m.day = c.day;
+    get diagnostics changed = row_count;
+  else
+    insert into public.attendance_youth_marks (group_id, associate_id, section_id, day, mark, updated_by)
+      select p_group_id, c.associate_id, c.section_id, c.day, p_mark, auth.uid() from (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c
+    on conflict (associate_id, section_id, day) do update
+      set mark = excluded.mark, updated_by = excluded.updated_by, updated_at = now()
+      where public.attendance_youth_marks.mark is distinct from excluded.mark;
+    get diagnostics changed = row_count;
+  end if;
+
+  if changed > 0 then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'attendance.youth_set', 'attendance', p_group_id::text, jsonb_build_object(
+      'mark', p_mark, 'count', changed,
+      'days', (select jsonb_agg(distinct c.day order by c.day) from (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c),
+      'sections', (select jsonb_agg(distinct s.name) from (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c join public.sections s on s.id = c.section_id),
+      'names', (select jsonb_agg(distinct a.name) from (select distinct x.associate_id, x.section_id, x.day from jsonb_to_recordset(p_cells) as x(associate_id uuid, section_id uuid, day date)) c join public.associates a on a.id = c.associate_id)));
+  end if;
+  return changed;
+end;
+$$;
+
+--
+-- Name: attendance_section_off_set(uuid, date, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Sábado sem atividade numa seção (a coluna fica apagada só nela). As marcas já dadas ficam guardadas.
+--
+
+CREATE FUNCTION public.attendance_section_off_set(p_section_id uuid, p_day date, p_off boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare s public.sections%rowtype; changed integer;
+begin
+  select * into s from public.sections where id = p_section_id;
+  if s.id is null or not public.can_manage_associates(s.group_id) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if p_day is null or extract(isodow from p_day) <> 6 then raise exception 'frequencia_so_aos_sabados'; end if;
+  if p_off then
+    insert into public.attendance_section_off (group_id, section_id, day, created_by)
+      values (s.group_id, s.id, p_day, auth.uid()) on conflict do nothing;
+  else
+    delete from public.attendance_section_off where section_id = s.id and day = p_day;
+  end if;
+  get diagnostics changed = row_count;
+  if changed > 0 then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (s.group_id, auth.uid(), case when p_off then 'attendance.day_off' else 'attendance.day_on' end,
+      'section', s.id::text, jsonb_build_object('name', s.name, 'day', p_day));
+  end if;
+end;
+$$;
+
+--
+-- Name: attendance_adult_set(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+-- Grava (ou limpa = a confirmar) a mesma marca em várias células [{session_id, associate_id}].
+--
+
+CREATE FUNCTION public.attendance_adult_set(p_group_id uuid, p_cells jsonb, p_mark text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare changed integer := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_mark is not null and p_mark not in ('sim', 'nao', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
+  if jsonb_typeof(p_cells) <> 'array' or jsonb_array_length(p_cells) = 0 or jsonb_array_length(p_cells) > 5000 then
+    raise exception 'celulas_de_frequencia_invalidas';
+  end if;
+  if exists (select 1 from (select distinct x.session_id, x.associate_id from jsonb_to_recordset(p_cells) as x(session_id uuid, associate_id uuid)) c
+      where not exists (select 1 from public.attendance_sessions s where s.id = c.session_id and s.group_id = p_group_id)
+        or not exists (select 1 from public.associates a where a.id = c.associate_id and a.group_id = p_group_id
+                       and a.deletion_due_on is null)) then
+    raise exception 'celulas_de_frequencia_invalidas';
+  end if;
+
+  if p_mark is null then
+    delete from public.attendance_adult_marks m using (select distinct x.session_id, x.associate_id from jsonb_to_recordset(p_cells) as x(session_id uuid, associate_id uuid)) c
+      where m.session_id = c.session_id and m.associate_id = c.associate_id;
+    get diagnostics changed = row_count;
+  else
+    insert into public.attendance_adult_marks (group_id, session_id, associate_id, mark, updated_by)
+      select p_group_id, c.session_id, c.associate_id, p_mark, auth.uid() from (select distinct x.session_id, x.associate_id from jsonb_to_recordset(p_cells) as x(session_id uuid, associate_id uuid)) c
+    on conflict (session_id, associate_id) do update
+      set mark = excluded.mark, updated_by = excluded.updated_by, updated_at = now()
+      where public.attendance_adult_marks.mark is distinct from excluded.mark;
+    get diagnostics changed = row_count;
+  end if;
+
+  if changed > 0 then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'attendance.adult_set', 'attendance', p_group_id::text, jsonb_build_object(
+      'mark', p_mark, 'count', changed,
+      'sessions', (select jsonb_agg(distinct jsonb_build_object('day', s.day, 'label', s.label))
+                   from (select distinct x.session_id, x.associate_id from jsonb_to_recordset(p_cells) as x(session_id uuid, associate_id uuid)) c join public.attendance_sessions s on s.id = c.session_id),
+      'names', (select jsonb_agg(distinct a.name) from (select distinct x.session_id, x.associate_id from jsonb_to_recordset(p_cells) as x(session_id uuid, associate_id uuid)) c join public.associates a on a.id = c.associate_id)));
+  end if;
+  return changed;
+end;
+$$;
+
+--
+-- Name: attendance_session_save(uuid, uuid, date, text); Type: FUNCTION; Schema: public; Owner: -
+-- Lançamento de adultos (coluna): data e rótulo opcional. Sem id: cria, depois dos que já existem na data.
+--
+
+CREATE FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day date, p_label text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare s public.attendance_sessions%rowtype; clean_label text := nullif(trim(coalesce(p_label, '')), ''); new_id uuid;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_day is null then raise exception 'informe_a_data'; end if;
+  if char_length(clean_label) > 40 then raise exception 'rotulo_do_lancamento_longo'; end if;
+  if p_id is null then
+    insert into public.attendance_sessions (group_id, day, label, position, created_by)
+    values (p_group_id, p_day, clean_label,
+      coalesce((select max(position) + 1 from public.attendance_sessions where group_id = p_group_id and day = p_day), 0),
+      auth.uid())
+    returning id into new_id;
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'attendance.session_created', 'attendance_session', new_id::text,
+      jsonb_build_object('day', p_day, 'label', clean_label));
+    return new_id;
+  end if;
+  select * into s from public.attendance_sessions where id = p_id and group_id = p_group_id for update;
+  if s.id is null then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  if s.day is not distinct from p_day and s.label is not distinct from clean_label then return s.id; end if;
+  update public.attendance_sessions set day = p_day, label = clean_label,
+    position = case when s.day = p_day then s.position else
+      coalesce((select max(position) + 1 from public.attendance_sessions where group_id = p_group_id and day = p_day), 0) end
+  where id = s.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.session_updated', 'attendance_session', s.id::text,
+    jsonb_build_object('before', jsonb_build_object('day', s.day, 'label', s.label),
+                       'after', jsonb_build_object('day', p_day, 'label', clean_label)));
+  return s.id;
+end;
+$$;
+
+--
+-- Name: attendance_session_delete(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.attendance_session_delete(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare s public.attendance_sessions%rowtype; marks integer;
+begin
+  select * into s from public.attendance_sessions where id = p_id;
+  if s.id is null or not public.can_manage_associates(s.group_id) then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  select count(*) into marks from public.attendance_adult_marks where session_id = s.id;
+  delete from public.attendance_sessions where id = s.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (s.group_id, auth.uid(), 'attendance.session_deleted', 'attendance_session', s.id::text,
+    jsonb_build_object('before', jsonb_build_object('day', s.day, 'label', s.label), 'marks', marks));
+end;
+$$;
+
+--
+-- Name: attendance_review_set(uuid, jsonb, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+-- Marca (ou desmarca) "para revisar" nas marcas existentes: jovens [{associate_id, section_id, day}],
+-- adultos [{session_id, associate_id}]. Células sem marca ficam de fora.
+--
+
+CREATE FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_adult jsonb, p_status text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare youth integer := 0; adult integer := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_status not in ('para_revisar', 'revisado') then raise exception 'situacao_de_revisao_invalida'; end if;
+  update public.attendance_youth_marks m set review_status = p_status
+    from jsonb_array_elements(coalesce(p_youth, '[]'::jsonb)) c
+    where m.group_id = p_group_id and m.associate_id = (c ->> 'associate_id')::uuid
+      and m.section_id = (c ->> 'section_id')::uuid and m.day = (c ->> 'day')::date and m.review_status <> p_status;
+  get diagnostics youth = row_count;
+  update public.attendance_adult_marks m set review_status = p_status
+    from jsonb_array_elements(coalesce(p_adult, '[]'::jsonb)) c
+    where m.group_id = p_group_id and m.session_id = (c ->> 'session_id')::uuid
+      and m.associate_id = (c ->> 'associate_id')::uuid and m.review_status <> p_status;
+  get diagnostics adult = row_count;
+  if youth + adult > 0 then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), case when p_status = 'revisado' then 'attendance.reviewed' else 'attendance.flagged' end,
+      'attendance', p_group_id::text, jsonb_build_object('youth', youth, 'adult', adult));
+  end if;
+  return youth + adult;
+end;
+$$;
+
+--
+-- Name: attendance_adult_areas(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Áreas das Ações que não são de seção, com os membros, para agrupar os dirigentes na frequência
+-- (quem lê Associados pode não ler as Ações).
+--
+
+CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select a.id, a.name, a.short, a.position, a.color, m.associate_id
+  from public.task_areas a
+  join public.task_area_members m on m.area_id = a.id
+  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.section_id is null
+  order by a.position, a.name;
+$$;
+
+REVOKE ALL ON FUNCTION public.attendance_youth_set(p_group_id uuid, p_cells jsonb, p_mark text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_youth_set(p_group_id uuid, p_cells jsonb, p_mark text) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_section_off_set(p_section_id uuid, p_day date, p_off boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_section_off_set(p_section_id uuid, p_day date, p_off boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_adult_set(p_group_id uuid, p_cells jsonb, p_mark text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_adult_set(p_group_id uuid, p_cells jsonb, p_mark text) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day date, p_label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day date, p_label text) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_session_delete(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_session_delete(p_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_adult jsonb, p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_adult jsonb, p_status text) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_adult_areas(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_adult_areas(p_group_id uuid) TO authenticated;
+
+--
+-- Name: import_attendance_youth(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- frequencia-jovens.csv: marcas em lote por valor (attendance_youth_set); sem pessoa + sem_atividade = sábado sem atividade.
+--
+
+CREATE FUNCTION public.import_attendance_youth(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb; v_section uuid; v_day date; v_person uuid; v_mark text;
+  cells jsonb := '{}'::jsonb; chunk jsonb; marks int := 0; off int := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      v_section := public.import_task_section(p_group_id, r);
+      if v_section is null then raise exception 'informe_a_secao'; end if;
+      v_day := (r->>'date')::date;
+      if v_day is null or extract(isodow from v_day) <> 6 then raise exception 'frequencia_so_aos_sabados'; end if;
+      v_mark := r->>'mark';
+      if v_mark = 'sem_atividade' then
+        perform public.attendance_section_off_set(v_section, v_day, true);
+        off := off + 1;
+      else
+        if v_mark not in ('ok', 'f', 'fj', 'averiguar', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
+        v_person := public.import_cited_associate(p_group_id, r);
+        cells := jsonb_set(cells, array[v_mark], coalesce(cells->v_mark, '[]'::jsonb)
+          || jsonb_build_array(jsonb_build_object('associate_id', v_person, 'section_id', v_section, 'day', v_day)));
+      end if;
+    exception when others then
+      raise exception '%', public.err('frequencia_jovens_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  for v_mark in select jsonb_object_keys(cells) loop
+    for chunk in
+      select jsonb_agg(value) from (select value, (ordinality - 1) / 5000 as part
+        from jsonb_array_elements(cells->v_mark) with ordinality) x group by part
+    loop
+      marks := marks + public.attendance_youth_set(p_group_id, chunk, v_mark);
+    end loop;
+  end loop;
+  return jsonb_build_object('marcas', marks, 'sabados_sem_atividade', off);
+end;
+$$;
+
+
+--
+-- Name: import_attendance_adult(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- frequencia-adultos.csv: o lançamento é data + rótulo (cria o que falta); marcas em lote por valor.
+--
+
+CREATE FUNCTION public.import_attendance_adult(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb; v_session uuid; v_day date; v_label text; v_person uuid; v_mark text;
+  cells jsonb := '{}'::jsonb; chunk jsonb; marks int := 0; created int := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      v_day := (r->>'date')::date;
+      if v_day is null then raise exception 'informe_a_data'; end if;
+      v_label := nullif(trim(coalesce(r->>'label', '')), '');
+      select s.id into v_session from public.attendance_sessions s
+        where s.group_id = p_group_id and s.day = v_day
+          and lower(coalesce(s.label, '')) = lower(coalesce(v_label, ''))
+        order by s.position limit 1;
+      if v_session is null then
+        v_session := public.attendance_session_save(p_group_id, null, v_day, v_label);
+        created := created + 1;
+      end if;
+      v_mark := nullif(r->>'mark', '');
+      if v_mark is not null then
+        if v_mark not in ('sim', 'nao', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
+        v_person := public.import_cited_associate(p_group_id, r);
+        cells := jsonb_set(cells, array[v_mark], coalesce(cells->v_mark, '[]'::jsonb)
+          || jsonb_build_array(jsonb_build_object('session_id', v_session, 'associate_id', v_person)));
+      end if;
+    exception when others then
+      raise exception '%', public.err('frequencia_adultos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  for v_mark in select jsonb_object_keys(cells) loop
+    for chunk in
+      select jsonb_agg(value) from (select value, (ordinality - 1) / 5000 as part
+        from jsonb_array_elements(cells->v_mark) with ordinality) x group by part
+    loop
+      marks := marks + public.attendance_adult_set(p_group_id, chunk, v_mark);
+    end loop;
+  end loop;
+  return jsonb_build_object('lancamentos', created, 'marcas', marks);
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.import_attendance_youth(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.import_attendance_adult(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+--
+-- Name: attendance_periods; Type: TABLE; Schema: public; Owner: -
+-- Período de atividades dos jovens no ano: a grade mostra só os sábados entre o primeiro e o último.
+--
+
+CREATE TABLE public.attendance_periods (
+    group_id uuid NOT NULL,
+    year integer NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_periods_order CHECK ((starts_on <= ends_on)),
+    CONSTRAINT attendance_periods_year CHECK (((EXTRACT(year FROM starts_on) = (year)::numeric) AND (EXTRACT(year FROM ends_on) = (year)::numeric)))
+);
+
+ALTER TABLE ONLY public.attendance_periods
+    ADD CONSTRAINT attendance_periods_pkey PRIMARY KEY (group_id, year);
+ALTER TABLE ONLY public.attendance_periods
+    ADD CONSTRAINT attendance_periods_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE public.attendance_periods ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "associates readers read attendance periods" ON public.attendance_periods FOR SELECT
+  USING (public.can_read_associates(group_id));
+GRANT SELECT ON TABLE public.attendance_periods TO authenticated;
+
+--
+-- Name: attendance_period_set(uuid, integer, date, date); Type: FUNCTION; Schema: public; Owner: -
+-- Grava o período do ano (sem datas = o ano inteiro).
+--
+
+CREATE FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare old public.attendance_periods%rowtype;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if (p_starts_on is null) <> (p_ends_on is null)
+     or (p_starts_on is not null and (p_starts_on > p_ends_on
+       or extract(year from p_starts_on) <> p_year or extract(year from p_ends_on) <> p_year)) then
+    raise exception 'periodo_de_frequencia_invalido';
+  end if;
+  select * into old from public.attendance_periods where group_id = p_group_id and year = p_year for update;
+  if p_starts_on is null then
+    if old.group_id is null then return; end if;
+    delete from public.attendance_periods where group_id = p_group_id and year = p_year;
+  else
+    if old.starts_on = p_starts_on and old.ends_on = p_ends_on then return; end if;
+    insert into public.attendance_periods (group_id, year, starts_on, ends_on, updated_by)
+    values (p_group_id, p_year, p_starts_on, p_ends_on, auth.uid())
+    on conflict (group_id, year) do update
+      set starts_on = excluded.starts_on, ends_on = excluded.ends_on, updated_by = excluded.updated_by, updated_at = now();
+  end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.period_set', 'group', p_group_id::text, jsonb_build_object(
+    'year', p_year,
+    'before', case when old.group_id is null then null else jsonb_build_object('starts_on', old.starts_on, 'ends_on', old.ends_on) end,
+    'after', case when p_starts_on is null then null else jsonb_build_object('starts_on', p_starts_on, 'ends_on', p_ends_on) end));
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) TO authenticated;
+
+--
+-- Name: attendance_settings; Type: TABLE; Schema: public; Owner: -
+-- Configuração da frequência do grupo: percentual dos adultos abaixo do qual a grade destaca.
+--
+
+CREATE TABLE public.attendance_settings (
+    group_id uuid NOT NULL,
+    adult_highlight_pct integer,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_settings_pct CHECK (((adult_highlight_pct >= 1) AND (adult_highlight_pct <= 100)))
+);
+
+ALTER TABLE ONLY public.attendance_settings
+    ADD CONSTRAINT attendance_settings_pkey PRIMARY KEY (group_id);
+ALTER TABLE ONLY public.attendance_settings
+    ADD CONSTRAINT attendance_settings_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE public.attendance_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "associates readers read attendance settings" ON public.attendance_settings FOR SELECT
+  USING (public.can_read_associates(group_id));
+GRANT SELECT ON TABLE public.attendance_settings TO authenticated;
+
+--
+-- Name: attendance_settings_set(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_highlight_pct integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare old integer;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if p_adult_highlight_pct is not null and (p_adult_highlight_pct < 1 or p_adult_highlight_pct > 100) then
+    raise exception 'percentual_de_frequencia_invalido';
+  end if;
+  select adult_highlight_pct into old from public.attendance_settings where group_id = p_group_id for update;
+  if old is not distinct from p_adult_highlight_pct then return; end if;
+  insert into public.attendance_settings (group_id, adult_highlight_pct, updated_by)
+  values (p_group_id, p_adult_highlight_pct, auth.uid())
+  on conflict (group_id) do update
+    set adult_highlight_pct = excluded.adult_highlight_pct, updated_by = excluded.updated_by, updated_at = now();
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.settings_set', 'group', p_group_id::text,
+    jsonb_build_object('before', jsonb_build_object('adult_highlight_pct', old),
+                       'after', jsonb_build_object('adult_highlight_pct', p_adult_highlight_pct)));
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_highlight_pct integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_highlight_pct integer) TO authenticated;
+
 --
 
 

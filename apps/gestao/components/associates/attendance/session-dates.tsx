@@ -1,0 +1,152 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { IconCalendarPlus, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { Button } from "@geas/ui/components/button";
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
+import { cn } from "@geas/ui/lib/utils";
+import { deleteSession, saveSession } from "@/app/(associados)/associados/frequencia/actions";
+import { MONTH_LONG, isoDate, longDay } from "@/lib/associates/attendance";
+
+type SessionDay = { id: string; day: string; label: string | null; marks: number };
+
+/**
+ * Datas dos lançamentos de adultos: um calendário do ano. Clicar num dia sem lançamento inclui um; num dia com um
+ * lançamento só, tira (pede confirmação se já tem marcas). Mais de um na mesma data: "Outro nesta data" na barra da
+ * grade, com a coluna selecionada.
+ */
+export function SessionDates({ year, sessions, today }: { year: number; sessions: SessionDay[]; today: string }) {
+  const [month, setMonth] = useState(() => (today.startsWith(String(year)) ? Number(today.slice(5, 7)) - 1 : 0));
+  const [pending, startTransition] = useTransition();
+  const byDay = useMemo(() => {
+    const map = new Map<string, SessionDay[]>();
+    for (const s of sessions) map.set(s.day, [...(map.get(s.day) ?? []), s]);
+    return map;
+  }, [sessions]);
+
+  const weeks = useMemo(() => {
+    const first = new Date(Date.UTC(year, month, 1));
+    const start = new Date(first);
+    start.setUTCDate(1 - first.getUTCDay());
+    const days: { iso: string; inMonth: boolean }[] = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start);
+      d.setUTCDate(start.getUTCDate() + i);
+      days.push({ iso: isoDate(d), inMonth: d.getUTCMonth() === month });
+    }
+    return Array.from({ length: 6 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter((w) => w.some((d) => d.inMonth));
+  }, [year, month]);
+
+  const toggle = (iso: string) =>
+    startTransition(async () => {
+      const existing = byDay.get(iso) ?? [];
+      if (existing.length > 1) {
+        toast.info("Há mais de um lançamento nesta data: selecione a coluna na grade para excluir um deles.");
+        return;
+      }
+      if (existing.length === 1) {
+        const s = existing[0];
+        if (s.marks > 0) {
+          const ok = await confirmAction({
+            title: `Excluir o lançamento de ${longDay(iso)}${s.label ? ` (${s.label})` : ""}?`,
+            description: `As ${s.marks} marcas dessa coluna também são apagadas.`,
+            confirmLabel: "Excluir",
+            destructive: true,
+          });
+          if (!ok) return;
+        }
+        const result = await deleteSession(s.id);
+        if (result.error) toast.error(result.error);
+        return;
+      }
+      const result = await saveSession(null, iso, "");
+      if (result.error) toast.error(result.error);
+    });
+
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+        <IconCalendarPlus data-icon="inline-start" aria-hidden />
+        Datas
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Mês anterior"
+            disabled={month === 0}
+            onClick={() => setMonth((m) => m - 1)}
+          >
+            <IconChevronLeft />
+          </Button>
+          <p className="text-sm font-semibold capitalize" aria-live="polite">
+            {MONTH_LONG[month]} {year}
+          </p>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Próximo mês"
+            disabled={month === 11}
+            onClick={() => setMonth((m) => m + 1)}
+          >
+            <IconChevronRight />
+          </Button>
+        </div>
+        <table className="border-separate border-spacing-0.5" aria-busy={pending}>
+          <thead>
+            <tr>
+              {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
+                <th key={i} className="h-6 w-8 text-center text-[11px] font-semibold text-muted-foreground">
+                  {d}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, w) => (
+              <tr key={w}>
+                {week.map(({ iso, inMonth }) => {
+                  const count = byDay.get(iso)?.length ?? 0;
+                  const saturday = new Date(`${iso}T12:00:00Z`).getUTCDay() === 6;
+                  return (
+                    <td key={iso} className="p-0">
+                      {inMonth && (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          aria-pressed={count > 0}
+                          aria-label={`${longDay(iso)}${count ? `: ${count} ${count === 1 ? "lançamento" : "lançamentos"}` : ""}`}
+                          onClick={() => toggle(iso)}
+                          className={cn(
+                            "relative flex size-8 items-center justify-center rounded-md num text-xs tabular-nums transition-colors",
+                            count
+                              ? "bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+                              : "hover:bg-muted",
+                            !count && saturday && "font-semibold",
+                            iso === today && "ring-1 ring-ring",
+                          )}
+                        >
+                          {Number(iso.slice(8, 10))}
+                          {count > 1 && (
+                            <span className="absolute top-0.5 right-0.5 text-[11px] leading-none">{count}</span>
+                          )}
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="max-w-60 text-[11px] text-muted-foreground">
+          Clique no dia para incluir ou tirar um lançamento. O rótulo (CDE, Reunião…) se escreve na grade, com a coluna
+          selecionada.
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}

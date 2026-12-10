@@ -12,6 +12,7 @@ const zero: SectionLinkCounts = {
   months: 0,
   bookings: 0,
   responsibles: 0,
+  attendance: 0,
 };
 
 describe("sectionLinkItems", () => {

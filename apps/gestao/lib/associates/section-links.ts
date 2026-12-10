@@ -11,6 +11,8 @@ export type SectionLinkCounts = {
   months: number;
   bookings: number;
   responsibles: number;
+  /** Marcas de frequência e sábados sem atividade (071). */
+  attendance: number;
 };
 
 export type SectionDeletePreview = {
@@ -36,6 +38,7 @@ const LABELS: [keyof SectionLinkCounts, string, string][] = [
   ["responsibles", "responsabilidade da área nas Ações", "responsabilidades da área nas Ações"],
   ["months", "mês como seção de serviço", "meses como seção de serviço"],
   ["bookings", "reserva de espaço", "reservas de espaço"],
+  ["attendance", "registro de frequência", "registros de frequência"],
 ];
 
 /** "10 associados", "1 equipe"… só dos vínculos que existem. */

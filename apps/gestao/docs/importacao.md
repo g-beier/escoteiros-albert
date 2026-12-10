@@ -352,6 +352,57 @@ pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;títul
 ;Bruno Lima;02/09/2012;anotação;;;;;;;;Ficha antiga cita acampamento regional em 2021.;;
 ```
 
+### `frequencia-jovens.csv`: Frequência dos jovens
+
+- **Uma linha por:** marca de um jovem num sábado, ou sábado sem atividade de uma seção (sem pessoa).
+- **Identificação:** pessoa + seção + sábado; sem pessoa: seção + sábado.
+- **Reimportar:** Grava a marca de cada linha (troca a do app); nunca apaga. Linha sem pessoa com marca `sem atividade` marca o sábado da seção.
+- Só sábados. A seção é a do jovem naquele dia; o app mostra o histórico da seção anterior depois da passagem.
+- Sábado sem atividade vale para a seção inteira; as marcas daquele dia ficam guardadas, mas não aparecem.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | se marca diferente de sem atividade | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `seção` (ou `secao`) | sim | texto (até 60) | Seção em que o jovem estava naquele sábado (quem está em transição pode ter marca nas duas). | Alcateia Seeonee |
+| `sábado` (ou `sabado`, `data`) | sim | data dd/mm/aaaa | Data do sábado de atividade. | 07/03/2026 |
+| `marca` | sim | `OK`, `F`, `FJ`, `?`, `-`, `sem atividade` | OK (presente), F (falta), FJ (falta justificada), ? (averiguar), - (não estava: não conta falta) ou sem atividade (linha sem pessoa). | OK |
+
+Exemplo:
+
+```csv
+pessoa id;pessoa;nascimento;seção;sábado;marca
+;Ana Souza;14/05/2017;Alcateia Seeonee;07/03/2026;OK
+;Ana Souza;14/05/2017;Alcateia Seeonee;14/03/2026;FJ
+;;;Alcateia Seeonee;18/07/2026;sem atividade
+```
+
+### `frequencia-adultos.csv`: Frequência dos adultos
+
+- **Uma linha por:** marca de um adulto num lançamento (data + rótulo), ou só o lançamento (sem pessoa).
+- **Identificação:** data + lançamento + pessoa.
+- **Reimportar:** Cria os lançamentos que faltam (mesma data e rótulo = o mesmo) e grava a marca de cada linha; nunca apaga.
+- Linha sem pessoa só cria o lançamento (útil para a agenda do ano).
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `data` | sim | data dd/mm/aaaa | Data do lançamento (reunião, CDE, atividade…). Evento de vários dias: o primeiro. | 05/01/2026 |
+| `lançamento` (ou `lancamento`, `rótulo`, `rotulo`, `evento`) |  | texto (até 40) | Rótulo do lançamento (vazio = atividade do sábado). Na mesma data, rótulos diferentes são lançamentos diferentes. | Reunião diretoria |
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | se com marca | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `marca` | se com pessoa | `SIM`, `NÃO`, `-` | SIM (presente, inclusive em curso ou função em outro nível), NÃO (ausente) ou - (não se esperava). Vazio = a confirmar. | SIM |
+
+Exemplo:
+
+```csv
+data;lançamento;pessoa id;pessoa;nascimento;marca
+05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM
+05/01/2026;Reunião diretoria;;Bruno Lima;;-
+17/01/2026;Acamp. adultos;;;;
+```
+
 ### `inventario-familias.csv`: Inventário: famílias de materiais
 
 - **Uma linha por:** família.

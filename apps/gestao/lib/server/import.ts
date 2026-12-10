@@ -32,6 +32,8 @@ import {
   functionsCsv,
   itemsCsv,
   lifeCsv,
+  youthAttendanceCsv,
+  adultAttendanceCsv,
   lotsCsv,
   peopleCsv,
   relativesCsv,
@@ -87,6 +89,10 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       fees,
       debts,
       agreements,
+      youthMarks,
+      offDays,
+      sessions,
+      adultMarks,
     ] = await Promise.all([
       sql`select s.id, s.branch::text as branch, s.name, s.active from public.sections s where s.group_id = ${groupId} order by s.branch, s.name`,
       sql`select p.id, p.section_id as "sectionId", p.name, p.active from public.patrols p
@@ -155,6 +161,13 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
             (select make_date(r.year, r.month, 1)::text from public.fee_records r where r.id = d.fee_record_id) as "feeMonth"
           from public.debts d where group_id = ${groupId} order by debt_date, created_at limit 100000`,
       sql`select associate_id as "associateId", agreement from public.debt_accounts where group_id = ${groupId} and agreement is not null`,
+      sql`select associate_id as "associateId", section_id as "sectionId", day::text as day, mark
+          from public.attendance_youth_marks where group_id = ${groupId} order by day limit 200000`,
+      sql`select section_id as "sectionId", day::text as day from public.attendance_section_off where group_id = ${groupId} order by day`,
+      sql`select id, day::text as day, label, position from public.attendance_sessions where group_id = ${groupId}
+          order by day, position limit 20000`,
+      sql`select m.session_id as "sessionId", m.associate_id as "associateId", m.mark from public.attendance_adult_marks m
+          where m.group_id = ${groupId} limit 200000`,
     ]);
     return {
       sections: [...sections],
@@ -183,6 +196,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
         agreements: Object.fromEntries(agreements.map((row) => [row.associateId, row.agreement])),
       },
       quarantined: quarantined.map((row) => row.name),
+      attendance: { youth: [...youthMarks], off: [...offDays], sessions: [...sessions], adult: [...adultMarks] },
     } as unknown as ImportState;
   });
 }
@@ -608,6 +622,8 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
   responsaveis: async ({ db, groupId }) => relativesCsv(await exportRelatives(db, groupId)),
   controle: async (source) => controlsCsv(await source.state()),
   "vida-escoteira": async (source) => lifeCsv(await source.state()),
+  "frequencia-jovens": async (source) => youthAttendanceCsv(await source.state()),
+  "frequencia-adultos": async (source) => adultAttendanceCsv(await source.state()),
   "inventario-familias": async ({ db, groupId }) => familiesCsv(await exportFamilies(db, groupId)),
   "inventario-divisoes": async ({ db, groupId }) => divisionsCsv(await exportDivisions(db, groupId)),
   "inventario-lotes": async ({ db, groupId }) => lotsCsv(await exportLots(db, groupId)),

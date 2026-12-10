@@ -51,6 +51,7 @@ import type {
   StateStatus,
 } from "@/lib/import/state";
 import { cleanText, nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
+import { planAdultAttendance, planYouthAttendance } from "@/lib/import/plan-attendance";
 import { planTaskEvents, planTasks, type PlannedTask, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
@@ -1948,6 +1949,8 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   "inventario-lotes": planInventoryLots,
   "inventario-pecas": planInventoryUnits,
   "vida-escoteira": planLife,
+  "frequencia-jovens": planYouthAttendance,
+  "frequencia-adultos": planAdultAttendance,
   "itens-controle": planItems,
   controle: planControls,
   secoes: planSections,
