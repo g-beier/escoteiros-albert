@@ -1,11 +1,12 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
 import { ASSOCIATES_SETTINGS_HOME } from "@/components/associates/app-header";
 
-export type SettingsTab = "secoes" | "itens" | "excluidos" | "historico";
+export type SettingsTab = "secoes" | "itens" | "frequencia" | "excluidos" | "historico";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   secoes: "Seções e equipes",
   itens: "Itens de controle",
+  frequencia: "Frequência",
   excluidos: "Excluídos",
   historico: "Histórico",
 };
@@ -20,7 +21,8 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
 }
 
 /**
- * Configurações do Associados: Seções e equipes e Itens de controle para todos (quem edita altera); Excluídos
+ * Configurações do Associados: Seções e equipes, Itens de controle e Frequência (período de atividades, destaque dos
+ * adultos) para todos (quem edita altera); Excluídos
  * (quarentena, 018) e Histórico (067) só para o Editor (`canReview`). Importar é tela comum a todos os módulos, no menu da conta
  * (Administração).
  */

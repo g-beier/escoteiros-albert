@@ -23,7 +23,10 @@ import {
   VALUE_KIND_CHOICES,
   fileSpec,
   type FileKind,
+  YOUTH_ATTENDANCE_CHOICES,
+  ADULT_ATTENDANCE_CHOICES,
 } from "@/lib/import/contract";
+import { EMPTY_ATTENDANCE } from "@/lib/import/state";
 import type { ImportState, StateFinance, StateStatus, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
 import { partText, pendingText, rangeText } from "@/lib/import/plan-tasks";
@@ -267,6 +270,67 @@ function endCell(iso: string | null) {
   }
   date.setUTCDate(date.getUTCDate() - 1);
   return showDate(date.toISOString().slice(0, 10));
+}
+
+/** frequencia-jovens.csv: sábados sem atividade (sem pessoa) e marcas, por data, seção e nome. */
+export function youthAttendanceCsv(state: ImportState): string {
+  const attendance = state.attendance ?? EMPTY_ATTENDANCE;
+  const people = new Map(state.people.map((p) => [p.id, p]));
+  const sections = new Map(state.sections.map((section) => [section.id, section.name]));
+  const rows: { sort: string; cells: (string | null)[] }[] = [];
+  for (const o of attendance.off) {
+    const section = sections.get(o.sectionId);
+    if (section)
+      rows.push({ sort: `${o.day}|${section}|`, cells: ["", "", "", section, showDate(o.day), "sem atividade"] });
+  }
+  for (const m of attendance.youth) {
+    const p = people.get(m.associateId);
+    const section = sections.get(m.sectionId);
+    if (p && section)
+      rows.push({
+        sort: `${m.day}|${section}|${p.name}|${p.id}`,
+        cells: [
+          p.id,
+          p.name,
+          showDate(p.birth),
+          section,
+          showDate(m.day),
+          showChoice(YOUTH_ATTENDANCE_CHOICES, m.mark),
+        ],
+      });
+  }
+  rows.sort((a, b) => a.sort.localeCompare(b.sort, "pt-BR"));
+  return writeImportCsv(
+    header("frequencia-jovens"),
+    rows.map((row) => row.cells),
+  );
+}
+
+/** frequencia-adultos.csv: cada lançamento na ordem da data; sem marcas, uma linha só com o lançamento. */
+export function adultAttendanceCsv(state: ImportState): string {
+  const attendance = state.attendance ?? EMPTY_ATTENDANCE;
+  const people = new Map(state.people.map((p) => [p.id, p]));
+  const bySession = new Map<string, typeof attendance.adult>();
+  for (const m of attendance.adult) bySession.set(m.sessionId, [...(bySession.get(m.sessionId) ?? []), m]);
+  const sessions = [...attendance.sessions].sort((a, b) => a.day.localeCompare(b.day) || a.position - b.position);
+  const rows: (string | null)[][] = [];
+  for (const session of sessions) {
+    const marks = (bySession.get(session.id) ?? [])
+      .map((m) => ({ m, p: people.get(m.associateId) }))
+      .filter((x) => x.p)
+      .sort((a, b) => a.p!.name.localeCompare(b.p!.name, "pt-BR") || a.p!.id.localeCompare(b.p!.id));
+    if (!marks.length) rows.push([showDate(session.day), session.label ?? "", "", "", "", ""]);
+    for (const { m, p } of marks)
+      rows.push([
+        showDate(session.day),
+        session.label ?? "",
+        p!.id,
+        p!.name,
+        showDate(p!.birth),
+        showChoice(ADULT_ATTENDANCE_CHOICES, m.mark),
+      ]);
+  }
+  return writeImportCsv(header("frequencia-adultos"), rows);
 }
 
 export function lifeCsv(state: ImportState): string {
@@ -928,6 +992,8 @@ export const EXPORTABLE = [
   "responsaveis",
   "controle",
   "vida-escoteira",
+  "frequencia-jovens",
+  "frequencia-adultos",
   "inventario-familias",
   "inventario-divisoes",
   "inventario-lotes",

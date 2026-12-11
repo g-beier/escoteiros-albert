@@ -22,7 +22,8 @@ export function connectionOptions() {
     connect_timeout: 15,
     onnotice: () => {},
     types: TYPES,
-    connection: { application_name: "gestao" },
+    // fuso do grupo em toda sessão (além do `alter database` do init): `current_date` no SQL = "hoje" do app
+    connection: { application_name: "gestao", TimeZone: "America/Sao_Paulo" },
   };
 }
 

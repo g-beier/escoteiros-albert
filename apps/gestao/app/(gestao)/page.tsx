@@ -21,6 +21,11 @@ import { ListCard } from "@geas/ui/components/stat-card";
 import { cn } from "@geas/ui/lib/utils";
 import { RegistrationExpiryRow } from "@/components/associates/registration-expiry-row";
 import { HomeAssociateAlertRow } from "@/components/associates/home-alert-row";
+import {
+  NO_ATTENDANCE_ALERTS,
+  attendanceAlerts,
+  sectionAttendanceAlerts,
+} from "@/lib/server/associates/attendance-alerts";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { GlobalSearch } from "@/components/shell/global-search";
@@ -113,6 +118,19 @@ export default async function Home({
       ? receiptsData.pendingBefore(db, groupId, monthStart(today))
       : Promise.resolve(0),
   ]);
+  // Frequência: a DME (área "educativos" nos avisos) vê todas as seções, os adultos e dá OK nas faltas; o escotista,
+  // só as próprias seções (com ou sem acesso ao Associados).
+  const attendanceDme = associatesFull && showEducationalAlerts;
+  const attendanceSections = associatesFull && !attendanceDme ? associates.sections.map((section) => section.id) : [];
+  const attendance = attendanceDme
+    ? await attendanceAlerts(db, groupId, today, { sectionIds: null, adults: true })
+    : attendanceSections.length
+      ? await attendanceAlerts(db, groupId, today, { sectionIds: new Set(attendanceSections), adults: false })
+      : !associatesFull && member.associateId
+        ? await sectionAttendanceAlerts(db, groupId, today)
+        : NO_ATTENDANCE_ALERTS;
+  // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
+  const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : `${homeHref}#attention-title`;
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
@@ -274,6 +292,28 @@ export default async function Home({
           plural(associates.pending.adulto, "pendência no controle dos adultos", "pendências no controle dos adultos") +
           controlScope,
         href: `/associados/controle?publico=adultos&pendencias=1${controlFilter}`,
+      },
+      ...attendance.sections.map((pending) => ({
+        module: "associados" as const,
+        count: pending.days.length,
+        label: `${pending.section.name}: ${plural(pending.days.length, "sábado sem marca na frequência", "sábados sem marca na frequência")}`,
+        href: youthAttendanceHref,
+      })),
+      {
+        module: "associados",
+        count: attendance.adults.length,
+        label: plural(
+          attendance.adults.length,
+          "lançamento de adultos sem marca na frequência",
+          "lançamentos de adultos sem marca na frequência",
+        ),
+        href: "/associados/frequencia/adultos",
+      },
+      {
+        module: "associados",
+        count: attendance.absences.length,
+        label: plural(attendance.absences.length, "jovem com faltas na frequência", "jovens com faltas na frequência"),
+        href: youthAttendanceHref,
       },
       {
         module: "associados",

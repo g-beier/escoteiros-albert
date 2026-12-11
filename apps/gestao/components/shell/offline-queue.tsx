@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@geas/ui/
 import { cn } from "@geas/ui/lib/utils";
 import { setCheck } from "@/app/(acoes)/acoes/actions";
 import { quickEntry, replayAssociate, replayInventory } from "@/app/(gestao)/rapido/actions";
+import { saveRollCall } from "@/app/(associados)/associados/frequencia/actions";
 import {
   isConnectionError,
   listQueue,
@@ -41,7 +42,9 @@ async function send(item: QueuedItem, force = false): Promise<Outcome> {
           ? await replayAssociate([...item.payload, ["clientKey", item.key]])
           : item.kind === "marca"
             ? await setCheck({}, checkForm(item.payload, force))
-            : await replayInventory([...item.payload, ["clientKey", item.key]]);
+            : item.kind === "frequencia"
+              ? await saveRollCall(item.payload, force)
+              : await replayInventory([...item.payload, ["clientKey", item.key]]);
     if (result.error) {
       await setQueuedError(item.key, result.error, result.conflict);
       return "refused";

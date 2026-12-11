@@ -309,6 +309,15 @@ export const EMPTY_TASKS: StateTasks = {
   aliases: [],
 };
 
+/** Frequência (071): marcas dos jovens, sábados sem atividade, lançamentos e marcas dos adultos. */
+export type StateAttendance = {
+  youth: { associateId: string; sectionId: string; day: string; mark: string }[];
+  off: { sectionId: string; day: string }[];
+  sessions: { id: string; day: string; label: string | null; position: number }[];
+  adult: { sessionId: string; associateId: string; mark: string }[];
+};
+export const EMPTY_ATTENDANCE: StateAttendance = { youth: [], off: [], sessions: [], adult: [] };
+
 export type ImportState = {
   sections: StateSection[];
   patrols: StatePatrol[];
@@ -323,6 +332,8 @@ export type ImportState = {
   finance: StateFinance;
   /** Nomes de associados com exclusão pedida (quarentena, 018): não casam com ninguém, mas avisam quem os cadastraria de novo. */
   quarantined?: string[];
+  /** Frequência; ausente = vazia. */
+  attendance?: StateAttendance;
   /** Ações; ausente = quem importa não edita as Ações. */
   tasks?: StateTasks;
 };

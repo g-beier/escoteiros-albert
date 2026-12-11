@@ -207,6 +207,62 @@ export type Tables = {
     deletion_requested_by: string | null;
     deletion_reason: string | null;
   };
+  attendance_absence_acks: {
+    group_id: string;
+    associate_id: string;
+    through_day: string;
+    created_by: string | null;
+    created_at: string;
+  };
+  attendance_adult_marks: {
+    group_id: string;
+    session_id: string;
+    associate_id: string;
+    mark: string;
+    review_status: string;
+    updated_by: string | null;
+    updated_at: string;
+  };
+  attendance_periods: {
+    group_id: string;
+    year: number;
+    starts_on: string;
+    ends_on: string;
+    updated_by: string | null;
+    updated_at: string;
+  };
+  attendance_section_off: {
+    group_id: string;
+    section_id: string;
+    day: string;
+    created_by: string | null;
+    created_at: string;
+  };
+  attendance_sessions: {
+    id: string;
+    group_id: string;
+    day: string;
+    label: string | null;
+    position: number;
+    created_by: string | null;
+    created_at: string;
+  };
+  attendance_settings: {
+    group_id: string;
+    adult_highlight_pct: number | null;
+    updated_by: string | null;
+    updated_at: string;
+  };
+  attendance_youth_marks: {
+    group_id: string;
+    associate_id: string;
+    section_id: string;
+    day: string;
+    mark: string;
+    review_status: string;
+    updated_by: string | null;
+    updated_at: string;
+  };
   audit_events: {
     id: number;
     group_id: string;
@@ -1296,6 +1352,17 @@ export type Functions = {
   associates_update: { Args: { p_associate_id: string; p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string; p_registration: Enums["associate_registration"]; p_nickname: string; p_branch?: Enums["scout_branch"]; p_section_id?: string; p_patrol_id?: string }; Returns: undefined };
   associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
+  attendance_absence_ack: { Args: { p_group_id: string; p_associate_id: string; p_through_day: string }; Returns: undefined };
+  attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string }[] };
+  attendance_adult_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
+  attendance_period_set: { Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string }; Returns: undefined };
+  attendance_review_set: { Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string }; Returns: number };
+  attendance_section_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
+  attendance_section_off_set: { Args: { p_section_id: string; p_day: string; p_off: boolean }; Returns: undefined };
+  attendance_session_delete: { Args: { p_id: string }; Returns: undefined };
+  attendance_session_save: { Args: { p_group_id: string; p_id: string; p_day: string; p_label: string }; Returns: string };
+  attendance_settings_set: { Args: { p_group_id: string; p_adult_highlight_pct: number }; Returns: undefined };
+  attendance_youth_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
   audit_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
   audit_actors: { Args: { p_group_id: string; p_module: string }; Returns: { actor_id: string; actor_label: string }[] };
   audit_log: { Args: { p_group_id: string; p_module: string; p_entity_type?: string; p_entity_id?: string; p_actor?: string; p_from?: string; p_to?: string; p_before?: number; p_limit?: number }; Returns: { id: number; created_at: string; action: string; entity_type: string; entity_id: string; actor_id: string; actor_label: string; entity_label: string; entity_live: boolean; item_label: string; details: Json }[] };
@@ -1398,6 +1465,8 @@ export type Functions = {
   ignore_statement_line: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
   import_accounts: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_attendance_adult: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_attendance_youth: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_batch: { Args: { p_group_id: string; p_files: Json }; Returns: Json };
   import_categories: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_category_id: { Args: { p_group_id: string; p_row: Json; p_key?: string }; Returns: string };

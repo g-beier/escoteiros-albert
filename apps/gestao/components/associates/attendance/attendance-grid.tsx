@@ -1,0 +1,1393 @@
+"use client";
+
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
+import { toast } from "sonner";
+import { Button } from "@geas/ui/components/button";
+import { Input } from "@geas/ui/components/input";
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
+import { IconAlertTriangle, IconEraser } from "@tabler/icons-react";
+import { countAbsences, type AbsenceCount } from "@/lib/associates/attendance-alerts";
+import { AbsenceFlag } from "./absence-flag";
+import { useFitHeight } from "@/components/shell/use-fit-height";
+import { cn } from "@geas/ui/lib/utils";
+import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
+import {
+  deleteSession,
+  saveSession,
+  setAdultMarks,
+  setReview,
+  setSectionOff,
+  setYouthMarks,
+} from "@/app/(associados)/associados/frequencia/actions";
+import {
+  ADULT_KEYS,
+  ADULT_MARKS,
+  MARK_LABELS,
+  MARK_TEXT,
+  MONTH_LONG,
+  YOUTH_KEYS,
+  YOUTH_MARKS,
+  dayOf,
+  longDay,
+  monthOf,
+  presencePercent,
+  type AdultMark,
+  type AnyMark,
+  type YouthMark,
+} from "@/lib/associates/attendance";
+import type { GridColumn, GridGroup, GridKind, GridRow } from "@/lib/associates/attendance-grid";
+
+// Grade de frequência: como uma planilha. Clique, arraste ou Shift+setas seleciona; uma letra marca a seleção
+// (jovens: O/P presente, F falta, J falta justificada, ? averiguar, - não estava; adultos: S, N, -), Delete limpa.
+// Com uma célula só, a marca desce para a pessoa de baixo (o lançamento é por data). A barra acima da grade diz o
+// que está selecionado e reúne as ações da seleção. Grava na hora; erro desfaz e avisa.
+
+type Pos = { r: number; c: number };
+type CellState = { mark: AnyMark | null; review: boolean };
+type FlatRow = { row: GridRow; group: GridGroup; groupIndex: number; firstOfGroup: boolean };
+
+const MARK_TONE: Record<AnyMark, string> = {
+  ok: "text-success",
+  sim: "text-success",
+  f: "text-destructive",
+  nao: "text-destructive",
+  fj: "text-warning",
+  averiguar: "bg-caution-soft text-caution",
+  na: "text-muted-foreground",
+};
+
+/** Cor do símbolo sem o fundo da célula (menu de contexto, legenda em texto). */
+const MARK_TEXT_TONE: Record<AnyMark, string> = { ...MARK_TONE, averiguar: "text-caution" };
+
+/** Primeira tecla que marca (O, F, J, ?, -; S, N): mostrada no menu para ensinar o atalho. */
+function shortcutOf(kind: GridKind, mark: AnyMark): string {
+  const keys: Record<string, AnyMark> = kind === "jovens" ? YOUTH_KEYS : ADULT_KEYS;
+  return (Object.keys(keys).find((key) => keys[key] === mark) ?? "").toUpperCase();
+}
+
+/** Item de marca no menu: símbolo centrado numa coluna fixa, o nome e a tecla à direita. */
+const OFF_SWATCH = (
+  <span className="mx-auto block h-3.5 w-5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-border)_0_2px,transparent_2px_5px)]" />
+);
+
+function MenuMark({ symbol, text, shortcut = "" }: { symbol: React.ReactNode; text: string; shortcut?: string }) {
+  return (
+    <span className="flex w-full items-center gap-2">
+      <span className="w-6 shrink-0 text-center font-semibold" aria-hidden>
+        {symbol}
+      </span>
+      <span className="flex-1">{text}</span>
+      {shortcut && (
+        <kbd className="ml-4 font-sans text-[11px] text-muted-foreground" aria-hidden>
+          {shortcut}
+        </kbd>
+      )}
+    </span>
+  );
+}
+
+const initState = (groups: GridGroup[]): CellState[][] =>
+  groups.flatMap((g) => g.rows.map((row) => row.cells.map((cell) => ({ mark: cell.mark, review: cell.review }))));
+
+export function AttendanceGrid({
+  kind,
+  columns,
+  groups,
+  canEdit,
+  caption,
+  highlightBelow = null,
+}: {
+  kind: GridKind;
+  columns: GridColumn[];
+  groups: GridGroup[];
+  canEdit: boolean;
+  caption: string;
+  /** Adultos: percentual de presença abaixo do qual o nome fica em destaque (Configurações › Frequência). */
+  highlightBelow?: number | null;
+}) {
+  const flat = useMemo<FlatRow[]>(
+    () =>
+      groups.flatMap((group, groupIndex) =>
+        group.rows.map((row, i) => ({ row, group, groupIndex, firstOfGroup: i === 0 })),
+      ),
+    [groups],
+  );
+  const [activeState, setActive] = useState<Pos | null>(flat.length ? { r: 0, c: todayColumn(columns) } : null);
+  const [anchorState, setAnchor] = useState<Pos | null>(activeState);
+  // a seleção sempre dentro da grade (lançamento excluído, período menor, seção oculta)
+  const rowCount = flat.length;
+  const colCount = columns.length;
+  const active = useMemo(() => fitPos(activeState, rowCount, colCount), [activeState, rowCount, colCount]);
+  const anchor = useMemo(() => fitPos(anchorState, rowCount, colCount), [anchorState, rowCount, colCount]);
+  // estado local das marcas; volta ao do servidor quando a página é revalidada (lançamentos, sem atividade)
+  const [stored, setState] = useState(() => initState(groups));
+  const [source, setSource] = useState(groups);
+  let state = stored;
+  if (source !== groups) {
+    // já neste render: o estado antigo tem outro tamanho
+    state = initState(groups);
+    setSource(groups);
+    setState(state);
+  }
+  // Alerta de faltas recalculado das marcas na tela: acompanha cada marca sem ir ao servidor.
+  const absences = useMemo(() => {
+    const map = new Map<string, string>();
+    if (kind !== "jovens") return map;
+    const today = columns.filter((col) => col.past).at(-1)?.day ?? "";
+    const days = columns.map((col) => col.day);
+    const byPerson = new Map<string, { through: string; byDay: Map<number, "ok" | "f"> }>();
+    flat.forEach((f, r) => {
+      if (f.row.ackThrough === undefined) return;
+      let person = byPerson.get(f.row.associateId);
+      if (!person) byPerson.set(f.row.associateId, (person = { through: f.row.ackThrough, byDay: new Map() }));
+      state[r].forEach((value, c) => {
+        const mark = value.mark;
+        if (f.row.cells[c].off || (mark !== "ok" && mark !== "f")) return;
+        if (mark === "ok" || !person.byDay.has(c)) person.byDay.set(c, mark);
+      });
+    });
+    for (const [id, person] of byPerson) {
+      const count = countAbsences(days, person.byDay, person.through, today);
+      if (count) map.set(id, encodeAbsence(count));
+    }
+    return map;
+  }, [kind, columns, flat, state]);
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const [pending, setPending] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const dragging = useRef(false);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // uma rolagem só: a grade cabe na tela, senão a página rola e a grade mostra tudo
+  useFitHeight(gridRef);
+
+  const rect = useMemo(() => {
+    if (!active || !anchor) return null;
+    return {
+      r0: Math.min(active.r, anchor.r),
+      r1: Math.max(active.r, anchor.r),
+      c0: Math.min(active.c, anchor.c),
+      c1: Math.max(active.c, anchor.c),
+    };
+  }, [active, anchor]);
+  const single = !!rect && rect.r0 === rect.r1 && rect.c0 === rect.c1;
+
+  // rola até a célula ativa (as margens de rolagem das células descontam o cabeçalho e o nome fixos)
+  useEffect(() => {
+    if (!active) return;
+    gridRef.current
+      ?.querySelector<HTMLElement>(`[data-cell="${active.r}:${active.c}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+
+  // abre no mês atual
+  useEffect(() => {
+    let c = todayColumn(columns);
+    while (c > 0 && !columns[c].firstOfDay) c--;
+    gridRef.current
+      ?.querySelector<HTMLElement>(`[data-head="${c}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const track = useCallback(async (work: () => Promise<{ error?: string }>, revert: () => void) => {
+    setPending((n) => n + 1);
+    setSaved(false);
+    try {
+      const result = await work();
+      if (result.error) {
+        revert();
+        toast.error(result.error);
+      } else setSaved(true);
+    } catch {
+      revert();
+      toast.error("Não foi possível salvar. Confira a conexão e tente de novo.");
+    } finally {
+      setPending((n) => n - 1);
+    }
+  }, []);
+
+  /** Células da seleção que aceitam marca (não as de sábado sem atividade). */
+  const selectedCells = useCallback(() => {
+    if (!rect) return [];
+    const list: { r: number; c: number }[] = [];
+    for (let r = rect.r0; r <= rect.r1; r++)
+      for (let c = rect.c0; c <= rect.c1; c++) if (!flat[r]?.row.cells[c]?.off) list.push({ r, c });
+    return list;
+  }, [rect, flat]);
+
+  const refsOf = useCallback(
+    (cells: Pos[]) =>
+      kind === "jovens"
+        ? {
+            youth: cells.map(({ r, c }) => ({
+              associate_id: flat[r].row.associateId,
+              section_id: flat[r].row.cells[c].sectionId!,
+              day: columns[c].day,
+            })),
+            adult: [],
+          }
+        : {
+            youth: [],
+            adult: cells.map(({ r, c }) => ({ session_id: columns[c].key, associate_id: flat[r].row.associateId })),
+          },
+    [kind, flat, columns],
+  );
+
+  /** Mesma marca em várias células: atualiza na hora e grava; erro volta ao que era. */
+  const applyMark = useCallback(
+    (cells: Pos[], mark: AnyMark | null) => {
+      const before = stateRef.current;
+      const changed = cells.filter(({ r, c }) => before[r][c].mark !== mark);
+      if (!changed.length) return;
+      const next = [...before];
+      for (const { r, c } of changed) {
+        if (next[r] === before[r]) next[r] = [...before[r]];
+        next[r][c] = { mark, review: mark ? next[r][c].review : false };
+      }
+      stateRef.current = next;
+      setState(next);
+      const refs = refsOf(changed);
+      void track(
+        () =>
+          kind === "jovens"
+            ? setYouthMarks(refs.youth, mark as YouthMark | null)
+            : setAdultMarks(refs.adult, mark as AdultMark | null),
+        () =>
+          setState((current) => {
+            const reverted = [...current];
+            for (const { r, c } of changed) {
+              reverted[r] = [...reverted[r]];
+              reverted[r][c] = before[r][c];
+            }
+            return reverted;
+          }),
+      );
+    },
+    [kind, refsOf, track],
+  );
+
+  const applyReview = useCallback(
+    (cells: Pos[], review: boolean) => {
+      const before = stateRef.current;
+      const changed = cells.filter(({ r, c }) => before[r][c].mark && before[r][c].review !== review);
+      if (!changed.length) return;
+      const next = [...before];
+      for (const { r, c } of changed) {
+        if (next[r] === before[r]) next[r] = [...before[r]];
+        next[r][c] = { ...next[r][c], review };
+      }
+      stateRef.current = next;
+      setState(next);
+      const refs = refsOf(changed);
+      void track(
+        () => setReview(refs.youth, refs.adult, review ? "para_revisar" : "revisado"),
+        () =>
+          setState((current) => {
+            const reverted = [...current];
+            for (const { r, c } of changed) {
+              reverted[r] = [...reverted[r]];
+              reverted[r][c] = before[r][c];
+            }
+            return reverted;
+          }),
+      );
+    },
+    [refsOf, track],
+  );
+
+  const move = (to: Pos, extend: boolean) => {
+    const next = {
+      r: Math.max(0, Math.min(flat.length - 1, to.r)),
+      c: Math.max(0, Math.min(columns.length - 1, to.c)),
+    };
+    setActive(next);
+    if (!extend) setAnchor(next);
+  };
+
+  const presentMark: AnyMark = kind === "jovens" ? "ok" : "sim";
+  const keys: Record<string, AnyMark> = kind === "jovens" ? YOUTH_KEYS : ADULT_KEYS;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!active || (event.target as HTMLElement).closest("input, textarea, button, [role=menu]")) return;
+    const { r, c } = active;
+    const jump = event.ctrlKey || event.metaKey;
+    // jovens: pessoas nas linhas, sábados nas colunas; adultos: lançamentos nas linhas, pessoas nas colunas
+    const step: Record<string, Pos> =
+      kind === "jovens"
+        ? {
+            ArrowUp: { r: jump ? 0 : r - 1, c },
+            ArrowDown: { r: jump ? flat.length - 1 : r + 1, c },
+            ArrowLeft: { r, c: jump ? 0 : c - 1 },
+            ArrowRight: { r, c: jump ? columns.length - 1 : c + 1 },
+            Home: { r, c: 0 },
+            End: { r, c: columns.length - 1 },
+            Enter: { r: event.shiftKey ? r - 1 : r + 1, c },
+          }
+        : {
+            ArrowUp: { r, c: jump ? 0 : c - 1 },
+            ArrowDown: { r, c: jump ? columns.length - 1 : c + 1 },
+            ArrowLeft: { r: jump ? 0 : r - 1, c },
+            ArrowRight: { r: jump ? flat.length - 1 : r + 1, c },
+            Home: { r: 0, c },
+            End: { r: flat.length - 1, c },
+            Enter: { r, c: event.shiftKey ? c - 1 : c + 1 },
+          };
+    if (step[event.key]) {
+      event.preventDefault();
+      move(step[event.key], event.shiftKey && event.key !== "Enter");
+      return;
+    }
+    if (event.key === "Escape") {
+      setAnchor(active);
+      return;
+    }
+    if (!canEdit || jump || event.altKey) return;
+    const mark = keys[event.key.toLowerCase()];
+    const clear = event.key === "Delete" || event.key === "Backspace";
+    if (!mark && !clear) return;
+    event.preventDefault();
+    const cells = selectedCells();
+    applyMark(cells, clear ? null : mark);
+    if (rect && rect.r0 === rect.r1 && rect.c0 === rect.c1 && !clear) move({ r: r + 1, c }, false);
+  };
+
+  const posOf = (target: EventTarget | null): Pos | null => {
+    const el = (target as HTMLElement | null)?.closest<HTMLElement>("[data-cell]");
+    if (!el) return null;
+    const [r, c] = el.dataset.cell!.split(":").map(Number);
+    return { r, c };
+  };
+
+  const onMouseDown = (event: MouseEvent) => {
+    if (event.button !== 0) return;
+    const pos = posOf(event.target);
+    if (!pos) return;
+    event.preventDefault();
+    gridRef.current?.focus({ preventScroll: true });
+    dragging.current = true;
+    setActive(pos);
+    if (!event.shiftKey || !anchor) setAnchor(pos);
+  };
+  const onMouseOver = (event: MouseEvent) => {
+    if (!dragging.current) return;
+    const pos = posOf(event.target);
+    if (pos) setActive(pos);
+  };
+  useEffect(() => {
+    const stop = () => (dragging.current = false);
+    window.addEventListener("mouseup", stop);
+    return () => window.removeEventListener("mouseup", stop);
+  }, []);
+
+  /** Faixa do bloco: seleciona a coluna inteira daquele bloco. */
+  const selectBlockColumn = (groupIndex: number, c: number) => {
+    const r0 = flat.findIndex((f) => f.groupIndex === groupIndex);
+    if (r0 < 0) return;
+    const r1 = r0 + groups[groupIndex].rows.length - 1;
+    gridRef.current?.focus({ preventScroll: true });
+    setAnchor({ r: r1, c });
+    setActive({ r: r0, c });
+  };
+  /** Cabeçalho da data (ou o rótulo): seleciona as colunas em todos os blocos. */
+  const selectColumns = (c0: number, c1: number) => {
+    if (!flat.length) return;
+    gridRef.current?.focus({ preventScroll: true });
+    setAnchor({ r: flat.length - 1, c: c1 });
+    setActive({ r: 0, c: c0 });
+  };
+
+  // --- ações da seleção (barra e menu de contexto) ---------------------------------------------------------------
+  const selection = selectedCells();
+  const fillPresent = () =>
+    applyMark(
+      selection.filter(({ r, c }) => !state[r][c].mark && !flat[r].row.cells[c].derived),
+      presentMark,
+    );
+  const reviewable = selection.filter(({ r, c }) => state[r][c].mark);
+  const allReview = reviewable.length > 0 && reviewable.every(({ r, c }) => state[r][c].review);
+
+  // sábado sem atividade: seleção dentro de um bloco só (jovens)
+  const block =
+    kind === "jovens" && rect && flat[rect.r0] && flat[rect.r0].groupIndex === flat[rect.r1]?.groupIndex
+      ? flat[rect.r0].group
+      : null;
+  const blockDays = block && rect ? columns.slice(rect.c0, rect.c1 + 1).map((col) => col.day) : [];
+  const blockAllOff =
+    block && rect
+      ? Array.from({ length: rect.c1 - rect.c0 + 1 }, (_, i) =>
+          block.rows.every((row) => row.cells[rect.c0 + i].off || row.cells[rect.c0 + i].sectionId !== block.sectionId),
+        ).every(Boolean) && block.rows.length > 0
+      : false;
+  const setOff = (sectionId: string, days: string[], off: boolean) =>
+    void track(
+      async () => {
+        for (const day of days) {
+          const result = await setSectionOff(sectionId, day, off);
+          if (result.error) return result;
+        }
+        return {};
+      },
+      () => undefined,
+    );
+  const toggleOff = () => {
+    if (block?.sectionId) setOff(block.sectionId, blockDays, !blockAllOff);
+  };
+
+  // coluna inteira selecionada (clique na data): rótulo, outro lançamento na data, excluir
+  const singleColumn =
+    kind === "adultos" && rect && rect.c0 === rect.c1 && rect.r0 === 0 && rect.r1 === flat.length - 1
+      ? columns[rect.c0]
+      : null;
+
+  const menuFor = (value: string): RowActionGroups => {
+    const [r, c] = value.split(":").map(Number);
+    const inside = rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
+    const clicked = flat[r]?.row.cells[c];
+    const cells = inside ? selection : clicked?.off ? [] : [{ r, c }];
+    if (!inside) {
+      setActive({ r, c });
+      setAnchor({ r, c });
+    }
+    if (!canEdit) return [];
+    // sábado sem atividade: o clique direito desfaz (ou marca, com a seleção dentro de um bloco)
+    const offLabel = (text: string) => <MenuMark symbol={OFF_SWATCH} text={text} />;
+    const dayOff =
+      inside && block?.sectionId
+        ? { label: offLabel(blockAllOff ? "Teve atividade" : "Sem atividade nesta seção"), onSelect: toggleOff }
+        : !inside && kind === "jovens" && clicked?.sectionId
+          ? {
+              label: offLabel(clicked.off ? "Teve atividade" : "Sem atividade nesta seção"),
+              onSelect: () => setOff(clicked.sectionId!, [columns[c].day], !clicked.off),
+            }
+          : null;
+    if (!cells.length) return dayOff ? [[dayOff]] : [];
+    const marks = (kind === "jovens" ? YOUTH_MARKS : ADULT_MARKS) as readonly AnyMark[];
+    const withMark = cells.filter((p) => state[p.r][p.c].mark);
+    const review = withMark.length > 0 && withMark.every((p) => state[p.r][p.c].review);
+    return [
+      marks.map((mark) => ({
+        label: (
+          <MenuMark
+            symbol={<span className={MARK_TEXT_TONE[mark]}>{MARK_TEXT[mark]}</span>}
+            text={MARK_LABELS[mark]}
+            shortcut={shortcutOf(kind, mark)}
+          />
+        ),
+        onSelect: () => applyMark(cells, mark),
+      })),
+      [
+        {
+          label: (
+            <MenuMark
+              symbol={<IconEraser className="mx-auto size-3.5 text-muted-foreground" />}
+              text="Limpar"
+              shortcut="Del"
+            />
+          ),
+          onSelect: () => applyMark(cells, null),
+        },
+      ],
+      [
+        withMark.length > 0 && {
+          label: (
+            <MenuMark
+              symbol={<span className="mx-auto block size-1.5 rounded-full bg-primary" />}
+              text={review ? "Tirar de “para revisar”" : "Marcar para revisar"}
+            />
+          ),
+          onSelect: () => applyReview(withMark, !review),
+        },
+      ],
+      [dayOff],
+    ];
+  };
+
+  const busy = pending > 0;
+  const status = busy ? "Salvando…" : saved ? "Salvo" : "";
+
+  return (
+    <div className="flex min-w-0 flex-col">
+      <CellBar
+        kind={kind}
+        flat={flat}
+        columns={columns}
+        state={state}
+        active={active}
+        rect={rect}
+        status={status}
+        canEdit={canEdit}
+        actions={
+          canEdit && rect ? (
+            <>
+              {singleColumn && <SessionTools column={singleColumn} track={track} />}
+              {selection.length > 0 && (
+                <Button size="xs" variant="outline" onClick={fillPresent}>
+                  {kind === "jovens" ? "Todos presentes" : "Todos SIM"}
+                </Button>
+              )}
+              {block && (
+                <Button size="xs" variant="outline" onClick={toggleOff}>
+                  {blockAllOff ? "Teve atividade" : "Sem atividade"}
+                </Button>
+              )}
+              {reviewable.length > 0 && (
+                <Button size="xs" variant="outline" onClick={() => applyReview(reviewable, !allReview)}>
+                  {allReview ? "Revisado" : "Marcar para revisar"}
+                </Button>
+              )}
+            </>
+          ) : null
+        }
+      />
+      <DelegatedContextMenu
+        attr="data-cell"
+        groupsFor={menuFor}
+        render={
+          <div
+            ref={gridRef}
+            role="grid"
+            aria-label={caption}
+            aria-multiselectable="true"
+            aria-readonly={!canEdit}
+            aria-rowcount={flat.length}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onMouseDown={onMouseDown}
+            onMouseOver={onMouseOver}
+            className="scroll-x-reserved w-full max-w-full overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        {kind === "jovens" ? (
+          <table
+            className={cn(
+              "w-max min-w-0 border-separate border-spacing-0 text-xs select-none",
+              "[--grid-strong:color-mix(in_oklab,var(--foreground)_28%,var(--card))] [--grid:color-mix(in_oklab,var(--foreground)_10%,var(--card))]",
+            )}
+          >
+            <colgroup>
+              <col />
+              {columns.map((col, c) => (
+                <col key={col.key} className={single && c === active?.c ? "bg-primary/[0.06]" : undefined} />
+              ))}
+            </colgroup>
+            <Head
+              columns={columns}
+              onSelectColumns={selectColumns}
+              activeCol={rect && rect.c0 === rect.c1 ? rect.c0 : -1}
+            />
+            <tbody>
+              {flat.map((f, r) => (
+                <RowGroup key={f.row.key + f.group.key} f={f} r={r} columns={columns} onBand={selectBlockColumn}>
+                  <Row
+                    r={r}
+                    row={f.row}
+                    cells={state[r]}
+                    columns={columns}
+                    sel={rect && r >= rect.r0 && r <= rect.r1 ? rect.c0 * 10000 + rect.c1 : -1}
+                    selEdge={rect ? (r === rect.r0 ? EDGE_TOP : 0) | (r === rect.r1 ? EDGE_BOTTOM : 0) : 0}
+                    activeCol={single && active?.r === r ? active.c : -1}
+                    canEdit={canEdit}
+                    absence={absences.get(f.row.associateId) ?? ""}
+                  />
+                </RowGroup>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <AdultTable
+            flat={flat}
+            groups={groups}
+            columns={columns}
+            state={state}
+            rect={rect}
+            active={active}
+            onSelectSessions={selectColumns}
+            onSelectGroup={(groupIndex) => selectBlockColumn(groupIndex, active?.c ?? 0)}
+            highlightBelow={highlightBelow}
+          />
+        )}
+      </DelegatedContextMenu>
+      <Legend kind={kind} />
+    </div>
+  );
+}
+
+const encodeAbsence = (a: AbsenceCount) => `${a.kind}|${a.streak}|${a.absences}|${a.lastDay}`;
+function decodeAbsence(text: string): AbsenceCount {
+  const [kind, streak, absences, lastDay] = text.split("|");
+  return { kind: kind as AbsenceCount["kind"], streak: Number(streak), absences: Number(absences), lastDay };
+}
+
+function fitPos(pos: Pos | null, rows: number, cols: number): Pos | null {
+  if (!pos || !rows || !cols) return null;
+  return pos.r < rows && pos.c < cols ? pos : { r: Math.min(pos.r, rows - 1), c: Math.min(pos.c, cols - 1) };
+}
+
+/** Coluna de hoje (ou a primeira depois); no fim do ano, a última. */
+function todayColumn(columns: GridColumn[]) {
+  const i = columns.findIndex((c) => !c.past);
+  return i < 0 ? Math.max(0, columns.length - 1) : i;
+}
+
+const NAME_W = "w-44 min-w-44 max-w-44";
+const YOUTH_COL = "w-10 min-w-10 max-w-10";
+/** Uma célula de marca (jovens e adultos). */
+// Contorno de uma seleção de várias células: um retângulo só em volta do bloco, sem célula "ativa" destacada (a marca
+// vai para todas). O anel de célula ativa fica para a seleção de uma célula.
+const EDGE_TOP = 1;
+const EDGE_RIGHT = 2;
+const EDGE_BOTTOM = 4;
+const EDGE_LEFT = 8;
+
+function MarkCell({
+  r,
+  c,
+  row,
+  col,
+  value,
+  selected,
+  isActive,
+  edges = 0,
+  className,
+  shadow,
+}: {
+  r: number;
+  c: number;
+  row: GridRow;
+  col: GridColumn;
+  value: CellState;
+  selected: boolean;
+  /** Célula única selecionada: anel em volta dela. */
+  isActive: boolean;
+  /** Borda da seleção de várias células que passa por esta célula (bits EDGE_*, na orientação da tela). */
+  edges?: number;
+  className: string;
+  /** Linhas da grade como box-shadow (valor CSS), quando variam por célula. */
+  shadow?: string;
+}) {
+  const data = row.cells[c];
+  const mark = value.mark;
+  const shown = mark ?? (data.derived ? "na" : null);
+  return (
+    <td
+      role="gridcell"
+      data-cell={`${r}:${c}`}
+      aria-selected={selected}
+      aria-label={cellLabel(row, col, value, data.derived, data.off)}
+      className={cn(
+        "relative border-0 p-0 text-center text-[11px] font-semibold",
+        className,
+        data.off && "bg-[repeating-linear-gradient(135deg,var(--grid)_0_2px,transparent_2px_6px)]",
+        selected && "bg-primary/10",
+      )}
+      style={
+        data.originFill || shadow
+          ? {
+              boxShadow: [shadow, data.originFill && `inset 0 -3px 0 ${data.originFill}`].filter(Boolean).join(", "),
+            }
+          : undefined
+      }
+    >
+      {shown && !data.off && (
+        <span
+          className={cn(
+            "mx-auto flex h-5 w-8 items-center justify-center rounded-sm",
+            MARK_TONE[shown],
+            !mark && "font-normal opacity-50",
+          )}
+          aria-hidden
+        >
+          {MARK_TEXT[shown]}
+        </span>
+      )}
+      {value.review && <span className="absolute bottom-0.5 left-0.5 size-1.5 rounded-full bg-primary" aria-hidden />}
+      {isActive ? (
+        <span className="pointer-events-none absolute inset-0 rounded-[3px] ring-2 ring-primary ring-inset" />
+      ) : (
+        edges > 0 && (
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-0 border-primary",
+              edges & EDGE_TOP && "border-t-2",
+              edges & EDGE_RIGHT && "border-r-2",
+              edges & EDGE_BOTTOM && "border-b-2",
+              edges & EDGE_LEFT && "border-l-2",
+            )}
+          />
+        )
+      )}
+    </td>
+  );
+}
+
+// Jovens ------------------------------------------------------------------------------------------------------------
+
+function Head({
+  columns,
+  onSelectColumns,
+  activeCol,
+}: {
+  columns: GridColumn[];
+  onSelectColumns: (c0: number, c1: number) => void;
+  activeCol: number;
+}) {
+  const months = useMemo(() => spans(columns.map((col) => monthOf(col.day))), [columns]);
+  const corner =
+    "sticky left-0 z-30 bg-card p-0 align-bottom shadow-[inset_-2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]";
+  return (
+    <thead className="sticky top-0 z-20 bg-card">
+      <tr>
+        <th className={corner} rowSpan={2}>
+          <span className="sr-only">Nome</span>
+        </th>
+        {months.map((m) => (
+          <th
+            key={m.start}
+            colSpan={m.span}
+            className="h-6 border-0 bg-card px-1 py-0 text-left align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong)]"
+          >
+            <span className="sticky left-48">{MONTH_LONG[monthOf(columns[m.start].day)]}</span>
+          </th>
+        ))}
+      </tr>
+      <tr>
+        {columns.map((col, c) => (
+          <th
+            key={col.key}
+            data-head={c}
+            scope="col"
+            className={cn(
+              "h-8 border-0 bg-card p-0 text-center align-middle",
+              YOUTH_COL,
+              col.monthStart
+                ? "shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
+                : "shadow-[inset_1px_0_0_var(--grid),inset_0_-2px_0_var(--grid-strong)]",
+            )}
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onSelectColumns(c, c)}
+              title={`${longDay(col.day)}. Clique para selecionar a coluna.`}
+              className="group flex h-full w-full items-center justify-center"
+            >
+              <span className="sr-only">{longDay(col.day)}</span>
+              <DayNumber day={col.day} active={c === activeCol} past={col.past} />
+            </button>
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+/** Número do dia; o da célula ativa vira uma pílula roxa (como o cabeçalho de uma planilha). */
+function DayNumber({ day, active, past, large }: { day: string; active: boolean; past: boolean; large?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex items-center justify-center rounded-full px-1.5 num font-semibold tabular-nums transition-colors",
+        large ? "h-7 min-w-8 text-base" : "h-6 min-w-7 text-sm",
+        active
+          ? "bg-primary text-primary-foreground"
+          : cn("group-hover:bg-muted", past ? "text-foreground" : "text-muted-foreground"),
+      )}
+    >
+      {String(dayOf(day)).padStart(2, "0")}
+    </span>
+  );
+}
+
+/** Valores seguidos iguais viram um trecho: início e tamanho. */
+function spans<K>(keys: K[]) {
+  const list: { start: number; span: number }[] = [];
+  keys.forEach((key, i) => {
+    if (list.length && keys[i - 1] === key) list.at(-1)!.span++;
+    else list.push({ start: i, span: 1 });
+  });
+  return list;
+}
+
+/** Antes da primeira pessoa de cada bloco, a faixa do bloco (seção), na cor do ramo. */
+function RowGroup({
+  f,
+  r,
+  columns,
+  onBand,
+  children,
+}: {
+  f: FlatRow;
+  r: number;
+  columns: GridColumn[];
+  onBand: (groupIndex: number, c: number) => void;
+  children: React.ReactNode;
+}) {
+  if (!f.firstOfGroup) return children;
+  return (
+    <>
+      <tr>
+        <th
+          scope="colgroup"
+          className="sticky left-0 z-10 h-6 border-0 px-2 py-0 text-left text-[11px] font-semibold tracking-wide text-foreground uppercase shadow-[inset_-2px_0_0_var(--grid-strong)]"
+          style={{ backgroundColor: f.group.fill }}
+        >
+          <span className="block truncate">{f.group.title}</span>
+          <span className="sr-only">
+            , {f.group.rows.length} pessoas, começa na linha {r + 1}
+          </span>
+        </th>
+        {columns.map((col, c) => (
+          <td
+            key={col.key}
+            className={cn("h-6 border-0 p-0", col.monthStart && "shadow-[inset_2px_0_0_var(--grid-strong)]")}
+            style={{ backgroundColor: f.group.fill }}
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`Selecionar ${f.group.title} em ${longDay(col.day)}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onBand(f.groupIndex, c)}
+              className="block h-full w-full hover:bg-foreground/10"
+            />
+          </td>
+        ))}
+      </tr>
+      {children}
+    </>
+  );
+}
+
+const Row = memo(function Row({
+  r,
+  row,
+  cells,
+  columns,
+  sel,
+  selEdge,
+  activeCol,
+  canEdit,
+  absence,
+}: {
+  r: number;
+  row: GridRow;
+  cells: CellState[];
+  columns: GridColumn[];
+  /** c0 * 10000 + c1 da seleção nesta linha, ou -1 (número, para o memo comparar barato). */
+  sel: number;
+  /** EDGE_TOP / EDGE_BOTTOM quando esta linha é a primeira / a última da seleção. */
+  selEdge: number;
+  activeCol: number;
+  canEdit: boolean;
+  /** Alerta de faltas codificado (encodeAbsence), "" = nenhum: texto, para o memo comparar barato. */
+  absence: string;
+}) {
+  const c0 = sel < 0 ? -1 : Math.floor(sel / 10000);
+  const c1 = sel < 0 ? -1 : sel % 10000;
+  return (
+    <tr aria-rowindex={r + 1}>
+      <th
+        scope="row"
+        className={cn(
+          "sticky left-0 z-10 h-7 border-0 bg-card px-2 py-0 text-left text-xs font-normal tracking-normal text-foreground normal-case shadow-[inset_-2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]",
+          NAME_W,
+        )}
+        title={row.fullName}
+      >
+        <span className="flex items-center gap-1.5">
+          <span className={cn("truncate", c0 >= 0 && "font-semibold")}>{row.name}</span>
+          {absence && (
+            <AbsenceFlag
+              associateId={row.associateId}
+              count={decodeAbsence(absence)}
+              name={row.name}
+              canEdit={canEdit}
+            />
+          )}
+          {row.tag && (
+            <span className="shrink-0 rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{row.tag}</span>
+          )}
+        </span>
+      </th>
+      {columns.map((col, c) => (
+        <MarkCell
+          key={col.key}
+          r={r}
+          c={c}
+          row={row}
+          col={col}
+          value={cells[c]}
+          selected={c >= c0 && c <= c1}
+          isActive={c === activeCol}
+          edges={c >= c0 && c <= c1 ? selEdge | (c === c0 ? EDGE_LEFT : 0) | (c === c1 ? EDGE_RIGHT : 0) : 0}
+          className={cn(
+            "h-7 scroll-mt-16 scroll-ml-48",
+            YOUTH_COL,
+            col.monthStart
+              ? "shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]"
+              : "shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]",
+          )}
+        />
+      ))}
+    </tr>
+  );
+});
+
+// Adultos: como a planilha, um lançamento por linha (mês, dia e rótulo por extenso), adultos nas colunas ---------
+
+const ADULT_COL = "w-18 min-w-18 max-w-18";
+/** Divisão pontilhada no alto: lançamentos da mesma data leem como um dia só. */
+const DOTTED_TOP = "bg-[linear-gradient(90deg,var(--grid)_50%,transparent_50%)] bg-[length:4px_1px] bg-top bg-repeat-x";
+
+function AdultTable({
+  flat,
+  groups,
+  columns,
+  state,
+  rect,
+  active,
+  onSelectSessions,
+  onSelectGroup,
+  highlightBelow,
+}: {
+  flat: FlatRow[];
+  groups: GridGroup[];
+  columns: GridColumn[];
+  state: CellState[][];
+  rect: { r0: number; r1: number; c0: number; c1: number } | null;
+  active: Pos | null;
+  onSelectSessions: (c0: number, c1: number) => void;
+  onSelectGroup: (groupIndex: number) => void;
+  highlightBelow: number | null;
+}) {
+  const single = !!rect && rect.r0 === rect.r1 && rect.c0 === rect.c1;
+  const months = useMemo(() => spans(columns.map((col) => monthOf(col.day))), [columns]);
+  const monthAt = new Map(months.map((m) => [m.start, m.span]));
+  // linha mais forte no começo de cada bloco (seção, área); valores CSS, porque variam por célula
+  const left = (r: number) => (flat[r].firstOfGroup ? "inset 2px 0 0 var(--grid-strong)" : "inset 1px 0 0 var(--grid)");
+  const sticky = "sticky z-10 border-0 bg-card";
+  return (
+    <table
+      className={cn(
+        "w-max min-w-0 border-separate border-spacing-0 text-xs select-none",
+        "[--grid-strong:color-mix(in_oklab,var(--foreground)_28%,var(--card))] [--grid:color-mix(in_oklab,var(--foreground)_10%,var(--card))]",
+      )}
+    >
+      <colgroup>
+        <col span={3} />
+        {flat.map((f, r) => (
+          <col key={f.row.key} className={single && r === active?.r ? "bg-primary/[0.06]" : undefined} />
+        ))}
+      </colgroup>
+      <thead className="sticky top-0 z-20 bg-card">
+        <tr>
+          <th
+            rowSpan={3}
+            colSpan={3}
+            className="sticky left-0 z-30 border-0 bg-card px-3 py-0 text-left align-bottom shadow-[inset_-2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
+          >
+            <span className="block pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+              Data
+            </span>
+          </th>
+          {groups.map((group, g) => (
+            <th
+              key={group.key}
+              colSpan={group.rows.length}
+              scope="colgroup"
+              className="h-6 border-0 p-0 shadow-[inset_2px_0_0_var(--grid-strong)]"
+              style={{ backgroundColor: group.fill }}
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onSelectGroup(g)}
+                title={`Selecionar ${group.title} no lançamento ativo`}
+                className="block h-full w-full truncate px-2 text-center text-[11px] font-semibold tracking-wide text-foreground uppercase hover:bg-foreground/10"
+              >
+                {group.title}
+              </button>
+            </th>
+          ))}
+        </tr>
+        <tr>
+          {flat.map((f, r) => {
+            const isActive = single && r === active?.r;
+            return (
+              <th
+                key={f.row.key}
+                scope="col"
+                title={f.row.fullName}
+                className={cn(
+                  "h-7 border-0 bg-card px-1 py-0 text-center text-xs font-semibold tracking-normal normal-case",
+                  ADULT_COL,
+                )}
+                style={{ boxShadow: `${left(r)}, inset 0 -1px 0 var(--grid)` }}
+              >
+                <span
+                  className={cn(
+                    "inline-block max-w-full truncate rounded-full px-1.5 py-0.5 transition-colors",
+                    isActive ? "bg-primary text-primary-foreground" : "text-foreground",
+                  )}
+                >
+                  {f.row.name}
+                </span>
+              </th>
+            );
+          })}
+        </tr>
+        <tr>
+          {flat.map((f, r) => {
+            const percent = presencePercent(state[r].map((c) => c.mark));
+            const low = highlightBelow !== null && percent !== null && percent < highlightBelow;
+            return (
+              <th
+                key={f.row.key}
+                className={cn(
+                  "h-6 border-0 bg-card px-1 py-0 text-center text-[11px] font-normal tracking-normal text-muted-foreground normal-case",
+                  ADULT_COL,
+                )}
+                style={{ boxShadow: `${left(r)}, inset 0 -2px 0 var(--grid-strong)` }}
+              >
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 num tabular-nums",
+                    low && "bg-destructive/10 font-semibold text-destructive",
+                  )}
+                >
+                  {percent === null ? "–" : `${percent}%`}
+                </span>
+                <span className="sr-only"> de presença no ano{low ? `, abaixo de ${highlightBelow}%` : ""}</span>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {columns.map((col, c) => {
+          const span = monthAt.get(c);
+          const sameDay = !col.firstOfDay;
+          const rowActive = !!rect && rect.c0 === rect.c1 && c === rect.c0;
+          // linha de cima: forte no começo do mês, pontilhada entre lançamentos da mesma data
+          const top = col.monthStart
+            ? "inset 0 2px 0 var(--grid-strong)"
+            : sameDay
+              ? "inset 0 0 0 transparent"
+              : "inset 0 1px 0 var(--grid)";
+          const dotted = sameDay && !col.monthStart ? DOTTED_TOP : undefined;
+          const selectRow = () => onSelectSessions(c, c);
+          return (
+            <tr key={col.key} className={rowActive ? "bg-primary/[0.04]" : undefined}>
+              {span !== undefined && (
+                <th
+                  rowSpan={span}
+                  scope="rowgroup"
+                  className={cn(
+                    sticky,
+                    "left-0 w-8 max-w-8 min-w-8 p-0 align-middle text-xs font-bold tracking-wide text-foreground uppercase",
+                    "shadow-[inset_0_2px_0_var(--grid-strong)]",
+                  )}
+                >
+                  <span className="mx-auto block w-fit rotate-180 [writing-mode:vertical-rl]">
+                    {MONTH_LONG[monthOf(col.day)]}
+                  </span>
+                </th>
+              )}
+              <th
+                scope="row"
+                className={cn(sticky, "left-8 h-9 w-12 max-w-12 min-w-12 p-0 text-center", dotted)}
+                style={{ boxShadow: top }}
+              >
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={selectRow}
+                  title={`${longDay(col.day)}. Clique para selecionar o lançamento.`}
+                  className="group flex h-full w-full items-center justify-center"
+                >
+                  <span className="sr-only">{longDay(col.day)}</span>
+                  <DayNumber day={col.day} active={rowActive} past={col.past} large />
+                </button>
+              </th>
+              <th
+                className={cn(sticky, "left-20 w-36 max-w-36 min-w-36 p-0 text-left", dotted)}
+                style={{ boxShadow: `inset -2px 0 0 var(--grid-strong), ${top}` }}
+              >
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={selectRow}
+                  className={cn(
+                    "flex h-full w-full items-center px-2 text-left text-[11px] leading-tight font-semibold tracking-wide uppercase",
+                    rowActive ? "text-primary" : "text-foreground hover:text-primary",
+                  )}
+                >
+                  <span className="line-clamp-2">{col.label ?? ""}</span>
+                  {!col.label && <span className="sr-only">Sem rótulo</span>}
+                </button>
+              </th>
+              {flat.map((f, r) => (
+                <MarkCell
+                  key={f.row.key}
+                  r={r}
+                  c={c}
+                  row={f.row}
+                  col={col}
+                  value={state[r][c]}
+                  selected={rect !== null && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1}
+                  isActive={single && rowActive && r === active?.r}
+                  edges={
+                    rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1
+                      ? (c === rect.c0 ? EDGE_TOP : 0) |
+                        (c === rect.c1 ? EDGE_BOTTOM : 0) |
+                        (r === rect.r0 ? EDGE_LEFT : 0) |
+                        (r === rect.r1 ? EDGE_RIGHT : 0)
+                      : 0
+                  }
+                  className={cn("h-9 scroll-mt-24 scroll-ml-56", ADULT_COL, dotted)}
+                  shadow={`${left(r)}, ${top}`}
+                />
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function cellLabel(row: GridRow, col: GridColumn, value: CellState, derived: boolean, off: boolean) {
+  const what = off
+    ? "sem atividade"
+    : value.mark
+      ? MARK_LABELS[value.mark]
+      : derived
+        ? "fora do período"
+        : row.percent !== undefined
+          ? "a confirmar"
+          : "sem marca";
+  return `${row.name}, ${longDay(col.day)}${col.label ? ` ${col.label}` : ""}: ${what}${value.review ? ", para revisar" : ""}`;
+}
+
+/** Barra acima da grade: a célula ativa por extenso (ou o tamanho da seleção), o estado da gravação e as ações. */
+function CellBar({
+  kind,
+  flat,
+  columns,
+  state,
+  active,
+  rect,
+  status,
+  canEdit,
+  actions,
+}: {
+  kind: GridKind;
+  flat: FlatRow[];
+  columns: GridColumn[];
+  state: CellState[][];
+  active: Pos | null;
+  rect: { r0: number; r1: number; c0: number; c1: number } | null;
+  status: string;
+  canEdit: boolean;
+  actions: React.ReactNode;
+}) {
+  let text: React.ReactNode = canEdit ? "Clique numa célula e digite a marca." : "Seu acesso é de Consulta: só vê.";
+  if (active && rect && flat[active.r]) {
+    const many = rect.r0 !== rect.r1 || rect.c0 !== rect.c1;
+    if (many) {
+      const people = rect.r1 - rect.r0 + 1;
+      const dates = rect.c1 - rect.c0 + 1;
+      text = (
+        <>
+          <strong className="font-semibold">{people * dates} células</strong> · {people}{" "}
+          {people === 1 ? "pessoa" : "pessoas"} × {dates}{" "}
+          {dates === 1 ? (kind === "jovens" ? "sábado" : "lançamento") : kind === "jovens" ? "sábados" : "lançamentos"}
+          {canEdit && <span className="text-muted-foreground"> · a marca digitada vai para todas</span>}
+        </>
+      );
+    } else {
+      const f = flat[active.r];
+      const col = columns[active.c];
+      const data = f.row.cells[active.c];
+      const value = state[active.r][active.c];
+      const what = data.off
+        ? "Sem atividade"
+        : value.mark
+          ? MARK_LABELS[value.mark]
+          : data.derived
+            ? "Fora do período"
+            : kind === "adultos"
+              ? "A confirmar"
+              : "Sem marca";
+      text = (
+        <>
+          <strong className="font-semibold">{f.row.fullName}</strong>
+          <span className="text-muted-foreground"> · {data.originName ?? f.group.title} · </span>
+          <span className="num">{longDay(col.day)}</span>
+          {col.label && <strong className="font-semibold"> · {col.label}</strong>}
+          <span className="text-muted-foreground"> · </span>
+          {what}
+          {value.review && <span className="text-primary"> · para revisar</span>}
+        </>
+      );
+    }
+  }
+  return (
+    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5 text-xs">
+      <p className="min-w-0 flex-1 truncate" aria-live="polite">
+        {text}
+      </p>
+      {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
+      <span className="w-16 text-right text-muted-foreground" role="status">
+        {status}
+      </span>
+    </div>
+  );
+}
+
+/** Coluna de adultos selecionada: rótulo, outro lançamento na mesma data, excluir. */
+function SessionTools({
+  column,
+  track,
+}: {
+  column: GridColumn;
+  track: (work: () => Promise<{ error?: string }>, revert: () => void) => Promise<void>;
+}) {
+  const [label, setLabel] = useState(column.label ?? "");
+  const [source, setSource] = useState(column);
+  if (source !== column) {
+    setSource(column);
+    setLabel(column.label ?? "");
+  }
+  const commit = () => {
+    if (label.trim() === (column.label ?? "")) return;
+    void track(
+      () => saveSession(column.key, column.day, label),
+      () => setLabel(column.label ?? ""),
+    );
+  };
+  return (
+    <>
+      <label className="sr-only" htmlFor="session-label">
+        Rótulo do lançamento de {longDay(column.day)}
+      </label>
+      <Input
+        id="session-label"
+        data-session-label
+        value={label}
+        maxLength={40}
+        placeholder="Rótulo (ex.: CDE)"
+        className="h-7 w-40 text-xs"
+        onChange={(event) => setLabel(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+          if (event.key === "Escape") setLabel(column.label ?? "");
+        }}
+      />
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={() =>
+          void track(
+            () => saveSession(null, column.day, ""),
+            () => undefined,
+          )
+        }
+      >
+        Outro nesta data
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="text-destructive"
+        onClick={async () => {
+          const ok = await confirmAction({
+            title: `Excluir o lançamento de ${longDay(column.day)}${column.label ? ` (${column.label})` : ""}?`,
+            description: "As marcas dessa coluna também são apagadas.",
+            confirmLabel: "Excluir",
+            destructive: true,
+          });
+          if (ok)
+            void track(
+              () => deleteSession(column.key),
+              () => undefined,
+            );
+        }}
+      >
+        Excluir
+      </Button>
+    </>
+  );
+}
+
+function Legend({ kind }: { kind: GridKind }) {
+  const marks = (kind === "jovens" ? YOUTH_MARKS : ADULT_MARKS) as readonly AnyMark[];
+  const keyOf = (mark: AnyMark) =>
+    Object.entries(kind === "jovens" ? YOUTH_KEYS : ADULT_KEYS)
+      .filter(([, m]) => m === mark)
+      .map(([k]) => k.toUpperCase())
+      .join(" ou ");
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-[11px] text-muted-foreground">
+      {marks.map((mark) => (
+        <span key={mark} className="inline-flex items-center gap-1.5">
+          <span
+            className={cn("inline-flex h-5 w-8 items-center justify-center rounded-sm font-semibold", MARK_TONE[mark])}
+          >
+            {MARK_TEXT[mark]}
+          </span>
+          {MARK_LABELS[mark]} <kbd className="font-sans text-[11px]">({keyOf(mark)})</kbd>
+        </span>
+      ))}
+      {kind === "adultos" && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-5 w-8 rounded-sm shadow-[inset_0_0_0_1px_var(--color-border)]" />A confirmar
+          (em branco)
+        </span>
+      )}
+      {kind === "jovens" && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-5 w-8 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-border)_0_2px,transparent_2px_6px)]" />
+          Sem atividade na seção
+        </span>
+      )}
+      {kind === "jovens" && (
+        <span className="inline-flex items-center gap-1.5">
+          <IconAlertTriangle className="size-3.5 text-destructive" aria-hidden />
+          3 faltas seguidas
+          <IconAlertTriangle className="ml-1 size-3.5 text-caution" aria-hidden />5 no ano
+        </span>
+      )}
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block size-1.5 rounded-full bg-primary" />
+        Para revisar
+      </span>
+      <span>Delete limpa · Shift+setas ou arrastar seleciona</span>
+    </div>
+  );
+}

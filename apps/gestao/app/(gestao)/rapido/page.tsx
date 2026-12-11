@@ -120,6 +120,13 @@ export default async function QuickHome({
                 text="Nome, ramo e datas; quem revisa completa."
               />
             )}
+            {member.associates.canReview && (
+              <RegisterLink
+                href="/rapido/frequencia"
+                title="Frequência dos jovens"
+                text="A chamada do sábado, seção por seção."
+              />
+            )}
             {can.inventario && find.materiais && (
               <li className="border-t first:border-t-0">
                 <label htmlFor="q" className={cn(BIG_LINK, "cursor-pointer")}>

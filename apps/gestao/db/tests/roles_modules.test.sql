@@ -4,7 +4,7 @@
 -- escotista, pelo associado ligado ao acesso, com as estrelas de atividade deles (026).
 -- Rode com `npm run test:db`.
 begin;
-select plan(63);
+select plan(66);
 \ir _fixture.psql
 
 -- Chefe: sem Financeiro, sem Associados, Colaborador no Inventário.
@@ -69,8 +69,18 @@ select public.life_star_set_branch(:'jovem_tropa', 1, 'lobinho') \gset
 select public.life_period_save(:'jovem_alcateia', null, 'lobinho', '2022-01-01', '2023-01-01', null) \gset
 select public.associates_create(:'gid_a', 'Jovem Excluído', 'escoteiro', :'tropa', null, '2014-06-10', null, null, null) as excluido \gset
 select public.associates_request_deletion(:'excluido', 'Cadastro em duplicidade') \gset
+-- frequência (071): uma falta de cada jovem, na seção de cada um
+select public.attendance_youth_set(:'gid_a', jsonb_build_array(
+  jsonb_build_object('associate_id', :'jovem_tropa', 'section_id', :'tropa', 'day', '2026-03-07')), 'f') \gset
+select public.attendance_youth_set(:'gid_a', jsonb_build_array(
+  jsonb_build_object('associate_id', :'jovem_alcateia', 'section_id', :'alcateia', 'day', '2026-03-07')), 'f') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
+select is((select jsonb_agg(s->>'id') from jsonb_array_elements(public.attendance_section_data(:'gid_a', 2026)->'sections') s),
+  jsonb_build_array(:'tropa'::text), 'frequência: chefe recebe só a seção em que é escotista');
+select is((select jsonb_agg(p->>'name') from jsonb_array_elements(public.attendance_section_data(:'gid_a', 2026)->'people') p),
+  '["Jovem da Tropa"]'::jsonb, 'frequência: só os jovens da seção, sem quem está em quarentena');
+select is(jsonb_array_length(public.attendance_section_data(:'gid_a', 2026)->'marks'), 1, 'frequência: só as marcas da seção');
 select results_eq(format($$select name from public.associates_section_alert_rows(%L)$$, :'gid_a'), array['Jovem da Tropa'],
   'chefe vê só os jovens da seção em que é escotista (sem quem está em quarentena)');
 select results_eq(format($$select associate_id from public.associates_section_star_rows(%L)$$, :'gid_a'), array[:'jovem_tropa'::uuid],

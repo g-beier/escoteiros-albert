@@ -10,6 +10,7 @@ const isSettingsPath = (path: string) => path.startsWith("/associados/configurac
 
 /** Menu = 2º segmento da rota (/associados/<menu>); a lista é a raiz do módulo. */
 const isControlPath = (path: string) => path.startsWith("/associados/controle");
+const isAttendancePath = (path: string) => path.startsWith("/associados/frequencia");
 /** Visão do grupo e a linha do tempo de cada um (/associados/<id>/vida-escoteira). */
 const isLifePath = (path: string) => path.startsWith("/associados/vida-escoteira") || path.endsWith("/vida-escoteira");
 const sections = [
@@ -17,9 +18,14 @@ const sections = [
     href: "/associados",
     label: "Associados",
     match: (path: string) =>
-      path.startsWith("/associados") && !isSettingsPath(path) && !isControlPath(path) && !isLifePath(path),
+      path.startsWith("/associados") &&
+      !isSettingsPath(path) &&
+      !isControlPath(path) &&
+      !isLifePath(path) &&
+      !isAttendancePath(path),
   },
   { href: "/associados/vida-escoteira", label: "Vida escoteira", match: isLifePath },
+  { href: "/associados/frequencia", label: "Frequência", match: isAttendancePath },
   { href: "/associados/controle", label: "Controle de dados", match: isControlPath },
 ];
 

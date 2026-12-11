@@ -1,0 +1,150 @@
+import { ADULT_ATTENDANCE_CHOICES, YOUTH_ATTENDANCE_CHOICES } from "@/lib/import/contract";
+import type { ReadFile } from "@/lib/import/read";
+import { EMPTY_ATTENDANCE } from "@/lib/import/state";
+import {
+  citedPerson,
+  emptyPlan,
+  errorRow,
+  personPayload,
+  showChoice,
+  str,
+  type Change,
+  type PlanContext,
+  type PlannedFile,
+  type RowAction,
+} from "@/lib/import/plan";
+
+/**
+ * Frequência (071): frequencia-jovens.csv e frequencia-adultos.csv. Gravam a marca de cada linha e nunca apagam;
+ * nos adultos, o lançamento é data + rótulo (o que falta é criado).
+ */
+
+const dayLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const isSaturday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 6;
+const labelKey = (label: string | null | undefined) => (label ?? "").trim().toLowerCase();
+
+// frequencia-jovens.csv ---------------------------------------------------------------------------------------------
+
+export function planYouthAttendance(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const attendance = ctx.state.attendance ?? EMPTY_ATTENDANCE;
+  const marks = new Map(attendance.youth.map((m) => [`${m.associateId}|${m.sectionId}|${m.day}`, m.mark]));
+  const off = new Set(attendance.off.map((o) => `${o.sectionId}|${o.day}`));
+  const seen = new Map<string, number>();
+  const markText = (mark: string | undefined) => (mark ? showChoice(YOUTH_ATTENDANCE_CHOICES, mark) : "");
+
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const date = str(v, "date");
+    const mark = str(v, "mark");
+    const sectionName = str(v, "section") ?? "";
+    const found = sectionName ? ctx.findSectionByName(sectionName) : {};
+    if (found.error) errors.push(found.error);
+    const section = found.section;
+    if (date && !isSaturday(date)) errors.push(`${dayLabel(date)} não é sábado`);
+    const dayOff = mark === "sem_atividade";
+    const hasPerson = !!(v.personId || v.person);
+    if (dayOff && hasPerson) errors.push("sem atividade vale para a seção inteira: deixe a pessoa vazia");
+    if (!dayOff && !hasPerson && mark) errors.push("informe a pessoa");
+    const person = !dayOff && hasPerson ? citedPerson(ctx, v, errors) : undefined;
+    const who = dayOff ? "sem atividade" : (person?.name ?? str(v, "person") ?? "");
+    const label = `${who} · ${section?.name ?? sectionName} · ${date ? dayLabel(date) : ""}`;
+    const sectionKey = section?.id ?? `n:${sectionName}`;
+    const key = `${dayOff ? "off" : person ? ctx.personKey(person) : ""}|${sectionKey}|${date}`;
+    if (seen.has(key)) errors.push(`repete a linha ${seen.get(key)}`);
+    if (errors.length || !section || !date || !mark || (!dayOff && !person)) {
+      plan.rows.push(errorRow(row, label, errors.length ? errors : ["linha incompleta"]));
+      continue;
+    }
+    seen.set(key, row.line);
+
+    const sectionRef = section.id ? { sectionId: section.id } : { section: section.name };
+    let action: RowAction;
+    const changes: Change[] = [];
+    if (dayOff) {
+      action = section.id && off.has(`${section.id}|${date}`) ? "igual" : "nova";
+      if (action === "nova") changes.push({ field: "sábado", before: "", after: "sem atividade" });
+    } else {
+      const current = person!.id && section.id ? marks.get(`${person!.id}|${section.id}|${date}`) : undefined;
+      action = !current ? "nova" : current === mark ? "igual" : "atualiza";
+      if (action !== "igual") changes.push({ field: "marca", before: markText(current), after: markText(mark) });
+    }
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    if (action !== "igual")
+      plan.payload.push({
+        line: row.line,
+        ...(person ? personPayload(person) : {}),
+        ...sectionRef,
+        date,
+        mark,
+      });
+  }
+  return plan;
+}
+
+// frequencia-adultos.csv --------------------------------------------------------------------------------------------
+
+export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const attendance = ctx.state.attendance ?? EMPTY_ATTENDANCE;
+  const sessions = new Map<string, string>();
+  for (const session of attendance.sessions) {
+    const key = `${session.day}|${labelKey(session.label)}`;
+    if (!sessions.has(key)) sessions.set(key, session.id);
+  }
+  const marks = new Map(attendance.adult.map((m) => [`${m.sessionId}|${m.associateId}`, m.mark]));
+  const created = new Set<string>();
+  const seen = new Map<string, number>();
+  const markText = (mark: string | undefined) => (mark ? showChoice(ADULT_ATTENDANCE_CHOICES, mark) : "");
+
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const date = str(v, "date");
+    const text = str(v, "label")?.trim() || "";
+    const mark = str(v, "mark");
+    const hasPerson = !!(v.personId || v.person);
+    if (mark && !hasPerson) errors.push("informe a pessoa da marca");
+    const person = hasPerson ? citedPerson(ctx, v, errors) : undefined;
+    const warnings: string[] = [];
+    if (person && person.branch !== "adulto")
+      warnings.push(`${person.name} não é adulto: a marca não aparece na grade`);
+    const sessionLabel = `${date ? dayLabel(date) : ""}${text ? ` ${text}` : ""}`;
+    const label = person ? `${sessionLabel} · ${person.name}` : sessionLabel;
+    const sessionKey = `${date}|${labelKey(text)}`;
+    const key = `${sessionKey}|${person ? ctx.personKey(person) : ""}`;
+    if (person && seen.has(key)) errors.push(`repete a linha ${seen.get(key)}`);
+    if (errors.length || !date || (hasPerson && !person)) {
+      plan.rows.push(errorRow(row, label, errors.length ? errors : ["linha incompleta"]));
+      continue;
+    }
+    if (person) seen.set(key, row.line);
+
+    const sessionId = sessions.get(sessionKey);
+    const newSession = !sessionId && !created.has(sessionKey);
+    if (newSession) {
+      created.add(sessionKey);
+      plan.creations.push(`Novo lançamento ${sessionLabel}`);
+    }
+    const changes: Change[] = [];
+    let action: RowAction;
+    if (!person || !mark) {
+      // só o lançamento (ou pessoa sem marca = a confirmar: nada a gravar)
+      action = newSession ? "nova" : "igual";
+    } else {
+      const current = sessionId && person.id ? marks.get(`${sessionId}|${person.id}`) : undefined;
+      action = !current ? "nova" : current === mark ? "igual" : "atualiza";
+      if (action !== "igual") changes.push({ field: "marca", before: markText(current), after: markText(mark) });
+    }
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings });
+    if (action !== "igual")
+      plan.payload.push({
+        line: row.line,
+        date,
+        label: text,
+        ...(person && mark ? { ...personPayload(person), mark } : {}),
+      });
+  }
+  return plan;
+}

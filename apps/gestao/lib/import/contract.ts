@@ -39,6 +39,8 @@ export type FileKind =
   | "responsaveis"
   | "controle"
   | "vida-escoteira"
+  | "frequencia-jovens"
+  | "frequencia-adultos"
   | "inventario-familias"
   | "inventario-divisoes"
   | "inventario-lotes"
@@ -256,6 +258,21 @@ export const CHECK_VALUE_CHOICES: readonly Choice[] = [
   { value: "ok", label: "OK", aliases: ["feita", "sim"] },
   { value: "nao", label: "NÃO", aliases: ["nao feita"] },
   { value: "na", label: "-----", aliases: ["---", "-", "nao se aplica", "n/a"] },
+];
+
+export const YOUTH_ATTENDANCE_CHOICES: readonly Choice[] = [
+  { value: "ok", label: "OK", aliases: ["presente", "p", "o"] },
+  { value: "f", label: "F", aliases: ["falta"] },
+  { value: "fj", label: "FJ", aliases: ["falta justificada", "justificada", "j"] },
+  { value: "averiguar", label: "?", aliases: ["averiguar"] },
+  { value: "na", label: "-", aliases: ["---", "-----", "–", "n/a", "na", "nao estava", "nao registrado"] },
+  { value: "sem_atividade", label: "sem atividade", aliases: ["sem_atividade", "s/a"] },
+];
+
+export const ADULT_ATTENDANCE_CHOICES: readonly Choice[] = [
+  { value: "sim", label: "SIM", aliases: ["s", "presente"] },
+  { value: "nao", label: "NÃO", aliases: ["nao", "n", "ausente"] },
+  { value: "na", label: "-", aliases: ["---", "-----", "–", "n/a", "na"] },
 ];
 
 export const ATTENDANCE_CHOICES: readonly Choice[] = [
@@ -1086,6 +1103,103 @@ export const FILES: readonly FileSpec[] = [
       "Períodos não se sobrepõem; na passagem, um termina no mês anterior ao início do outro.",
       "A contagem começa na promessa (pessoas.csv) e as estrelas são calculadas; a linha `estrela` só registra entrega ou correção de ramo.",
     ],
+  },
+  {
+    kind: "frequencia-jovens",
+    file: "frequencia-jovens.csv",
+    title: "Frequência dos jovens",
+    module: "associados",
+    row: "marca de um jovem num sábado, ou sábado sem atividade de uma seção (sem pessoa)",
+    key: "pessoa + seção + sábado; sem pessoa: seção + sábado",
+    reimport:
+      "Grava a marca de cada linha (troca a do app); nunca apaga. Linha sem pessoa com marca `sem atividade` marca o sábado da seção.",
+    columns: [
+      ...personColumns("pessoa", "marca diferente de sem atividade"),
+      {
+        key: "section",
+        header: "seção",
+        aliases: ["secao"],
+        type: text(60, 2),
+        required: "sempre",
+        help: "Seção em que o jovem estava naquele sábado (quem está em transição pode ter marca nas duas).",
+        example: "Alcateia Seeonee",
+      },
+      {
+        key: "date",
+        header: "sábado",
+        aliases: ["sabado", "data"],
+        type: { kind: "data" },
+        required: "sempre",
+        help: "Data do sábado de atividade.",
+        example: "07/03/2026",
+      },
+      {
+        key: "mark",
+        header: "marca",
+        type: list(YOUTH_ATTENDANCE_CHOICES),
+        required: "sempre",
+        help: "OK (presente), F (falta), FJ (falta justificada), ? (averiguar), - (não estava: não conta falta) ou sem atividade (linha sem pessoa).",
+        example: "OK",
+      },
+    ],
+    example: {
+      header: ["pessoa id", "pessoa", "nascimento", "seção", "sábado", "marca"],
+      rows: [
+        ["", "Ana Souza", "14/05/2017", "Alcateia Seeonee", "07/03/2026", "OK"],
+        ["", "Ana Souza", "14/05/2017", "Alcateia Seeonee", "14/03/2026", "FJ"],
+        ["", "", "", "Alcateia Seeonee", "18/07/2026", "sem atividade"],
+      ],
+    },
+    notes: [
+      "Só sábados. A seção é a do jovem naquele dia; o app mostra o histórico da seção anterior depois da passagem.",
+      "Sábado sem atividade vale para a seção inteira; as marcas daquele dia ficam guardadas, mas não aparecem.",
+    ],
+  },
+  {
+    kind: "frequencia-adultos",
+    file: "frequencia-adultos.csv",
+    title: "Frequência dos adultos",
+    module: "associados",
+    row: "marca de um adulto num lançamento (data + rótulo), ou só o lançamento (sem pessoa)",
+    key: "data + lançamento + pessoa",
+    reimport:
+      "Cria os lançamentos que faltam (mesma data e rótulo = o mesmo) e grava a marca de cada linha; nunca apaga.",
+    columns: [
+      {
+        key: "date",
+        header: "data",
+        type: { kind: "data" },
+        required: "sempre",
+        help: "Data do lançamento (reunião, CDE, atividade…). Evento de vários dias: o primeiro.",
+        example: "05/01/2026",
+      },
+      {
+        key: "label",
+        header: "lançamento",
+        aliases: ["lancamento", "rótulo", "rotulo", "evento"],
+        type: text(40),
+        help: "Rótulo do lançamento (vazio = atividade do sábado). Na mesma data, rótulos diferentes são lançamentos diferentes.",
+        example: "Reunião diretoria",
+      },
+      ...personColumns("pessoa", "com marca"),
+      {
+        key: "mark",
+        header: "marca",
+        type: list(ADULT_ATTENDANCE_CHOICES),
+        required: "com pessoa",
+        help: "SIM (presente, inclusive em curso ou função em outro nível), NÃO (ausente) ou - (não se esperava). Vazio = a confirmar.",
+        example: "SIM",
+      },
+    ],
+    example: {
+      header: ["data", "lançamento", "pessoa id", "pessoa", "nascimento", "marca"],
+      rows: [
+        ["05/01/2026", "Reunião diretoria", "", "Carla Dias", "21/11/1985", "SIM"],
+        ["05/01/2026", "Reunião diretoria", "", "Bruno Lima", "", "-"],
+        ["17/01/2026", "Acamp. adultos", "", "", "", ""],
+      ],
+    },
+    notes: ["Linha sem pessoa só cria o lançamento (útil para a agenda do ano)."],
   },
   {
     kind: "inventario-familias",

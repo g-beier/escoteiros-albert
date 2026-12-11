@@ -11,6 +11,9 @@ export function psql(sql: string): string {
       DB_COMPOSE,
       "exec",
       "-T",
+      // fuso do grupo: `current_date` das fixtures = "hoje" do app (em UTC, entre 21h e 0h seria amanhã)
+      "-e",
+      "PGOPTIONS=-c timezone=America/Sao_Paulo",
       "db",
       "psql",
       "-U",
