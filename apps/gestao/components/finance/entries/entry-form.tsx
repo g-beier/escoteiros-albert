@@ -27,6 +27,7 @@ import { NOTES_MAX } from "@/lib/finance/entry-schema";
 import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
 import { accountAfterPaymentChange } from "@/lib/finance/accounts";
+import { todayInSaoPaulo } from "@/lib/finance/fees";
 import type { EditableEntry } from "@/lib/finance/entries";
 import { suggestAllocation, type OpenDebt } from "@/lib/finance/debts";
 import { centsToInput, dateBR, money } from "@/lib/format";
@@ -125,7 +126,8 @@ const emptySplit = (): SplitDraft => ({
   debtId: "",
   auto: true,
 });
-const today = () => new Date().toISOString().slice(0, 10);
+// hoje no fuso do grupo: `toISOString()` é UTC e, depois das 21h, já seria amanhã
+const today = () => todayInSaoPaulo();
 
 function toDraft(
   entry: EditableEntry | null,

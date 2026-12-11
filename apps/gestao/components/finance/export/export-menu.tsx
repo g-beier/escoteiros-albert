@@ -1,5 +1,6 @@
 "use client";
 
+import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { useState } from "react";
 import { IconChevronDown, IconDownload } from "@tabler/icons-react";
 import { toast } from "sonner";
@@ -98,7 +99,7 @@ export function ExportMenu({
   const [month, setMonth] = useState(String(now.getMonth() + 1));
   const [year, setYear] = useState(String(currentYear));
   const [customFrom, setCustomFrom] = useState(from ?? `${currentYear}-01-01`);
-  const [customTo, setCustomTo] = useState(to ?? now.toISOString().slice(0, 10));
+  const [customTo, setCustomTo] = useState(to ?? todayInSaoPaulo(now));
   const [pending, setPending] = useState(false);
   const [format, setFormat] = useState<Format>("xlsx");
   const [encoding, setEncoding] = useState<CsvEncoding>("windows-1252");

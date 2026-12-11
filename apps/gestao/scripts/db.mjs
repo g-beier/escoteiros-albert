@@ -71,6 +71,9 @@ async function clearLegacyTracking(sql) {
   await sql`drop schema geas_meta`;
 }
 
+/** Fuso do grupo (o mesmo do app: lib/server/pg/client.ts, lib/associates/model.ts `todayISO`). */
+const TIME_ZONE = "America/Sao_Paulo";
+
 async function initialize(url) {
   const sql = connect(url);
   try {
@@ -88,11 +91,23 @@ async function initialize(url) {
       });
       console.log("Schema inicial aplicado.");
     }
+    await setGroupTimezone(sql);
     const appRole = process.env.APP_DB_ROLE;
     if (appRole) await grantAppRole(sql, appRole);
   } finally {
     await sql.end();
   }
+}
+
+/**
+ * Fuso do grupo no banco: `current_date`/`now()::date` das funções SQL e de quem conecta (app, psql dos testes) contam
+ * "hoje" em America/Sao_Paulo. Em UTC (padrão do CI e do Azure), entre 21h e 0h o banco já estaria amanhã e o app
+ * (que conta em Brasília) ainda hoje. Idempotente: roda em todo `init`, também em banco já inicializado.
+ */
+async function setGroupTimezone(sql) {
+  const [{ ddl }] =
+    await sql`select format('alter database %I set timezone to %L', current_database(), ${TIME_ZONE}::text) as ddl`;
+  await sql.unsafe(ddl);
 }
 
 /** O papel de login do app só troca para `authenticated` e `geas_auth` (NOINHERIT: sozinho não lê nada). */
