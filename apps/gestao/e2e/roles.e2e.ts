@@ -56,16 +56,18 @@ test.beforeAll(() => {
   // no grupo desde antes dela: a 1ª estrela venceu há 30 dias e aparece em "Estrelas de atividade a entregar"
   const promise = "(current_date - interval '1 year' - interval '30 days')::date";
   const joined = "(current_date - interval '1 year' - interval '40 days')::date";
+  // funções desde ontem: current_date do banco (UTC) já é amanhã no Brasil depois das 21h, e o app conta a função só
+  // a partir do dia em que começa
   asAdmin(`
     select public.create_section(${literal(gid)}, 'escoteiro', ${literal(`${E2E_PREFIX} Tropa ${stamp}`)}) as tropa \\gset
     select public.create_section(${literal(gid)}, 'lobinho', ${literal(`${E2E_PREFIX} Alcateia ${stamp}`)}) as alcateia \\gset
     select public.associates_create(${literal(gid)}, ${literal(scouter)}, 'adulto', null, null, null, null, null, null) as chefe \\gset
     select public.associates_create(${literal(gid)}, ${literal(youth)}, 'escoteiro', :'tropa', null, (current_date - interval '12 years')::date, ${promise}, ${joined}, null);
     select public.associates_create(${literal(gid)}, ${literal(other)}, 'lobinho', :'alcateia', null, (current_date - interval '8 years')::date, ${promise}, ${joined}, null);
-    select public.associates_add_function(:'chefe', 'escotista', null, current_date, :'tropa');
+    select public.associates_add_function(:'chefe', 'escotista', null, current_date - 1, :'tropa');
     select public.admin_link_member_associate(${literal(gid)}, ${literal(chiefId)}, :'chefe');
     select public.associates_create(${literal(gid)}, ${literal(scouterReader)}, 'adulto', null, null, null, null, null, null) as escotista \\gset
-    select public.associates_add_function(:'escotista', 'escotista', null, current_date, :'tropa');
+    select public.associates_add_function(:'escotista', 'escotista', null, current_date - 1, :'tropa');
     select public.admin_link_member_associate(${literal(gid)}, ${literal(readerId)}, :'escotista');`);
 });
 
