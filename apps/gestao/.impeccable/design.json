@@ -1,60 +1,100 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T03:33:29.685408+00:00",
+  "generatedAt": "2026-12-11T16:01:18.645Z",
   "title": "Design System: Gestão — Grupo Escoteiro Albert Schweitzer",
   "extensions": {
     "colorMeta": {
       "action-violet": {
         "role": "primary",
         "displayName": "Violeta de Ação",
-        "canonical": "hsl(252, 57%, 55%)",
-        "tonalRamp": ["#09041a", "#170f3e", "#281b65", "#3a258d", "#4b30b5", "#836ed8", "#cbc3f3", "#efebff"]
+        "canonical": "var(--purple-400) = hsl(252, 57%, 55%)",
+        "tonalRamp": ["#170f3e", "#281b65", "#3a258d", "#4b30b5", "#654bce", "#836ed8", "#cbc3f3", "#efebff"]
       },
       "manual-violet": {
         "role": "primary",
         "displayName": "Violeta do Manual",
-        "canonical": "hsl(252, 58%, 64%)",
-        "tonalRamp": ["#09041a", "#170f3e", "#281b65", "#3a258d", "#4b30b5", "#836ed8", "#cbc3f3", "#efebff"]
+        "canonical": "var(--purple-300) = hsl(252, 58%, 64%)",
+        "tonalRamp": ["#170f3e", "#281b65", "#3a258d", "#4b30b5", "#654bce", "#836ed8", "#cbc3f3", "#efebff"]
+      },
+      "manual-violet-soft": {
+        "role": "secondary",
+        "displayName": "Violeta suave do Manual",
+        "canonical": "var(--purple-50) = hsl(254, 100%, 96%)",
+        "tonalRamp": ["#170f3e", "#281b65", "#3a258d", "#4b30b5", "#654bce", "#836ed8", "#cbc3f3", "#efebff"]
       },
       "manual-green": {
         "role": "secondary",
         "displayName": "Verde do Manual",
-        "canonical": "hsl(150, 73%, 50%)",
-        "tonalRamp": ["#001a09", "#004223", "#086d3e", "#139a57", "#1fc773", "#65e7a6", "#b6f6d6", "#e0ffef"]
+        "canonical": "var(--green-400) = hsl(150, 73%, 50%)",
+        "tonalRamp": ["#004223", "#086d3e", "#139a57", "#1fc773", "#22dd80", "#65e7a6", "#b6f6d6", "#e0ffef"]
+      },
+      "manual-green-soft": {
+        "role": "secondary",
+        "displayName": "Verde suave do Manual",
+        "canonical": "var(--green-50) = hsl(148, 100%, 94%)",
+        "tonalRamp": ["#004223", "#086d3e", "#139a57", "#1fc773", "#22dd80", "#65e7a6", "#b6f6d6", "#e0ffef"]
       },
       "manual-orange": {
         "role": "secondary",
         "displayName": "Laranja do Manual",
-        "canonical": "hsl(15, 85%, 57%)",
-        "tonalRamp": ["#1f0300", "#4b1402", "#782507", "#a7320c", "#d44211", "#f38258", "#fec6b4", "#ffebe0"]
+        "canonical": "var(--orange-400) = hsl(15, 85%, 57%)",
+        "tonalRamp": ["#4b1402", "#782507", "#a7320c", "#d44211", "#ef6334", "#f38258", "#fec6b4", "#ffebe0"]
+      },
+      "manual-orange-soft": {
+        "role": "secondary",
+        "displayName": "Laranja suave do Manual",
+        "canonical": "var(--orange-50) = hsl(21, 100%, 94%)",
+        "tonalRamp": ["#4b1402", "#782507", "#a7320c", "#d44211", "#ef6334", "#f38258", "#fec6b4", "#ffebe0"]
       },
       "manual-yellow": {
         "role": "secondary",
         "displayName": "Amarelo do Manual",
-        "canonical": "hsl(36, 85%, 55%)",
-        "tonalRamp": ["#1f0f00", "#472a00", "#764805", "#a4660a", "#d48611", "#f2b55a", "#fbdfb1", "#fff3db"]
+        "canonical": "var(--yellow-400) = hsl(36, 85%, 55%)",
+        "tonalRamp": ["#472a00", "#764805", "#a4660a", "#d48611", "#eea02b", "#f2b55a", "#fbdfb1", "#fff3db"]
+      },
+      "manual-yellow-soft": {
+        "role": "secondary",
+        "displayName": "Amarelo suave do Manual",
+        "canonical": "var(--yellow-50) = hsl(39, 100%, 93%)",
+        "tonalRamp": ["#472a00", "#764805", "#a4660a", "#d48611", "#eea02b", "#f2b55a", "#fbdfb1", "#fff3db"]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Tinta",
-        "canonical": "hsl(240, 3%, 17%)",
-        "tonalRamp": ["#1b1b1d", "#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#ad9fa3", "#f0e5db", "#fff8eb"]
+        "canonical": "var(--gray-800) = hsl(240, 3%, 17%)",
+        "tonalRamp": ["#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#757279", "#ad9fa3", "#f0e5db", "#fff8eb"]
       },
       "ledger-gray": {
         "role": "neutral",
         "displayName": "Cinza do Livro",
-        "canonical": "hsl(252, 3%, 31%)"
+        "canonical": "var(--gray-600) = hsl(252, 3%, 31%)",
+        "tonalRamp": ["#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#757279", "#ad9fa3", "#f0e5db", "#fff8eb"]
       },
       "manual-gray": {
         "role": "neutral",
         "displayName": "Cinza do Manual",
-        "canonical": "hsl(248, 4%, 40%)",
-        "tonalRamp": ["#1b1b1d", "#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#ad9fa3", "#f0e5db", "#fff8eb"]
+        "canonical": "var(--gray-500) = hsl(248, 4%, 40%)",
+        "tonalRamp": ["#2a2a2d", "#3e3e41", "#4e4d51", "#63626a", "#757279", "#ad9fa3", "#f0e5db", "#fff8eb"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#ffffff"
       },
       "band": {
         "role": "neutral",
         "displayName": "Faixa",
         "canonical": "color-mix(in srgb, var(--gray-500) 5%, #ffffff)"
+      },
+      "hover-tint": {
+        "role": "neutral",
+        "displayName": "Realce de hover",
+        "canonical": "color-mix(in srgb, var(--gray-500) 8%, #ffffff)"
+      },
+      "secondary-tint": {
+        "role": "neutral",
+        "displayName": "Fundo secundário",
+        "canonical": "color-mix(in srgb, var(--gray-500) 9%, #ffffff)"
       },
       "rule-line": {
         "role": "neutral",
@@ -69,27 +109,54 @@
       "success": {
         "role": "status",
         "displayName": "Sucesso",
-        "canonical": "var(--green-700)"
+        "canonical": "var(--green-700) = hsl(152, 86%, 23%)",
+        "tonalRamp": ["#004223", "#086d3e", "#139a57", "#1fc773", "#22dd80", "#65e7a6", "#b6f6d6", "#e0ffef"]
+      },
+      "success-soft": {
+        "role": "status",
+        "displayName": "Sucesso suave",
+        "canonical": "var(--green-50)"
       },
       "destructive": {
         "role": "status",
         "displayName": "Destrutivo",
         "canonical": "#9d2f2f"
       },
+      "destructive-soft": {
+        "role": "status",
+        "displayName": "Destrutivo suave",
+        "canonical": "#f6e1df"
+      },
       "warning": {
         "role": "status",
         "displayName": "Aviso",
-        "canonical": "var(--yellow-700)"
+        "canonical": "var(--yellow-700) = hsl(36, 92%, 24%)",
+        "tonalRamp": ["#472a00", "#764805", "#a4660a", "#d48611", "#eea02b", "#f2b55a", "#fbdfb1", "#fff3db"]
+      },
+      "warning-soft": {
+        "role": "status",
+        "displayName": "Aviso suave",
+        "canonical": "var(--yellow-50)"
       },
       "info": {
         "role": "status",
         "displayName": "Informação",
         "canonical": "#1f4a7a"
       },
+      "info-soft": {
+        "role": "status",
+        "displayName": "Informação suave",
+        "canonical": "#e1ebf7"
+      },
       "caution": {
         "role": "status",
         "displayName": "Pendente",
         "canonical": "#725d0d"
+      },
+      "caution-soft": {
+        "role": "status",
+        "displayName": "Pendente suave",
+        "canonical": "#f5eed1"
       }
     },
     "typographyMeta": {
@@ -149,6 +216,21 @@
         "name": "press",
         "value": "translateY(1px)",
         "purpose": "Botão afunda ao clicar."
+      },
+      {
+        "name": "state",
+        "value": "150ms (transition-all / transition-colors)",
+        "purpose": "Hover e foco de botões, abas e campos."
+      },
+      {
+        "name": "navigation-progress",
+        "value": "barra de 2px após 150ms; aviso de conexão lenta após 4s; opacidade 200ms",
+        "purpose": "Carregamento entre telas (NavigationProgress), sem loading.tsx."
+      },
+      {
+        "name": "mosaic-fall",
+        "value": "820ms cubic-bezier(0.5, 0, 0.75, 0)",
+        "purpose": "Peças caídas do código nas telas de status (BrandMosaic), uma vez; desligada com prefers-reduced-motion."
       }
     ],
     "breakpoints": [
@@ -177,7 +259,7 @@
       "refersTo": "button-primary",
       "description": "A ação principal; no máximo um por cabeçalho, por último.",
       "html": "<button class=\"ds-btn-primary\">Novo lançamento</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:#654bce;color:#fff;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgb(101 75 206/.8)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-primary:active{transform:translateY(1px)}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:#654bce;color:#fff;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgb(101 75 206/.8)}.ds-btn-primary:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-primary:active{transform:translateY(1px)}"
     },
     {
       "name": "Botão de contorno",
@@ -185,31 +267,38 @@
       "refersTo": "button-outline",
       "description": "Ação secundária padrão (Exportar, Imprimir, Colunas).",
       "html": "<button class=\"ds-btn-outline\">Exportar</button>",
-      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid #949196;border-radius:9999px;background:#fff;color:#2a2a2d;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:#f7f7f8}.ds-btn-outline:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 2px #836ed8}.ds-btn-outline:active{transform:translateY(1px)}"
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid #949196;border-radius:9999px;background:#fff;color:#2a2a2d;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:#f7f7f8}.ds-btn-outline:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-outline:active{transform:translateY(1px)}"
     },
     {
       "name": "Botão destrutivo",
       "kind": "button",
       "refersTo": "button-destructive",
-      "description": "Excluir/remover: tom suave, nunca vermelho cheio.",
+      "description": "Excluir/remover: tom suave (vermelho a 10%), nunca vermelho cheio.",
       "html": "<button class=\"ds-btn-destructive\">Excluir</button>",
-      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:0;border-radius:9999px;background:rgb(157 47 47/.1);color:#9d2f2f;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer}.ds-btn-destructive:hover{background:rgb(157 47 47/.2)}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px #9d2f2f}"
+      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:rgb(157 47 47/.1);color:#9d2f2f;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-destructive:hover{background:rgb(157 47 47/.2)}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 1px #fff,0 0 0 3px #9d2f2f}.ds-btn-destructive:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Filtro ligado/desligado",
+      "kind": "button",
+      "description": "Toggle de contorno para filtros de barra (\"Só as minhas\"): ligado = preenchido no Violeta de Ação, como um botão primário.",
+      "html": "<button class=\"ds-toggle\" aria-pressed=\"true\">Só as minhas</button> <button class=\"ds-toggle\" aria-pressed=\"false\">Mostrar quitadas</button>",
+      "css": ".ds-toggle{display:inline-flex;align-items:center;height:28px;min-width:28px;padding:0 8px;border:1px solid #949196;border-radius:8px;background:transparent;color:#2a2a2d;font:500 12px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-toggle:hover{background:#f7f7f8}.ds-toggle[aria-pressed=true]{border-color:#654bce;background:#654bce;color:#fff}.ds-toggle[aria-pressed=true]:hover{background:rgb(101 75 206/.9)}.ds-toggle:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}"
     },
     {
       "name": "Campo de texto",
       "kind": "input",
       "refersTo": "input",
-      "description": "Campo com rótulo visível; 28px no mouse, 36px no toque.",
-      "html": "<label class=\"ds-field\"><span>Histórico</span><input class=\"ds-input\" placeholder=\"Ex.: Mensalidade de março\"></label>",
-      "css": ".ds-field{display:grid;gap:4px;font:500 12px/1.4 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-input{height:28px;padding:2px 8px;border:1px solid #949196;border-radius:8px;background:#fff;color:#2a2a2d;font:400 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-input::placeholder{color:#4e4d51}.ds-input:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #836ed8}"
+      "description": "Campo com rótulo visível; 28px no mouse, 36px no toque, texto de 16px abaixo de md.",
+      "html": "<label class=\"ds-field\"><span>Nome do lançamento</span><input class=\"ds-input\" placeholder=\"Ex.: Mensalidade de março\"></label>",
+      "css": ".ds-field{display:grid;gap:4px;font:500 12px/1.4 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-input{height:28px;padding:2px 8px;border:1px solid #949196;border-radius:8px;background:#fff;color:#2a2a2d;font:400 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;transition:color .15s,border-color .15s}.ds-input::placeholder{color:#4e4d51}.ds-input:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #836ed8}.ds-input[aria-invalid=true]{border-color:#9d2f2f;box-shadow:0 0 0 2px rgb(157 47 47/.2)}"
     },
     {
       "name": "Pílula de situação",
       "kind": "chip",
       "refersTo": "badge-status",
-      "description": "Status em tabelas: par suave + escuro.",
-      "html": "<span class=\"ds-pill ds-pill--ok\">Ativa</span> <span class=\"ds-pill ds-pill--warn\">Para revisar</span>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;font:600 11px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-pill--ok{background:#e0ffef;color:#086d3e}.ds-pill--warn{background:#fff3db;color:#764805}"
+      "description": "Status em tabelas: par suave + escuro do status.",
+      "html": "<span class=\"ds-pill ds-pill--ok\">Ativa</span> <span class=\"ds-pill ds-pill--warn\">Para revisar</span> <span class=\"ds-pill ds-pill--info\">Convidado</span> <span class=\"ds-pill ds-pill--muted\">Inativa</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;font:600 11px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-pill--ok{background:#e0ffef;color:#086d3e}.ds-pill--warn{background:#fff3db;color:#764805}.ds-pill--info{background:#e1ebf7;color:#1f4a7a}.ds-pill--muted{background:#f7f7f8;color:#4e4d51}"
     },
     {
       "name": "Cartão de seção",
@@ -224,16 +313,15 @@
       "kind": "custom",
       "refersTo": "table-header",
       "description": "Assinatura do sistema: igual em todos os módulos.",
-      "html": "<table class=\"ds-table\"><thead><tr><th>Data</th><th>Histórico</th><th class=\"r\">Valor</th></tr></thead><tbody><tr><td>03/03/2026</td><td>Mensalidade março</td><td class=\"r pos\">R$ 120,00</td></tr><tr><td>05/03/2026</td><td>Gás do acampamento</td><td class=\"r neg\">−R$ 85,40</td></tr></tbody></table>",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Data</th><th>Lançamento</th><th class=\"r\">Valor</th></tr></thead><tbody><tr><td>03/03/2026</td><td>Mensalidade março</td><td class=\"r pos\">R$ 120,00</td></tr><tr><td>05/03/2026</td><td>Gás do acampamento</td><td class=\"r neg\">−R$ 85,40</td></tr></tbody></table>",
       "css": ".ds-table{width:100%;border-collapse:collapse;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-table thead{background:#f7f7f8}.ds-table th{height:32px;padding:0 12px;text-align:left;font-size:11px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:#4e4d51;border-bottom:1px solid #e6e6e7}.ds-table td{padding:6px 12px;font-size:14px;border-bottom:1px solid #e6e6e7;font-variant-numeric:tabular-nums}.ds-table tbody tr:hover{background:rgb(247 247 248/.5)}.ds-table .r{text-align:right}.ds-table .pos{color:#086d3e}.ds-table .neg{color:#9d2f2f}"
     },
     {
       "name": "Abas em pílula",
       "kind": "nav",
-      "refersTo": "button-primary",
-      "description": "SectionTabs: abas internas ao lado do título.",
+      "description": "SectionTabs: abas internas ao lado do título; a ativa é preenchida na Tinta. Abaixo de sm viram um menu.",
       "html": "<nav class=\"ds-tabs\"><a aria-current=\"page\">Movimentações</a><a>Detalhamento</a><a>Realizado</a></nav>",
-      "css": ".ds-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:9999px;background:#f1f1f2;font:600 12px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-tabs a{padding:6px 12px;border-radius:9999px;color:#2a2a2d;cursor:pointer;text-decoration:none}.ds-tabs a:hover{background:#f3f2f3}.ds-tabs a[aria-current=page]{background:#2a2a2d;color:#fff}"
+      "css": ".ds-tabs{display:inline-flex;flex-wrap:wrap;padding:2px;border-radius:9999px;background:#f1f1f2;font:600 12px/1.333 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-tabs a{padding:4px 12px;border-radius:9999px;color:#4e4d51;cursor:pointer;text-decoration:none;transition:color .15s,background-color .15s}.ds-tabs a:hover{color:#2a2a2d}.ds-tabs a[aria-current=page]{background:#2a2a2d;color:#fff}"
     }
   ],
   "narrative": {
