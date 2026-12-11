@@ -6,12 +6,15 @@ import {
   type PendingReport,
 } from "@/lib/associates/control-reports";
 import type { Directorate } from "@/lib/associates/controls";
+import { adultGrid, youthGrid } from "@/lib/associates/attendance-grid";
+import { adultReport, youthReport, type AttendanceReport } from "@/lib/associates/attendance-report";
 import { buildDoc10, type Doc10 } from "@/lib/associates/doc10";
 import { buildDoc13, type Doc13 } from "@/lib/associates/doc13";
 import { buildDoc14, type Doc14 } from "@/lib/associates/doc14";
 import { buildLifeReport, type LifeReport } from "@/lib/associates/life-report";
 import type { Db } from "@/lib/server/db";
 import * as associates from "./associates";
+import * as attendance from "./attendance";
 import * as controls from "./controls";
 import * as functions from "./functions";
 import * as relatives from "./relatives";
@@ -114,4 +117,54 @@ export async function pendingReport(
   hidden: readonly Directorate[],
 ): Promise<PendingReport> {
   return buildPendingReport(await controlInput(db, groupId, today, hidden));
+}
+
+/** Doc 12 – Frequência dos jovens no ano (seções em `hidden` ficam de fora, como na tela). */
+export async function youthAttendance(
+  db: Db,
+  groupId: string,
+  year: number,
+  today: string,
+  hidden: Set<string>,
+): Promise<AttendanceReport> {
+  const [catalog, people, data] = await Promise.all([
+    sections.catalog(db, groupId),
+    attendance.histories(db, groupId),
+    attendance.youthYear(db, groupId, year),
+  ]);
+  const { columns, groups } = youthGrid({
+    year,
+    period: data.period,
+    today,
+    sections: catalog.sections,
+    people,
+    marks: data.marks,
+    offDays: data.offDays,
+    hidden,
+    onlyReview: false,
+  });
+  return youthReport({ year, columns, groups });
+}
+
+/** Doc 45 – Frequência dos adultos no ano. */
+export async function adultAttendance(db: Db, groupId: string, year: number, today: string): Promise<AttendanceReport> {
+  const [catalog, people, fns, data, settings] = await Promise.all([
+    sections.catalog(db, groupId),
+    attendance.histories(db, groupId),
+    functions.list(db, groupId),
+    attendance.adultYear(db, groupId, year),
+    attendance.settings(db, groupId),
+  ]);
+  const { columns, groups } = adultGrid({
+    year,
+    today,
+    sessions: data.sessions,
+    people,
+    functions: fns,
+    sections: catalog.sections,
+    areas: data.areas,
+    marks: data.marks,
+    onlyReview: false,
+  });
+  return adultReport({ year, columns, groups, highlightBelow: settings.adultHighlightPct });
 }

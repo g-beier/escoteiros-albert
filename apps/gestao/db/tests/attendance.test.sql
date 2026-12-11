@@ -4,7 +4,7 @@
 -- (frequencia-jovens.csv, frequencia-adultos.csv) por import_batch.
 -- Rode com `npm run test:db`.
 begin;
-select plan(40);
+select plan(45);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -37,6 +37,17 @@ select throws_like(format($$select public.attendance_section_off_set(%L, '2026-0
 select public.attendance_session_save(:'gid_a', null, '2026-04-23', 'CDE') as s1 \gset
 select public.attendance_session_save(:'gid_a', null, '2026-04-23', 'Reunião') as s2 \gset
 select is((select array_agg(position order by position) from public.attendance_sessions where day = '2026-04-23' and group_id = :'gid_a'), array[0, 1], 'dois lançamentos na mesma data');
+select is((select label from public.attendance_sessions where id = :'s2'), 'REUNIÃO', 'rótulo gravado em maiúsculas');
+select public.attendance_session_move(:'gid_a', :'s2', :'s1', 'before');
+select is((select array_agg(label order by position) from public.attendance_sessions where day = '2026-04-23' and group_id = :'gid_a'),
+  array['REUNIÃO', 'CDE'], 'muda a ordem na mesma data');
+select is((select details->'after'->>'position' from public.audit_events where action = 'attendance.session_moved' and entity_id = :'s2'), '1', 'ordem auditada');
+select public.attendance_session_save(:'gid_a', null, '2026-04-30', 'OUTRO') as s3 \gset
+select throws_like(format($$select public.attendance_session_move(%L, %L, %L, 'after')$$, :'gid_a', :'s3', :'s1'),
+  'ordem_de_lancamentos_invalida', 'só na mesma data');
+select public.attendance_session_move(:'gid_a', :'s2', :'s1', 'after');
+select is((select array_agg(label order by position) from public.attendance_sessions where day = '2026-04-23' and group_id = :'gid_a'),
+  array['CDE', 'REUNIÃO'], 'volta para depois');
 select is(public.attendance_adult_set(:'gid_a', jsonb_build_array(jsonb_build_object('session_id', :'s1', 'associate_id', :'adulto')), 'sim'), 1, 'marca de adulto');
 select throws_like(format($$select public.attendance_adult_set(%L, jsonb_build_array(jsonb_build_object('session_id', %L, 'associate_id', %L)), 'ok')$$,
   :'gid_a', :'s1', :'adulto'), 'marca_de_frequencia_invalida', 'marca de jovem recusada');

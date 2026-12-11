@@ -60,8 +60,9 @@ barra da célula, sábado sem atividade por seção, lançamentos de adultos pel
 data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `attendance.test.sql`.
 
 - **Marcas.** Jovens: `OK` (O/P), `F`, `FJ` (J), `?` averiguar, `–` não estava (não conta falta: antes da entrada,
-  fora da seção, não era o público). Adultos: `SIM`, `NÃO`, `–`, em branco = a confirmar. `–` é derivado quando não
-  há marca e a pessoa não estava no grupo/seção; pode ser digitado.
+  fora da seção, não era o público). Adultos: `SIM`, `NÃO`, `–`, em branco = a confirmar. `–` também quando não
+  há marca e a pessoa não estava no grupo/seção (sem diferença do digitado). Célula vazia (sem marca, a confirmar):
+  um ponto no centro, o lugar da marca na grade (tela e PDF).
 - **Jovens.** Seções empilhadas (`?ocultar=` esconde), uma coluna por sábado do ano, abre no mês atual. Seção = a da
   data. Em transição o jovem aparece nas duas seções e pode ter marca nas duas (chave associado + seção + sábado).
   Depois da passagem, a linha na seção nova traz o histórico da anterior (borda na cor do ramo), editável. Sábado sem
@@ -79,17 +80,21 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
 - **Pendências no Início.** Sábados passados sem marca por seção (escotistas da seção e DME), lançamentos de adultos
   sem marca (DME) e jovens com 3 faltas seguidas ou 5 no ano (só contagens). Na grade, ícone de alerta ao lado do
   nome; no popover a DME dá OK e as faltas até ali deixam de contar.
+- **PDFs** (Docs 12 e 45, "Relatórios" na tela, levam o ano e as seções ocultas): A4 paisagem, datas nas colunas.
+  Jovens: uma parte por semestre e seção, totais OK/F/FJ/% do semestre, 2 linhas em branco. Mais de 30 sábados:
+  continua. Adultos: como a tela, lançamentos nas linhas (por mês, dia e rótulo à esquerda), adultos nas colunas
+  sob a faixa da seção/área, rótulos em maiúsculas, nome na horizontal se couber (senão na vertical) e o % do ano
+  numa linha própria (vermelho abaixo do destaque); mais de 34
+  adultos: continua.
 - **Registro rápido dos jovens** (`/rapido/frequencia`, Editores do Associados): seção em abas, sábado com setas
   (abre no último), chamada com caixas (marcada = OK; vazia = F ao salvar, menos FJ/?/– já lançados), "Todos
   presentes", "Sem atividade". Grava só o que mudou. Sem sinal: a tela abre do cache (todas as seções do último
   sábado) e a chamada vai para a fila (`frequencia`, com `base` por célula: se a grade mudou, "Enviar por cima").
 
 **Falta:**
-1. **PDFs** (A4 paisagem, datas nas colunas, como diário de classe): jovens por seção e semestre, com legenda;
-   adultos com rótulos na vertical e o percentual ao lado do nome.
-2. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
-3. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
-4. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
+1. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
+2. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
+3. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
 
 Aguardando (não fazer ainda): contagem de presentes; Regra 173 (≤ 70% em 12
 meses) fora: nada calculado nem sugerido para a vida escoteira.

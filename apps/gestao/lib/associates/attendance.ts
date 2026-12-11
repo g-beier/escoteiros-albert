@@ -7,7 +7,7 @@
 // derivado quando não há marca, ou digitado.
 //
 // Adultos: colunas = lançamentos do Editor (data + rótulo), linhas = escotistas por seção, depois os demais adultos
-// pela primeira área das Ações de que fazem parte. Percentual = SIM / (SIM + NÃO) no ano.
+// pela primeira área das Ações de que fazem parte; dentro da área, pela próxima área de cada um (ordem das Ações). Percentual = SIM / (SIM + NÃO) no ano.
 
 import { isFunctionActive, type AssociateFunction } from "@/lib/associates/controls";
 import { nextBranch, type ScoutBranch } from "@/lib/associates/model";
@@ -81,6 +81,12 @@ export function saturdaysOf(year: number): string[] {
     d.setUTCDate(d.getUTCDate() + 7);
   }
   return days;
+}
+
+/** Ano da frequência em `?ano=` (2000–2100), senão o ano de hoje. */
+export function attendanceYearOf(value: string | null | undefined, today: string) {
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : Number(today.slice(0, 4));
 }
 
 export const isSaturday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 6;
@@ -179,7 +185,7 @@ export type GridCell = {
   /** Seção em que a marca é gravada (a da linha, ou a de origem, no histórico trazido pela passagem). */
   sectionId: string;
   mark: YouthMark | null;
-  /** Sem marca e fora do período (não estava no grupo ou na seção): mostra "–" apagado. */
+  /** Sem marca e fora do período (não estava no grupo ou na seção): mostra "–", como a marca digitada. */
   derived: boolean;
   /** Sábado sem atividade na seção da célula. */
   off: boolean;
@@ -321,8 +327,14 @@ export function adultGroups(input: {
   const inYear = (fn: AssociateFunction) => (!fn.started_on || fn.started_on <= end) && isFunctionActive(fn, start);
   const sectionById = new Map(input.sections.map((s) => [s.id, s]));
   const areaOf = new Map<string, AreaMember>();
-  for (const member of [...input.areas].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt")))
+  // ordem das áreas das Ações (posição, depois nome) e as áreas de cada pessoa nessa ordem
+  const areaRank = new Map<string, number>();
+  const areasOf = new Map<string, string[]>();
+  for (const member of [...input.areas].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"))) {
+    if (!areaRank.has(member.area_id)) areaRank.set(member.area_id, areaRank.size);
     if (!areaOf.has(member.associate_id)) areaOf.set(member.associate_id, member);
+    push(areasOf, member.associate_id, member.area_id);
+  }
 
   const sectionRows = new Map<string, PersonHistory[]>();
   const areaRows = new Map<string, PersonHistory[]>();
@@ -363,6 +375,10 @@ export function adultGroups(input: {
   const areas = [...new Map(input.areas.map((a) => [a.area_id, a])).values()].sort(
     (a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"),
   );
+  // dentro da faixa de uma área (ex.: Diretoria), pela próxima área da pessoa na ordem das Ações (Presidência, DME,
+  // DA…); sem outra área, por último; empate pelo nome
+  const nextArea = (person: PersonHistory, band: string) =>
+    (areasOf.get(person.id) ?? []).filter((id) => id !== band).map((id) => areaRank.get(id)!)[0] ?? Infinity;
   for (const a of areas)
     if (areaRows.has(a.area_id))
       groups.push({
@@ -370,7 +386,7 @@ export function adultGroups(input: {
         key: `a:${a.area_id}`,
         title: a.name,
         color: a.color,
-        rows: areaRows.get(a.area_id)!.sort(byName),
+        rows: areaRows.get(a.area_id)!.sort((x, y) => nextArea(x, a.area_id) - nextArea(y, a.area_id) || byName(x, y)),
       });
   if (others.length) groups.push({ kind: "others", key: "outros", title: "Outros adultos", rows: others.sort(byName) });
   return groups;

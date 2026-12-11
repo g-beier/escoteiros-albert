@@ -1360,6 +1360,7 @@ export type Functions = {
   attendance_section_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   attendance_section_off_set: { Args: { p_section_id: string; p_day: string; p_off: boolean }; Returns: undefined };
   attendance_session_delete: { Args: { p_id: string }; Returns: undefined };
+  attendance_session_move: { Args: { p_group_id: string; p_id: string; p_target: string; p_place: string }; Returns: undefined };
   attendance_session_save: { Args: { p_group_id: string; p_id: string; p_day: string; p_label: string }; Returns: string };
   attendance_settings_set: { Args: { p_group_id: string; p_adult_highlight_pct: number }; Returns: undefined };
   attendance_youth_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };

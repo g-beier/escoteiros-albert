@@ -11,37 +11,33 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@geas/ui/components/dialog";
-import { REPORTS, reportFooterName } from "@/lib/associates/reports";
+import { REPORT_GROUPS, REPORTS, reportFooterName } from "@/lib/associates/reports";
+
+/** Contexto da tela levado a um relatório: a query do PDF e o que ela faz (ex.: o ano e as seções ocultas). */
+export type ReportContext = { query: string; note: string };
 
 /**
- * Relatórios em PDF do Associados (layout comum), num diálogo: abrir no navegador ou baixar. Os PDFs saem de
- * /associados/relatorios/<slug>. `toReview`: cadastros para revisar, que saem em vermelho. `slugs`: só estes
- * relatórios (padrão: todos); `query`: levada a cada PDF (ex.: `?ocultar=` do controle de dados), com `note` dizendo
- * o que ela faz.
+ * Relatórios em PDF do Associados (layout comum), num diálogo só: todos os do catálogo, em blocos, para quem lê o
+ * Associados (a mesma lista em qualquer tela). A tela só acrescenta o próprio contexto aos relatórios dela
+ * (`context`, por slug: o ano e as seções da Frequência, as diretorias ocultas do Controle de dados). Os PDFs saem
+ * de /associados/relatorios/<slug>. `toReview`: cadastros para revisar, que saem em vermelho.
  */
 export function ReportsDialog({
   toReview = 0,
-  slugs,
-  query = "",
-  note,
+  context = {},
 }: {
   toReview?: number;
-  slugs?: string[];
-  query?: string;
-  note?: string;
+  context?: Partial<Record<string, ReportContext>>;
 }) {
-  const reports = slugs ? REPORTS.filter((report) => slugs.includes(report.slug)) : REPORTS;
   return (
     <Dialog>
       <DialogTrigger render={<Button variant="outline" size="lg" />}>
         <IconReport data-icon="inline-start" /> Relatórios
       </DialogTrigger>
-      <DialogContent className="w-[min(40rem,calc(100%-2rem))]">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100%-2rem))] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Relatórios</DialogTitle>
-          <DialogDescription>
-            Documentos do grupo em PDF (A4), gerados com os dados de hoje.{note ? ` ${note}` : ""}
-          </DialogDescription>
+          <DialogDescription>Gerados na hora, com os dados atuais do grupo.</DialogDescription>
         </DialogHeader>
         {toReview > 0 && (
           <p
@@ -58,40 +54,52 @@ export function ReportsDialog({
             </span>
           </p>
         )}
-        <ul className="m-0 list-none surface p-0">
-          {reports.map((report) => {
-            const href = `/associados/relatorios/${report.slug}`;
-            const params = new URLSearchParams(query);
-            const name = reportFooterName(report);
-            return (
-              <li key={report.slug} className="flex flex-wrap items-center gap-3 border-t px-3 py-2.5 first:border-t-0">
-                <IconFileTypePdf className="size-5 shrink-0 text-primary" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="m-0 text-sm font-medium">{name}</p>
-                  <p className="m-0 text-xs text-muted-foreground">{report.description}</p>
-                </div>
-                <div className="flex gap-1.5">
-                  <a
-                    href={params.size ? `${href}?${params}` : href}
-                    target="_blank"
-                    rel="noopener"
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                    aria-label={`Abrir ${name}`}
+        {REPORT_GROUPS.map((group) => (
+          <section key={group} aria-labelledby={`relatorios-${group}`} className="flex flex-col gap-1.5">
+            <h3 id={`relatorios-${group}`} className="m-0 text-xs font-semibold text-muted-foreground">
+              {group}
+            </h3>
+            <ul className="m-0 list-none surface p-0">
+              {REPORTS.filter((report) => report.group === group).map((report) => {
+                const href = `/associados/relatorios/${report.slug}`;
+                const here = context[report.slug];
+                const params = new URLSearchParams(here?.query ?? "");
+                const name = reportFooterName(report);
+                return (
+                  <li
+                    key={report.slug}
+                    className="flex flex-wrap items-center gap-3 border-t px-3 py-2.5 first:border-t-0"
                   >
-                    Abrir PDF
-                  </a>
-                  <a
-                    href={`${href}?${new URLSearchParams([...params, ["baixar", "1"]])}`}
-                    className={buttonVariants({ variant: "ghost", size: "sm" })}
-                    aria-label={`Baixar ${name}`}
-                  >
-                    <IconDownload data-icon="inline-start" /> Baixar
-                  </a>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <IconFileTypePdf className="size-5 shrink-0 text-primary" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 text-sm font-medium">{name}</p>
+                      <p className="m-0 text-xs text-muted-foreground">{report.description}</p>
+                      {here?.note && <p className="m-0 mt-0.5 text-xs font-medium text-primary">{here.note}</p>}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <a
+                        href={params.size ? `${href}?${params}` : href}
+                        target="_blank"
+                        rel="noopener"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                        aria-label={`Abrir ${name}`}
+                      >
+                        Abrir PDF
+                      </a>
+                      <a
+                        href={`${href}?${new URLSearchParams([...params, ["baixar", "1"]])}`}
+                        className={buttonVariants({ variant: "ghost", size: "sm" })}
+                        aria-label={`Baixar ${name}`}
+                      >
+                        <IconDownload data-icon="inline-start" /> Baixar
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </DialogContent>
     </Dialog>
   );

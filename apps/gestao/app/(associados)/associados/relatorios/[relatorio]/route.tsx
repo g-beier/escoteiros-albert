@@ -1,12 +1,14 @@
 import type { ReactElement } from "react";
 import type { NextRequest } from "next/server";
 import type { DocumentProps } from "@react-pdf/renderer";
+import { AttendanceReportDocument } from "@/components/associates/reports/attendance-report";
 import { Doc10Report } from "@/components/associates/reports/doc10-report";
 import { Doc13Report } from "@/components/associates/reports/doc13-report";
 import { Doc14Report } from "@/components/associates/reports/doc14-report";
 import { Doc22Report } from "@/components/associates/reports/doc22-report";
 import { LifeReportDocument } from "@/components/associates/reports/life-report";
 import { PendingReportDocument } from "@/components/associates/reports/pending-report";
+import { attendanceYearOf } from "@/lib/associates/attendance";
 import { hiddenDirectorates } from "@/lib/associates/controls";
 import { reportBySlug, reportFilename, reportFooterName, type ReportInfo } from "@/lib/associates/reports";
 import { todayISO } from "@/lib/associates/model";
@@ -67,6 +69,30 @@ const BUILDERS: Record<string, Builder> = {
         issuedOn={issuedOn}
       />
     ) as ReactElement<DocumentProps>,
+  "frequencia-jovens": async ({ db, groupId, report, issuedOn, search }) =>
+    (
+      <AttendanceReportDocument
+        doc={await reports.youthAttendance(
+          db,
+          groupId,
+          attendanceYearOf(search.get("ano"), issuedOn),
+          issuedOn,
+          new Set((search.get("ocultar") ?? "").split(",").filter(Boolean)),
+        )}
+        title={report.title}
+        footerName={reportFooterName(report)}
+        issuedOn={issuedOn}
+      />
+    ) as ReactElement<DocumentProps>,
+  "frequencia-adultos": async ({ db, groupId, report, issuedOn, search }) =>
+    (
+      <AttendanceReportDocument
+        doc={await reports.adultAttendance(db, groupId, attendanceYearOf(search.get("ano"), issuedOn), issuedOn)}
+        title={report.title}
+        footerName={reportFooterName(report)}
+        issuedOn={issuedOn}
+      />
+    ) as ReactElement<DocumentProps>,
   pendencias: async ({ db, groupId, report, issuedOn, search }) =>
     (
       <PendingReportDocument
@@ -79,7 +105,7 @@ const BUILDERS: Record<string, Builder> = {
 };
 
 /**
- * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias>]: o relatório em PDF (A4, layout comum de components/reports/).
+ * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias|seções>][&ano=<frequência>]: o relatório em PDF (A4, layout comum de components/reports/).
  * Qualquer membro do grupo (é leitura, sob RLS). Abre no navegador; `baixar=1` baixa o arquivo.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ relatorio: string }> }) {

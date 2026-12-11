@@ -24806,7 +24806,8 @@ CREATE FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare s public.attendance_sessions%rowtype; clean_label text := nullif(trim(coalesce(p_label, '')), ''); new_id uuid;
+-- rótulo sempre em maiúsculas ("CDE", "REUNIÃO DE CHEFIA"): tela, importação e PDF iguais
+declare s public.attendance_sessions%rowtype; clean_label text := nullif(upper(trim(coalesce(p_label, ''))), ''); new_id uuid;
 begin
   if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
   if p_day is null then raise exception 'informe_a_data'; end if;
@@ -24854,6 +24855,43 @@ begin
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (s.group_id, auth.uid(), 'attendance.session_deleted', 'attendance_session', s.id::text,
     jsonb_build_object('before', jsonb_build_object('day', s.day, 'label', s.label), 'marks', marks));
+end;
+$$;
+
+
+--
+-- Name: attendance_session_move(uuid, uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- Ordem dos lançamentos de adultos numa mesma data: põe `p_id` antes ou depois de `p_target` (mesma data) e
+-- renumera as posições do dia. As marcas vão junto com o lançamento.
+CREATE FUNCTION public.attendance_session_move(p_group_id uuid, p_id uuid, p_target uuid, p_place text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare s public.attendance_sessions%rowtype; t public.attendance_sessions%rowtype; ids uuid[]; at integer; next_pos integer;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  select * into s from public.attendance_sessions where id = p_id and group_id = p_group_id for update;
+  select * into t from public.attendance_sessions where id = p_target and group_id = p_group_id;
+  if s.id is null or t.id is null then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  if s.day <> t.day or s.id = t.id or p_place not in ('before', 'after') then
+    raise exception 'ordem_de_lancamentos_invalida';
+  end if;
+  -- o dia sem o lançamento movido, na ordem atual; depois ele entra antes ou depois do alvo
+  select array_agg(id order by position, created_at, id) into ids
+    from public.attendance_sessions where group_id = p_group_id and day = s.day and id <> s.id;
+  at := array_position(ids, t.id) + case when p_place = 'after' then 1 else 0 end;
+  ids := ids[1:at - 1] || s.id || ids[at:];
+  update public.attendance_sessions x set position = o.n - 1
+    from unnest(ids) with ordinality as o(id, n)
+    where x.id = o.id and x.position is distinct from o.n - 1;
+  next_pos := array_position(ids, s.id) - 1;
+  if next_pos = s.position then return; end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.session_moved', 'attendance_session', s.id::text,
+    jsonb_build_object('day', s.day, 'before', jsonb_build_object('position', s.position + 1),
+                       'after', jsonb_build_object('position', next_pos + 1)));
 end;
 $$;
 
@@ -24917,6 +24955,8 @@ REVOKE ALL ON FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid
 GRANT ALL ON FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day date, p_label text) TO authenticated;
 REVOKE ALL ON FUNCTION public.attendance_session_delete(p_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.attendance_session_delete(p_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.attendance_session_move(p_group_id uuid, p_id uuid, p_target uuid, p_place text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.attendance_session_move(p_group_id uuid, p_id uuid, p_target uuid, p_place text) TO authenticated;
 REVOKE ALL ON FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_adult jsonb, p_status text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_adult jsonb, p_status text) TO authenticated;
 REVOKE ALL ON FUNCTION public.attendance_adult_areas(p_group_id uuid) FROM PUBLIC;

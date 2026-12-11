@@ -167,6 +167,48 @@ describe("adultGroups", () => {
   });
 });
 
+describe("adultGroups: ordem dentro da área", () => {
+  it("pela próxima área de cada um na ordem das Ações; sem outra área por último; empate pelo nome", () => {
+    const adults = ["Zeca", "Ana", "Bia", "Caio"].map((name, i) =>
+      person({ id: `d${i}`, name, nickname: null, branch: "adulto", section_id: null }),
+    );
+    const area = (area_id: string, name: string, position: number, associate_id: string) => ({
+      area_id,
+      name,
+      short: name,
+      position,
+      color: null,
+      associate_id,
+    });
+    const groups = adultGroups({
+      year: 2026,
+      people: adults,
+      functions: adults.map((p) => ({
+        id: `f${p.id}`,
+        associate_id: p.id,
+        kind: "dirigente" as const,
+        title: null,
+        started_on: "2025-01-01",
+        ended_on: null,
+        section_id: null,
+        section: null,
+      })),
+      sections,
+      areas: [
+        ...adults.map((p) => area("dir", "Diretoria", 0, p.id)),
+        area("pres", "Presidência", 1, "d0"),
+        area("fin", "Financeira", 3, "d1"),
+        area("dme", "DME", 2, "d2"),
+      ],
+      marked: new Set(),
+      branchOrder: SCOUT_BRANCHES,
+    });
+    expect(groups.map((g) => [g.title, g.rows.map((r) => r.name)])).toEqual([
+      ["Diretoria", ["Zeca", "Bia", "Ana", "Caio"]],
+    ]);
+  });
+});
+
 describe("presencePercent", () => {
   it("SIM / (SIM + NÃO), ignora '–' e a confirmar", () => {
     expect(presencePercent(["sim", "nao", "na", null, "sim", "sim"])).toBe(75);

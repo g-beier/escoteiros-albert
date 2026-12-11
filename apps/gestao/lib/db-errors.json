@@ -574,6 +574,7 @@
   "observacoes_no_maximo_200_caracteres": "Observações: no máximo 200 caracteres",
   "observacoes_no_maximo_2_000_caracteres": "Observações: no máximo 2.000 caracteres",
   "observacoes_no_maximo_500_caracteres": "Observações: no máximo 500 caracteres",
+  "ordem_de_lancamentos_invalida": "Só dá para mudar a ordem entre lançamentos da mesma data",
   "orgao_nao_encontrado": "Órgão não encontrado",
   "origem_invalida": "Origem inválida",
   "os_itens_vendidos_de_somam_r_recebido_r_a_pagar_r": "Os itens vendidos de {1} somam R$ {2}; recebido R$ {3} + a pagar R$ {4}",
