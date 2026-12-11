@@ -12,50 +12,73 @@ export type ReportInfo = {
   number: string | null;
   title: string;
   description: string;
+  /** Bloco no diálogo de relatórios. */
+  group: ReportGroup;
 };
+
+/** Blocos do diálogo de relatórios, nesta ordem. */
+export const REPORT_GROUPS = ["Cadastro", "Controle de dados", "Frequência"] as const;
+export type ReportGroup = (typeof REPORT_GROUPS)[number];
 
 /** Relatórios disponíveis. */
 export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-10",
+    group: "Cadastro",
     number: "10",
     title: "Lista simples de efetivo",
     description:
-      "Adultos e jovens por seção (registro definitivo e provisório), diretoria, outros, totais e os familiares de cada jovem.",
+      "Efetivo ativo por seção (definitivos e provisórios), diretoria, demais adultos e totais; depois, os familiares de cada jovem.",
   },
   {
     slug: "doc-13",
+    group: "Cadastro",
     number: "13",
     title: "Controle de idade dos jovens",
-    description:
-      "Jovens por seção com nascimento, idade e período de transição de ramo (em negrito quando já vigente).",
+    description: "Jovens de cada seção por ordem de idade, com o período de transição de ramo.",
   },
   {
     slug: "doc-14a",
+    group: "Cadastro",
     number: "14a",
     title: "Datas de promessa",
-    description: "Promessas por mês, com a data e a cor do ramo ou função; e quem não tem data de promessa registrada.",
+    description: "Datas de promessa dos associados, organizadas por mês.",
   },
   {
     slug: "doc-14b",
+    group: "Cadastro",
     number: "14b",
     title: "Vida escoteira",
-    description:
-      "Jovens, escotistas, diretores e membros da Comissão Fiscal: promessa, estrelas de atividade por ramo, total e quem possui lacunas.",
+    description: "Contagem dos anos de atividade para a entrega das estrelas.",
   },
   {
     slug: "doc-22",
+    group: "Controle de dados",
     number: "22",
     title: "Controle de dados",
-    description:
-      "A matriz inteira do controle de dados em A4 paisagem: jovens e familiares, depois adultos, item por item.",
+    description: "Controle do fluxo de dados pessoais dos associados do grupo.",
   },
   {
     slug: "pendencias",
+    group: "Controle de dados",
     number: null,
     title: "Relatório de pendências",
     description:
-      "Só quem tem algo a fazer no controle de dados, com os itens que faltam: jovens por seção (e familiares), adultos por função.",
+      "Só quem tem item pendente, com espaço para marcar à mão o que resolver. Jovens (com familiares) por seção, adultos por função.",
+  },
+  {
+    slug: "frequencia-jovens",
+    group: "Frequência",
+    number: "12",
+    title: "Controle de frequência dos jovens",
+    description: "Controle de frequência nos sábados de atividade previstos.",
+  },
+  {
+    slug: "frequencia-adultos",
+    group: "Frequência",
+    number: "45",
+    title: "Controle de frequência de adultos",
+    description: "Controle de frequência dos adultos, nos termos do Regulamento de Grupo.",
   },
 ];
 

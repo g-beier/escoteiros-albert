@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Link } from "@geas/ui/components/link";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { pendingRegistrationReviews } from "@/lib/server/associates/registration-reviews";
@@ -28,6 +29,7 @@ import * as associatesData from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as functionsData from "@/lib/server/associates/functions";
 import * as relativesData from "@/lib/server/associates/relatives";
+import { NAME_WIDTH_COOKIES, nameWidthOf } from "@/lib/column-width";
 import { pageSession } from "@/lib/server/session";
 
 type Search = { publico?: string; q?: string; pendencias?: string; desligados?: string; ocultar?: string };
@@ -47,6 +49,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
   const today = todayISO();
+  const nameWidth = nameWidthOf((await cookies()).get(NAME_WIDTH_COOKIES.controle)?.value);
   const audience = audienceFromSlug(search.publico);
   const hidden = hiddenDirectorates(search.ocultar);
 
@@ -132,9 +135,16 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           tabs={<SectionTabs label="Público" tabs={tabs} />}
           actions={
             <ReportsDialog
-              slugs={["doc-22", "pendencias"]}
-              query={pdfQuery}
-              note={hidden.length ? "Sem as diretorias ocultas na tela." : undefined}
+              context={
+                hidden.length
+                  ? Object.fromEntries(
+                      ["doc-22", "pendencias"].map((slug) => [
+                        slug,
+                        { query: pdfQuery, note: "Nesta tela: sem as diretorias ocultas." },
+                      ]),
+                    )
+                  : {}
+              }
             />
           }
           description={
@@ -185,6 +195,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
               canStandardize={member.associates.canReview}
               today={today}
               caption={`Controle de dados: ${audienceLabels[audience]}`}
+              nameWidth={nameWidth}
             />
           )}
           <ControlLegend />

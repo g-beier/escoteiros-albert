@@ -64,7 +64,7 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+      <PopoverTrigger data-session-dates render={<Button variant="outline" size="lg" />}>
         <IconCalendarPlus data-icon="inline-start" aria-hidden />
         Datas
       </PopoverTrigger>
@@ -92,11 +92,15 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
             <IconChevronRight />
           </Button>
         </div>
-        <table className="border-separate border-spacing-0.5" aria-busy={pending}>
+        {/* a regra antiga de `table` (theme.css, @layer legacy) dá largura mínima de 720px, faixa no th e borda no td */}
+        <table className="w-auto min-w-0 border-separate border-spacing-0.5" aria-busy={pending}>
           <thead>
             <tr>
               {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
-                <th key={i} className="h-6 w-8 text-center text-[11px] font-semibold text-muted-foreground">
+                <th
+                  key={i}
+                  className="h-6 w-8 bg-transparent p-0 text-center text-[11px] font-semibold text-muted-foreground"
+                >
                   {d}
                 </th>
               ))}
@@ -109,7 +113,7 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
                   const count = byDay.get(iso)?.length ?? 0;
                   const saturday = new Date(`${iso}T12:00:00Z`).getUTCDay() === 6;
                   return (
-                    <td key={iso} className="p-0">
+                    <td key={iso} className="border-0 p-0">
                       {inMonth && (
                         <button
                           type="button"
@@ -140,8 +144,8 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
           </tbody>
         </table>
         <p className="max-w-60 text-[11px] text-muted-foreground">
-          Clique no dia para incluir ou tirar um lançamento. O rótulo (CDE, Reunião…) se escreve na grade, com a coluna
-          selecionada.
+          Clique no dia para incluir ou tirar um lançamento. A atividade (CDE, REUNIÃO…) se escreve na grade: clique na
+          data.
         </p>
       </PopoverContent>
     </Popover>

@@ -1,4 +1,8 @@
+import type { CSSProperties } from "react";
 import { upperCaseName } from "@geas/ui/lib/text";
+import { ColumnResizer } from "@/components/shell/column-resizer";
+import { FitHeightBox } from "@/components/shell/fit-height-box";
+import { NAME_WIDTH } from "@/lib/column-width";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import {
@@ -24,7 +28,7 @@ import { ControlMatrixEditor } from "./control-matrix-editor";
 const HEAD =
   "h-auto border-0 bg-muted px-1.5 py-1.5 text-left align-bottom text-[11px] font-semibold text-muted-foreground";
 /** Coluna do nome: mesma borda forte das divisões entre diretorias, para seguir visível ao rolar. */
-const STICKY = "sticky left-0 z-10 w-44 min-w-44 max-w-44 border-0";
+const STICKY = "sticky left-0 z-10 w-(--name-w) min-w-(--name-w) max-w-(--name-w) border-0";
 /** Largura fixa das colunas de item: a tabela não estica, as colunas se acumulam à esquerda. */
 const ITEM_COL = "w-24 min-w-24 max-w-24";
 /** Faixa de cada diretoria, como as cores do Doc 22. */
@@ -96,6 +100,7 @@ export function ControlMatrix({
   canStandardize,
   today,
   caption,
+  nameWidth = NAME_WIDTH.default,
 }: {
   groups: Group[];
   people: MatrixRow[];
@@ -104,6 +109,8 @@ export function ControlMatrix({
   canStandardize: boolean;
   today: string;
   caption: string;
+  /** Largura da coluna de nomes (cookie, ajustável pela alça do cabeçalho). */
+  nameWidth?: number;
 }) {
   const map = statusMap(rows);
   const items = groups.flatMap((group) => group.items);
@@ -115,12 +122,18 @@ export function ControlMatrix({
   const matrix = (
     // Rola nos dois sentidos dentro de uma tela de altura: o cabeçalho (diretorias e itens) fica preso no topo e o nome
     // à esquerda, como no Calendário das Ações. Com a rolagem lateral, o topo da página não serve de âncora.
-    <div
+    <FitHeightBox
       className="scroll-x-reserved max-h-[calc(100dvh-1rem)] w-full max-w-full overflow-y-auto"
       data-testid="control-matrix-scroll"
     >
       <table
-        style={cvCols(["11rem", `repeat(${items.length}, 6rem)`])}
+        data-name-width
+        style={
+          {
+            ...cvCols(["var(--name-w)", `repeat(${items.length}, 6rem)`]),
+            "--name-w": `${nameWidth}px`,
+          } as CSSProperties
+        }
         className={cn(
           "cv-table w-max border-separate border-spacing-0 text-xs [--grid-strong:color-mix(in_oklab,var(--foreground)_28%,var(--card))] [--grid:color-mix(in_oklab,var(--foreground)_10%,var(--card))]",
           BODY,
@@ -129,7 +142,7 @@ export function ControlMatrix({
       >
         <caption className="sr-only">{caption}</caption>
         <colgroup>
-          <col className="w-44" />
+          <col className="w-(--name-w)" />
         </colgroup>
         <colgroup>
           {items.map((item) => (
@@ -141,6 +154,7 @@ export function ControlMatrix({
           <tr className="contents!">
             <th scope="col" rowSpan={2} className={cn(HEAD, STICKY, LINE_B_STICKY, "z-20 row-span-2 px-2")}>
               Associado
+              <ColumnResizer name="controle" width={nameWidth} />
             </th>
             {groups.map((group, index) => (
               <th
@@ -217,7 +231,7 @@ export function ControlMatrix({
                     )}
                   >
                     {parent ? (
-                      <span title={who} className="block truncate">
+                      <span data-name-fit title={who} className="block truncate">
                         <span className="sr-only">{role}: </span>
                         {displayName}
                       </span>
@@ -225,13 +239,18 @@ export function ControlMatrix({
                       <Link
                         href={`/associados/${person.id}`}
                         title={displayName}
+                        data-name-fit
                         className="block truncate hover:underline"
                       >
                         {displayName}
                       </Link>
                     )}
                     {sub && (
-                      <span className="block truncate text-[11px] font-normal text-muted-foreground" title={sub}>
+                      <span
+                        data-name-fit
+                        className="block truncate text-[11px] font-normal text-muted-foreground"
+                        title={sub}
+                      >
                         {sub}
                       </span>
                     )}
@@ -292,7 +311,7 @@ export function ControlMatrix({
           </tbody>
         ))}
       </table>
-    </div>
+    </FitHeightBox>
   );
   return canEdit ? (
     <ControlMatrixEditor items={items} people={people} rows={rows} today={today} canStandardize={canStandardize}>

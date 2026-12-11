@@ -2,15 +2,14 @@ import { PageHeader, SectionTabs } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { IconFlag } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
+import { attendanceYearOf } from "@/lib/associates/attendance";
 
 export type AttendanceSearch = { ano?: string; ocultar?: string; revisar?: string };
 
 /** Ano da grade: `?ano=` (2000–2100), senão o ano de hoje. */
-export function attendanceYear(search: AttendanceSearch, today: string) {
-  const year = Number(search.ano);
-  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : Number(today.slice(0, 4));
-}
+export const attendanceYear = (search: AttendanceSearch, today: string) => attendanceYearOf(search.ano, today);
 
 const query = (search: AttendanceSearch, changes: Partial<AttendanceSearch>) => {
   const next = new URLSearchParams();
@@ -58,6 +57,21 @@ export function AttendanceHeader({
       actions={
         <>
           {actions}
+          <ReportsDialog
+            context={{
+              "frequencia-jovens": {
+                query: new URLSearchParams({
+                  ano: String(year),
+                  ...(current === "jovens" && search.ocultar ? { ocultar: search.ocultar } : {}),
+                }).toString(),
+                note:
+                  current === "jovens" && search.ocultar
+                    ? `Nesta tela: ${year}, sem as seções ocultas.`
+                    : `Nesta tela: ${year}.`,
+              },
+              "frequencia-adultos": { query: `ano=${year}`, note: `Nesta tela: ${year}.` },
+            }}
+          />
           <YearSelect
             year={year}
             links={years.map((y) => ({ year: y, href: `${base}${query(search, { ano: String(y) })}` }))}

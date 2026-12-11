@@ -41,7 +41,7 @@ export type GridColumn = {
 
 export type GridCell = {
   mark: AnyMark | null;
-  /** Sem marca e fora do período: mostra "–" apagado. */
+  /** Sem marca e fora do período: mostra "–", como a marca digitada. */
   derived: boolean;
   off: boolean;
   review: boolean;

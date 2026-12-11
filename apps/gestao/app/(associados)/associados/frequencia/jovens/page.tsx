@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { PageBody } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
@@ -14,6 +15,7 @@ import { SCOUT_BRANCHES, todayISO } from "@/lib/associates/model";
 import * as attendance from "@/lib/server/associates/attendance";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
+import { NAME_WIDTH_COOKIES, nameWidthOf } from "@/lib/column-width";
 
 /**
  * Frequência dos jovens (071): uma grade só por ano, as seções empilhadas (faixa na cor do ramo), uma coluna por
@@ -29,6 +31,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
   const year = attendanceYear(search, today);
   const hidden = (search.ocultar ?? "").split(",").filter(Boolean);
 
+  const nameWidth = nameWidthOf((await cookies()).get(NAME_WIDTH_COOKIES.frequencia)?.value);
   const [catalog, people, data] = await Promise.all([
     sectionsData.catalog(db, groupId),
     attendance.histories(db, groupId),
@@ -74,6 +77,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
               groups={groups}
               canEdit={member.associates.canReview}
               caption={`Frequência dos jovens em ${year}`}
+              nameWidth={nameWidth}
             />
           )}
         </SectionCard>

@@ -193,9 +193,19 @@ export async function saveSession(id: string | null, day: string, label: string)
   return runAction(editor, async ({ db, groupId }) => {
     if (id !== null && !UUID.test(id)) throw new InputError("Lançamento inválido.");
     if (!DATE.test(day)) throw new InputError("Informe a data.");
-    const clean = label.trim();
+    const clean = label.trim().toLocaleUpperCase("pt-BR");
     if (clean.length > 40) throw new InputError("O rótulo tem no máximo 40 caracteres.");
     await attendance.saveSession(db, groupId, id, day, clean || null);
+    revalidatePath("/associados/frequencia", "layout");
+  });
+}
+
+/** Ordem dos lançamentos de adultos numa mesma data (arrastar na grade ou setas na alça). */
+export async function moveSession(id: string, target: string, place: "before" | "after"): Promise<ActionResult> {
+  return runAction(editor, async ({ db, groupId }) => {
+    if (!UUID.test(id) || !UUID.test(target)) throw new InputError("Lançamento inválido.");
+    if (place !== "before" && place !== "after") throw new InputError("Posição inválida.");
+    await attendance.moveSession(db, groupId, id, target, place);
     revalidatePath("/associados/frequencia", "layout");
   });
 }

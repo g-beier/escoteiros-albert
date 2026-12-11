@@ -155,6 +155,11 @@ export async function saveSession(db: Db, groupId: string, id: string | null, da
   return rpc(db, "attendance_session_save", { p_group_id: groupId, p_id: id, p_day: day, p_label: label });
 }
 
+/** Põe o lançamento antes ou depois de outro da mesma data (as marcas vão junto). */
+export async function moveSession(db: Db, groupId: string, id: string, target: string, place: "before" | "after") {
+  await rpc(db, "attendance_session_move", { p_group_id: groupId, p_id: id, p_target: target, p_place: place });
+}
+
 export async function deleteSession(db: Db, id: string) {
   await rpc(db, "attendance_session_delete", { p_id: id });
 }

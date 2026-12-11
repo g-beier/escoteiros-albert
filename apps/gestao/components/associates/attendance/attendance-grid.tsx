@@ -14,15 +14,19 @@ import {
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
+import { DragHandle, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
-import { IconAlertTriangle, IconEraser } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCalendarPlus, IconEraser, IconPencil, IconTrash } from "@tabler/icons-react";
 import { countAbsences, type AbsenceCount } from "@/lib/associates/attendance-alerts";
 import { AbsenceFlag } from "./absence-flag";
 import { useFitHeight } from "@/components/shell/use-fit-height";
+import { ColumnResizer } from "@/components/shell/column-resizer";
+import { NAME_WIDTH } from "@/lib/column-width";
 import { cn } from "@geas/ui/lib/utils";
 import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import {
   deleteSession,
+  moveSession,
   saveSession,
   setAdultMarks,
   setReview,
@@ -106,6 +110,7 @@ export function AttendanceGrid({
   canEdit,
   caption,
   highlightBelow = null,
+  nameWidth = NAME_WIDTH.default,
 }: {
   kind: GridKind;
   columns: GridColumn[];
@@ -114,6 +119,8 @@ export function AttendanceGrid({
   caption: string;
   /** Adultos: percentual de presença abaixo do qual o nome fica em destaque (Configurações › Frequência). */
   highlightBelow?: number | null;
+  /** Jovens: largura da coluna de nomes (cookie, ajustável pela alça do cabeçalho). */
+  nameWidth?: number;
 }) {
   const flat = useMemo<FlatRow[]>(
     () =>
@@ -367,7 +374,8 @@ export function AttendanceGrid({
 
   const posOf = (target: EventTarget | null): Pos | null => {
     const el = (target as HTMLElement | null)?.closest<HTMLElement>("[data-cell]");
-    if (!el) return null;
+    // "s:<c>" = data de um lançamento de adultos (só o menu de contexto)
+    if (!el || el.dataset.cell!.startsWith("s:")) return null;
     const [r, c] = el.dataset.cell!.split(":").map(Number);
     return { r, c };
   };
@@ -454,6 +462,7 @@ export function AttendanceGrid({
       : null;
 
   const menuFor = (value: string): RowActionGroups => {
+    if (value.startsWith("s:")) return sessionMenu(Number(value.slice(2)));
     const [r, c] = value.split(":").map(Number);
     const inside = rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
     const clicked = flat[r]?.row.cells[c];
@@ -516,6 +525,66 @@ export function AttendanceGrid({
     ];
   };
 
+  /** Clique direito na data de um lançamento de adultos: seleciona o lançamento e oferece as ações de um clique. */
+  const sessionMenu = (c: number): RowActionGroups => {
+    const column = columns[c];
+    if (!column || !canEdit) return [];
+    selectColumns(c, c);
+    const blank = flat.flatMap((f, r) => (!state[r][c].mark && !f.row.cells[c].derived ? [{ r, c }] : []));
+    const marked = flat.flatMap((_, r) => (state[r][c].mark ? [{ r, c }] : []));
+    const review = marked.length > 0 && marked.every((p) => state[p.r][p.c].review);
+    return [
+      [
+        blank.length > 0 && {
+          label: (
+            <MenuMark
+              symbol={<span className={MARK_TEXT_TONE.sim}>{MARK_TEXT.sim}</span>}
+              text={`Todos SIM (${blank.length} em branco)`}
+            />
+          ),
+          onSelect: () => applyMark(blank, presentMark),
+        },
+        marked.length > 0 && {
+          label: (
+            <MenuMark
+              symbol={<span className="mx-auto block size-1.5 rounded-full bg-primary" />}
+              text={review ? "Tirar de “para revisar”" : "Marcar para revisar"}
+            />
+          ),
+          onSelect: () => applyReview(marked, !review),
+        },
+      ],
+      [
+        {
+          label: (
+            <MenuMark
+              symbol={<IconCalendarPlus className="mx-auto size-3.5 text-muted-foreground" />}
+              text="Outro lançamento nesta data"
+            />
+          ),
+          onSelect: () => addSessionOn(track, column),
+        },
+        {
+          label: (
+            <MenuMark
+              symbol={<IconPencil className="mx-auto size-3.5 text-muted-foreground" />}
+              text="Editar a atividade"
+            />
+          ),
+          onSelect: () =>
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-session-label]")?.focus()),
+        },
+      ],
+      [
+        {
+          label: <MenuMark symbol={<IconTrash className="mx-auto size-3.5" />} text="Excluir lançamento…" />,
+          destructive: true,
+          onSelect: () => void confirmDeleteSession(track, column),
+        },
+      ],
+    ];
+  };
+
   const busy = pending > 0;
   const status = busy ? "Salvando…" : saved ? "Salvo" : "";
 
@@ -530,26 +599,26 @@ export function AttendanceGrid({
         rect={rect}
         status={status}
         canEdit={canEdit}
+        columnSelected={Boolean(singleColumn)}
         actions={
           canEdit && rect ? (
-            <>
-              {singleColumn && <SessionTools column={singleColumn} track={track} />}
+            <SessionTools column={singleColumn} track={track}>
               {selection.length > 0 && (
-                <Button size="xs" variant="outline" onClick={fillPresent}>
+                <Button variant="outline" onClick={fillPresent}>
                   {kind === "jovens" ? "Todos presentes" : "Todos SIM"}
                 </Button>
               )}
               {block && (
-                <Button size="xs" variant="outline" onClick={toggleOff}>
+                <Button variant="outline" onClick={toggleOff}>
                   {blockAllOff ? "Teve atividade" : "Sem atividade"}
                 </Button>
               )}
               {reviewable.length > 0 && (
-                <Button size="xs" variant="outline" onClick={() => applyReview(reviewable, !allReview)}>
+                <Button variant="outline" onClick={() => applyReview(reviewable, !allReview)}>
                   {allReview ? "Revisado" : "Marcar para revisar"}
                 </Button>
               )}
-            </>
+            </SessionTools>
           ) : null
         }
       />
@@ -574,6 +643,8 @@ export function AttendanceGrid({
       >
         {kind === "jovens" ? (
           <table
+            data-name-width
+            style={{ "--name-w": `${nameWidth}px` } as React.CSSProperties}
             className={cn(
               "w-max min-w-0 border-separate border-spacing-0 text-xs select-none",
               "[--grid-strong:color-mix(in_oklab,var(--foreground)_28%,var(--card))] [--grid:color-mix(in_oklab,var(--foreground)_10%,var(--card))]",
@@ -589,6 +660,7 @@ export function AttendanceGrid({
               columns={columns}
               onSelectColumns={selectColumns}
               activeCol={rect && rect.c0 === rect.c1 ? rect.c0 : -1}
+              nameWidth={nameWidth}
             />
             <tbody>
               {flat.map((f, r) => (
@@ -619,6 +691,16 @@ export function AttendanceGrid({
             onSelectSessions={selectColumns}
             onSelectGroup={(groupIndex) => selectBlockColumn(groupIndex, active?.c ?? 0)}
             highlightBelow={highlightBelow}
+            busy={busy}
+            onMoveSession={
+              canEdit
+                ? (id, target, place) =>
+                    void track(
+                      () => moveSession(id, target, place),
+                      () => undefined,
+                    )
+                : undefined
+            }
           />
         )}
       </DelegatedContextMenu>
@@ -644,7 +726,7 @@ function todayColumn(columns: GridColumn[]) {
   return i < 0 ? Math.max(0, columns.length - 1) : i;
 }
 
-const NAME_W = "w-44 min-w-44 max-w-44";
+const NAME_W = "w-(--name-w) min-w-(--name-w) max-w-(--name-w)";
 const YOUTH_COL = "w-10 min-w-10 max-w-10";
 /** Uma célula de marca (jovens e adultos). */
 // Contorno de uma seleção de várias células: um retângulo só em volta do bloco, sem célula "ativa" destacada (a marca
@@ -682,6 +764,7 @@ function MarkCell({
 }) {
   const data = row.cells[c];
   const mark = value.mark;
+  // fora do período mostra "–", igual à marca digitada; célula vazia mostra um ponto (o lugar da marca na grade)
   const shown = mark ?? (data.derived ? "na" : null);
   return (
     <td
@@ -703,18 +786,17 @@ function MarkCell({
           : undefined
       }
     >
-      {shown && !data.off && (
-        <span
-          className={cn(
-            "mx-auto flex h-5 w-8 items-center justify-center rounded-sm",
-            MARK_TONE[shown],
-            !mark && "font-normal opacity-50",
-          )}
-          aria-hidden
-        >
-          {MARK_TEXT[shown]}
-        </span>
-      )}
+      {!data.off &&
+        (shown ? (
+          <span
+            className={cn("mx-auto flex h-5 w-8 items-center justify-center rounded-sm", MARK_TONE[shown])}
+            aria-hidden
+          >
+            {MARK_TEXT[shown]}
+          </span>
+        ) : (
+          <span className="mx-auto block size-1 rounded-full bg-[var(--grid)]" aria-hidden />
+        ))}
       {value.review && <span className="absolute bottom-0.5 left-0.5 size-1.5 rounded-full bg-primary" aria-hidden />}
       {isActive ? (
         <span className="pointer-events-none absolute inset-0 rounded-[3px] ring-2 ring-primary ring-inset" />
@@ -742,10 +824,12 @@ function Head({
   columns,
   onSelectColumns,
   activeCol,
+  nameWidth,
 }: {
   columns: GridColumn[];
   onSelectColumns: (c0: number, c1: number) => void;
   activeCol: number;
+  nameWidth: number;
 }) {
   const months = useMemo(() => spans(columns.map((col) => monthOf(col.day))), [columns]);
   const corner =
@@ -755,6 +839,7 @@ function Head({
       <tr>
         <th className={corner} rowSpan={2}>
           <span className="sr-only">Nome</span>
+          <ColumnResizer name="frequencia" width={nameWidth} />
         </th>
         {months.map((m) => (
           <th
@@ -913,7 +998,9 @@ const Row = memo(function Row({
         title={row.fullName}
       >
         <span className="flex items-center gap-1.5">
-          <span className={cn("truncate", c0 >= 0 && "font-semibold")}>{row.name}</span>
+          <span data-name-fit className={cn("truncate", c0 >= 0 && "font-semibold")}>
+            {row.name}
+          </span>
           {absence && (
             <AbsenceFlag
               associateId={row.associateId}
@@ -939,7 +1026,7 @@ const Row = memo(function Row({
           isActive={c === activeCol}
           edges={c >= c0 && c <= c1 ? selEdge | (c === c0 ? EDGE_LEFT : 0) | (c === c1 ? EDGE_RIGHT : 0) : 0}
           className={cn(
-            "h-7 scroll-mt-16 scroll-ml-48",
+            "h-7 scroll-mt-16 scroll-ml-[calc(var(--name-w)+1rem)]",
             YOUTH_COL,
             col.monthStart
               ? "shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]"
@@ -967,6 +1054,8 @@ function AdultTable({
   onSelectSessions,
   onSelectGroup,
   highlightBelow,
+  busy,
+  onMoveSession,
 }: {
   flat: FlatRow[];
   groups: GridGroup[];
@@ -977,6 +1066,9 @@ function AdultTable({
   onSelectSessions: (c0: number, c1: number) => void;
   onSelectGroup: (groupIndex: number) => void;
   highlightBelow: number | null;
+  busy: boolean;
+  /** Editor: muda a ordem dos lançamentos de uma mesma data (arrastar a alça do rótulo, ou setas nela). */
+  onMoveSession?: (id: string, target: string, place: "before" | "after") => void;
 }) {
   const single = !!rect && rect.r0 === rect.r1 && rect.c0 === rect.c1;
   const months = useMemo(() => spans(columns.map((col) => monthOf(col.day))), [columns]);
@@ -984,6 +1076,29 @@ function AdultTable({
   // linha mais forte no começo de cada bloco (seção, área); valores CSS, porque variam por célula
   const left = (r: number) => (flat[r].firstOfGroup ? "inset 2px 0 0 var(--grid-strong)" : "inset 1px 0 0 var(--grid)");
   const sticky = "sticky z-10 border-0 bg-card";
+  // ordem dentro da data: só entre lançamentos do mesmo dia (o dia é o "pai" para as setas)
+  const dayOf = useMemo(() => new Map(columns.map((col) => [col.key, col.day])), [columns]);
+  const perDay = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const col of columns) count.set(col.day, (count.get(col.day) ?? 0) + 1);
+    return count;
+  }, [columns]);
+  const drag = useTreeDrag({
+    flat: true,
+    order: columns.map((col) => col.key),
+    parentOf: (key) => dayOf.get(key) ?? null,
+    labelOf: (key) => {
+      const col = columns.find((c) => c.key === key);
+      return col ? `${longDay(col.day)}${col.label ? ` ${col.label}` : " sem rótulo"}` : key;
+    },
+    dropError: (key, target) =>
+      key !== target && dayOf.get(key) !== undefined && dayOf.get(key) === dayOf.get(target)
+        ? null
+        : "Só dá para mudar a ordem dentro da mesma data.",
+    onDrop: (key, target, place) => {
+      if (place !== "inside") onMoveSession?.(key, target, place);
+    },
+  });
   return (
     <table
       className={cn(
@@ -1088,15 +1203,26 @@ function AdultTable({
           const sameDay = !col.firstOfDay;
           const rowActive = !!rect && rect.c0 === rect.c1 && c === rect.c0;
           // linha de cima: forte no começo do mês, pontilhada entre lançamentos da mesma data
-          const top = col.monthStart
-            ? "inset 0 2px 0 var(--grid-strong)"
-            : sameDay
-              ? "inset 0 0 0 transparent"
-              : "inset 0 1px 0 var(--grid)";
+          const dropPlace = drag.dropFor(col.key);
+          const top =
+            dropPlace === "before"
+              ? "inset 0 2px 0 var(--color-primary)"
+              : dropPlace === "after"
+                ? "inset 0 -2px 0 var(--color-primary)"
+                : col.monthStart
+                  ? "inset 0 2px 0 var(--grid-strong)"
+                  : sameDay
+                    ? "inset 0 0 0 transparent"
+                    : "inset 0 1px 0 var(--grid)";
+          const movable = !!onMoveSession && (perDay.get(col.day) ?? 0) > 1;
           const dotted = sameDay && !col.monthStart ? DOTTED_TOP : undefined;
           const selectRow = () => onSelectSessions(c, c);
           return (
-            <tr key={col.key} className={rowActive ? "bg-primary/[0.04]" : undefined}>
+            <tr
+              key={col.key}
+              className={cn("group/row", rowActive && "bg-primary/[0.04]", drag.dragKey === col.key && "opacity-50")}
+              {...(onMoveSession ? drag.rowProps(col.key) : {})}
+            >
               {span !== undefined && (
                 <th
                   rowSpan={span}
@@ -1114,6 +1240,7 @@ function AdultTable({
               )}
               <th
                 scope="row"
+                data-cell={`s:${c}`}
                 className={cn(sticky, "left-8 h-9 w-12 max-w-12 min-w-12 p-0 text-center", dotted)}
                 style={{ boxShadow: top }}
               >
@@ -1122,7 +1249,7 @@ function AdultTable({
                   tabIndex={-1}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={selectRow}
-                  title={`${longDay(col.day)}. Clique para selecionar o lançamento.`}
+                  title={`${longDay(col.day)}. Clique para selecionar o lançamento; clique direito para mais ações.`}
                   className="group flex h-full w-full items-center justify-center"
                 >
                   <span className="sr-only">{longDay(col.day)}</span>
@@ -1130,6 +1257,7 @@ function AdultTable({
                 </button>
               </th>
               <th
+                data-cell={`s:${c}`}
                 className={cn(sticky, "left-20 w-36 max-w-36 min-w-36 p-0 text-left", dotted)}
                 style={{ boxShadow: `inset -2px 0 0 var(--grid-strong), ${top}` }}
               >
@@ -1146,6 +1274,15 @@ function AdultTable({
                   <span className="line-clamp-2">{col.label ?? ""}</span>
                   {!col.label && <span className="sr-only">Sem rótulo</span>}
                 </button>
+                {movable && (
+                  // por cima, na ponta direita: não ocupa lugar, os rótulos ficam alinhados com os das outras datas
+                  <DragHandle
+                    id={col.key}
+                    {...drag.handleProps(col.key)}
+                    disabled={busy}
+                    className="absolute top-1/2 right-1 ml-0 -translate-y-1/2 bg-card opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+                  />
+                )}
               </th>
               {flat.map((f, r) => (
                 <MarkCell
@@ -1191,6 +1328,27 @@ function cellLabel(row: GridRow, col: GridColumn, value: CellState, derived: boo
 }
 
 /** Barra acima da grade: a célula ativa por extenso (ou o tamanho da seleção), o estado da gravação e as ações. */
+/** Teclas das marcas, como teclas (O F J ? –; S N –). */
+function MarkKeys({ kind }: { kind: GridKind }) {
+  const keys = kind === "jovens" ? ["O", "F", "J", "?", "–"] : ["S", "N", "–"];
+  return (
+    <span className="inline-flex translate-y-px gap-0.5 align-baseline">
+      {keys.map((key) => (
+        <kbd
+          key={key}
+          className="inline-flex h-4 min-w-4 items-center justify-center rounded-[3px] px-1 font-sans text-[11px] font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--color-border)]"
+        >
+          {key}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Barra acima da grade: diz o que está selecionado e o que dá para fazer, e as ações vêm logo depois da frase (não
+ * na outra ponta), para o olho ir do que foi escolhido ao botão. O estado da gravação fica no fim.
+ */
 function CellBar({
   kind,
   flat,
@@ -1200,6 +1358,7 @@ function CellBar({
   rect,
   status,
   canEdit,
+  columnSelected,
   actions,
 }: {
   kind: GridKind;
@@ -1210,22 +1369,44 @@ function CellBar({
   rect: { r0: number; r1: number; c0: number; c1: number } | null;
   status: string;
   canEdit: boolean;
+  /** Adultos: a coluna inteira de um lançamento (clique na data). */
+  columnSelected: boolean;
   actions: React.ReactNode;
 }) {
-  let text: React.ReactNode = canEdit ? "Clique numa célula e digite a marca." : "Seu acesso é de Consulta: só vê.";
+  let text: React.ReactNode = canEdit ? "Clique numa célula e digite a marca" : "Seu acesso é de Consulta: só vê.";
+  let hint: React.ReactNode = canEdit ? (
+    <>
+      <MarkKeys kind={kind} />{" "}
+      {kind === "jovens" ? "· clique no sábado para selecionar a coluna" : "· clique na data para editar a atividade"}
+    </>
+  ) : null;
+  let datesShortcut = canEdit && kind === "adultos";
   if (active && rect && flat[active.r]) {
     const many = rect.r0 !== rect.r1 || rect.c0 !== rect.c1;
-    if (many) {
-      const people = rect.r1 - rect.r0 + 1;
-      const dates = rect.c1 - rect.c0 + 1;
+    const people = rect.r1 - rect.r0 + 1;
+    const dates = rect.c1 - rect.c0 + 1;
+    if (many) datesShortcut = false;
+    if (columnSelected) {
+      text = (
+        <>
+          <strong className="num font-semibold">{longDay(columns[rect.c0].day)}</strong> · {people}{" "}
+          {people === 1 ? "pessoa" : "pessoas"}
+        </>
+      );
+      hint = canEdit ? <>digite a marca para todas, ou:</> : null;
+    } else if (many) {
       text = (
         <>
           <strong className="font-semibold">{people * dates} células</strong> · {people}{" "}
           {people === 1 ? "pessoa" : "pessoas"} × {dates}{" "}
           {dates === 1 ? (kind === "jovens" ? "sábado" : "lançamento") : kind === "jovens" ? "sábados" : "lançamentos"}
-          {canEdit && <span className="text-muted-foreground"> · a marca digitada vai para todas</span>}
         </>
       );
+      hint = canEdit ? (
+        <>
+          digite <MarkKeys kind={kind} /> para todas, ou:
+        </>
+      ) : null;
     } else {
       const f = flat[active.r];
       const col = columns[active.c];
@@ -1251,35 +1432,80 @@ function CellBar({
           {value.review && <span className="text-primary"> · para revisar</span>}
         </>
       );
+      hint = canEdit && !data.off ? <MarkKeys kind={kind} /> : null;
     }
   }
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5 text-xs">
-      <p className="min-w-0 flex-1 truncate" aria-live="polite">
+    <div className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-3 py-1.5 text-xs">
+      <p className="m-0 min-w-0 truncate" aria-live="polite">
         {text}
+        {hint && <span className="text-muted-foreground"> · {hint}</span>}
       </p>
       {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
-      <span className="w-16 text-right text-muted-foreground" role="status">
+      {datesShortcut && (
+        // abre o mesmo calendário do botão "Datas" do cabeçalho, logo acima, do mesmo lado
+        <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
+          Novas datas:
+          <Button
+            variant="outline"
+            onClick={() => document.querySelector<HTMLElement>("[data-session-dates]")?.click()}
+          >
+            <IconCalendarPlus data-icon="inline-start" aria-hidden />
+            Datas
+          </Button>
+        </span>
+      )}
+      <span className="ml-auto w-16 shrink-0 text-right text-muted-foreground" role="status">
         {status}
       </span>
     </div>
   );
 }
 
-/** Coluna de adultos selecionada: rótulo, outro lançamento na mesma data, excluir. */
+type Track = (work: () => Promise<{ error?: string }>, revert: () => void) => Promise<void>;
+
+/** Outro lançamento na mesma data (barra e menu de contexto da data). */
+const addSessionOn = (track: Track, column: GridColumn) =>
+  void track(
+    () => saveSession(null, column.day, ""),
+    () => undefined,
+  );
+
+/** Excluir o lançamento, com confirmação (barra e menu de contexto da data). */
+async function confirmDeleteSession(track: Track, column: GridColumn) {
+  const ok = await confirmAction({
+    title: `Excluir o lançamento de ${longDay(column.day)}${column.label ? ` (${column.label})` : ""}?`,
+    description: "As marcas desse lançamento também são apagadas.",
+    confirmLabel: "Excluir",
+    destructive: true,
+  });
+  if (ok)
+    void track(
+      () => deleteSession(column.key),
+      () => undefined,
+    );
+}
+
+/**
+ * Ações da seleção. Com a coluna de um lançamento de adultos selecionada (`column`), primeiro a atividade (rótulo,
+ * com nome visível), "Outro nesta data", depois as ações comuns (`children`) e "Excluir" por último, separado.
+ */
 function SessionTools({
   column,
   track,
+  children,
 }: {
-  column: GridColumn;
-  track: (work: () => Promise<{ error?: string }>, revert: () => void) => Promise<void>;
+  column: GridColumn | null;
+  track: Track;
+  children: React.ReactNode;
 }) {
-  const [label, setLabel] = useState(column.label ?? "");
+  const [label, setLabel] = useState(column?.label ?? "");
   const [source, setSource] = useState(column);
   if (source !== column) {
     setSource(column);
-    setLabel(column.label ?? "");
+    setLabel(column?.label ?? "");
   }
+  if (!column) return <>{children}</>;
   const commit = () => {
     if (label.trim() === (column.label ?? "")) return;
     void track(
@@ -1289,56 +1515,35 @@ function SessionTools({
   };
   return (
     <>
-      <label className="sr-only" htmlFor="session-label">
-        Rótulo do lançamento de {longDay(column.day)}
-      </label>
-      <Input
-        id="session-label"
-        data-session-label
-        value={label}
-        maxLength={40}
-        placeholder="Rótulo (ex.: CDE)"
-        className="h-7 w-40 text-xs"
-        onChange={(event) => setLabel(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
-          if (event.key === "Escape") setLabel(column.label ?? "");
-        }}
-      />
-      <Button
-        size="xs"
-        variant="outline"
-        onClick={() =>
-          void track(
-            () => saveSession(null, column.day, ""),
-            () => undefined,
-          )
-        }
-      >
+      <span className="flex items-center gap-1.5">
+        <label className="font-medium" htmlFor="session-label">
+          Atividade
+        </label>
+        <Input
+          id="session-label"
+          data-session-label
+          value={label}
+          maxLength={40}
+          placeholder="ex.: CDE"
+          aria-description={`Rótulo do lançamento de ${longDay(column.day)}`}
+          className="w-40"
+          onChange={(event) => setLabel(event.target.value.toLocaleUpperCase("pt-BR"))}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit();
+            }
+            if (event.key === "Escape") setLabel(column.label ?? "");
+          }}
+        />
+      </span>
+      <Button variant="outline" onClick={() => addSessionOn(track, column)}>
         Outro nesta data
       </Button>
-      <Button
-        size="xs"
-        variant="ghost"
-        className="text-destructive"
-        onClick={async () => {
-          const ok = await confirmAction({
-            title: `Excluir o lançamento de ${longDay(column.day)}${column.label ? ` (${column.label})` : ""}?`,
-            description: "As marcas dessa coluna também são apagadas.",
-            confirmLabel: "Excluir",
-            destructive: true,
-          });
-          if (ok)
-            void track(
-              () => deleteSession(column.key),
-              () => undefined,
-            );
-        }}
-      >
+      {children}
+      <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+      <Button variant="ghost" className="text-destructive" onClick={() => void confirmDeleteSession(track, column)}>
         Excluir
       </Button>
     </>
@@ -1364,12 +1569,12 @@ function Legend({ kind }: { kind: GridKind }) {
           {MARK_LABELS[mark]} <kbd className="font-sans text-[11px]">({keyOf(mark)})</kbd>
         </span>
       ))}
-      {kind === "adultos" && (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-5 w-8 rounded-sm shadow-[inset_0_0_0_1px_var(--color-border)]" />A confirmar
-          (em branco)
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex h-5 w-8 items-center justify-center">
+          <span className="block size-1 rounded-full bg-border" />
         </span>
-      )}
+        {kind === "adultos" ? "A confirmar (sem marca)" : "Sem marca"}
+      </span>
       {kind === "jovens" && (
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-5 w-8 rounded-sm bg-[repeating-linear-gradient(135deg,var(--color-border)_0_2px,transparent_2px_6px)]" />

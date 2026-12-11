@@ -154,6 +154,7 @@ const ACTION_TITLES: Record<string, string> = {
   "attendance.session_created": "Incluiu lançamento de frequência",
   "attendance.session_updated": "Alterou lançamento de frequência",
   "attendance.session_deleted": "Excluiu lançamento de frequência",
+  "attendance.session_moved": "Mudou a ordem de um lançamento de frequência",
   "attendance.flagged": "Marcou frequência para revisar",
   "attendance.reviewed": "Revisou frequência",
   "control_item.placed": "Mudou de lugar",
