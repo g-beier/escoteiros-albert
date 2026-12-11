@@ -12,6 +12,7 @@ type Config = {
   };
   ui?: unknown;
   analytics?: unknown;
+  atividades?: Partial<AtividadesConfig>;
 };
 
 export interface SiteConfig {
@@ -27,6 +28,22 @@ export interface MetaDataConfig extends Omit<MetaData, 'title'> {
     template: string;
   };
 }
+/** Calendário das atividades de sábado (`atividades` em src/config.yaml). Datas AAAA-MM-DD, entre aspas. */
+export interface AtividadesConfig {
+  horario: {
+    inicio: string;
+    fim: string;
+    /** Encerramento nos meses de `mesesInverno`. */
+    fimInverno: string;
+  };
+  /** Meses (1–12) com encerramento antecipado. */
+  mesesInverno: number[];
+  /** Períodos com atividade (do primeiro ao último sábado do ano). */
+  periodos: { inicio: string; fim: string }[];
+  /** Sábados sem atividade dentro de um período. */
+  semAtividade: string[];
+}
+
 export interface I18NConfig {
   language: string;
   textDirection: string;
@@ -237,6 +254,23 @@ const getAnalytics = (config: Config) => {
   return merge({}, _default, config?.analytics ?? {}) as AnalyticsConfig;
 };
 
+const getAtividades = (config: Config) => {
+  const _default: AtividadesConfig = {
+    horario: { inicio: '13h30', fim: '18h', fimInverno: '17h30' },
+    mesesInverno: [],
+    periodos: [],
+    semAtividade: [],
+  };
+  const merged = merge({}, _default, config?.atividades ?? {}) as AtividadesConfig;
+  // YAML sem aspas transforma datas em Date: normaliza para AAAA-MM-DD.
+  const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+  return {
+    ...merged,
+    periodos: merged.periodos.map((p) => ({ inicio: iso(p.inicio), fim: iso(p.fim) })),
+    semAtividade: merged.semAtividade.map(iso),
+  };
+};
+
 export default (config: Config) => ({
   SITE: getSite(config),
   I18N: getI18N(config),
@@ -245,4 +279,5 @@ export default (config: Config) => ({
   APP_STORE: getAppStore(config),
   UI: getUI(config),
   ANALYTICS: getAnalytics(config),
+  ATIVIDADES: getAtividades(config),
 });

@@ -1,0 +1,73 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+import SectionHead from './SectionHead.astro';
+
+/**
+ * Depoimentos sem carrossel automático: colunas no desktop e uma fileira que a pessoa desliza no celular.
+ * Pais e mães primeiro: é a voz que a família nova procura.
+ */
+interface Props {
+  title: string;
+  subtitle?: string;
+  link?: { href: string; text: string };
+}
+
+const { title, subtitle, link } = Astro.props;
+
+const isParent = (role: string) => /\b(pai|mãe)\b/i.test(role);
+const testimonials = await getCollection('testimonials').then((all) =>
+  all.map((t) => t.data).sort((a, b) => Number(isParent(b.role)) - Number(isParent(a.role)))
+);
+
+const marks: { shape: Shape; tone: Tone }[] = [
+  { shape: { kind: 'quarter', corner: 'bl' }, tone: 'purple' },
+  { shape: { kind: 'triangle', corner: 'bl' }, tone: 'green' },
+  { shape: { kind: 'quarter', corner: 'br' }, tone: 'orange' },
+  { shape: { kind: 'triangle', corner: 'tl' }, tone: 'yellow' },
+];
+---
+
+<section class="not-prose" aria-labelledby="depoimentos-titulo">
+  <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+    <SectionHead id="depoimentos-titulo" title={title} subtitle={subtitle} link={link} />
+
+    <div
+      class="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 md:mx-0 md:block md:columns-2 md:gap-12 md:overflow-visible md:px-0 md:pb-0 lg:columns-3"
+    >
+      {
+        testimonials.map(({ image, content, role, name, id }, i) => (
+          <figure
+            id={`depoimento-${id}`}
+            class="w-[85%] shrink-0 snap-start border-t border-gray-200 pt-5 md:mb-10 md:w-auto md:break-inside-avoid"
+          >
+            <MosaicPiece {...marks[i % marks.length]} class="mb-4 size-6" />
+            <blockquote class="text-page space-y-3 leading-relaxed text-pretty">
+              {content.split('\n').map((p) => (
+                <p set:html={p} />
+              ))}
+            </blockquote>
+            <figcaption class="mt-5 flex items-center gap-3">
+              {image && (
+                <Image
+                  class="size-11 shrink-0 rounded-full object-cover"
+                  loading="lazy"
+                  src={image}
+                  alt=""
+                  width={44}
+                  height={44}
+                  densities={[1, 2]}
+                />
+              )}
+              <span class="flex flex-col text-sm leading-snug">
+                <span class="text-heading font-semibold">{name}</span>
+                <span class="text-muted">{role}</span>
+              </span>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+</section>

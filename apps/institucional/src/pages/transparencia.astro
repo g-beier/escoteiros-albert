@@ -6,7 +6,7 @@ import Content from '@components/widgets/Content.astro';
 import FAQs from '@components/widgets/FAQs.astro';
 import CallToAction from '@components/widgets/CallToAction.astro';
 import { getAsset } from '~/utils/permalinks';
-import { WHATSAPP_URL } from '~/navigation';
+import { CONTACT_EMAIL, WHATSAPP_URL } from '~/navigation';
 import ItemList from '~/components/ui/ItemList.astro';
 import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
 import Headline from '~/components/ui/Headline.astro';
@@ -264,7 +264,7 @@ const metadata = {
         text: 'Entrar em contato',
         variant: 'primary',
         icon: 'tabler:mail',
-        href: 'mailto:diretoria@escoteirosalbert.com.br',
+        href: `mailto:${CONTACT_EMAIL}`,
       },
       {
         text: 'WhatsApp',

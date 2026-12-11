@@ -86,3 +86,18 @@ analytics:
 
 ui:
   theme: 'light:only' # Values: "system" | "light" | "dark" | "light:only" | "dark:only"
+
+# Atividades de sábado: o hero calcula no navegador o próximo sábado com atividade
+# (ou a volta das férias). Atualize a cada ano; datas AAAA-MM-DD entre aspas.
+# Períodos = Gestão › Associados › Configurações › Frequência (período de atividade dos jovens).
+atividades:
+  horario:
+    inicio: '13h30'
+    fim: '18h'
+    fimInverno: '17h30'
+  mesesInverno: [6, 7, 8]
+  periodos:
+    - { inicio: '2026-02-28', fim: '2026-12-12' }
+    - { inicio: '2027-02-13', fim: '2027-12-11' }
+  # Sábados sem atividade dentro de um período (feriados, acampamentos de grupo em outro horário…).
+  semAtividade: []

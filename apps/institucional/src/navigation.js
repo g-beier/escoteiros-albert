@@ -3,6 +3,7 @@ import { isStoreEnabled, isStoreListRouteEnabled } from './utils/store';
 import { getPermalink, getBlogPermalink, getStorePermalink, getAsset, getPostPermalink } from './utils/permalinks';
 
 export const WHATSAPP_URL = 'https://wa.me/555195794880';
+export const CONTACT_EMAIL = 'diretoria@escoteirosalbert.com.br';
 export const FACEBOOK_URL = 'https://www.facebook.com/Geas38rs';
 export const INSTAGRAM_URL = 'https://www.instagram.com/escoteirosalbert/';
 

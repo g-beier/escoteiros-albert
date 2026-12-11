@@ -4,6 +4,8 @@ import HeroText from '@components/widgets/HeroText.astro';
 import Volunteers from '@components/widgets/Volunteers.astro';
 import CallToAction from '~/components/widgets/CallToAction.astro';
 import { getCollection } from 'astro:content';
+import { CONTACT_EMAIL } from '~/navigation';
+import { RAMOS } from '~/utils/ramos';
 
 const activeVolunteers = await getCollection('volunteers').then((v) => v.map((v) => v.data).filter((v) => v.active));
 const metadata = {
@@ -29,28 +31,28 @@ const metadata = {
   <Volunteers
     lazyLoading
     title="Alcateia Schweitzer"
-    tagline="Ramo Lobinho - 6,5 a 10 anos"
+    tagline={`${RAMOS.lobinho.nome} - ${RAMOS.lobinho.idades}`}
     volunteers={activeVolunteers.filter((v) => v.tags.includes('alcateia'))}
   />
 
   <Volunteers
     lazyLoading
     title="Tropa Escoteira Albert Schweitzer"
-    tagline="Ramo Escoteiro - 10 a 14 anos"
+    tagline={`${RAMOS.escoteiro.nome} - ${RAMOS.escoteiro.idades}`}
     volunteers={activeVolunteers.filter((v) => v.tags.includes('tropa-escoteira'))}
   />
 
   <Volunteers
     lazyLoading
     title="Tropa Sênior Kilimanjaro"
-    tagline="Ramo Sênior - 14 a 17 anos"
+    tagline={`${RAMOS.senior.nome} - ${RAMOS.senior.idades}`}
     volunteers={activeVolunteers.filter((v) => v.tags.includes('tropa-sênior'))}
   />
 
   <Volunteers
     lazyLoading
     title="Clã Highlander"
-    tagline="Ramo Pioneiro - 18 a 21 anos"
+    tagline={`${RAMOS.pioneiro.nome} - ${RAMOS.pioneiro.idades}`}
     volunteers={activeVolunteers.filter((v) => v.tags.includes('clã-pioneiro'))}
   />
 
@@ -73,7 +75,7 @@ const metadata = {
     subtitle="O Escotismo é construído por adultos voluntários que educam, apoiam e ajudam a criar oportunidades para as novas gerações."
     actions={[
       {
-        href: 'mailto:diretoria@sescoteirosalbert.com.br?subject=Quero%20ser%20volunt%C3%A1rio%20no%20Grupo%20Escoteiro',
+        href: `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Quero ser voluntário no Grupo Escoteiro')}`,
         text: 'Quero participar',
         variant: 'primary',
       },

@@ -8,6 +8,7 @@ import ramoLobinho from '~/assets/images/escotismo/escultura.jpg';
 import ramoEscoteiro from '~/assets/images/escotismo/caiaque.jpg';
 import ramoSenior from '~/assets/images/escotismo/rapel.jpg';
 import ramoPioneiro from '~/assets/images/escotismo/horta.jpg';
+import { RAMOS } from '~/utils/ramos';
 
 const metadata = {
   title: 'Escotismo',
@@ -146,7 +147,7 @@ const docSize = '3MB';
 
   <Content
     id="ramo-lobinho"
-    tagline="6,5 a 10 anos"
+    tagline={RAMOS.lobinho.idades}
     title="Ramo Lobinho"
     image={{
       src: ramoLobinho,
@@ -176,7 +177,7 @@ const docSize = '3MB';
 
   <Content
     id="ramo-escoteiro"
-    tagline="11 a 14 anos"
+    tagline={RAMOS.escoteiro.idades}
     title="Ramo Escoteiro"
     image={{
       src: ramoEscoteiro,
@@ -205,7 +206,7 @@ const docSize = '3MB';
 
   <Content
     id="ramo-senior"
-    tagline="15 a 17 anos"
+    tagline={RAMOS.senior.idades}
     title="Ramo Sênior"
     image={{
       src: ramoSenior,
@@ -235,7 +236,7 @@ const docSize = '3MB';
 
   <Content
     id="ramo-pioneiro"
-    tagline="18 a 21 anos"
+    tagline={RAMOS.pioneiro.idades}
     title="Ramo Pioneiro"
     image={{ src: ramoPioneiro, alt: 'Pioneira abaixada, plantando mudas em uma horta durante um mutirão regional.' }}
     callToAction={{

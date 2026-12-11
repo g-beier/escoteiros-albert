@@ -43,63 +43,66 @@ const { position = 'bottom', policyUrl = '/politica-de-privacidade', storageKey 
 </div>
 
 <script is:inline data-storageKey={storageKey}>
-  // Fallback se gtag ainda não existir
-  window.dataLayer = window.dataLayer || [];
-  window.gtag =
-    window.gtag ||
-    function (...args) {
-      window.dataLayer.push(args);
-    };
+  // Escopo próprio: scripts inline compartilham o escopo global da página.
+  (() => {
+    // Fallback se gtag ainda não existir
+    window.dataLayer = window.dataLayer || [];
+    window.gtag =
+      window.gtag ||
+      function (...args) {
+        window.dataLayer.push(args);
+      };
 
-  const banner = document.getElementById('cookie-consent');
-  const KEY = document.currentScript.dataset.storagekey;
+    const banner = document.getElementById('cookie-consent');
+    const KEY = document.currentScript.dataset.storagekey;
 
-  // Exibe se ainda não houver decisão
-  const saved = localStorage.getItem(KEY);
-  if (!saved) {
-    banner.hidden = false;
-  } else {
-    applyConsent(saved);
-  }
-
-  document.getElementById('cc-accept-metrics')?.addEventListener('click', () => {
-    setConsent('metrics');
-  });
-  document.getElementById('cc-accept-all')?.addEventListener('click', () => {
-    setConsent('all');
-  });
-  document.getElementById('cc-reject')?.addEventListener('click', () => {
-    setConsent('denied');
-  });
-
-  function setConsent(mode) {
-    localStorage.setItem(KEY, mode);
-    applyConsent(mode);
-    banner.hidden = true;
-  }
-
-  function applyConsent(mode) {
-    if (mode === 'all') {
-      gtag('consent', 'update', {
-        ad_storage: 'granted',
-        analytics_storage: 'granted',
-        ad_user_data: 'granted',
-        ad_personalization: 'granted',
-      });
-    } else if (mode === 'metrics') {
-      gtag('consent', 'update', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'granted',
-      });
+    // Exibe se ainda não houver decisão
+    const saved = localStorage.getItem(KEY);
+    if (!saved) {
+      banner.hidden = false;
     } else {
-      gtag('consent', 'update', {
-        ad_storage: 'denied',
-        analytics_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-      });
+      applyConsent(saved);
     }
-  }
+
+    document.getElementById('cc-accept-metrics')?.addEventListener('click', () => {
+      setConsent('metrics');
+    });
+    document.getElementById('cc-accept-all')?.addEventListener('click', () => {
+      setConsent('all');
+    });
+    document.getElementById('cc-reject')?.addEventListener('click', () => {
+      setConsent('denied');
+    });
+
+    function setConsent(mode) {
+      localStorage.setItem(KEY, mode);
+      applyConsent(mode);
+      banner.hidden = true;
+    }
+
+    function applyConsent(mode) {
+      if (mode === 'all') {
+        gtag('consent', 'update', {
+          ad_storage: 'granted',
+          analytics_storage: 'granted',
+          ad_user_data: 'granted',
+          ad_personalization: 'granted',
+        });
+      } else if (mode === 'metrics') {
+        gtag('consent', 'update', {
+          ad_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+          analytics_storage: 'granted',
+        });
+      } else {
+        gtag('consent', 'update', {
+          ad_storage: 'denied',
+          analytics_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+        });
+      }
+    }
+  })();
 </script>

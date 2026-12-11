@@ -49,9 +49,9 @@ atividades todo sábado à tarde, adultos voluntários identificados, mais de 50
   Esses passos estão no bloco "Venha ser escoteiro" da home.
 - **Ramos por idade:**
   - Lobinho: de 6½ a 10 anos.
-  - Escoteiro: de 10 a 14 anos.
-  - Sênior: de 14 a 17 anos.
-  - Pioneiro: de 17 a 21 anos.
+  - Escoteiro: de 11 a 14 anos.
+  - Sênior: de 15 a 17 anos.
+  - Pioneiro: de 18 a 21 anos.
 - **Horários:** sábados das 13h30 às 18h, com encerramento às 17h30 em junho, julho e agosto. Acampamentos,
   excursões e mutirões podem ter outros horários.
 - **Custos:** registro provisório, taxa anual da UEB, mensalidade do grupo, eventos, materiais e uniforme. Os valores

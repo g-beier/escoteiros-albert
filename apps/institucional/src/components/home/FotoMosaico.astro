@@ -1,0 +1,129 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+
+/**
+ * Foto encaixada na malha quadriculada das formas secundárias do MIV (6 × 5 células). `lado` diz onde ficam
+ * as peças: `esquerda-baixo` (hero) ou `cima-direita` (espelhado, para seções que alternam com o hero).
+ * `animar`: as peças assentam uma vez ao carregar; só o hero usa, é o único movimento da página.
+ */
+interface Props {
+  image: { src: ImageMetadata; alt: string };
+  lado?: 'esquerda-baixo' | 'cima-direita';
+  posicao?: string;
+  sizes: string;
+  prioridade?: boolean;
+  animar?: boolean;
+  class?: string;
+}
+
+const {
+  image,
+  lado = 'esquerda-baixo',
+  posicao = '50% 50%',
+  sizes,
+  prioridade = false,
+  animar = false,
+  class: className = '',
+} = Astro.props;
+
+type Peca = { col: number; row: number; shape: Shape; tone: Tone; over?: { shape: Shape; tone: Tone } };
+
+const PECAS: Record<NonNullable<Props['lado']>, { foto: string; pecas: Peca[] }> = {
+  // Foto nas colunas 2–6, linhas 1–4; o "L" de peças à esquerda e embaixo.
+  'esquerda-baixo': {
+    foto: 'grid-column:2 / span 5;grid-row:1 / span 4',
+    pecas: [
+      {
+        col: 1,
+        row: 1,
+        shape: { kind: 'square' },
+        tone: 'purple',
+        over: { shape: { kind: 'triangle', corner: 'tr' }, tone: 'green' },
+      },
+      { col: 1, row: 2, shape: { kind: 'quarter', corner: 'br' }, tone: 'orange' },
+      { col: 1, row: 4, shape: { kind: 'triangle', corner: 'bl' }, tone: 'yellow' },
+      { col: 1, row: 5, shape: { kind: 'quarter', corner: 'tr' }, tone: 'green' },
+      {
+        col: 2,
+        row: 5,
+        shape: { kind: 'square' },
+        tone: 'orange',
+        over: { shape: { kind: 'quarter', corner: 'tl' }, tone: 'yellow' },
+      },
+      { col: 3, row: 5, shape: { kind: 'triangle', corner: 'tl' }, tone: 'purple' },
+      { col: 5, row: 5, shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+      { col: 6, row: 5, shape: { kind: 'triangle', corner: 'tl' }, tone: 'orange' },
+    ],
+  },
+  // Foto nas colunas 1–5, linhas 2–5; o "L" de peças em cima e à direita.
+  'cima-direita': {
+    foto: 'grid-column:1 / span 5;grid-row:2 / span 4',
+    pecas: [
+      { col: 1, row: 1, shape: { kind: 'triangle', corner: 'br' }, tone: 'yellow' },
+      { col: 2, row: 1, shape: { kind: 'quarter', corner: 'bl' }, tone: 'purple' },
+      {
+        col: 4,
+        row: 1,
+        shape: { kind: 'square' },
+        tone: 'green',
+        over: { shape: { kind: 'triangle', corner: 'bl' }, tone: 'orange' },
+      },
+      { col: 5, row: 1, shape: { kind: 'quarter', corner: 'br' }, tone: 'yellow' },
+      {
+        col: 6,
+        row: 1,
+        shape: { kind: 'square' },
+        tone: 'purple',
+        over: { shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+      },
+      { col: 6, row: 2, shape: { kind: 'triangle', corner: 'tl' }, tone: 'orange' },
+      { col: 6, row: 4, shape: { kind: 'quarter', corner: 'tl' }, tone: 'green' },
+      { col: 6, row: 5, shape: { kind: 'triangle', corner: 'bl' }, tone: 'purple' },
+    ],
+  },
+};
+
+const { foto, pecas } = PECAS[lado];
+---
+
+<div class:list={['mosaico grid aspect-[6/5] w-full grid-cols-6 grid-rows-5', className]}>
+  <Image
+    class="size-full object-cover"
+    style={`${foto};object-position:${posicao}`}
+    widths={[480, 768, 1024, 1440]}
+    sizes={sizes}
+    loading={prioridade ? 'eager' : 'lazy'}
+    fetchpriority={prioridade ? 'high' : undefined}
+    src={image.src}
+    alt={image.alt}
+  />
+  {
+    pecas.map((p, i) => (
+      <MosaicPiece
+        shape={p.shape}
+        tone={p.tone}
+        over={p.over}
+        class:list={['size-full', animar && 'peca']}
+        style={`grid-column:${p.col};grid-row:${p.row};--i:${i}`}
+      />
+    ))
+  }
+</div>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .mosaico :global(.peca) {
+      animation: assentar 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: calc(var(--i) * 60ms + 150ms);
+      transform-origin: center;
+    }
+    @keyframes assentar {
+      from {
+        opacity: 0;
+        transform: scale(0.4);
+      }
+    }
+  }
+</style>
