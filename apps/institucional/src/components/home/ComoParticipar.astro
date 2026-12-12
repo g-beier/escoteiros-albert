@@ -48,10 +48,10 @@ const fatos = [
       .join(' · '),
   },
   {
-    rotulo: 'Para experimentar',
+    rotulo: 'Quanto custa',
     icon: 'tabler:ticket',
     valor: `${CUSTOS.registroProvisorio} por ${CUSTOS.diasProvisorio} dias`,
-    detalhe: `É o registro provisório. Quem continua paga mensalidade de ${CUSTOS.mensalidade} e a taxa anual da UEB, em torno de ${CUSTOS.taxaAnual}.`,
+    detalhe: `É o registro provisório. Quem continua paga mensalidade de ${CUSTOS.mensalidade} e a taxa anual dos Escoteiros do Brasil, em torno de ${CUSTOS.taxaAnual}.`,
   },
 ];
 
@@ -63,14 +63,14 @@ const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
     tone: 'purple',
   },
   {
-    titulo: 'Participe por um mês',
+    titulo: 'Experimente por 30 dias',
     texto: `Com o registro provisório, participa de todas as atividades por ${CUSTOS.diasProvisorio} dias para decidir se quer continuar.`,
     shape: { kind: 'triangle', corner: 'bl' },
     tone: 'orange',
   },
   {
     titulo: 'Faça o registro definitivo',
-    texto: 'O registro definitivo vale por 12 meses.',
+    texto: 'Para continuar no grupo. Vale por 12 meses.',
     shape: { kind: 'square' },
     tone: 'green',
   },
@@ -112,13 +112,9 @@ const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
     <div class="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:items-center lg:gap-16">
       {
         image && (
-          <FotoMosaico
-            image={image}
-            lado="cima-direita"
-            posicao="55% 40%"
-            sizes="(min-width: 1024px) 45vw, (min-width: 768px) 672px, 100vw"
-            class="order-last max-w-2xl lg:order-first lg:max-w-none"
-          />
+          <div class="hidden lg:block">
+            <FotoMosaico image={image} lado="cima-direita" posicao="55% 40%" sizes="45vw" />
+          </div>
         )
       }
       <div>
@@ -151,7 +147,7 @@ const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
             href="#perguntas"
             class="text-muted inline-flex min-h-11 items-center justify-center gap-1 text-sm font-medium underline-offset-4 hover:text-purple-400 hover:underline sm:justify-start"
           >
-            Outras dúvidas
+            Ver perguntas frequentes
             <Icon name="tabler:arrow-down" class="size-4" aria-hidden="true" />
           </a>
         </div>

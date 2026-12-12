@@ -7,9 +7,12 @@ import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.
  * Foto encaixada na malha quadriculada das formas secundárias do MIV (6 × 5 células). `lado` diz onde ficam
  * as peças: `esquerda-baixo` (hero) ou `cima-direita` (espelhado, para seções que alternam com o hero).
  * `animar`: as peças assentam uma vez ao carregar; só o hero usa, é o único movimento da página.
+ * Sem `image` (foto que o grupo ainda não tem), o espaço da foto vira uma trama de peças em tom suave, que
+ * se sustenta sozinha para o visitante; `pendente` descreve a foto desejada e aparece só em `astro dev`.
  */
 interface Props {
-  image: { src: ImageMetadata; alt: string };
+  image?: { src: ImageMetadata; alt: string };
+  pendente?: string;
   lado?: 'esquerda-baixo' | 'cima-direita';
   posicao?: string;
   sizes: string;
@@ -20,6 +23,7 @@ interface Props {
 
 const {
   image,
+  pendente,
   lado = 'esquerda-baixo',
   posicao = '50% 50%',
   sizes,
@@ -86,19 +90,57 @@ const PECAS: Record<NonNullable<Props['lado']>, { foto: string; pecas: Peca[] }>
 };
 
 const { foto, pecas } = PECAS[lado];
+
+// Trama do espaço sem foto (5 × 4 células, como a área da foto): peças suaves em diagonal, metade das células.
+const TRAMA: { shape: Shape; tone: Tone }[] = [
+  { shape: { kind: 'quarter', corner: 'br' }, tone: 'purple' },
+  { shape: { kind: 'triangle', corner: 'tl' }, tone: 'yellow' },
+  { shape: { kind: 'square' }, tone: 'green' },
+  { shape: { kind: 'quarter', corner: 'tl' }, tone: 'orange' },
+  { shape: { kind: 'triangle', corner: 'br' }, tone: 'purple' },
+  { shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+];
+const tramaCelulas = Array.from({ length: 20 }, (_, n) => ({ col: (n % 5) + 1, row: Math.floor(n / 5) + 1, n })).filter(
+  ({ col, row }) => (col + row) % 2 === 0
+);
+const dev = import.meta.env.DEV;
 ---
 
 <div class:list={['mosaico grid aspect-[6/5] w-full grid-cols-6 grid-rows-5', className]}>
-  <Image
-    class="size-full object-cover"
-    style={`${foto};object-position:${posicao}`}
-    widths={[480, 768, 1024, 1440]}
-    sizes={sizes}
-    loading={prioridade ? 'eager' : 'lazy'}
-    fetchpriority={prioridade ? 'high' : undefined}
-    src={image.src}
-    alt={image.alt}
-  />
+  {
+    image ? (
+      <Image
+        class="size-full object-cover"
+        style={`${foto};object-position:${posicao}`}
+        widths={[480, 768, 1024, 1440]}
+        sizes={sizes}
+        loading={prioridade ? 'eager' : 'lazy'}
+        fetchpriority={prioridade ? 'high' : undefined}
+        src={image.src}
+        alt={image.alt}
+      />
+    ) : (
+      <div
+        class="relative grid size-full grid-cols-5 grid-rows-4 bg-gray-100"
+        style={foto}
+        aria-hidden="true"
+        data-foto-pendente={pendente}
+      >
+        {tramaCelulas.map(({ col, row, n }) => (
+          <MosaicPiece
+            {...TRAMA[n % TRAMA.length]}
+            class="size-full opacity-35"
+            style={`grid-column:${col};grid-row:${row}`}
+          />
+        ))}
+        {dev && pendente && (
+          <p class="absolute inset-x-3 bottom-3 rounded-md bg-white/90 px-3 py-2 text-xs text-gray-700 shadow-sm">
+            <b>Foto a definir:</b> {pendente}
+          </p>
+        )}
+      </div>
+    )
+  }
   {
     pecas.map((p, i) => (
       <MosaicPiece

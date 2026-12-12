@@ -8,12 +8,7 @@ import BlogDestaques from '~/components/home/BlogDestaques.astro';
 import Perguntas from '~/components/home/Perguntas.astro';
 import Contato from '~/components/home/Contato.astro';
 
-import { getPermalink } from '~/utils/permalinks';
-import { RAMOS } from '~/utils/ramos';
-import { CUSTOS, ENDERECO } from '~/utils/grupo';
-import { ATIVIDADES } from 'astrowind:config';
-
-const nbsp = (text: string) => text.replaceAll(' ', '&nbsp;');
+import { getPermalink, getPostPermalink } from '~/utils/permalinks';
 
 // IMAGES
 import hero from '~/assets/images/hero.jpg';
@@ -92,79 +87,78 @@ const metadata = {
   />
 
   <Depoimentos
-    title="Depoimentos"
-    subtitle="Leia o testemunho de pessoas que fazem parte do GEAS."
-    link={{ href: getPermalink('adultos'), text: 'Conheça nossos adultos' }}
+    title="Quem já está no grupo"
+    subtitle="Pais, mães e voluntários contam como é o grupo."
+    link={{ href: getPermalink('adultos'), text: 'Conheça os voluntários' }}
+    limit={3}
   />
 
   <BlogDestaques
-    title="Acompanhe as atividades no nosso blog"
-    subtitle="Postamos no blog sobre os eventos e atividades do grupo. As fotos estão nas redes sociais, mas aqui você acompanha um pouco do que fazemos no Albert."
-    postIds={['aniversario-geas', 'historia-geas', 'biografia-albert', 'edital-assembleia-2026']}
+    title="Do blog"
+    subtitle="Aqui contamos os eventos e a história do grupo. Para ver como é cada sábado, com fotos e vídeos das atividades, acompanhe o Albert no Instagram."
+    postIds={['encerramento-2025', 'aniversario-geas', 'agg-2025', 'muteco-2025']}
   />
 
   <Perguntas
     title="Perguntas frequentes"
     items={[
       {
-        title: 'Onde fica o Grupo Escoteiro?',
-        description: `Nosso Grupo fica na ${ENDERECO.rua}, no bairro ${ENDERECO.bairro} (Zona Norte
-                de Porto Alegre), ${ENDERECO.referencia}. Realizamos nossas atividades na área
-                do turno inverso.`,
+        title: 'O que levar no primeiro sábado?',
+        description: `Uma garrafa d'água, um lanche leve, como uma fruta ou um sanduíche, e uma muda de roupa extra,
+                caso precise trocar a roupa suja.<br/>Não precisa de uniforme para começar. Se decidir continuar,
+                a gente mostra o que comprar na loja escoteira.`,
+      },
+      {
+        title: 'As famílias participam?',
+        description: `Sim. As famílias acompanham o encerramento dos sábados e as cerimônias especiais dos filhos, vão
+                aos eventos do grupo, apoiam em atividades e participam das reuniões, como a Assembleia de Grupo.`,
+      },
+      {
+        title: 'Quem cuida das crianças e dos jovens?',
+        description: `Adultos voluntários, com nome e função publicados neste site. Cada ramo tem a sua equipe de
+                escotistas, e as atividades seguem os padrões de atividade e de segurança dos Escoteiros do Brasil.`,
         callToAction: {
-          text: 'Veja no mapa',
-          href: ENDERECO.mapa,
+          text: 'Conheça os voluntários',
+          href: getPermalink('adultos'),
         },
       },
       {
-        title: 'Quais os dias e horários das reuniões?',
-        description: `Nossas atividades acontecem, normalmente, nos sábados à tarde, iniciando às ${ATIVIDADES.horario.inicio}
-                e encerrando às ${ATIVIDADES.horario.fim}.<br/>Eventualmente, temos atividades especiais, como acampamentos,
-                excursões ou mutirões, e os horários podem variar. Também antecipamos o encerramento
-                nos meses de junho, julho e agosto para ${ATIVIDADES.horario.fimInverno}.`,
-      },
-      {
-        title: 'Quanto custa para ser escoteiro?',
-        description: `Existem custos diretos e indiretos: existe uma taxa anual e mensalidades, além de
-                custos com eventos, materiais e uniformes.<br/>Para visitar, fazemos um registro provisório que
-                custa ${nbsp(CUSTOS.registroProvisorio)}: com ele, você pode participar das atividades do grupo por ${CUSTOS.diasProvisorio}&nbsp;dias para decidir
-                se quer continuar.<br/>Atualmente, a mensalidade do nosso grupo
-                tem o valor de ${nbsp(CUSTOS.mensalidade)}, e a taxa anual é em torno de ${nbsp(CUSTOS.taxaAnual)}, a ser reajustada pelos
-                níveis Nacional e Regional dos Escoteiros do Brasil.`,
-      },
-      {
-        title: 'Qual a idade para participar?',
-        description: `Crianças a partir de 6 anos e meio podem participar como lobinhos - e jovens até
-                21 anos podem participar nos demais ramos.<br/>Os membros do grupo são divididos em
-                quatro ramos, pelas faixas etárias: ${RAMOS.lobinho.nome}, ${RAMOS.lobinho.extenso};
-                ${RAMOS.escoteiro.nome}, ${RAMOS.escoteiro.extenso}; ${RAMOS.senior.nome},
-                ${RAMOS.senior.extenso}; e ${RAMOS.pioneiro.nome}, ${RAMOS.pioneiro.extenso}.`,
+        title: 'Tem acampamento?',
+        description: `Sim. Cada ramo tem os seus acampamentos e excursões ao longo do ano, e no Acampamento de Grupo
+                todos acampam juntos: em 2025, foi em Caraá, às margens do Rio dos Sinos, com um tema escolhido
+                pelos jovens.`,
         callToAction: {
-          text: 'Saiba mais sobre o escotismo',
-          href: getPermalink('escotismo'),
+          text: 'Como foi o Acampamento de Grupo 2025',
+          href: getPostPermalink('agg-2025'),
         },
       },
       {
-        title: 'Quem foi Albert Schweitzer?',
-        description: `Albert Schweitzer foi um teólogo, organista, médico e filósofo humanitário dedicado,
-                famoso por sua missão médica na África. Em 1913, fundou um hospital no Gabão, proporcionando
-                cuidados médicos vitais em uma região carente. Foi laureado em 1952 com o Prêmio Nobel da Paz.
-                <br/>Sua filosofia de "reverência pela vida" influenciou gerações, enfatizando a importância
-                do respeito por todas as formas de vida. Seu legado inspirador de compaixão e serviço
-                altruístico perdura até hoje.`,
+        title: 'Como o grupo se mantém?',
+        description: `Com as mensalidades e com eventos que famílias e voluntários organizam juntos, como o Bufê de
+                Sopas. As contas do ano ficam publicadas na página Transparência, com receitas e despesas
+                mês a mês.`,
         callToAction: {
-          text: 'Biografia completa',
-          href: getPermalink('biografia-albert', 'post'),
+          text: 'Ver as contas do grupo',
+          href: getPermalink('transparencia'),
         },
       },
       {
         title: 'Sou adulto, também posso ser escoteiro?',
-        description: `O Movimento Escoteiro é um movimento de jovens e para jovens, com o apoio de adultos voluntários.
-          Você pode conhecer a proposta do Movimento Escoteiro e, se interessando, tornar-se voluntário no Grupo Escoteiro.
-          Sinta-se convidado para conversar conosco!`,
+        description: `Pode. O escotismo é feito por jovens, com o apoio de adultos voluntários: na chefia dos ramos,
+                na diretoria e em outras funções. A gente explica cada uma para você escolher como ajudar.`,
         callToAction: {
-          text: 'Saiba mais sobre o voluntariado',
+          text: 'Conheça as funções de voluntário',
           href: getPermalink('adultos/funcoes'),
+        },
+      },
+      {
+        title: 'Quem foi Albert Schweitzer?',
+        description: `Teólogo, organista, médico e filósofo. Em 1913, fundou um hospital no Gabão, e em 1952 recebeu
+                o Prêmio Nobel da Paz.<br/>Sua ideia de "reverência pela vida", o respeito por todas as formas de
+                vida, dá nome e inspiração ao grupo.`,
+        callToAction: {
+          text: 'Biografia completa',
+          href: getPostPermalink('biografia-albert'),
         },
       },
     ]}

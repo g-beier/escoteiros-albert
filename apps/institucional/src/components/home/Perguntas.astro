@@ -9,9 +9,11 @@ interface Props {
   title: string;
   subtitle?: string;
   items: { title: string; description: string; callToAction?: { text: string; href: string } }[];
+  /** Link do "Outra dúvida?": por padrão, a mensagem de quem quer conhecer o grupo. */
+  whatsapp?: string;
 }
 
-const { id = 'perguntas', title, subtitle, items } = Astro.props;
+const { id = 'perguntas', title, subtitle, items, whatsapp = WHATSAPP_CONVITE } = Astro.props;
 ---
 
 <section id={id} class="not-prose scroll-mt-[72px]" aria-labelledby={`${id}-titulo`}>
@@ -19,7 +21,7 @@ const { id = 'perguntas', title, subtitle, items } = Astro.props;
     <div class="lg:sticky lg:top-28 lg:self-start">
       <SectionHead id={`${id}-titulo`} title={title} subtitle={subtitle} class="md:mb-6" />
       <a
-        href={WHATSAPP_CONVITE}
+        href={whatsapp}
         target="_blank"
         rel="noopener noreferrer"
         class="inline-flex min-h-11 items-center gap-2 font-medium text-purple-400 underline-offset-4 hover:underline"

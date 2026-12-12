@@ -1,0 +1,36 @@
+---
+import { Icon } from 'astro-icon/components';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+
+/**
+ * Ícone de apoio no desenho da marca: o traço do ícone em cor de texto sobre uma peça das formas do MIV em tom
+ * suave (o mesmo recurso dos números dos passos na home). A peça é sempre quadrada; `i` escolhe forma e cor da
+ * sequência, para listas vizinhas não repetirem.
+ */
+interface Props {
+  icon: string;
+  i: number;
+  /** Peça escolhida à mão, no lugar da sequência (quando a cor tem sentido, como verde para natureza). */
+  peca?: { shape: Shape; tone: Tone };
+  class?: string;
+}
+
+const { icon, i, peca: escolhida, class: className = 'size-11' } = Astro.props;
+
+const SEQUENCIA: { shape: Shape; tone: Tone }[] = [
+  { shape: { kind: 'quarter', corner: 'bl' }, tone: 'purple' },
+  { shape: { kind: 'triangle', corner: 'bl' }, tone: 'green' },
+  { shape: { kind: 'square' }, tone: 'orange' },
+  { shape: { kind: 'quarter', corner: 'tr' }, tone: 'yellow' },
+  { shape: { kind: 'triangle', corner: 'tr' }, tone: 'purple' },
+  { shape: { kind: 'quarter', corner: 'br' }, tone: 'green' },
+  { shape: { kind: 'triangle', corner: 'br' }, tone: 'orange' },
+  { shape: { kind: 'square' }, tone: 'yellow' },
+];
+const peca = escolhida ?? SEQUENCIA[i % SEQUENCIA.length];
+---
+
+<span class:list={['relative grid shrink-0 place-items-center', className]} aria-hidden="true">
+  <MosaicPiece shape={peca.shape} tone={peca.tone} class="absolute inset-0 size-full opacity-35" />
+  <Icon name={icon} class="text-heading relative size-[55%]" />
+</span>

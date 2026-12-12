@@ -1,0 +1,44 @@
+---
+import { ATIVIDADES } from 'astrowind:config';
+import CaixaConvite from '~/components/common/CaixaConvite.astro';
+import Button from '~/components/ui/Button.astro';
+import { ENDERECO, WHATSAPP_CONVITE } from '~/utils/grupo';
+import { getHomePermalink } from '~/utils/permalinks';
+
+/**
+ * Convite para vir num sábado, no fim das páginas de conteúdo (posts, Escotismo): quem chegou lendo também é
+ * convidado. O recipiente (margens) fica com quem usa.
+ */
+interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+const { horario } = ATIVIDADES;
+---
+
+<CaixaConvite
+  id="convite-sabado"
+  title="Venha conhecer o grupo num sábado"
+  icon="tabler:calendar-event"
+  class={className}
+>
+  Atividades aos sábados, das {horario.inicio} às {horario.fim}, na {ENDERECO.rua} – {ENDERECO.bairro}, para crianças e
+  jovens de 6 anos e meio a 21 anos.
+  <Fragment slot="acoes">
+    <Button
+      variant="primary"
+      href={`${getHomePermalink()}#como-participar`}
+      icon="tabler:arrow-right"
+      text="Como participar"
+      class="w-full whitespace-nowrap sm:w-auto"
+    />
+    <Button
+      href={WHATSAPP_CONVITE}
+      target="_blank"
+      icon="tabler:brand-whatsapp"
+      text="Chamar no WhatsApp"
+      class="w-full whitespace-nowrap sm:w-auto"
+    />
+  </Fragment>
+</CaixaConvite>

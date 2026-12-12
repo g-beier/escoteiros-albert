@@ -1,0 +1,138 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+
+/**
+ * Uma equipe de voluntários: título à esquerda (fixo ao rolar no desktop, como os anos do blog) e as pessoas à
+ * direita, foto quadrada, nome e função. Sem foto, peças do MIV numa malha de células quadradas.
+ */
+interface Props {
+  id: string;
+  title: string;
+  /** Linha sob o título: ramo e idades, ou o papel da equipe. */
+  detail?: string;
+  people: { id: number; name: string; title?: string; image?: ImageMetadata }[];
+  /** As primeiras equipes carregam as fotos de imediato; as demais, perto da tela. */
+  eager?: boolean;
+}
+
+const { id, title, detail, people, eager = false } = Astro.props;
+const sorted = [...people].sort((a, b) => a.id - b.id);
+
+type Peca = { col: number; row: number; shape: Shape; tone: Tone; over?: { shape: Shape; tone: Tone } };
+
+// Sem foto: peças do MIV numa malha 3 × 3 de células quadradas, descendo em diagonal com células vazias,
+// como as miniaturas do blog. O arranjo sai do id, então cada pessoa mantém sempre o mesmo.
+const ARRANJOS: Peca[][] = [
+  [
+    {
+      col: 1,
+      row: 1,
+      shape: { kind: 'square' },
+      tone: 'purple',
+      over: { shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+    },
+    { col: 2, row: 2, shape: { kind: 'quarter', corner: 'tl' }, tone: 'orange' },
+    { col: 3, row: 2, shape: { kind: 'triangle', corner: 'bl' }, tone: 'yellow' },
+    { col: 3, row: 3, shape: { kind: 'quarter', corner: 'tl' }, tone: 'purple' },
+  ],
+  [
+    { col: 3, row: 1, shape: { kind: 'triangle', corner: 'tr' }, tone: 'orange' },
+    {
+      col: 2,
+      row: 2,
+      shape: { kind: 'square' },
+      tone: 'yellow',
+      over: { shape: { kind: 'quarter', corner: 'br' }, tone: 'purple' },
+    },
+    { col: 1, row: 2, shape: { kind: 'quarter', corner: 'tr' }, tone: 'green' },
+    { col: 1, row: 3, shape: { kind: 'triangle', corner: 'tr' }, tone: 'purple' },
+  ],
+  [
+    { col: 1, row: 1, shape: { kind: 'quarter', corner: 'br' }, tone: 'green' },
+    { col: 2, row: 1, shape: { kind: 'triangle', corner: 'bl' }, tone: 'purple' },
+    { col: 2, row: 3, shape: { kind: 'quarter', corner: 'tr' }, tone: 'yellow' },
+    {
+      col: 3,
+      row: 3,
+      shape: { kind: 'square' },
+      tone: 'orange',
+      over: { shape: { kind: 'triangle', corner: 'tl' }, tone: 'green' },
+    },
+  ],
+  [
+    { col: 2, row: 1, shape: { kind: 'quarter', corner: 'bl' }, tone: 'yellow' },
+    {
+      col: 3,
+      row: 1,
+      shape: { kind: 'square' },
+      tone: 'green',
+      over: { shape: { kind: 'triangle', corner: 'br' }, tone: 'orange' },
+    },
+    {
+      col: 1,
+      row: 3,
+      shape: { kind: 'square' },
+      tone: 'purple',
+      over: { shape: { kind: 'quarter', corner: 'tr' }, tone: 'yellow' },
+    },
+    { col: 2, row: 3, shape: { kind: 'triangle', corner: 'tl' }, tone: 'orange' },
+  ],
+];
+---
+
+{
+  sorted.length > 0 && (
+    <section
+      id={id}
+      class="grid scroll-mt-[72px] gap-x-12 gap-y-6 border-t border-gray-300 pt-6 pb-12 lg:grid-cols-[16rem_1fr]"
+      aria-labelledby={`${id}-titulo`}
+    >
+      <div class="lg:sticky lg:top-28 lg:self-start">
+        <h2 id={`${id}-titulo`} class="font-heading text-heading text-3xl leading-none font-bold text-balance">
+          {title}
+        </h2>
+        {detail && <p class="text-muted mt-2 text-pretty">{detail}</p>}
+      </div>
+      <ul class="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 xl:grid-cols-4">
+        {sorted.map((person, i) => {
+          const pecas = ARRANJOS[(person.id + i) % ARRANJOS.length];
+          return (
+            <li>
+              {person.image ? (
+                <Image
+                  src={person.image}
+                  alt=""
+                  class="aspect-square w-full rounded-xl bg-gray-100 object-cover"
+                  widths={[240, 360, 480]}
+                  width={480}
+                  sizes="(min-width: 1280px) 220px, (min-width: 640px) 30vw, 45vw"
+                  loading={eager ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              ) : (
+                <div
+                  class="grid aspect-square grid-cols-3 grid-rows-3 overflow-hidden rounded-xl bg-gray-100"
+                  aria-hidden="true"
+                >
+                  {pecas.map((p) => (
+                    <MosaicPiece
+                      shape={p.shape}
+                      tone={p.tone}
+                      over={p.over}
+                      class="size-full"
+                      style={`grid-column:${p.col};grid-row:${p.row}`}
+                    />
+                  ))}
+                </div>
+              )}
+              <p class="text-heading mt-3 font-semibold">{person.name}</p>
+              {person.title && <p class="text-muted text-sm leading-snug text-pretty" set:html={person.title} />}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )
+}

@@ -12,14 +12,22 @@ interface Props {
   title: string;
   subtitle?: string;
   link?: { href: string; text: string };
+  /** Quantos mostrar (pais e mães primeiro, depois os mais curtos); sem limite, todos. */
+  limit?: number;
+  class?: string;
 }
 
-const { title, subtitle, link } = Astro.props;
+const { title, subtitle, link, limit, class: className = '' } = Astro.props;
 
 const isParent = (role: string) => /\b(pai|mãe)\b/i.test(role);
 const testimonials = await getCollection('testimonials').then((all) =>
-  all.map((t) => t.data).sort((a, b) => Number(isParent(b.role)) - Number(isParent(a.role)))
+  all
+    .map((t) => t.data)
+    .sort((a, b) => Number(isParent(b.role)) - Number(isParent(a.role)) || a.content.length - b.content.length)
+    .slice(0, limit)
 );
+// Poucos depoimentos ficam empilhados no celular; muitos viram uma fileira para deslizar.
+const fileira = testimonials.length > 3;
 
 const marks: { shape: Shape; tone: Tone }[] = [
   { shape: { kind: 'quarter', corner: 'bl' }, tone: 'purple' },
@@ -29,18 +37,25 @@ const marks: { shape: Shape; tone: Tone }[] = [
 ];
 ---
 
-<section class="not-prose" aria-labelledby="depoimentos-titulo">
+<section class:list={['not-prose', className]} aria-labelledby="depoimentos-titulo">
   <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
     <SectionHead id="depoimentos-titulo" title={title} subtitle={subtitle} link={link} />
 
     <div
-      class="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 md:mx-0 md:block md:columns-2 md:gap-12 md:overflow-visible md:px-0 md:pb-0 lg:columns-3"
+      class:list={[
+        fileira
+          ? 'scroll-geas -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:block md:columns-2 md:gap-12 md:overflow-visible md:px-0 md:pb-0 lg:columns-3'
+          : 'grid gap-10 md:grid-cols-3 md:gap-12',
+      ]}
     >
       {
         testimonials.map(({ image, content, role, name, id }, i) => (
           <figure
             id={`depoimento-${id}`}
-            class="w-[85%] shrink-0 snap-start border-t border-gray-200 pt-5 md:mb-10 md:w-auto md:break-inside-avoid"
+            class:list={[
+              'border-t border-gray-200 pt-5',
+              fileira && 'w-[85%] shrink-0 snap-start md:mb-10 md:w-auto md:break-inside-avoid',
+            ]}
           >
             <MosaicPiece {...marks[i % marks.length]} class="mb-4 size-6" />
             <blockquote class="text-page space-y-3 leading-relaxed text-pretty">

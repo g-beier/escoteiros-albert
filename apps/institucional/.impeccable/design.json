@@ -1,288 +1,377 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T16:02:48.325563+00:00",
+  "generatedAt": "2026-12-12T02:33:47.588579+00:00",
   "title": "Design System: Grupo Escoteiro Albert Schweitzer — site institucional",
   "extensions": {
     "colorMeta": {
       "primary": {
         "role": "primary",
         "displayName": "Roxo Acessível",
-        "canonical": "var(--color-purple-400)",
+        "canonical": "hsl(252, 57%, 55%)",
         "tonalRamp": [
           "hsl(254, 73%, 6%)",
           "hsl(251, 61%, 15%)",
           "hsl(251, 58%, 25%)",
           "hsl(252, 58%, 35%)",
           "hsl(252, 58%, 45%)",
-          "hsl(252, 58%, 64%)",
-          "hsl(250, 67%, 86%)",
+          "hsl(252, 57%, 55%)",
+          "hsl(252, 59%, 75%)",
           "hsl(254, 100%, 96%)"
         ]
       },
       "purple-miv": {
         "role": "primary",
         "displayName": "Roxo MIV",
-        "canonical": "var(--color-purple-300)",
+        "canonical": "hsl(252, 58%, 64%)",
         "tonalRamp": [
           "hsl(254, 73%, 6%)",
           "hsl(251, 61%, 15%)",
           "hsl(251, 58%, 25%)",
           "hsl(252, 58%, 35%)",
           "hsl(252, 58%, 45%)",
-          "hsl(252, 58%, 64%)",
-          "hsl(250, 67%, 86%)",
+          "hsl(252, 57%, 55%)",
+          "hsl(252, 59%, 75%)",
           "hsl(254, 100%, 96%)"
         ]
       },
       "secondary": {
         "role": "secondary",
-        "displayName": "Verde Mata Acessível",
-        "canonical": "var(--color-green-700)",
+        "displayName": "Verde Mata",
+        "canonical": "hsl(152, 86%, 23%)",
         "tonalRamp": [
           "hsl(140, 100%, 5%)",
           "hsl(152, 100%, 13%)",
           "hsl(152, 86%, 23%)",
           "hsl(150, 78%, 34%)",
           "hsl(150, 73%, 45%)",
-          "hsl(150, 73%, 65%)",
-          "hsl(150, 78%, 84%)",
+          "hsl(150, 73%, 50%)",
+          "hsl(150, 75%, 75%)",
           "hsl(148, 100%, 94%)"
         ]
       },
       "green-miv": {
         "role": "secondary",
         "displayName": "Verde MIV",
-        "canonical": "var(--color-green-400)",
+        "canonical": "hsl(150, 73%, 50%)",
         "tonalRamp": [
           "hsl(140, 100%, 5%)",
           "hsl(152, 100%, 13%)",
           "hsl(152, 86%, 23%)",
           "hsl(150, 78%, 34%)",
           "hsl(150, 73%, 45%)",
-          "hsl(150, 73%, 65%)",
-          "hsl(150, 78%, 84%)",
+          "hsl(150, 73%, 50%)",
+          "hsl(150, 75%, 75%)",
           "hsl(148, 100%, 94%)"
-        ]
-      },
-      "link": {
-        "role": "tertiary",
-        "displayName": "Laranja MIV (links)",
-        "canonical": "var(--color-orange-400)",
-        "tonalRamp": [
-          "hsl(6, 100%, 6%)",
-          "hsl(15, 95%, 15%)",
-          "hsl(16, 89%, 25%)",
-          "hsl(15, 87%, 35%)",
-          "hsl(15, 85%, 45%)",
-          "hsl(16, 87%, 65%)",
-          "hsl(15, 97%, 85%)",
-          "hsl(21, 100%, 94%)"
         ]
       },
       "orange-miv": {
         "role": "tertiary",
         "displayName": "Laranja MIV",
-        "canonical": "var(--color-orange-400)",
+        "canonical": "hsl(15, 85%, 57%)",
         "tonalRamp": [
           "hsl(6, 100%, 6%)",
           "hsl(15, 95%, 15%)",
           "hsl(16, 89%, 25%)",
           "hsl(15, 87%, 35%)",
           "hsl(15, 85%, 45%)",
-          "hsl(16, 87%, 65%)",
-          "hsl(15, 97%, 85%)",
+          "hsl(15, 85%, 57%)",
+          "hsl(15, 89%, 75%)",
           "hsl(21, 100%, 94%)"
         ]
       },
       "orange-accessible": {
         "role": "tertiary",
         "displayName": "Laranja Acessível",
-        "canonical": "var(--color-orange-600)",
+        "canonical": "hsl(15, 87%, 35%)",
         "tonalRamp": [
           "hsl(6, 100%, 6%)",
           "hsl(15, 95%, 15%)",
           "hsl(16, 89%, 25%)",
           "hsl(15, 87%, 35%)",
           "hsl(15, 85%, 45%)",
-          "hsl(16, 87%, 65%)",
-          "hsl(15, 97%, 85%)",
+          "hsl(15, 85%, 57%)",
+          "hsl(15, 89%, 75%)",
           "hsl(21, 100%, 94%)"
         ]
       },
       "yellow-miv": {
         "role": "tertiary",
         "displayName": "Amarelo MIV",
-        "canonical": "var(--color-yellow-400)",
+        "canonical": "hsl(36, 85%, 55%)",
         "tonalRamp": [
           "hsl(29, 100%, 6%)",
           "hsl(35, 100%, 14%)",
           "hsl(36, 92%, 24%)",
           "hsl(36, 89%, 34%)",
           "hsl(36, 85%, 45%)",
-          "hsl(36, 85%, 65%)",
-          "hsl(37, 90%, 84%)",
+          "hsl(36, 85%, 55%)",
+          "hsl(36, 88%, 75%)",
           "hsl(39, 100%, 93%)"
         ]
       },
       "yellow-accessible": {
         "role": "tertiary",
         "displayName": "Amarelo Acessível",
-        "canonical": "var(--color-yellow-700)",
+        "canonical": "hsl(36, 92%, 24%)",
         "tonalRamp": [
           "hsl(29, 100%, 6%)",
           "hsl(35, 100%, 14%)",
           "hsl(36, 92%, 24%)",
           "hsl(36, 89%, 34%)",
           "hsl(36, 85%, 45%)",
-          "hsl(36, 85%, 65%)",
-          "hsl(37, 90%, 84%)",
+          "hsl(36, 85%, 55%)",
+          "hsl(36, 88%, 75%)",
+          "hsl(39, 100%, 93%)"
+        ]
+      },
+      "yellow-hover-bg": {
+        "role": "tertiary",
+        "displayName": "Amarelo de Hover",
+        "canonical": "hsl(39, 100%, 93%)",
+        "tonalRamp": [
+          "hsl(29, 100%, 6%)",
+          "hsl(35, 100%, 14%)",
+          "hsl(36, 92%, 24%)",
+          "hsl(36, 89%, 34%)",
+          "hsl(36, 85%, 45%)",
+          "hsl(36, 85%, 55%)",
+          "hsl(36, 88%, 75%)",
+          "hsl(39, 100%, 93%)"
+        ]
+      },
+      "yellow-hover-border": {
+        "role": "tertiary",
+        "displayName": "Borda de Hover",
+        "canonical": "hsl(36, 85%, 65%)",
+        "tonalRamp": [
+          "hsl(29, 100%, 6%)",
+          "hsl(35, 100%, 14%)",
+          "hsl(36, 92%, 24%)",
+          "hsl(36, 89%, 34%)",
+          "hsl(36, 85%, 45%)",
+          "hsl(36, 85%, 55%)",
+          "hsl(36, 88%, 75%)",
           "hsl(39, 100%, 93%)"
         ]
       },
       "focus-ring": {
         "role": "tertiary",
         "displayName": "Anel de Foco",
-        "canonical": "var(--color-yellow-500)"
+        "canonical": "hsl(36, 85%, 45%)",
+        "tonalRamp": [
+          "hsl(29, 100%, 6%)",
+          "hsl(35, 100%, 14%)",
+          "hsl(36, 92%, 24%)",
+          "hsl(36, 89%, 34%)",
+          "hsl(36, 85%, 45%)",
+          "hsl(36, 85%, 55%)",
+          "hsl(36, 88%, 75%)",
+          "hsl(39, 100%, 93%)"
+        ]
       },
       "page-white": {
         "role": "neutral",
         "displayName": "Branco Quente",
-        "canonical": "var(--color-white)"
+        "canonical": "hsl(39, 80%, 99%)",
+        "tonalRamp": [
+          "hsl(240, 4%, 11%)",
+          "hsl(240, 3%, 17%)",
+          "hsl(240, 2%, 25%)",
+          "hsl(252, 3%, 31%)",
+          "hsl(248, 4%, 40%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
+          "hsl(39, 100%, 96%)"
+        ]
       },
       "offwhite": {
         "role": "neutral",
         "displayName": "Offwhite",
-        "canonical": "var(--color-gray-50)",
+        "canonical": "hsl(39, 100%, 96%)",
         "tonalRamp": [
           "hsl(240, 4%, 11%)",
           "hsl(240, 3%, 17%)",
           "hsl(240, 2%, 25%)",
           "hsl(252, 3%, 31%)",
           "hsl(248, 4%, 40%)",
-          "hsl(343, 8%, 65%)",
-          "hsl(29, 41%, 90%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
           "hsl(39, 100%, 96%)"
         ]
       },
-      "text-default": {
+      "sand": {
         "role": "neutral",
-        "displayName": "Texto Default",
-        "canonical": "var(--color-gray-800)",
+        "displayName": "Areia",
+        "canonical": "hsl(29, 41%, 90%)",
         "tonalRamp": [
           "hsl(240, 4%, 11%)",
           "hsl(240, 3%, 17%)",
           "hsl(240, 2%, 25%)",
           "hsl(252, 3%, 31%)",
           "hsl(248, 4%, 40%)",
-          "hsl(343, 8%, 65%)",
-          "hsl(29, 41%, 90%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
+          "hsl(39, 100%, 96%)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Fio",
+        "canonical": "hsl(10, 16%, 78%)",
+        "tonalRamp": [
+          "hsl(240, 4%, 11%)",
+          "hsl(240, 3%, 17%)",
+          "hsl(240, 2%, 25%)",
+          "hsl(252, 3%, 31%)",
+          "hsl(248, 4%, 40%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
+          "hsl(39, 100%, 96%)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Fio Forte",
+        "canonical": "hsl(343, 8%, 65%)",
+        "tonalRamp": [
+          "hsl(240, 4%, 11%)",
+          "hsl(240, 3%, 17%)",
+          "hsl(240, 2%, 25%)",
+          "hsl(252, 3%, 31%)",
+          "hsl(248, 4%, 40%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
+          "hsl(39, 100%, 96%)"
+        ]
+      },
+      "border-neutral": {
+        "role": "neutral",
+        "displayName": "Contorno",
+        "canonical": "hsl(270, 3%, 46%)",
+        "tonalRamp": [
+          "hsl(240, 4%, 11%)",
+          "hsl(240, 3%, 17%)",
+          "hsl(240, 2%, 25%)",
+          "hsl(252, 3%, 31%)",
+          "hsl(248, 4%, 40%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
+          "hsl(39, 100%, 96%)"
+        ]
+      },
+      "text-heading": {
+        "role": "neutral",
+        "displayName": "Título",
+        "canonical": "hsl(240, 3%, 17%)",
+        "tonalRamp": [
+          "hsl(240, 4%, 11%)",
+          "hsl(240, 3%, 17%)",
+          "hsl(240, 2%, 25%)",
+          "hsl(252, 3%, 31%)",
+          "hsl(248, 4%, 40%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
           "hsl(39, 100%, 96%)"
         ]
       },
       "text-page": {
         "role": "neutral",
-        "displayName": "Texto de Página",
-        "canonical": "var(--color-gray-700)",
+        "displayName": "Texto",
+        "canonical": "hsl(240, 2%, 25%)",
         "tonalRamp": [
           "hsl(240, 4%, 11%)",
           "hsl(240, 3%, 17%)",
           "hsl(240, 2%, 25%)",
           "hsl(252, 3%, 31%)",
           "hsl(248, 4%, 40%)",
-          "hsl(343, 8%, 65%)",
-          "hsl(29, 41%, 90%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
           "hsl(39, 100%, 96%)"
         ]
       },
       "muted": {
         "role": "neutral",
-        "displayName": "Muted",
-        "canonical": "var(--color-gray-600)",
+        "displayName": "Apoio",
+        "canonical": "hsl(252, 3%, 31%)",
         "tonalRamp": [
           "hsl(240, 4%, 11%)",
           "hsl(240, 3%, 17%)",
           "hsl(240, 2%, 25%)",
           "hsl(252, 3%, 31%)",
           "hsl(248, 4%, 40%)",
-          "hsl(343, 8%, 65%)",
-          "hsl(29, 41%, 90%)",
+          "hsl(270, 3%, 46%)",
+          "hsl(10, 16%, 78%)",
           "hsl(39, 100%, 96%)"
         ]
       },
-      "logo-gray": {
-        "role": "neutral",
-        "displayName": "Cinza do Logo",
-        "canonical": "#63626B"
+      "link": {
+        "role": "tertiary",
+        "displayName": "Laranja do Menu",
+        "canonical": "hsl(15, 85%, 57%)",
+        "tonalRamp": [
+          "hsl(6, 100%, 6%)",
+          "hsl(15, 95%, 15%)",
+          "hsl(16, 89%, 25%)",
+          "hsl(15, 87%, 35%)",
+          "hsl(15, 85%, 45%)",
+          "hsl(15, 85%, 57%)",
+          "hsl(15, 89%, 75%)",
+          "hsl(21, 100%, 94%)"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "H1 do Hero da home (Hero3)."
+        "purpose": "H1 das páginas; hero da home maior, post menor."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "H2 de seção via Headline."
+        "purpose": "H2 de seção, anos do blog, nomes de equipe."
       },
       "title": {
-        "displayName": "Subtítulo",
-        "purpose": "Abaixo do H2, em text-muted."
+        "displayName": "Title",
+        "purpose": "Itens de lista, perguntas, nomes de documento."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Texto de abertura sob o H1."
       },
       "body": {
-        "displayName": "Corpo",
-        "purpose": "Texto corrido em text-page."
+        "displayName": "Body",
+        "purpose": "Texto corrido até 62ch."
       },
       "label": {
-        "displayName": "Tagline",
-        "purpose": "Maiúsculas em secondary acima dos títulos."
+        "displayName": "Label",
+        "purpose": "Pílulas, botões pequenos, metadados."
       },
-      "caption": {
-        "displayName": "Legenda",
-        "purpose": "Cargo e texto de depoimentos."
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Totais em dinheiro, tabulares."
       }
     },
     "shadows": [
       {
-        "name": "header-scroll",
+        "name": "header-scrolled",
         "value": "0 0.375rem 1.5rem 0 rgb(140 152 164 / 13%)",
-        "purpose": "Header rolado, com bg-white/90 e backdrop-blur-md."
+        "purpose": "Header depois de rolar, com fundo translúcido."
       },
       {
-        "name": "features2-panel",
-        "value": "0 4px 30px rgba(0,0,0,0.1)",
-        "purpose": "Painel de Features2, com ring orange-200/20."
-      },
-      {
-        "name": "card",
-        "value": "shadow-md → shadow-lg no hover (Tailwind)",
-        "purpose": "Depoimentos; shadow-lg em imagens de blog, loja e carrossel."
-      },
-      {
-        "name": "highlight",
-        "value": "shadow-xl shadow-orange-800/10 (Tailwind)",
-        "purpose": "CallToAction; shadow-2xl no banner de anúncio e nos cookies."
+        "name": "sticky-column",
+        "value": "6px 0 8px -6px color-mix(in oklab, var(--color-gray-900) 18%, transparent)",
+        "purpose": "Coluna fixa de tabela quando a grade rolou para o lado."
       }
     ],
     "motion": [
       {
-        "name": "fade-up",
-        "value": "fade-up 0.6s both (opacity 0→1, translateY 4rem→0)",
-        "purpose": "Entrada de elementos."
-      },
-      {
-        "name": "scroll-left",
-        "value": "75s linear infinite (translateX 0→-50%)",
-        "purpose": "Carrossel de depoimentos."
-      },
-      {
-        "name": "scroll-right",
-        "value": "75s linear infinite (translateX -50%→0)",
-        "purpose": "Carrossel reverso."
-      },
-      {
         "name": "button-transition",
-        "value": "all 200ms ease-in",
-        "purpose": "Hover/foco dos botões."
+        "value": "200ms ease-in",
+        "purpose": "Fundo e borda de botões e pílulas no hover."
+      },
+      {
+        "name": "mosaic-settle",
+        "value": "uma vez ao carregar, só no hero da home; desligado com prefers-reduced-motion",
+        "purpose": "Único movimento do site."
       }
     ],
     "breakpoints": [
@@ -297,6 +386,10 @@
       {
         "name": "lg",
         "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
       }
     ]
   },
@@ -305,109 +398,132 @@
       "name": "Botão primário",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Ação principal; roxo, vira verde no hover.",
-      "html": "<button class=\"ds-btn ds-btn-primary\">Quero participar</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid var(--color-gray-400);background:transparent;color:var(--color-gray-700);font-family:var(--font-sans);font-weight:500;line-height:1.375;padding:0.875rem 2rem;font-size:1rem;cursor:pointer;transition:all 200ms ease-in}.ds-btn:hover{border-color:var(--color-yellow-300);background:var(--color-yellow-50)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-white),0 0 0 4px var(--color-yellow-500)}.ds-btn-primary{background:var(--color-purple-400);border-color:var(--color-purple-400);color:#fff;font-weight:600}.ds-btn-primary:hover{background:var(--color-green-700);border-color:var(--color-green-700)}"
+      "description": "Ação principal; no máximo um por grupo, primeiro na ordem.",
+      "html": "<a class=\"ds-btn ds-btn-primary\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\"/><path d=\"M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z\"/></svg>Como participar</a>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;border:1px solid var(--color-gray-400, hsl(270, 3%, 46%));padding:.875rem 2rem;font:500 1rem/1.375 Poppins,ui-sans-serif,sans-serif;color:var(--color-gray-700, hsl(240, 2%, 25%));text-decoration:none;white-space:nowrap;transition:background .2s ease-in,border-color .2s ease-in}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px hsl(36, 85%, 45%)}.ds-btn-primary{background:hsl(252, 57%, 55%);border-color:hsl(252, 57%, 55%);color:#fff;font-weight:600}.ds-btn-primary:hover{background:hsl(152, 86%, 23%);border-color:hsl(152, 86%, 23%)}"
     },
     {
       "name": "Botão secundário",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Padrão do Button; contorno cinza, hover amarelo.",
-      "html": "<button class=\"ds-btn\">Saiba mais</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid var(--color-gray-400);background:transparent;color:var(--color-gray-700);font-family:var(--font-sans);font-weight:500;line-height:1.375;padding:0.875rem 2rem;font-size:1rem;cursor:pointer;transition:all 200ms ease-in}.ds-btn:hover{border-color:var(--color-yellow-300);background:var(--color-yellow-50)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-white),0 0 0 4px var(--color-yellow-500)}"
+      "description": "Ação alternativa; contorno neutro, hover amarelo.",
+      "html": "<a class=\"ds-btn2\" href=\"#\">Chamar no WhatsApp</a>",
+      "css": ".ds-btn2{display:inline-flex;align-items:center;border-radius:9999px;border:1px solid hsl(270, 3%, 46%);padding:.875rem 2rem;font:500 1rem/1.375 Poppins,ui-sans-serif,sans-serif;color:hsl(240, 2%, 25%);text-decoration:none;white-space:nowrap;transition:background .2s,border-color .2s}.ds-btn2:hover{background:hsl(39, 100%, 93%);border-color:hsl(36, 85%, 65%)}.ds-btn2:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px hsl(36, 85%, 45%)}"
     },
     {
-      "name": "Botão terciário",
-      "kind": "button",
-      "refersTo": "button-tertiary",
-      "description": "Ação discreta sem borda.",
-      "html": "<button class=\"ds-btn ds-btn-tertiary\">Ver todos</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid var(--color-gray-400);background:transparent;color:var(--color-gray-700);font-family:var(--font-sans);font-weight:500;line-height:1.375;padding:0.875rem 2rem;font-size:1rem;cursor:pointer;transition:all 200ms ease-in}.ds-btn:hover{border-color:var(--color-yellow-300);background:var(--color-yellow-50)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-white),0 0 0 4px var(--color-yellow-500)}.ds-btn-tertiary{border:none;color:var(--color-gray-600);box-shadow:none}.ds-btn-tertiary:hover{background:transparent;color:#171717}"
-    },
-    {
-      "name": "Navegação",
+      "name": "Atalhos",
       "kind": "nav",
-      "description": "Itens do header; hover laranja, dropdown com fundo laranja claro.",
-      "html": "<nav class=\"ds-nav\"><a href=\"#\">Início</a><a href=\"#\">Ramos</a><a href=\"#\">Transparência</a></nav>",
-      "css": ".ds-nav{display:flex;gap:0;font-family:var(--font-sans);font-weight:500;font-size:0.9375rem;letter-spacing:0.01rem;color:var(--color-gray-800)}.ds-nav a{padding:0.75rem 1rem;color:inherit;text-decoration:none}.ds-nav a:hover{color:var(--color-orange-400)}.ds-nav a:focus-visible{outline:2px solid var(--color-yellow-500);outline-offset:2px}"
+      "refersTo": "pill-shortcut",
+      "description": "Pílulas de âncora para seções da página.",
+      "html": "<nav class=\"ds-atalhos\"><a href=\"#\">Lobinho <span>6,5 a 10 anos</span></a><a href=\"#\">Escoteiro <span>11 a 14 anos</span></a><a href=\"#\">Sênior</a></nav>",
+      "css": ".ds-atalhos{display:flex;flex-wrap:wrap;gap:.5rem}.ds-atalhos a{display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:0 1rem;border-radius:9999px;border:1px solid hsl(343, 8%, 65%);font:500 .875rem Poppins,sans-serif;color:hsl(240, 2%, 25%);text-decoration:none;transition:background .2s,border-color .2s}.ds-atalhos a span{color:hsl(252, 3%, 31%);font-weight:400}.ds-atalhos a:hover{background:hsl(39, 100%, 93%);border-color:hsl(36, 85%, 65%)}.ds-atalhos a:focus-visible{outline:2px solid hsl(36, 85%, 45%);outline-offset:2px}"
     },
     {
-      "name": "Cabeçalho de seção",
-      "kind": "custom",
-      "description": "Headline: tagline verde, H2 em Agency, subtítulo muted, centralizado.",
-      "html": "<div class=\"ds-headline\"><p class=\"ds-tag\">Nosso grupo</p><h2>Escotismo para jovens</h2><p class=\"ds-sub\">Atividades todos os sábados.</p></div>",
-      "css": ".ds-headline{text-align:center;max-width:48rem;margin:0 auto}.ds-tag{color:var(--color-green-700);font-family:var(--font-sans);font-weight:700;letter-spacing:0.025em;text-transform:uppercase;margin:0}.ds-headline h2{font-family:var(--font-heading);font-weight:700;font-size:2.25rem;color:var(--color-gray-800);margin:0}.ds-sub{color:var(--color-gray-600);font-family:var(--font-sans);font-size:1.25rem;margin-top:1rem}"
-    },
-    {
-      "name": "Cartão de depoimento",
+      "name": "Caixa de convite",
       "kind": "card",
-      "refersTo": "testimonial-card",
-      "description": "Translúcido, cresce no hover.",
-      "html": "<div class=\"ds-card\"><p>O grupo mudou a vida do meu filho.</p><div class=\"ds-foot\">Responsável</div></div>",
-      "css": ".ds-card{max-width:24rem;border-radius:0.375rem;background:rgb(255 255 255/0.6);padding:0.75rem;box-shadow:0 4px 6px -1px rgb(0 0 0/0.1),0 2px 4px -2px rgb(0 0 0/0.1);outline:1px solid color-mix(in srgb,var(--color-gray-500) 20%,transparent);font-family:var(--font-sans);font-size:0.75rem;color:var(--color-gray-700);transition:all 150ms}.ds-card:hover{transform:scale(1.05);background:#fff;box-shadow:0 10px 15px -3px rgb(0 0 0/0.1),0 4px 6px -4px rgb(0 0 0/0.1)}.ds-foot{margin-top:0.5rem;padding-top:0.5rem;border-top:1px solid color-mix(in srgb,var(--color-gray-200) 50%,transparent);color:var(--color-gray-600)}"
+      "refersTo": "invite-box",
+      "description": "A única caixa de conteúdo: fecha a página com o próximo passo.",
+      "html": "<aside class=\"ds-convite\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z\"/><path d=\"M16 3v4\"/><path d=\"M8 3v4\"/><path d=\"M4 11h16\"/></svg><div><h2>Venha conhecer o grupo num sábado</h2><p>Atividades aos sábados, das 13h30 às 18h, para crianças e jovens de 6 anos e meio a 21 anos.</p><a href=\"#\">Como participar</a></div></aside>",
+      "css": ".ds-convite{display:flex;gap:1rem;max-width:56rem;border:1px solid hsl(10, 16%, 78%);background:hsl(39, 100%, 96%);border-radius:1rem;padding:1.5rem 1.75rem}.ds-convite>svg{flex-shrink:0;margin-top:.25rem;color:hsl(252, 57%, 55%)}.ds-convite h2{margin:0;font:700 1.5rem/1.25 Agency,Poppins,sans-serif;color:hsl(240, 3%, 17%)}.ds-convite p{margin:.5rem 0 0;font:400 1rem/1.625 Poppins,sans-serif;color:hsl(240, 2%, 25%);max-width:65ch}.ds-convite a{display:inline-flex;margin-top:1.25rem;border-radius:9999px;background:hsl(252, 57%, 55%);color:#fff;padding:.875rem 2rem;font:600 1rem Poppins,sans-serif;text-decoration:none}.ds-convite a:hover{background:hsl(152, 86%, 23%)}"
     },
     {
-      "name": "Ícone de Features",
-      "kind": "chip",
-      "refersTo": "feature-icon",
-      "description": "Círculo roxo com ícone branco.",
-      "html": "<span class=\"ds-ficon\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12l5 5l10 -10\"/></svg></span>",
-      "css": ".ds-ficon{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;padding:0.75rem;border-radius:9999px;background:var(--color-purple-400);color:#fff;box-sizing:border-box}"
-    },
-    {
-      "name": "Selo do Hero",
+      "name": "Linha de lista",
       "kind": "custom",
-      "description": "Etiqueta em Agency com borda preta sobre a imagem do Hero.",
-      "html": "<span class=\"ds-seal\">Sempre Alerta!</span> <span class=\"ds-seal ds-seal-y\">N anos</span>",
-      "css": ".ds-seal{display:inline-block;transform:rotate(3deg);font-family:var(--font-heading);font-weight:700;font-size:1rem;color:#fff;background:var(--color-orange-400);border:2px solid #000;border-radius:0.375rem;padding:0.625rem 1.25rem;box-shadow:0 10px 15px -3px rgb(0 0 0/0.1)}.ds-seal-y{background:var(--color-yellow-400);color:#000;padding:0.375rem 0.75rem;font-size:0.875rem;transform:rotate(-6deg)}"
+      "refersTo": "list-row",
+      "description": "Listas com fio em cima, não caixas; linha inteira clicável.",
+      "html": "<ul class=\"ds-lista\"><li><a href=\"#\"><span><b>Estatuto</b><small>Finalidade, estrutura e regras de funcionamento.</small></span><em>PDF, 776 kB</em></a></li><li><a href=\"#\"><span><b>Regulamento de grupo</b><small>Como o grupo se organiza no dia a dia.</small></span><em>PDF, 181 kB</em></a></li></ul>",
+      "css": ".ds-lista{list-style:none;margin:0;padding:0;border-bottom:1px solid hsl(10, 16%, 78%)}.ds-lista a{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:3.5rem;padding:.75rem 0;border-top:1px solid hsl(10, 16%, 78%);text-decoration:none;font-family:Poppins,sans-serif}.ds-lista b{display:block;font-weight:500;color:hsl(240, 3%, 17%)}.ds-lista small{display:block;font-size:.875rem;color:hsl(252, 3%, 31%)}.ds-lista em{font-style:normal;font-size:.875rem;color:hsl(252, 3%, 31%);font-variant-numeric:tabular-nums;white-space:nowrap}.ds-lista a:hover b{color:hsl(252, 57%, 55%)}"
+    },
+    {
+      "name": "Peças do MIV",
+      "kind": "custom",
+      "description": "Quadrado, triângulo e quarto de círculo em células quadradas, com sobreposição.",
+      "html": "<div class=\"ds-mosaico\"><svg viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" fill=\"hsl(252, 58%, 64%)\"/><circle cx=\"0\" cy=\"100\" r=\"100\" fill=\"hsl(150, 73%, 50%)\"/></svg><svg viewBox=\"0 0 100 100\"><circle cx=\"0\" cy=\"100\" r=\"100\" fill=\"hsl(15, 85%, 57%)\"/></svg><i></i><i></i><svg viewBox=\"0 0 100 100\"><polygon points=\"0,0 100,0 0,100\" fill=\"hsl(36, 85%, 55%)\"/></svg><svg viewBox=\"0 0 100 100\"><circle cx=\"0\" cy=\"0\" r=\"100\" fill=\"hsl(150, 73%, 50%)\"/></svg></div>",
+      "css": ".ds-mosaico{display:grid;grid-template-columns:repeat(3,4rem);grid-template-rows:repeat(2,4rem);background:hsl(29, 41%, 90%);border-radius:.75rem;overflow:hidden;width:max-content}.ds-mosaico svg{width:100%;height:100%;display:block;overflow:hidden}"
+    },
+    {
+      "name": "Número de destaque",
+      "kind": "custom",
+      "description": "Total com traço na cor do que representa e algarismos tabulares.",
+      "html": "<dl class=\"ds-num\"><div class=\"r\"><dt>Receitas até out.</dt><dd>R$ 137.527,00</dd></div><div class=\"d\"><dt>Despesas até out.</dt><dd>R$ 76.162,00</dd></div><div class=\"s\"><dt>Resultado até out.</dt><dd>+R$ 61.365,00 <span>sobrou</span></dd></div></dl>",
+      "css": ".ds-num{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem;margin:0}.ds-num div{border-top:2px solid;padding-top:.75rem}.ds-num .r{border-color:hsl(150, 73%, 50%)}.ds-num .d{border-color:hsl(15, 85%, 57%)}.ds-num .s{border-color:hsl(240, 3%, 17%)}.ds-num dt{font:400 .875rem Poppins,sans-serif;color:hsl(252, 3%, 31%)}.ds-num dd{margin:.25rem 0 0;font:700 1.875rem Agency,Poppins,sans-serif;color:hsl(240, 3%, 17%);font-variant-numeric:tabular-nums}.ds-num dd span{font:400 1rem Poppins,sans-serif;color:hsl(252, 3%, 31%)}"
     }
   ],
   "narrative": {
     "northStar": "O Manual na Rua",
-    "overview": "**Creative North Star: \"O Manual na Rua\"** (nome escolhido nesta documentação, sem consulta ao grupo; troque à vontade: descreve o que o código já faz, as quatro cores do manual de identidade visual do GEAS levadas para um site claro e acolhedor.)\n\nO site é claro, quente e otimista: fundo branco levemente amarelado (`page-white`), neutros cinza-quentes e as quatro cores do manual (roxo, verde, laranja, amarelo) usadas como formas e destaques, nunca como fundo de texto longo. O roxo é a voz principal (botão primário, ícones), o verde acessível assina as taglines e o hover do botão primário, o laranja marca links e menus, o amarelo cuida de seleção, hover dos botões secundários e foco.\n\nA densidade é de site institucional: seções largas (até 80rem) com respiro vertical generoso, títulos grandes na fonte Agency e texto corrido em Poppins. Profundidade vem de painéis translúcidos com desfoque leve sobre formas geométricas da marca (círculo, triângulo, quadrado) e de sombras suaves; o resto é plano.",
+    "overview": "O manual de identidade visual do grupo levado a sério e levado para a rua: as quatro cores e as formas secundárias do MIV (quadrado, triângulo retângulo e quarto de círculo, sempre em células quadradas) dão o ritmo de todas as páginas, mas a serviço da vida real do grupo, que é o sábado na sede, a família chegando, o voluntário que quer ajudar. O tom é alegre e direto: componentes arredondados, cores da marca em formas que voltam em toda página, texto simples e amigável.\n\nA estrutura é leve. Nada de cards como esqueleto de página nem painéis translúcidos: as seções são faixas largas (até 80rem) separadas por fios finos ou por uma faixa de fundo bege, com título em Agency à esquerda. Listas são linhas com fio em cima, não caixas. A cor de marca aparece como forma (peças do mosaico, traços sobre números, barras), quase nunca como texto; o roxo acessível é a voz das ações e dos links.\n\nAs fotos entram encaixadas na malha de peças do MIV (`FotoMosaico`). Onde a foto ainda não existe, a malha se completa sozinha com peças em tom suave, e o espaço continua bonito para o visitante. O único movimento do site é o assentar das peças no hero da home.",
     "keyCharacteristics": [
-      "Escala própria de cinco cores (`gray`, `green`, `orange`, `purple`, `yellow`, 50–950), copiada do manual, com pontos `MIV` (cor de identidade) e `ACESSÍVEL` (contraste garantido contra branco).",
-      "Títulos em Agency (fonte própria, `/fonts/agency.woff`), resto em Poppins (Google Fonts).",
-      "Botões em pílula (`rounded-full`), foco com anel amarelo.",
-      "Formas geométricas da marca como decoração de fundo no Hero.",
-      "Somente tema claro (`ui.theme: 'light:only'` em `src/config.yaml`)."
+      "Peças do MIV sempre em células quadradas, nunca esticadas (`MosaicPiece`, SVG 100 × 100).",
+      "Agency só em títulos e números de destaque; Poppins em todo o resto.",
+      "Títulos alinhados à esquerda, sem rótulo acima (sem eyebrow).",
+      "Listas com fio, pílulas para ação, uma única caixa de convite no fim das páginas.",
+      "Números sempre tabulares.",
+      "Fundo branco quente, neutros cinza-quentes, bege (`sand`) para trilhos, fundos de foto e espaços vazios."
     ],
     "rules": [
       {
         "name": "The MIV-ou-Acessível Rule",
-        "body": "Texto usa o ponto `ACESSÍVEL` da escala (purple-400, green-700, orange-600, yellow-700) ou mais escuro; o ponto `MIV` fica para formas, fundos e destaques sem texto corrido por cima (exceção existente: os selos do Hero, texto curto em negrito com borda preta).",
+        "body": "Texto colorido usa o ponto `ACESSÍVEL` da escala ou mais escuro; o ponto `MIV` fica para formas, traços, barras e fundos sem texto por cima.",
         "section": "colors"
       },
       {
         "name": "The Quatro Cores Rule",
-        "body": "Cor de marca só vem das cinco escalas de `global.css`; nada de paleta padrão do Tailwind para identidade (as exceções existentes, `neutral-900` no hover do botão terciário e `[#fff]` em painéis, são branco/neutro puro).",
+        "body": "Cor de marca só vem das escalas de `global.css`; nada de paleta padrão do Tailwind, hex solto ou preto puro em sombra (use `color-mix` com um cinza da escala).",
+        "section": "colors"
+      },
+      {
+        "name": "The Verde-Entra Laranja-Sai Rule",
+        "body": "Em dinheiro, receita é verde e despesa é laranja; negativo é laranja acessível com o sinal \"−\", para a cor nunca ser a única pista.",
         "section": "colors"
       },
       {
         "name": "The Agency-é-Voz-de-Destaque Rule",
-        "body": "Agency aparece em títulos (H1–H3, títulos de `prose`, títulos de coluna do footer), números de destaque (`Stats` em `primary`, totais do `RealizedReport` com `tabular-nums`) e nos selos do Hero; parágrafos, botões, menus e taglines são Poppins.",
+        "body": "Agency aparece em títulos e números de destaque; parágrafos, botões, menus, pílulas e legendas são Poppins.",
         "section": "typography"
       },
       {
-        "name": "The Vidro-sobre-Forma Rule",
-        "body": "Translucidez com desfoque só onde há algo atrás (formas do Hero, header rolado, dropdown, cookies); sobre fundo liso, use branco sólido.",
+        "name": "The Sem-Rótulo Rule",
+        "body": "Nenhum rótulo, tagline ou \"eyebrow\" acima de um título. O título fala sozinho; contexto vai no texto de abertura abaixo dele.",
+        "section": "typography"
+      },
+      {
+        "name": "The Algarismo-Alinhado Rule",
+        "body": "Todo número que se compara com outro (tabelas, totais, datas em lista, contagens) usa algarismos tabulares; toda `table` já tem `tabular-nums` na base.",
+        "section": "typography"
+      },
+      {
+        "name": "The Faixa-ou-Fio Rule",
+        "body": "Uma seção começa com um fio ou dentro de uma faixa bege. Se precisou de caixa com sombra para separar, a estrutura está errada.",
+        "section": "layout"
+      },
+      {
+        "name": "The Plano-por-Padrão Rule",
+        "body": "Nenhuma superfície em repouso tem sombra. Sombra marca algo que flutua ou que rolou por baixo.",
         "section": "elevation"
+      },
+      {
+        "name": "The Célula-Quadrada Rule",
+        "body": "Peça do MIV nunca é esticada nem deformada: se o espaço não é quadrado, divida em células quadradas e distribua as peças nelas, deixando células vazias.",
+        "section": "shapes"
       }
     ],
     "dos": [
-      "**Do** usar `primary` (purple-400) para a ação principal e `secondary` (green-700) só como hover dela e nas taglines.",
-      "**Do** usar os pontos `ACESSÍVEL` (ou mais escuros) para qualquer texto colorido.",
-      "**Do** montar seções com `WidgetWrapper` + `Headline` (container `max-w-7xl`, `py-12 md:py-16 lg:py-20`).",
-      "**Do** usar `Button` para toda ação, em pílula, com foco em anel amarelo (`ring-yellow-500`).",
-      "**Do** respeitar `motion-reduce` em toda animação contínua, como fazem os carrosséis."
+      "Do montar a página com `PageHead`, `SectionHead`, `Perguntas`, `CaixaConvite` e `Atalhos` antes de escrever marcação nova.",
+      "Do separar seções com fio ou faixa bege (`py-14 md:py-20`, container `max-w-7xl px-4 sm:px-6`).",
+      "Do usar as peças do MIV em células quadradas para preencher foto ausente, miniatura sem imagem ou pessoa sem foto.",
+      "Do dar a cada número comparável algarismos tabulares e, quando o sinal importa, \"+\" e \"−\".",
+      "Do fechar páginas de conteúdo com uma caixa de convite e um único botão primário.",
+      "Do usar os pontos `ACESSÍVEL` (ou mais escuros) para qualquer texto colorido."
     ],
     "donts": [
-      "**Don't** pôr texto corrido sobre os tons `MIV` nem usar tons `MIV` como cor de texto longo (os selos do Hero são a única exceção).",
-      "**Don't** usar cores fora das cinco escalas de `global.css` para elementos de marca.",
-      "**Don't** usar Agency em parágrafos, botões, menus ou taglines.",
-      "**Don't** aplicar `backdrop-blur` sobre fundo liso, sem nada atrás.",
-      "**Don't** criar botões quadrados ou com cantos fora da pílula."
+      "Don't pôr rótulo, tagline ou eyebrow acima de um título.",
+      "Don't usar cards (caixa com borda ou sombra) como estrutura de página, nem caixa dentro de caixa.",
+      "Don't esticar uma peça do MIV num espaço que não é quadrado.",
+      "Don't usar Agency em parágrafos, botões, menus ou pílulas.",
+      "Don't aplicar `backdrop-blur` sobre fundo liso, sem nada atrás.",
+      "Don't criar botões quadrados ou deixar o texto de um botão quebrar linha.",
+      "Don't usar cores fora das escalas de `global.css` para elementos de marca.",
+      "Don't pôr rolagem vertical dentro de tabelas: a altura acompanha o conteúdo."
     ]
   }
 }

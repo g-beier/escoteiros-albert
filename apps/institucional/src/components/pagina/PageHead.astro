@@ -1,0 +1,40 @@
+---
+/**
+ * Abertura das páginas de conteúdo: título em Agency à esquerda, como o hero da home, texto de abertura e,
+ * opcionais, ações (slot padrão) e uma coluna ao lado (slot `aside`: foto em mosaico, pilares...).
+ */
+interface Props {
+  title: string;
+  lede?: string;
+}
+
+const { title, lede } = Astro.props;
+const hasAside = Astro.slots.has('aside');
+const hasActions = Astro.slots.has('default');
+---
+
+<section class="not-prose">
+  <div
+    class:list={[
+      'mx-auto grid max-w-7xl gap-10 px-4 pt-8 pb-12 sm:px-6 md:pt-14 md:pb-16 lg:gap-16',
+      hasAside && 'lg:grid-cols-[1fr_1.05fr] lg:items-center',
+    ]}
+  >
+    <div class="max-w-2xl">
+      <h1
+        class="font-heading text-heading text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-5xl md:text-6xl"
+      >
+        {title}
+      </h1>
+      {lede && <p class="text-muted mt-5 text-lg leading-relaxed text-pretty sm:text-xl" set:html={lede} />}
+      {
+        hasActions && (
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <slot />
+          </div>
+        )
+      }
+    </div>
+    {hasAside && <slot name="aside" />}
+  </div>
+</section>

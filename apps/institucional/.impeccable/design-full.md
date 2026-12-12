@@ -1,11 +1,10 @@
 ---
 name: Grupo Escoteiro Albert Schweitzer — site institucional
-description: Site público do GEAS (escoteirosalbert.com.br), Astro 7 + Tailwind CSS v4, cores do manual de identidade visual.
+description: Site público do GEAS (escoteirosalbert.com.br), Astro 7 + Tailwind CSS v4, nas cores e formas do manual de identidade visual.
 colors:
   primary: "hsl(252, 57%, 55%)"
-  secondary: "hsl(152, 86%, 23%)"
-  link: "hsl(15, 85%, 57%)"
   purple-miv: "hsl(252, 58%, 64%)"
+  secondary: "hsl(152, 86%, 23%)"
   green-miv: "hsl(150, 73%, 50%)"
   orange-miv: "hsl(15, 85%, 57%)"
   orange-accessible: "hsl(15, 87%, 35%)"
@@ -14,23 +13,20 @@ colors:
   yellow-hover-bg: "hsl(39, 100%, 93%)"
   yellow-hover-border: "hsl(36, 85%, 65%)"
   focus-ring: "hsl(36, 85%, 45%)"
-  orange-tint: "hsl(21, 100%, 94%)"
-  purple-tint: "hsl(250, 67%, 86%)"
-  purple-deep: "hsl(252, 58%, 35%)"
   page-white: "hsl(39, 80%, 99%)"
   offwhite: "hsl(39, 100%, 96%)"
-  text-default: "hsl(240, 3%, 17%)"
+  sand: "hsl(29, 41%, 90%)"
+  line: "hsl(10, 16%, 78%)"
+  line-strong: "hsl(343, 8%, 65%)"
+  border-neutral: "hsl(270, 3%, 46%)"
+  text-heading: "hsl(240, 3%, 17%)"
   text-page: "hsl(240, 2%, 25%)"
   muted: "hsl(252, 3%, 31%)"
-  gray-default: "hsl(248, 4%, 40%)"
-  border-soft: "hsl(29, 41%, 90%)"
-  border-neutral: "hsl(270, 3%, 46%)"
-  black: "hsl(240, 6%, 5%)"
-  logo-gray: "#63626B"
+  link: "hsl(15, 85%, 57%)"
 typography:
   display:
     fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "4.5rem"
+    fontSize: "3.75rem"
     fontWeight: 700
     lineHeight: 0.95
     letterSpacing: "-0.025em"
@@ -38,36 +34,42 @@ typography:
     fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
     fontSize: "2.25rem"
     fontWeight: 700
+    lineHeight: 1
   title:
+    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 600
+  lede:
     fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 400
+    lineHeight: 1.625
   body:
     fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
+    lineHeight: 1.625
   label:
     fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1rem"
+    fontSize: "0.875rem"
+    fontWeight: 500
+  figure:
+    fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.875rem"
     fontWeight: 700
-    letterSpacing: "0.025em"
-  caption:
-    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 400
+    fontFeature: "tnum"
 rounded:
   md: "0.375rem"
-  lg: "0.5rem"
   xl: "0.75rem"
   2xl: "1rem"
   full: "9999px"
 spacing:
   gutter-mobile: "1rem"
   gutter-desktop: "1.5rem"
-  section-sm: "3rem"
-  section-md: "4rem"
-  section-lg: "5rem"
+  section-mobile: "3.5rem"
+  section-desktop: "5rem"
   container: "80rem"
+  measure: "62ch"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -84,287 +86,229 @@ components:
     padding: "0.875rem 2rem"
   button-secondary-hover:
     backgroundColor: "{colors.yellow-hover-bg}"
-  button-tertiary:
-    backgroundColor: "transparent"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.full}"
   button-small:
     rounded: "{rounded.full}"
     padding: "0.25rem 0.75rem"
-  feature-icon:
-    backgroundColor: "{colors.primary}"
-    textColor: "#fff"
+    typography: "{typography.label}"
+  pill-shortcut:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-page}"
     rounded: "{rounded.full}"
-    size: "2.5rem"
-  social-link:
-    textColor: "{colors.muted}"
-    rounded: "{rounded.md}"
-    padding: "0.625rem"
-  social-link-hover:
-    backgroundColor: "{colors.purple-tint}"
-    textColor: "{colors.purple-deep}"
-  testimonial-card:
-    backgroundColor: "rgb(255 255 255 / 0.6)"
-    rounded: "{rounded.md}"
-    padding: "0.75rem"
-  cta-panel:
-    backgroundColor: "white"
-    rounded: "{rounded.md}"
-    padding: "1.5rem"
-  hero-panel:
-    backgroundColor: "rgb(255 255 255 / 0.6)"
+    padding: "0 1rem"
+    height: "2.5rem"
+    typography: "{typography.label}"
+  pill-shortcut-hover:
+    backgroundColor: "{colors.yellow-hover-bg}"
+  invite-box:
+    backgroundColor: "{colors.offwhite}"
     rounded: "{rounded.2xl}"
-    padding: "3.5rem"
+    padding: "1.5rem 1.75rem"
+    width: "56rem"
+  list-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-heading}"
+    padding: "1rem 0"
+  photo:
+    backgroundColor: "{colors.sand}"
+    rounded: "{rounded.xl}"
 ---
 
 # Design System: Grupo Escoteiro Albert Schweitzer — site institucional
 
-Stack: Astro 7 + Tailwind CSS v4 (configuração CSS-first via `@theme` em `src/assets/styles/global.css`). Os valores do frontmatter acima são normativos e vêm do código; o texto abaixo explica onde e por que usá-los.
+Stack: Astro 7 + Tailwind CSS v4 (configuração CSS-first via `@theme` em `src/assets/styles/global.css`). Os valores do frontmatter acima são normativos e vêm do código; o texto abaixo explica onde e por que usá-los. Somente tema claro (`ui.theme: 'light:only'` em `src/config.yaml`).
 
 ## Overview
 
 **Creative North Star: "O Manual na Rua"**
 
-<!-- Nome escolhido nesta documentação, sem consulta ao grupo; troque à vontade. Descreve o que o código já faz: as quatro cores do manual de identidade visual do GEAS levadas para um site claro e acolhedor. -->
+O manual de identidade visual do grupo levado a sério e levado para a rua: as quatro cores e as formas secundárias do MIV (quadrado, triângulo retângulo e quarto de círculo, sempre em células quadradas) dão o ritmo de todas as páginas, mas a serviço da vida real do grupo, que é o sábado na sede, a família chegando, o voluntário que quer ajudar. O tom é alegre e direto: componentes arredondados, cores da marca em formas que voltam em toda página, texto simples e amigável.
 
-O site é claro, quente e otimista: fundo branco levemente amarelado (`page-white`), neutros cinza-quentes e as quatro cores do manual (roxo, verde, laranja, amarelo) usadas como formas e destaques, nunca como fundo de texto longo. O roxo é a voz principal (botão primário, ícones), o verde acessível assina as taglines e o hover do botão primário, o laranja marca links e menus, o amarelo cuida de seleção, hover dos botões secundários e foco.
+A estrutura é leve. Nada de cards como esqueleto de página nem painéis translúcidos: as seções são faixas largas (até 80rem) separadas por fios finos ou por uma faixa de fundo bege, com título em Agency à esquerda. Listas são linhas com fio em cima, não caixas. A cor de marca aparece como forma (peças do mosaico, traços sobre números, barras), quase nunca como texto; o roxo acessível é a voz das ações e dos links.
 
-A densidade é de site institucional: seções largas (até 80rem) com respiro vertical generoso, títulos grandes na fonte Agency e texto corrido em Poppins. Profundidade vem de painéis translúcidos com desfoque leve sobre formas geométricas da marca (círculo, triângulo, quadrado) e de sombras suaves; o resto é plano.
+As fotos entram encaixadas na malha de peças do MIV (`FotoMosaico`). Onde a foto ainda não existe, a malha se completa sozinha com peças em tom suave, e o espaço continua bonito para o visitante. O único movimento do site é o assentar das peças no hero da home.
 
 **Key Characteristics:**
-- Escala própria de cinco cores (`gray`, `green`, `orange`, `purple`, `yellow`, 50–950), copiada do manual, com pontos `MIV` (cor de identidade) e `ACESSÍVEL` (contraste garantido contra branco).
-- Títulos em Agency (fonte própria, `/fonts/agency.woff`), resto em Poppins (Google Fonts).
-- Botões em pílula (`rounded-full`), foco com anel amarelo.
-- Formas geométricas da marca como decoração de fundo no Hero.
-- Somente tema claro (`ui.theme: 'light:only'` em `src/config.yaml`).
+- Peças do MIV sempre em células quadradas, nunca esticadas (`MosaicPiece`, SVG 100 × 100).
+- Agency só em títulos e números de destaque; Poppins em todo o resto.
+- Títulos alinhados à esquerda, sem rótulo acima (sem eyebrow).
+- Listas com fio, pílulas para ação, uma única caixa de convite no fim das páginas.
+- Números sempre tabulares.
+- Fundo branco quente, neutros cinza-quentes, bege (`sand`) para trilhos, fundos de foto e espaços vazios.
 
 ## Colors
 
-Paleta quente do manual de identidade visual, escalonada de 50 (mais claro) a 950 (mais escuro) em HSL; o HSL de `global.css` é a fonte de verdade (o mesmo `--color-*` é copiado por `packages/ui/theme.css` no app Gestão).
+Paleta quente do manual, escalonada de 50 a 950 em HSL; o HSL de `global.css` é a fonte de verdade (copiado por `packages/ui/theme.css` no app Gestão). Cada escala tem um ponto `MIV` (cor de identidade, sem garantia de contraste) e um ponto `ACESSÍVEL` (contraste suficiente contra branco, para texto).
 
-### Escalas cromáticas
-
-| Token | Matiz | MIV | ACESSÍVEL | Uso |
-|---|---|---|---|---|
-| `gray` | 39 → 240 (quente no claro, frio no escuro) | — (`DEFAULT` = 500) | — | Neutros: fundo, texto, bordas |
-| `green` | hsl(150, …) | 400 | 700 | Suporte; taglines e hover do primário |
-| `orange` | hsl(15, …) | 400 | 600 | Links, hover de menu, formas |
-| `purple` | hsl(252, …) | 300 | 400 | Cor primária |
-| `yellow` | hsl(36, …) | 400 | 700 | Seleção, hover e foco |
-
-- `/* MIV */` — valor de identidade visual máxima (sem garantia de contraste); o token sem número (`--color-green`, `--color-orange`, `--color-purple`, `--color-yellow`) aponta para ele.
-- `/* ACESSÍVEL */` — nível com contraste suficiente contra fundo branco, para texto.
+| Escala | MIV | ACESSÍVEL | Papel |
+|---|---|---|---|
+| `purple` | 300 | 400 | Ações, links, ícones |
+| `green` | 400 | 700 | Receitas, idades dos ramos, hover do botão primário |
+| `orange` | 400 | 600 | Despesas, valores negativos |
+| `yellow` | 400 | 700 | Seleção, hover de botões e pílulas, foco |
+| `gray` | — | — | Neutros quentes no claro, frios no escuro |
 
 ### Primary
-- **Roxo Acessível** (`primary` = purple-400): botão primário, ícones de Features, borda dos marcadores da Timeline, links em posts (`prose-a:text-primary`), hover do botão `link`.
-- **Roxo MIV** (`purple-miv` = purple-300): quadrado decorativo do Hero e início do `text-gradient`.
+- **Roxo Acessível** (`primary`, purple-400): botão primário, links de ação ("Ver todas", "Outra dúvida?"), ícones de lista e dos convites, chevrons, links no texto dos posts.
+- **Roxo MIV** (`purple-miv`, purple-300): peças do mosaico, barra de rolagem, anel de foco das áreas roláveis.
 
 ### Secondary
-- **Verde Mata Acessível** (`secondary` = green-700): taglines acima dos títulos e fundo do botão primário no hover.
-- **Verde MIV** (`green-miv` = green-400): triângulo decorativo do Hero, moldura girada atrás da imagem do Hero.
+- **Verde Mata** (`secondary`, green-700): hover do botão primário; idades dos ramos e textos curtos que pedem verde.
+- **Verde MIV** (`green-miv`, green-400): peças do mosaico; traço e barras de receitas na Transparência.
 
 ### Tertiary
-- **Laranja MIV** (`link` / `orange-miv` = orange-400): utilitário `text-link` (hover dos itens do menu), círculo do Hero, meio do `text-gradient`.
-- **Laranja Claro** (`orange-tint` = orange-50): fundo do item de dropdown no hover (desktop), avisos e linhas de despesa no `RealizedReport`.
-- **Amarelo MIV** (`yellow-miv` = yellow-400): seleção de texto (`yellow/30`), círculo do Hero, fim do `text-gradient`.
-- **Amarelo de Hover** (`yellow-hover-bg` = yellow-50, `yellow-hover-border` = yellow-300): fundo e borda do botão secundário no hover.
-- **Anel de Foco** (`focus-ring` = yellow-500): `focus:ring-2` dos botões, com `ring-offset-2` branco.
+- **Laranja MIV** (`orange-miv`, orange-400): peças do mosaico; traço e barras de despesas na Transparência; hover dos itens do menu (`text-link`).
+- **Laranja Acessível** (`orange-accessible`, orange-600): valores negativos (sempre com o sinal "−"), resultado negativo.
+- **Amarelo MIV** (`yellow-miv`, yellow-400): peças do mosaico; seleção de texto (`yellow/30`).
+- **Amarelo de Hover** (`yellow-hover-bg` yellow-50, `yellow-hover-border` yellow-300): fundo e borda de botões secundários e pílulas no hover.
+- **Anel de Foco** (`focus-ring`, yellow-500): foco dos botões, com afastamento branco.
 
 ### Neutral
-- **Branco Quente** (`page-white`, `--color-white`): fundo de página (`bg-page`).
-- **Offwhite** (`offwhite` = gray-50): `--color-offwhite`; borda inferior do header.
-- **Texto Default** (`text-default` = gray-800): títulos e texto padrão dos widgets.
-- **Texto de Página** (`text-page` = gray-700): texto corrido, texto dos botões.
-- **Muted** (`muted` = gray-600): subtítulos, legendas, botão terciário.
-- **Cinza Default** (`gray-default` = gray-500); **Cinza do Logo** (`logo-gray`, `#63626B`, valor literal no SVG do logo, próximo de gray-500).
-- **Bordas**: `border-soft` (gray-100, borda superior do footer) e `border-neutral` (gray-400, contorno do botão secundário).
-- **Preto** (`black` = gray-950).
-
-### Uso de cor por elemento
-
-| Elemento | Cor |
-|---|---|
-| Fundo de página | `white` (quente) |
-| Texto corrido | `gray-700` (`text-page`) |
-| Texto default/títulos | `gray-800` (`text-default`) |
-| Taglines | `secondary` (green-700) |
-| Links de navegação hover | `orange-400` (`text-link`) |
-| Ícones primários | `primary` (purple-400) |
-| Texto desativado/subtítulos | `muted` (gray-600) |
-| Seleção de texto | `yellow/30` |
-| SocialLink hover | `purple-100` bg / `purple-600` texto |
-| Dropdown hover | `orange-50` bg |
+- **Branco Quente** (`page-white`): fundo da página.
+- **Offwhite** (`offwhite`, gray-50): faixas de seção (`bg-gray-50/50`), caixa de convite, cabeçalho de tabela.
+- **Areia** (`sand`, gray-100): fundo de foto e de miniatura sem imagem, trilho de barras e da barra de rolagem, fios internos de tabela.
+- **Fio** (`line`, gray-200) e **Fio Forte** (`line-strong`, gray-300): divisões de lista e bordas de caixa; o forte separa blocos grandes (anos do blog, equipes).
+- **Contorno** (`border-neutral`, gray-400): borda dos botões secundários.
+- **Título** (`text-heading`, gray-800), **Texto** (`text-page`, gray-700), **Apoio** (`muted`, gray-600): hierarquia de texto.
 
 ### Named Rules
-**The MIV-ou-Acessível Rule.** Texto usa o ponto `ACESSÍVEL` da escala (purple-400, green-700, orange-600, yellow-700) ou mais escuro; o ponto `MIV` fica para formas, fundos e destaques sem texto corrido por cima (exceção existente: os selos do Hero, texto curto em negrito com borda preta).
+**The MIV-ou-Acessível Rule.** Texto colorido usa o ponto `ACESSÍVEL` da escala ou mais escuro; o ponto `MIV` fica para formas, traços, barras e fundos sem texto por cima.
 
-**The Quatro Cores Rule.** Cor de marca só vem das cinco escalas de `global.css`; nada de paleta padrão do Tailwind para identidade (as exceções existentes, `neutral-900` no hover do botão terciário e `[#fff]` em painéis, são branco/neutro puro).
+**The Quatro Cores Rule.** Cor de marca só vem das escalas de `global.css`; nada de paleta padrão do Tailwind, hex solto ou preto puro em sombra (use `color-mix` com um cinza da escala).
+
+**The Verde-Entra Laranja-Sai Rule.** Em dinheiro, receita é verde e despesa é laranja; negativo é laranja acessível com o sinal "−", para a cor nunca ser a única pista.
 
 ## Typography
 
-**Display Font:** Agency (`--font-heading`: `'Agency', var(--font-sans)`), fonte própria carregada por `@font-face` em `src/components/CustomStyles.astro` (`/fonts/agency.woff`, `font-display: swap`).
-**Body Font:** Poppins (`--font-sans`: `'Poppins', ui-sans-serif, system-ui, sans-serif, …emoji`), Google Fonts, pesos 100–900 com itálicos.
+**Display Font:** Agency (`--font-heading`), fonte própria em `/fonts/agency.woff` (`font-display: swap`).
+**Body Font:** Poppins (`--font-sans`), Google Fonts.
 
-**Character:** Agency dá aos títulos um ar técnico e condensado, de placa e distintivo; Poppins, geométrica e redonda, mantém o texto amigável e legível.
+**Character:** Agency, condensada e firme, tem ar de placa e de distintivo; Poppins, geométrica e redonda, deixa o texto amigável.
 
 ### Hierarchy
-- **Display** (Agency 700, 2.25rem → 3.75rem → 4.5rem em `sm`/`md`, line-height 0.95, tracking -0.025em): H1 do Hero da home (`Hero3`). `HeroText` usa 3rem → 3.75rem; títulos de post e loja 2.25rem → 3rem.
-- **Headline** (Agency 700, 1.875rem → 2.25rem em `md`): H2 de seção via `Headline`.
-- **Title / Subtítulo** (Poppins 400, 1.25rem, `text-muted`, `text-balance`): abaixo do H2; no Hero 1.125rem → 1.25rem com `leading-relaxed`.
-- **Body** (Poppins 400, 1rem, `text-page`): texto corrido; posts usam `@tailwindcss/typography` (`prose`, `lg:prose-xl`) com títulos em Agency.
-- **Label / Tagline** (Poppins 700, 1rem, tracking 0.025em, MAIÚSCULAS, `secondary`): acima do H2 e do H1 do Hero.
-- **Title de cartão** (Agency 600–700, 1.25rem → 1.5rem): H3 de voluntários, posts em grade e `Steps2`.
-- **Número de destaque** (Agency 700, 2.6rem → 3rem → 3.75rem, `primary`): `Stats`.
-- **Caption** (Poppins, 0.75rem, `text-muted`): ex.: cargo e texto em depoimentos.
-- **Menu** (Poppins 500, 1.25rem no mobile, 0.9375rem no desktop, tracking 0.01rem).
+- **Display** (Agency 700, 2.25rem → 3rem → 3.75rem em `sm`/`md`, line-height 0.95, tracking -0.025em): H1 das páginas (`PageHead`, lista do blog). O hero da home vai a 4.5rem; o título do post para em 3rem.
+- **Headline** (Agency 700, 1.875rem → 2.25rem em `md`, line-height 1): H2 de seção (`SectionHead`), anos do blog, nomes de equipe (só 1.875rem, por caberem numa coluna estreita).
+- **Título de caixa** (Agency 700, 1.5rem): título da caixa de convite.
+- **Title** (Poppins 600, 1.125rem): itens de lista, perguntas do acordeão, nomes de documento.
+- **Lede** (Poppins 400, 1.125rem → 1.25rem, `muted`, line-height 1.625): texto de abertura sob o H1.
+- **Body** (Poppins 400, 1rem, `text-page`, line-height 1.625, até 62ch): texto corrido. Posts usam `prose-lg` com títulos em Agency.
+- **Label** (Poppins 500, 0.875rem): pílulas, botões pequenos, metadados.
+- **Figure** (Agency 700, 1.875rem, tabular): totais em dinheiro, CNPJ em Poppins 600 1.5rem tabular.
 
 ### Named Rules
-**The Agency-é-Voz-de-Destaque Rule.** Agency aparece em títulos (H1–H3, títulos de `prose`, títulos de coluna do footer), números de destaque (`Stats` em `primary`, totais do `RealizedReport` com `tabular-nums`) e nos selos do Hero; parágrafos, botões, menus e taglines são Poppins.
+**The Agency-é-Voz-de-Destaque Rule.** Agency aparece em títulos e números de destaque; parágrafos, botões, menus, pílulas e legendas são Poppins.
+
+**The Sem-Rótulo Rule.** Nenhum rótulo, tagline ou "eyebrow" acima de um título. O título fala sozinho; contexto vai no texto de abertura abaixo dele.
+
+**The Algarismo-Alinhado Rule.** Todo número que se compara com outro (tabelas, totais, datas em lista, contagens) usa algarismos tabulares; toda `table` já tem `tabular-nums` na base.
 
 ## Layout
 
-### Container padrão
+- **Container:** `max-w-7xl` (80rem), `mx-auto`, `px-4 sm:px-6`.
+- **Ritmo de seção:** `py-14 md:py-20` (3.5rem / 5rem), `scroll-mt-[72px]` para o header fixo. Seções vizinhas se separam por um fio (`border-t border-gray-200`) ou por uma faixa (`border-y border-gray-200 bg-gray-50/50`), nunca por cards.
+- **Abertura de página** (`PageHead`): H1 e texto de abertura à esquerda (até 42rem), ações ou atalhos embaixo; ao lado, a partir de `lg`, uma coluna opcional (`lg:grid-cols-[1fr_1.05fr]`): foto em mosaico ou, na Transparência, os dados do grupo.
+- **Seção de duas colunas:** título fixo à esquerda ao rolar (`lg:sticky lg:top-28`), conteúdo à direita. Proporção padrão `lg:grid-cols-[1fr_1.8fr]` (perguntas, atas e documentos); colunas estreitas fixas onde o rótulo é curto (anos do blog `9rem`, equipes `16rem`).
+- **Foto e texto alternados:** `FotoMosaico` à esquerda ou à direita, alternando a cada bloco (ramos, formas de atuar).
+- **Medida de leitura:** 62ch no texto corrido; posts em coluna de 44rem.
+- **Grade de pessoas:** 2 → 3 → 4 colunas (`sm`, `xl`), fotos quadradas.
+- **Tabelas largas:** rolam só na horizontal, com a primeira coluna (e o total) fixa; a altura acompanha as linhas.
+- **Responsividade:** breakpoints do Tailwind (sm 640, md 768, lg 1024, xl 1280). Mobile-first; botões ficam em largura total no celular e em linha a partir de `sm`.
 
-```
-max-w-7xl  mx-auto  px-4 sm:px-6 md:px-6
-```
-
-Seções usam `WidgetWrapper` (`src/components/ui/WidgetWrapper.astro`):
-- Padding vertical: `py-12 md:py-16 lg:py-20` (3rem / 4rem / 5rem)
-- Scroll offset: `scroll-mt-[72px]` (compensa header fixo)
-- Fundo decorativo em camada `absolute inset-0 -z-1` (slot `bg` ou `Background`), com suporte a `isDark`
-- `containerClass` estreita a largura quando preciso (ex.: depoimentos em `max-w-6xl`)
-
-### Hero
-
-- `Hero3` (home): sobe sob o header no desktop (`md:-mt-19` + espaçador `md:pt-19`), painel central translúcido, texto e imagem lado a lado a partir de `lg` (`basis-1/2`, `gap-12`).
-- `HeroText` (páginas internas): só texto.
-- Ações em coluna no mobile, em linha a partir de `sm`, botões com largura total no mobile.
-
-### Grid de itens
-
-**`ItemGrid`** — ícone inline à esquerda do texto:
-- 2 col: `sm:grid-cols-2`
-- 3 col: `sm:grid-cols-2 lg:grid-cols-3`
-- 4 col: `sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4`
-
-**`ItemGrid2`** — ícone acima, layout empilhado (mesmos breakpoints).
-
-### Responsividade
-
-Breakpoints padrão do Tailwind (sm 640px, md 768px, lg 1024px). Mobile-first; grids colapsam para 1 coluna no mobile; o menu vira painel fixo abaixo de `lg`.
+### Named Rules
+**The Faixa-ou-Fio Rule.** Uma seção começa com um fio ou dentro de uma faixa bege. Se precisou de caixa com sombra para separar, a estrutura está errada.
 
 ## Elevation & Depth
 
-Sistema híbrido: superfícies planas por padrão, com painéis translúcidos (`bg-white/60`–`/90` + `backdrop-blur`) sobre as formas de fundo e sombras suaves em cartões, imagens e no header rolado.
+O site é plano. Profundidade vem de tom (faixa bege sob a seção, caixa offwhite) e de fios; sombra só onde algo flutua de verdade sobre o conteúdo.
 
 ### Shadow Vocabulary
-- **Header rolado** (`box-shadow: 0 0.375rem 1.5rem 0 rgb(140 152 164 / 13%)`): `#header.scroll`, junto com `bg-white/90 backdrop-blur-md`.
-- **Painel de Features2** (`box-shadow: 0 4px 30px rgba(0,0,0,0.1)`, com `ring` `orange-200/20`).
-- **Cartão** (`shadow-md`, `shadow-lg` no hover): depoimentos; `shadow-lg` em imagens de blog, loja e carrossel.
-- **Destaque** (`shadow-xl` com cor `orange-800/10`): `CallToAction`; `shadow-2xl` no banner de anúncio e no aviso de cookies.
-- **Dropdown** (`drop-shadow-xl`): submenu do header.
+- **Header rolado** (`box-shadow: 0 0.375rem 1.5rem 0 rgb(140 152 164 / 13%)`): com `bg-white/90 backdrop-blur-md`, só quando a página rolou e há conteúdo atrás.
+- **Coluna fixa de tabela** (`box-shadow: 6px 0 8px -6px color-mix(in oklab, gray-900 18%, transparent)`): aparece na coluna Total quando a grade rolou para o lado.
+- **Aviso de cookies e dropdown do menu**: as únicas camadas flutuantes.
 
 ### Named Rules
-**The Vidro-sobre-Forma Rule.** Translucidez com desfoque só onde há algo atrás (formas do Hero, header rolado, dropdown, cookies); sobre fundo liso, use branco sólido.
+**The Plano-por-Padrão Rule.** Nenhuma superfície em repouso tem sombra. Sombra marca algo que flutua ou que rolou por baixo.
 
 ## Shapes
 
-- **Pílula** (`rounded-full`, 9999px): todos os botões, ícones de Features, avatares.
-- **Cantos suaves** (`rounded-md`, 0.375rem): depoimentos, `CallToAction`, dropdown, `SocialLink`, painel de Features2.
-- **Cantos médios** (`rounded-xl`, 0.75rem): imagens de blog/loja, carrossel, `ItemList`, imagem do Hero.
-- **Cantos amplos** (`rounded-2xl`, 1rem): painel do Hero, banner de anúncio, aviso de cookies.
-- **Formas da marca** (`src/components/ui/shapes/{Circle,Triangle,Square}.astro`): círculo laranja e amarelo, triângulo verde girado 45°, quadrado roxo girado -12°, absolutos atrás do Hero (só a partir de `lg`).
-- **Moldura deslocada**: no Hero, um bloco verde girado -3° atrás da imagem e um contorno preto de 2px deslocado 0.5rem.
-- **Blobs SVG orgânicos**: formas irregulares em laranja e verde como fundo decorativo (ex.: seção Contato), `absolute`, `z-index: -10`, `h-1/4`.
+- **Peças do MIV** (`src/components/ui/MosaicPiece.astro`): quadrado, triângulo retângulo (canto do ângulo reto: `tl`, `tr`, `br`, `bl`) e quarto de círculo (canto do centro), numa célula 100 × 100; `over` sobrepõe uma segunda peça de outra cor. Sempre em células quadradas de uma malha (6 × 5 no `FotoMosaico`, 4 × 3 na miniatura do blog, 3 × 3 na foto ausente de voluntário).
+- **Peça de ícone** (`IconePeca`): ícone Tabler sobre uma peça a 35% de opacidade, 2.75rem. Marca os itens de listas de conteúdo.
+- **Pílula** (`rounded-full`): botões, atalhos, tags, selos curtos ("Próxima").
+- **Cantos médios** (`rounded-xl`, 0.75rem): fotos, miniaturas, vídeo, tabela.
+- **Cantos amplos** (`rounded-2xl`, 1rem): caixa de convite.
+- **Traço de destaque**: fio de 2px acima de um número (`border-t-2`) na cor que o número representa; fio de 2px escuro acima da data de uma assembleia.
+
+### Named Rules
+**The Célula-Quadrada Rule.** Peça do MIV nunca é esticada nem deformada: se o espaço não é quadrado, divida em células quadradas e distribua as peças nelas, deixando células vazias.
 
 ## Components
 
 ### Buttons
-Componente `src/components/ui/Button.astro`; renderiza `<button>` quando `type` é `button | submit | reset`, senão `<a>` (com `rel="noopener noreferrer"` se houver `target`). Ícone opcional Tabler à esquerda (20px).
+`src/components/ui/Button.astro` (ou as classes `.btn` direto num `<a>`): `<button>` quando há `type`, senão link; ícone Tabler opcional à esquerda (20px).
+- **Shape:** pílula, Poppins 500, `leading-snug`, transição de 200ms.
+- **Primary:** fundo e borda `primary`, texto branco, Poppins 600; hover troca para `secondary` (verde).
+- **Secondary** *(padrão)*: transparente, borda `border-neutral`, texto `text-page`; hover fundo `yellow-hover-bg` e borda `yellow-hover-border`.
+- **Tamanhos:** `medium` 0.875rem × 2rem, texto 1rem; `small` 0.25rem × 0.75rem, texto 0.875rem.
+- **Foco:** anel de 2px `focus-ring`, afastado 2px do branco.
+- **Agrupamento:** no máximo um primário por grupo, primeiro na ordem; texto do botão nunca quebra linha (`whitespace-nowrap`).
 
-- **Shape:** pílula (9999px), `font-medium`, `leading-snug`, `transition duration-200 ease-in`.
-- **Primary:** fundo e borda `primary`, texto branco, `font-semibold`; hover troca fundo e borda para `secondary`.
-- **Secondary** *(default)*: transparente, borda `gray-400`, texto `text-page`; hover fundo `yellow-50` e borda `yellow-300`.
-- **Tertiary:** texto `muted`, sem borda nem sombra; hover `neutral-900`.
-- **Link:** texto simples, `hover:text-primary`.
-- **Tamanhos:** `small` = `px-3 py-1 text-sm`; `medium` *(default)* = `px-8 py-3.5 text-base`. O botão do header usa `px-5.5 py-2.5 text-sm font-semibold`.
-- **Foco:** `ring-2 ring-yellow-500 ring-offset-2 ring-offset-white`, sem outline.
+### Link de ação
+Texto `primary` Poppins 500, ícone de 16–20px (seta, download, WhatsApp), sublinhado só no hover com afastamento de 4px, área mínima de 44px de altura. Usado para "Ver todas", "Outra dúvida? Chame no WhatsApp", "Copiar", "Consultar na Receita Federal".
 
-### Cards / Containers
-- **Depoimento** (`Testimonials2`): `rounded-md`, `bg-[#fff]/60`, `p-3`, `shadow-md`, contorno `outline-1 outline-gray-500/20`; hover `scale-105`, fundo branco e `shadow-lg`; rodapé com avatar redondo e divisória `border-gray-200/50`. Correm em dois carrosséis (`animate-scroll-left/right`) que pausam no hover.
-- **CallToAction**: `rounded-md`, branco, `p-6`, centralizado em `max-w-3xl`, `shadow-xl` laranja suave e `ring` `orange-300/10`.
-- **Painel do Hero**: `rounded-2xl`, borda `gray-200`, `bg-white/60 backdrop-blur-md`, `p-6 sm:p-10 md:p-14`.
-- **ItemList**: lista com `divide-y divide-gray-200`, `rounded-xl`, borda `gray-200`, fundo branco, `shadow-sm`.
-- **Aviso** (`RealizedReport`): `rounded-lg`, borda `orange-200`, fundo `orange-50`, `px-4 py-3`.
+### Atalhos (`src/components/pagina/Atalhos.astro`)
+Pílulas de âncora para seções da página: altura 2.5rem, borda `line-strong`, texto `text-page` 0.875rem 500, detalhe opcional em `muted` ("6,5 a 10 anos"); hover em amarelo. Ficam na abertura da página ou logo acima do bloco que indexam.
+
+### Caixa de convite (`src/components/common/CaixaConvite.astro`)
+A única caixa de conteúdo do site: fecha as páginas com o próximo passo. Largura máxima 56rem, `rounded-2xl`, borda `line`, fundo offwhite, `px-5 py-6 sm:px-7`; ícone `primary` de 24px à esquerda, título em Agency 1.5rem, texto até 65ch, botões embaixo. Variantes prontas: `ConviteSabado`, `ConviteVoluntario`; a Transparência usa a caixa direto.
+
+### Linha de lista
+Listas são `ul` com cada linha `border-t border-gray-200` e a lista fechada por `border-b`: título Poppins 600, apoio `muted` 0.875rem, ação ou metadado à direita (`PDF, 776 kB` + ícone). Usada em documentos, itens com ícone (`Itens`), contato, perguntas. Linhas inteiras clicáveis mudam o título para `primary` no hover.
+
+### Acordeão de perguntas (`src/components/home/Perguntas.astro`)
+`details` nativo; pergunta Poppins 600 1.125rem com "+" `primary` que gira 45° ao abrir; título e link de WhatsApp fixos à esquerda.
+
+### Foto em mosaico (`src/components/home/FotoMosaico.astro`)
+Foto `rounded-xl` encaixada numa malha 6 × 5 de peças do MIV, num canto (`esquerda-baixo` ou `cima-direita`). Sem foto, uma trama de peças a 35% de opacidade ocupa o lugar; a descrição da foto desejada aparece só em `astro dev`.
+
+### Miniatura de post (`src/components/blog/PostThumb.astro`)
+4:3, `rounded-xl`; sem imagem, 6 peças numa malha 4 × 3, arranjo escolhido pelo slug.
+
+### Pessoa (`src/components/adultos/Equipe.astro`)
+Foto quadrada `rounded-xl`, nome Poppins 600, função `muted` 0.875rem. Sem foto: 4 peças do MIV em cores cheias numa malha 3 × 3 sobre areia, arranjo escolhido pelo id.
+
+### Números de destaque
+Rótulo `muted` 0.875rem em cima, valor em Agency 1.875rem tabular, traço de 2px acima na cor do que o número representa (verde receita, laranja despesa, cinza escuro resultado). Resultado leva sinal e palavra ("+R$ 61.365,00 sobrou").
+
+### Barra de proporção
+Trilho areia de 0.5rem, `rounded-full`, preenchimento na cor MIV do lado (verde receitas, laranja despesas); nome à esquerda, valor e % tabulares à direita.
+
+### Tabela de dados (`src/components/widgets/RealizedReport.astro`)
+Texto 0.875rem tabular; cabeçalho offwhite em 0.75rem 600 `muted`; fios internos areia; primeira coluna e Total fixos ao rolar para o lado, com sombra só depois de rolar e esmaecido à direita quando há colunas escondidas; grupos abrem com chevron `primary`; barra de rolagem `scroll-geas` (fina, roxo MIV sobre areia). Valores sem "R$" (a unidade vai na legenda), vazio como "–" em `line`.
 
 ### Navigation
-- **Header:** sticky, `z-40`, `border-b border-gray-50`; ao rolar, `bg-white/90 backdrop-blur-md` + sombra suave (Elevation).
-- **Itens:** Poppins 500, `px-4 py-3`, hover `text-link` (laranja MIV).
-- **Dropdown:** abre em `:hover` e `:focus-within`; no desktop `bg-white/90 backdrop-blur-md`, `rounded-md`, `drop-shadow-xl`, mínimo 200px; item com hover `bg-orange-50`.
-- **Mobile:** menu expandido `position: fixed` entre `top: 70px` e `bottom: 70px`; ícone hambúrguer anima para X (`[data-aw-toggle-menu]`).
-- **Footer:** `border-t border-gray-100`; grid de 12 colunas, logo em `col-span-12 lg:col-span-4`.
-
-### Selos do Hero
-Etiquetas sobre a imagem do Hero: Agency 700, borda preta de 2px, `rounded-md`; "Sempre Alerta!" em laranja MIV com texto branco, girado 3° (`px-5 py-2.5`, `shadow-lg`), e a idade do grupo em amarelo MIV com texto preto, girada -6° e flutuando (`px-3 py-1.5`, `shadow-md`).
-
-### Headline
-Bloco tagline + H2 + subtítulo, sempre centralizado, `max-w-3xl` por padrão, `mb-8 md:mb-12`. Customizável via prop `classes` (`container`, `title`, `subtitle`).
-
-### Ícones de Features
-`bg-primary`, `rounded-full`, `w-10 h-10 p-2` → `md:w-12 md:h-12 md:p-3`, ícone branco.
-
-### Timeline
-Lista vertical com ícone circular (borda 2px `primary`) e linha conectora `bg-black/10`. O último item omite a linha.
-
-### DListItem
-Simula `<dl>`: `<h6>` com ícone opcional + conteúdo indentado (`ml-8`).
-
-### SocialLink
-Ícone 20×20, `p-2.5`, `rounded-md`, hover `bg-purple-100 text-purple-600`.
-
-### Background
-Wrapper posicional `absolute inset-0`; com `isDark` adiciona `bg-dark`. Seções recebem elementos decorativos via slot `bg`.
+- **Header:** sticky; transparente no topo, branco translúcido com desfoque e sombra suave depois de rolar. Itens Poppins 500, hover `text-link`.
+- **Dropdown:** abre em hover e foco; único painel flutuante do menu.
+- **Mobile:** menu em painel fixo; hambúrguer anima para X.
+- **Footer:** fio superior, colunas de links.
 
 ### Ícones
-Biblioteca **Tabler Icons** via `astro-icon`, referenciados como `tabler:nome-do-icone`. Espessura por classe no elemento: `.icon-light` → `stroke-width: 1.2`; `.icon-bold` → `stroke-width: 2.4`.
-
-### Logo
-Duas versões SVG inline:
-- **Completa** (header/hero/footer): `h-16`, ícone + "Grupo Escoteiro / Albert Schweitzer".
-- **Compacta** (footer): `h-10`, logotipo com "GRUPO ESCOTEIRO / Albert Schweitzer".
-
-Cor do logotipo: `#63626B` (próxima de gray-500).
-
-### Texto gradiente
-`.text-gradient`: gradiente para baixo-direita de `purple` (MIV) via `orange` até `yellow`, recortado no texto (`bg-clip-text text-transparent`).
-
-### Animações
-Definidas em `@theme`, aplicadas por classe Tailwind.
-
-| Token | Duração | Efeito |
-|---|---|---|
-| `animate-fade-up` | 0.6s | `opacity 0→1` + `translateY(4rem→0)` |
-| `animate-scroll-left` | 75s linear ∞ | `translateX(0→-50%)` — carrossel |
-| `animate-scroll-right` | 75s linear ∞ | `translateX(-50%→0)` — carrossel reverso |
-
-Pausar: classe `animation-paused`. O carrossel pausa no hover e para com `motion-reduce:animate-none`.
-
-### Modo escuro
-Variante `dark` existe (`@custom-variant dark (&:where(.dark, .dark *))`) e o componente `ToggleTheme` está disponível, mas o site está fixo em `light:only` (`src/config.yaml`).
+Tabler Icons via `astro-icon` (`tabler:nome`), traço padrão. Em listas de conteúdo, sempre sobre uma peça do MIV (`IconePeca`); em ações, soltos na cor do texto da ação.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** usar `primary` (purple-400) para a ação principal e `secondary` (green-700) só como hover dela e nas taglines.
+- **Do** montar a página com `PageHead`, `SectionHead`, `Perguntas`, `CaixaConvite` e `Atalhos` antes de escrever marcação nova.
+- **Do** separar seções com fio ou faixa bege (`py-14 md:py-20`, container `max-w-7xl px-4 sm:px-6`).
+- **Do** usar as peças do MIV em células quadradas para preencher foto ausente, miniatura sem imagem ou pessoa sem foto.
+- **Do** dar a cada número comparável algarismos tabulares e, quando o sinal importa, "+" e "−".
+- **Do** fechar páginas de conteúdo com uma caixa de convite e um único botão primário.
 - **Do** usar os pontos `ACESSÍVEL` (ou mais escuros) para qualquer texto colorido.
-- **Do** montar seções com `WidgetWrapper` + `Headline` (container `max-w-7xl`, `py-12 md:py-16 lg:py-20`).
-- **Do** usar `Button` para toda ação, em pílula, com foco em anel amarelo (`ring-yellow-500`).
-- **Do** respeitar `motion-reduce` em toda animação contínua, como fazem os carrosséis.
 
 ### Don't:
-- **Don't** pôr texto corrido sobre os tons `MIV` nem usar tons `MIV` como cor de texto longo (os selos do Hero são a única exceção).
-- **Don't** usar cores fora das cinco escalas de `global.css` para elementos de marca.
-- **Don't** usar Agency em parágrafos, botões, menus ou taglines.
+- **Don't** pôr rótulo, tagline ou eyebrow acima de um título.
+- **Don't** usar cards (caixa com borda ou sombra) como estrutura de página, nem caixa dentro de caixa.
+- **Don't** esticar uma peça do MIV num espaço que não é quadrado.
+- **Don't** usar Agency em parágrafos, botões, menus ou pílulas.
 - **Don't** aplicar `backdrop-blur` sobre fundo liso, sem nada atrás.
-- **Don't** criar botões quadrados ou com cantos fora da pílula.
+- **Don't** criar botões quadrados ou deixar o texto de um botão quebrar linha.
+- **Don't** usar cores fora das escalas de `global.css` para elementos de marca.
+- **Don't** pôr rolagem vertical dentro de tabelas: a altura acompanha o conteúdo.

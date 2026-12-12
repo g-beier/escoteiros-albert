@@ -1,0 +1,19 @@
+---
+/** Vídeo do YouTube (domínio sem cookies), carregado só perto da tela, no mesmo canto dos cartões da home. */
+interface Props {
+  id: string;
+  title: string;
+  class?: string;
+}
+
+const { id, title, class: className = '' } = Astro.props;
+---
+
+<iframe
+  src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
+  title={title}
+  loading="lazy"
+  class:list={['aspect-video w-full rounded-xl bg-gray-100', className]}
+  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+  referrerpolicy="strict-origin-when-cross-origin"
+  allowfullscreen></iframe>

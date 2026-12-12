@@ -36,13 +36,12 @@ const { horario } = ATIVIDADES;
   >
     <div>
       <h1
-        class="font-heading text-heading mb-5 text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-6xl md:text-7xl"
+        class="font-heading text-heading mb-5 text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
       >
-        O&nbsp;Grupo&nbsp;Escoteiro <span class="text-green-700">ideal</span>&nbsp;para&nbsp;você.
+        Escotismo aos&nbsp;<span class="text-green-700">sábados</span>, na Zona&nbsp;Norte de Porto&nbsp;Alegre.
       </h1>
       <p class="text-muted mb-7 max-w-xl text-lg leading-relaxed text-pretty sm:text-xl">
-        Há {idadeGeas} anos, aventuras e aprendizagem para crianças, adolescentes e jovens de 6 anos e meio a 21 anos, em
-        Porto&nbsp;Alegre.
+        Há {idadeGeas} anos, aventuras e aprendizagem para crianças, adolescentes e jovens de 6&nbsp;anos e meio a 21&nbsp;anos.
       </p>
 
       <div
@@ -51,9 +50,12 @@ const { horario } = ATIVIDADES;
       >
         <div class="flex gap-4">
           <Icon name="tabler:calendar-event" class="mt-1 size-6 shrink-0 text-purple-400" aria-hidden="true" />
-          <div aria-live="polite">
+          <div>
             <p class="text-muted text-sm" data-convite-rotulo>Atividades aos sábados</p>
-            <p class="font-heading text-heading text-xl leading-tight font-bold sm:text-2xl" data-convite-dia>
+            <p
+              class="font-heading text-heading text-xl leading-tight font-bold text-balance sm:text-2xl"
+              data-convite-dia
+            >
               Sábados, das {horario.inicio} às {horario.fim}
             </p>
             <p class="text-page mt-1" data-convite-onde>
@@ -66,20 +68,22 @@ const { horario } = ATIVIDADES;
                 >{ENDERECO.rua} – {ENDERECO.bairro}</a
               >
             </p>
-            <p class="text-muted mt-2 text-sm" data-convite-nota hidden></p>
+            <p class="text-muted mt-2 text-sm text-pretty" data-convite-nota hidden></p>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <div class="flex flex-col gap-3 sm:flex-row" data-convite-acoes>
         <Button
           variant="primary"
           href="#como-participar"
-          icon="tabler:map-pin"
-          text="Venha num sábado"
+          icon="tabler:arrow-down"
+          text="Como participar"
           class="w-full sm:w-auto"
+          data-cta="participar"
         />
         <Button
+          data-cta="whatsapp"
           href={WHATSAPP_CONVITE}
           target="_blank"
           icon="tabler:brand-whatsapp"
@@ -123,6 +127,15 @@ const { horario } = ATIVIDADES;
       hora.hidden = false;
       nota.textContent = 'Enquanto isso, fale com a gente pelo WhatsApp.';
       nota.hidden = false;
+      // Nas férias não há sábado para vir: o WhatsApp passa a ser a ação principal, e vem primeiro.
+      const acoes = document.querySelector<HTMLElement>('[data-convite-acoes]');
+      const whatsapp = acoes?.querySelector<HTMLElement>('[data-cta="whatsapp"]');
+      const participar = acoes?.querySelector<HTMLElement>('[data-cta="participar"]');
+      if (acoes && whatsapp && participar) {
+        whatsapp.classList.add('btn-primary');
+        participar.classList.remove('btn-primary');
+        acoes.prepend(whatsapp);
+      }
     }
   }
 

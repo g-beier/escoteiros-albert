@@ -1,0 +1,81 @@
+---
+import { Icon } from 'astro-icon/components';
+
+/**
+ * Identidade jurídica do grupo, como no estatuto e no papel timbrado: o que um doador, a Receita ou a
+ * Comissão Fiscal procuram para conferir. O CNPJ ganha destaque, cópia com um clique e link de consulta.
+ */
+interface Props {
+  /** Jovens e voluntários ativos no cadastro, com a data da contagem (AAAA-MM-DD). */
+  associados: { jovens: number; voluntarios: number; em: string };
+  class?: string;
+}
+
+const { associados, class: className = '' } = Astro.props;
+const CNPJ = '64.376.475/0001-60';
+const consulta = `https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp?cnpj=${CNPJ.replace(/\D/g, '')}`;
+const em = associados.em.split('-').reverse().join('/');
+---
+
+<dl class:list={['border-b border-gray-200 text-pretty', className]} data-dados-grupo>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-1">CNPJ</dt>
+    <dd>
+      <span class="text-heading text-2xl font-semibold tracking-tight tabular-nums">{CNPJ}</span>
+      <span class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <button
+          type="button"
+          class="inline-flex min-h-9 items-center gap-1.5 font-medium text-purple-400 hover:underline"
+          data-copiar={CNPJ}
+        >
+          <Icon name="tabler:copy" class="size-4" aria-hidden="true" />
+          <span data-rotulo aria-live="polite">Copiar</span>
+        </button>
+        <a
+          href={consulta}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex min-h-9 items-center gap-1.5 font-medium text-purple-400 underline-offset-4 hover:underline"
+        >
+          <Icon name="tabler:external-link" class="size-4" aria-hidden="true" />
+          Consultar na Receita Federal
+        </a>
+      </span>
+    </dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Nome</dt>
+    <dd class="text-heading font-medium">Grupo Escoteiro Albert Schweitzer – 38º/RS</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Natureza</dt>
+    <dd class="text-page">Associação civil sem fins econômicos, filiada à União dos Escoteiros do Brasil</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Endereço</dt>
+    <dd class="text-page">R. Cel. Camisão, 30 – Higienópolis, Porto Alegre/RS, CEP&nbsp;90540-050</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Associados</dt>
+    <dd class="text-page">
+      <span class="text-heading font-medium tabular-nums">{associados.jovens}</span> jovens e{' '}
+      <span class="text-heading font-medium tabular-nums">{associados.voluntarios}</span> voluntários
+      <span class="text-muted block text-sm">em {em}</span>
+    </dd>
+  </div>
+</dl>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copiar]').forEach((button) => {
+    const rotulo = button.querySelector<HTMLElement>('[data-rotulo]')!;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copiar!);
+        rotulo.textContent = 'Copiado!';
+      } catch {
+        rotulo.textContent = 'Não deu para copiar';
+      }
+      setTimeout(() => (rotulo.textContent = 'Copiar'), 2000);
+    });
+  });
+</script>
