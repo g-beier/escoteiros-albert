@@ -6,8 +6,8 @@ import { tamanhoDocumento } from '~/utils/documentos';
 import { getAsset } from '~/utils/permalinks';
 
 /**
- * Atas e documentos: os documentos permanentes do grupo e, por assembleia, o que foi publicado (edital,
- * propostas, ata, parecer). Uma assembleia já realizada sem ata publicada diz isso, em vez de sumir.
+ * Atas e documentos: os documentos permanentes do grupo e, por assembleia, a pasta da reunião no Drive
+ * (edital, propostas, ata, parecer).
  */
 interface Props {
   id?: string;
@@ -71,46 +71,30 @@ const ROW =
         <h3 class="text-heading text-lg font-semibold">Assembleias de Grupo</h3>
         <ol class="mt-3 flex flex-col gap-8">
           {
-            ASSEMBLEIAS.map((a) => {
-              const realizada = a.data < hoje;
-              const temAta = a.documentos.some((d) => /^ata\b/i.test(d.titulo));
-              return (
-                <li class="border-t-2 border-gray-800 pt-4">
-                  <p class="flex flex-wrap items-baseline gap-x-3">
-                    <time datetime={a.data} class="font-heading text-heading text-2xl font-bold tabular-nums">
-                      {dataLonga(a.data)}
-                    </time>
-                    {!realizada && (
-                      <span class="rounded-full bg-yellow-300/50 px-2.5 py-0.5 text-xs font-semibold text-yellow-900">
-                        {a.data === hoje ? 'Hoje' : 'Próxima'}
-                      </span>
-                    )}
-                  </p>
-                  <p class="text-page mt-1">{a.titulo}</p>
-                  <ul class="mt-4 border-b border-gray-200">
-                    {a.documentos.map((d) => {
-                      const l = link(d);
-                      return (
-                        <li>
-                          <a href={l.href} class={ROW}>
-                            <span class="text-heading font-medium group-hover/doc:text-purple-400">{d.titulo}</span>
-                            <span class="text-muted flex shrink-0 items-center gap-2 text-sm tabular-nums">
-                              {l.meta}
-                              <Icon name={l.icon} class="size-5 text-purple-400" aria-hidden="true" />
-                            </span>
-                          </a>
-                        </li>
-                      );
-                    })}
-                    {realizada && !temAta && (
-                      <li class="text-muted flex min-h-14 items-center border-t border-gray-200 py-3 text-sm">
-                        Ata ainda não publicada.
-                      </li>
-                    )}
-                  </ul>
-                </li>
-              );
-            })
+            ASSEMBLEIAS.map((a) => (
+              <li class="border-t-2 border-gray-800 pt-4">
+                <p class="flex flex-wrap items-baseline gap-x-3">
+                  <time datetime={a.data} class="font-heading text-heading text-2xl font-bold tabular-nums">
+                    {dataLonga(a.data)}
+                  </time>
+                  {a.data >= hoje && (
+                    <span class="rounded-full bg-yellow-300/50 px-2.5 py-0.5 text-xs font-semibold text-yellow-900">
+                      {a.data === hoje ? 'Hoje' : 'Próxima'}
+                    </span>
+                  )}
+                </p>
+                <a href={a.pasta} target="_blank" rel="noopener" class={`${ROW} mt-3 border-b`}>
+                  <span>
+                    <span class="text-heading block font-medium group-hover/doc:text-purple-400">{a.titulo}</span>
+                    <span class="text-muted block text-sm text-pretty">Edital, propostas, ata e pareceres</span>
+                  </span>
+                  <span class="text-muted flex shrink-0 items-center gap-2 text-sm">
+                    Pasta no Drive
+                    <Icon name="tabler:external-link" class="size-5 text-purple-400" aria-hidden="true" />
+                  </span>
+                </a>
+              </li>
+            ))
           }
         </ol>
       </div>
