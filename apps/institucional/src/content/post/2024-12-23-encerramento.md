@@ -2,7 +2,7 @@
 publishDate: 2024-12-08T00:00:00Z
 title: 'Encerramento de 2024'
 slug: 'encerramento-2024'
-excerpt: Um breve resumo das últimas atividades de 2024.
+excerpt: 'Fim de 2024 no GEAS: planejamento de 2025 dos voluntários em Xangri-Lá e acampamento de todo o grupo em Viamão, com o tema One Piece.'
 # image: '~/assets/images/blog/solidariedade.png'
 category: Notícia
 tags:

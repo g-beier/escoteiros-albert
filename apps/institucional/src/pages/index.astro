@@ -17,62 +17,151 @@ import venhaSerEscoteiro from '~/assets/images/venhaSerEscoteiro.jpg';
 // BRANDS
 
 const metadata = {
-  title: 'Grupo Escoteiro Albert Schweitzer',
+  title: 'Grupo Escoteiro Albert Schweitzer – Escoteiros em Porto Alegre',
   ignoreTitleTemplate: true,
+  description:
+    'Escotismo aos sábados na Zona Norte de Porto Alegre para crianças e jovens de 6 anos e meio a 21 anos. Venha a uma atividade e experimente por 30 dias.',
+};
+
+const organizacao = {
+  '@context': 'https://schema.org',
+  '@type': ['Organization', 'NGO'],
+  name: 'Grupo Escoteiro Albert Schweitzer',
+  alternateName: ['GEAS', 'Escoteiros Albert', 'GE Albert Schweitzer', 'GE 38/RS'],
+  description: 'Grupo escoteiro localizado na Zona Norte de Porto Alegre, RS, Brasil.',
+  url: 'https://escoteirosalbert.com.br/',
+  logo: 'https://escoteirosalbert.com.br/images/logo.svg',
+  foundingDate: '1968-10-05',
+  email: 'diretoria@escoteirosalbert.com.br',
+  telephone: '+55 51 99579-4880',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Rua Coronel Camisão, 30',
+    addressLocality: 'Porto Alegre',
+    addressRegion: 'RS',
+    addressCountry: 'BR',
+  },
+  areaServed: 'Porto Alegre, RS, BR',
+  sameAs: ['https://www.facebook.com/Geas38rs', 'https://www.instagram.com/escoteirosalbert/'],
+  memberOf: {
+    '@type': 'Organization',
+    name: 'Escoteiros do Brasil',
+    url: 'https://www.escoteiros.org.br/',
+  },
+  contactPoint: [
+    {
+      '@type': 'ContactPoint',
+      contactType: 'Atendimento',
+      email: 'diretoria@escoteirosalbert.com.br',
+      telephone: '+55 51 99579-4880',
+      areaServed: 'BR',
+      availableLanguage: ['pt-BR'],
+    },
+    {
+      '@type': 'ContactPoint',
+      contactType: 'Atendimento',
+      telephone: '+55 51 99850-1902',
+      areaServed: 'BR',
+      availableLanguage: ['pt-BR'],
+    },
+  ],
+};
+
+const site = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Grupo Escoteiro Albert Schweitzer',
+  alternateName: ['Escoteiros Albert', 'GEAS'],
+  url: 'https://escoteirosalbert.com.br/',
+  inLanguage: 'pt-BR',
+};
+
+const perguntas = [
+  {
+    title: 'O que levar no primeiro sábado?',
+    description: `Uma garrafa d'água, um lanche leve, como uma fruta ou um sanduíche, e uma muda de roupa extra,
+            caso precise trocar a roupa suja.<br/>Não precisa de uniforme para começar. Se decidir continuar,
+            a gente mostra o que comprar na loja escoteira.`,
+  },
+  {
+    title: 'As famílias participam?',
+    description: `Sim. As famílias acompanham o encerramento dos sábados e as cerimônias especiais dos filhos, vão
+            aos eventos do grupo, apoiam em atividades e participam das reuniões, como a Assembleia de Grupo.`,
+  },
+  {
+    title: 'Quem cuida das crianças e dos jovens?',
+    description: `Adultos voluntários, com nome e função publicados neste site. Cada ramo tem a sua equipe de
+            escotistas, e as atividades seguem os padrões de atividade e de segurança dos Escoteiros do Brasil.`,
+    callToAction: {
+      text: 'Conheça os voluntários',
+      href: getPermalink('adultos'),
+    },
+  },
+  {
+    title: 'Tem acampamento?',
+    description: `Sim. Cada ramo tem os seus acampamentos e excursões ao longo do ano, e no Acampamento de Grupo
+            todos acampam juntos: em 2025, foi em Caraá, às margens do Rio dos Sinos, com um tema escolhido
+            pelos jovens.`,
+    callToAction: {
+      text: 'Como foi o Acampamento de Grupo 2025',
+      href: getPostPermalink('agg-2025'),
+    },
+  },
+  {
+    title: 'Como o grupo se mantém?',
+    description: `Com as mensalidades e com eventos que famílias e voluntários organizam juntos, como o Bufê de
+            Sopas. As contas do ano ficam publicadas na página Transparência, com receitas e despesas
+            mês a mês.`,
+    callToAction: {
+      text: 'Ver as contas do grupo',
+      href: getPermalink('transparencia'),
+    },
+  },
+  {
+    title: 'Sou adulto, também posso ser escoteiro?',
+    description: `Pode. O escotismo é feito por jovens, com o apoio de adultos voluntários: na chefia dos ramos,
+            na diretoria e em outras funções. A gente explica cada uma para você escolher como ajudar.`,
+    callToAction: {
+      text: 'Conheça as funções de voluntário',
+      href: getPermalink('adultos/funcoes'),
+    },
+  },
+  {
+    title: 'Quem foi Albert Schweitzer?',
+    description: `Teólogo, organista, médico e filósofo. Em 1913, fundou um hospital no Gabão, e em 1952 recebeu
+            o Prêmio Nobel da Paz.<br/>Sua ideia de "reverência pela vida", o respeito por todas as formas de
+            vida, dá nome e inspiração ao grupo.`,
+    callToAction: {
+      text: 'Biografia completa',
+      href: getPostPermalink('biografia-albert'),
+    },
+  },
+];
+
+/** Same questions as the page, as plain text: line breaks become spaces and tags are dropped. */
+const textoSimples = (html: string) =>
+  html
+    .replace(/<br\s*\/?>/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const faq = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: perguntas.map(({ title, description }) => ({
+    '@type': 'Question',
+    name: title,
+    acceptedAnswer: { '@type': 'Answer', text: textoSimples(description) },
+  })),
 };
 ---
 
 <Layout metadata={metadata}>
   <Fragment slot="head">
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "Grupo Escoteiro Albert Schweitzer",
-        "alternateName": ["GEAS", "Escoteiros Albert", "GE Albert Schweitzer", "GE 38/RS"],
-        "description": "Grupo escoteiro localizado na Zona Norte de Porto Alegre, RS, Brasil.",
-        "url": "https://www.escoteirosalbert.com.br/",
-        "logo": "https://www.escoteirosalbert.com.br/images/logo.svg",
-        "foundingDate": "1968-10-05",
-        "email": "mailto:diretoria@escoteirosalbert.com.br",
-        "telephone": "+55 51 99579-4880",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Rua Coronel Camisão, 30",
-          "addressLocality": "Porto Alegre",
-          "addressRegion": "RS",
-          "addressCountry": "BR"
-        },
-        "areaServed": "Porto Alegre, RS, BR",
-        "sameAs": [
-          "https://www.facebook.com/Geas38rs",
-          "https://www.instagram.com/escoteirosalbert/",
-          "https://wa.me/555195794880"
-        ],
-        "memberOf": {
-          "@type": "Organization",
-          "name": "Escoteiros do Brasil",
-          "url": "https://www.escoteiros.org.br/"
-        },
-        "contactPoint": [
-          {
-            "@type": "ContactPoint",
-            "contactType": "Atendimento",
-            "email": "diretoria@escoteirosalbert.com.br",
-            "telephone": "+55 51 99579-4880",
-            "areaServed": "BR",
-            "availableLanguage": ["pt-BR"]
-          },
-          {
-            "@type": "ContactPoint",
-            "contactType": "Atendimento",
-            "telephone": "+55 51 99850-1902",
-            "areaServed": "BR",
-            "availableLanguage": ["pt-BR"]
-          }
-        ]
-      }
-    </script>
+    <script type="application/ld+json" set:html={JSON.stringify(organizacao)} />
+    <script type="application/ld+json" set:html={JSON.stringify(site)} />
+    <script type="application/ld+json" set:html={JSON.stringify(faq)} />
   </Fragment>
 
   <HeroConvite
@@ -99,70 +188,7 @@ const metadata = {
     postIds={['encerramento-2025', 'aniversario-geas', 'agg-2025', 'muteco-2025']}
   />
 
-  <Perguntas
-    title="Perguntas frequentes"
-    items={[
-      {
-        title: 'O que levar no primeiro sábado?',
-        description: `Uma garrafa d'água, um lanche leve, como uma fruta ou um sanduíche, e uma muda de roupa extra,
-                caso precise trocar a roupa suja.<br/>Não precisa de uniforme para começar. Se decidir continuar,
-                a gente mostra o que comprar na loja escoteira.`,
-      },
-      {
-        title: 'As famílias participam?',
-        description: `Sim. As famílias acompanham o encerramento dos sábados e as cerimônias especiais dos filhos, vão
-                aos eventos do grupo, apoiam em atividades e participam das reuniões, como a Assembleia de Grupo.`,
-      },
-      {
-        title: 'Quem cuida das crianças e dos jovens?',
-        description: `Adultos voluntários, com nome e função publicados neste site. Cada ramo tem a sua equipe de
-                escotistas, e as atividades seguem os padrões de atividade e de segurança dos Escoteiros do Brasil.`,
-        callToAction: {
-          text: 'Conheça os voluntários',
-          href: getPermalink('adultos'),
-        },
-      },
-      {
-        title: 'Tem acampamento?',
-        description: `Sim. Cada ramo tem os seus acampamentos e excursões ao longo do ano, e no Acampamento de Grupo
-                todos acampam juntos: em 2025, foi em Caraá, às margens do Rio dos Sinos, com um tema escolhido
-                pelos jovens.`,
-        callToAction: {
-          text: 'Como foi o Acampamento de Grupo 2025',
-          href: getPostPermalink('agg-2025'),
-        },
-      },
-      {
-        title: 'Como o grupo se mantém?',
-        description: `Com as mensalidades e com eventos que famílias e voluntários organizam juntos, como o Bufê de
-                Sopas. As contas do ano ficam publicadas na página Transparência, com receitas e despesas
-                mês a mês.`,
-        callToAction: {
-          text: 'Ver as contas do grupo',
-          href: getPermalink('transparencia'),
-        },
-      },
-      {
-        title: 'Sou adulto, também posso ser escoteiro?',
-        description: `Pode. O escotismo é feito por jovens, com o apoio de adultos voluntários: na chefia dos ramos,
-                na diretoria e em outras funções. A gente explica cada uma para você escolher como ajudar.`,
-        callToAction: {
-          text: 'Conheça as funções de voluntário',
-          href: getPermalink('adultos/funcoes'),
-        },
-      },
-      {
-        title: 'Quem foi Albert Schweitzer?',
-        description: `Teólogo, organista, médico e filósofo. Em 1913, fundou um hospital no Gabão, e em 1952 recebeu
-                o Prêmio Nobel da Paz.<br/>Sua ideia de "reverência pela vida", o respeito por todas as formas de
-                vida, dá nome e inspiração ao grupo.`,
-        callToAction: {
-          text: 'Biografia completa',
-          href: getPostPermalink('biografia-albert'),
-        },
-      },
-    ]}
-  />
+  <Perguntas title="Perguntas frequentes" items={perguntas} />
 
   <Contato />
 </Layout>

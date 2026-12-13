@@ -2,7 +2,7 @@
 publishDate: 2024-07-14T00:00:00Z
 title: '16º Bufê de Sopas'
 slug: 'bufe-2024'
-excerpt: Saiba os resultados do Bufê de Sopas.
+excerpt: '16º Bufê de Sopas, em 13 de julho de 2024: 300 convites vendidos entre o salão da Comunidade Martin Luther e o pegue e leve. Obrigado a quem ajudou!'
 # image: '~/assets/images/blog/solidariedade.png'
 category: Notícia
 tags:

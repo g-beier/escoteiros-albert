@@ -19,6 +19,8 @@ const currentPage = page.currentPage ?? 1;
 
 const metadata = {
   title: `Blog${currentPage > 1 ? ` — Página ${currentPage}` : ''}`,
+  description:
+    'Notícias, eventos e a história do Grupo Escoteiro Albert Schweitzer, em Porto Alegre: acampamentos, Bufê de Sopas, congressos e a vida do grupo.',
   robots: {
     index: blogListRobots?.index && currentPage === 1,
     follow: blogListRobots?.follow,

@@ -2,7 +2,7 @@ site:
   name: Albert Schweitzer
   site: 'https://escoteirosalbert.com.br'
   base: '/'
-  trailingSlash: false
+  trailingSlash: true
 
   googleSiteVerificationId: aVmeCMg1lqUzdNxkKQNuQr9EDoO3qjbm021ZbP311Tw
 
@@ -21,6 +21,7 @@ metadata:
       - url: '~/assets/images/OpenGraph.jpg'
         width: 1200
         height: 628
+        alt: 'Logo do Grupo Escoteiro Albert Schweitzer sobre formas geométricas coloridas e a flor-de-lis escoteira.'
     type: website
   twitter:
     handle: '@GEAS38RS'

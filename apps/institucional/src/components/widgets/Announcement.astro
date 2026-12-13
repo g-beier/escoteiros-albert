@@ -3,35 +3,48 @@ import { getPostPermalink } from '~/utils/permalinks';
 
 // true: contagem mostra só os dias ("12 dias", "Amanhã", "Hoje!"); false: dias + hh:mm:ss
 const somenteDias = true;
+
+// Início do evento (contagem regressiva) e fim da exibição do aviso, no horário de Brasília.
+const dataEvento = '2026-12-12T14:00:00-03:00';
+const dataLimite = '2026-12-13T00:00:00-03:00';
+// Vencido na hora do build, o aviso nem entra no HTML; o script ainda o esconde se vencer depois do build.
+const ativo = Date.now() < new Date(dataLimite).getTime();
 ---
 
-<div
-  id="announcement"
-  class="text-muted relative hidden gap-1 truncate border-b border-yellow-300 bg-yellow-300/40 px-3 py-2 text-sm whitespace-nowrap"
->
-  <span class="mr-0.5 inline-block bg-yellow-400 px-1 py-0.5 text-xs font-bold text-gray-900 rtl:mr-0 rtl:ml-0.5">
-    12/dez
-  </span>
-  <span
-    id="timer"
-    data-somente-dias={somenteDias ? 'true' : undefined}
-    class="mx-2 font-mono font-semibold tabular-nums"></span>
-  <a
-    href={getPostPermalink('edital-assembleia-2026')}
-    class="font-medium text-ellipsis text-yellow-800 hover:underline"
-  >
-    Assembleia de Grupo<span class="hidden md:inline">: confira o edital e as pautas! »</span>
-  </a>
-</div>
+{
+  ativo && (
+    <div
+      id="announcement"
+      data-evento={dataEvento}
+      data-limite={dataLimite}
+      class="text-muted relative hidden gap-1 truncate border-b border-yellow-300 bg-yellow-300/40 px-3 py-2 text-sm whitespace-nowrap"
+    >
+      <span class="mr-0.5 inline-block bg-yellow-400 px-1 py-0.5 text-xs font-bold text-gray-900 rtl:mr-0 rtl:ml-0.5">
+        12/dez
+      </span>
+      <span
+        id="timer"
+        data-somente-dias={somenteDias ? 'true' : undefined}
+        class="mx-2 font-mono font-semibold tabular-nums"
+      />
+      <a
+        href={getPostPermalink('edital-assembleia-2026')}
+        class="font-medium text-ellipsis text-yellow-800 hover:underline"
+      >
+        Assembleia de Grupo<span class="hidden md:inline">: confira o edital e as pautas! »</span>
+      </a>
+    </div>
+  )
+}
 
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    // Início da assembleia (contagem regressiva) e fim da exibição do aviso, no horário de Brasília
-    const dataEvento = new Date('2026-12-12T14:00:00-03:00');
-    const dataLimite = new Date('2026-12-13T00:00:00-03:00');
     const announcement = document.getElementById('announcement');
+    if (!announcement) return;
+    const dataEvento = new Date(announcement.dataset.evento ?? '');
+    const dataLimite = new Date(announcement.dataset.limite ?? '');
 
-    if (new Date() < dataLimite && announcement) {
+    if (new Date() < dataLimite) {
       announcement.classList.remove('hidden');
       announcement.classList.add('flex');
     }

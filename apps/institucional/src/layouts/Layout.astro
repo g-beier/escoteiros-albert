@@ -28,6 +28,9 @@ export interface Props {
 const { metadata = {} } = Astro.props;
 const { language, textDirection } = I18N;
 const bufeSopas = (await findImage('~/assets/images/blog/2026/bufe-2026.png')) as ImageMetadata;
+// Banner vencido na hora do build nem entra no HTML; o próprio banner ainda se esconde se vencer depois do build.
+const bannerExpira = '2026-08-08';
+const bannerAtivo = Date.now() < new Date(bannerExpira).getTime();
 ---
 
 <!doctype html>
@@ -47,11 +50,15 @@ const bufeSopas = (await findImage('~/assets/images/blog/2026/bufe-2026.png')) a
   </head>
 
   <body class="text-default bg-page tracking-tight antialiased">
-    <AnnouncementBanner
-      link={getPostPermalink('bufe-2026')}
-      image={{ src: bufeSopas, alt: 'Bufê de Sopas está com ingressos a venda!' }}
-      expireDate="2026-08-08"
-    />
+    {
+      bannerAtivo && (
+        <AnnouncementBanner
+          link={getPostPermalink('bufe-2026')}
+          image={{ src: bufeSopas, alt: 'Bufê de Sopas está com ingressos a venda!' }}
+          expireDate={bannerExpira}
+        />
+      )
+    }
     <slot />
 
     <Cookies />

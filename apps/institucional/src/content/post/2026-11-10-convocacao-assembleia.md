@@ -3,11 +3,12 @@ publishDate: 2026-11-11T06:00:00Z
 updateDate: 2026-12-13T12:00:00Z
 slug: edital-assembleia-2026
 title: 'Edital de Convocação – Reunião Ordinária da Assembleia de Grupo'
+excerpt: 'Edital da reunião ordinária da Assembleia de Grupo do GEAS, realizada em 12 de dezembro de 2026 na Comunidade Martin Luther, em Porto Alegre.'
 tags:
   - escotismo
 ---
 
-> **Assembleia realizada.** A reunião ordinária aconteceu em 12 de dezembro de 2026. A ata será publicada na [página de transparência](/transparencia#documentos), junto com o edital e as propostas apreciadas. O texto abaixo é o edital de convocação, como foi publicado.
+> **Assembleia realizada.** A reunião ordinária aconteceu em 12 de dezembro de 2026. A ata será publicada na [página de transparência](/transparencia/#documentos), junto com o edital e as propostas apreciadas. O texto abaixo é o edital de convocação, como foi publicado.
 
 A Diretoria do Grupo Escoteiro Albert Schweitzer – 38º RS, no uso das atribuições previstas no art. 9º, § 2º, de seu Estatuto, em consonância com o art. 34 do Estatuto da UEB – União dos Escoteiros do Brasil, convoca os membros da Assembleia de Grupo para reunião ordinária a realizar-se no dia 12 de dezembro de 2026, no salão de festas da Comunidade Martin Luther, situado na Rua Coronel Camisão, 30, Porto Alegre, RS, nos seguintes horários:
 
@@ -28,7 +29,7 @@ A reunião destina-se à apreciação e deliberação das matérias constantes d
 5. apreciação e deliberação sobre a proposta de Regulamento Patrimonial;
 6. eleição dos representantes do Grupo junto à Assembleia Regional, observadas as disposições estatutárias vigentes no momento da eleição e as normas aplicáveis da UEB;
 7. apreciação do parecer da Comissão Fiscal relativo às contas do período de 1º.01.2026 a 30.11.2026;
-8. apreciação e deliberação sobre a prestação de contas e o demonstrativo financeiro do mesmo período, disponíveis na [página de transparência](/transparencia);
+8. apreciação e deliberação sobre a prestação de contas e o demonstrativo financeiro do mesmo período, disponíveis na [página de transparência](/transparencia/);
 9. apresentação da previsão orçamentária para o ano de 2027;
 10. fixação do valor da mensalidade do grupo para o ano de 2027;
 11. assuntos gerais: comunicações, sugestões e encaminhamentos, sem deliberação de mérito sobre matérias não especificadas na ordem do dia.
