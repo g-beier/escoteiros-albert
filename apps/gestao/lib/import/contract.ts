@@ -2817,7 +2817,7 @@ export const FILES: readonly FileSpec[] = [
         key: "members",
         header: "membros",
         type: text(2000),
-        help: "Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela e esta coluna é ignorada.",
+        help: "Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas esta coluna é ignorada.",
         example: "Giba; Manu",
       },
       {

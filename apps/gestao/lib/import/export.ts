@@ -941,7 +941,7 @@ export function taskAreasCsv(extra: StateTasksExtra, tasks: StateTasks, sections
       a.name,
       a.color,
       a.sectionId ? (sectionName.get(a.sectionId) ?? "") : "",
-      a.sectionId
+      a.sectionId || a.membersFrom
         ? ""
         : a.members
             .map((id) => adult.get(id) ?? "")

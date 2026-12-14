@@ -6,6 +6,7 @@ import { rows, rpc, run } from "@/lib/server/pg/db";
 import {
   DEFAULT_ALERT_PREFS,
   isAreaColor,
+  isAreaMembersFrom,
   type Adult,
   type AlertPrefs,
   type AlertScope,
@@ -149,9 +150,10 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
 export async function areas(db: Db, groupId: string): Promise<Area[]> {
   const { list, members } = await run(db, async (sql) => {
     const [list, members] = await Promise.all([
-      sql`select id, name, short, color, section_id, position, home_alert_modules, to_json(control_directorates) as control_directorates from public.task_areas where group_id = ${groupId}
+      sql`select id, name, short, color, section_id, position, members_from, home_alert_modules, to_json(control_directorates) as control_directorates from public.task_areas where group_id = ${groupId}
           order by position, name`,
-      sql`select area_id, associate_id from public.task_area_members where group_id = ${groupId}`,
+      // membros de hoje: a lista escolhida, os escotistas da seção ou os automáticos pelas funções ativas
+      sql`select area_id, associate_id from public.task_area_people(${groupId})`,
     ]);
     return {
       list: [...list] as unknown as {
@@ -161,6 +163,7 @@ export async function areas(db: Db, groupId: string): Promise<Area[]> {
         color: string | null;
         section_id: string | null;
         position: number;
+        members_from: string | null;
         control_directorates: Directorate[];
         home_alert_modules: HomeAlertModule[];
       }[],
@@ -177,6 +180,7 @@ export async function areas(db: Db, groupId: string): Promise<Area[]> {
     controlDirectorates: a.control_directorates,
     homeAlertModules: a.home_alert_modules,
     memberIds: members.filter((m) => m.area_id === a.id).map((m) => m.associate_id),
+    membersFrom: isAreaMembersFrom(a.members_from) ? a.members_from : null,
   }));
 }
 
@@ -254,6 +258,7 @@ export async function saveArea(
     homeAlertModules: HomeAlertModule[];
   },
 ) {
+  // Diretoria e Escotistas (membros pelas funções) e áreas de seção: o banco ignora a lista
   await run(
     db,
     (sql) => sql`

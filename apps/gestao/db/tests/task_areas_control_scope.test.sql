@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(25);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -9,12 +9,14 @@ select id as da from public.task_areas where group_id = :'gid_a' and short = 'DA
 select id as df from public.task_areas where group_id = :'gid_a' and short = 'DF' \gset
 select id as board from public.task_areas where group_id = :'gid_a' and short = 'Diretoria' \gset
 select id as leaders from public.task_areas where group_id = :'gid_a' and short = 'chefias' \gset
+select id as scouts from public.task_areas where group_id = :'gid_a' and short = 'Escotistas' \gset
 select public.create_section(:'gid_a', 'escoteiro', 'Tropa do teste') as section_id \gset
 select id as section_area from public.task_areas where group_id = :'gid_a' and section_id = :'section_id' \gset
 
 select is(public.tasks_my_areas(:'gid_a'), '{}'::uuid[], 'sem função ou vínculo explícito não ganha áreas');
 select public.associates_add_function(:'linked', 'escotista', 'Assistente', current_date, :'section_id') as scout_function \gset
-select ok(:'leaders'::uuid = any(public.tasks_my_areas(:'gid_a')), 'escotista entra na Chefia');
+select ok(:'scouts'::uuid = any(public.tasks_my_areas(:'gid_a')), 'escotista entra em Escotistas');
+select ok(not (:'leaders'::uuid = any(public.tasks_my_areas(:'gid_a'))), 'Chefias é lista: escotista não entra sozinho');
 select ok(:'section_area'::uuid = any(public.tasks_my_areas(:'gid_a')), 'escotista entra na área da seção');
 select ok(not (:'board'::uuid = any(public.tasks_my_areas(:'gid_a'))), 'escotista sem função de dirigente não entra na Diretoria');
 select public.associates_add_function(:'linked', 'dirigente', 'Diretor administrativo', current_date);
@@ -56,6 +58,21 @@ select is((select home_alert_modules from public.task_areas where group_id = :'g
   array['educativos'], 'DME recebe estrelas e transições');
 select ok(not ('educativos' = any(public.tasks_my_home_alert_modules(:'gid_a'))),
   'ser escotista e dirigente não inclui automaticamente os avisos da DME');
+
+-- Membros automáticos (Diretoria, Escotistas): pelas funções ativas, não pela lista
+select is((select members_from from public.task_areas where id = :'board'), 'dirigente', 'Diretoria nasce com membros automáticos');
+select ok(exists(select 1 from public.task_area_people(:'gid_a') where area_id = :'board' and associate_id = :'linked'),
+  'task_area_people traz o dirigente na Diretoria');
+select public.task_area_save(:'gid_a', :'board', 'Diretoria', 'Diretoria', 'azul', array[:'linked']::uuid[]);
+select ok(not exists(select 1 from public.task_area_members where area_id = :'board'), 'Diretoria não grava lista de membros');
+select throws_like(format($$select public.task_area_delete(%L)$$, :'board'), 'a_area_automatica_nao_pode_ser_excluida',
+  'Diretoria não pode ser excluída');
+select is((select members_from from public.task_areas where group_id = :'gid_a' and short = 'Escotistas'), 'escotista',
+  'Escotistas nasce automática');
+select is((select members_from from public.task_areas where id = :'leaders'), null, 'Chefias é lista escolhida');
+select public.associates_end_function(id, current_date) from public.associate_functions
+  where associate_id = :'linked' and kind = 'dirigente';
+select ok(not (:'board'::uuid = any(public.tasks_my_areas(:'gid_a'))), 'função encerrada sai da Diretoria');
 
 select * from finish();
 rollback;

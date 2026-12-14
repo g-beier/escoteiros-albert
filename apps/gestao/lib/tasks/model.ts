@@ -327,10 +327,22 @@ export type Area = {
   color: AreaColor | null;
   sectionId: string | null;
   position: number;
+  /** Membros de hoje (a lista escolhida, os escotistas da seção ou os automáticos). */
   memberIds: string[];
+  /** Diretoria (`dirigente`) e Escotistas (`escotista`): membros pelas funções ativas, sem lista; null = lista. */
+  membersFrom: AreaMembersFrom | null;
   controlDirectorates: Directorate[];
   homeAlertModules: HomeAlertModule[];
 };
+
+export const AREA_MEMBERS_FROM = ["dirigente", "escotista"] as const;
+export type AreaMembersFrom = (typeof AREA_MEMBERS_FROM)[number];
+export const AREA_MEMBERS_FROM_LABELS: Record<AreaMembersFrom, string> = {
+  dirigente: "Dirigentes ativos",
+  escotista: "Escotistas ativos",
+};
+export const isAreaMembersFrom = (value: unknown): value is AreaMembersFrom =>
+  (AREA_MEMBERS_FROM as readonly unknown[]).includes(value);
 
 export type Space = { id: string; name: string; needsRequest: boolean; position: number };
 

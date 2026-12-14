@@ -179,6 +179,7 @@ export function adultGrid(input: {
     areas: input.areas,
     marked: new Set(input.marks.map((m) => m.associate_id)),
     branchOrder: SCOUT_BRANCHES,
+    lastDay: sessions.filter((s) => s.day.startsWith(`${input.year}-`)).at(-1)?.day ?? null,
   });
   const review = input.marks.filter((m) => m.review_status === "para_revisar").length;
   const result = groups

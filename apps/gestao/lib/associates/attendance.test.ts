@@ -162,7 +162,129 @@ describe("adultGroups", () => {
     });
     expect(groups.map((g) => [g.title, g.rows.map((r) => r.id)])).toEqual([
       ["Alcateia", ["a1"]],
-      ["Presidência", ["a2"]],
+      ["PRES", ["a2"]],
+    ]);
+  });
+});
+
+describe("adultGroups: funções até a última data com frequência", () => {
+  const scouter = person({ id: "a1", branch: "adulto", section_id: null });
+  const fn = (id: string, section_id: string, started_on: string, ended_on: string | null) => ({
+    id,
+    associate_id: "a1",
+    kind: "escotista" as const,
+    title: null,
+    started_on,
+    ended_on,
+    section_id,
+    section: null,
+  });
+  // passou da Alcateia para a Tropa em 12/12/2026, o último sábado com frequência do ano
+  const functions = [fn("f1", "alc", "2025-01-01", "2026-12-12"), fn("f2", "tro", "2026-12-12", null)];
+  const groupsOf = (year: number, lastDay: string | null) =>
+    adultGroups({
+      year,
+      people: [scouter],
+      functions,
+      sections,
+      areas: [],
+      marked: new Set(),
+      branchOrder: SCOUT_BRANCHES,
+      lastDay,
+    }).map((g) => g.title);
+
+  it("o que começa na última data fica para o ano seguinte", () => {
+    expect(groupsOf(2026, "2026-12-12")).toEqual(["Alcateia"]);
+    expect(groupsOf(2027, "2027-12-11")).toEqual(["Tropa"]);
+  });
+  it("o que começa antes da última data já vale no ano", () => {
+    expect(groupsOf(2026, "2026-12-19")).toEqual(["Tropa"]);
+  });
+  it("sem lançamentos no ano, vale até 31/12", () => {
+    expect(groupsOf(2026, null)).toEqual(["Tropa"]);
+  });
+});
+
+describe("adultGroups: a última função, escotista antes de dirigente", () => {
+  const someone = person({ id: "a1", branch: "adulto", section_id: null });
+  const fn = (id: string, kind: "escotista" | "dirigente", started_on: string, ended_on: string | null) => ({
+    id,
+    associate_id: "a1",
+    kind,
+    title: null,
+    started_on,
+    ended_on,
+    section_id: kind === "escotista" ? "alc" : null,
+    section: null,
+  });
+  const titles = (functions: ReturnType<typeof fn>[]) =>
+    adultGroups({
+      year: 2026,
+      people: [someone],
+      functions,
+      sections,
+      areas: [{ area_id: "dir", name: "Diretoria", short: "Diretoria", position: 0, color: null, associate_id: "a1" }],
+      marked: new Set(),
+      branchOrder: SCOUT_BRANCHES,
+      lastDay: "2026-12-12",
+    }).map((g) => g.title);
+
+  it("escotista até março, dirigente desde junho: fica na Diretoria", () => {
+    expect(
+      titles([fn("f1", "escotista", "2025-01-01", "2026-03-01"), fn("f2", "dirigente", "2026-06-01", null)]),
+    ).toEqual(["Diretoria"]);
+  });
+  it("as duas ao mesmo tempo: fica na seção", () => {
+    expect(titles([fn("f1", "escotista", "2025-01-01", null), fn("f2", "dirigente", "2026-06-01", null)])).toEqual([
+      "Alcateia",
+    ]);
+  });
+  it("saiu da seção na última data: ainda é da seção no ano", () => {
+    expect(
+      titles([fn("f1", "escotista", "2025-01-01", "2026-12-12"), fn("f2", "dirigente", "2026-12-12", null)]),
+    ).toEqual(["Alcateia"]);
+  });
+});
+
+describe("adultGroups: área com membros automáticos", () => {
+  it("Diretoria = quem tem função de dirigente no ano; a área escolhida vem antes pela ordem", () => {
+    const a = person({ id: "d1", name: "ANA", nickname: null, branch: "adulto", section_id: null });
+    const b = person({ id: "d2", name: "BIA", nickname: null, branch: "adulto", section_id: null });
+    const director = (associate_id: string, started_on: string) => ({
+      id: `f${associate_id}`,
+      associate_id,
+      kind: "dirigente" as const,
+      title: null,
+      started_on,
+      ended_on: null,
+      section_id: null,
+      section: null,
+    });
+    const groups = adultGroups({
+      year: 2026,
+      people: [a, b],
+      // Bia vira dirigente só na última data do ano: fica de fora de 2026
+      functions: [director("d1", "2025-01-01"), director("d2", "2026-12-12")],
+      sections,
+      areas: [
+        { area_id: "da", name: "Diretoria Administrativa", short: "DA", position: 0, color: null, associate_id: "d2" },
+        {
+          area_id: "dir",
+          name: "Diretoria",
+          short: "Diretoria",
+          position: 9,
+          color: null,
+          associate_id: null,
+          members_from: "dirigente",
+        },
+      ],
+      marked: new Set(),
+      branchOrder: SCOUT_BRANCHES,
+      lastDay: "2026-12-12",
+    });
+    expect(groups.map((g) => [g.title, g.rows.map((r) => r.id)])).toEqual([
+      ["DA", ["d2"]],
+      ["Diretoria", ["d1"]],
     ]);
   });
 });

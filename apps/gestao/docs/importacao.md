@@ -848,7 +848,7 @@ Região SC;Região;sim;não
 | `área` (ou `area`, `nome`) |  | texto (até 80) | Nome da área. Na criação, vazio = a sigla. | Diretoria de Métodos Educativos |
 | `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
 | `seção` (ou `secao`) |  | texto (até 60) | Área de uma seção (criada pelo app com a seção): casa por ela. |  |
-| `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela e esta coluna é ignorada. | Giba; Manu |
+| `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas esta coluna é ignorada. | Giba; Manu |
 | `diretorias do controle` (ou `diretorias`) |  | texto (até 400) | Diretorias do Controle que a área acompanha, separadas por `;`. | métodos educativos |
 | `avisos no início` (ou `avisos`) |  | texto (até 200) | Avisos que os membros veem no Início, separados por `;`: associados, financeiro, inventario, educativos. | associados |
 
