@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState } from "react";
 import { IconArrowsExchange, IconLogin2, IconLogout2, IconTrash } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -82,7 +83,7 @@ export function AssociateActions({
       <ActionDialog
         open={open === "desligar"}
         onOpenChange={onOpenChange}
-        title={`Desligar ${associate.name}`}
+        title={`Desligar ${upperCaseName(associate.name)}`}
         action={leaveAssociate}
         submitLabel="Desligar"
         hidden={hidden}
@@ -96,7 +97,7 @@ export function AssociateActions({
       <ActionDialog
         open={open === "excluir"}
         onOpenChange={onOpenChange}
-        title={`Excluir ${associate.name}`}
+        title={`Excluir ${upperCaseName(associate.name)}`}
         action={requestDeletion}
         submitLabel="Excluir cadastro"
         hidden={hidden}
@@ -123,7 +124,7 @@ export function AssociateActions({
       <ActionDialog
         open={open === "reingressar"}
         onOpenChange={onOpenChange}
-        title={`Reingressar ${associate.name}`}
+        title={`Reingressar ${upperCaseName(associate.name)}`}
         action={rejoinAssociate}
         submitLabel="Reingressar"
         hidden={hidden}
@@ -164,7 +165,8 @@ export function PassageDialog({
       hidden={{ associateId }}
       description={
         <>
-          <strong>{name}</strong> · {origin} → {branchLabels[next]}. Informe a data em que ocorreu a passagem.
+          <strong>{upperCaseName(name)}</strong> · {origin} → {branchLabels[next]}. Informe a data em que ocorreu a
+          passagem.
         </>
       }
     >

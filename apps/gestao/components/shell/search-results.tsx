@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Link } from "@geas/ui/components/link";
 import { IconChevronRight } from "@tabler/icons-react";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -89,7 +90,7 @@ export function SearchResults({
                 <li key={person.id} className="border-t first:border-t-0">
                   <Link href={`/associados/${person.id}`} className={ROW_LINK}>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm uppercase">{person.name}</span>
+                      <span className="block truncate text-sm">{upperCaseName(person.name)}</span>
                       <span className="block truncate text-xs text-muted-foreground">{placementLabel(person)}</span>
                     </span>
                     <IconChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

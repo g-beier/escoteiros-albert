@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { IconBuildingBank, IconClipboardCheck, IconFolderExclamation } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { pageSession } from "@/lib/server/session";
@@ -229,7 +230,7 @@ export async function EntriesScreen({
                     .map((method) => ({ value: method.id, label: method.name }))}
                   associates={(entryAssociates ?? [])
                     .filter((associate) => associate.active)
-                    .map((associate) => ({ value: associate.id, label: associate.name }))}
+                    .map((associate) => ({ value: associate.id, label: upperCaseName(associate.name) }))}
                 />
               )}
               <section

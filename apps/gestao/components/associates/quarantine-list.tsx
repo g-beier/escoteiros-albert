@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useActionState } from "react";
 import { IconRestore } from "@tabler/icons-react";
@@ -66,7 +67,7 @@ function QuarantineRow({ item, today }: { item: QuarantinedAssociate; today: str
   return (
     <TableRow>
       <TableCell>
-        <div className="font-medium uppercase">{item.name}</div>
+        <div className="font-medium">{upperCaseName(item.name)}</div>
         <div className="text-xs text-muted-foreground">
           {branchLabels[item.branch]}
           {item.active ? "" : " · desligado"}
@@ -90,7 +91,13 @@ function QuarantineRow({ item, today }: { item: QuarantinedAssociate; today: str
       <TableCell>
         <form action={action}>
           <input type="hidden" name="associateId" value={item.id} />
-          <Button type="submit" variant="outline" size="sm" disabled={pending} aria-label={`Restaurar ${item.name}`}>
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            aria-label={`Restaurar ${upperCaseName(item.name)}`}
+          >
             <IconRestore data-icon="inline-start" /> Restaurar
           </Button>
         </form>

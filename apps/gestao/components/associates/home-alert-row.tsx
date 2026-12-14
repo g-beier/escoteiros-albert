@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { branchLabels, type ScoutBranch } from "@/lib/associates/model";
@@ -47,7 +48,7 @@ export function HomeAssociateAlertRow({
         }
       >
         {children}
-        <RowActionsButton groups={groups} label={`Ações de ${name}`} />
+        <RowActionsButton groups={groups} label={`Ações de ${upperCaseName(name)}`} />
       </RowContextMenu>
       {open && action?.kind === "star" && (
         <StarDeliveryDialog

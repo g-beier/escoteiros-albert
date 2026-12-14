@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { IconArrowsExchange, IconChecks, IconLogout2, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -157,9 +158,7 @@ export function AssociateBulkEdit({
             </summary>
             <ul className="mt-2 max-h-32 overflow-y-auto pl-5 text-sm">
               {targets.map((person) => (
-                <li key={person.id} className="uppercase">
-                  {person.name}
-                </li>
+                <li key={person.id}>{upperCaseName(person.name)}</li>
               ))}
             </ul>
           </details>
@@ -273,7 +272,7 @@ export function AssociateSelect({ id, name }: { id: string; name: string }) {
   if (!selection) return null;
   return (
     <Checkbox
-      aria-label={`Selecionar ${name}`}
+      aria-label={`Selecionar ${upperCaseName(name)}`}
       checked={selection.ids.has(id)}
       onCheckedChange={(on) => selection.toggle(id, on === true)}
     />

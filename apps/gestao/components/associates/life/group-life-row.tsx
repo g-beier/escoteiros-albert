@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import type { Star } from "@/lib/associates/scout-life";
@@ -42,7 +43,7 @@ export function GroupLifeRow({
       >
         {children}
         <div className="flex items-center justify-end gap-1">
-          <RowActionsButton groups={groups} label={`Ações de ${name}`} />
+          <RowActionsButton groups={groups} label={`Ações de ${upperCaseName(name)}`} />
         </div>
       </RowContextMenu>
       {delivery && (

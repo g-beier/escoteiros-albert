@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useActionState, useState } from "react";
 import { IconAlertTriangle, IconAward } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -89,7 +90,7 @@ export function StarDeliveryDialog({
         <>
           {name && (
             <>
-              <strong>{name}</strong>
+              <strong>{upperCaseName(name)}</strong>
               {star.branch && ` · ${lifeBranchShort(star.branch)}`}.{" "}
             </>
           )}

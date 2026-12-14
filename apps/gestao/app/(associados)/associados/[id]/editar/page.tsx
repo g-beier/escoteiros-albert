@@ -1,4 +1,4 @@
-import { upperCaseName } from "@geas/ui/lib/text";
+import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import { notFound, redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -29,7 +29,7 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
           title={`Editar ${upperCaseName(associate.name)}`}
           crumbs={[
             { label: "Associados", href: "/associados" },
-            { label: associate.name, href: `/associados/${id}` },
+            { label: titleCasePt(associate.name), href: `/associados/${id}` },
             { label: "Editar" },
           ]}
           description="Corrija o cadastro, inclusive ramo, seção e equipe; a correção não entra no histórico. A passagem para o ramo seguinte (cerimônia) se registra na página do associado."

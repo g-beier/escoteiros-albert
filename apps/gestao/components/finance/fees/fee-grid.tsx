@@ -291,7 +291,7 @@ export function FeeGrid({
   );
 
   const [reviewing, setReviewing] = useState(false);
-  const names = useMemo(() => new Map(rows.map((r) => [r.associate.id, r.associate.name])), [rows]);
+  const names = useMemo(() => new Map(rows.map((r) => [r.associate.id, upperCaseName(r.associate.name)])), [rows]);
   function undo(items: { associateId: string; year: number; month: number; splitId: string }[]) {
     startTransition(async () => {
       const result = await undoFeeSuggestions(items);
@@ -1331,7 +1331,7 @@ function ExemptionDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              Isentar {row?.associate.name} em {year}?
+              Isentar {row && upperCaseName(row.associate.name)} em {year}?
             </DialogTitle>
             <DialogDescription>
               Quem é isento sai da grade (aparece com “Mostrar isentos”) e não conta como atrasado. Vale só para {year}.

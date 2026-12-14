@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useState } from "react";
 import { Button, buttonVariants } from "@geas/ui/components/button";
@@ -248,13 +249,13 @@ export function AssociateForm({
                   <option value="">Cadastrar novo familiar</option>
                   {relatives.map((relative) => (
                     <option key={relative.id} value={relative.id}>
-                      {relative.name}
+                      {upperCaseName(relative.name)}
                     </option>
                   ))}
                 </select>
               </Field>
               <Field id={`family-name-${row}`} label="Nome do novo familiar">
-                <Input id={`family-name-${row}`} name={`familyName${row}`} maxLength={120} />
+                <Input id={`family-name-${row}`} name={`familyName${row}`} maxLength={120} className="uppercase" />
               </Field>
               <Field id={`family-kinship-${row}`} label="Parentesco">
                 <select

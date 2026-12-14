@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
@@ -443,10 +444,10 @@ function AssociateLine({
         <span className="flex min-w-0 items-center gap-2">
           <Link
             href={`/associados/${associate.id}`}
-            title={associate.name}
-            className="min-w-0 truncate font-medium uppercase hover:underline"
+            title={upperCaseName(associate.name)}
+            className="min-w-0 truncate font-medium hover:underline"
           >
-            {associate.name}
+            {upperCaseName(associate.name)}
           </Link>
           {associate.review_status === "para_revisar" && (
             <Badge variant="caution" className="shrink-0">

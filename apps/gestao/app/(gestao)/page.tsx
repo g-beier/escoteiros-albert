@@ -2,6 +2,7 @@ import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
 import { Link } from "@geas/ui/components/link";
+import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
 import {
@@ -161,7 +162,7 @@ export default async function Home({
       <HomeAssociateAlertRow
         key={transition.associateId}
         id={transition.associateId}
-        name={transition.name}
+        name={upperCaseName(transition.name)}
         today={today}
         canRead={associatesFull}
         action={
@@ -172,7 +173,7 @@ export default async function Home({
           href={associatesFull ? `/associados/${transition.associateId}` : undefined}
           className="block min-w-0 flex-1 px-4 py-2 text-sm"
         >
-          <span className="block truncate uppercase">{transition.name}</span>
+          <span className="block truncate">{upperCaseName(transition.name)}</span>
           <span className="block text-xs text-muted-foreground">
             {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
           </span>
@@ -583,7 +584,7 @@ export default async function Home({
                     canCreateDebt={member.finance.canReview}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate uppercase">{e.name}</span>
+                      <span className="block truncate">{upperCaseName(e.name)}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
                       </span>
@@ -612,7 +613,7 @@ export default async function Home({
                   <HomeAssociateAlertRow
                     key={s.associateId}
                     id={s.associateId}
-                    name={s.name}
+                    name={upperCaseName(s.name)}
                     today={today}
                     canRead={associatesFull}
                     action={
@@ -625,7 +626,7 @@ export default async function Home({
                     >
                       <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
                       <span className="min-w-28 flex-1">
-                        <span className="block truncate uppercase">{s.name}</span>
+                        <span className="block truncate">{upperCaseName(s.name)}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
                         </span>
@@ -666,7 +667,7 @@ export default async function Home({
                         <IconStar className="size-4 shrink-0 text-primary" aria-hidden />
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate uppercase">{date.name}</span>
+                        <span className="block truncate">{upperCaseName(date.name)}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {date.kind === "aniversario"
                             ? `${date.years} anos`

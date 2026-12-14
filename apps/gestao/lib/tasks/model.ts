@@ -1,6 +1,6 @@
 import type { HomeAlertModule } from "./home-alert-modules";
 import type { Directorate } from "@/lib/associates/controls";
-import { titleCasePt } from "@geas/ui/lib/text";
+import { shortPersonName } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
 
@@ -154,8 +154,7 @@ export type TaskOrigin =
   { kind: "indicador"; code: string } | { kind: "calendario" } | { kind: "documento"; label: string };
 
 /** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
-export const personShortName = (name: string, nickname?: string | null) =>
-  titleCasePt(nickname?.trim() || name.trim().split(/\s+/)[0] || name);
+export const personShortName = shortPersonName;
 
 /**
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,

@@ -7,7 +7,7 @@
 // Parte 2, por seção: cada jovem com os seus familiares. O familiar aparece completo sob o jovem "casa" e, nos
 // demais, com "Ver <jovem casa>" (célula mesclada quando todos os familiares do jovem apontam para a mesma casa).
 
-import { titleCasePt } from "@geas/ui/lib/text";
+import { shortPersonName } from "@geas/ui/lib/text";
 import { isFunctionActive, type AssociateFunction } from "./controls";
 import { branchLabels, SECTION_BRANCHES, type AssociateProfile, type ScoutBranch, type SectionItem } from "./model";
 import { guardianOrder, relativeHomes, type RelativeLink } from "./relatives";
@@ -80,8 +80,7 @@ const asName = (a: AssociateProfile, bold = false): Doc10Name => ({
 });
 
 /** Nome curto para o "Ver": apelido ou primeiro nome. */
-export const shortName = (a: Pick<AssociateProfile, "name" | "nickname">) =>
-  titleCasePt(a.nickname?.trim() || a.name.trim().split(/\s+/)[0] || "");
+export const shortName = (a: Pick<AssociateProfile, "name" | "nickname">) => shortPersonName(a.name, a.nickname);
 
 /** Linhas da seção: nomes + vazias, com mínimos; as duas colunas (adultos | jovens) com a mesma altura. */
 export function sectionRows(adults: number, definitive: number, provisional: number) {

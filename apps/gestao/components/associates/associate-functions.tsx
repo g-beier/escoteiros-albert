@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
@@ -143,7 +144,7 @@ export function AssociateFunctions({
           {open?.kind === "nova" && (
             <FunctionDialog
               onOpenChange={close}
-              title={`Nova função de ${associateName}`}
+              title={`Nova função de ${upperCaseName(associateName)}`}
               sections={sections}
               today={today}
               hidden={{ associateId }}

@@ -9,6 +9,7 @@
 // Adultos: colunas = lançamentos do Editor (data + rótulo), linhas = escotistas por seção, depois os demais adultos
 // pela primeira área das Ações de que fazem parte; dentro da área, pela próxima área de cada um (ordem das Ações). Percentual = SIM / (SIM + NÃO) no ano.
 
+import { shortPersonName } from "@geas/ui/lib/text";
 import { isFunctionActive, type AssociateFunction } from "@/lib/associates/controls";
 import { nextBranch, type ScoutBranch } from "@/lib/associates/model";
 
@@ -398,10 +399,8 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
 };
 
 /** Apelido, senão o primeiro nome (como nas Ações). */
-export function shortName(person: Pick<PersonHistory, "name" | "nickname">) {
-  const raw = person.nickname?.trim() || person.name.trim().split(/\s+/)[0] || person.name;
-  return raw.charAt(0).toLocaleUpperCase("pt-BR") + raw.slice(1).toLocaleLowerCase("pt-BR");
-}
+export const shortName = (person: Pick<PersonHistory, "name" | "nickname">) =>
+  shortPersonName(person.name, person.nickname);
 
 /** SIM / (SIM + NÃO), arredondado; null sem nenhum dos dois. */
 export function presencePercent(marks: (AnyMark | null | undefined)[]): number | null {
