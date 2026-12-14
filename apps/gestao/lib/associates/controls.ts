@@ -1,3 +1,4 @@
+import { titleCasePt } from "@geas/ui/lib/text";
 import { compareSections, type ScoutBranch } from "./model";
 
 // Controle de dados pessoais (Doc 22, migration 041): itens de controle por diretoria, situação de cada item por
@@ -95,6 +96,37 @@ export const functionKindLabels: Record<FunctionKind, string> = {
   contribuinte: "Contribuinte",
   comissao_fiscal: "Comissão Fiscal",
 };
+/**
+ * Sugestões do campo Cargo por tipo de função (o campo continua livre: são só atalhos), na caixa dos nomes
+ * (`titleCasePt`: iniciais maiúsculas, "de" em minúsculas).
+ */
+const titleSuggestions: Record<FunctionKind, readonly string[]> = {
+  escotista: ["Chefe de Seção", "Assistente", "Instrutor"],
+  dirigente: [
+    "Diretor-Presidente",
+    "Vice-Presidente",
+    "Diretor Administrativo",
+    "Diretor Administrativo Adjunto",
+    "Diretor Financeiro",
+    "Diretor Financeiro Adjunto",
+    "Diretor de Métodos Educativos",
+    "Diretor de Métodos Educativos Adjunto",
+    "Diretor de Patrimônio",
+    "Diretor de Patrimônio Adjunto",
+    "Diretor de Relações Institucionais",
+    "Diretor de Relações Institucionais Adjunto",
+    "Diretor de Comunicação",
+    "Diretor de Comunicação Adjunto",
+  ],
+  honorifico: [],
+  colaborador: [],
+  contribuinte: [],
+  comissao_fiscal: ["Membro", "Presidente"],
+};
+export const FUNCTION_TITLE_SUGGESTIONS = Object.fromEntries(
+  Object.entries(titleSuggestions).map(([kind, titles]) => [kind, titles.map(titleCasePt)]),
+) as unknown as Record<FunctionKind, readonly string[]>;
+
 export const isFunctionKind = (value: string): value is FunctionKind =>
   (FUNCTION_KINDS as readonly string[]).includes(value);
 

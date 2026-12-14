@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { titleCasePt } from "@geas/ui/lib/text";
 import {
   activeFunctionKinds,
+  FUNCTION_TITLE_SUGGESTIONS,
   addMonths,
   associateAudiences,
   audienceFromSlug,
@@ -389,5 +391,13 @@ describe("relativesOnce", () => {
         { person: youth("y"), relatives: [relative("x")] },
       ])[1].relatives,
     ).toHaveLength(1);
+  });
+});
+
+describe("FUNCTION_TITLE_SUGGESTIONS", () => {
+  it("sugestões na caixa dos nomes: iniciais maiúsculas, partículas em minúsculas", () => {
+    for (const titles of Object.values(FUNCTION_TITLE_SUGGESTIONS))
+      for (const title of titles) expect(title).toBe(titleCasePt(title));
+    expect(FUNCTION_TITLE_SUGGESTIONS.escotista[0]).toBe("Chefe de Seção");
   });
 });
