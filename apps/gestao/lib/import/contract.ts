@@ -35,12 +35,14 @@ export type FileKind =
   | "secoes"
   | "itens-controle"
   | "pessoas"
+  | "movimentacoes"
   | "funcoes"
   | "responsaveis"
   | "controle"
   | "vida-escoteira"
   | "frequencia-jovens"
   | "frequencia-adultos"
+  | "frequencia-config"
   | "inventario-familias"
   | "inventario-divisoes"
   | "inventario-lotes"
@@ -190,6 +192,19 @@ export const AUDIENCE_INITIAL_CHOICES: readonly Choice[] = [
     (choice) =>
       choice.value === "nao" ? { ...choice, label: "não (resposta)", aliases: ["nao resposta", "negativa"] } : choice,
   ),
+];
+
+export const MOVEMENT_CHOICES: readonly Choice[] = [
+  { value: "entrada", label: "entrada" },
+  { value: "saida", label: "saída", aliases: ["saida", "desligamento"] },
+];
+
+/** Origem do período da vida escoteira (`associate_life_periods.source`, `LIFE_SOURCES`). */
+export const LIFE_SOURCE_CHOICES: readonly Choice[] = [
+  { value: "planilha", label: "planilha" },
+  { value: "cadastro", label: "cadastro" },
+  { value: "automatico", label: "automático", aliases: ["automatico"] },
+  { value: "manual", label: "manual" },
 ];
 
 export const LIFE_KIND_CHOICES: readonly Choice[] = [
@@ -740,6 +755,54 @@ export const FILES: readonly FileSpec[] = [
     ],
   },
   {
+    kind: "movimentacoes",
+    file: "movimentacoes.csv",
+    title: "Associados: entradas e saídas do grupo",
+    module: "associados",
+    row: "entrada ou saída de uma pessoa",
+    key: "pessoa",
+    reimport:
+      "Para cada pessoa do arquivo, as linhas dela substituem todas as entradas e saídas do app; a situação (ativo ou desligado) segue a última.",
+    columns: [
+      ...personColumns(),
+      {
+        key: "date",
+        header: "data",
+        type: { kind: "data" },
+        required: "sempre",
+        help: "Data da entrada ou da saída.",
+        example: "05/03/2022",
+      },
+      {
+        key: "kind",
+        header: "tipo",
+        type: list(MOVEMENT_CHOICES),
+        required: "sempre",
+        help: "entrada ou saída.",
+        example: "entrada",
+      },
+      {
+        key: "reason",
+        header: "motivo",
+        type: text(120, 1),
+        help: "Motivo (da saída, em geral).",
+        example: "",
+      },
+    ],
+    example: {
+      header: ["pessoa id", "pessoa", "nascimento", "data", "tipo", "motivo"],
+      rows: [
+        ["", "Bruno Lima", "02/09/2012", "05/03/2022", "entrada", ""],
+        ["", "Bruno Lima", "02/09/2012", "20/12/2025", "saída", "Mudou de cidade"],
+        ["", "Bruno Lima", "02/09/2012", "07/02/2026", "entrada", "Voltou"],
+      ],
+    },
+    notes: [
+      "Use para levar o histórico completo (quem saiu e voltou). `pessoas.csv` continua criando a entrada (e a saída) de quem não vier aqui.",
+      "A primeira linha de cada pessoa é uma entrada; depois, entrada e saída se alternam. A frequência usa essas datas para saber quem estava no grupo.",
+    ],
+  },
+  {
     kind: "funcoes",
     file: "funcoes.csv",
     title: "Funções dos adultos",
@@ -1042,6 +1105,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Estrela: data da entrega do certificado.",
         example: "",
       },
+      {
+        key: "source",
+        header: "origem",
+        type: list(LIFE_SOURCE_CHOICES),
+        help: "Período: de onde veio (planilha, cadastro, automático = segue o cadastro, manual). Padrão: planilha.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -1059,6 +1129,7 @@ export const FILES: readonly FileSpec[] = [
         "descrição",
         "estrela",
         "entregue em",
+        "origem",
       ],
       rows: [
         [
@@ -1076,11 +1147,12 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
-        ["", "Bruno Lima", "02/09/2012", "período", "escoteiro", "03/2023", "", "", "", "", "", "", "", ""],
-        ["", "Bruno Lima", "02/09/2012", "exclusão", "", "04/2024", "08/2024", "", "licença", "", "", "", "", ""],
-        ["", "Bruno Lima", "02/09/2012", "evento", "", "", "", "", "", "10/11/2024", "Lis de Ouro", "", "", ""],
-        ["", "Bruno Lima", "02/09/2012", "estrela", "", "", "", "", "", "", "", "", "1", "20/06/2021"],
+        ["", "Bruno Lima", "02/09/2012", "período", "escoteiro", "03/2023", "", "", "", "", "", "", "", "", ""],
+        ["", "Bruno Lima", "02/09/2012", "exclusão", "", "04/2024", "08/2024", "", "licença", "", "", "", "", "", ""],
+        ["", "Bruno Lima", "02/09/2012", "evento", "", "", "", "", "", "10/11/2024", "Lis de Ouro", "", "", "", ""],
+        ["", "Bruno Lima", "02/09/2012", "estrela", "", "", "", "", "", "", "", "", "1", "20/06/2021", ""],
         [
           "",
           "Bruno Lima",
@@ -1094,6 +1166,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "Ficha antiga cita acampamento regional em 2021.",
+          "",
           "",
           "",
         ],
@@ -1200,6 +1273,56 @@ export const FILES: readonly FileSpec[] = [
       ],
     },
     notes: ["Linha sem pessoa só cria o lançamento (útil para a agenda do ano)."],
+  },
+  {
+    kind: "frequencia-config",
+    file: "frequencia-config.csv",
+    title: "Frequência: período do ano e destaque dos adultos",
+    module: "associados",
+    row: "ano",
+    key: "ano",
+    reimport: "Grava o período de cada ano e o destaque do grupo; célula vazia não muda, nunca apaga.",
+    columns: [
+      {
+        key: "year",
+        header: "ano",
+        type: { kind: "inteiro", min: 2000, max: 2100 },
+        required: "sempre",
+        help: "Ano.",
+        example: "2026",
+      },
+      {
+        key: "start",
+        header: "primeiro sábado",
+        aliases: ["inicio", "início"],
+        type: { kind: "data" },
+        help: "Primeiro dia das atividades dos jovens no ano (a grade mostra os sábados do primeiro ao último). Vem com o último sábado.",
+        example: "07/02/2026",
+      },
+      {
+        key: "end",
+        header: "último sábado",
+        aliases: ["ultimo sabado", "fim"],
+        type: { kind: "data" },
+        help: "Último dia das atividades dos jovens no ano.",
+        example: "12/12/2026",
+      },
+      {
+        key: "highlight",
+        header: "destaque adultos",
+        aliases: ["destaque adultos %", "destaque"],
+        type: { kind: "inteiro", min: 1, max: 100 },
+        help: "Percentual de presença dos adultos abaixo do qual a grade destaca em vermelho (vale para o grupo; a primeira linha preenchida vale).",
+        example: "75",
+      },
+    ],
+    example: {
+      header: ["ano", "primeiro sábado", "último sábado", "destaque adultos"],
+      rows: [
+        ["2026", "07/02/2026", "12/12/2026", "75"],
+        ["2027", "06/02/2027", "11/12/2027", ""],
+      ],
+    },
   },
   {
     kind: "inventario-familias",
@@ -1821,7 +1944,7 @@ export const FILES: readonly FileSpec[] = [
       ],
     },
     notes: [
-      "A simples transferência (`1.0`, `2.0`) já existe e não é criada por aqui.",
+      "A simples transferência (`1.0`, `2.0`) já existe e não é criada por aqui: a linha dela só muda nome, conta contábil e ativa.",
       "Uma rubrica nova pode ser usada em lancamentos.csv e dividas.csv do mesmo envio.",
     ],
   },
@@ -2020,6 +2143,28 @@ export const FILES: readonly FileSpec[] = [
         help: "Rubrica das mensalidades (código), usada nas dívidas de mês não pago.",
         example: "1.1",
       },
+      {
+        key: "registrationAmount",
+        header: "registro valor",
+        aliases: ["valor do registro"],
+        type: { kind: "dinheiro" },
+        help: "Valor do registro anual na UEB (vale para o grupo; a primeira linha preenchida vale).",
+        example: "",
+      },
+      {
+        key: "registrationExpense",
+        header: "registro rubrica despesa",
+        type: text(200),
+        help: "Rubrica de despesa (código) do pagamento do registro à UEB.",
+        example: "",
+      },
+      {
+        key: "registrationIncome",
+        header: "registro rubrica receita",
+        type: text(200),
+        help: "Rubrica de receita (código) do registro cobrado do associado.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -2032,8 +2177,11 @@ export const FILES: readonly FileSpec[] = [
         "vencimento",
         "dia",
         "rubrica",
+        "registro valor",
+        "registro rubrica despesa",
+        "registro rubrica receita",
       ],
-      rows: [["2026", "50,00", "10", "31/03/2026", "20", "2", "dia fixo", "10", "1.1"]],
+      rows: [["2026", "50,00", "10", "31/03/2026", "20", "2", "dia fixo", "10", "1.1", "95,00", "2.1", "1.2"]],
     },
   },
   {

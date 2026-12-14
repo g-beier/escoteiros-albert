@@ -38,11 +38,18 @@ ZIP inteiro, sem descompactar), recria os dados num banco novo com os mesmos ids
 "igual". Cada arquivo só grava com o papel que ele pede (Editor de Associados/Inventário/Ações, Administrador do
 Financeiro).
 
-- Ficam de fora: histórico de alterações, situação "para revisar" (tudo entra revisado), extrato OFX e conciliação,
-  itens vendidos da Lojinha nos lançamentos, recibos e anexos, preferências de cada usuário.
+- Ficam de fora: usuários e acessos (cadastre de novo em Usuários), histórico de alterações, situação "para revisar"
+  (tudo entra revisado), extrato OFX e conciliação, itens vendidos da Lojinha nos lançamentos, recibos e anexos,
+  preferências de cada usuário, histórico de movimentações do inventário e os apelidos escolhidos na conversão do Doc 04.
+  A lista completa, tabela por tabela, está em `lib/import/coverage.ts`.
 - O inventário continua substituindo tudo (só sem movimentações feitas no app).
-- Itens de controle sem situação: num banco novo, a pessoa criada recebe a situação inicial do item (regra do app),
-  mesmo que no banco de origem a célula estivesse vazia.
+- Vão também: entradas e saídas de cada pessoa com as datas (`movimentacoes.csv`, a frequência usa), o período das
+  atividades e o destaque dos adultos (`frequencia-config.csv`), o registro na UEB (`mensalidades-config.csv`), a
+  origem dos períodos da vida escoteira e o controle completo: quem já saiu, data e validade de cada situação
+  (`ok em 01/02/2026 até 01/02/2027`) e `vazio` onde a pessoa não tinha situação (sem ele, o cadastro criaria a
+  inicial do item).
+- Conferência: `npm run export:check --workspace=@geas/gestao` exporta o banco local, importa num banco vazio
+  (`geas_export_check`, apagado no fim) e compara tabela por tabela; mostra só nomes de tabela, colunas e contagens.
 - Conta, forma de pagamento ou rubrica inativa entra ativa e é desativada no fim do envio, para os lançamentos
   antigos do mesmo envio poderem usá-la.
 
@@ -235,6 +242,32 @@ id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situa
 ;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;
 ```
 
+### `movimentacoes.csv`: Associados: entradas e saídas do grupo
+
+- **Uma linha por:** entrada ou saída de uma pessoa.
+- **Identificação:** pessoa.
+- **Reimportar:** Para cada pessoa do arquivo, as linhas dela substituem todas as entradas e saídas do app; a situação (ativo ou desligado) segue a última.
+- Use para levar o histórico completo (quem saiu e voltou). `pessoas.csv` continua criando a entrada (e a saída) de quem não vier aqui.
+- A primeira linha de cada pessoa é uma entrada; depois, entrada e saída se alternam. A frequência usa essas datas para saber quem estava no grupo.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
+| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
+| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
+| `data` | sim | data dd/mm/aaaa | Data da entrada ou da saída. | 05/03/2022 |
+| `tipo` | sim | `entrada`, `saída` | entrada ou saída. | entrada |
+| `motivo` |  | texto (até 120) | Motivo (da saída, em geral). |  |
+
+Exemplo:
+
+```csv
+pessoa id;pessoa;nascimento;data;tipo;motivo
+;Bruno Lima;02/09/2012;05/03/2022;entrada;
+;Bruno Lima;02/09/2012;20/12/2025;saída;Mudou de cidade
+;Bruno Lima;02/09/2012;07/02/2026;entrada;Voltou
+```
+
 ### `funcoes.csv`: Funções dos adultos
 
 - **Uma linha por:** função de um adulto (quem tem duas funções tem duas linhas).
@@ -339,17 +372,18 @@ adulto;;Carla Dias;21/11/1985;;;desatualizado;ok;2025
 | `descrição` (ou `descricao`, `texto`) | se anotação; exclusão com motivo outro | texto (até 1000) | Evento: detalhe. Exclusão: observação. Anotação: o texto (várias linhas de anotação se juntam). |  |
 | `estrela` | se estrela | inteiro 1–99 | Número da estrela de atividade. |  |
 | `entregue em` |  | data dd/mm/aaaa | Estrela: data da entrega do certificado. |  |
+| `origem` |  | `planilha`, `cadastro`, `automático`, `manual` | Período: de onde veio (planilha, cadastro, automático = segue o cadastro, manual). Padrão: planilha. |  |
 
 Exemplo:
 
 ```csv
-pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;título;descrição;estrela;entregue em
-;Bruno Lima;02/09/2012;período;lobinho;02/2020;02/2023;Grupo Escoteiro Exemplo;;;;;;
-;Bruno Lima;02/09/2012;período;escoteiro;03/2023;;;;;;;;
-;Bruno Lima;02/09/2012;exclusão;;04/2024;08/2024;;licença;;;;;
-;Bruno Lima;02/09/2012;evento;;;;;;10/11/2024;Lis de Ouro;;;
-;Bruno Lima;02/09/2012;estrela;;;;;;;;;1;20/06/2021
-;Bruno Lima;02/09/2012;anotação;;;;;;;;Ficha antiga cita acampamento regional em 2021.;;
+pessoa id;pessoa;nascimento;tipo;ramo;início;fim;outro grupo;motivo;data;título;descrição;estrela;entregue em;origem
+;Bruno Lima;02/09/2012;período;lobinho;02/2020;02/2023;Grupo Escoteiro Exemplo;;;;;;;
+;Bruno Lima;02/09/2012;período;escoteiro;03/2023;;;;;;;;;
+;Bruno Lima;02/09/2012;exclusão;;04/2024;08/2024;;licença;;;;;;
+;Bruno Lima;02/09/2012;evento;;;;;;10/11/2024;Lis de Ouro;;;;
+;Bruno Lima;02/09/2012;estrela;;;;;;;;;1;20/06/2021;
+;Bruno Lima;02/09/2012;anotação;;;;;;;;Ficha antiga cita acampamento regional em 2021.;;;
 ```
 
 ### `frequencia-jovens.csv`: Frequência dos jovens
@@ -401,6 +435,27 @@ data;lançamento;pessoa id;pessoa;nascimento;marca
 05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM
 05/01/2026;Reunião diretoria;;Bruno Lima;;-
 17/01/2026;Acamp. adultos;;;;
+```
+
+### `frequencia-config.csv`: Frequência: período do ano e destaque dos adultos
+
+- **Uma linha por:** ano.
+- **Identificação:** ano.
+- **Reimportar:** Grava o período de cada ano e o destaque do grupo; célula vazia não muda, nunca apaga.
+
+| Coluna | Obrigatória | Valores | O que é | Exemplo |
+|---|---|---|---|---|
+| `ano` | sim | inteiro 2000–2100 | Ano. | 2026 |
+| `primeiro sábado` (ou `inicio`, `início`) |  | data dd/mm/aaaa | Primeiro dia das atividades dos jovens no ano (a grade mostra os sábados do primeiro ao último). Vem com o último sábado. | 07/02/2026 |
+| `último sábado` (ou `ultimo sabado`, `fim`) |  | data dd/mm/aaaa | Último dia das atividades dos jovens no ano. | 12/12/2026 |
+| `destaque adultos` (ou `destaque adultos %`, `destaque`) |  | inteiro 1–100 | Percentual de presença dos adultos abaixo do qual a grade destaca em vermelho (vale para o grupo; a primeira linha preenchida vale). | 75 |
+
+Exemplo:
+
+```csv
+ano;primeiro sábado;último sábado;destaque adultos
+2026;07/02/2026;12/12/2026;75
+2027;06/02/2027;11/12/2027;
 ```
 
 ### `inventario-familias.csv`: Inventário: famílias de materiais
@@ -523,7 +578,7 @@ GEAS-001-0001;B1;Barraca iglu 4 pessoas;001;Barracas;Almoxarifado › Barracas;b
 - **Uma linha por:** rubrica.
 - **Identificação:** código (`1.1`); as raízes 1 Receitas e 2 Despesas já existem.
 - **Reimportar:** Atualiza as rubricas com o mesmo código e cria as que faltam (a rubrica pai pelo código); nunca apaga.
-- A simples transferência (`1.0`, `2.0`) já existe e não é criada por aqui.
+- A simples transferência (`1.0`, `2.0`) já existe e não é criada por aqui: a linha dela só muda nome, conta contábil e ativa.
 - Uma rubrica nova pode ser usada em lancamentos.csv e dividas.csv do mesmo envio.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
@@ -608,12 +663,15 @@ Dinheiro;Caixa;sim
 | `vencimento` |  | `dia fixo`, `dia útil`, `fim do mês` | Regra de vencimento do grupo (vale para todos os anos; a primeira linha preenchida vale). | dia fixo |
 | `dia` (ou `dia do vencimento`) |  | inteiro 1–28 | Dia do vencimento (dia fixo ou dia útil). | 10 |
 | `rubrica` |  | texto (até 200) | Rubrica das mensalidades (código), usada nas dívidas de mês não pago. | 1.1 |
+| `registro valor` (ou `valor do registro`) |  | valor 1.234,56 | Valor do registro anual na UEB (vale para o grupo; a primeira linha preenchida vale). |  |
+| `registro rubrica despesa` |  | texto (até 200) | Rubrica de despesa (código) do pagamento do registro à UEB. |  |
+| `registro rubrica receita` |  | texto (até 200) | Rubrica de receita (código) do registro cobrado do associado. |  |
 
 Exemplo:
 
 ```csv
-ano;valor mensal;desconto anual;prazo do anual;desconto irmãos;irmão a partir de;vencimento;dia;rubrica
-2026;50,00;10;31/03/2026;20;2;dia fixo;10;1.1
+ano;valor mensal;desconto anual;prazo do anual;desconto irmãos;irmão a partir de;vencimento;dia;rubrica;registro valor;registro rubrica despesa;registro rubrica receita
+2026;50,00;10;31/03/2026;20;2;dia fixo;10;1.1;95,00;2.1;1.2
 ```
 
 ### `mensalidades-associados.csv`: Financeiro: mensalidades, casos de cada associado no ano

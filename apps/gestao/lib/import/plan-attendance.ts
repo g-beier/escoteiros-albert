@@ -148,3 +148,56 @@ export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFi
   }
   return plan;
 }
+
+// frequencia-config.csv ---------------------------------------------------------------------------------------------
+
+export function planAttendanceConfig(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  const attendance = ctx.state.attendance ?? EMPTY_ATTENDANCE;
+  const seen = new Map<number, number>();
+  let highlightDone = false;
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const year = v.year as number | undefined;
+    const start = str(v, "start");
+    const end = str(v, "end");
+    if (year !== undefined && seen.has(year)) errors.push(`mesmo ano da linha ${seen.get(year)}`);
+    if (!start !== !end) errors.push("informe o primeiro e o último sábado");
+    if (start && end && start > end) errors.push("primeiro sábado depois do último");
+    if (year !== undefined && start && end && (Number(start.slice(0, 4)) !== year || Number(end.slice(0, 4)) !== year))
+      errors.push(`as datas precisam ser de ${year}`);
+    const label = String(year ?? `linha ${row.line}`);
+    if (errors.length || year === undefined) {
+      plan.rows.push(errorRow(row, label, errors));
+      continue;
+    }
+    seen.set(year, row.line);
+    const changes: Change[] = [];
+    const payload: Record<string, unknown> = { line: row.line, year };
+    const current = attendance.periods?.find((p) => p.year === year);
+    if (start && end && (current?.starts !== start || current?.ends !== end)) {
+      changes.push({
+        field: "período",
+        before: current ? `${dayLabel(current.starts)} – ${dayLabel(current.ends)}` : "",
+        after: `${dayLabel(start)} – ${dayLabel(end)}`,
+      });
+      Object.assign(payload, { starts: start, ends: end });
+    }
+    if (!highlightDone && v.highlight !== undefined) {
+      highlightDone = true;
+      if (v.highlight !== (attendance.highlight ?? null)) {
+        changes.push({
+          field: "destaque adultos",
+          before: attendance.highlight == null ? "" : `${attendance.highlight}%`,
+          after: `${v.highlight}%`,
+        });
+        payload.highlight = v.highlight;
+      }
+    }
+    const action: RowAction = !changes.length ? "igual" : current || !payload.starts ? "atualiza" : "nova";
+    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
+    if (changes.length) plan.payload.push(payload);
+  }
+  return plan;
+}

@@ -4564,12 +4564,14 @@ begin
       when 'secoes' then public.import_sections(p_group_id, rows)
       when 'itens-controle' then public.import_control_items(p_group_id, rows)
       when 'pessoas' then public.import_people(p_group_id, rows)
+      when 'movimentacoes' then public.import_movements(p_group_id, rows)
       when 'funcoes' then public.import_functions(p_group_id, rows)
       when 'responsaveis' then public.import_relatives(p_group_id, rows)
       when 'controle' then public.import_controls(p_group_id, rows)
       when 'vida-escoteira' then public.import_life(p_group_id, rows)
       when 'frequencia-jovens' then public.import_attendance_youth(p_group_id, rows)
       when 'frequencia-adultos' then public.import_attendance_adult(p_group_id, rows)
+      when 'frequencia-config' then public.import_attendance_config(p_group_id, rows)
       when 'inventario-familias' then public.import_inventory_families(p_group_id, rows)
       when 'inventario-divisoes' then public.import_inventory_divisions(p_group_id, rows)
       when 'inventario-lotes' then public.import_inventory_lots(p_group_id, rows)
@@ -4832,7 +4834,12 @@ BEGIN
         status := (c->>'status')::public.control_status;
         keeps := status IS NULL OR status = 'ok';
         BEGIN
-          IF person IS NOT NULL THEN
+          -- `vazio`: sem situação no item (apaga a que houver, inclusive a inicial do cadastro)
+          IF (c->>'clear')::boolean THEN
+            IF person IS NOT NULL THEN PERFORM public.control_status_clear(person, item.id);
+            ELSE PERFORM public.control_status_clear_relative(relative, item.id);
+            END IF;
+          ELSIF person IS NOT NULL THEN
             PERFORM public.control_status_set(person, item.id, status,
               COALESCE(
                 public.import_date(c, 'statusDate'),
@@ -4981,6 +4988,11 @@ begin
       if r ? 'settings' then
         perform public.set_fee_settings(p_group_id, (r->'settings'->>'dueRule')::public.fee_due_rule, (r->'settings'->>'dueDay')::int,
           public.import_category_id(p_group_id, r->'settings'));
+      end if;
+      if r ? 'registration' then
+        perform public.set_registration_settings(p_group_id, (r->'registration'->>'amount')::int,
+          public.import_category_id(p_group_id, r->'registration', 'expense'),
+          public.import_category_id(p_group_id, r->'registration', 'income'));
       end if;
     exception when others then
       raise exception '%', public.err('mensalidades_config_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -8444,8 +8456,11 @@ begin
     p_end := nullif(item->>'ended_on', '')::date;
     clean_place := nullif(btrim(coalesce(item->>'place', '')), '');
     perform public.life_period_check(a.id, p_branch, p_start, p_end, clean_place, null);
+    -- Importação (exportar tudo → importar): o período volta com a origem que tinha (coluna `origem`).
     insert into public.associate_life_periods(group_id, associate_id, branch, started_on, ended_on, place, source, created_by)
-    values (a.group_id, a.id, p_branch, p_start, p_end, clean_place, p_source, auth.uid());
+    values (a.group_id, a.id, p_branch, p_start, p_end, clean_place,
+      case when current_setting('geas.importing', true) = 'on' and item->>'source' in ('manual', 'automatico', 'cadastro', 'planilha')
+        then item->>'source' else p_source end, auth.uid());
     total := total + 1;
   end loop;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -25011,6 +25026,76 @@ $$;
 
 --
 -- Name: import_attendance_adult(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- movimentacoes.csv: para cada pessoa, as entradas e saídas do arquivo substituem as do app (a situação segue a última).
+CREATE FUNCTION public.import_movements(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  m jsonb;
+  person uuid;
+  step int;
+  before_state jsonb;
+  people int := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      person := public.import_cited_associate(p_group_id, r);
+      select coalesce(jsonb_agg(jsonb_build_object('date', movement_date, 'kind', kind, 'reason', reason)
+        order by movement_date, created_at), '[]') into before_state
+      from public.associate_movements where associate_id = person;
+      delete from public.associate_movements where associate_id = person;
+      step := 0;
+      for m in select value from jsonb_array_elements(r->'movements') loop
+        -- created_at crescente: no mesmo dia, a ordem do arquivo decide a última
+        insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason, created_by, created_at)
+        values (p_group_id, person, (m->>'date')::date, (m->>'kind')::public.associate_movement_kind,
+          nullif(btrim(coalesce(m->>'reason', '')), ''), auth.uid(), now() + make_interval(secs => step / 1000000.0));
+        step := step + 1;
+      end loop;
+      insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+      values (p_group_id, auth.uid(), 'associate.movements_imported', 'associate', person::text,
+        jsonb_build_object('before', before_state, 'after', r->'movements'));
+      people := people + 1;
+    exception when others then
+      raise exception '%', public.err('movimentacoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('pessoas', people);
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.import_movements(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+-- frequencia-config.csv: período de cada ano e destaque dos adultos, pelas funções auditadas; nunca apaga.
+CREATE FUNCTION public.import_attendance_config(p_group_id uuid, p_rows jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r jsonb;
+  done int := 0;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  for r in select value from jsonb_array_elements(p_rows) loop
+    begin
+      if r ? 'starts' then
+        perform public.attendance_period_set(p_group_id, (r->>'year')::int, public.import_date(r, 'starts'), public.import_date(r, 'ends'));
+      end if;
+      if r ? 'highlight' then perform public.attendance_settings_set(p_group_id, (r->>'highlight')::int); end if;
+      done := done + 1;
+    exception when others then
+      raise exception '%', public.err('frequencia_config_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
+    end;
+  end loop;
+  return jsonb_build_object('anos', done);
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.import_attendance_config(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
 -- frequencia-adultos.csv: o lançamento é data + rótulo (cria o que falta); marcas em lote por valor.
 --
 

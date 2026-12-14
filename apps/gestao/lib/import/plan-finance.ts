@@ -58,6 +58,20 @@ export function incomeCategory(ctx: PlanContext, text: string, errors: string[])
 export const categoryPayload = (category: CategoryRef, key = "category") =>
   category.id ? { [`${key}_id`]: category.id } : { [`${key}_code`]: category.code };
 
+/** Rubrica de despesa pelo texto do CSV, entre as do app e as do envio. */
+function expenseCategory(ctx: PlanContext, text: string, errors: string[]): CategoryRef | undefined {
+  const found = findCategory(ctx.financeCategories, text);
+  if (found.error || !found.category) {
+    errors.push(found.error ?? `rubrica "${text}" não existe no app`);
+    return undefined;
+  }
+  if (found.category.kind !== "despesa") {
+    errors.push(`rubrica ${categoryLabel(found.category)} não é de despesa`);
+    return undefined;
+  }
+  return found.category;
+}
+
 // rubricas.csv --------------------------------------------------------------------------------------------------------
 
 export function planCategories(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -279,10 +293,22 @@ export function planFeeConfig(file: ReadFile, ctx: PlanContext): PlannedFile {
   const fees = ctx.state.finance.fees;
   const seen = new Map<number, number>();
   let settingsDone = false;
+  let registrationDone = false;
   for (const row of file.rows) {
     const v = row.values;
     const errors = [...row.errors];
     const year = v.year as number | undefined;
+    const hasRegistration =
+      !registrationDone &&
+      (v.registrationAmount !== undefined || str(v, "registrationExpense") || str(v, "registrationIncome"));
+    const registrationExpense =
+      hasRegistration && str(v, "registrationExpense")
+        ? expenseCategory(ctx, str(v, "registrationExpense")!, errors)
+        : undefined;
+    const registrationIncome =
+      hasRegistration && str(v, "registrationIncome")
+        ? incomeCategory(ctx, str(v, "registrationIncome")!, errors)
+        : undefined;
     if (year !== undefined && seen.has(year)) errors.push(`mesmo ano da linha ${seen.get(year)}`);
     const existing = fees?.years.find((entry) => entry.year === year);
     if (!existing && v.monthly === undefined) errors.push("valor mensal é obrigatório para criar o ano");
@@ -358,6 +384,44 @@ export function planFeeConfig(file: ReadFile, ctx: PlanContext): PlannedFile {
           dueRule,
           dueDay,
           ...(category ? categoryPayload(category) : { category_id: categoryId ?? null }),
+        };
+      }
+    }
+    if (hasRegistration) {
+      registrationDone = true;
+      const current = ctx.state.finance.fees?.registration;
+      const name = (id: string | null | undefined) => {
+        const found = ctx.financeCategories.find((entry) => entry.id && entry.id === id);
+        return found ? categoryLabel(found) : "";
+      };
+      const amount = (v.registrationAmount as number | undefined) ?? current?.amount ?? null;
+      const registrationChanges: Change[] = [];
+      const compareRegistration = compareInto(registrationChanges);
+      compareRegistration(
+        "registro valor",
+        current?.amount != null ? money(current.amount) : "",
+        v.registrationAmount === undefined ? undefined : money(amount!),
+      );
+      compareRegistration(
+        "registro rubrica despesa",
+        name(current?.expenseCategoryId),
+        registrationExpense && categoryLabel(registrationExpense),
+      );
+      compareRegistration(
+        "registro rubrica receita",
+        name(current?.incomeCategoryId),
+        registrationIncome && categoryLabel(registrationIncome),
+      );
+      if (registrationChanges.length) {
+        changes.push(...registrationChanges);
+        payload.registration = {
+          amount,
+          ...(registrationExpense
+            ? categoryPayload(registrationExpense, "expense")
+            : { expense_id: current?.expenseCategoryId ?? null }),
+          ...(registrationIncome
+            ? categoryPayload(registrationIncome, "income")
+            : { income_id: current?.incomeCategoryId ?? null }),
         };
       }
     }

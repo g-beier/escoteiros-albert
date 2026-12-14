@@ -124,11 +124,20 @@ export const cleanMultiline = (text: string) =>
     .trim();
 
 /** Conteúdo de uma célula de `controle.csv` (docs/importacao.md). */
-export type ControlCell = { status?: string; year?: number; validUntil?: string; statusDate?: string; note?: string };
+export type ControlCell = {
+  status?: string;
+  year?: number;
+  validUntil?: string;
+  statusDate?: string;
+  note?: string;
+  /** `vazio`: a pessoa fica sem situação no item (apaga a que houver, inclusive a inicial). */
+  clear?: boolean;
+};
 
 /**
  * Célula do controle: `<situação> [dd/mm/aaaa] [- observação]`; item de ano: `<ano>` ou `<situação> <ano>`;
  * item de data: `<data>` (validade, situação ok). Códigos do Doc 22 aceitos (`CONTROL_STATUS_CHOICES`).
+ * Forma completa (a do "Exportar tudo"): `<situação> [ano] [em <data da situação>] [até <validade>]`; `vazio` = sem situação.
  */
 export function parseControlCell(
   text: string,
@@ -147,6 +156,29 @@ export function parseControlCell(
       : "";
   if (note.length > 200) return { error: "observação com mais de 200 caracteres" };
   const withNote = (cell: ControlCell): Parsed<ControlCell> => ({ value: note ? { ...cell, note } : cell });
+
+  if (normalizeText(main) === "vazio")
+    return note ? { error: "vazio não leva observação" } : { value: { clear: true } };
+  // forma completa: `até <validade>` no fim, `em <data>` antes dela
+  let explicit: ControlCell = {};
+  let rest = main;
+  for (const [word, key] of [
+    ["at[eé]", "validUntil"],
+    ["em", "statusDate"],
+  ] as const) {
+    const found = rest.match(new RegExp(`^(.+?)\\s+${word}\\s+(\\S+)$`, "i"));
+    if (!found) continue;
+    const date = parseDate(found[2]!);
+    if (date.error) return { error: date.error };
+    explicit = { ...explicit, [key]: date.value };
+    rest = found[1]!.trim();
+  }
+  if (rest !== main) {
+    const year = valueKind === "ano" ? rest.match(/^(.*?)\s+(\d{4})$/) : null;
+    const status = parseChoice(year ? year[1]! : rest, choices);
+    if (status.error) return { error: `"${main}" não é situação aceita` };
+    return withNote({ ...explicit, ...(year ? { year: Number(year[2]) } : {}), status: status.value });
+  }
 
   if (valueKind === "ano" && /^\d{4}$/.test(main)) {
     const year = Number(main);

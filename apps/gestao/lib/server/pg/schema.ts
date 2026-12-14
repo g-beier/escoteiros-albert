@@ -1467,6 +1467,7 @@ export type Functions = {
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
   import_accounts: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_attendance_adult: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_attendance_config: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_attendance_youth: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_batch: { Args: { p_group_id: string; p_files: Json }; Returns: Json };
   import_categories: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -1496,6 +1497,7 @@ export type Functions = {
   import_ledger_entries: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_ledger_entries_guard: { Args: { p_group_id: string }; Returns: undefined };
   import_life: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
+  import_movements: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_name_key: { Args: { p_text: string }; Returns: string };
   import_patrol: { Args: { p_section_id: string; p_name: string }; Returns: string };
   import_payment_methods: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };

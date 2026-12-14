@@ -16,6 +16,8 @@ import {
   categoriesCsv,
   debtsCsv,
   feeConfigCsv,
+  attendanceConfigCsv,
+  movementsCsv,
   feePeopleCsv,
   feeRecordsCsv,
   paymentMethodsCsv,
@@ -93,6 +95,9 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       offDays,
       sessions,
       adultMarks,
+      attendancePeriods,
+      attendanceSettings,
+      movements,
     ] = await Promise.all([
       sql`select s.id, s.branch::text as branch, s.name, s.active from public.sections s where s.group_id = ${groupId} order by s.branch, s.name`,
       sql`select p.id, p.section_id as "sectionId", p.name, p.active from public.patrols p
@@ -115,7 +120,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select associate_id as "associateId", relative_id as "relativeId", item_id as "itemId", status::text as status,
             status_date as "statusDate", valid_until as "validUntil", value_year as year, note
           from public.control_statuses where group_id = ${groupId} limit 100000`,
-      sql`select associate_id as "associateId", branch::text as branch, started_on as started, ended_on as ended, place
+      sql`select associate_id as "associateId", branch::text as branch, started_on as started, ended_on as ended, place, source
           from public.associate_life_periods where group_id = ${groupId} order by started_on limit 50000`,
       sql`select associate_id as "associateId", started_on as started, ended_on as ended, reason, note
           from public.associate_life_exclusions where group_id = ${groupId} order by started_on limit 50000`,
@@ -143,6 +148,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select jsonb_build_object(
             'settings', (select jsonb_build_object('dueRule', due_rule, 'dueDay', due_day, 'categoryId', category_id)
               from public.fee_settings where group_id = ${groupId}),
+            'registration', (select jsonb_build_object('amount', amount_cents, 'expenseCategoryId', expense_category_id,
+              'incomeCategoryId', income_category_id) from public.registration_settings where group_id = ${groupId}),
             'years', coalesce((select jsonb_agg(jsonb_build_object('year', year, 'monthly', monthly_cents, 'annualDiscount', annual_discount_pct,
               'annualDeadline', annual_deadline, 'siblingDiscount', sibling_discount_pct, 'siblingFrom', sibling_discount_from) order by year)
               from public.fee_year_settings where group_id = ${groupId}), '[]'),
@@ -168,6 +175,12 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
           order by day, position limit 20000`,
       sql`select m.session_id as "sessionId", m.associate_id as "associateId", m.mark from public.attendance_adult_marks m
           where m.group_id = ${groupId} limit 200000`,
+      sql`select year, starts_on::text as starts, ends_on::text as ends from public.attendance_periods
+          where group_id = ${groupId} order by year`,
+      sql`select adult_highlight_pct as highlight from public.attendance_settings where group_id = ${groupId}`,
+      sql`select associate_id as "associateId", movement_date::text as date, kind::text as kind, reason
+          from public.associate_movements where group_id = ${groupId}
+          order by associate_id, movement_date, created_at, (kind = 'saida'), id limit 100000`,
     ]);
     return {
       sections: [...sections],
@@ -178,6 +191,7 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       links: [...links],
       items: [...items],
       statuses: [...statuses],
+      movements: [...movements],
       life: {
         periods: [...periods],
         exclusions: [...exclusions],
@@ -196,7 +210,14 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
         agreements: Object.fromEntries(agreements.map((row) => [row.associateId, row.agreement])),
       },
       quarantined: quarantined.map((row) => row.name),
-      attendance: { youth: [...youthMarks], off: [...offDays], sessions: [...sessions], adult: [...adultMarks] },
+      attendance: {
+        youth: [...youthMarks],
+        off: [...offDays],
+        sessions: [...sessions],
+        adult: [...adultMarks],
+        periods: [...attendancePeriods],
+        highlight: attendanceSettings[0]?.highlight ?? null,
+      },
     } as unknown as ImportState;
   });
 }
@@ -487,7 +508,7 @@ export async function exportCategories(db: Db, groupId: string) {
     db,
     (sql) => sql`
     select code, name, ledger_code, sells_items, donation, active from public.categories
-    where group_id = ${groupId} and parent_id is not null and not transfer order by public.category_code_key(code)`,
+    where group_id = ${groupId} and parent_id is not null order by public.category_code_key(code)`,
   );
 }
 
@@ -624,6 +645,8 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
   "vida-escoteira": async (source) => lifeCsv(await source.state()),
   "frequencia-jovens": async (source) => youthAttendanceCsv(await source.state()),
   "frequencia-adultos": async (source) => adultAttendanceCsv(await source.state()),
+  "frequencia-config": async (source) => attendanceConfigCsv(await source.state()),
+  movimentacoes: async (source) => movementsCsv(await source.state()),
   "inventario-familias": async ({ db, groupId }) => familiesCsv(await exportFamilies(db, groupId)),
   "inventario-divisoes": async ({ db, groupId }) => divisionsCsv(await exportDivisions(db, groupId)),
   "inventario-lotes": async ({ db, groupId }) => lotsCsv(await exportLots(db, groupId)),
@@ -641,8 +664,11 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
       adultPayers: [],
       records: [],
     };
-    const category = finance.categories.find((entry) => entry.id === fees.settings?.categoryId);
-    return feeConfigCsv(fees, category?.code ?? null);
+    const code = (id: string | null | undefined) => finance.categories.find((entry) => entry.id === id)?.code ?? null;
+    return feeConfigCsv(fees, code(fees.settings?.categoryId), {
+      expense: code(fees.registration?.expenseCategoryId),
+      income: code(fees.registration?.incomeCategoryId),
+    });
   },
   "mensalidades-associados": async ({ db, groupId }) => feePeopleCsv(await exportFeePeople(db, groupId)),
   mensalidades: async ({ db, groupId }) => feeRecordsCsv(await exportFeeRecords(db, groupId)),
