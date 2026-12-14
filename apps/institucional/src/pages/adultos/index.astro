@@ -1,83 +1,90 @@
 ---
-import Layout from '@layouts/PageLayout.astro';
-import HeroText from '@components/widgets/HeroText.astro';
-import Volunteers from '@components/widgets/Volunteers.astro';
-import CallToAction from '~/components/widgets/CallToAction.astro';
 import { getCollection } from 'astro:content';
+import Layout from '@layouts/PageLayout.astro';
+import Atalhos from '~/components/pagina/Atalhos.astro';
+import PageHead from '~/components/pagina/PageHead.astro';
+import Equipe from '~/components/adultos/Equipe.astro';
+import Depoimentos from '~/components/home/Depoimentos.astro';
+import ConviteVoluntario from '~/components/adultos/ConviteVoluntario.astro';
+import { RAMOS } from '~/utils/ramos';
 
-const activeVolunteers = await getCollection('volunteers').then((v) => v.map((v) => v.data).filter((v) => v.active));
+const ativos = await getCollection('volunteers').then((v) => v.map((v) => v.data).filter((v) => v.active));
+
 const metadata = {
   title: 'Adultos',
   description:
     'Conheça os voluntários adultos do Grupo Escoteiro Albert Schweitzer — escotistas e dirigentes que mantêm o Albert funcionando em Porto Alegre/RS.',
 };
+
+const equipes: { id: string; tag: string; title: string; detail?: string }[] = [
+  {
+    id: 'diretoria',
+    tag: 'diretoria',
+    title: 'Diretoria',
+    detail: 'Adultos responsáveis pela administração e bom funcionamento do grupo.',
+  },
+  {
+    id: 'alcateia',
+    tag: 'alcateia',
+    title: 'Alcateia Schweitzer',
+    detail: `${RAMOS.lobinho.nome}, ${RAMOS.lobinho.idades}`,
+  },
+  {
+    id: 'tropa-escoteira',
+    tag: 'tropa-escoteira',
+    title: 'Tropa Escoteira Albert Schweitzer',
+    detail: `${RAMOS.escoteiro.nome}, ${RAMOS.escoteiro.idades}`,
+  },
+  {
+    id: 'tropa-senior',
+    tag: 'tropa-sênior',
+    title: 'Tropa Sênior Kilimanjaro',
+    detail: `${RAMOS.senior.nome}, ${RAMOS.senior.idades}`,
+  },
+  {
+    id: 'cla',
+    tag: 'clã-pioneiro',
+    title: 'Clã Highlander',
+    detail: `${RAMOS.pioneiro.nome}, ${RAMOS.pioneiro.idades}`,
+  },
+  {
+    id: 'honorificos',
+    tag: 'honorífico',
+    title: 'Honoríficos',
+    detail: 'Adultos que construíram o GEAS que nós conhecemos hoje.',
+  },
+  { id: 'comissao-fiscal', tag: 'comissão-fiscal', title: 'Comissão Fiscal' },
+];
+
+const comPessoas = equipes
+  .map((e) => ({ ...e, people: ativos.filter((v) => (v.tags as string[]).includes(e.tag)) }))
+  .filter((e) => e.people.length > 0);
 ---
 
 <Layout metadata={metadata}>
-  <HeroText
-    title="Nossos Voluntários"
-    subtitle=`O Escotismo é um movimento educativo de jovens e para jovens,<br/>
-      que conta com o apoio de adultos voluntários.<br/>
-      Este é o time de voluntários que mantém o Albert funcionando!`
-  />
-  <Volunteers
-    title="Diretoria"
-    subtitle="Adultos responsáveis pela administração e bom funcionamento do grupo."
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('diretoria'))}
+  <PageHead
+    title="Nossos voluntários"
+    lede="O Escotismo é um movimento educativo de jovens e para jovens, que conta com o apoio de adultos voluntários. Este é o time que mantém o Albert funcionando!"
+  >
+    <Atalhos label="Equipes" items={comPessoas.map((e) => ({ href: `#${e.id}`, text: e.title }))} />
+  </PageHead>
+
+  <div class="not-prose mx-auto max-w-7xl px-4 pb-16 sm:px-6 md:pb-24">
+    {comPessoas.map((e, i) => <Equipe id={e.id} title={e.title} detail={e.detail} people={e.people} eager={i === 0} />)}
+  </div>
+
+  <Depoimentos
+    title="Por que somos voluntários"
+    subtitle="Quem dedica os sábados ao grupo conta o que encontrou aqui."
+    class="border-t border-gray-200"
   />
 
-  <Volunteers
-    lazyLoading
-    title="Alcateia Schweitzer"
-    tagline="Ramo Lobinho - 6,5 a 10 anos"
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('alcateia'))}
-  />
-
-  <Volunteers
-    lazyLoading
-    title="Tropa Escoteira Albert Schweitzer"
-    tagline="Ramo Escoteiro - 10 a 14 anos"
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('tropa-escoteira'))}
-  />
-
-  <Volunteers
-    lazyLoading
-    title="Tropa Sênior Kilimanjaro"
-    tagline="Ramo Sênior - 14 a 17 anos"
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('tropa-sênior'))}
-  />
-
-  <Volunteers
-    lazyLoading
-    title="Clã Highlander"
-    tagline="Ramo Pioneiro - 18 a 21 anos"
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('clã-pioneiro'))}
-  />
-
-  <Volunteers
-    lazyLoading
-    title="Honoríficos"
-    subtitle="Adultos que construíram o GEAS que nós conhecemos hoje."
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('honorífico'))}
-  />
-  <Volunteers
-    lazyLoading
-    title="Comissão Fiscal"
-    subtitle=""
-    volunteers={activeVolunteers.filter((v) => v.tags.includes('comissão-fiscal'))}
-  />
-
-  <CallToAction
-    tagline="Faça parte"
-    title="Sua experiência pode fazer a diferença"
-    subtitle="O Escotismo é construído por adultos voluntários que educam, apoiam e ajudam a criar oportunidades para as novas gerações."
-    actions={[
-      {
-        href: 'mailto:diretoria@sescoteirosalbert.com.br?subject=Quero%20ser%20volunt%C3%A1rio%20no%20Grupo%20Escoteiro',
-        text: 'Quero participar',
-        variant: 'primary',
-      },
-      { href: '/adultos/funcoes', text: 'Conheça as funções' },
-    ]}
-  />
+  <div class="not-prose mx-auto max-w-7xl px-4 pb-16 sm:px-6 md:pb-24">
+    <ConviteVoluntario
+      class="mt-4"
+      title="Sua experiência pode fazer a diferença"
+      text="O Escotismo é construído por adultos voluntários que educam, apoiam e ajudam a criar oportunidades para as novas gerações. Não é preciso ter sido escoteiro nem ter filhos no grupo."
+      funcoes
+    />
+  </div>
 </Layout>

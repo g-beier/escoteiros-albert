@@ -1,113 +1,159 @@
 ---
+import type { ImageMetadata } from 'astro';
 import { Icon } from 'astro-icon/components';
 import { Image } from 'astro:assets';
+import { APP_BLOG } from 'astrowind:config';
 import PostTags from '~/components/blog/Tags.astro';
 import SocialShare from '~/components/common/SocialShare.astro';
+import MosaicPiece from '~/components/ui/MosaicPiece.astro';
 
-import { getPermalink } from '~/utils/permalinks';
+import { getBlogPermalink, getPermalink } from '~/utils/permalinks';
 import { getFormattedDate } from '~/utils/utils';
 
 import type { Post } from '~/types';
 
+/**
+ * Post: coluna de leitura de ~68 caracteres, título em Agency à esquerda, foto mais larga que o texto e sem corte
+ * (muitas são cartazes com texto). Sem foto, uma fileira de peças do MIV separa o cabeçalho do texto.
+ */
 export interface Props {
   post: Post;
   url: string | URL;
 }
 
 const { post, url } = Astro.props;
+// A página já resolveu a imagem (`findImage`); as dos posts são todas locais, com dimensões.
+const image = typeof post.image === 'object' ? (post.image as ImageMetadata) : undefined;
 
 // Only show the update when it falls on a later day than the publication.
 const updated =
   post.updateDate && getFormattedDate(post.updateDate) !== getFormattedDate(post.publishDate)
     ? post.updateDate
     : undefined;
+
+const column = 'mx-auto w-full max-w-[44rem] px-4 sm:px-6';
 ---
 
-<section class="mx-auto py-8 sm:py-16 lg:py-20 print:block">
-  <article>
-    <header class={post.image ? '' : ''}>
-      <div class="mx-auto mt-0 mb-2 flex max-w-3xl flex-col justify-between px-4 sm:flex-row sm:items-center sm:px-6">
-        <p>
-          <Icon name="tabler:clock" class="-mt-0.5 inline-block h-4 w-4" />
-          <time datetime={post.publishDate.toISOString()} class="inline-block"
-            >{getFormattedDate(post.publishDate)}</time
-          >
-          {
-            updated && (
-              <>
-                {' '}
-                ·{' '}
-                <span class="inline-block">
-                  atualizado em <time datetime={updated.toISOString()}>{getFormattedDate(updated)}</time>
-                </span>
-              </>
-            )
-          }
-          {
-            post.author && (
-              <>
-                {' '}
-                · <Icon name="tabler:user" class="-mt-0.5 inline-block h-4 w-4" />
-                <span class="inline-block">{post.author}</span>
-              </>
-            )
-          }
-          {
-            post.category && (
-              <>
-                {' '}
-                ·{' '}
-                <a class="inline-block hover:underline" href={getPermalink(post.category.slug, 'category')}>
-                  {post.category.title}
-                </a>
-              </>
-            )
-          }
-          {
-            post.readingTime && (
-              <>
-                &nbsp;· <span>{post.readingTime}</span> min de leitura
-              </>
-            )
-          }
-        </p>
-      </div>
+<article class="pt-6 pb-14 md:pt-10 md:pb-20">
+  <header>
+    <div class={column}>
+      <nav aria-label="Navegação" class="mb-6 print:hidden">
+        <a
+          href={getBlogPermalink()}
+          class="text-muted -ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium hover:text-purple-400"
+        >
+          <Icon name="tabler:arrow-left" class="size-4" aria-hidden="true" />
+          Blog do Albert
+        </a>
+      </nav>
 
-      <h1 class="leading-tighter font-heading mx-auto max-w-3xl px-4 text-4xl font-bold sm:px-6 md:text-5xl">
+      <h1 class="font-heading text-heading text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-5xl">
         {post.title}
       </h1>
-      <p class="text-muted mx-auto mt-4 mb-8 max-w-3xl px-4 text-xl sm:px-6 md:text-2xl">
-        {post.excerpt}
-      </p>
+      {post.excerpt && <p class="text-muted mt-5 text-lg leading-relaxed text-pretty sm:text-xl">{post.excerpt}</p>}
 
-      {
-        post.image ? (
+      <p class="text-muted mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <time datetime={post.publishDate.toISOString()}>{getFormattedDate(post.publishDate)}</time>
+        {
+          updated && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                atualizado em <time datetime={updated.toISOString()}>{getFormattedDate(updated)}</time>
+              </span>
+            </>
+          )
+        }
+        {
+          post.author && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{post.author.replaceAll('-', ' ')}</span>
+            </>
+          )
+        }
+        {
+          post.category && (
+            <>
+              <span aria-hidden="true">·</span>
+              {APP_BLOG.category.isEnabled ? (
+                <a
+                  class="font-medium text-purple-400 underline-offset-4 hover:underline"
+                  href={getPermalink(post.category.slug, 'category')}
+                >
+                  {post.category.title}
+                </a>
+              ) : (
+                <span>{post.category.title}</span>
+              )}
+            </>
+          )
+        }
+        {
+          post.readingTime && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{post.readingTime} min de leitura</span>
+            </>
+          )
+        }
+      </p>
+    </div>
+
+    {
+      image ? (
+        <figure class="mx-auto mt-8 flex max-w-5xl justify-center sm:px-6 md:mt-10">
           <Image
-            src={post.image}
-            class="mx-auto mb-6 max-w-full bg-gray-400 object-cover sm:rounded-md lg:max-w-[900px]"
-            widths={[400, 900]}
-            sizes="(max-width: 900px) 400px, 900px"
-            alt={post?.excerpt || ''}
-            width={900}
-            height={506}
+            src={image}
+            class="h-auto max-h-[min(85svh,46rem)] w-auto max-w-full bg-gray-100 sm:rounded-xl"
+            widths={[480, 768, 1024, 1440]}
+            sizes="(min-width: 1024px) 976px, 100vw"
+            alt=""
             loading="eager"
+            fetchpriority="high"
             decoding="async"
           />
-        ) : (
-          <div class="mx-auto max-w-3xl px-4 sm:px-6">
-            <div class="border-t" />
+        </figure>
+      ) : (
+        <div class={column}>
+          <div class="mt-8 flex h-6 gap-0 md:mt-10" aria-hidden="true">
+            <MosaicPiece shape={{ kind: 'square' }} tone="purple" class="size-6" />
+            <MosaicPiece shape={{ kind: 'quarter', corner: 'bl' }} tone="green" class="size-6" />
+            <MosaicPiece shape={{ kind: 'triangle', corner: 'tl' }} tone="orange" class="size-6" />
+            <MosaicPiece shape={{ kind: 'quarter', corner: 'tl' }} tone="yellow" class="size-6" />
           </div>
-        )
-      }
-    </header>
-    <div
-      class="prose prose-md lg:prose-xl prose-headings:font-heading prose-headings:leading-tighter prose-headings:font-bold prose-a:text-primary prose-img:rounded-md prose-img:shadow-lg prose-headings:scroll-mt-[80px] prose-li:my-0 mx-auto mt-8 max-w-3xl px-6 sm:px-6"
-    >
-      <slot />
+        </div>
+      )
+    }
+  </header>
+
+  <div
+    class:list={[
+      column,
+      'post-prose prose prose-lg mt-10 md:mt-12',
+      'prose-headings:font-heading prose-headings:text-heading prose-headings:font-bold prose-headings:tracking-tight prose-headings:scroll-mt-24',
+      'prose-h2:text-3xl prose-h2:leading-tight prose-h3:text-2xl prose-h4:text-xl',
+      'prose-p:text-page prose-li:text-page prose-li:my-1 prose-strong:text-heading',
+      'prose-a:text-purple-400 prose-a:font-medium prose-a:underline-offset-4 hover:prose-a:decoration-2',
+      'prose-blockquote:border-yellow prose-blockquote:text-heading prose-blockquote:font-medium prose-blockquote:not-italic',
+      'prose-img:rounded-xl prose-th:text-heading prose-td:text-page',
+    ]}
+  >
+    <slot />
+  </div>
+
+  <footer class:list={[column, 'mt-12 print:hidden']}>
+    <div class="flex flex-col gap-6 border-t border-gray-200 pt-6">
+      {post.tags && post.tags.length > 0 && <PostTags tags={post.tags} />}
+      <SocialShare url={url} text={post.title} />
     </div>
-    <div class="mx-auto mt-8 flex max-w-3xl flex-col justify-between px-6 sm:flex-row sm:px-6">
-      <PostTags tags={post.tags} class="mr-5 rtl:mr-0 rtl:ml-5 print:hidden" />
-      <SocialShare url={url} text={post.title} class="mt-5 align-middle text-gray-500 sm:mt-1 print:hidden" />
-    </div>
-  </article>
-</section>
+  </footer>
+</article>
+
+<style>
+  /* Citações sem aspas automáticas: no blog elas são avisos ("Estamos no último lote"), não citações. */
+  .post-prose :global(blockquote p::before),
+  .post-prose :global(blockquote p::after) {
+    content: none;
+  }
+</style>

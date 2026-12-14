@@ -1,0 +1,157 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Icon } from 'astro-icon/components';
+import { ATIVIDADES } from 'astrowind:config';
+import Button from '~/components/ui/Button.astro';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+import { CUSTOS, ENDERECO, WHATSAPP_CONVITE } from '~/utils/grupo';
+import { RAMOS } from '~/utils/ramos';
+import SectionHead from './SectionHead.astro';
+import FotoMosaico from './FotoMosaico.astro';
+
+/** Onde, quando, idade e custo para começar, e os passos para entrar: tudo o que a família decide numa tela. */
+interface Props {
+  id?: string;
+  image?: { src: ImageMetadata; alt: string };
+}
+
+const { id = 'como-participar', image } = Astro.props;
+const { horario } = ATIVIDADES;
+const meses = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(
+  ATIVIDADES.mesesInverno.map((m: number) =>
+    new Date(Date.UTC(2000, m - 1, 1)).toLocaleString('pt-BR', { month: 'long', timeZone: 'UTC' })
+  )
+);
+
+const fatos = [
+  {
+    rotulo: 'Onde',
+    icon: 'tabler:map-pin',
+    valor: `${ENDERECO.rua} – ${ENDERECO.bairro}`,
+    detalhe: `Zona Norte de Porto Alegre, ${ENDERECO.referencia}.`,
+    link: { href: ENDERECO.mapa, text: 'Abrir no mapa' },
+  },
+  {
+    rotulo: 'Quando',
+    icon: 'tabler:clock',
+    valor: `Sábados, das ${horario.inicio} às ${horario.fim}`,
+    detalhe: meses
+      ? `Em ${meses}, até as ${horario.fimInverno}. Acampamentos, excursões e mutirões podem ter outro horário.`
+      : '',
+  },
+  {
+    rotulo: 'Idade',
+    icon: 'tabler:users',
+    valor: 'De 6 anos e meio a 21 anos',
+    detalhe: Object.values(RAMOS)
+      .map((r) => `${r.nome.replace('Ramo ', '')} ${r.idades.replace(' anos', '')}`)
+      .join(' · '),
+  },
+  {
+    rotulo: 'Quanto custa',
+    icon: 'tabler:ticket',
+    valor: `${CUSTOS.registroProvisorio} por ${CUSTOS.diasProvisorio} dias`,
+    detalhe: `É o registro provisório. Quem continua paga mensalidade de ${CUSTOS.mensalidade} e a taxa anual dos Escoteiros do Brasil, em torno de ${CUSTOS.taxaAnual}.`,
+  },
+];
+
+const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
+  {
+    titulo: 'Venha num sábado',
+    texto: `Traga a criança ou o jovem a uma atividade, a partir das ${horario.inicio}, e faça o registro provisório.`,
+    shape: { kind: 'quarter', corner: 'bl' },
+    tone: 'purple',
+  },
+  {
+    titulo: 'Experimente por 30 dias',
+    texto: `Com o registro provisório, participa de todas as atividades por ${CUSTOS.diasProvisorio} dias para decidir se quer continuar.`,
+    shape: { kind: 'triangle', corner: 'bl' },
+    tone: 'orange',
+  },
+  {
+    titulo: 'Faça o registro definitivo',
+    texto: 'Para continuar no grupo. Vale por 12 meses.',
+    shape: { kind: 'square' },
+    tone: 'green',
+  },
+];
+---
+
+<section id={id} class="not-prose scroll-mt-[72px] border-y border-gray-200 bg-gray-50/50">
+  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:py-20">
+    <SectionHead title="Como participar" />
+
+    <dl class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        fatos.map((f) => (
+          <div class="border-t border-gray-200 py-5">
+            <dt class="text-muted flex items-center gap-2 text-sm">
+              <Icon name={f.icon} class="size-4.5 text-purple-400" aria-hidden="true" />
+              {f.rotulo}
+            </dt>
+            <dd class="mt-1.5">
+              <p class="text-heading text-lg leading-snug font-semibold">{f.valor}</p>
+              {f.detalhe && <p class="text-muted mt-1 text-sm leading-relaxed text-pretty">{f.detalhe}</p>}
+              {f.link && (
+                <a
+                  href={f.link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-purple-400 underline-offset-4 hover:underline"
+                >
+                  {f.link.text}
+                  <Icon name="tabler:external-link" class="size-4" aria-hidden="true" />
+                </a>
+              )}
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+
+    <div class="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:items-center lg:gap-16">
+      {
+        image && (
+          <div class="hidden lg:block">
+            <FotoMosaico image={image} lado="cima-direita" posicao="55% 40%" sizes="45vw" />
+          </div>
+        )
+      }
+      <div>
+        <ol class="space-y-6">
+          {
+            passos.map((p, i) => (
+              <li class="flex gap-4">
+                <span class="relative grid size-11 shrink-0 place-items-center" aria-hidden="true">
+                  <MosaicPiece shape={p.shape} tone={p.tone} class="absolute inset-0 size-full opacity-35" />
+                  <span class="font-heading text-heading relative text-2xl font-bold">{i + 1}</span>
+                </span>
+                <div>
+                  <p class="text-heading text-lg font-semibold">{p.titulo}</p>
+                  <p class="text-page mt-0.5 leading-relaxed text-pretty">{p.texto}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button
+            variant="primary"
+            href={WHATSAPP_CONVITE}
+            target="_blank"
+            icon="tabler:brand-whatsapp"
+            text="Chamar no WhatsApp"
+          />
+          <a
+            href="#perguntas"
+            class="text-muted inline-flex min-h-11 items-center justify-center gap-1 text-sm font-medium underline-offset-4 hover:text-purple-400 hover:underline sm:justify-start"
+          >
+            Ver perguntas frequentes
+            <Icon name="tabler:arrow-down" class="size-4" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

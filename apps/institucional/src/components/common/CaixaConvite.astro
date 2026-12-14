@@ -1,0 +1,33 @@
+---
+import { Icon } from 'astro-icon/components';
+import { twMerge } from 'tailwind-merge';
+
+/**
+ * A caixa de convite que fecha as páginas de conteúdo (sábado, voluntariado, pedido à diretoria): ícone,
+ * título em Agency, texto e botões. Uma só, com a mesma largura máxima em todo o site; o recipiente cuida
+ * só das margens.
+ */
+interface Props {
+  id: string;
+  title: string;
+  icon: string;
+  class?: string;
+}
+
+const { id, title, icon, class: className = '' } = Astro.props;
+---
+
+<aside class={twMerge('max-w-4xl print:hidden', className)} aria-labelledby={id}>
+  <div class="rounded-2xl border border-gray-200 bg-gray-50/60 px-5 py-6 sm:px-7">
+    <div class="flex gap-4">
+      <Icon name={icon} class="mt-1 size-6 shrink-0 text-purple-400" aria-hidden="true" />
+      <div>
+        <h2 id={id} class="font-heading text-heading text-2xl leading-tight font-bold">{title}</h2>
+        <p class="text-page mt-2 max-w-prose leading-relaxed text-pretty"><slot /></p>
+        <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <slot name="acoes" />
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>

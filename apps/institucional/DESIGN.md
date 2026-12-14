@@ -1,255 +1,153 @@
-# Design System — Grupo Escoteiro Albert Schweitzer
-
-Stack: Astro 7 + Tailwind CSS v4 (CSS-first config via `@theme`).
-
+---
+name: Grupo Escoteiro Albert Schweitzer — site institucional
+description: Site público do GEAS (escoteirosalbert.com.br), Astro 7 + Tailwind CSS v4, nas cores e formas do manual de identidade visual.
+colors:
+  primary: "hsl(252, 57%, 55%)"
+  purple-miv: "hsl(252, 58%, 64%)"
+  secondary: "hsl(152, 86%, 23%)"
+  green-miv: "hsl(150, 73%, 50%)"
+  orange-miv: "hsl(15, 85%, 57%)"
+  orange-accessible: "hsl(15, 87%, 35%)"
+  yellow-miv: "hsl(36, 85%, 55%)"
+  yellow-accessible: "hsl(36, 92%, 24%)"
+  yellow-hover-bg: "hsl(39, 100%, 93%)"
+  yellow-hover-border: "hsl(36, 85%, 65%)"
+  focus-ring: "hsl(36, 85%, 45%)"
+  page-white: "hsl(39, 80%, 99%)"
+  offwhite: "hsl(39, 100%, 96%)"
+  sand: "hsl(29, 41%, 90%)"
+  line: "hsl(10, 16%, 78%)"
+  line-strong: "hsl(343, 8%, 65%)"
+  border-neutral: "hsl(270, 3%, 46%)"
+  text-heading: "hsl(240, 3%, 17%)"
+  text-page: "hsl(240, 2%, 25%)"
+  muted: "hsl(252, 3%, 31%)"
+  link: "hsl(15, 85%, 57%)"
+typography:
+  display:
+    fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3.75rem"
+    fontWeight: 700
+    lineHeight: 0.95
+    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 700
+    lineHeight: 1
+  title:
+    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 600
+  lede:
+    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 400
+    lineHeight: 1.625
+  body:
+    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.625
+  label:
+    fontFamily: "Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+  figure:
+    fontFamily: "Agency, Poppins, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 700
+    fontFeature: "tnum"
+rounded:
+  md: "0.375rem"
+  xl: "0.75rem"
+  2xl: "1rem"
+  full: "9999px"
+spacing:
+  gutter-mobile: "1rem"
+  gutter-desktop: "1.5rem"
+  section-mobile: "3.5rem"
+  section-desktop: "5rem"
+  container: "80rem"
+  measure: "62ch"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "#fff"
+    rounded: "{rounded.full}"
+    padding: "0.875rem 2rem"
+    typography: "{typography.body}"
+  button-primary-hover:
+    backgroundColor: "{colors.secondary}"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-page}"
+    rounded: "{rounded.full}"
+    padding: "0.875rem 2rem"
+  button-secondary-hover:
+    backgroundColor: "{colors.yellow-hover-bg}"
+  button-small:
+    rounded: "{rounded.full}"
+    padding: "0.25rem 0.75rem"
+    typography: "{typography.label}"
+  pill-shortcut:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-page}"
+    rounded: "{rounded.full}"
+    padding: "0 1rem"
+    height: "2.5rem"
+    typography: "{typography.label}"
+  pill-shortcut-hover:
+    backgroundColor: "{colors.yellow-hover-bg}"
+  invite-box:
+    backgroundColor: "{colors.offwhite}"
+    rounded: "{rounded.2xl}"
+    padding: "1.5rem 1.75rem"
+    width: "56rem"
+  list-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-heading}"
+    padding: "1rem 0"
+  photo:
+    backgroundColor: "{colors.sand}"
+    rounded: "{rounded.xl}"
 ---
 
-## Paleta de Cores
-
-Definida em `src/assets/styles/global.css` via `@theme`.
-
-### Escalas cromáticas
-
-| Token | Matiz | Uso |
-|---|---|---|
-| `gray` | 39–248 | Neutros quentes (fundo, texto, bordas) |
-| `green` | hsl(150, …) | Cor de suporte; accent |
-| `orange` | hsl(15, …) | Links, destaques quentes |
-| `purple` | hsl(252, …) | Cor primária |
-| `yellow` | hsl(36, …) | Hover states, seleção |
-
-Cada escala vai de `50` (mais claro) a `950` (mais escuro). Dois pontos documentados:
-- `/* MIV */` — valor de identidade visual máxima (sem garantia de contraste)
-- `/* ACESSÍVEL */` — nível acessível contra fundo branco
-
-### Aliases semânticos
-
-```css
---color-white:     hsl(39, 80%, 99%)   /* branco quente */
---color-offwhite:  var(--color-gray-50)
---color-black:     var(--color-gray-950)
-
---color-primary:   var(--color-purple-400)  /* #7c6fcd aprox. */
---color-secondary: var(--color-green-700)   /* verde acessível */
---color-muted:     var(--color-gray-600)
-```
-
-### Uso de cor por elemento
-
-| Elemento | Cor |
-|---|---|
-| Fundo de página | `white` (quente) |
-| Texto corrido | `gray-700` (`text-page`) |
-| Texto default/títulos | `gray-800` (`text-default`) |
-| Taglines | `secondary` (green-700) |
-| Links de navegação hover | `orange-400` (`text-link`) |
-| Ícones primários | `primary` (purple-400) |
-| Texto desativado/subtítulos | `muted` (gray-600) |
-| Seleção de texto | `yellow/30` |
-| SocialLink hover | `purple-100` bg / `purple-600` texto |
-| Dropdown hover | `orange-50` bg |
-
----
-
-## Tipografia
-
-```css
---font-sans:    'Poppins', ui-sans-serif, system-ui, …
---font-heading: 'Agency', var(--font-sans)
-```
-
-`Agency` é fonte customizada para headings. Poppins para todo o resto.
-
-### Hierarquia textual
-
-| Nível | Classes Tailwind | Notas |
-|---|---|---|
-| H1 (Hero) | `font-heading text-3xl md:text-6xl font-bold leading-tighter` | |
-| H2 (Seção) | `font-heading text-3xl md:text-4xl font-bold leading-tighter` | via `Headline` |
-| Tagline | `text-secondary text-base font-bold tracking-wide uppercase` | acima do h2 |
-| Subtítulo | `text-muted text-xl mt-4` | abaixo do h2 |
-| Corpo | `text-page` (gray-700) | |
-| Muted/caption | `text-muted text-xs` | ex: cargo em depoimentos |
-
----
-
-## Botões
-
-Componente: `src/components/ui/Button.astro`  
-Renderiza `<a>` ou `<button>` conforme prop `type`.
-
-### Variantes
-
-| Variant | Classes base | Aparência |
-|---|---|---|
-| `primary` | `btn btn-primary` | Fundo purple-400, hover fundo green-700, texto branco |
-| `secondary` *(default)* | `btn` | Transparente, borda gray-400, hover yellow-50/border-yellow-300 |
-| `tertiary` | `btn btn-tertiary` | Texto muted, sem borda, hover neutral-900 |
-| `link` | `cursor-pointer hover:text-primary` | Texto simples, sem moldura |
-
-### Tamanhos
-
-| Size | Padding | Fonte |
-|---|---|---|
-| `small` | `px-3 py-1` | `text-sm` |
-| `medium` *(default)* | `px-8 py-3.5` | `text-base` |
-
-Todos: `rounded-full`, `font-medium`, `transition duration-200 ease-in`.  
-Foco: `ring-2 ring-yellow-500 ring-offset-2`.
-
----
-
-## Layout
-
-### Container padrão
-
-```
-max-w-7xl  mx-auto  px-4 sm:px-6 md:px-6
-```
-
-Seções usam `WidgetWrapper` (`src/components/ui/WidgetWrapper.astro`):
-- Padding vertical: `py-12 md:py-16 lg:py-20`
-- Scroll offset: `scroll-mt-[72px]` (compensa header fixo)
-- Suporte a fundo escuro via prop `isDark`
-
-### Hero
-
-- Offset negativo no desktop: `-mt-[76px]` + padding compensatório `pt-[76px]`
-- Conteúdo: `max-w-5xl` centralizado, ações em coluna mobile / linha desktop
-
-### Grid de itens
-
-Dois componentes disponíveis:
-
-**`ItemGrid`** — ícone inline à esquerda do texto:
-- 2 col: `sm:grid-cols-2`
-- 3 col: `sm:grid-cols-2 lg:grid-cols-3`
-- 4 col: `sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4`
-
-**`ItemGrid2`** — ícone acima, layout empilhado (mesmo breakpoints).
-
----
-
-## Componentes de UI
-
-### `Headline`
-Bloco tagline + h2 + subtítulo, sempre centralizado.  
-Customizável via prop `classes` (container, title, subtitle).
-
-### `Timeline`
-Lista vertical com ícone circular (borda 2px `primary`) e linha conectora `bg-black/10`.  
-Último item omite a linha.
-
-### `DListItem`
-Simula `<dl>`: `<h6>` com ícone opcional + conteúdo identado (`ml-8`).
-
-### `SocialLink`
-Ícone 20×20, padding `p-2.5`, hover `bg-purple-100 text-purple-600`, `rounded-md`.
-
-### `Background`
-Wrapper posicional `absolute inset-0`. Com `isDark`: adiciona `bg-dark`.  
-Seções recebem elementos decorativos via slot `bg`.
-
----
-
-## Cartões / Depoimentos
-
-```
-rounded-xl  border border-gray-500/30
-bg-[#fff]/80  backdrop-blur-xs
-shadow-xl  p-4 md:p-6
-```
-
-Efeito glassmorphism leve sobre fundos texturizados.
-
----
-
-## Header
-
-- Sticky, `z-40`, `border-b border-gray-50`
-- Scroll: `bg-white/90 backdrop-blur-md` + sombra suave
-- Mobile: menu expandido `position: fixed`, cobre viewport exceto header/footer (70px cada)
-- Dropdown: visível em `:hover` e `:focus-within`; `bg-white/90 backdrop-blur-md` no desktop
-
----
-
-## Footer
-
-- `border-t border-gray-100`
-- Grid 12 colunas; logo ocupa `col-span-12 lg:col-span-4`
-
----
-
-## Animações
-
-Definidas em `@theme`, aplicadas via classe Tailwind.
-
-| Token | Duração | Efeito |
-|---|---|---|
-| `animate-fade-up` | 0.6s | `opacity 0→1` + `translateY(4rem→0)` |
-| `animate-scroll-left` | 75s linear ∞ | `translateX(0→-50%)` — carrossel |
-| `animate-scroll-right` | 75s linear ∞ | `translateX(-50%→0)` — carrossel reverso |
-
-Pausar animação: classe `animation-paused`.  
-Carrossel pausa em hover do elemento pai.
-
----
-
-## Efeitos decorativos
-
-### Texto gradiente
-```css
-.text-gradient {
-  background: linear-gradient(to bottom right, purple, orange, yellow);
-  background-clip: text;
-  color: transparent;
-}
-```
-
-### Blobs SVG orgânicos
-Formas irregulares em `orange` e `green` usadas como fundo decorativo (ex: seção Contato).  
-Posicionadas com `absolute`, `z-index: -10`, tamanho `h-1/4`.
-
-### Ícones de Features
-```
-bg-primary  rounded-full  w-10 h-10 p-2  text-white
-md:w-12 md:h-12 md:p-3
-```
-
----
-
-## Ícones
-
-Biblioteca: **Tabler Icons** via `astro-icon`.  
-Referenciados como `tabler:nome-do-icone`.
-
-Modificadores de espessura (via classe no elemento pai):
-- `.icon-light` → `stroke-width: 1.2`
-- `.icon-bold` → `stroke-width: 2.4`
-
----
-
-## Modo Escuro
-
-Variante customizada via `.dark` no elemento pai:
-```css
-@custom-variant dark (&:where(.dark, .dark *));
-```
-Componente `ToggleTheme` disponível no header.
-
----
-
-## Responsividade
-
-Breakpoints padrão do Tailwind (sm: 640px, md: 768px, lg: 1024px).  
-Padrão mobile-first. Grids colapsam para 1 coluna em mobile.
-
----
-
-## Logo
-
-Duas versões SVG inline:
-- **Completa** (header hero/footer): `h-16`, inclui ícone + nome completo "Grupo Escoteiro / Albert Schweitzer"
-- **Compacta** (footer): `h-10`, apenas logotipo com sigla "GRUPO ESCOTEIRO / Albert Schweitzer"
-
-Cor do logotipo: `#63626B` (equivale a gray-500 no sistema).
+# Design System: Grupo Escoteiro Albert Schweitzer — site institucional
+
+<!-- impeccable:design-map -->
+Name: Grupo Escoteiro Albert Schweitzer — site institucional
+Colors: primary: primary hsl(252, 57%, 55%); secondary: secondary hsl(152, 86%, 23%); tertiary: orange-miv hsl(15, 85%, 57%), yellow-miv hsl(36, 85%, 55%); neutral: page-white hsl(39, 80%, 99%), sand hsl(29, 41%, 90%), text-heading hsl(240, 3%, 17%) (+14 more in the sidecar)
+Fonts: Agency (display, headline, figure); Poppins (title, lede, body, label)
+Spacing: gutter-mobile 1rem, gutter-desktop 1.5rem, section-mobile 3.5rem, section-desktop 5rem, container 80rem, measure 62ch
+Radius: md 0.375rem, xl 0.75rem, 2xl 1rem, full 9999px
+North Star: "O Manual na Rua"
+Rules:
+- The Célula-Quadrada Rule. Peça do MIV nunca é esticada nem deformada: se o espaço não é quadrado, divida em células quadradas e distribua as peças nelas, deixando células vazias.
+- The Sem-Rótulo Rule. Nenhum rótulo, tagline ou "eyebrow" acima de um título.
+- The MIV-ou-Acessível Rule. Texto colorido usa o ponto ACESSÍVEL da escala ou mais escuro; o ponto MIV fica para formas, traços, barras e fundos sem texto por cima.
+- The Faixa-ou-Fio Rule. Uma seção começa com um fio ou dentro de uma faixa bege; nunca cards como estrutura.
+- The Verde-Entra Laranja-Sai Rule. Receita verde, despesa laranja, negativo em laranja acessível com "−".
+- The Algarismo-Alinhado Rule. Todo número comparável usa algarismos tabulares.
+- (+3 more)
+Elevation:
+- Plano por padrão; sombra só no que flutua ou rolou por baixo
+- Header rolado: 0 0.375rem 1.5rem 0 rgb(140 152 164 / 13%)
+- Coluna fixa de tabela rolada: 6px 0 8px -6px gray-900 a 18%
+Components: Button (primary/secondary/small), Link de ação, Atalhos, CaixaConvite, Linha de lista, Perguntas, FotoMosaico, PostThumb, Pessoa, Números de destaque, Barra de proporção, Tabela de dados
+Don't:
+- Don't pôr rótulo, tagline ou eyebrow acima de um título.
+- Don't usar cards como estrutura de página, nem caixa dentro de caixa.
+- Don't esticar uma peça do MIV num espaço que não é quadrado.
+- Don't usar Agency em parágrafos, botões, menus ou pílulas.
+- Don't deixar o texto de um botão quebrar linha.
+- Don't pôr rolagem vertical dentro de tabelas.
+Map: src/assets/styles/global.css
+Map: src/components/ui/MosaicPiece.astro
+Map: src/components/ui/Button.astro
+Map: src/components/pagina/PageHead.astro
+Map: src/components/home/SectionHead.astro
+Map: src/components/common/CaixaConvite.astro
+Map: src/components/pagina/Atalhos.astro
+Map: src/components/home/FotoMosaico.astro
+Full: .impeccable/design-full.md (read a section when you need its detail)

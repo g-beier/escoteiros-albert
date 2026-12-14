@@ -1,13 +1,18 @@
 import { I18N } from 'astrowind:config';
 
-export const formatter: Intl.DateTimeFormat = new Intl.DateTimeFormat(I18N?.language, {
-  year: 'numeric',
-  month: 'short',
+const dateLong = new Intl.DateTimeFormat(I18N?.language, {
   day: 'numeric',
+  month: 'long',
+  year: 'numeric',
   timeZone: 'UTC',
 });
+const dateDayMonth = new Intl.DateTimeFormat(I18N?.language, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-export const getFormattedDate = (date: Date): string => (date ? formatter.format(date) : '');
+/** "6 de outubro de 2025". Datas dos posts são UTC à meia-noite: formatar em UTC mantém o dia. */
+export const getFormattedDate = (date: Date): string => (date ? dateLong.format(date) : '');
+
+/** "6 de outubro", para listas já agrupadas por ano. */
+export const getDayMonth = (date: Date): string => (date ? dateDayMonth.format(date) : '');
 
 export const trim = (str = '', ch?: string) => {
   let start = 0,

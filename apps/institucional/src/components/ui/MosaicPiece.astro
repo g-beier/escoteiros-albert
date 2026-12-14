@@ -1,0 +1,62 @@
+---
+/**
+ * Peça das formas secundárias do MIV: quadrado, triângulo retângulo ou quarto de círculo, numa célula da
+ * malha quadriculada. `corner` = canto do ângulo reto (triângulo) ou do centro (quarto de círculo).
+ * `over` sobrepõe uma segunda forma, como no padrão do banner das redes sociais.
+ */
+export type Corner = 'tl' | 'tr' | 'br' | 'bl';
+export type Shape = { kind: 'square' } | { kind: 'triangle' | 'quarter'; corner: Corner };
+export type Tone = 'purple' | 'green' | 'orange' | 'yellow';
+
+interface Props {
+  shape: Shape;
+  tone: Tone;
+  over?: { shape: Shape; tone: Tone };
+  class?: string;
+  style?: string;
+}
+
+const { shape, tone, over, class: className = '', style } = Astro.props;
+
+const POINTS: Record<Corner, string> = {
+  tl: '0,0 100,0 0,100',
+  tr: '0,0 100,0 100,100',
+  br: '100,0 100,100 0,100',
+  bl: '0,0 100,100 0,100',
+};
+const CENTER: Record<Corner, [number, number]> = { tl: [0, 0], tr: [100, 0], br: [100, 100], bl: [0, 100] };
+const TONE: Record<Tone, string> = {
+  purple: 'text-purple',
+  green: 'text-green',
+  orange: 'text-orange',
+  yellow: 'text-yellow',
+};
+
+const layers = [{ shape, tone }, ...(over ? [over] : [])];
+---
+
+<svg
+  viewBox="0 0 100 100"
+  preserveAspectRatio="none"
+  class:list={['overflow-hidden', className]}
+  style={style}
+  aria-hidden="true"
+>
+  {
+    layers.map(({ shape, tone }) =>
+      shape.kind === 'square' ? (
+        <rect width="100" height="100" fill="currentColor" class={TONE[tone]} />
+      ) : shape.kind === 'triangle' ? (
+        <polygon points={POINTS[shape.corner]} fill="currentColor" class={TONE[tone]} />
+      ) : (
+        <circle
+          cx={CENTER[shape.corner][0]}
+          cy={CENTER[shape.corner][1]}
+          r="100"
+          fill="currentColor"
+          class={TONE[tone]}
+        />
+      )
+    )
+  }
+</svg>

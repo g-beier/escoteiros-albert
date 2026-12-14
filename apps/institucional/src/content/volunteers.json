@@ -22,55 +22,159 @@
   },
   {
     "id": 4,
-    "name": "Amarilda",
-    "title": "Diretora de Patrimônio",
-    "image": "~/assets/images/adultos/amarilda.png",
-    "tags": ["diretoria"]
-  },
-  {
-    "id": 5,
-    "name": "Hermê",
-    "title": "Dir. Adj. de Patrimônio",
-    "image": "~/assets/images/adultos/herme.png",
-    "tags": ["diretoria"]
-  },
-  {
-    "id": 6,
     "name": "Cassio",
     "title": "Dir. Financeiro Adj.",
     "image": "~/assets/images/adultos/cassio.png",
     "tags": ["diretoria"]
   },
   {
-    "id": 7,
-    "name": "Tatiana",
-    "title": "Dir. Administrativa e Mestre",
-    "image": "~/assets/images/adultos/tati.png",
-    "tags": ["diretoria", "clã-pioneiro"]
+    "id": 5,
+    "name": "Hermê",
+    "title": "Diretor de Patrimônio",
+    "image": "~/assets/images/adultos/herme.png",
+    "tags": ["diretoria"]
   },
   {
-    "id": 33,
+    "id": 6,
+    "name": "Amarilda",
+    "title": "Diretora Adj. de Patrimônio",
+    "image": "~/assets/images/adultos/amarilda.png",
+    "tags": ["diretoria"]
+  },
+  {
+    "id": 7,
     "name": "Guto",
-    "title": "Mestre",
-    "tags": ["clã-pioneiro"]
+    "title": "Diretor Administrativo",
+    "tags": ["diretoria"]
   },
   {
     "id": 8,
+    "name": "Etiane",
+    "title": "Dir. Administrativa Adjunta",
+    "image": "~/assets/images/adultos/eti.png",
+    "tags": ["diretoria"]
+  },
+  {
+    "id": 9,
     "name": "Dodô",
     "title": "Diretor de Relações Institucionais",
     "image": "~/assets/images/adultos/old/dorival.jpg",
     "tags": ["diretoria"]
   },
   {
-    "id": 9,
+    "id": 10,
     "name": "Atenante",
     "title": "Dir. Adj. de Relações Institucionais",
     "image": "~/assets/images/adultos/atenante.png",
     "tags": ["diretoria"]
   },
-
   {
-    "id": 10,
+    "id": 11,
+    "name": "Bernardo",
+    "title": "Akelá - Chefe de Seção",
+    "tags": ["alcateia"]
+  },
+  { "id": 12, "name": "Adriana", "title": "Assistente", "tags": ["alcateia"] },
+  { "id": 13, "name": "Natasha", "title": "Assistente", "tags": ["alcateia"] },
+  {
+    "id": 14,
+    "name": "Vic",
+    "title": "Chefe de Seção",
+    "image": "~/assets/images/adultos/vic.png",
+    "tags": ["tropa-escoteira"]
+  },
+  {
+    "id": 15,
+    "name": "Marcus",
+    "title": "Assistente",
+    "image": "~/assets/images/adultos/marcus.png",
+    "tags": ["tropa-escoteira"]
+  },
+  {
+    "id": 16,
+    "name": "Naan",
+    "title": "Assistente",
+    "image": "~/assets/images/adultos/naan.png",
+    "tags": ["tropa-escoteira"]
+  },
+  {
+    "id": 17,
+    "name": "Felipe",
+    "title": "Assistente",
+    "image": "~/assets/images/adultos/felipe.png",
+    "tags": ["tropa-escoteira"]
+  },
+  {
+    "id": 18,
+    "name": "Flávio",
+    "title": "Chefe de Seção",
+    "image": "~/assets/images/adultos/flavio.png",
+    "tags": ["tropa-sênior"]
+  },
+  {
+    "id": 19,
+    "name": "Brenda",
+    "title": "Assistente",
+    "image": "~/assets/images/adultos/brenda.png",
+    "tags": ["tropa-sênior"]
+  },
+  {
+    "id": 20,
+    "name": "Amanda",
+    "title": "Assistente",
+    "tags": ["tropa-sênior"],
+    "image": "~/assets/images/adultos/amanda.png"
+  },
+  {
+    "id": 21,
+    "name": "Tatiana",
+    "title": "Mestra Pioneira",
+    "image": "~/assets/images/adultos/tati.png",
+    "tags": ["clã-pioneiro"]
+  },
+  {
+    "id": 22,
+    "name": "Leo",
+    "title": "Presidente da Comissão Fiscal",
+    "tags": ["comissão-fiscal"]
+  },
+  {
+    "id": 23,
+    "name": "Rolf",
+    "title": "Membro da Comissão Fiscal e Mestre Assistente",
+    "tags": ["comissão-fiscal", "clã-pioneiro"],
+    "image": "~/assets/images/adultos/rolf.png"
+  },
+  {
+    "id": 24,
+    "name": "Magda",
+    "title": "Presidente de Honra",
+    "image": "~/assets/images/adultos/magda.png",
+    "tags": ["honorífico"]
+  },
+  {
+    "id": 25,
+    "name": "Ernani",
+    "title": "Vice-Presidente de Honra",
+    "tags": ["honorífico"]
+  },
+  {
+    "id": 26,
+    "name": "Lourdes",
+    "title": "Vice-Presidente de Honra",
+    "tags": ["honorífico"]
+  },
+  { "id": 27, "name": "Tatiane", "title": "Membro da Comissão Fiscal", "tags": ["comissão-fiscal"] },
+  {
+    "id": 32,
+    "name": "Ricardo",
+    "title": "",
+    "image": "~/assets/images/adultos/old/ricardo-sq.jpg",
+    "tags": [],
+    "active": false
+  },
+  {
+    "id": 100,
     "name": "Kalytsa",
     "title": "Diretora de Comunicação",
     "image": "~/assets/images/adultos/kalytsa.png",
@@ -78,66 +182,15 @@
     "active": false
   },
   {
-    "id": 11,
+    "id": 101,
     "name": "Luiza",
     "title": "Dir. Adj. de Comunicação",
     "tags": ["diretoria"],
     "active": false
   },
-
+  { "id": 102, "name": "Kim", "title": "Assistente", "tags": ["tropa-escoteira"], "active": false },
   {
-    "id": 12,
-    "name": "Naan",
-    "title": "Akelá - Chefe de Seção",
-    "image": "~/assets/images/adultos/naan.png",
-    "tags": ["alcateia"]
-  },
-  {
-    "id": 13,
-    "name": "Amanda",
-    "title": "Bagheera - Assistente",
-    "tags": ["alcateia"],
-    "image": "~/assets/images/adultos/amanda.png"
-  },
-  {
-    "id": 14,
-    "name": "Bernardo",
-    "title": "Hathi - Assistente",
-    "tags": ["alcateia"]
-  },
-  {
-    "id": 15,
-    "name": "Felipe",
-    "title": "Baloo - Assistente",
-    "image": "~/assets/images/adultos/felipe.png",
-    "tags": ["alcateia"]
-  },
-  {
-    "id": 16,
-    "name": "Márcia",
-    "title": "Assistente",
-    "image": "~/assets/images/adultos/old/marcia-sq.jpg",
-    "tags": ["alcateia"],
-    "active": false
-  },
-  {
-    "id": 17,
-    "name": "Vic",
-    "title": "Chefe de Seção",
-    "image": "~/assets/images/adultos/vic.png",
-    "tags": ["tropa-escoteira"]
-  },
-  {
-    "id": 18,
-    "name": "Brenda",
-    "title": "Assistente",
-    "image": "~/assets/images/adultos/brenda.png",
-    "tags": ["tropa-escoteira"]
-  },
-
-  { "id": 19, "name": "Kim", "title": "Assistente", "tags": ["tropa-escoteira"], "active": false },
-  {
-    "id": 20,
+    "id": 103,
     "name": "Maicon",
     "title": "Assistente",
     "tags": ["tropa-escoteira"],
@@ -145,29 +198,15 @@
     "active": false
   },
   {
-    "id": 21,
-    "name": "Marcus",
+    "id": 104,
+    "name": "Márcia",
     "title": "Assistente",
-    "image": "~/assets/images/adultos/marcus.png",
-    "tags": ["tropa-escoteira"]
-  },
-
-  {
-    "id": 22,
-    "name": "Flávio",
-    "title": "Chefe de Seção",
-    "image": "~/assets/images/adultos/flavio.png",
-    "tags": ["tropa-sênior"]
+    "image": "~/assets/images/adultos/old/marcia-sq.jpg",
+    "tags": ["alcateia"],
+    "active": false
   },
   {
-    "id": 23,
-    "name": "Etiane",
-    "title": "Assistente",
-    "image": "~/assets/images/adultos/eti.png",
-    "tags": ["tropa-sênior"]
-  },
-  {
-    "id": 24,
+    "id": 105,
     "name": "Madu",
     "title": "Assistente",
     "image": "~/assets/images/adultos/old/madu-sq.jpg",
@@ -175,51 +214,10 @@
     "active": false
   },
   {
-    "id": 25,
+    "id": 106,
     "name": "Lucas",
     "title": "Assistente",
     "tags": ["tropa-sênior"],
-    "active": false
-  },
-  {
-    "id": 26,
-    "name": "Rolf",
-    "title": "Membro",
-    "tags": ["comissão-fiscal"],
-    "image": "~/assets/images/adultos/rolf.png"
-  },
-  {
-    "id": 27,
-    "name": "Leo",
-    "title": "Membro",
-    "tags": ["comissão-fiscal"]
-  },
-  {
-    "id": 28,
-    "name": "Magda",
-    "title": "Presidente de Honra",
-    "image": "~/assets/images/adultos/magda.png",
-    "tags": ["honorífico"]
-  },
-  {
-    "id": 29,
-    "name": "Ernani",
-    "title": "Vice-Presidente de Honra",
-    "tags": ["honorífico"]
-  },
-  {
-    "id": 30,
-    "name": "Lourdes",
-    "title": "Vice-Presidente de Honra",
-    "tags": ["honorífico"]
-  },
-  { "id": 31, "name": "Tatiane", "title": "Membro", "tags": ["comissão-fiscal"] },
-  {
-    "id": 32,
-    "name": "Ricardo",
-    "title": "",
-    "image": "~/assets/images/adultos/old/ricardo-sq.jpg",
-    "tags": [],
     "active": false
   }
 ]

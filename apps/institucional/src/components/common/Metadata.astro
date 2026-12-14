@@ -91,6 +91,34 @@ const articleJsonLd = article
       publisher: { '@type': 'Organization', name: publisherName, url: Astro.site?.href },
     }
   : undefined;
+
+/**
+ * BreadcrumbList for indexed inner pages: Início › section › page. Sections are the first path
+ * segments that are pages of their own; the last item is the page's own title (without template).
+ */
+const SECTION_NAMES: Record<string, string> = { blog: 'Blog', adultos: 'Adultos' };
+const pathSegments = new URL(seoProps.canonical, Astro.site).pathname.split('/').filter(Boolean);
+const breadcrumbJsonLd =
+  !seoProps.noindex && title && pathSegments.length && Astro.site
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { name: 'Início', item: Astro.site.href },
+          ...pathSegments.slice(0, -1).flatMap((segment, index) =>
+            SECTION_NAMES[segment]
+              ? [
+                  {
+                    name: SECTION_NAMES[segment],
+                    item: new URL(`/${pathSegments.slice(0, index + 1).join('/')}/`, Astro.site).href,
+                  },
+                ]
+              : []
+          ),
+          { name: title, item: seoProps.canonical },
+        ].map((entry, index) => ({ '@type': 'ListItem', position: index + 1, ...entry })),
+      }
+    : undefined;
 ---
 
 <title>{finalTitle}</title>
@@ -132,6 +160,7 @@ const articleJsonLd = article
 {article?.tags?.map((tag) => <meta property="article:tag" content={tag} />)}
 
 {articleJsonLd && <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />}
+{breadcrumbJsonLd && <script type="application/ld+json" set:html={JSON.stringify(breadcrumbJsonLd)} />}
 
 <!-- Twitter -->
 <meta name="twitter:card" content={seoProps.twitter?.cardType || 'summary'} />
@@ -143,3 +172,4 @@ const articleJsonLd = article
 {seoProps.description && <meta name="twitter:description" content={seoProps.description} />}
 
 {openGraphData?.images?.[0]?.url && <meta name="twitter:image" content={openGraphData.images[0].url} />}
+{openGraphData?.images?.[0]?.alt && <meta name="twitter:image:alt" content={openGraphData.images[0].alt} />}

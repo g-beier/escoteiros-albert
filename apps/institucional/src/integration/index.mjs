@@ -11,7 +11,7 @@ export default ({ config: _themeConfig = 'src/config.yaml' } = {}) => {
 
     hooks: {
       'astro:config:setup': async ({
-        // command,
+        command,
         config,
         // injectRoute,
         // isRestart,
@@ -25,13 +25,14 @@ export default ({ config: _themeConfig = 'src/config.yaml' } = {}) => {
         const resolvedVirtualModuleId = '\0' + virtualModuleId;
 
         const rawJsonConfig = await loadConfig(_themeConfig);
-        const { SITE, I18N, METADATA, APP_BLOG, APP_STORE, UI, ANALYTICS } = configBuilder(rawJsonConfig);
+        const { SITE, I18N, METADATA, APP_BLOG, APP_STORE, UI, ANALYTICS, ATIVIDADES } = configBuilder(rawJsonConfig);
 
         updateConfig({
           site: SITE.site,
           base: SITE.base,
 
-          trailingSlash: SITE.trailingSlash ? 'always' : 'never',
+          // 'always' só no build: no dev, o Astro 7 manda /_image para /_image/ e as imagens dão 404.
+          trailingSlash: SITE.trailingSlash ? (command === 'dev' ? 'ignore' : 'always') : 'never',
 
           vite: {
             plugins: [
@@ -52,6 +53,7 @@ export default ({ config: _themeConfig = 'src/config.yaml' } = {}) => {
                     export const APP_STORE = ${JSON.stringify(APP_STORE)};
                     export const UI = ${JSON.stringify(UI)};
                     export const ANALYTICS = ${JSON.stringify(ANALYTICS)};
+                    export const ATIVIDADES = ${JSON.stringify(ATIVIDADES)};
                     `;
                   }
                 },

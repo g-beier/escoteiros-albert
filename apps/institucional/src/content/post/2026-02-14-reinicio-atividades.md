@@ -1,10 +1,10 @@
 ---
 publishDate: 2026-02-14T00:00:00Z
-title: 'Início das atividades'
+title: 'Início das atividades 2026'
 slug: 'inicio-atividades-2026'
 description: 'Estamos iniciando o ano e com isso, temos diversas atividades planejadas para fevereiro e março. Venha saber mais.'
 # image: '~/assets/images/blog/2025/reinicio.jpg'
-excerpt: 'Confira todas as informações sobre o início das atividades.'
+excerpt: 'Faxinão em 21 de fevereiro e reinício das atividades em 28 de fevereiro de 2026: confira a programação para jovens, famílias e voluntários.'
 category: 'Notícia'
 tags:
   - escotismo

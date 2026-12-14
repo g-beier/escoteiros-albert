@@ -20,6 +20,9 @@ const noindexPathPrefixes = [
   blogConfig?.category?.robots?.index === false ? `/${blogConfig.category.pathname}/` : null,
 ].filter((p) => p !== null);
 
+// Blog list pages after the first are noindex ([...blog]/[...page].astro): keep them out of the sitemap too.
+const blogPagination = new RegExp(`^/${blogConfig?.list?.pathname || 'blog'}/\\d+/?$`);
+
 import {
   readingTimeRemarkPlugin,
   responsiveTablesRehypePlugin,
@@ -83,7 +86,10 @@ export default defineConfig({
     astrowind({ config: './src/config.yaml' }),
     icon(),
     sitemap({
-      filter: (page) => !noindexPathPrefixes.some((prefix) => new URL(page).pathname.startsWith(prefix)),
+      filter: (page) => {
+        const { pathname } = new URL(page);
+        return !noindexPathPrefixes.some((prefix) => pathname.startsWith(prefix)) && !blogPagination.test(pathname);
+      },
       serialize(item) {
         const pathname = new URL(item.url).pathname.replace(/\/$/, '') || '/';
         const lastmod = loadPostDates().get(pathname);

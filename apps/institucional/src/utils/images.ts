@@ -97,6 +97,9 @@ export const adaptOpenGraphImages = async (
         alt: image.alt ?? 'OpenGraph image',
         width: image.width || defaultWidth,
         height: image.height || defaultHeight,
+        // JPEG: link previews (WhatsApp, LinkedIn and others) do not all read WebP.
+        format: 'jpg',
+        quality: 85,
       });
 
       return {

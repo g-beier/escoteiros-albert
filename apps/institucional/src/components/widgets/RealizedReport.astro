@@ -1,14 +1,36 @@
 ---
-import { formatCents, formatDateBR, sumMonths, type FinancialReport } from '~/utils/financial-reports';
+import { Icon } from 'astro-icon/components';
+import {
+  formatCents,
+  formatDateBR,
+  formatPlain,
+  formatShare,
+  formatSigned,
+  groupShares,
+  monthsCovered,
+  periodLabel,
+  rootTotal,
+  sumMonths,
+  type FinancialReport,
+} from '~/utils/financial-reports';
 
+/**
+ * Realizado de um ano: o resultado em três números, de onde veio e para onde foi o dinheiro (grupos de
+ * primeiro nível) e a grade por rubrica e mês, recolhida nos grupos, com Rubrica e Total fixos ao rolar para o lado; a altura acompanha as linhas abertas.
+ */
 export interface Props {
   report: FinancialReport;
+  /** Ano anterior publicado, para comparar o mesmo período. */
+  previous?: FinancialReport;
 }
 
-const { report } = Astro.props;
-const { year, rows, periodEnd } = report;
+const { report, previous } = Astro.props;
+const { year, periodEnd } = report;
+const n = monthsCovered(report);
+const partial = n < 12;
+const ate = periodLabel(report);
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTHS = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
 const MONTHS_LONG = [
   'janeiro',
   'fevereiro',
@@ -24,151 +46,379 @@ const MONTHS_LONG = [
   'dezembro',
 ];
 
-const rootMonths = (kind: 'receita' | 'despesa') =>
-  rows.find((r) => r.depth === 0 && r.kind === kind)?.months ?? Array<number>(12).fill(0);
-const income = rootMonths('receita');
-const expense = rootMonths('despesa');
-const balance = income.map((v, m) => v - expense[m]);
-const totals = { income: sumMonths(income), expense: sumMonths(expense), balance: sumMonths(balance) };
+const income = rootTotal(report, 'receita');
+const expense = rootTotal(report, 'despesa');
+const result = income - expense;
+const prev = previous && {
+  income: rootTotal(previous, 'receita', n),
+  expense: rootTotal(previous, 'despesa', n),
+};
 
-const partial = periodEnd < `${year}-12-31`;
-const hasDetail = rows.some((r) => r.depth >= 2);
-const tableId = `realizado-${year}`;
-const label = (r: FinancialReport['rows'][number]) => (r.code ? `${r.code}. ${r.name}` : r.name);
-const cellClass = (cents: number, strong: boolean) =>
-  [
-    'px-2 py-1 text-right whitespace-nowrap tabular-nums',
-    cents < 0 && 'text-orange-600',
-    !cents && 'text-gray-300',
-    strong && 'font-semibold',
-  ]
-    .filter(Boolean)
-    .join(' ');
-const value = (cents: number) => (cents ? formatCents(cents) : '—');
+const rootMonths = (kind: 'receita' | 'despesa') =>
+  report.rows.find((r) => r.depth === 0 && r.kind === kind)?.months ?? Array<number>(12).fill(0);
+const monthly = rootMonths('receita').map((v, m) => v - rootMonths('despesa')[m]);
+const cumulative = monthly.reduce<number[]>((acc, v, m) => [...acc, (m ? acc[m - 1] : 0) + v], []);
+
+// Linhas sem nenhum valor (como "Simples transferência" num ano sem transferências) não informam nada.
+const visible = report.rows.filter((r) => r.depth === 0 || r.months.some((v) => v !== 0));
+let group = '';
+const rows = visible.map((row, i) => {
+  if (row.depth === 1) group = `g${year}-${i}`;
+  const next = visible[i + 1];
+  return {
+    ...row,
+    total: sumMonths(row.months),
+    group: row.depth >= 2 ? group : undefined,
+    toggle: row.depth === 1 && next !== undefined && next.depth >= 2 ? `g${year}-${i}` : undefined,
+  };
+});
+const hasDetail = rows.some((r) => r.toggle);
+const hasNegative = rows.some((r) => r.depth > 0 && r.months.some((v) => v < 0));
+
+const shares = (kind: 'receita' | 'despesa') => {
+  const all = groupShares(report, kind);
+  const top = all.slice(0, 5);
+  const rest = all.slice(5);
+  if (rest.length) {
+    top.push({
+      name: rest.length === 1 ? rest[0].name : `Outros ${rest.length} grupos`,
+      cents: rest.reduce((a, g) => a + g.cents, 0),
+      share: rest.reduce((a, g) => a + g.share, 0),
+    });
+  }
+  return top;
+};
+const composicao = [
+  { titulo: 'Receitas por origem', kind: 'receita' as const, cor: 'bg-green-400', itens: shares('receita') },
+  { titulo: 'Despesas por destino', kind: 'despesa' as const, cor: 'bg-orange-400', itens: shares('despesa') },
+];
+
+const label = (r: (typeof rows)[number]) => (r.code ? `${r.code} ${r.name}` : r.name);
+const tone = (cents: number) => (cents < 0 ? 'text-orange-600' : !cents ? 'text-gray-300' : '');
+const cell = (cents: number) => (cents ? formatPlain(cents) : '–');
+const id = `realizado-${year}`;
 ---
 
-<div class="flex flex-col gap-6">
-  <dl class="grid gap-3 sm:grid-cols-3">
-    <div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
-      <dt class="text-sm font-medium text-green-700">Receitas</dt>
-      <dd class="font-heading text-2xl font-bold text-green-700 tabular-nums">{formatCents(totals.income)}</dd>
+<div class="flex flex-col gap-10" data-realizado>
+  <p class="text-page max-w-3xl leading-relaxed text-pretty">
+    {
+      partial ? (
+        <>
+          <strong class="text-heading font-semibold">Ano em andamento:</strong> lançamentos até{' '}
+          {formatDateBR(periodEnd)}. Depois do fechamento, a Comissão Fiscal dá seu parecer e a Assembleia de Grupo vota
+          as contas.
+        </>
+      ) : (
+        <>
+          <strong class="text-heading font-semibold">Ano encerrado</strong> em 31/12/{year}.
+        </>
+      )
+    }
+  </p>
+
+  <dl class="grid gap-x-10 gap-y-6 sm:grid-cols-3">
+    <div class="border-t-2 border-green-400 pt-3">
+      <dt class="text-muted text-sm">Receitas {ate}</dt>
+      <dd class="font-heading text-heading mt-1 text-3xl font-bold tabular-nums">{formatCents(income)}</dd>
+      {
+        prev && (
+          <dd class="text-muted mt-1 text-sm tabular-nums">
+            {formatCents(prev.income)} no mesmo período de {previous!.year}
+          </dd>
+        )
+      }
     </div>
-    <div class="rounded-lg border border-orange-200 bg-orange-50 px-4 py-3">
-      <dt class="text-sm font-medium text-orange-600">Despesas</dt>
-      <dd class="font-heading text-2xl font-bold text-orange-600 tabular-nums">{formatCents(totals.expense)}</dd>
+    <div class="border-t-2 border-orange-400 pt-3">
+      <dt class="text-muted text-sm">Despesas {ate}</dt>
+      <dd class="font-heading text-heading mt-1 text-3xl font-bold tabular-nums">{formatCents(expense)}</dd>
+      {
+        prev && (
+          <dd class="text-muted mt-1 text-sm tabular-nums">
+            {formatCents(prev.expense)} no mesmo período de {previous!.year}
+          </dd>
+        )
+      }
     </div>
-    <div class="rounded-lg border border-gray-200 bg-white px-4 py-3">
-      <dt class="text-sm font-medium text-gray-600">Saldo (receitas − despesas)</dt>
+    <div class="border-t-2 border-gray-800 pt-3">
+      <dt class="text-muted text-sm">Resultado líquido {ate}</dt>
       <dd
         class:list={[
-          'font-heading text-2xl font-bold tabular-nums',
-          totals.balance < 0 ? 'text-orange-600' : 'text-gray-800',
+          'font-heading mt-1 text-3xl font-bold tabular-nums',
+          result < 0 ? 'text-orange-600' : 'text-heading',
         ]}
       >
-        {formatCents(totals.balance)}
+        {formatSigned(result)}
       </dd>
+      <dd class="text-muted mt-1 text-sm text-pretty">Receitas menos despesas no período. Não é o saldo em conta.</dd>
     </div>
   </dl>
 
-  <div class="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-    <p class="m-0">
-      {
-        partial
-          ? `Exercício em andamento: valores até ${formatDateBR(periodEnd)}.`
-          : `Exercício encerrado em 31/12/${year}.`
-      }{' '}
-      Despesas aparecem positivas; estornos, negativos.
-    </p>
+  <div class="grid gap-x-16 gap-y-10 lg:grid-cols-2">
     {
-      hasDetail && (
-        <button
-          type="button"
-          class="border-primary text-primary hover:bg-primary/10 ml-auto rounded-full border px-4 py-1.5 text-sm font-semibold"
-          aria-controls={tableId}
-          aria-expanded="false"
-          data-realized-toggle
-        >
-          Ver todas as rubricas
-        </button>
-      )
+      composicao.map((lado) => (
+        <section aria-labelledby={`${id}-${lado.kind}`}>
+          <h3 id={`${id}-${lado.kind}`} class="text-heading text-lg font-semibold">
+            {lado.titulo}
+          </h3>
+          <ol class="mt-4 flex flex-col gap-4">
+            {lado.itens.map((g) => (
+              <li>
+                <div class="flex items-baseline justify-between gap-4">
+                  <span class="text-page">{g.name}</span>
+                  <span class="text-heading shrink-0 text-sm font-medium tabular-nums">
+                    {formatCents(g.cents)}
+                    <span class="text-muted ml-2 inline-block w-10 text-right font-normal">{formatShare(g.share)}</span>
+                  </span>
+                </div>
+                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+                  <div class:list={['h-full rounded-full', lado.cor]} style={`width: ${(g.share * 100).toFixed(1)}%`} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))
     }
   </div>
 
-  <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-    <table id={tableId} class="realized w-full min-w-[1100px] border-collapse text-xs">
-      <caption class="sr-only">Realizado de {year}: receitas e despesas por rubrica, mês a mês</caption>
-      <thead class="bg-gray-100">
-        <tr>
-          <th scope="col" class="sticky left-0 min-w-56 bg-gray-100 px-3 py-2 text-left font-semibold">Rubrica</th>
-          {
-            MONTHS.map((m, i) => (
-              <th scope="col" class="px-2 py-2 text-right font-semibold">
-                <abbr title={MONTHS_LONG[i]} class="no-underline">
-                  {m}
-                </abbr>
+  <div>
+    <div class="mb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <h3 class="text-heading mr-auto text-lg font-semibold">Por rubrica e mês</h3>
+      {
+        hasDetail && (
+          <button type="button" class="btn btn-small" aria-expanded="false" data-expand-all>
+            <Icon name="tabler:arrows-vertical" class="size-4" aria-hidden="true" />
+            <span>Abrir todas as rubricas</span>
+          </button>
+        )
+      }
+    </div>
+
+    <div class="relative">
+      <div
+        class="scroll-geas overflow-x-auto rounded-xl border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+        role="region"
+        aria-labelledby={`${id}-caption`}
+        data-scroller
+      >
+        <table class="realized w-max min-w-full border-separate border-spacing-0 text-sm tabular-nums">
+          <caption id={`${id}-caption`} class="sr-only">
+            Realizado de {year} por rubrica e mês, em reais
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-rubrica sticky left-0 z-30 bg-gray-50 text-left">Rubrica</th>
+              <th scope="col" class="col-total sticky z-30 bg-gray-50 text-right">Total</th>
+              {
+                MONTHS.slice(0, n).map((m, i) => (
+                  <th scope="col" class="bg-gray-50 text-right">
+                    <abbr title={MONTHS_LONG[i]} class="no-underline">
+                      {m}
+                    </abbr>
+                  </th>
+                ))
+              }
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => {
+                const root = row.depth === 0;
+                const bg = root ? (row.kind === 'receita' ? 'bg-green-50' : 'bg-orange-50') : 'bg-white';
+                return (
+                  <tr
+                    data-depth={row.depth}
+                    data-group={row.group}
+                    hidden={row.group ? true : undefined}
+                    class:list={[root && 'root']}
+                  >
+                    <th
+                      scope="row"
+                      class:list={[
+                        'col-rubrica sticky left-0 z-10 text-left',
+                        bg,
+                        root || row.depth === 1 ? 'text-heading font-semibold' : 'text-page font-normal',
+                        !row.code && 'text-muted italic',
+                      ]}
+                      style={`padding-left: ${0.75 + Math.max(0, row.depth - 1) * 1.25}rem`}
+                    >
+                      {row.toggle ? (
+                        <button
+                          type="button"
+                          class="-ml-1 inline-flex items-center gap-1.5 rounded text-left hover:text-purple-400 focus-visible:outline-2 focus-visible:outline-purple-300"
+                          aria-expanded="false"
+                          data-toggle={row.toggle}
+                        >
+                          <Icon
+                            name="tabler:chevron-right"
+                            class="size-4 shrink-0 text-purple-400 transition-transform duration-200"
+                            aria-hidden="true"
+                          />
+                          {label(row)}
+                        </button>
+                      ) : (
+                        <span class:list={[row.depth === 1 && 'pl-[1.375rem]']}>{label(row)}</span>
+                      )}
+                    </th>
+                    <td class:list={['col-total sticky z-10 text-right font-semibold', bg, tone(row.total)]}>
+                      {cell(row.total)}
+                    </td>
+                    {row.months.slice(0, n).map((cents) => (
+                      <td class:list={['text-right', root && 'font-semibold', bg, tone(cents)]}>{cell(cents)}</td>
+                    ))}
+                  </tr>
+                );
+              })
+            }
+          </tbody>
+          <tfoot>
+            <tr class="result">
+              <th scope="row" class="col-rubrica sticky left-0 z-10 bg-gray-50 text-left font-semibold">
+                Resultado do mês
               </th>
-            ))
-          }
-          <th scope="col" class="px-3 py-2 text-right font-semibold">Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        {
-          rows.map((row) => {
-            const root = row.depth === 0;
-            const strong = root || row.depth === 1;
-            const bg = root ? (row.kind === 'receita' ? 'bg-green-50' : 'bg-orange-50') : 'bg-white';
-            return (
-              <tr class:list={['border-t border-gray-200', bg]} data-depth={row.depth}>
-                <th
-                  scope="row"
-                  class:list={[
-                    'sticky left-0 px-3 py-1 text-left whitespace-nowrap',
-                    bg,
-                    strong ? 'font-semibold' : 'font-normal',
-                    !row.code && !root && 'text-gray-500 italic',
-                    root && (row.kind === 'receita' ? 'text-green-700' : 'text-orange-600'),
-                  ]}
-                  style={`padding-left: ${0.75 + row.depth * 0.9}rem`}
-                >
-                  {label(row)}
-                </th>
-                {row.months.map((cents) => (
-                  <td class={cellClass(cents, strong)}>{value(cents)}</td>
-                ))}
-                <td class={cellClass(sumMonths(row.months), true)}>{value(sumMonths(row.months))}</td>
-              </tr>
-            );
-          })
-        }
-      </tbody>
-      <tfoot class="border-t-2 border-gray-300 bg-gray-100">
-        <tr>
-          <th scope="row" class="sticky left-0 bg-gray-100 px-3 py-1.5 text-left font-semibold">
-            Saldo (receitas − despesas)
-          </th>
-          {balance.map((cents) => <td class={cellClass(cents, true)}>{value(cents)}</td>)}
-          <td class={cellClass(totals.balance, true)}>{value(totals.balance)}</td>
-        </tr>
-      </tfoot>
-    </table>
+              <td
+                class:list={[
+                  'col-total sticky z-10 bg-gray-50 text-right font-semibold',
+                  result < 0 && 'text-orange-600',
+                ]}
+              >
+                {formatPlain(result)}
+              </td>
+              {
+                monthly.slice(0, n).map((cents) => (
+                  <td class:list={['bg-gray-50 text-right font-semibold', tone(cents)]}>
+                    {cents > 0 ? '+' : ''}
+                    {cell(cents)}
+                  </td>
+                ))
+              }
+            </tr>
+            <tr>
+              <th scope="row" class="col-rubrica sticky left-0 z-10 bg-gray-50 text-left font-normal">
+                Acumulado no ano
+              </th>
+              <td class="col-total sticky z-10 bg-gray-50"></td>
+              {
+                cumulative.slice(0, n).map((cents) => (
+                  <td class:list={['text-muted bg-gray-50 text-right', cents < 0 && 'text-orange-600']}>
+                    {cents > 0 ? '+' : ''}
+                    {cell(cents)}
+                  </td>
+                ))
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div
+        class="pointer-events-none absolute inset-y-px right-px w-10 rounded-r-xl bg-linear-to-l from-white to-transparent opacity-0 transition-opacity"
+        aria-hidden="true"
+        data-more
+      >
+      </div>
+    </div>
+
+    <ul class="text-muted mt-3 flex flex-col gap-1 text-sm">
+      <li>Valores em reais. Clique em um grupo para ver suas rubricas.</li>
+      {partial && <li>Os meses seguintes a {MONTHS_LONG[n - 1]} ainda não têm lançamentos.</li>}
+      {hasNegative && <li>Valores negativos são devoluções (estornos), que reduzem o total da rubrica.</li>}
+    </ul>
   </div>
 </div>
 
 <style>
-  .realized:not([data-expanded]) tr[data-depth]:not([data-depth='0']):not([data-depth='1']) {
-    display: none;
+  .realized {
+    --rubrica: 11rem;
+    --total: 7.5rem;
+  }
+  @media (min-width: 640px) {
+    .realized {
+      --rubrica: 17rem;
+      --total: 8.5rem;
+    }
+  }
+  .realized :is(th, td) {
+    padding: 0.4rem 0.75rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--color-gray-100);
+  }
+  .realized thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    border-bottom-color: var(--color-gray-200);
+  }
+  .realized td {
+    min-width: 6.5rem;
+  }
+  .realized .col-rubrica {
+    width: var(--rubrica);
+    min-width: var(--rubrica);
+    max-width: var(--rubrica);
+    white-space: normal;
+  }
+  .realized .col-total {
+    left: var(--rubrica);
+    width: var(--total);
+    min-width: var(--total);
+    border-right: 1px solid var(--color-gray-200);
+  }
+  .realized tr.root :is(th, td) {
+    border-top: 1px solid var(--color-gray-200);
+  }
+  .realized tfoot tr.result :is(th, td) {
+    border-top: 2px solid var(--color-gray-300);
+  }
+  [data-scrolled] .realized .col-total {
+    box-shadow: 6px 0 8px -6px color-mix(in oklab, var(--color-gray-900) 18%, transparent);
+  }
+  [aria-expanded='true'] > svg {
+    rotate: 90deg;
   }
 </style>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-realized-toggle]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const table = document.getElementById(button.getAttribute('aria-controls') ?? '');
-      if (!table) return;
-      const expanded = table.toggleAttribute('data-expanded');
-      button.setAttribute('aria-expanded', String(expanded));
-      button.textContent = expanded ? 'Só os grupos' : 'Ver todas as rubricas';
+  document.querySelectorAll<HTMLElement>('[data-realizado]').forEach((root) => {
+    const toggles = [...root.querySelectorAll<HTMLButtonElement>('[data-toggle]')];
+    const all = root.querySelector<HTMLButtonElement>('[data-expand-all]');
+
+    const setGroup = (button: HTMLButtonElement, open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      root
+        .querySelectorAll<HTMLTableRowElement>(`tr[data-group="${button.dataset.toggle}"]`)
+        .forEach((tr) => (tr.hidden = !open));
+    };
+    const syncAll = () => {
+      if (!all) return;
+      const open = toggles.every((b) => b.getAttribute('aria-expanded') === 'true');
+      all.setAttribute('aria-expanded', String(open));
+      all.querySelector('span')!.textContent = open ? 'Fechar todas as rubricas' : 'Abrir todas as rubricas';
+    };
+    toggles.forEach((b) =>
+      b.addEventListener('click', () => {
+        setGroup(b, b.getAttribute('aria-expanded') !== 'true');
+        syncAll();
+      })
+    );
+    all?.addEventListener('click', () => {
+      const open = all.getAttribute('aria-expanded') !== 'true';
+      toggles.forEach((b) => setGroup(b, open));
+      syncAll();
     });
+
+    // Sombra na coluna Total quando a grade rolou; esmaecido à direita quando ainda há meses escondidos.
+    const scroller = root.querySelector<HTMLElement>('[data-scroller]');
+    const more = root.querySelector<HTMLElement>('[data-more]');
+    if (!scroller || !more) return;
+    // Rolável pelo teclado (região rolável precisa receber foco; posto aqui porque o lint não aceita tabindex numa região).
+    scroller.tabIndex = 0;
+    const update = () => {
+      scroller.toggleAttribute('data-scrolled', scroller.scrollLeft > 0);
+      const rest = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+      more.style.opacity = rest > 1 ? '1' : '0';
+    };
+    scroller.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(scroller);
+    update();
   });
 </script>

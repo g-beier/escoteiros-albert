@@ -1,0 +1,131 @@
+---
+import { Icon } from 'astro-icon/components';
+import { APP_BLOG } from 'astrowind:config';
+import PostThumb from '~/components/blog/PostThumb.astro';
+import { getPermalink } from '~/utils/permalinks';
+import { getDayMonth } from '~/utils/utils';
+import type { Post } from '~/types';
+
+/**
+ * Corpo das listas do blog (todos e por tag): título à esquerda como nas seções da home, posts agrupados por ano
+ * em linhas sem cartões, com a foto (ou as peças do MIV) à direita, e a paginação.
+ */
+interface Props {
+  title: string;
+  subtitle?: string;
+  posts: Post[];
+  page: { currentPage: number; lastPage: number; url: { prev?: string; next?: string } };
+}
+
+const { title, subtitle, posts, page } = Astro.props;
+
+const years: { year: number; posts: Post[] }[] = [];
+for (const post of posts) {
+  const year = post.publishDate.getUTCFullYear();
+  const last = years.at(-1);
+  if (last?.year === year) last.posts.push(post);
+  else years.push({ year, posts: [post] });
+}
+
+const link = (post: Post) => (APP_BLOG.post.isEnabled ? getPermalink(post.permalink, 'post') : undefined);
+---
+
+<section class="not-prose">
+  <div class="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6 md:pt-14 md:pb-24">
+    <header class="mb-10 max-w-3xl md:mb-14">
+      <h1
+        class="font-heading text-heading text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-5xl md:text-6xl"
+      >
+        {title}
+      </h1>
+      {subtitle && <p class="text-muted mt-4 text-lg leading-relaxed text-pretty sm:text-xl">{subtitle}</p>}
+    </header>
+
+    {
+      years.map(({ year, posts }) => (
+        <section
+          class="grid gap-x-12 gap-y-2 border-t border-gray-300 pt-5 pb-8 lg:grid-cols-[9rem_1fr]"
+          aria-labelledby={`ano-${year}`}
+        >
+          <h2
+            id={`ano-${year}`}
+            class="font-heading text-heading text-3xl leading-none font-bold tabular-nums lg:sticky lg:top-28 lg:self-start lg:text-4xl"
+          >
+            {year}
+          </h2>
+          <ul>
+            {posts.map((post, i) => (
+              <li class:list={['group relative', i > 0 && 'border-t border-gray-200']}>
+                <article class="grid grid-cols-[1fr_7.5rem] items-start gap-x-5 gap-y-1 py-5 sm:grid-cols-[1fr_14rem] sm:gap-x-8 md:py-6 lg:grid-cols-[1fr_18rem] lg:gap-x-10">
+                  <div class="min-w-0">
+                    <p class="text-muted text-sm">
+                      <time datetime={post.publishDate.toISOString()}>{getDayMonth(post.publishDate)}</time>
+                      {post.category && (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          {post.category.title}
+                        </>
+                      )}
+                    </p>
+                    <h3 class="text-heading mt-1 text-lg leading-snug font-semibold text-balance sm:text-xl">
+                      {link(post) ? (
+                        <a
+                          href={link(post)}
+                          class="decoration-purple-400 decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+                        >
+                          {post.title}
+                        </a>
+                      ) : (
+                        post.title
+                      )}
+                    </h3>
+                    {post.excerpt && (
+                      <p class="text-page mt-2 hidden max-w-[62ch] leading-relaxed text-pretty sm:block">
+                        {post.excerpt}
+                      </p>
+                    )}
+                  </div>
+                  <PostThumb
+                    image={post.image}
+                    slug={post.slug}
+                    sizes="(min-width: 1024px) 288px, (min-width: 640px) 224px, 120px"
+                    widths={[240, 480, 640]}
+                  />
+                </article>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+
+    {
+      (page.url.prev || page.url.next) && (
+        <nav
+          aria-label="Páginas do blog"
+          class="flex flex-wrap items-center justify-between gap-4 border-t border-gray-300 pt-8"
+        >
+          {page.url.prev ? (
+            <a href={getPermalink(page.url.prev)} class="btn btn-medium gap-2 px-5" rel="prev">
+              <Icon name="tabler:arrow-left" class="size-5" aria-hidden="true" />
+              Mais recentes
+            </a>
+          ) : (
+            <span />
+          )}
+          <p class="text-muted text-sm tabular-nums">
+            Página {page.currentPage} de {page.lastPage}
+          </p>
+          {page.url.next ? (
+            <a href={getPermalink(page.url.next)} class="btn btn-medium gap-2 px-5" rel="next">
+              Mais antigos
+              <Icon name="tabler:arrow-right" class="size-5" aria-hidden="true" />
+            </a>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )
+    }
+  </div>
+</section>

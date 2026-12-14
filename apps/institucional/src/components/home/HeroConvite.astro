@@ -1,0 +1,144 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Icon } from 'astro-icon/components';
+import { ATIVIDADES } from 'astrowind:config';
+import Button from '~/components/ui/Button.astro';
+import FotoMosaico from './FotoMosaico.astro';
+import { ENDERECO, WHATSAPP_CONVITE } from '~/utils/grupo';
+
+/**
+ * Hero da home: convite concreto para o próximo sábado com atividade (calculado no navegador a partir de
+ * `atividades` em src/config.yaml, com as férias) e a foto dentro da malha de formas do MIV.
+ */
+interface Props {
+  image: { src: ImageMetadata; alt: string };
+}
+
+const { image } = Astro.props;
+
+const idadeGeas = (() => {
+  const foundation = new Date(1968, 9, 5);
+  const now = new Date();
+  let years = now.getFullYear() - foundation.getFullYear();
+  const beforeAnniversary =
+    now.getMonth() < foundation.getMonth() ||
+    (now.getMonth() === foundation.getMonth() && now.getDate() < foundation.getDate());
+  if (beforeAnniversary) years--;
+  return years;
+})();
+
+const { horario } = ATIVIDADES;
+---
+
+<section class="not-prose relative" data-hero>
+  <div
+    class="mx-auto grid max-w-7xl gap-10 px-4 pt-6 pb-12 sm:px-6 md:pt-10 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14 lg:pb-20"
+  >
+    <div>
+      <h1
+        class="font-heading text-heading mb-5 text-4xl leading-[0.95] font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+      >
+        Escotismo aos&nbsp;<span class="text-green-700">sábados</span>, na Zona&nbsp;Norte de Porto&nbsp;Alegre.
+      </h1>
+      <p class="text-muted mb-7 max-w-xl text-lg leading-relaxed text-pretty sm:text-xl">
+        Há {idadeGeas} anos, aventuras e aprendizagem para crianças, adolescentes e jovens de 6&nbsp;anos e meio a 21&nbsp;anos.
+      </p>
+
+      <div
+        class="mb-8 max-w-xl rounded-2xl border border-gray-200 bg-gray-50/60 px-5 py-4 sm:px-6"
+        data-convite={JSON.stringify(ATIVIDADES)}
+      >
+        <div class="flex gap-4">
+          <Icon name="tabler:calendar-event" class="mt-1 size-6 shrink-0 text-purple-400" aria-hidden="true" />
+          <div>
+            <p class="text-muted text-sm" data-convite-rotulo>Atividades aos sábados</p>
+            <p
+              class="font-heading text-heading text-xl leading-tight font-bold text-balance sm:text-2xl"
+              data-convite-dia
+            >
+              Sábados, das {horario.inicio} às {horario.fim}
+            </p>
+            <p class="text-page mt-1" data-convite-onde>
+              <span data-convite-hora hidden></span>
+              <a
+                href={ENDERECO.mapa}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="decoration-gray-300 underline-offset-4 hover:text-purple-400 hover:underline"
+                >{ENDERECO.rua} – {ENDERECO.bairro}</a
+              >
+            </p>
+            <p class="text-muted mt-2 text-sm text-pretty" data-convite-nota hidden></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3 sm:flex-row" data-convite-acoes>
+        <Button
+          variant="primary"
+          href="#como-participar"
+          icon="tabler:arrow-down"
+          text="Como participar"
+          class="w-full sm:w-auto"
+          data-cta="participar"
+        />
+        <Button
+          data-cta="whatsapp"
+          href={WHATSAPP_CONVITE}
+          target="_blank"
+          icon="tabler:brand-whatsapp"
+          text="Chamar no WhatsApp"
+          class="w-full sm:w-auto"
+        />
+      </div>
+    </div>
+
+    <FotoMosaico image={image} posicao="68% 40%" sizes="(min-width: 1024px) 560px, 100vw" prioridade animar />
+  </div>
+</section>
+
+<script>
+  import { agoraEmPortoAlegre, diaPorExtenso, proximoEncontro } from '~/utils/atividades';
+
+  function montarConvite() {
+    const box = document.querySelector<HTMLElement>('[data-convite]');
+    if (!box?.dataset.convite) return;
+    const cfg = JSON.parse(box.dataset.convite);
+    const { hoje, minutos } = agoraEmPortoAlegre();
+    const proximo = proximoEncontro(cfg, hoje, minutos);
+    const el = (name: string) => box.querySelector<HTMLElement>(`[data-convite-${name}]`)!;
+    const hora = el('hora');
+    const nota = el('nota');
+    const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+    if (proximo.tipo === 'atividade') {
+      el('rotulo').textContent = proximo.hoje ? 'Hoje tem atividade' : 'Próximo sábado com atividade';
+      el('dia').textContent = proximo.hoje
+        ? `Hoje, das ${proximo.inicio} às ${proximo.fim}`
+        : capitalize(diaPorExtenso(proximo.dia, hoje));
+      hora.textContent = proximo.hoje ? '' : `${proximo.inicio} às ${proximo.fim} · `;
+      hora.hidden = proximo.hoje;
+      nota.textContent = proximo.ultimoDoAno ? 'É o último encontro do ano; depois, férias.' : '';
+      nota.hidden = !proximo.ultimoDoAno;
+    } else if (proximo.tipo === 'ferias') {
+      el('rotulo').textContent = 'Estamos de férias';
+      el('dia').textContent = `Voltamos no ${diaPorExtenso(proximo.volta, hoje)}`;
+      hora.textContent = `${cfg.horario.inicio} às ${cfg.horario.fim} · `;
+      hora.hidden = false;
+      nota.textContent = 'Enquanto isso, fale com a gente pelo WhatsApp.';
+      nota.hidden = false;
+      // Nas férias não há sábado para vir: o WhatsApp passa a ser a ação principal, e vem primeiro.
+      const acoes = document.querySelector<HTMLElement>('[data-convite-acoes]');
+      const whatsapp = acoes?.querySelector<HTMLElement>('[data-cta="whatsapp"]');
+      const participar = acoes?.querySelector<HTMLElement>('[data-cta="participar"]');
+      if (acoes && whatsapp && participar) {
+        whatsapp.classList.add('btn-primary');
+        participar.classList.remove('btn-primary');
+        acoes.prepend(whatsapp);
+      }
+    }
+  }
+
+  montarConvite();
+  document.addEventListener('astro:after-swap', montarConvite);
+</script>

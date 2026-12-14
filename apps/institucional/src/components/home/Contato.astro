@@ -1,0 +1,104 @@
+---
+import { Icon } from 'astro-icon/components';
+import { ATIVIDADES } from 'astrowind:config';
+import Button from '~/components/ui/Button.astro';
+import { CONTACT_EMAIL } from '~/navigation';
+import { ENDERECO, WHATSAPP_CONVITE, WHATSAPP_NUMERO } from '~/utils/grupo';
+import SectionHead from './SectionHead.astro';
+
+/** Contato com o WhatsApp à frente (a ação que a família faz antes de vir), o endereço no mapa e o e-mail. */
+interface Props {
+  id?: string;
+}
+
+const { id = 'mapa' } = Astro.props;
+const { horario } = ATIVIDADES;
+---
+
+<section
+  id={id}
+  class="not-prose scroll-mt-18 overflow-x-clip border-t border-gray-200 bg-gray-50/50"
+  aria-labelledby="contato-titulo"
+>
+  <div
+    class="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:items-center lg:gap-16"
+  >
+    <div>
+      <SectionHead
+        id="contato-titulo"
+        title="Contato"
+        subtitle="O jeito mais rápido de falar com a gente é pelo WhatsApp."
+      />
+
+      <Button
+        variant="primary"
+        href={WHATSAPP_CONVITE}
+        target="_blank"
+        icon="tabler:brand-whatsapp"
+        class="w-full whitespace-nowrap sm:w-auto"
+        text="Chamar no WhatsApp"
+      />
+
+      <dl class="mt-8 border-b border-gray-200">
+        <div class="flex gap-4 border-t border-gray-200 py-4">
+          <dt>
+            <Icon name="tabler:brand-whatsapp" class="mt-0.5 size-5 text-purple-400" /><span class="sr-only"
+              >WhatsApp</span
+            >
+          </dt>
+          <dd>
+            <a
+              href={WHATSAPP_CONVITE}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-heading font-semibold tabular-nums underline-offset-4 hover:text-purple-400 hover:underline"
+              >{WHATSAPP_NUMERO}</a
+            >
+          </dd>
+        </div>
+        <div class="flex gap-4 border-t border-gray-200 py-4">
+          <dt>
+            <Icon name="tabler:map-pin" class="mt-0.5 size-5 text-purple-400" /><span class="sr-only">Endereço</span>
+          </dt>
+          <dd>
+            <a
+              href={ENDERECO.mapa}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-heading font-semibold underline-offset-4 hover:text-purple-400 hover:underline"
+              >{ENDERECO.rua} – {ENDERECO.bairro}</a
+            >
+            <p class="text-muted text-sm">
+              {ENDERECO.referencia[0].toUpperCase() + ENDERECO.referencia.slice(1)}, Porto Alegre.
+            </p>
+          </dd>
+        </div>
+        <div class="flex gap-4 border-t border-gray-200 py-4">
+          <dt>
+            <Icon name="tabler:clock" class="mt-0.5 size-5 text-purple-400" /><span class="sr-only">Horário</span>
+          </dt>
+          <dd class="text-heading font-semibold">Sábados, das {horario.inicio} às {horario.fim}</dd>
+        </div>
+        <div class="flex gap-4 border-t border-gray-200 py-4">
+          <dt><Icon name="tabler:mail" class="mt-0.5 size-5 text-purple-400" /><span class="sr-only">E-mail</span></dt>
+          <dd>
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              class="text-heading font-semibold break-all underline-offset-4 hover:text-purple-400 hover:underline"
+              >{CONTACT_EMAIL}</a
+            >
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <div>
+      <iframe
+        title="Mapa do Grupo Escoteiro Albert Schweitzer"
+        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3454.8440461417117!2d-51.18917962370413!3d-30.012634129803327!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x951979db99ec9815%3A0xdd2f2406ed6dc875!2sGrupo%20Escoteiro%20Albert%20Schweitzer%2038%2FRS!5e0!3m2!1spt-BR!2sbr!4v1716685008300!5m2!1spt-BR!2sbr"
+        class="aspect-4/3 w-full rounded-2xl border border-gray-200 bg-white"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
+  </div>
+</section>

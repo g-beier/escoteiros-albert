@@ -129,6 +129,11 @@
   color: var(--color-gray-800);
 }
 
+/* Títulos: mesmo tom do texto default; nomeado para não depender da herança do body. */
+@utility text-heading {
+  color: var(--color-gray-800);
+}
+
 @utility text-page {
   color: var(--color-gray-700);
 }
@@ -214,4 +219,35 @@ MENU
 
 [data-aw-toggle-menu].expanded g > path:last-child {
   @apply translate-x-3.5 -translate-y-2 rotate-45;
+}
+
+/* Barra de rolagem das áreas que rolam por dentro (grade do Realizado): fina, nas cores do MIV. */
+@utility scroll-geas {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-purple-300) var(--color-gray-100);
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--color-gray-100);
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--color-purple-300);
+    border: 2px solid var(--color-gray-100);
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-purple-400);
+  }
+  &::-webkit-scrollbar-corner {
+    background: var(--color-gray-100);
+  }
+}
+
+/* Números de tabela sempre alinhados. */
+@layer base {
+  table {
+    font-variant-numeric: tabular-nums;
+  }
 }

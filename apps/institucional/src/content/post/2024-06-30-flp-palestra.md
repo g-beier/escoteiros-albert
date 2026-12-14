@@ -2,7 +2,7 @@
 publishDate: 2024-06-30T00:00:00Z
 title: 'Fórum de Lei e Promessa e Palestra sobre Saúde Mental'
 slug: 'flp-familias-2024'
-excerpt: Leia sobre a atividade voltada às famílias.
+excerpt: 'Palestra sobre saúde mental e acolhimento de jovens e um Fórum de Lei e Promessa para as famílias do grupo, em junho de 2024.'
 # image: '~/assets/images/blog/solidariedade.png'
 category: Notícia
 tags:

@@ -1,10 +1,10 @@
 ---
 publishDate: 2026-04-03T00:00:00Z
-title: 'EducAção Escoteira'
+title: 'EducAção Escoteira 2026'
 slug: 'educacao-escoteira-2026'
 description: 'Mais uma atividade estratégica acontecendo: não fique de fora da nossa atividade em conjunto com o Colégio Pastor Dohms.'
 # image: '~/assets/images/blog/2025/reinicio.jpg'
-excerpt: 'Mais uma atividade estratégica acontecendo: não fique de fora.'
+excerpt: 'EducAção Escoteira 2026 no Colégio Pastor Dohms: uma tarde de atividades com o tema Multijogador Presencial, aproximando o escotismo da escola.'
 category: 'Evento'
 tags:
   - escotismo

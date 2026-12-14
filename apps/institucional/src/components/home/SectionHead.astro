@@ -1,0 +1,34 @@
+---
+import { Icon } from 'astro-icon/components';
+
+/** Cabeçalho das seções da home: título em Agency alinhado à esquerda, texto de apoio e um link à direita. */
+interface Props {
+  title: string;
+  id?: string;
+  subtitle?: string;
+  link?: { href: string; text: string };
+  class?: string;
+}
+
+const { title, id, subtitle, link, class: className = '' } = Astro.props;
+---
+
+<div
+  class:list={['mb-8 flex flex-col gap-3 md:mb-12 md:flex-row md:items-end md:justify-between md:gap-10', className]}
+>
+  <div class="max-w-2xl">
+    <h2 id={id} class="font-heading text-heading text-3xl leading-none font-bold text-balance md:text-4xl">{title}</h2>
+    {subtitle && <p class="text-muted mt-3 leading-relaxed text-pretty">{subtitle}</p>}
+  </div>
+  {
+    link && (
+      <a
+        href={link.href}
+        class="inline-flex min-h-11 shrink-0 items-center gap-1 font-medium text-purple-400 underline-offset-4 hover:underline"
+      >
+        {link.text}
+        <Icon name="tabler:arrow-right" class="size-4.5" aria-hidden="true" />
+      </a>
+    )
+  }
+</div>

@@ -63,29 +63,32 @@ const { image, link, storageKey = 'geas-banner', dismissDays = 2, expireDate } =
 </div>
 
 <script is:inline data-storage-key={storageKey} data-dismiss-days={dismissDays} data-expire-date={expireDate}>
-  const overlay = document.getElementById('announcement-overlay');
-  const banner = document.getElementById('announcement-banner');
-  const KEY = document.currentScript.dataset.storageKey;
-  const DAYS = Number(document.currentScript.dataset.dismissDays);
-  const EXPIRE = new Date(document.currentScript.dataset.expireDate).getTime();
+  // Escopo próprio: scripts inline compartilham o escopo global da página.
+  (() => {
+    const overlay = document.getElementById('announcement-overlay');
+    const banner = document.getElementById('announcement-banner');
+    const KEY = document.currentScript.dataset.storageKey;
+    const DAYS = Number(document.currentScript.dataset.dismissDays);
+    const EXPIRE = new Date(document.currentScript.dataset.expireDate).getTime();
 
-  const dismissed = localStorage.getItem(KEY);
-  const now = Date.now();
+    const dismissed = localStorage.getItem(KEY);
+    const now = Date.now();
 
-  if (now < EXPIRE && (!dismissed || now > Number(dismissed))) {
-    const template = document.getElementById('banner-image-template');
-    const slot = document.getElementById('banner-image-slot');
-    slot.appendChild(template.content.cloneNode(true));
-    overlay.hidden = false;
-    banner.hidden = false;
-  }
+    if (now < EXPIRE && (!dismissed || now > Number(dismissed))) {
+      const template = document.getElementById('banner-image-template');
+      const slot = document.getElementById('banner-image-slot');
+      slot.appendChild(template.content.cloneNode(true));
+      overlay.hidden = false;
+      banner.hidden = false;
+    }
 
-  function close() {
-    overlay.hidden = true;
-    banner.hidden = true;
-    localStorage.setItem(KEY, String(now + DAYS * 24 * 60 * 60 * 1000));
-  }
+    function close() {
+      overlay.hidden = true;
+      banner.hidden = true;
+      localStorage.setItem(KEY, String(now + DAYS * 24 * 60 * 60 * 1000));
+    }
 
-  document.getElementById('banner-close')?.addEventListener('click', close);
-  overlay.addEventListener('click', close);
+    document.getElementById('banner-close')?.addEventListener('click', close);
+    overlay.addEventListener('click', close);
+  })();
 </script>

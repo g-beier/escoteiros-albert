@@ -1,10 +1,10 @@
 ---
 publishDate: 2025-02-28T00:00:00Z
-title: 'Início das atividades'
+title: 'Início das atividades 2025'
 slug: 'inicio-atividades-2025'
 description: 'O Escoteiro por um dia é uma atividade especial para jovens que querem visitar o Movimento Escoteiro. Saiba mais sobre o evento!'
 image: '~/assets/images/blog/2025/reinicio.jpg'
-excerpt: 'Confira todas as informações sobre o início das atividades.'
+excerpt: 'Em 8 de março de 2025 retomamos as atividades escoteiras: a programação do dia, do Conselho de Dirigentes e Escotistas pela manhã ao reinício às 13h30.'
 category: 'Notícia'
 tags:
   - escotismo

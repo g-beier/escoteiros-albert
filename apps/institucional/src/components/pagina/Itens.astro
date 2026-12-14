@@ -1,0 +1,45 @@
+---
+import IconePeca from './IconePeca.astro';
+
+/**
+ * Lista de itens com título e texto, em colunas separadas por linhas finas (o mesmo desenho dos fatos de "Como
+ * participar" na home), sem cartões. `icon` opcional: ícone sobre uma peça do MIV acima do título.
+ * `description` aceita HTML curto (<b>, <br>); `extra`, um link depois do texto.
+ */
+interface Props {
+  items: { title: string; description: string; icon?: string; extra?: string }[];
+  /** 1 = uma coluna, com o título ao lado do texto a partir de `sm`. */
+  columns?: 1 | 2 | 3;
+  /** Nível do título de cada item: h3 dentro de uma seção (padrão), h2 quando a lista vem logo após o h1. */
+  heading?: 'h2' | 'h3';
+  /** Desloca a sequência de peças dos ícones, para listas vizinhas não começarem iguais. */
+  offset?: number;
+  class?: string;
+}
+
+const { items, columns = 2, heading: Heading = 'h3', offset = 0, class: className = '' } = Astro.props;
+---
+
+<ul class:list={['grid gap-x-10', columns > 1 && 'sm:grid-cols-2', columns === 3 && 'lg:grid-cols-3', className]}>
+  {
+    items.map((item, i) => (
+      <li
+        class:list={[
+          'border-t border-gray-200 py-5',
+          columns === 1 && 'gap-x-6 sm:grid sm:grid-cols-[auto_1fr] sm:items-start',
+        ]}
+      >
+        {item.icon && <IconePeca icon={item.icon} i={i + offset} class:list={['size-11', columns > 1 && 'mb-3']} />}
+        <div>
+          <Heading class="text-heading text-lg leading-snug font-semibold text-balance">{item.title}</Heading>
+          <div class="text-page mt-1.5 max-w-[60ch] space-y-2 leading-relaxed text-pretty">
+            {item.description.split(/<br\s*\/?>/).map((p) => (
+              <p set:html={p.trim()} />
+            ))}
+            {item.extra && <Fragment set:html={item.extra} />}
+          </div>
+        </div>
+      </li>
+    ))
+  }
+</ul>

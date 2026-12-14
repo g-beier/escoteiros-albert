@@ -7,6 +7,7 @@ declare module 'astrowind:config' {
     AppStoreConfig,
     UIConfig,
     AnalyticsConfig,
+    AtividadesConfig,
   } from './utils/configBuilder';
 
   export const SITE: SiteConfig;
@@ -16,4 +17,5 @@ declare module 'astrowind:config' {
   export const APP_STORE: AppStoreConfig;
   export const UI: UIConfig;
   export const ANALYTICS: AnalyticsConfig;
+  export const ATIVIDADES: AtividadesConfig;
 }

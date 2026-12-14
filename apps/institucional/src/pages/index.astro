@@ -1,14 +1,14 @@
 ---
 import Layout from '~/layouts/PageLayout.astro';
 
-import BlogHighlightedPosts from '~/components/widgets/BlogHighlightedPosts.astro';
-import FAQs from '~/components/widgets/FAQs.astro';
-import Steps from '~/components/widgets/Steps.astro';
-import Content from '~/components/widgets/Content.astro';
-import Hero3 from '~/components/widgets/Hero3.astro';
-import Testimonials2 from '~/components/widgets/Testimonials2.astro';
+import HeroConvite from '~/components/home/HeroConvite.astro';
+import ComoParticipar from '~/components/home/ComoParticipar.astro';
+import Depoimentos from '~/components/home/Depoimentos.astro';
+import BlogDestaques from '~/components/home/BlogDestaques.astro';
+import Perguntas from '~/components/home/Perguntas.astro';
+import Contato from '~/components/home/Contato.astro';
 
-import { getPermalink } from '~/utils/permalinks';
+import { getPermalink, getPostPermalink } from '~/utils/permalinks';
 
 // IMAGES
 import hero from '~/assets/images/hero.jpg';
@@ -17,278 +17,178 @@ import venhaSerEscoteiro from '~/assets/images/venhaSerEscoteiro.jpg';
 // BRANDS
 
 const metadata = {
-  title: 'Grupo Escoteiro Albert Schweitzer',
+  title: 'Grupo Escoteiro Albert Schweitzer – Escoteiros em Porto Alegre',
   ignoreTitleTemplate: true,
+  description:
+    'Escotismo aos sábados na Zona Norte de Porto Alegre para crianças e jovens de 6 anos e meio a 21 anos. Venha a uma atividade e experimente por 30 dias.',
+};
+
+const organizacao = {
+  '@context': 'https://schema.org',
+  '@type': ['Organization', 'NGO'],
+  name: 'Grupo Escoteiro Albert Schweitzer',
+  alternateName: ['GEAS', 'Escoteiros Albert', 'GE Albert Schweitzer', 'GE 38/RS'],
+  description: 'Grupo escoteiro localizado na Zona Norte de Porto Alegre, RS, Brasil.',
+  url: 'https://escoteirosalbert.com.br/',
+  logo: 'https://escoteirosalbert.com.br/images/logo.svg',
+  foundingDate: '1968-10-05',
+  email: 'diretoria@escoteirosalbert.com.br',
+  telephone: '+55 51 99579-4880',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Rua Coronel Camisão, 30',
+    addressLocality: 'Porto Alegre',
+    addressRegion: 'RS',
+    addressCountry: 'BR',
+  },
+  areaServed: 'Porto Alegre, RS, BR',
+  sameAs: ['https://www.facebook.com/Geas38rs', 'https://www.instagram.com/escoteirosalbert/'],
+  memberOf: {
+    '@type': 'Organization',
+    name: 'Escoteiros do Brasil',
+    url: 'https://www.escoteiros.org.br/',
+  },
+  contactPoint: [
+    {
+      '@type': 'ContactPoint',
+      contactType: 'Atendimento',
+      email: 'diretoria@escoteirosalbert.com.br',
+      telephone: '+55 51 99579-4880',
+      areaServed: 'BR',
+      availableLanguage: ['pt-BR'],
+    },
+    {
+      '@type': 'ContactPoint',
+      contactType: 'Atendimento',
+      telephone: '+55 51 99850-1902',
+      areaServed: 'BR',
+      availableLanguage: ['pt-BR'],
+    },
+  ],
+};
+
+const site = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Grupo Escoteiro Albert Schweitzer',
+  alternateName: ['Escoteiros Albert', 'GEAS'],
+  url: 'https://escoteirosalbert.com.br/',
+  inLanguage: 'pt-BR',
+};
+
+const perguntas = [
+  {
+    title: 'O que levar no primeiro sábado?',
+    description: `Uma garrafa d'água, um lanche leve, como uma fruta ou um sanduíche, e uma muda de roupa extra,
+            caso precise trocar a roupa suja.<br/>Não precisa de uniforme para começar. Se decidir continuar,
+            a gente mostra o que comprar na loja escoteira.`,
+  },
+  {
+    title: 'As famílias participam?',
+    description: `Sim. As famílias acompanham o encerramento dos sábados e as cerimônias especiais dos filhos, vão
+            aos eventos do grupo, apoiam em atividades e participam das reuniões, como a Assembleia de Grupo.`,
+  },
+  {
+    title: 'Quem cuida das crianças e dos jovens?',
+    description: `Adultos voluntários, com nome e função publicados neste site. Cada seção tem a sua equipe de
+            escotistas, e as atividades seguem os padrões de atividade e de segurança dos Escoteiros do Brasil.`,
+    callToAction: {
+      text: 'Conheça os voluntários',
+      href: getPermalink('adultos'),
+    },
+  },
+  {
+    title: 'Tem acampamento?',
+    description: `Sim. Cada seção tem os seus acampamentos e excursões ao longo do ano, e no Acampamento de Grupo
+            todos acampam juntos: em 2025, foi em Caraá, às margens do Rio dos Sinos, com um tema escolhido
+            pelos jovens.`,
+    callToAction: {
+      text: 'Como foi o Acampamento de Grupo 2025',
+      href: getPostPermalink('agg-2025'),
+    },
+  },
+  {
+    title: 'Como o grupo se mantém?',
+    description: `Com as mensalidades e com eventos que famílias e voluntários organizam juntos, como o Bufê de
+            Sopas. As contas do ano ficam publicadas na página Transparência, com receitas e despesas
+            mês a mês.`,
+    callToAction: {
+      text: 'Ver as contas do grupo',
+      href: getPermalink('transparencia'),
+    },
+  },
+  {
+    title: 'Sou adulto, também posso ser escoteiro?',
+    description: `Pode. O escotismo é feito por jovens, com o apoio de adultos voluntários: na chefia dos ramos,
+            na diretoria e em outras funções. A gente explica cada uma para você escolher como ajudar.`,
+    callToAction: {
+      text: 'Conheça as funções de voluntário',
+      href: getPermalink('adultos/funcoes'),
+    },
+  },
+  {
+    title: 'Quem foi Albert Schweitzer?',
+    description: `Teólogo, organista, médico e filósofo. Em 1913, fundou um hospital no Gabão, e em 1952 recebeu
+            o Prêmio Nobel da Paz.<br/>Sua ideia de "reverência pela vida", o respeito por todas as formas de
+            vida, dá nome e inspiração ao grupo.`,
+    callToAction: {
+      text: 'Biografia completa',
+      href: getPostPermalink('biografia-albert'),
+    },
+  },
+];
+
+/** Same questions as the page, as plain text: line breaks become spaces and tags are dropped. */
+const textoSimples = (html: string) =>
+  html
+    .replace(/<br\s*\/?>/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const faq = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: perguntas.map(({ title, description }) => ({
+    '@type': 'Question',
+    name: title,
+    acceptedAnswer: { '@type': 'Answer', text: textoSimples(description) },
+  })),
 };
 ---
 
 <Layout metadata={metadata}>
   <Fragment slot="head">
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "Grupo Escoteiro Albert Schweitzer",
-        "alternateName": ["GEAS", "Escoteiros Albert", "GE Albert Schweitzer", "GE 38/RS"],
-        "description": "Grupo escoteiro localizado na Zona Norte de Porto Alegre, RS, Brasil.",
-        "url": "https://www.escoteirosalbert.com.br/",
-        "logo": "https://www.escoteirosalbert.com.br/images/logo.svg",
-        "foundingDate": "1968-10-05",
-        "email": "mailto:diretoria@escoteirosalbert.com.br",
-        "telephone": "+55 51 99579-4880",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Rua Coronel Camisão, 30",
-          "addressLocality": "Porto Alegre",
-          "addressRegion": "RS",
-          "addressCountry": "BR"
-        },
-        "areaServed": "Porto Alegre, RS, BR",
-        "sameAs": [
-          "https://www.facebook.com/Geas38rs",
-          "https://www.instagram.com/escoteirosalbert/",
-          "https://wa.me/555195794880"
-        ],
-        "memberOf": {
-          "@type": "Organization",
-          "name": "Escoteiros do Brasil",
-          "url": "https://www.escoteiros.org.br/"
-        },
-        "contactPoint": [
-          {
-            "@type": "ContactPoint",
-            "contactType": "Atendimento",
-            "email": "diretoria@escoteirosalbert.com.br",
-            "telephone": "+55 51 99579-4880",
-            "areaServed": "BR",
-            "availableLanguage": ["pt-BR"]
-          },
-          {
-            "@type": "ContactPoint",
-            "contactType": "Atendimento",
-            "telephone": "+55 51 99850-1902",
-            "areaServed": "BR",
-            "availableLanguage": ["pt-BR"]
-          }
-        ]
-      }
-    </script>
+    <script type="application/ld+json" set:html={JSON.stringify(organizacao)} />
+    <script type="application/ld+json" set:html={JSON.stringify(site)} />
+    <script type="application/ld+json" set:html={JSON.stringify(faq)} />
   </Fragment>
 
-  <Hero3
-    actions={[
-      {
-        variant: 'primary',
-        text: 'Encontre o Albert',
-        href: '#mapa',
-        target: '',
-        icon: 'tabler:map-pin',
-      },
-      { text: 'Saiba mais', href: '#perguntas' },
-    ]}
+  <HeroConvite
     image={{ src: hero, alt: 'Lobinha sorrindo, com as mãos pintadas de tinta, em uma atividade em nossa sede.' }}
-  >
-    <Fragment slot="title">
-      O&nbsp;Grupo&nbsp;Escoteiro<br /><span
-        class="bg-linear-to-br from-green-300 via-green-600 to-green-700 bg-clip-text text-transparent">ideal</span
-      >&nbsp;para&nbsp;você.
-    </Fragment>
-
-    <Fragment slot="subtitle">
-      <span class="hidden sm:inline">
-        O Grupo Escoteiro Albert Schweitzer tem mais de 50 anos de história, proporcionando aventuras e aprendizagem
-        para crianças, adolescentes e jovens.
-      </span>
-    </Fragment>
-  </Hero3>
-
-  <Testimonials2
-    title="Depoimentos"
-    subtitle="Leia o testemunho de pessoas que fazem parte do GEAS."
-    callToAction={{
-      text: 'Conheça nossos adultos »',
-      href: getPermalink('adultos'),
-      variant: 'link',
-    }}
   />
 
-  <BlogHighlightedPosts
-    title="Acompanhe as atividades no nosso Blog"
-    information={`Postamos no blog sobre os eventos e atividades do Grupo.
-                        As fotos estarão nas redes sociais, mas aqui você pode acompanhar um pouco
-                        do que fazemos no Albert.
-                `}
-    postIds={['aniversario-geas', 'historia-geas', 'biografia-albert', 'edital-assembleia-2026']}
-  />
-
-  <FAQs
-    id="perguntas"
-    title="Perguntas Frequentes"
-    tagline="FAQs"
-    classes={{ container: 'max-w-6xl' }}
-    items={[
-      {
-        title: 'Onde fica o Grupo Escoteiro?',
-        description: `Nosso Grupo fica na Rua Coronel Camisão, 30 no bairro Higienópolis (Zona Norte
-                de Porto Alegre) junto ao Colégio Pastor Dohms. Realizamos nossas atividades na área
-                do turno inverso.`,
-        callToAction: {
-          text: 'Veja no mapa',
-          icon: 'tabler:map-pin',
-          href: '#mapa',
-        },
-      },
-      {
-        title: 'Quais os dias e horários das reuniões?',
-        description: `Nossas atividades acontecem, normalmente, nos sábados à tarde, iniciando às 13h30
-                e encerrando às 18h00.<br/>Eventualmente, temos atividades especiais, como acampamentos,
-                excursões ou mutirões, e os horários podem variar. Também antecipamos o encerramento
-                nos meses de Junho, Julho e Agosto para 17h30.`,
-      },
-      {
-        title: 'Quanto custa para ser escoteiro?',
-        description: `Existem custos diretos e indiretos: existe uma taxa anual e mensalidades, além de
-                custos com eventos, materiais e uniformes.<br/>Para visitar, fazemos um registro provisório que
-                custa R$&nbsp;9,50: com ele, você pode participar das atividades do grupo por 30&nbsp;dias para decidir
-                se quer continuar.<br/>Atualmente, a mensalidade do nosso grupo
-                tem o valor de R$&nbsp;30,00, e a taxa anual é em torno de R$&nbsp;140,00, a ser reajustada pelos
-                níveis Nacional e Regional dos Escoteiros do Brasil.`,
-      },
-      {
-        title: 'Qual a idade para participar?',
-        description: `Crianças a partir de 6 anos e meio podem participar como lobinhos - e jovens até
-                21 anos podem participar nos demais ramos.<br/>Os membros do grupo são divididos em
-                quatro ramos, pelas faixas etárias: Ramo Lobinho, entre 6 anos e meio e 10 anos; Ramo
-                Escoteiro, entre 10 e 14 anos; Ramo Sênior, entre 14 e 17 anos; e Ramo Pioneiro, entre
-                17 e 21 anos.`,
-        callToAction: {
-          text: 'Saiba mais sobre o escotismo',
-          icon: 'tabler:link',
-          href: getPermalink('escotismo'),
-        },
-      },
-      {
-        title: 'Quem foi Albert Schweitzer?',
-        description: `Albert Schweitzer foi um teólogo, organista, médico e filósofo humanitário dedicado,
-                famoso por sua missão médica na África. Em 1913, fundou um hospital no Gabão, proporcionando
-                cuidados médicos vitais em uma região carente. Foi laureado em 1952 com o Prêmio Nobel da Paz.
-                <br/>Sua filosofia de "reverência pela vida" influenciou gerações, enfatizando a importância
-                do respeito por todas as formas de vida. Seu legado inspirador de compaixão e serviço
-                altruístico perdura até hoje.`,
-        callToAction: {
-          text: 'Biografia completa',
-          icon: 'tabler:link',
-          href: getPermalink('biografia-albert', 'post'),
-        },
-      },
-      {
-        title: 'Sou adulto, também posso ser escoteiro?',
-        description: `O Movimento Escoteiro é um movimento de jovens e para jovens, com o apoio de adultos voluntários.
-          Você pode conhecer a proposta do Movimento Escoteiro e, se interessando, tornar-se voluntário no Grupo Escoteiro.
-          Sinta-se convidado para conversar conosco!`,
-        callToAction: {
-          text: 'Saiba mais sobre o voluntariado',
-          icon: 'tabler:link',
-          href: getPermalink('adultos/funcoes'),
-        },
-      },
-    ]}
-  />
-
-  <Steps
-    title="Venha ser escoteiro:"
+  <ComoParticipar
     image={{
       src: venhaSerEscoteiro,
       alt: 'Lobinhos reunidos observando ao longe. Um lobinho está com um binóculo, e um chefe está com a mão acima dos olhos para enxergar.',
     }}
-    classes={{
-      items: {
-        icon: 'text-secondary',
-      },
-    }}
-    items={[
-      {
-        title: 'Passo 1',
-        description: 'Visite o Grupo Escoteiro em uma atividade de sábado e faça seu registro provisório.',
-        icon: 'tabler:arrow-down',
-      },
-      {
-        title: 'Passo 2',
-        description: 'Conheça as atividades escoteiras e participe um mês de todas as nossas atividades.',
-        icon: 'tabler:arrow-down',
-      },
-      {
-        title: 'Passo 3',
-        description: 'Realize seu registro definitivo, com duração de 12 meses.',
-        icon: 'tabler:arrow-down',
-      },
-      {
-        title: 'Pronto!',
-        icon: 'tabler:check',
-        classes: {
-          icon: 'bg-secondary text-white',
-        },
-      },
-    ]}
   />
 
-  <Content
-    title="Contato"
-    subtitle="Escolha a melhor forma de falar conosco:"
-    id="mapa"
-    isReversed
-    items={[
-      {
-        title: 'Endereço',
-        description: `Rua Coronel Camisão, 30 - Higienópolis`,
-        icon: 'tabler:home',
-        classes: {
-          icon: 'bg-purple',
-        },
-      },
-      {
-        title: 'WhatsApp',
-        description: `<a
-                class="underline underline-offset-2 transition-all hover:decoration-green"
-                href="https://wa.me/555195794880"
-                rel="noopener noreferrer"
-                target="_blank">
-                  (51) 9 9579 4880
-                </a>`,
-        icon: 'tabler:brand-whatsapp',
-        classes: {
-          icon: 'bg-purple',
-        },
-      },
-      {
-        title: 'Email',
-        description: `<a
-                class="underline underline-offset-2 transition-all hover:decoration-green"
-                href="mailto:diretoria@escoteirosalbert.com.br"
-                rel="noopener noreferrer"
-                target="_blank">
-                  diretoria@escoteirosalbert.com.br
-                </a>`,
-        icon: 'tabler:mail',
-        classes: {
-          icon: 'bg-purple',
-        },
-      },
-    ]}
-    image={`<div class="relative"> 
-    <svg class="absolute bottom-4 -z-10 h-1/4 -right-2 translate-x-1/2" viewBox="0 0 387 372" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M204.362 11.2499C202.257 11.8799 200.138 12.4383 197.976 12.9108C191.762 14.2567 186.15 12.9251 180.766 10.8776C172.734 7.81355 164.658 4.7496 156.511 2.201C140.976 -2.65278 126.873 0.253706 116.077 13.598C110.15 20.9431 107.243 30.2069 106.842 39.5565C106.57 45.9137 112.612 66.7034 105.64 67.7343C101.215 68.3929 91.5794 62.3221 87.4272 60.3749C74.3836 54.2897 58.5478 53.5452 46.5637 62.5082C37.9157 68.9799 32.9474 77.1411 30.857 87.2782C29.6972 92.9194 30.1411 98.7469 30.5706 104.488C31.2435 113.423 31.9451 122.3 29.9978 131.22C28.9956 135.773 26.9052 139.868 24.1418 143.118C19.5315 148.559 15.4651 154.429 10.6973 159.784C2.80808 168.618 -0.943253 179.414 0.202184 191.513C0.746266 197.211 3.63853 202.08 6.77416 206.504C12.3868 214.45 19.6889 220.564 29.4824 222.955C33.6919 223.972 57.7317 226.119 55.7702 232.462C54.7249 235.856 48.5683 241.325 45.8908 243.688C33.5058 254.655 27.4063 268.314 30.0408 284.981C30.8426 290.035 33.5201 294.66 36.7846 298.797C45.2609 309.565 57.517 313.044 69.988 315.965C77.6194 317.754 85.1363 320.002 91.8658 323.911C96.2614 326.46 98.9818 331.127 101.917 335.365C105.654 340.778 109.291 346.247 113.386 351.43C116.163 354.967 118.01 359.205 121.676 362.126C132.844 371.031 147.262 373.337 160.334 367.323C175.726 360.25 180.852 346.705 189.299 333.347C190.058 332.13 190.989 330.841 192.392 330.526C197.59 329.38 204.577 345.116 206.739 348.652C211.564 356.542 217.005 363.572 225.467 367.796C232.912 371.289 240.601 372.005 248.318 370.573C259.271 368.54 267.304 361.467 273.174 352.504C278.343 344.629 283.182 336.568 289.253 329.338C292.331 325.672 295.624 322.694 300.407 321.005C305.962 319.043 311.661 317.726 317.259 315.993C327.239 312.901 337.003 310.28 345.494 302.907C358.337 291.739 358.896 273.455 353.426 260.44C351.393 255.614 347.985 251.749 344.492 247.854C340.683 243.602 331.734 238.118 330.761 232.033C329.744 225.676 346.725 225.69 350.419 224.645C365.668 220.349 384.711 209.668 386.186 191.484C387.03 181.19 384.797 171.496 378.239 163.636C374.388 159.026 371.696 153.542 366.914 149.547C363.936 147.056 362.017 143.204 359.927 139.768C353.956 129.946 354.987 119.136 355.531 108.34C356.046 98.0024 356.948 87.8796 352.41 77.6422C342.43 55.0485 316.529 52.3424 296.527 61.7493C293.019 63.4102 279.288 72.4019 276.911 66.6318C274.907 61.7923 277.799 54.9484 278.615 50.1805C279.803 43.3222 280.004 36.3779 278.443 29.5196C276.825 22.4752 273.546 16.1897 268.034 11.522C264.927 8.8875 262.292 5.85197 258.326 3.87609C247.044 -1.75086 236.133 -0.447762 225.051 3.69013C218.15 6.26736 211.392 9.11647 204.319 11.2212L204.362 11.2499Z" fill="#EF6535"/>
-    </svg>
-    <svg class="absolute top-4 -z-10 h-1/4 -left-2 -translate-x-1/2" viewBox="0 0 400 498" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M157.719 440.778C98.2849 457.917 65.5111 445.56 63.3061 403.824C100.146 414.075 128.081 400.387 143.386 364.564C152.12 344.118 148.011 324.703 132.576 313.492C114.221 300.162 89.2932 300.047 74.2594 315.668C63.9934 326.349 56.6912 339.88 47.9143 352.351C7.79542 336.114 -11.8918 277.181 8.23929 230.777C19.1639 205.592 38.7222 190.472 65.1818 185.203C90.6534 180.134 115.438 181.824 137.029 201.339C131.402 181.265 125.26 163.611 121.666 145.442C116.283 118.281 123.169 92.5943 139.406 70.9312C157.833 46.3473 178.852 23.7105 198.926 0C214.876 17.3963 230.282 33.7761 245.23 50.5711C282.686 92.6659 289.115 139.185 264.516 189.956C263.127 192.82 261.968 195.812 261.18 200.394C284.017 182.225 309.546 179.633 336.35 185.775C363.955 192.104 383.227 208.67 393.006 235.387C409.901 281.534 390.486 335.312 350.152 353.181C345.671 344.934 341.633 336.257 336.507 328.311C322.891 307.192 301.686 299.145 280.767 306.519C255.152 315.553 245.273 336.028 254.823 361.342C262.111 380.672 274.94 396.779 293.639 404.311C305.981 409.279 321.23 406.988 335.634 407.976C336.593 444.243 300.741 457.359 239.632 440.062C232.945 451.646 226.975 463.515 219.515 474.354C214.375 481.813 207.144 487.856 198.11 497.435C184.364 478.134 171.55 460.165 157.762 440.793L157.719 440.778Z" fill="#24DD80"/>
-    </svg>
-
-    <iframe
-    title="Mapa - Grupo Escoteiro Albert Schweitzer"
-    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3454.8440461417117!2d-51.18917962370413!3d-30.012634129803327!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x951979db99ec9815%3A0xdd2f2406ed6dc875!2sGrupo%20Escoteiro%20Albert%20Schweitzer%2038%2FRS!5e0!3m2!1spt-BR!2sbr!4v1716685008300!5m2!1spt-BR!2sbr"
-    class="w-full aspect-video rounded-md shadow-md bg-white "
-    loading="lazy"
-    referrerpolicy="no-referrer-when-downgrade"></iframe>
-    </div>`}
+  <Depoimentos
+    title="Quem já está no grupo"
+    subtitle="Pais, mães e voluntários contam como é o grupo."
+    link={{ href: getPermalink('adultos'), text: 'Conheça os voluntários' }}
+    limit={3}
   />
+
+  <BlogDestaques
+    title="Do blog"
+    subtitle="Aqui contamos os eventos e a história do grupo. Para ver como é cada sábado, com fotos e vídeos das atividades, acompanhe o Albert no Instagram."
+    postIds={['encerramento-2025', 'aniversario-geas', 'agg-2025', 'muteco-2025']}
+  />
+
+  <Perguntas title="Perguntas frequentes" items={perguntas} />
+
+  <Contato />
 </Layout>

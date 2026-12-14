@@ -1,0 +1,44 @@
+---
+/**
+ * Identidade jurídica do grupo, como no estatuto e no papel timbrado: o que um doador, a Receita ou a
+ * Comissão Fiscal procuram para conferir. O CNPJ ganha destaque.
+ */
+interface Props {
+  /** Jovens e voluntários ativos no cadastro, com a data da contagem (AAAA-MM-DD). */
+  associados: { jovens: number; voluntarios: number; em: string };
+  class?: string;
+}
+
+const { associados, class: className = '' } = Astro.props;
+const CNPJ = '64.376.475/0001-60';
+const em = associados.em.split('-').reverse().join('/');
+---
+
+<dl class:list={['border-b border-gray-200 text-pretty', className]} data-dados-grupo>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-1">CNPJ</dt>
+    <dd>
+      <span class="text-heading text-2xl font-semibold tracking-tight tabular-nums">{CNPJ}</span>
+    </dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Nome</dt>
+    <dd class="text-heading font-medium">Grupo Escoteiro Albert Schweitzer – 38º/RS</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Natureza</dt>
+    <dd class="text-page">Associação civil sem fins econômicos, filiada à União dos Escoteiros do Brasil</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Endereço</dt>
+    <dd class="text-page">R. Cel. Camisão, 30 – Higienópolis, Porto Alegre/RS, CEP&nbsp;90540-050</dd>
+  </div>
+  <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <dt class="text-muted text-sm sm:pt-0.5">Associados</dt>
+    <dd class="text-page">
+      <span class="text-heading font-medium tabular-nums">{associados.jovens}</span> jovens e{' '}
+      <span class="text-heading font-medium tabular-nums">{associados.voluntarios}</span> voluntários
+      <span class="text-muted block text-sm">contagem de {em}</span>
+    </dd>
+  </div>
+</dl>

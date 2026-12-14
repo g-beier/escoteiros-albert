@@ -3,6 +3,11 @@ import { isStoreEnabled, isStoreListRouteEnabled } from './utils/store';
 import { getPermalink, getBlogPermalink, getStorePermalink, getAsset, getPostPermalink } from './utils/permalinks';
 
 export const WHATSAPP_URL = 'https://wa.me/555195794880';
+/** WhatsApp com a primeira mensagem já escrita: o padrão de todo botão e ícone de WhatsApp do site. */
+export const WHATSAPP_CONVITE = `${WHATSAPP_URL}?text=${encodeURIComponent(
+  'Olá! Gostaria de conhecer o Grupo Escoteiro Albert Schweitzer.'
+)}`;
+export const CONTACT_EMAIL = 'diretoria@escoteirosalbert.com.br';
 export const FACEBOOK_URL = 'https://www.facebook.com/Geas38rs';
 export const INSTAGRAM_URL = 'https://www.instagram.com/escoteirosalbert/';
 
@@ -44,7 +49,7 @@ export const headerData = {
     ...(isStoreEnabled && isStoreListRouteEnabled ? [{ text: 'Lojinha', href: getStorePermalink() }] : []),
   ],
   socialLinks: [
-    { label: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_URL },
+    { label: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_CONVITE },
     { label: 'Facebook', icon: 'tabler:brand-facebook', href: FACEBOOK_URL },
     { label: 'Instagram', icon: 'tabler:brand-instagram', href: INSTAGRAM_URL },
   ],
@@ -53,14 +58,6 @@ export const headerData = {
 
 export const footerData = {
   links: [
-    {
-      title: 'Redes Sociais',
-      links: [
-        { text: 'WhatsApp', href: WHATSAPP_URL },
-        { text: 'Facebook do GEAS', href: FACEBOOK_URL },
-        { text: 'Instagram do GEAS', href: INSTAGRAM_URL },
-      ],
-    },
     {
       title: 'Links úteis',
       links: [
@@ -86,7 +83,7 @@ export const footerData = {
     { text: 'Regulamento', href: getAsset('documents/geas05-regulamento.pdf') },
   ],
   socialLinks: [
-    { ariaLabel: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_URL },
+    { ariaLabel: 'WhatsApp', icon: 'tabler:brand-whatsapp', href: WHATSAPP_CONVITE },
     { ariaLabel: 'Facebook', icon: 'tabler:brand-facebook', href: FACEBOOK_URL },
     { ariaLabel: 'Instagram', icon: 'tabler:brand-instagram', href: INSTAGRAM_URL },
   ],

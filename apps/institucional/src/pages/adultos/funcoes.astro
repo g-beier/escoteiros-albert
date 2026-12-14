@@ -1,13 +1,14 @@
 ---
 import Layout from '@layouts/PageLayout.astro';
-import { twMerge } from 'tailwind-merge';
-import CallToAction from '~/components/widgets/CallToAction.astro';
-import Content from '~/components/widgets/Content.astro';
-import FAQs from '~/components/widgets/FAQs.astro';
-import Features2 from '~/components/widgets/Features2.astro';
-import Note from '~/components/widgets/Note.astro';
-import Steps2 from '~/components/widgets/Steps2.astro';
-import { WHATSAPP_URL } from '~/navigation';
+import Button from '~/components/ui/Button.astro';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+import SectionHead from '~/components/home/SectionHead.astro';
+import FotoMosaico from '~/components/home/FotoMosaico.astro';
+import Perguntas from '~/components/home/Perguntas.astro';
+import PageHead from '~/components/pagina/PageHead.astro';
+import Itens from '~/components/pagina/Itens.astro';
+import ConviteVoluntario from '~/components/adultos/ConviteVoluntario.astro';
+import { WHATSAPP_VOLUNTARIO } from '~/utils/grupo';
 
 import escotistas from '~/assets/images/escotista.jpg';
 import dirigentes from '~/assets/images/dirigente.jpg';
@@ -15,231 +16,281 @@ import dirigentes from '~/assets/images/dirigente.jpg';
 const metadata = {
   title: 'Adultos - Conhecendo as funções',
   description:
-    'Saiba como ser voluntário escoteiro em Porto Alegre: funções de escotista e dirigente, etapas de ingresso e perguntas frequentes sobre o voluntariado no G.E. Albert Schweitzer.',
+    'Como ser voluntário escoteiro em Porto Alegre: as funções de escotista e dirigente, as etapas de ingresso e as dúvidas mais comuns sobre o voluntariado.',
 };
-const commonIconClasses: string =
-  'absolute size-50 opacity-25 group-hover:opacity-20 text-yellow -z-1 group-hover:scale-105 transition-all';
-const panelClasses: string =
-  'group overflow-clip motion-safe:md:opacity-0 intersect-once intersect-quarter intercept-no-queue motion-safe:md:intersect:animate-fade-up';
+
+const perfil = [
+  {
+    title: 'Compromisso com os jovens',
+    description:
+      'Colocar o desenvolvimento dos jovens em primeiro lugar, criando experiências educativas, seguras e marcantes.',
+    icon: 'tabler:compass',
+  },
+  {
+    title: 'Vontade de aprender',
+    description: 'Estar aberto a aprender coisas novas, trocar experiências e buscar melhoria contínua.',
+    icon: 'tabler:brain',
+  },
+  {
+    title: 'Trabalho em equipe',
+    description:
+      'Colaborar com outros voluntários, famílias e jovens para construir um ambiente acolhedor e organizado.',
+    icon: 'tabler:users-group',
+  },
+  {
+    title: 'Responsabilidade',
+    description: 'Cumprir combinados, participar ativamente e assumir suas responsabilidades com seriedade.',
+    icon: 'tabler:signature',
+  },
+  {
+    title: 'Participação ativa',
+    description: 'Contribuir com presença, dedicação e envolvimento na vida do Grupo Escoteiro.',
+    icon: 'tabler:rocket',
+  },
+  {
+    title: 'Exemplo no dia a dia',
+    description: 'Agir de acordo com os valores escoteiros, inspirando pelo exemplo dentro e fora das atividades.',
+    icon: 'tabler:medal-2',
+  },
+];
+
+const funcoes = [
+  {
+    id: 'escotistas',
+    title: 'Escotistas',
+    image: {
+      src: escotistas,
+      alt: 'Jovens e escotista agachados em volta de uma pequena fogueira, numa atividade ao ar livre.',
+    },
+    posicao: '50% 45%',
+    texto: [
+      `Os escotistas são os voluntários responsáveis por acompanhar o desenvolvimento dos jovens por meio do Método
+      Escoteiro. São eles que planejam, organizam e conduzem atividades como reuniões, acampamentos, jornadas, oficinas
+      e desafios, sempre com foco na educação para a vida.`,
+      `Mais do que coordenar atividades, os escotistas atuam como educadores e mentores, incentivando a autonomia, a
+      liderança, o trabalho em equipe, a cidadania e os valores escoteiros. Seu papel é orientar os jovens em sua
+      jornada de crescimento, respeitando a individualidade e o ritmo de cada um.`,
+      `Cada seção conta com uma equipe de escotistas, liderada pelo <strong>chefe de seção</strong>, em parceria com
+      seus <strong>assistentes</strong> e <strong>instrutores</strong>. Além das atividades, a equipe se reúne
+      regularmente para planejar o programa educativo, acompanhar a progressão pessoal dos jovens e garantir
+      experiências seguras, desafiadoras e significativas.`,
+    ],
+  },
+  {
+    id: 'dirigentes',
+    title: 'Dirigentes',
+    image: { src: dirigentes, alt: 'Dirigentes de touca cozinhando em grandes panelas, na preparação de um evento.' },
+    posicao: '45% 40%',
+    texto: [
+      `Os dirigentes são os voluntários responsáveis pela gestão e sustentação do Grupo Escoteiro. Embora não atuem
+      diretamente nas atividades educativas com os jovens, seu trabalho é essencial para que os escotistas possam
+      desenvolver um programa de qualidade com segurança, organização e os recursos necessários.`,
+      `São os dirigentes que cuidam dos bastidores do Escotismo: administração, finanças, patrimônio, comunicação,
+      documentação, relacionamento com famílias, planejamento institucional e apoio às equipes educativas. Sua atuação
+      garante que o Grupo Escoteiro funcione de forma eficiente, transparente e alinhada aos seus objetivos
+      educacionais.`,
+      `A <strong>diretoria</strong> é responsável pela gestão financeira e administrativa da unidade, pela manutenção
+      de materiais e espaços, pela comunicação institucional e por diversas outras atividades necessárias ao dia a dia
+      do Grupo Escoteiro. Também integram o quadro de dirigentes os membros da <strong>comissão fiscal</strong>, órgão
+      responsável por acompanhar e orientar a gestão patrimonial e financeira, contribuindo para a transparência e a
+      boa governança da instituição.`,
+    ],
+  },
+];
+
+const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
+  {
+    titulo: 'Entre em contato',
+    texto:
+      'Mande uma mensagem pelo WhatsApp ou venha pessoalmente em um sábado de atividades. Apresente-se e conte um pouco sobre você.',
+    shape: { kind: 'quarter', corner: 'bl' },
+    tone: 'purple',
+  },
+  {
+    titulo: 'Conheça o grupo',
+    texto:
+      'Observe um pouco do trabalho em um sábado e tire todas as suas dúvidas sobre o voluntariado, o escotismo ou o Albert.',
+    shape: { kind: 'triangle', corner: 'bl' },
+    tone: 'orange',
+  },
+  {
+    titulo: 'Faça o Curso de Proteção Infantojuvenil',
+    texto:
+      'É obrigatório que todos os adultos associados aos Escoteiros do Brasil realizem um curso breve sobre proteção infantojuvenil.',
+    shape: { kind: 'square' },
+    tone: 'green',
+  },
+  {
+    titulo: 'Comece sua jornada',
+    texto:
+      'Com o registro efetuado, você passa a integrar oficialmente a equipe de adultos do Grupo, podendo conhecer e experimentar uma função.',
+    shape: { kind: 'quarter', corner: 'tl' },
+    tone: 'yellow',
+  },
+];
 ---
 
 <Layout metadata={metadata}>
-  <Features2
-    tagline="Perfil"
-    title="O Adulto de que Necessitamos"
-    subtitle={`O suporte do adulto é fundamental na realização do escotismo.
-              Seja como voluntário ou com a participação ativa da família, o exemplo para os jovens é fundamental.
-              Conheça o que precisa para ser um chefe escoteiro!`}
-    items={[
-      {
-        title: 'Compromisso com os jovens',
-        description:
-          'Colocar o desenvolvimento dos jovens em primeiro lugar, criando experiências educativas, seguras e marcantes.',
-        icon: 'tabler:compass',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-2 right-0', commonIconClasses),
-        },
-      },
-      {
-        title: 'Vontade de aprender',
-        description: 'Estar aberto a aprender coisas novas, trocar experiências e buscar melhoria contínua.',
-        icon: 'tabler:brain',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-6 -rotate-6 right-2', commonIconClasses),
-        },
-      },
-      {
-        title: 'Trabalho em equipe',
-        description:
-          'Colaborar com outros voluntários, famílias e jovens para construir um ambiente acolhedor e organizado.',
-        icon: 'tabler:users-group',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-4 -rotate-2 right-0', commonIconClasses),
-        },
-      },
-      {
-        title: 'Responsabilidade',
-        description: 'Cumprir combinados, participar ativamente e assumir suas responsabilidades com seriedade.',
-        icon: 'tabler:signature',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-2 right-4', commonIconClasses),
-        },
-      },
-      {
-        title: 'Participação ativa',
-        description: 'Contribuir com presença, dedicação e envolvimento na vida do Grupo Escoteiro.',
-        icon: 'tabler:rocket',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-6 -right-4', commonIconClasses),
-        },
-      },
-      {
-        title: 'Exemplo no dia a dia',
-        description: 'Agir de acordo com os valores escoteiros, inspirando pelo exemplo dentro e fora das atividades.',
-        icon: 'tabler:medal-2',
-        classes: {
-          panel: panelClasses,
-          icon: twMerge('-top-6 -right-4 rotate-5', commonIconClasses),
-        },
-      },
-    ]}
-    classes={{ items: { description: 'text-balance' } }}
-  />
+  <PageHead
+    title="O adulto de que necessitamos"
+    lede="O suporte do adulto é fundamental na realização do Escotismo. Seja como voluntário ou com a participação ativa da família, o exemplo para os jovens é fundamental. Conheça o que é preciso para ser um chefe escoteiro!"
+  >
+    <Button
+      variant="primary"
+      href={WHATSAPP_VOLUNTARIO}
+      target="_blank"
+      icon="tabler:brand-whatsapp"
+      text="Quero ser voluntário"
+      class="w-full sm:w-auto"
+    />
+    <Button href="#como-ingressar" icon="tabler:list-numbers" text="Como ingressar" class="w-full sm:w-auto" />
+    <FotoMosaico
+      slot="aside"
+      pendente="Escotistas e dirigentes juntos num sábado de atividade na sede, de uniforme, conversando com jovens."
+      sizes="(min-width: 1024px) 560px, 100vw"
+    />
+  </PageHead>
 
-  <Content image={{ src: escotistas, alt: 'Escotistas' }}>
-    <Fragment slot="content">
-      <h3 class="font-heading text-right text-2xl font-semibold">Escotistas</h3>
-      <div class="text-muted mt-2 space-y-2 text-right text-sm text-balance">
-        <p>
-          Os escotistas são os voluntários responsáveis por acompanhar o desenvolvimento dos jovens por meio do Método
-          Escoteiro. São eles que planejam, organizam e conduzem atividades como reuniões, acampamentos, jornadas,
-          oficinas e desafios, sempre com foco na educação para a vida.
-        </p>
+  <section class="not-prose" aria-labelledby="perfil">
+    <div class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 md:pb-20">
+      <SectionHead id="perfil" title="O perfil do voluntário" />
+      <Itens items={perfil} columns={3} />
+    </div>
+  </section>
 
-        <p>
-          Mais do que coordenar atividades, os escotistas atuam como educadores e mentores, incentivando a autonomia, a
-          liderança, o trabalho em equipe, a cidadania e os valores escoteiros. Seu papel é orientar os jovens em sua
-          jornada de crescimento, respeitando a individualidade e o ritmo de cada um.
-        </p>
+  <section class="not-prose border-t border-gray-200" aria-labelledby="funcoes">
+    <div class="mx-auto max-w-7xl px-4 pt-14 sm:px-6 md:pt-20">
+      <SectionHead
+        id="funcoes"
+        title="Duas formas de atuar"
+        subtitle="Escotistas trabalham diretamente com os jovens; dirigentes cuidam de tudo o que faz o grupo funcionar."
+        class="md:mb-4"
+      />
+    </div>
 
-        <p>
-          Cada seção conta com uma equipe de escotistas, liderada pelo <strong>chefe de seção</strong>, em parceria com
-          seus <strong>assistentes</strong> e <strong>instrutores</strong>. Além das atividades, a equipe se reúne
-          regularmente para planejar o programa educativo, acompanhar a progressão pessoal dos jovens e garantir
-          experiências seguras, desafiadoras e significativas.
-        </p>
+    {
+      funcoes.map((f, i) => (
+        <article id={f.id} class="scroll-mt-[72px]" aria-labelledby={`${f.id}-titulo`}>
+          <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <FotoMosaico
+              image={f.image}
+              lado={i % 2 === 0 ? 'esquerda-baixo' : 'cima-direita'}
+              posicao={f.posicao}
+              sizes="(min-width: 1024px) 560px, (min-width: 768px) 672px, 100vw"
+              class:list={['max-w-2xl lg:max-w-none', i % 2 === 1 && 'lg:order-last']}
+            />
+            <div>
+              <h3
+                id={`${f.id}-titulo`}
+                class="font-heading text-heading text-3xl leading-none font-bold text-balance md:text-5xl"
+              >
+                {f.title}
+              </h3>
+              <div class="text-page mt-5 max-w-[62ch] space-y-4 leading-relaxed text-pretty">
+                {f.texto.map((p) => (
+                  <p set:html={p} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </section>
+
+  <section class="not-prose border-y border-gray-200 bg-gray-50/50" aria-label="Citação de Baden-Powell">
+    <figure class="mx-auto flex max-w-4xl gap-5 px-4 py-14 sm:gap-8 sm:px-6 md:py-20">
+      <MosaicPiece shape={{ kind: 'quarter', corner: 'br' }} tone="green" class="mt-1 size-10 shrink-0 sm:size-14" />
+      <div>
+        <blockquote class="text-heading text-xl leading-snug font-medium text-pretty sm:text-2xl">
+          <p>
+            O escotismo não é uma ciência confusa ou difícil. É, ao contrário, um jogo divertido se for tomado em seu
+            devido significado. Ao mesmo tempo é educativo e, como o perdão, beneficia tanto a quem o concede como a
+            quem o recebe.
+          </p>
+        </blockquote>
+        <figcaption class="text-muted mt-4">Baden-Powell, no <cite>Guia do Chefe Escoteiro</cite></figcaption>
       </div>
-    </Fragment>
-  </Content>
+    </figure>
+  </section>
 
-  <Note />
+  <section id="como-ingressar" class="not-prose scroll-mt-[72px]" aria-labelledby="ingressar">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+      <SectionHead
+        id="ingressar"
+        title="Como ingressar como voluntário"
+        subtitle="O processo é simples e acolhedor. Você não precisa ter experiência prévia, apenas disposição para aprender e contribuir."
+      />
+      <ol class="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          passos.map((passo, i) => (
+            <li class="border-t border-gray-300 pt-6">
+              <span class="relative grid size-12 place-items-center" aria-hidden="true">
+                <MosaicPiece shape={passo.shape} tone={passo.tone} class="absolute inset-0 size-full opacity-35" />
+                <span class="font-heading text-heading relative text-3xl font-bold">{i + 1}</span>
+              </span>
+              <h3 class="text-heading mt-4 text-xl font-semibold text-balance">{passo.titulo}</h3>
+              <p class="text-page mt-2 leading-relaxed text-pretty">{passo.texto}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <Button
+        variant="primary"
+        href={WHATSAPP_VOLUNTARIO}
+        target="_blank"
+        icon="tabler:brand-whatsapp"
+        text="Fale conosco pelo WhatsApp"
+        class="mt-10 w-full sm:w-auto"
+      />
+    </div>
+  </section>
 
-  <Content isReversed image={{ src: dirigentes, alt: 'Dirigentes em atividade' }}>
-    <Fragment slot="content">
-      <h3 class="font-heading text-2xl font-semibold">Dirigentes</h3>
-      <div class="text-muted mt-2 space-y-2 text-sm text-balance">
-        <p>
-          Os dirigentes são os voluntários responsáveis pela gestão e sustentação do Grupo Escoteiro. Embora não atuem
-          diretamente nas atividades educativas com os jovens, seu trabalho é essencial para que os escotistas possam
-          desenvolver um programa de qualidade com segurança, organização e os recursos necessários.
-        </p>
+  <div class="border-t border-gray-200">
+    <Perguntas
+      id="duvidas"
+      whatsapp={WHATSAPP_VOLUNTARIO}
+      title="Perguntas frequentes"
+      subtitle="Dúvidas comuns de quem quer se tornar voluntário no Escotismo."
+      items={[
+        {
+          title: 'Preciso ter filhos no grupo para ser voluntário?',
+          description:
+            '<b>Não. Qualquer adulto pode ser voluntário no escotismo</b>, independentemente de ter ou não filhos participando. O que importa é o compromisso com o desenvolvimento dos jovens.',
+        },
+        {
+          title: 'Quanto tempo preciso dedicar por semana?',
+          description:
+            'Em geral, os escotistas participam das atividades semanais de sábado e de reuniões de planejamento semanais. Acampamentos e eventos ocorrem em fins de semana específicos ao longo do ano, além de outras reuniões e possíveis cursos.',
+        },
+        {
+          title: 'Preciso ter experiência prévia no escotismo?',
+          description:
+            '<b>Não é obrigatório.</b> Muitos dos nossos voluntários nunca foram escoteiros na infância. A formação inicial e o apoio da equipe preparam qualquer pessoa comprometida para a função.',
+        },
+        {
+          title: 'O voluntariado tem algum custo?',
+          description:
+            'O registro anual junto à União dos Escoteiros do Brasil tem um valor simbólico. O Grupo busca apoiar seus voluntários nesse custo sempre que possível. Não há remuneração — é um trabalho de amor.',
+        },
+        {
+          title: 'Posso contribuir sem ser escotista ou dirigente?',
+          description:
+            'Sim! Familiares e amigos podem colaborar pontualmente em atividades, mutirões e eventos sem necessidade de registro formal. Toda ajuda é bem-vinda.',
+        },
+        {
+          title: 'Como funciona a formação continuada?',
+          description:
+            'Após o curso inicial, os voluntários têm acesso a cursos presenciais e online pelo Campo Escola Virtual dos Escoteiros do Brasil, além de iniciativas regionais e nacionais. <b>O curso preliminar pode ser realizado mesmo sem o registro institucional.</b>',
+        },
+      ]}
+    />
+  </div>
 
-        <p>
-          São os dirigentes que cuidam dos bastidores do Escotismo: administração, finanças, patrimônio, comunicação,
-          documentação, relacionamento com famílias, planejamento institucional e apoio às equipes educativas. Sua
-          atuação garante que o Grupo Escoteiro funcione de forma eficiente, transparente e alinhada aos seus objetivos
-          educacionais.
-        </p>
-
-        <p>
-          A <strong>diretoria</strong> é responsável pela gestão financeira e administrativa da unidade, pela manutenção de
-          materiais e espaços, pela comunicação institucional e por diversas outras atividades necessárias ao dia a dia do
-          Grupo Escoteiro. Também integram o quadro de dirigentes os membros da <strong>comissão fiscal</strong>, órgão
-          responsável por acompanhar e orientar a gestão patrimonial e financeira, contribuindo para a transparência e a
-          boa governança da instituição.
-        </p>
-      </div>
-    </Fragment>
-  </Content>
-
-  <Steps2
-    title="Como ingressar como voluntário"
-    subtitle="O processo é simples e acolhedor. Você não precisa ter experiência prévia — apenas disposição para aprender e contribuir."
-    tagline="Primeiros passos"
-    callToAction={{
-      text: 'Fale conosco pelo WhatsApp',
-      href: WHATSAPP_URL,
-      icon: 'tabler:brand-whatsapp',
-      variant: 'secondary',
-    }}
-    items={[
-      {
-        title: 'Entre em contato',
-        description:
-          'Mande uma mensagem pelo WhatsApp ou venha pessoalmente em um sábado de atividades. Apresente-se e conte um pouco sobre você.',
-        icon: 'tabler:message',
-      },
-      {
-        title: 'Conheça o grupo',
-        description:
-          'Observe um pouco do trabalho em um sábado e tire todas as suas dúvidas sobre o voluntariado, o escotismo ou o Albert.',
-        icon: 'tabler:building-community',
-      },
-      {
-        title: 'Realize o Curso de Proteção Infantojuvenil',
-        description:
-          'É obrigatório que todos os adultos associados aos Escoteiros do Brasil realizem um curso breve sobre proteção infantojuvenil.',
-        icon: 'tabler:school',
-      },
-      {
-        title: 'Comece sua jornada',
-        description:
-          'Com o registro efetuado, você passa a integrar oficialmente a equipe de adultos do Grupo, podendo conhecer e experimentar uma função.',
-        icon: 'tabler:rocket',
-      },
-    ]}
-  />
-
-  <FAQs
-    title="Perguntas frequentes"
-    subtitle="Dúvidas comuns de quem quer se tornar voluntário no escotismo."
-    tagline="Tire suas dúvidas"
-    columns={2}
-    items={[
-      {
-        title: 'Preciso ter filhos no grupo para ser voluntário?',
-        description:
-          '<b>Não. Qualquer adulto pode ser voluntário no escotismo</b>, independentemente de ter ou não filhos participando. O que importa é o compromisso com o desenvolvimento dos jovens.',
-        icon: 'tabler:circle-check',
-      },
-      {
-        title: 'Quanto tempo preciso dedicar por semana?',
-        description:
-          'Em geral, os escotistas participam das atividades semanais de sábado e de reuniões de planejamento semanais. Acampamentos e eventos ocorrem em fins de semana específicos ao longo do ano, além de outras reuniões e possíveis cursos.',
-        icon: 'tabler:clock',
-      },
-      {
-        title: 'Preciso ter experiência prévia no escotismo?',
-        description:
-          '<b>Não é obrigatório.</b> Muitos dos nossos voluntários nunca foram escoteiros na infância. A formação inicial e o apoio da equipe preparam qualquer pessoa comprometida para a função.',
-        icon: 'tabler:star',
-      },
-      {
-        title: 'O voluntariado tem algum custo?',
-        description:
-          'O registro anual junto à União dos Escoteiros do Brasil tem um valor simbólico. O Grupo busca apoiar seus voluntários nesse custo sempre que possível. Não há remuneração — é um trabalho de amor.',
-        icon: 'tabler:coin',
-      },
-      {
-        title: 'Posso contribuir sem ser escotista ou dirigente?',
-        description:
-          'Sim! Familiares e amigos podem colaborar pontualmente em atividades, mutirões e eventos sem necessidade de registro formal. Toda ajuda é bem-vinda.',
-        icon: 'tabler:heart-handshake',
-      },
-      {
-        title: 'Como funciona a formação continuada?',
-        description:
-          'Após o curso inicial, os voluntários têm acesso a cursos presenciais e online pelo Campo Escola Virtual dos Escoteiros do Brasil, além de iniciativas regionais e nacionais. <b>O curso preliminar pode ser realizado mesmo sem o registro institucional.</b>',
-        icon: 'tabler:certificate',
-      },
-    ]}
-  />
-
-  <CallToAction
-    title="Pronto para fazer a diferença?"
-    subtitle="Junte-se à nossa equipe de voluntários e ajude a transformar a vida de crianças e jovens por meio do escotismo."
-    actions={[
-      {
-        variant: 'primary',
-        text: 'Fale conosco',
-        href: WHATSAPP_URL,
-        icon: 'tabler:brand-whatsapp',
-      },
-    ]}
-  />
+  <div class="not-prose mx-auto max-w-7xl px-4 pb-16 sm:px-6 md:pb-24">
+    <ConviteVoluntario
+      title="Pronto para fazer a diferença?"
+      text="Junte-se à nossa equipe de voluntários e ajude a transformar a vida de crianças e jovens por meio do Escotismo."
+    />
+  </div>
 </Layout>

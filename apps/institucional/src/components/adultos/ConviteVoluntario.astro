@@ -1,0 +1,45 @@
+---
+import CaixaConvite from '~/components/common/CaixaConvite.astro';
+import Button from '~/components/ui/Button.astro';
+import { CONTACT_EMAIL } from '~/navigation';
+import { WHATSAPP_VOLUNTARIO } from '~/utils/grupo';
+import { getPermalink } from '~/utils/permalinks';
+
+/** Convite para o voluntariado, no fim das páginas de adultos. */
+interface Props {
+  title: string;
+  text: string;
+  /** Mostra o link para /adultos/funcoes (fora da própria página de funções). */
+  funcoes?: boolean;
+  class?: string;
+}
+
+const { title, text, funcoes = false, class: className = '' } = Astro.props;
+const email = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Quero ser voluntário no Grupo Escoteiro')}`;
+---
+
+<CaixaConvite id="convite-voluntario" title={title} icon="tabler:heart-handshake" class={className}>
+  {text}
+  <Fragment slot="acoes">
+    {
+      funcoes && (
+        <Button
+          variant="primary"
+          href={getPermalink('adultos/funcoes')}
+          icon="tabler:users-group"
+          text="Conheça as funções"
+          class="w-full whitespace-nowrap sm:w-auto"
+        />
+      )
+    }
+    <Button
+      variant={funcoes ? 'secondary' : 'primary'}
+      href={WHATSAPP_VOLUNTARIO}
+      target="_blank"
+      icon="tabler:brand-whatsapp"
+      text="Chamar no WhatsApp"
+      class="w-full whitespace-nowrap sm:w-auto"
+    />
+    <Button href={email} icon="tabler:mail" text="Enviar e-mail" class="w-full whitespace-nowrap sm:w-auto" />
+  </Fragment>
+</CaixaConvite>

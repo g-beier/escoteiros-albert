@@ -1,0 +1,23 @@
+---
+import { Icon } from 'astro-icon/components';
+import { getAsset } from '~/utils/permalinks';
+import { tamanhoDocumento } from '~/utils/documentos';
+
+/** Botão secundário para baixar um PDF de `public/documents`, com o tamanho real do arquivo. */
+interface Props {
+  arquivo: string;
+  text: string;
+  /** Nome sugerido ao salvar. */
+  download?: string;
+  class?: string;
+}
+
+const { arquivo, text, download, class: className = '' } = Astro.props;
+const tamanho = tamanhoDocumento(arquivo);
+---
+
+<a href={getAsset(`documents/${arquivo}`)} download={download} class:list={['btn btn-medium gap-2 px-6', className]}>
+  <Icon name="tabler:download" class="size-5" aria-hidden="true" />
+  {text}
+  <span class="text-muted text-sm font-normal">(PDF{tamanho && `, ${tamanho}`})</span>
+</a>

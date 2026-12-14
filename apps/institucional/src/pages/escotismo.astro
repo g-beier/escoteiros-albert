@@ -1,8 +1,17 @@
 ---
-import Content from '~/components/widgets/Content.astro';
-import Steps2 from '~/components/widgets/Steps2.astro';
 import Layout from '~/layouts/PageLayout.astro';
-import { getAsset } from '~/utils/permalinks';
+import SectionHead from '~/components/home/SectionHead.astro';
+import FotoMosaico from '~/components/home/FotoMosaico.astro';
+import ConviteSabado from '~/components/common/ConviteSabado.astro';
+import Atalhos from '~/components/pagina/Atalhos.astro';
+import PageHead from '~/components/pagina/PageHead.astro';
+import Itens from '~/components/pagina/Itens.astro';
+import IconePeca from '~/components/pagina/IconePeca.astro';
+import type { Shape, Tone } from '~/components/ui/MosaicPiece.astro';
+import LinkDocumento from '~/components/pagina/LinkDocumento.astro';
+import Video from '~/components/pagina/Video.astro';
+import { getPermalink } from '~/utils/permalinks';
+import { RAMOS } from '~/utils/ramos';
 
 import ramoLobinho from '~/assets/images/escotismo/escultura.jpg';
 import ramoEscoteiro from '~/assets/images/escotismo/caiaque.jpg';
@@ -16,311 +25,276 @@ const metadata = {
 };
 
 const docVersion = '1.3';
-const docSize = '3MB';
+
+const pilares = [
+  {
+    title: 'Propósito',
+    icon: 'tabler:pennant',
+    description: `Contribuir para que os jovens assumam o seu próprio desenvolvimento, para que alcancem o seu pleno
+      potencial como indivíduos, cidadãs e cidadãos responsáveis e membros ativos em suas comunidades.`,
+  },
+  {
+    title: 'Princípios',
+    icon: 'tabler:anchor',
+    description: `Um estilo de vida baseado nos valores expressos na Lei e na Promessa&nbsp;Escoteira: compromissos
+      com a espiritualidade, com a natureza, com os demais e consigo mesmo.`,
+  },
+  {
+    title: 'Método Educativo',
+    icon: 'tabler:compass',
+    description: `A ferramenta que utilizamos para criar as condições educativas necessárias para que os jovens sejam
+      os protagonistas do seu próprio desenvolvimento.`,
+  },
+];
+
+// Peças escolhidas à mão, fora de ordem: verde onde há natureza e prática, sem padrão que se repita.
+const pontosDoMetodo: { text: string; detalhe: string; icon: string; peca: { shape: Shape; tone: Tone } }[] = [
+  {
+    text: 'A Lei e a Promessa Escoteira',
+    detalhe: 'Os valores que cada jovem escolhe viver.',
+    peca: { shape: { kind: 'quarter', corner: 'tl' }, tone: 'yellow' },
+    icon: 'tabler:candle',
+  },
+  {
+    text: 'Aprender fazendo',
+    detalhe: 'Aprende-se na prática, não em sala de aula.',
+    peca: { shape: { kind: 'triangle', corner: 'tl' }, tone: 'green' },
+    icon: 'tabler:play-handball',
+  },
+  {
+    text: 'Progressão pessoal',
+    detalhe: 'Cada jovem avança no seu ritmo, com metas próprias.',
+    peca: { shape: { kind: 'quarter', corner: 'br' }, tone: 'purple' },
+    icon: 'tabler:route',
+  },
+  {
+    text: 'Sistema de equipes',
+    detalhe: 'Pequenos grupos que decidem e fazem juntos.',
+    peca: { shape: { kind: 'square' }, tone: 'orange' },
+    icon: 'tabler:users-group',
+  },
+  {
+    text: 'Suporte do adulto',
+    detalhe: 'Adultos voluntários acompanham, sem decidir pelos jovens.',
+    peca: { shape: { kind: 'triangle', corner: 'br' }, tone: 'yellow' },
+    icon: 'tabler:directions',
+  },
+  {
+    text: 'Marco simbólico',
+    detalhe: 'Cada ramo tem a sua história e o seu ambiente, como a Jângal dos lobinhos.',
+    peca: { shape: { kind: 'square' }, tone: 'purple' },
+    icon: 'tabler:campfire',
+  },
+  {
+    text: 'Natureza',
+    detalhe: 'O ar livre é o principal lugar das atividades.',
+    peca: { shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+    icon: 'tabler:tent',
+  },
+  {
+    text: 'Envolvimento comunitário',
+    detalhe: 'Os jovens atuam no bairro e na cidade.',
+    peca: { shape: { kind: 'quarter', corner: 'tr' }, tone: 'orange' },
+    icon: 'tabler:building-community',
+  },
+];
+
+const ramos = [
+  {
+    id: 'ramo-lobinho',
+    ...RAMOS.lobinho,
+    image: {
+      src: ramoLobinho,
+      alt: 'Lobinha sentada de pernas cruzadas, pintando parte de uma escultura em nossa sede.',
+    },
+    posicao: '40% 50%',
+    pdf: 'lobinho',
+    texto: [
+      `No Ramo Lobinho, as crianças aprendem a viver em grupo. <i>O livro da Jângal</i>, a história de Mowgli, o menino
+      lobo, inspira a Alcateia, dividida em matilhas de quatro a seis crianças.`,
+      `Na Alcateia, os lobinhos e as lobinhas jogam, fazem atividades, praticam a boa ação diária e são incentivados a
+      fazer o Melhor Possível.`,
+    ],
+  },
+  {
+    id: 'ramo-escoteiro',
+    ...RAMOS.escoteiro,
+    image: {
+      src: ramoEscoteiro,
+      alt: 'Escoteira vestindo um colete salva-vidas remando em um caiaque, durante uma atividade regional.',
+    },
+    posicao: '50% 50%',
+    pdf: 'escoteiro',
+    texto: [
+      `Os jovens formam patrulhas de cinco a oito, que juntas formam a Tropa. Acampam, trabalham em equipe e já
+      organizam algumas atividades por conta própria, como ir ao cinema ou fazer uma noite de jogos.`,
+      `Cada patrulha elege um monitor e tem os seus símbolos: bandeirola, livro de patrulha e cores.`,
+    ],
+  },
+  {
+    id: 'ramo-senior',
+    ...RAMOS.senior,
+    image: {
+      src: ramoSenior,
+      alt: 'Jovem sênior, vestindo um casaco preto com capuz, ajustando um nó de ascensão para encaixar no seu pé.',
+    },
+    posicao: '50% 35%',
+    pdf: 'senior',
+    texto: [
+      `O Ramo Sênior incentiva os jovens a superar os próprios desafios. Em patrulhas, a Tropa Sênior vive aventuras
+      como acampamentos, escaladas, trilhas e rapel.`,
+      `É a fase de se conhecer melhor, fortalecer as amizades e assumir o compromisso com o próprio crescimento.`,
+    ],
+  },
+  {
+    id: 'ramo-pioneiro',
+    ...RAMOS.pioneiro,
+    image: { src: ramoPioneiro, alt: 'Pioneira abaixada, plantando mudas em uma horta durante um mutirão regional.' },
+    posicao: '50% 55%',
+    pdf: 'pioneiro',
+    texto: [
+      `O Clã é o espaço dos pioneiros. Com o lema <i>Servir</i>, eles experimentam o papel do adulto na sociedade, em
+      atividades de serviço e de desenvolvimento comunitário.`,
+      `A rotina é mais flexível e traz mais responsabilidade: os próprios pioneiros organizam as atividades e escrevem o
+      seu projeto de vida.`,
+    ],
+  },
+];
+
+const momentosDaFamilia = [
+  { text: 'Encerramento dos sábados', icon: 'tabler:flag' },
+  { text: 'Cerimônias do seu filho', icon: 'tabler:candle' },
+  { text: 'Eventos do grupo', icon: 'tabler:calendar' },
+  { text: 'Apoio em atividades', icon: 'tabler:tent' },
+  { text: 'Reuniões e Assembleia', icon: 'tabler:users-group' },
+];
 ---
 
 <Layout metadata={metadata}>
-  <Steps2
-    title="Conhecendo o Movimento Escoteiro"
-    subtitle=`O Escotismo é um movimento educacional de jovens e para jovens, que conta
-            com a colaboração de adultos voluntários e valoriza a participação de pessoas
-            de todas as origens sociais, etnias e credos.<br />Nossa missão é, por meio
-            da educação de crianças, adolescentes e jovens, construir um mundo melhor.`
-    items={[
-      {
-        title: 'Propósito',
-        description: `Nosso propósito é contribuir para que os jovens assumam o
-                seu próprio desenvolvimento, para que alcancem o seu pleno potencial
-                como indivíduos, cidadãs e cidadãos responsáveis e membros ativos
-                em suas comunidades.`,
-        icon: 'tabler:pennant',
-      },
-      {
-        title: 'Princípios',
-        description: `Os princípios do Escotismo definem um estilo de vida baseado
-                nos valores expressos na Lei e na Promessa&nbsp;Escoteira.<br> São compromissos com a sua espiritualiade, com a natureza, com os demais e consigo mesmo.`,
-        icon: 'tabler:anchor',
-      },
-      {
-        title: 'Método Educativo',
-        description: `O Método Educativo Escoteiro é a ferramenta que utilizamos
-                para criar as condições educativas necessárias para que os
-                jovens sejam os protagonistas do seu próprio desenvolvimento.`,
-        icon: 'tabler:wand',
-      },
-    ]}
-    classes={{
-      container: 'lg:py-12',
-    }}
-    callToAction={{
-      text: 'Projeto Educativo <span class="font-light inline-block ml-1 text-sm">(PDF - 2MB)</span>',
-      variant: 'primary',
-      href: getAsset('documents/projeto-educativo.pdf'),
-      icon: 'tabler:download',
-    }}
-  />
-
-  <Content
-    tagline="Os oito pontos do"
-    title="Método Educativo Escoteiro"
-    subtitle="Estes elementos podem ser encontrados isoladamente em outras propostas educativas. A originalidade está em integrá-los em um todo."
-    image={`<iframe
-            src="https://www.youtube-nocookie.com/embed/B7FmNmH0uhE?si=Vl9Q7uc-vw-2QmW9&amp;controls=0"
-            title="YouTube video player: Método Escoteiro"
-            frameborder="0"
-            loading="lazy"
-            class="w-full aspect-video rounded-md shadow-sm"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen></iframe>`}
-    columns={2}
-    isReversed
-    classes={{
-      container: 'lg:py-12',
-    }}
-    items={[
-      {
-        description: 'A Lei e a Promessa Escoteira',
-        icon: 'tabler:candle',
-        classes: {
-          icon: 'bg-orange-600 ',
-        },
-      },
-      {
-        description: 'Aprender fazendo',
-        icon: 'tabler:play-handball',
-        classes: {
-          icon: 'bg-green-600 ',
-        },
-      },
-      {
-        description: 'Progressão pessoal',
-        icon: 'tabler:route',
-        classes: {
-          icon: 'bg-purple-600 ',
-        },
-      },
-      {
-        description: 'Sistema de equipes',
-        icon: 'tabler:users-group',
-        classes: {
-          icon: 'bg-yellow-600 ',
-        },
-      },
-      {
-        description: 'Suporte do adulto',
-        icon: 'tabler:directions',
-        classes: {
-          icon: 'bg-orange-600 ',
-        },
-      },
-      {
-        description: 'Marco simbólico',
-        icon: 'tabler:campfire',
-        classes: {
-          icon: 'bg-green-600 ',
-        },
-      },
-      {
-        description: 'Natureza',
-        icon: 'tabler:tent',
-        classes: {
-          icon: 'bg-yellow-600 ',
-        },
-      },
-      {
-        description: 'Envolvimento comunitário',
-        icon: 'tabler:building-community',
-        classes: {
-          icon: 'bg-purple-500 ',
-        },
-      },
-    ]}
-    callToAction={{
-      text: 'Saiba mais sobre o ciclo de programa',
-      href: '/ciclo-programa',
-      variant: 'secondary',
-      size: 'small',
-    }}
-  />
-
-  <Content
-    id="ramo-lobinho"
-    tagline="6,5 a 10 anos"
-    title="Ramo Lobinho"
-    image={{
-      src: ramoLobinho,
-      alt: 'Lobinha sentada de pernas cruzadas, pintando parte de uma escultura em nossa sede.',
-    }}
-    isReversed
-    callToAction={{
-      text: `Saiba mais <span class="font-light inline-block ml-1 text-sm">(PDF - ${docSize})</span>`,
-      variant: 'primary',
-      icon: 'tabler:download',
-      href: getAsset(`documents/geas-lobinho-v.${docVersion}.pdf`),
-      download: 'geas-lobinho.pdf',
-    }}
+  <PageHead
+    title="O que é o Escotismo"
+    lede="O Escotismo é um movimento educativo de jovens, com o apoio de adultos voluntários, aberto a pessoas de todas as origens, etnias e credos. A missão: educar crianças, adolescentes e jovens para construir um mundo melhor."
   >
-    <Fragment slot="content">
-      <p class="mb-4">
-        No Ramo Lobinho, aprendemos a viver em grupo e desenvolvemos nossa liderança. <i>O livro da Jângal</i>, que
-        conta a história de Mowgli, o menino lobo, inspira a organização dos lobinhos e lobinhas em uma Alcateia,
-        dividida em equipes chamadas matilhas, cada uma formada por quatro a seis crianças.
-      </p>
-      <p class="mb-4">
-        É na Alcateia que os lobinhos fazem jogos e realizam outras atividades, trabalham a importância da boa ação
-        diária e são incentivados a fazer o Melhor Possível!
-      </p>
-    </Fragment>
-  </Content>
+    <LinkDocumento arquivo="projeto-educativo.pdf" text="Projeto Educativo" />
+    <FotoMosaico
+      slot="aside"
+      pendente="Jovens dos quatro ramos reunidos numa cerimônia de grupo na sede, de uniforme e lenço, em roda."
+      sizes="(min-width: 1024px) 560px, 100vw"
+    />
+  </PageHead>
 
-  <Content
-    id="ramo-escoteiro"
-    tagline="11 a 14 anos"
-    title="Ramo Escoteiro"
-    image={{
-      src: ramoEscoteiro,
-      alt: 'Escoteira vestindo um colete salva-vidas remando em um caiaque, durante uma atividade regional.',
-    }}
-    callToAction={{
-      text: `Saiba mais <span class="font-light inline-block ml-1 text-sm">(PDF - ${docSize})</span>`,
-      variant: 'primary',
-      icon: 'tabler:download',
-      href: getAsset(`documents/geas-escoteiro-v.${docVersion}.pdf`),
-      download: 'geas-escoteiro.pdf',
-    }}
-  >
-    <Fragment slot="content">
-      <p class="mb-4">
-        Formamos patrulhas de cinco a oito jovens, que juntas formam uma Tropa. Trabalhamos em equipe, aprendemos muito,
-        acampamos e organizamos algumas atividades por conta própria, como ir ao cinema, ou participar de uma noite de
-        jogos.
-      </p>
-      <p class="mb-4">
-        Cada patrulha elege um monitor, que age como um líder, e tem símbolos, como uma bandeirola, um livro de patrulha
-        e cores que a representam. Estamos sempre buscando coisas novas com nosso grupo de amigos.
-      </p>
-    </Fragment>
-  </Content>
+  <section class="not-prose" aria-label="Propósito, princípios e método">
+    <div class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 md:pb-20">
+      <Itens items={pilares} columns={3} heading="h2" />
+    </div>
+  </section>
 
-  <Content
-    id="ramo-senior"
-    tagline="15 a 17 anos"
-    title="Ramo Sênior"
-    image={{
-      src: ramoSenior,
-      alt: 'Jovem sênior, vestindo um casaco preto com capuz, ajustando um nó de ascenção para encaixar no seu pé.',
-    }}
-    isReversed
-    callToAction={{
-      text: `Saiba mais <span class="font-light inline-block ml-1 text-sm">(PDF - ${docSize})</span>`,
-      variant: 'primary',
-      icon: 'tabler:download',
-      href: getAsset(`documents/geas-senior-v.${docVersion}.pdf`),
-      download: 'geas-senior.pdf',
-    }}
-  >
-    <Fragment slot="content">
-      <p class="mb-4">
-        O Ramo Sênior nos incentiva a superar nossos próprios desafios. Já nos conhecemos melhor, aceitamos nossas
-        características e diferenças e estamos entendendo melhor nossa personalidade. Em patrulhas, a Tropa Sênior vive
-        diversas aventuras: acampamentos, escaladas, trilhas e rapel são alguns exemplos.
-      </p>
-      <p class="mb-4">
-        Aprendemos a superar obstáculos, reforçamos os laços com nossos amigos e desenvolvemos o nosso compromisso de
-        crescimento pessoal.
-      </p>
-    </Fragment>
-  </Content>
+  <section class="not-prose border-y border-gray-200 bg-gray-50/50" aria-labelledby="metodo">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+      <SectionHead
+        id="metodo"
+        title="Os oito pontos do Método Educativo"
+        subtitle="Cada um existe em outras propostas educativas. O Escotismo se distingue por usar os oito juntos."
+        link={{ href: getPermalink('ciclo-programa'), text: 'Como as atividades são escolhidas' }}
+      />
+      <div class="grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:items-start lg:gap-16">
+        <ul class="grid gap-x-8 border-b border-gray-200 sm:grid-cols-2">
+          {
+            pontosDoMetodo.map((ponto, i) => (
+              <li class="grid grid-cols-[auto_1fr] items-start gap-4 border-t border-gray-200 py-5">
+                <IconePeca icon={ponto.icon} i={i} peca={ponto.peca} />
+                <div>
+                  <h3 class="text-heading text-lg leading-snug font-semibold text-balance">{ponto.text}</h3>
+                  <p class="text-muted mt-1 text-sm leading-relaxed text-pretty">{ponto.detalhe}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+        <Video id="B7FmNmH0uhE" title="Vídeo: o Método Escoteiro" class="lg:sticky lg:top-28" />
+      </div>
+    </div>
+  </section>
 
-  <Content
-    id="ramo-pioneiro"
-    tagline="18 a 21 anos"
-    title="Ramo Pioneiro"
-    image={{ src: ramoPioneiro, alt: 'Pioneira abaixada, plantando mudas em uma horta durante um mutirão regional.' }}
-    callToAction={{
-      text: `Saiba mais <span class="font-light inline-block ml-1 text-sm">(PDF - ${docSize})</span>`,
-      variant: 'primary',
-      icon: 'tabler:download',
-      href: getAsset(`documents/geas-pioneiro-v.${docVersion}.pdf`),
-      download: 'geas-pioneiro.pdf',
-    }}
-  >
-    <Fragment slot="content">
-      <p class="mb-4">
-        O Clã é o espaço de apoio e desenvolvimento comum dos pioneiros. Seguindo o lema <i>Servir</i>, experimentamos o
-        papel real do adulto na sociedade, por meio de atividades de serviço e de desenvolvimento comunitário. Aqui,
-        nossos valores e princípios nos orientam a realizar atividades relevantes, colocando à disposição do próximo
-        tudo que aprendemos.
-      </p>
-      <p class="mb-4">
-        Nossa rotina, no Ramo Pioneiro, é mais flexível, e isso nos dá bastante responsabilidade. Somos nós que
-        organizamos nossas próprias atividades, escrevendo o nosso projeto de vida, um trajeto de aprendizado e
-        superação.
-      </p>
-    </Fragment>
-  </Content>
+  <section class="not-prose" aria-labelledby="ramos">
+    <div class="mx-auto max-w-7xl px-4 pt-14 sm:px-6 md:pt-20">
+      <SectionHead
+        id="ramos"
+        title="Os quatro ramos"
+        subtitle="Os jovens são divididos em ramos pela idade. Cada ramo tem o seu jeito de viver o Escotismo."
+        class="md:mb-8"
+      />
+      <Atalhos
+        label="Ramos"
+        items={ramos.map((ramo) => ({
+          href: `#${ramo.id}`,
+          text: ramo.nome.replace('Ramo ', ''),
+          detail: ramo.idades,
+        }))}
+      />
+    </div>
 
-  <Content
-    title="Família"
-    id="video"
-    isReversed
-    image={`<iframe
-      class="w-full mt-4 aspect-video rounded-md shadow-sm"
-      src="https://www.youtube-nocookie.com/embed/FvsrtlzIFD4?si=HCvjcDehFqhzE-81&controls=0"
-      title="YouTube video player: Bem-vindo aos Escoteiros do Brasil" frameborder="0"
-      loading="lazy"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-      referrerpolicy="strict-origin-when-cross-origin"
-      allowfullscreen></iframe>`}
-    columns={2}
-    items={[
-      {
-        description: 'Cerimônias',
-        icon: 'tabler:candle',
-        classes: {
-          icon: 'bg-purple-600 ',
-        },
-      },
-      {
-        description: 'Lanches',
-        icon: 'tabler:chef-hat',
-        classes: {
-          icon: 'bg-green-600 ',
-        },
-      },
-      {
-        description: 'Reuniões',
-        icon: 'tabler:users-group',
-        classes: { icon: 'bg-orange-600 ' },
-      },
-      {
-        description: 'Eventos',
-        icon: 'tabler:calendar',
-        classes: {
-          icon: 'bg-yellow-600 ',
-        },
-      },
-      {
-        description: 'Acampamentos',
-        icon: 'tabler:tent',
-        classes: {
-          icon: 'bg-green-600 ',
-        },
-      },
-      { description: 'e muito mais!', classes: { icon: 'hidden' } },
-    ]}
-  >
-    <Fragment slot="content">
-      <p class="mb-4">
-        O Movimento Escoteiro é, acima de tudo, um movimento educativo, que complementa a formação das crianças,
-        adolescentes e jovens. Assim, auxiliamos outros agentes, como a escola, o núcleo religioso e, principalmente, a
-        ação da família.
-      </p>
-      <p class="mb-4">
-        A participação da família é muito importante no processo educativo e, por isso, contamos com sua participação e
-        seu apoio em diversos momentos:
-      </p>
-    </Fragment>
-  </Content>
+    {
+      ramos.map((ramo, i) => (
+        <article id={ramo.id} class="scroll-mt-[72px]" aria-labelledby={`${ramo.id}-titulo`}>
+          <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <FotoMosaico
+              image={ramo.image}
+              lado={i % 2 === 0 ? 'esquerda-baixo' : 'cima-direita'}
+              posicao={ramo.posicao}
+              sizes="(min-width: 1024px) 560px, (min-width: 768px) 672px, 100vw"
+              class:list={['max-w-2xl lg:max-w-none', i % 2 === 1 && 'lg:order-last']}
+            />
+            <div>
+              <h3
+                id={`${ramo.id}-titulo`}
+                class="font-heading text-heading text-3xl leading-none font-bold text-balance md:text-5xl"
+              >
+                {ramo.nome}
+              </h3>
+              <p class="mt-3 text-lg font-semibold text-green-700">{ramo.extenso.replace(/^de /, 'De ')}</p>
+              <div class="text-page mt-5 max-w-[62ch] space-y-4 leading-relaxed text-pretty">
+                {ramo.texto.map((p) => (
+                  <p set:html={p} />
+                ))}
+              </div>
+              <LinkDocumento
+                arquivo={`geas-${ramo.pdf}-v.${docVersion}.pdf`}
+                download={`geas-${ramo.pdf}.pdf`}
+                text={`Guia do ${ramo.nome}`}
+                class="mt-7"
+              />
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </section>
+
+  <section id="familia" class="not-prose border-t border-gray-200" aria-labelledby="familia-titulo">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+      <SectionHead id="familia-titulo" title="A família no Escotismo" />
+      <div class="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-start lg:gap-16">
+        <div>
+          <p class="text-page max-w-[62ch] leading-relaxed text-pretty">
+            O Escotismo complementa o que a criança aprende em casa e na escola. A família faz parte disso, e contamos
+            com ela em vários momentos:
+          </p>
+          <ul class="mt-6 grid gap-x-8 sm:grid-cols-2">
+            {
+              momentosDaFamilia.map((momento, i) => (
+                <li class="text-heading flex min-h-14 items-center gap-3 border-t border-gray-200 py-2 font-semibold">
+                  <IconePeca icon={momento.icon} i={i + 3} class="size-10" />
+                  {momento.text}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <Video id="FvsrtlzIFD4" title="Vídeo: Bem-vindo aos Escoteiros do Brasil" />
+      </div>
+
+      <ConviteSabado class="mt-14 md:mt-20" />
+    </div>
+  </section>
 </Layout>
