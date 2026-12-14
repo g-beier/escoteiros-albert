@@ -13,28 +13,28 @@ Versão para os voluntários: `docs/estimativa-azure.md`.
 
 **Path:** Modernize Existing. Fora do escopo: `apps/institucional` (FTP manual).
 
-**Resumo:** custo de ~US$ 64/mês (~US$ 765/ano, 38% do crédito de US$ 2.000), quase todo fixo. O volume de uso
-praticamente não muda a conta. O que consome cota é o tempo com réplica ligada, não o número de requisições.
-Revisão 3 (2026-12-02, módulos Ações, Registro rápido/PWA, recibos, Job `purge`): ~82 h/mês ligado (era 58; franquia
-100 h), ~5.250 requisições/mês; custo igual. Detalhe em `docs/estimativa-azure.md` (versão 4).
+**Resumo (revisão 4, 2026-12-14, opção C):** App Service B1 sempre ligado + Postgres B1ms privado, ~US$ 48/mês
+(~US$ 580/ano, 29% do crédito de US$ 2.000), todo fixo: o uso não muda a conta e não há partida a frio. Substitui o
+desenho com Container Apps (~US$ 64/mês, ver 5.1), cuja VNet própria custava ~US$ 26/mês só em balanceador e IPs.
+Detalhe para os voluntários em `docs/estimativa-azure.md` (versão 5).
 
 ## 2. Requirements
 
 | Atributo | Valor | Origem |
 |---|---|---|
 | Classificação | Produção, uso interno, econômica | usuário, 2026-11-21 |
-| Escala | Pequena, 0–1 réplica | usuário, 2026-11-21 |
+| Escala | Pequena, 1 instância sempre ligada (B1) | usuário, 2026-11-21; revisto em 2026-12-14 (opção C) |
 | Região | `brazilsouth` | usuário, 2026-11-21 |
 | Rede | Privada (VNet própria, Postgres sem endereço público) | usuário, 2026-11-21 |
 | Volume âncora | ~1.000 lançamentos/ano, 80 associados (150 pessoas com responsáveis), 1.300 linhas de inventário, até 20 usuários | usuário, 2026-11-21 e 22 |
 | Orçamento | Dentro do crédito Nonprofit (renovação manual anual) | já decidido |
 | Início dos dados | 2027, sem histórico nem migração de dados | usuário, 2026-11-22 |
 | Dados | Pessoais, inclusive de menores; financeiros do grupo | código |
-| Assinatura | A confirmar | depende de login |
+| Assinatura | `Azure subscription` (`2ddec768-cb41-40f2-97f1-c8b8e6f59172`), tenant do grupo, tipo Sponsored (crédito Nonprofit resgatado) | conferido em 2026-12-14 |
 
 ### Policy Constraints
 
-Não consultadas (sem login). Reavaliar a arquitetura se houver negação de região, SKU ou tipo de recurso.
+Conferidas em 2026-12-14: só a atribuição padrão do Defender (`ASC Default`), sem negação de região, SKU ou tipo de recurso.
 
 ## 3. Components Detected
 
@@ -101,42 +101,62 @@ Inventário e associados entram por CSV em `/importar` (conversores `inventory:c
 Total: ~82 h/mês, folga de ~18 h na franquia; cenários acima disso: US$ 0,054 por hora extra (0,5 vCPU + 1 GiB).
 Melhoria barata se a folga apertar: pré-carregar só no app instalado (`display-mode: standalone`) ou só para quem tem as telas.
 
-### 4.5 Custo fixo
+As medidas de 4.1 a 4.4 continuam valendo para o app; com o App Service sempre ligado, "horas ligado" deixou de ser
+custo (seção 4.5) e virou só uma medida de uso.
+
+### 4.5 Custo fixo (opção C, preços de varejo em brazilsouth consultados em 2026-12-14)
 
 | Item | US$/mês |
 |---|--:|
-| Postgres B1ms | 25,55 |
-| Load balancer do ambiente em VNet | 18,25 |
-| 2 IPs públicos do ambiente | 7,30 |
+| App Service B1 Linux (US$ 0,02/h) | 14,60 |
+| Postgres B1ms (US$ 0,035/h) | 25,55 |
 | Disco de 32 GB | 6,99 |
-| Container Registry Basic | 5,07 |
 | DNS privado | 0,50 |
-| **Total** | **63,66** |
+| Alertas (2 de métrica, 1 de log a cada 6 h) | ~0,70 |
+| Key Vault, Storage, Log Analytics (dentro da franquia de 5 GB) | centavos |
+| **Total** | **~48,34** |
 
-Não inclui impostos, câmbio nem plano de suporte (o crédito não paga suporte).
+Não inclui impostos, câmbio nem plano de suporte (o crédito não paga suporte). Desenho anterior (Container Apps em VNet):
+63,66 fixos, com balanceador 18,25 + 2 IPs 7,30 + ACR 5,07 no lugar do App Service.
 
 ## 5. Recipe e arquitetura
 
-**Selected:** AZD (Bicep). **Stack:** Containers.
+**Selected:** AZD (Bicep) só para a infraestrutura; app publicado por `infra/scripts/deploy-app.sh` (zip deploy do
+pacote standalone), disparado pelo botão "Deploy Gestão" do GitHub Actions (manual, só `main` com CI verde, aprovação no
+ambiente `producao`, login OIDC com identidade que só publica no app). **Stack:** App Service (código, sem contêiner).
 
 | Componente | Serviço | Dimensionamento |
 |---|---|---|
-| gestao | Container Apps, workload profiles, perfil Consumption | **0,5 vCPU / 1 GiB**, `--max-old-space-size=512`, 0–1 réplica |
-| migrations e manutenção | Container Apps Job manual, imagem própria | 0,25 vCPU / 0,5 GiB, por execução |
-| banco | PostgreSQL Flexible 17 | B1ms, 32 GB, sem HA, backup 7 dias, pool 5 |
+| gestao | App Service Linux, plano Basic | **B1** (1 núcleo, 1,75 GB), Node 24 LTS (suporte até 2028-04-30), Always On, health check `/login`, heap 768 MB, 1 instância |
+| manutenção do banco | SSH no próprio app (`scripts/maintenance.mjs` vai no pacote) | credencial de administrador colada na sessão, nunca gravada no app |
+| exclusão diária (`purge`) | pg_cron no Postgres | 06:15 UTC, job `geas-purge`, agendado pelo `setup` |
+| banco | PostgreSQL Flexible 17 | B1ms, 32 GB, sem HA, backup 7 dias, pool 5, janela de manutenção domingo 04:00 UTC |
 | comprovantes | StorageV2 | Standard LRS, sem chave compartilhada |
-| imagem | Container Registry | Basic, sem pull anônimo; versões antigas apagadas à mão (retenção automática só no Premium) |
-| segredos | Key Vault | Standard, purge protection |
-| observabilidade | Log Analytics (Application Insights quando o app tiver instrumentação) | teto de 0,15 GB/dia, sem dados pessoais |
-| identidades | Managed Identity | uma do app e uma do Job: só o Job lê a credencial de administrador do banco |
-| rede | VNet `10.20.0.0/24` | `/27` Container Apps, `/28` Postgres, zona DNS privada |
+| segredos | Key Vault | Standard, purge protection; referências nas configurações do app |
+| observabilidade | Log Analytics | teto de 0,15 GB/dia: console do app, plataforma, logs do Postgres; sem logs HTTP (a busca vai na URL) |
+| alertas | Azure Monitor + grupo de ações por e-mail | app fora do ar (15 min), 5xx (> 5 em 15 min), exclusão diária com erro, orçamento US$ 60 |
+| identidades | Managed Identity | a do app; a do deploy (credencial federada do GitHub, ambiente `producao`, Website Contributor só no app); quem roda o `azd provision` lê as senhas de manutenção no Key Vault |
+| rede | VNet `10.20.0.0/24` | `/27` integração do App Service (`Microsoft.Web/serverFarms`), `/28` Postgres, zona DNS privada; só tráfego privado pela VNet (sem saída para a internet nela) |
 
-Não usar 0,5 GiB: o processo já passa disso com heap limitado. Réplica máxima 1 limita o custo de computação (não o de tráfego e requisições).
+Deploy e SSH só com Entra ID (usuário/senha de publicação e FTP desligados). Runbook: `apps/gestao/db/README.md`.
+
+### 5.1 Por que não Container Apps (decisão de 2026-12-14)
+
+| | A: Container Apps em VNet (desenho anterior) | C: App Service B1 (escolhido) |
+|---|---|---|
+| Custo | ~64/mês, cresce com horas ligado | ~48/mês, fixo |
+| Partida a frio | sim (0–1 réplica) | não (Always On) |
+| Deploy | sem queda (revisões) | **30–60 s fora do ar** (Basic não tem slots): deploy à noite |
+| Jobs | Container Apps Job (agendado e manual) | pg_cron (`purge`) + SSH no app (manuais) |
+| Separação da credencial de admin | só o Job lê | passa pelo container do app durante a sessão SSH (aceito pelo usuário) |
+| `pg_dump` extra | Job `dump` para o Blob | fora: backups automáticos do Postgres |
+
+Consideradas e descartadas: Container Apps sem VNet (Postgres público, ~38/mês); segundo app de manutenção no mesmo
+plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway para saída).
 
 ### Consequências da rede privada
 
-- Os passos 2, 3, 4 e 8 de `apps/gestao/db/README.md` (feitos "de uma máquina com acesso") passam a ser Job:
-  criar `geas_app`, inicializar o schema, primeiro administrador, dump.
+- `setup`, `bootstrap` e conferências do banco rodam pelo SSH do app (`apps/gestao/db/README.md`).
 - O site não lê o banco no build: exportar em "Exportar para o site" e buildar com `TRANSPARENCY_SKIP=1`.
 - Sem carga histórica: dados de 2027 entram pelo próprio app (cadastros, CSV de associados, OFX, saldos em 01/01/2027).
 
@@ -144,13 +164,17 @@ Não usar 0,5 GiB: o processo já passa disso com heap limitado. Réplica máxim
 
 | Risco | Resposta |
 |---|---|
-| B1ms indisponível em brazilsouth (tabela da Microsoft ambígua) | **maior risco de custo:** conferir na etapa 2. D2s v3 em São Paulo = US$ 206,84/mês (124% do crédito); B1ms em eastus2 = US$ 47,31 (também a confirmar, dados fora do país). Alternativas no Brasil e ordem de decisão: `docs/azure-alternativas-banco.md` (plano por `POSTGRES_SKU`/`POSTGRES_TIER` no azd). Decisão do usuário |
-| Robôs impedem escala a zero | alerta de horas ligado; teto já calculado (+US$ 34,52/mês) |
-| Partida a frio de vários segundos (não medida no Azure) | medir na etapa 4; réplica mínima 1 elimina, por ~US$ 10/mês (memória 1 GiB × 730 h e vCPU ociosa acima da franquia; total ~US$ 74, 44%) |
-| PDF e Início mais lentos em 0,5 vCPU | medir na etapa 4 |
-| Crédito vence em 12 meses e cobra no cartão | orçamento de US$ 110/mês (cobre o pior caso de US$ 98,18, sempre ocupado) com alertas em 80% e 100%; lembrete 30 dias antes |
-| Subnet não muda depois | tamanhos acima já comportam 0–1 réplica com folga |
-| Um único servidor, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
+| ~~B1ms indisponível em brazilsouth~~ | **Resolvido em 2026-12-14:** B1ms liberado na assinatura em brazilsouth, sem restrição, PG 17, disco mínimo 32 GB, US$ 0,035/h. Alternativas: `docs/azure-alternativas-banco.md` |
+| ~~Cota de App Service~~ | **Resolvido em 2026-12-14:** `Microsoft.Web` registrado; cota B1 em brazilsouth = 30 |
+| Instância travada | Always On; health check em `/login`; com uma instância o App Service só a troca após 1 h, então o alerta "app fora do ar" avisa em 15 min; reiniciar pelo portal |
+| Queda no deploy (sem slots) | deploy fora do horário de uso; slots só no Standard (bem mais caro) |
+| Streaming do RSC pelo front-end do App Service | não documentado: medir no primeiro deploy (etapa 4) |
+| PDF A3 e Início em 1 núcleo | medir na etapa 4; subir para B2 (+~US$ 15) se preciso |
+| pg_cron: reinício para carregar, consulta do alerta | runbook manda reiniciar uma vez; conferir a consulta do alerta com uma falha provocada (etapa 4) |
+| Credencial de admin no SSH | só na sessão (`read -rs`), nunca nas configurações; leitura do segredo só para quem opera |
+| Crédito vence em 12 meses e cobra no cartão | orçamento de US$ 60/mês na assinatura inteira (`infra/main.bicep`): alertas real 80% e 100% e previsto 100%, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
+| Subnet não muda depois | `/27` comporta até 3 instâncias do B1 com folga |
+| Um único servidor de banco, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
 
 ## 6. Provisioning Limit Checklist
 
@@ -158,20 +182,16 @@ O template exige esta tabela completa antes da aprovação final. Sem login ela 
 
 | Resource Type | Number to Deploy | Total After Deployment | Limit/Quota | Notes |
 |---|--:|---|---|---|
-| Microsoft.App/managedEnvironments | 1 | pendente | pendente | etapa 2 |
-| Microsoft.App/containerApps | 1 | pendente | pendente | etapa 2 |
-| Microsoft.App/jobs | 1 | pendente | pendente | etapa 2 |
-| Microsoft.DBforPostgreSQL/flexibleServers | 1 | pendente | pendente | etapa 2: B1ms na região |
-| Microsoft.Storage/storageAccounts | 1 | pendente | pendente | etapa 2 |
-| Microsoft.ContainerRegistry/registries | 1 | pendente | pendente | etapa 2 |
-| Microsoft.KeyVault/vaults | 1 | pendente | pendente | etapa 2 |
-| Microsoft.ManagedIdentity/userAssignedIdentities | 2 | pendente | pendente | etapa 2 |
-| Microsoft.OperationalInsights/workspaces | 1 | pendente | pendente | etapa 2 |
-| Microsoft.Insights/components | 1 | pendente | pendente | etapa 2 |
-| Microsoft.Network/virtualNetworks | 1 | pendente | pendente | etapa 2 |
-| Microsoft.Network/privateDnsZones | 1 | pendente | pendente | etapa 2 |
-| Microsoft.Network/loadBalancers | 1 | pendente | pendente | criado pela plataforma |
-| Microsoft.Network/publicIPAddresses | 2 | pendente | pendente | criados pela plataforma |
+| Microsoft.Web/serverfarms (B1 Linux) | 1 | 1 | 30 instâncias B1 em brazilsouth | conferido em 2026-12-14 |
+| Microsoft.Web/sites | 1 | 1 | pendente | etapa 3 (`azd provision --preview`) |
+| Microsoft.DBforPostgreSQL/flexibleServers | 1 | 1 | B1ms liberado | conferido em 2026-12-14; provedor a registrar |
+| Microsoft.Storage/storageAccounts | 1 | pendente | pendente | provedor a registrar |
+| Microsoft.KeyVault/vaults | 1 | pendente | pendente | provedor a registrar |
+| Microsoft.ManagedIdentity/userAssignedIdentities | 1 | pendente | pendente | provedor a registrar |
+| Microsoft.OperationalInsights/workspaces | 1 | pendente | pendente | provedor a registrar |
+| Microsoft.Insights (actionGroups, metricAlerts, scheduledQueryRules) | 1 + 3 | pendente | pendente | provedor a registrar |
+| Microsoft.Network/virtualNetworks | 1 | pendente | pendente | provedor a registrar |
+| Microsoft.Network/privateDnsZones | 1 | pendente | pendente | provedor a registrar |
 
 ## 7. Execution Checklist
 
@@ -210,46 +230,61 @@ Nenhum teste foi escrito nem executado para estes ajustes, por decisão do usuá
 
 **Pronto quando:** imagem roda sob os limites sem OOM e o Bicep compila.
 
+Etapa 1 foi feita para Container Apps; a revisão 4 (abaixo) trocou imagem, Job e ACR pelo pacote standalone no App Service.
 Desvios: sem Application Insights (o app não tem instrumentação; logs só no Log Analytics). "Guardar 5 versões" no ACR
 não existe no Basic (política de retenção é Premium): limpar à mão ou por script. Placeholder de imagem até o primeiro
 `azd deploy` (porta 80; a do Gestão é 3000).
 
+### Revisão 4: opção C (2026-12-14)
+- [x] Comparar Container Apps (A), App Service (C) e intermediários; usuário escolheu C, jobs manuais pelo SSH
+- [x] Conferir Node 24 no App Service Linux, recursos do Basic (VNet, Always On, certificado, health check), pg_cron no PG 17
+- [x] Reescrever `infra/` (App Service, pg_cron, alertas), `azure.yaml`, `infra/scripts/deploy-app.sh`, `maintenance.mjs` (`cron`, sem `dump`), Dockerfile só com `app`
+- [x] `az bicep build` e `lint` sem avisos; pacote montado e testado localmente (`/login` 200, scripts acham o driver)
+- [x] Runbook (`apps/gestao/db/README.md`), estimativa (versão 5)
+- [x] Deploy pelo GitHub (pedido do usuário): `.github/workflows/deploy.yml` + identidade federada no Bicep + `infra/scripts/github-setup.sh`
+
 ### Etapa 2: conferir a assinatura (exige login, ~1 h + esperas da Microsoft)
-- [ ] Ativar o crédito; login; confirmar assinatura com o usuário
-- [ ] Políticas, cotas (azure-quotas), capacidade do B1ms; completar a seção 6
+- [x] Ativar o crédito; login; confirmar assinatura com o usuário (2026-12-14; saldo a ver em microsoftazuresponsorships.com)
+- [x] Políticas e capacidade do B1ms (2026-12-14)
+- [x] `Microsoft.Web` e `Microsoft.Quota` registrados; cota B1 = 30 (2026-12-14)
+- [ ] Registrar os demais provedores (`DBforPostgreSQL`, `KeyVault`, `Storage`, `OperationalInsights`, `Insights`, `Network`, `ManagedIdentity`) e completar a seção 6
+- [x] Orçamento e alertas no Bicep (2026-12-14)
 - [ ] Aprovação final do plano
 
 ### Etapa 3: validar e provisionar (~meio dia)
 - [ ] Status "Ready for Validation", depois azure-validate e `azd provision --preview`
-- [ ] azure-deploy: orçamento e alertas, recursos, Job de banco, app
+- [ ] `azd provision`, reiniciar o Postgres (pg_cron), `infra/scripts/github-setup.sh`, deploy pelo botão, `setup` e `bootstrap` pelo SSH
 
 ### Etapa 4: homologar com dados fictícios (~meio dia + 1 semana de observação)
 - [ ] Login, um fluxo por módulo, os 3 PDFs
-- [ ] Partida a frio, memória, horas ligado e requisições reais contra a seção 4
+- [ ] Streaming do RSC, memória (PDF A3), tempo de deploy, alertas (derrubar o app; provocar erro no `purge`)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
 ### Etapa 5: corte (~1 dia)
-- [ ] Domínio e certificado, OAuth publicado, CORS do Blob
+- [ ] Domínio `app.escoteirosalbert.com.br` (decidido 2026-12-14; CNAME + TXT `asuid`, certificado gerenciado do App Service, `APP_URL_CUSTOM` no azd), OAuth publicado, CORS do Blob
 - [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
 - [ ] Conferir saldos de abertura em 01/01/2027; lembrete de renovação do crédito
 - [ ] Revisar custo após 30 dias
 
-Esforços são estimativas de trabalho, não prazos. Deploy pelo GitHub Actions fica fora: `CLAUDE.md` proíbe até haver autorização.
+Esforços são estimativas de trabalho, não prazos. Deploy pelo GitHub Actions autorizado em 2026-12-14: só manual, com aprovação.
 
 ## 8. Files to Generate
 
-| Arquivo | Etapa | Para quê |
-|---|--:|---|
-| `apps/gestao/Dockerfile`, `.dockerignore` | 1 | app e alvo do Job |
-| `apps/gestao/next.config.ts` | 1 | standalone |
-| `apps/gestao/scripts/` (manutenção) | 1 | papel, bootstrap, dump |
-| `azure.yaml`, `infra/main.bicep` e módulos | 1 | azd e infraestrutura |
+| Arquivo | Para quê |
+|---|---|
+| `azure.yaml`, `infra/main.bicep`, `infra/resources.bicep`, `infra/main.parameters.json` | azd e infraestrutura |
+| `infra/scripts/deploy-app.sh` | build, pacote standalone e zip deploy |
+| `.github/workflows/deploy.yml`, `infra/scripts/github-setup.sh` | botão de deploy com aprovação e o ambiente `producao` |
+| `apps/gestao/scripts/maintenance.mjs` | `setup`, `status`, `bootstrap`, `cron`, `purge` pelo SSH |
+| `apps/gestao/next.config.ts` | standalone |
+| `apps/gestao/Dockerfile` | só para testar o servidor sob limites localmente (o Azure não usa imagem) |
 
 ## 9. Next Steps
 
-> Current: Planning, etapa 0 feita sem testes; etapa 1 em diante aguarda decisão do usuário.
+> Current: Planning, revisão 4 (opção C) escrita e validada localmente; etapa 2 (provedores) e aprovação final pendentes.
 
 Perguntas em aberto:
 1. Movimentações de material por ano e frequência de acesso (hoje suposições).
-2. Quem administra o DNS de `escoteirosalbert.com.br`.
+2. Quem administra o DNS de `escoteirosalbert.com.br` (CNAME de `app.` + TXT `asuid.app` de verificação do App Service).
+4. Alertas (orçamento, app fora do ar, erros, exclusão diária): e-mail pessoal do Gustav em `BUDGET_EMAILS` (só no `azd env`, fora do git).
 3. Quem é o contato principal do crédito Nonprofit.

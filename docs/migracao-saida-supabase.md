@@ -1,5 +1,8 @@
 # Saída do Supabase: avaliação e plano de migração
 
+> **Nota de 14/12/2026:** a hospedagem do Gestão passou de Container Apps para App Service B1 (opção C de
+> `.azure/deployment-plan.md`). As menções a Container Apps abaixo são históricas.
+
 Status: **fase 1 feita** (2026-11-21): base local sem Supabase. Avaliação original: 2026-11-16.
 
 > **Atualização de 2026-11-21: decisões e o que foi feito.**

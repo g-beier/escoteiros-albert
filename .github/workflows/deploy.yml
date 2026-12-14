@@ -1,0 +1,72 @@
+# Deploy of the Gestão app (apps/gestao) to Azure App Service. Manual only: Actions › "Deploy Gestão" › Run workflow,
+# then the `producao` environment waits for a required reviewer's approval. Runs only on `main` and only for a commit
+# whose CI passed. The app restarts during the deploy (30–60 s offline: the B1 plan has no slots), so prefer evenings.
+#
+# Login is OIDC (no stored secret): the federated identity created by infra/ (id-geas-deploy-<env>) trusts only this
+# repository's `producao` environment and can only publish to the app. Infrastructure (`azd provision`) and database
+# maintenance (SSH, apps/gestao/db/README.md) are never run from here.
+#
+# Environment variables of `producao` (set by infra/scripts/github-setup.sh from the azd outputs):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP, AZURE_APP_SERVICE_NAME, APP_URL,
+#   NEXT_PUBLIC_FEATURE_ATTACHMENTS, NEXT_PUBLIC_FEATURE_FILHOTES (build-time toggles; empty = off)
+name: Deploy Gestão
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  id-token: write
+
+concurrency:
+  group: deploy-gestao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to App Service
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: producao
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Require green CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          required=("Lint, types, unit tests, build" "SQL tests (pgTAP) and e2e (Playwright)")
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
+            --jq '.check_runs[] | "\(.name)\t\(.conclusion)"')
+          for name in "${required[@]}"; do
+            if ! printf '%s\n' "$runs" | grep -qxF "${name}"$'\t'"success"; then
+              echo "::error::CI check \"${name}\" did not pass for ${GITHUB_SHA}. Wait for CI or fix main first."
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build, package and deploy
+        run: infra/scripts/deploy-app.sh
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_APP_SERVICE_NAME: ${{ vars.AZURE_APP_SERVICE_NAME }}
+          APP_URL: ${{ vars.APP_URL }}
+          NEXT_PUBLIC_FEATURE_ATTACHMENTS: ${{ vars.NEXT_PUBLIC_FEATURE_ATTACHMENTS }}
+          NEXT_PUBLIC_FEATURE_FILHOTES: ${{ vars.NEXT_PUBLIC_FEATURE_FILHOTES }}
+          NEXT_TELEMETRY_DISABLED: '1'

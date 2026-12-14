@@ -141,14 +141,15 @@ select created_at, action, entity_id, details from public.audit_events order by 
 
 ### Produção (Azure)
 
-Estrutura mínima: um Container App (o Next em container), um Azure Database for PostgreSQL Flexible Server e uma
-conta de armazenamento com o contêiner privado `comprovantes`. Passo a passo, papéis do banco e variáveis em
-[`db/README.md`](db/README.md). Variáveis do app:
+Estrutura mínima: um App Service B1 Linux (o Next standalone, sempre ligado, publicado por
+`infra/scripts/deploy-app.sh`), um Azure Database for PostgreSQL Flexible Server em rede privada e uma conta de
+armazenamento com o contêiner privado `comprovantes`. Passo a passo, manutenção pelo SSH, papéis do banco e variáveis em
+[`db/README.md`](db/README.md). Variáveis do app (definidas pelo Bicep, segredos por referência ao Key Vault):
 
 | Variável | Valor |
 | --- | --- |
 | `DATABASE_URL` | `postgres://geas_app:<senha>@<servidor>.postgres.database.azure.com:5432/geas?sslmode=verify-full` |
-| `APP_URL` | origem pública, ex.: `https://gestao.escoteirosalbert.com.br` (cookies `Secure` e redirect do Google) |
+| `APP_URL` | origem pública, ex.: `https://app.escoteirosalbert.com.br` (cookies `Secure` e redirect do Google) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | cliente OAuth com o redirect `<APP_URL>/auth/callback` |
 | `AZURE_STORAGE_ACCOUNT_URL` | `https://<conta>.blob.core.windows.net` (identidade gerenciada do app com "Storage Blob Data Contributor") |
 | `NEXT_PUBLIC_FEATURE_*` | toggles de `lib/features.ts` (lidos no build) |

@@ -338,7 +338,7 @@ function adminUrl() {
   return url;
 }
 
-/** Exclusão definitiva dos associados que passaram da quarentena (018); no Azure, o Job agendado roda `maintenance.mjs purge`. */
+/** Exclusão definitiva dos associados que passaram da quarentena (018); no Azure, o pg_cron agendado por `maintenance.mjs setup`. */
 async function purge(url) {
   const sql = connect(url);
   try {

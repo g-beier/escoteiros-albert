@@ -1,13 +1,20 @@
 // Recursos do Gestão num grupo de recursos (chamado por main.bicep). Decisões e custos: .azure/deployment-plan.md.
 //
-// Resumo das escolhas:
-// - Rede privada: VNet própria; o Postgres não tem endereço público e só o ambiente do Container Apps o alcança.
-//   Por isso inicialização do schema, papel do app, primeiro administrador e dump rodam num Container Apps Job (imagem `job`).
-// - Sem segredos em variáveis de ambiente em texto: tudo no Key Vault (RBAC, purge protection), lido pelos
-//   containers com identidades gerenciadas atribuídas pelo usuário. Só a identidade do Job lê a credencial de
-//   administrador do banco; a do app lê só DATABASE_URL (papel geas_app, NOINHERIT, sujeito à RLS) e o secret do Google.
+// Resumo das escolhas (opção C do plano, 2026-12-14):
+// - App Service B1 Linux, Node 24, sempre ligado (Always On, sem partida a frio), deploy do pacote standalone por zip
+//   (infra/scripts/deploy-app.sh); sem registro de imagens.
+// - Rede privada: VNet própria; o Postgres não tem endereço público. O app sai para a VNet pela integração regional
+//   (sem custo, sem balanceador nem IPs pagos). Só o tráfego privado vai pela VNet (vnetRouteAllEnabled: false): Google,
+//   Key Vault e Storage saem direto, porque a sub-rede não tem saída para a internet.
+// - Manutenção do banco (schema, papel do app, primeiro administrador) pelo SSH do próprio app, com a credencial de
+//   administrador colada na sessão (lida do Key Vault por quem opera); o app nunca a recebe. A exclusão diária de
+//   associados em quarentena roda no próprio Postgres (pg_cron, agendado pelo `setup`).
+// - Sem segredos em texto nas configurações: referências ao Key Vault (RBAC, purge protection) resolvidas com a
+//   identidade gerenciada do app, que lê só DATABASE_URL (papel geas_app, NOINHERIT, sujeito à RLS) e o secret do Google.
 // - Storage sem chave compartilhada: o app emite SAS de delegação de usuário (lib/server/files.ts).
-// - Custo: 0–1 réplica, Postgres B1ms sem HA, ACR Basic, Log Analytics com teto diário.
+// - Alertas por e-mail: app fora do ar (health check), erros 5xx e falha da exclusão diária.
+// - Deploy pelo GitHub (.github/workflows/deploy.yml): identidade própria com credencial federada (OIDC, sem senha) que
+//   só o ambiente `producao` do repositório usa, com papel só sobre o app (nada de banco, Key Vault ou assinatura).
 
 param environmentName string
 param location string
@@ -21,42 +28,41 @@ param googleClientId string
 @secure()
 param googleClientSecret string
 param appUrl string
-param gestaoImage string
-param jobImage string
 param postgresSku string
 param postgresTier string
+param alertEmails array
+@description('Object ID de quem opera (lê as senhas no Key Vault para a manutenção). Vazio: ninguém recebe o papel.')
+param operatorPrincipalId string
+@description('Repositório do GitHub (dono/nome) cujo ambiente `producao` publica o app. Vazio: sem identidade de deploy.')
+param githubRepository string
 
 // Nomes globais com sufixo estável por assinatura + grupo + ambiente.
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, environmentName))
 var names = {
   vnet: 'vnet-geas-${environmentName}'
   logs: 'log-geas-${environmentName}'
-  env: 'cae-geas-${environmentName}'
-  app: 'ca-geas-${environmentName}'
-  job: 'caj-geas-db-${environmentName}'
-  purgeJob: 'caj-geas-purge-${environmentName}'
+  plan: 'asp-geas-${environmentName}'
+  app: 'app-geas-${environmentName}'
   appIdentity: 'id-geas-app-${environmentName}'
-  jobIdentity: 'id-geas-job-${environmentName}'
-  registry: 'crgeas${token}'
+  deployIdentity: 'id-geas-deploy-${environmentName}'
+  alerts: 'ag-geas-${environmentName}'
   vault: 'kv-geas-${take(token, 13)}'
   storage: 'stgeas${take(token, 16)}'
   postgres: 'psql-geas-${token}'
 }
 
-// Imagens de exemplo até o primeiro deploy (o azd troca a do app; o hook, a do Job).
-var placeholderAppImage = 'mcr.microsoft.com/k8se/quickstart:latest'
-var placeholderJobImage = 'mcr.microsoft.com/k8se/quickstart-jobs:latest'
-
 // Papéis internos do Azure (IDs fixos e públicos).
 var roles = {
-  acrPull: '7f951dda-4ed3-4680-a7ca-43fe172d538d'
   blobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
   blobDelegator: 'db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
   keyVaultSecretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
+  owner: '8e3af657-a8ff-443c-a75c-2fe8c4bcb635'
+  websiteContributor: 'de139f84-1756-47ae-9be6-808fbbe84772'
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Rede: /27 para o ambiente (workload profiles exige /27 ou maior), /28 delegada ao Postgres. Subnets não mudam depois.
+// Rede: /27 delegada ao App Service (integração regional; 1 IP por instância, o B1 vai até 3), /28 delegada ao Postgres.
+// Subnets não mudam de tamanho depois de usadas.
 
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   name: names.vnet
@@ -69,7 +75,7 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
         name: 'snet-apps'
         properties: {
           addressPrefix: '10.20.0.0/27'
-          delegations: [{ name: 'apps', properties: { serviceName: 'Microsoft.App/environments' } }]
+          delegations: [{ name: 'apps', properties: { serviceName: 'Microsoft.Web/serverFarms' } }]
         }
       }
       {
@@ -110,8 +116,8 @@ resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Observabilidade: só os logs do Container Apps. Teto diário para não estourar o crédito; o app não registra dados
-// pessoais. (Application Insights fica para quando o app tiver instrumentação.)
+// Observabilidade: console do app, eventos da plataforma e logs do Postgres. Teto diário para não estourar o crédito;
+// o app não registra dados pessoais. Os logs HTTP ficam de fora (a busca vai na URL e pode trazer nomes).
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: names.logs
@@ -125,7 +131,7 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Identidades: uma do app, uma do Job.
+// Identidade do app.
 
 resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: names.appIdentity
@@ -133,49 +139,9 @@ resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-3
   tags: tags
 }
 
-resource jobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: names.jobIdentity
-  location: location
-  tags: tags
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
-// Registro de imagens: Basic, sem usuário admin e sem pull anônimo; só as identidades puxam.
-
-resource registry 'Microsoft.ContainerRegistry/registries@2025-04-01' = {
-  name: names.registry
-  location: location
-  tags: tags
-  sku: { name: 'Basic' }
-  properties: {
-    adminUserEnabled: false
-    anonymousPullEnabled: false
-    publicNetworkAccess: 'Enabled'
-  }
-}
-
-resource appAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(registry.id, appIdentity.id, roles.acrPull)
-  scope: registry
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.acrPull)
-    principalId: appIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource jobAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(registry.id, jobIdentity.id, roles.acrPull)
-  scope: registry
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.acrPull)
-    principalId: jobIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Postgres 17 (B1ms por padrão; alternativas em docs/azure-alternativas-banco.md), sem HA, backup de 7 dias, só pela VNet. Autenticação por senha (papéis do schema), TLS obrigatório.
+// Postgres 17 (B1ms por padrão; alternativas em docs/azure-alternativas-banco.md), sem HA, backup de 7 dias, só pela VNet.
+// Autenticação por senha (papéis do schema), TLS obrigatório.
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: names.postgres
@@ -190,6 +156,8 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     storage: { storageSizeGB: 32, autoGrow: 'Disabled' }
     backup: { backupRetentionDays: 7, geoRedundantBackup: 'Disabled' }
     highAvailability: { mode: 'Disabled' }
+    // domingo 04:00 UTC (01:00 em Brasília): longe da exclusão diária (06:15 UTC) e de quem usa o app
+    maintenanceWindow: { customWindow: 'Enabled', dayOfWeek: 0, startHour: 4, startMinute: 0 }
     network: {
       delegatedSubnetResourceId: postgresSubnet.id
       privateDnsZoneArmResourceId: postgresDns.id
@@ -205,36 +173,40 @@ resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-0
   properties: { charset: 'UTF8', collation: 'en_US.utf8' }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Ambiente do Container Apps na VNet (ingresso público, perfil Consumption).
+// pg_cron para a exclusão diária (agendada por `maintenance.mjs setup`). shared_preload_libraries só vale depois de
+// reiniciar o servidor (runbook, apps/gestao/db/README.md). Uma configuração por vez: o servidor recusa escritas paralelas.
+resource pgExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: postgres
+  name: 'azure.extensions'
+  properties: { value: 'PG_CRON', source: 'user-override' }
+  dependsOn: [database]
+}
 
-resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
-  name: names.env
-  location: location
-  tags: tags
+resource pgPreload 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: postgres
+  name: 'shared_preload_libraries'
+  properties: { value: 'pg_cron,pg_stat_statements', source: 'user-override' }
+  dependsOn: [pgExtensions]
+}
+
+resource postgresDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'logs'
+  scope: postgres
   properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: logs.properties.customerId
-        sharedKey: logs.listKeys().primarySharedKey
-      }
-    }
-    vnetConfiguration: {
-      infrastructureSubnetId: appsSubnet.id
-      internal: false
-    }
-    workloadProfiles: [{ name: 'Consumption', workloadProfileType: 'Consumption' }]
-    zoneRedundant: false
+    workspaceId: logs.id
+    logs: [{ category: 'PostgreSQLLogs', enabled: true }]
   }
 }
 
-var appFqdn = '${names.app}.${environment.properties.defaultDomain}'
-var publicUrl = empty(appUrl) ? 'https://${appFqdn}' : appUrl
+// ---------------------------------------------------------------------------------------------------------------------
+// Endereço público do app: domínio próprio (etapa 5) ou o padrão do App Service.
+
+var appHost = '${names.app}.azurewebsites.net'
+var publicUrl = empty(appUrl) ? 'https://${appHost}' : appUrl
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Armazenamento: comprovantes (navegador envia e baixa por SAS curta) e backups (dumps do Job). Sem chave
-// compartilhada, sem blob público, TLS 1.2. O CORS libera só a origem do app.
+// Armazenamento: comprovantes (navegador envia e baixa por SAS curta). Sem chave compartilhada, sem blob público,
+// TLS 1.2. O CORS libera só a origem do app. Backups ficam com o próprio Postgres (7 dias, restauração a qualquer ponto).
 
 resource storage 'Microsoft.Storage/storageAccounts@2024-01-01' = {
   name: names.storage
@@ -279,33 +251,6 @@ resource receipts 'Microsoft.Storage/storageAccounts/blobServices/containers@202
   properties: { publicAccess: 'None' }
 }
 
-resource backups 'Microsoft.Storage/storageAccounts/blobServices/containers@2024-01-01' = {
-  parent: blobService
-  name: 'backups'
-  properties: { publicAccess: 'None' }
-}
-
-// Dumps manuais ficam 90 dias (os backups automáticos do Postgres cobrem os últimos 7).
-resource lifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2024-01-01' = {
-  parent: storage
-  name: 'default'
-  properties: {
-    policy: {
-      rules: [
-        {
-          name: 'expirar-dumps'
-          enabled: true
-          type: 'Lifecycle'
-          definition: {
-            filters: { blobTypes: ['blockBlob'], prefixMatch: ['backups/'] }
-            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 90 } } }
-          }
-        }
-      ]
-    }
-  }
-}
-
 // App: dados só em `comprovantes` + chave de delegação (SAS) na conta.
 resource appReceiptsWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(receipts.id, appIdentity.id, roles.blobDataContributor)
@@ -327,19 +272,9 @@ resource appBlobDelegator 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   }
 }
 
-// Job: só grava em `backups`.
-resource jobBackupsWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(backups.id, jobIdentity.id, roles.blobDataContributor)
-  scope: backups
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobDataContributor)
-    principalId: jobIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
-// Key Vault (RBAC, purge protection). Cada identidade só lê os segredos de que precisa (papel no escopo do segredo).
+// Key Vault (RBAC, purge protection). O app lê só os segredos de que precisa (papel no escopo do segredo); quem opera lê
+// as senhas de administrador e do app para a manutenção pelo SSH.
 
 resource vault 'Microsoft.KeyVault/vaults@2024-11-01' = {
   name: names.vault
@@ -405,171 +340,252 @@ resource appReadsGoogle 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource jobReadsAdminUrl 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(secretDatabaseAdminUrl.id, jobIdentity.id, roles.keyVaultSecretsUser)
+// Quem opera: só as duas senhas da manutenção (Proprietário da assinatura não lê segredos sem papel no Key Vault).
+resource operatorReadsAdminUrl 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(operatorPrincipalId)) {
+  name: guid(secretDatabaseAdminUrl.id, operatorPrincipalId, roles.keyVaultSecretsUser)
   scope: secretDatabaseAdminUrl
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.keyVaultSecretsUser)
-    principalId: jobIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
+    principalId: operatorPrincipalId
+    principalType: 'User'
   }
 }
 
-resource jobReadsAppPassword 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(secretAppDbPassword.id, jobIdentity.id, roles.keyVaultSecretsUser)
+resource operatorReadsAppPassword 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(operatorPrincipalId)) {
+  name: guid(secretAppDbPassword.id, operatorPrincipalId, roles.keyVaultSecretsUser)
   scope: secretAppDbPassword
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.keyVaultSecretsUser)
-    principalId: jobIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
+    principalId: operatorPrincipalId
+    principalType: 'User'
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// App: 0,5 vCPU / 1 GiB (0,5 GiB não basta, ver plano 4.1), 0–1 réplica, HTTPS só.
+// App Service: plano B1 Linux (1 núcleo, 1,75 GB, preço fixo) e o app Node 24 com o pacote standalone.
 
-var usingPlaceholderApp = empty(gestaoImage)
+resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
+  name: names.plan
+  location: location
+  tags: tags
+  kind: 'linux'
+  sku: { name: 'B1', tier: 'Basic', capacity: 1 }
+  properties: { reserved: true }
+}
 
-resource app 'Microsoft.App/containerApps@2025-01-01' = {
+resource app 'Microsoft.Web/sites@2024-04-01' = {
   name: names.app
   location: location
-  tags: union(tags, { 'azd-service-name': 'gestao' })
+  tags: tags
+  kind: 'app,linux'
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: { '${appIdentity.id}': {} }
   }
   properties: {
-    environmentId: environment.id
-    workloadProfileName: 'Consumption'
-    configuration: {
-      activeRevisionsMode: 'Single'
-      ingress: {
-        external: true
-        // a imagem de exemplo escuta na 80; a do Gestão, na 3000 (PORT no Dockerfile)
-        targetPort: usingPlaceholderApp ? 80 : 3000
-        transport: 'auto'
-        allowInsecure: false
-      }
-      registries: [{ server: registry.properties.loginServer, identity: appIdentity.id }]
-      secrets: [
-        { name: 'database-url', keyVaultUrl: secretDatabaseUrl.properties.secretUri, identity: appIdentity.id }
-        { name: 'google-client-secret', keyVaultUrl: secretGoogle.properties.secretUri, identity: appIdentity.id }
+    serverFarmId: plan.id
+    httpsOnly: true
+    clientAffinityEnabled: false
+    keyVaultReferenceIdentity: appIdentity.id
+    virtualNetworkSubnetId: appsSubnet.id
+    siteConfig: {
+      linuxFxVersion: 'NODE|24-lts'
+      // o pacote (infra/scripts/deploy-app.sh) é a raiz do standalone: o servidor fica em apps/gestao/server.js
+      appCommandLine: 'node apps/gestao/server.js'
+      alwaysOn: true
+      // página pública que não depende de sessão nem do banco; o health check não segue redirecionamentos. Com uma
+      // instância só, o App Service a troca só após 1 h doente: o alerta app-fora-do-ar avisa antes (15 min)
+      healthCheckPath: '/login'
+      http20Enabled: true
+      minTlsVersion: '1.2'
+      scmMinTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      httpLoggingEnabled: false
+      vnetRouteAllEnabled: false
+      appSettings: [
+        { name: 'DATABASE_URL', value: '@Microsoft.KeyVault(SecretUri=${secretDatabaseUrl.properties.secretUri})' }
+        { name: 'DATABASE_POOL_MAX', value: '5' }
+        { name: 'APP_URL', value: publicUrl }
+        { name: 'GOOGLE_CLIENT_ID', value: googleClientId }
+        { name: 'GOOGLE_CLIENT_SECRET', value: '@Microsoft.KeyVault(SecretUri=${secretGoogle.properties.secretUri})' }
+        { name: 'AZURE_STORAGE_ACCOUNT_URL', value: storage.properties.primaryEndpoints.blob }
+        { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
+        { name: 'NODE_ENV', value: 'production' }
+        { name: 'NEXT_TELEMETRY_DISABLED', value: '1' }
+        // o Next escuta em HOSTNAME:PORT (PORT vem do App Service)
+        { name: 'HOSTNAME', value: '0.0.0.0' }
+        // 1,75 GB no B1, com SO e o Kudu: heap de 768 MB (medido: pico de 394 MiB com heap de 512)
+        { name: 'NODE_OPTIONS', value: '--max-old-space-size=768' }
+        // o pacote já vem buildado; nada de npm install/build no servidor
+        { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
       ]
-    }
-    template: {
-      containers: [
-        {
-          name: 'gestao'
-          image: usingPlaceholderApp ? placeholderAppImage : gestaoImage
-          resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [
-            { name: 'DATABASE_URL', secretRef: 'database-url' }
-            { name: 'DATABASE_POOL_MAX', value: '5' }
-            { name: 'APP_URL', value: publicUrl }
-            { name: 'GOOGLE_CLIENT_ID', value: googleClientId }
-            { name: 'GOOGLE_CLIENT_SECRET', secretRef: 'google-client-secret' }
-            { name: 'AZURE_STORAGE_ACCOUNT_URL', value: storage.properties.primaryEndpoints.blob }
-            { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
-          ]
-        }
-      ]
-      scale: { minReplicas: 0, maxReplicas: 1 }
     }
   }
-  dependsOn: [appAcrPull, appReadsDatabaseUrl, appReadsGoogle]
+  dependsOn: [appReadsDatabaseUrl, appReadsGoogle]
+}
+
+// Deploy e SSH só com login do Entra ID (sem usuário e senha de publicação nem FTP).
+resource appFtpCredentials 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: app
+  name: 'ftp'
+  properties: { allow: false }
+}
+
+resource appScmCredentials 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: app
+  name: 'scm'
+  properties: { allow: false }
+}
+
+// Deploy pelo GitHub: o token OIDC do job no ambiente `producao` vira login desta identidade (sem segredo guardado).
+resource deployIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (!empty(githubRepository)) {
+  name: names.deployIdentity
+  location: location
+  tags: tags
+}
+
+resource deployFederation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = if (!empty(githubRepository)) {
+  parent: deployIdentity
+  name: 'github-producao'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${githubRepository}:environment:producao'
+    audiences: ['api://AzureADTokenExchange']
+  }
+}
+
+resource deployCanPublish 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(githubRepository)) {
+  name: guid(app.id, names.deployIdentity, roles.websiteContributor)
+  scope: app
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.websiteContributor)
+    principalId: deployIdentity!.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource appDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'logs'
+  scope: app
+  properties: {
+    workspaceId: logs.id
+    logs: [
+      { category: 'AppServiceConsoleLogs', enabled: true }
+      { category: 'AppServicePlatformLogs', enabled: true }
+    ]
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Job de manutenção (manual): `az containerapp job start ... --args setup|status|bootstrap|dump`.
-// Ver apps/gestao/scripts/maintenance.mjs e apps/gestao/db/README.md.
+// Alertas por e-mail (os mesmos destinatários do orçamento; vazio: só os Proprietários da assinatura).
 
-resource job 'Microsoft.App/jobs@2025-01-01' = {
-  name: names.job
-  location: location
+resource alertGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
+  name: names.alerts
+  location: 'global'
   tags: tags
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: { '${jobIdentity.id}': {} }
-  }
   properties: {
-    environmentId: environment.id
-    workloadProfileName: 'Consumption'
-    configuration: {
-      triggerType: 'Manual'
-      replicaTimeout: 1800
-      replicaRetryLimit: 0
-      manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
-      registries: [{ server: registry.properties.loginServer, identity: jobIdentity.id }]
-      secrets: [
-        { name: 'database-admin-url', keyVaultUrl: secretDatabaseAdminUrl.properties.secretUri, identity: jobIdentity.id }
-        { name: 'app-db-password', keyVaultUrl: secretAppDbPassword.properties.secretUri, identity: jobIdentity.id }
-      ]
-    }
-    template: {
-      containers: [
+    groupShortName: 'geas'
+    enabled: true
+    emailReceivers: [
+      for (email, i) in alertEmails: { name: 'email-${i}', emailAddress: email, useCommonAlertSchema: true }
+    ]
+    armRoleReceivers: [{ name: 'proprietarios', roleId: roles.owner, useCommonAlertSchema: true }]
+  }
+}
+
+// App fora do ar: health check abaixo de 100% por 15 minutos.
+resource alertHealth 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'app-fora-do-ar-${environmentName}'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'O health check do Gestão (/login) falhou nos últimos 15 minutos.'
+    severity: 1
+    enabled: true
+    scopes: [app.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
         {
-          name: 'maintenance'
-          image: empty(jobImage) ? placeholderJobImage : jobImage
-          args: empty(jobImage) ? [] : ['status']
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [
-            { name: 'DATABASE_ADMIN_URL', secretRef: 'database-admin-url' }
-            { name: 'APP_DB_ROLE', value: 'geas_app' }
-            { name: 'APP_DB_PASSWORD', secretRef: 'app-db-password' }
-            { name: 'AZURE_STORAGE_ACCOUNT_URL', value: storage.properties.primaryEndpoints.blob }
-            { name: 'AZURE_CLIENT_ID', value: jobIdentity.properties.clientId }
-          ]
+          name: 'saude'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'HealthCheckStatus'
+          metricNamespace: 'Microsoft.Web/sites'
+          operator: 'LessThan'
+          threshold: 100
+          timeAggregation: 'Average'
         }
       ]
     }
+    actions: [{ actionGroupId: alertGroup.id }]
   }
-  dependsOn: [jobAcrPull, jobReadsAdminUrl, jobReadsAppPassword]
 }
 
-// Job agendado: exclusão definitiva dos associados que passaram da quarentena, todo dia às 06:15 UTC.
-// Mesma imagem e identidade do Job de manutenção; só precisa da conexão de administrador.
-resource purgeJob 'Microsoft.App/jobs@2025-01-01' = {
-  name: names.purgeJob
-  location: location
+// Erros do servidor: mais de 5 respostas 5xx em 15 minutos.
+resource alert5xx 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'app-erros-5xx-${environmentName}'
+  location: 'global'
   tags: tags
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: { '${jobIdentity.id}': {} }
-  }
   properties: {
-    environmentId: environment.id
-    workloadProfileName: 'Consumption'
-    configuration: {
-      triggerType: 'Schedule'
-      replicaTimeout: 600
-      replicaRetryLimit: 1
-      scheduleTriggerConfig: { cronExpression: '15 6 * * *', parallelism: 1, replicaCompletionCount: 1 }
-      registries: [{ server: registry.properties.loginServer, identity: jobIdentity.id }]
-      secrets: [
-        { name: 'database-admin-url', keyVaultUrl: secretDatabaseAdminUrl.properties.secretUri, identity: jobIdentity.id }
-      ]
-    }
-    template: {
-      containers: [
+    description: 'O Gestão respondeu com erro de servidor (5xx) mais de 5 vezes em 15 minutos.'
+    severity: 2
+    enabled: true
+    scopes: [app.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
         {
-          name: 'purge'
-          image: empty(jobImage) ? placeholderJobImage : jobImage
-          args: empty(jobImage) ? [] : ['purge']
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [
-            { name: 'DATABASE_ADMIN_URL', secretRef: 'database-admin-url' }
-          ]
+          name: 'erros'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'Http5xx'
+          metricNamespace: 'Microsoft.Web/sites'
+          operator: 'GreaterThan'
+          threshold: 5
+          timeAggregation: 'Total'
         }
       ]
     }
+    actions: [{ actionGroupId: alertGroup.id }]
   }
-  dependsOn: [jobAcrPull, jobReadsAdminUrl]
 }
 
-output registryLoginServer string = registry.properties.loginServer
-output registryName string = registry.name
+// Exclusão diária (pg_cron, 06:15 UTC) com erro: o Postgres registra o comando que falhou junto com o erro.
+// A consulta precisa ser conferida no servidor real (etapa 4 do plano).
+resource alertPurge 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: 'exclusao-diaria-falhou-${environmentName}'
+  location: location
+  tags: tags
+  properties: {
+    description: 'A exclusão diária de associados em quarentena (pg_cron, associates_purge_due) terminou com erro.'
+    severity: 2
+    enabled: true
+    scopes: [logs.id]
+    evaluationFrequency: 'PT6H'
+    windowSize: 'PT6H'
+    criteria: {
+      allOf: [
+        {
+          query: 'AzureDiagnostics | where ResourceProvider == "MICROSOFT.DBFORPOSTGRESQL" and Category == "PostgreSQLLogs" | where errorLevel_s in ("ERROR", "FATAL") and Message has "associates_purge_due"'
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 0
+          failingPeriods: { numberOfEvaluationPeriods: 1, minFailingPeriodsToAlert: 1 }
+        }
+      ]
+    }
+    actions: { actionGroups: [alertGroup.id] }
+  }
+  dependsOn: [postgresDiagnostics]
+}
+
 output appName string = app.name
-output jobName string = job.name
-output purgeJobName string = purgeJob.name
+output deployClientId string = empty(githubRepository) ? '' : deployIdentity!.properties.clientId
+output appDefaultHost string = app.properties.defaultHostName
+output vaultName string = vault.name
+output postgresName string = postgres.name
 output storageAccountUrl string = storage.properties.primaryEndpoints.blob
 output appUrl string = publicUrl
