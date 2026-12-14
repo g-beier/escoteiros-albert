@@ -258,15 +258,7 @@ export function IssueDialog({
         label={payment ? "Nome completo de quem recebeu" : "Nome completo do doador"}
         className="sm:col-span-2"
       >
-        <Input
-          id="receipt-donor"
-          name="donorName"
-          className="uppercase"
-          required
-          minLength={3}
-          maxLength={160}
-          autoComplete="off"
-        />
+        <Input id="receipt-donor" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
       </Field>
       <Field
         id="receipt-document"
@@ -360,15 +352,7 @@ export function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: ()
       hidden={{ entryId }}
     >
       <Field id="waiver-name" name="donorName" label="Nome da empresa" className="sm:col-span-2">
-        <Input
-          id="waiver-name"
-          name="donorName"
-          className="uppercase"
-          required
-          minLength={3}
-          maxLength={160}
-          autoComplete="off"
-        />
+        <Input id="waiver-name" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
       </Field>
       <Field id="waiver-cnpj" name="donorCnpj" label="CNPJ">
         <DocumentInput accept="cnpj" id="waiver-cnpj" name="donorCnpj" required className="num" />
