@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
@@ -15,7 +16,9 @@ import { addFunction, deleteFunction, endFunction, updateFunction } from "@/app/
 import { ActionDialog } from "@/components/shell/action-dialog";
 import {
   FUNCTION_KINDS,
+  FUNCTION_TITLE_SUGGESTIONS,
   functionKindLabels,
+  isFunctionKind,
   isFunctionActive,
   type AssociateFunction,
 } from "@/lib/associates/controls";
@@ -143,7 +146,7 @@ export function AssociateFunctions({
           {open?.kind === "nova" && (
             <FunctionDialog
               onOpenChange={close}
-              title={`Nova função de ${associateName}`}
+              title={`Nova função de ${upperCaseName(associateName)}`}
               sections={sections}
               today={today}
               hidden={{ associateId }}
@@ -244,6 +247,7 @@ function FunctionDialog({
   const [elected, setElected] = useState(fn?.elected ?? false);
   const scouter = kind === "escotista";
   const board = kind === "dirigente";
+  const suggestions = isFunctionKind(kind) ? FUNCTION_TITLE_SUGGESTIONS[kind] : [];
   return (
     <ActionDialog
       open
@@ -268,8 +272,17 @@ function FunctionDialog({
           name="title"
           maxLength={80}
           defaultValue={fn?.title ?? ""}
-          placeholder="Ex.: Chefe de seção, Presidente"
+          placeholder={suggestions.length ? `Ex.: ${suggestions.slice(0, 2).join(", ")}` : undefined}
+          list={suggestions.length ? "function-title-suggestions" : undefined}
+          autoComplete="off"
         />
+        {suggestions.length > 0 && (
+          <datalist id="function-title-suggestions">
+            {suggestions.map((title) => (
+              <option key={title} value={title} />
+            ))}
+          </datalist>
+        )}
       </Field>
       {scouter && (
         <Field

@@ -1023,6 +1023,7 @@ export type Tables = {
     position: number;
     control_directorates: Enums["directorate"][];
     home_alert_modules: string[];
+    members_from: string | null;
   };
   task_attendance: {
     event_id: string;
@@ -1353,7 +1354,7 @@ export type Functions = {
   associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
   attendance_absence_ack: { Args: { p_group_id: string; p_associate_id: string; p_through_day: string }; Returns: undefined };
-  attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string }[] };
+  attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string; members_from: string }[] };
   attendance_adult_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
   attendance_period_set: { Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string }; Returns: undefined };
   attendance_review_set: { Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string }; Returns: number };
@@ -1663,6 +1664,7 @@ export type Functions = {
   task_area_default_control_directorate: { Args: { p_short: string; p_name: string }; Returns: Enums["directorate"] };
   task_area_default_home_alert_modules: { Args: { p_short: string; p_name: string; p_section_id: string }; Returns: string[] };
   task_area_delete: { Args: { p_id: string }; Returns: undefined };
+  task_area_people: { Args: { p_group_id: string }; Returns: { area_id: string; associate_id: string }[] };
   task_area_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[] }; Returns: string };
   task_area_save_home_settings: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][]; p_modules: string[] }; Returns: string };
   task_area_save_with_control: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][] }; Returns: string };

@@ -33,6 +33,7 @@ import { areaFill } from "@/lib/tasks/labels";
 import {
   AREA_COLOR_FILL,
   AREA_COLOR_LABELS,
+  AREA_MEMBERS_FROM_LABELS,
   type Adult,
   type Area,
   type AreaColor,
@@ -373,6 +374,11 @@ export function AreasManager({
                     <span className="block truncate text-muted-foreground" title="Escotistas da seção">
                       Escotistas da seção
                     </span>
+                  ) : a.membersFrom ? (
+                    <span className="block max-w-96 truncate normal-case" title={members}>
+                      <span className="text-muted-foreground">{AREA_MEMBERS_FROM_LABELS[a.membersFrom]}:</span>{" "}
+                      {members || "ninguém hoje"}
+                    </span>
                   ) : a.memberIds.length ? (
                     <span className="block max-w-96 truncate normal-case" title={members}>
                       {members}
@@ -392,7 +398,7 @@ export function AreasManager({
                       >
                         <IconPencil aria-hidden />
                       </Button>
-                      {!a.sectionId && (
+                      {!a.sectionId && !a.membersFrom && (
                         <DeleteButton action={deleteArea} name="areaId" value={a.id} label={`a área ${a.name}`} />
                       )}
                     </div>
@@ -435,7 +441,13 @@ function AreaDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={area ? "Editar área" : "Nova área"}
-      description={area?.sectionId ? "Área de uma seção: os escotistas ativos dela já são membros." : undefined}
+      description={
+        area?.sectionId
+          ? "Área de uma seção: os escotistas ativos dela já são membros."
+          : area?.membersFrom
+            ? `Área do sistema: os membros são os ${area.membersFrom === "dirigente" ? "dirigentes" : "escotistas"} com função ativa no Associados, sem lista para escolher.`
+            : undefined
+      }
       action={saveArea}
       submitLabel="Salvar"
       hidden={{ areaId: area?.id ?? "", color }}
@@ -452,22 +464,37 @@ function AreaDialog({
       <Field id="area-name" name="name" label="Nome" className="sm:col-span-2">
         <Input id="area-name" name="name" defaultValue={area?.name} maxLength={60} required />
       </Field>
-      {!area?.sectionId && (
-        <Field
-          id="area-members"
-          name="member"
-          label="Membros vinculados"
-          className="sm:col-span-2"
-          hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
-        >
-          <MultiPicker
+      {area?.membersFrom ? (
+        <p className="m-0 text-sm sm:col-span-2">
+          <span className="font-medium">Membros: </span>
+          <span className="text-muted-foreground">
+            {area.memberIds.length
+              ? area.memberIds
+                  .map((id) => adults.find((a) => a.id === id))
+                  .filter((a) => a !== undefined)
+                  .map((a) => personShortName(a.name, a.nickname))
+                  .join(", ")
+              : "ninguém hoje"}
+          </span>
+        </p>
+      ) : (
+        !area?.sectionId && (
+          <Field
             id="area-members"
             name="member"
-            options={adults.filter((a) => a.active).map((a) => adultOption(a))}
-            defaultValue={area?.memberIds ?? []}
-            placeholder="Buscar adulto…"
-          />
-        </Field>
+            label="Membros vinculados"
+            className="sm:col-span-2"
+            hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
+          >
+            <MultiPicker
+              id="area-members"
+              name="member"
+              options={adults.filter((a) => a.active).map((a) => adultOption(a))}
+              defaultValue={area?.memberIds ?? []}
+              placeholder="Buscar adulto…"
+            />
+          </Field>
+        )
       )}
       <fieldset className="grid gap-2 sm:col-span-2">
         <legend className="mb-1.5 text-sm font-medium">Avisos por área no Início</legend>

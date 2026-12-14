@@ -240,7 +240,7 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
   const known = tasksOrErrors(file, ctx, plan);
   if (!known) return plan;
   const seen = new Map<string, number>();
-  for (const row of file.rows) {
+  for (const [index, row] of file.rows.entries()) {
     const v = row.values;
     const errors = [...row.errors];
     const short = str(v, "short") ?? "";
@@ -306,8 +306,12 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
       compare("sigla", current.short, short);
       compare("área", current.name, str(v, "name"));
       compare("cor", current.color ?? "", color && merged.color!);
-      if (members) compare("membros", memberText(current.members), memberText(members));
+      // Diretoria e Escotistas: os membros vêm das funções (a coluna não vale)
+      if (members && !current.membersFrom) compare("membros", memberText(current.members), memberText(members));
       if (directorates) compare("diretorias", directorateText(current.directorates), directorateText(directorates));
+      // a ordem do arquivo é a ordem das áreas (o banco grava a posição pela linha)
+      const place = known.extra.areas.indexOf(current);
+      if (place !== index) compare("ordem", String(place + 1), String(index + 1));
       if (alerts) compare("avisos", [...current.alerts].sort().join("; "), [...alerts].sort().join("; "));
     }
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";

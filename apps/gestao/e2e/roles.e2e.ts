@@ -16,6 +16,8 @@ const scouter = `${E2E_PREFIX} Chefe ${stamp}`;
 const scouterReader = `${E2E_PREFIX} Escotista ${stamp}`;
 const youth = `${E2E_PREFIX} Jovem ${stamp}`;
 const other = `${E2E_PREFIX} Outro ${stamp}`;
+const youthName = youth.toLocaleUpperCase("pt-BR");
+const otherName = other.toLocaleUpperCase("pt-BR");
 
 /** SQL como o administrador E2E (as funções auditadas exigem um usuário). */
 const asAdmin = (sql: string) =>
@@ -95,18 +97,18 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
 
   await test.step("aniversário só do jovem da seção do chefe, sem link para o cadastro", async () => {
     const dates = page.getByRole("region", { name: "Aniversários e promessas" });
-    await expect(dates).toContainText(youth);
-    await expect(dates).not.toContainText(other);
-    await expect(dates.getByRole("link", { name: new RegExp(youth) })).toHaveCount(0);
+    await expect(dates).toContainText(youthName);
+    await expect(dates).not.toContainText(other, { ignoreCase: true });
+    await expect(dates.getByRole("link", { name: new RegExp(youth, "i") })).toHaveCount(0);
   });
 
   await test.step("estrela de atividade fora de Meus avisos e limitada à seção no Grupo todo", async () => {
     const stars = page.getByRole("region", { name: "Estrelas de atividade a entregar" });
     await expect(stars).toHaveCount(0);
     await page.goto("/?avisos=grupo");
-    await expect(stars).toContainText(youth);
+    await expect(stars).toContainText(youthName);
     await expect(stars).toContainText("1ª estrela");
-    await expect(stars).not.toContainText(other);
+    await expect(stars).not.toContainText(other, { ignoreCase: true });
     await expect(stars.getByRole("link")).toHaveCount(0);
     const attention = page.getByRole("region", { name: "Precisa de atenção" });
     await expect(attention.getByRole("link", { name: /estrela de atividade a entregar/ })).toHaveAttribute(
@@ -140,16 +142,16 @@ test("escotista com acesso ao Associados vê primeiro os avisos da própria seç
 
   await test.step("padrão: só a seção, com link para o cadastro", async () => {
     await expect(tabs.getByRole("link", { name: "Meus avisos" })).toHaveAttribute("aria-current", "page");
-    await expect(dates).toContainText(youth);
-    await expect(dates).not.toContainText(other);
-    await expect(dates.getByRole("link", { name: new RegExp(youth) })).toBeVisible();
+    await expect(dates).toContainText(youthName);
+    await expect(dates).not.toContainText(other, { ignoreCase: true });
+    await expect(dates.getByRole("link", { name: new RegExp(youthName) })).toBeVisible();
   });
 
   await test.step("Grupo todo mostra as outras seções", async () => {
     await tabs.getByRole("link", { name: "Grupo todo" }).click();
     await expect(page).toHaveURL(/avisos=grupo/);
-    await expect(dates).toContainText(youth);
-    await expect(dates).toContainText(other);
+    await expect(dates).toContainText(youthName);
+    await expect(dates).toContainText(otherName);
   });
   await page.context().close();
 });

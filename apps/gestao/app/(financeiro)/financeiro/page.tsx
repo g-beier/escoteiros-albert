@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import type { CSSProperties } from "react";
 import { Link } from "@geas/ui/components/link";
 import { IconFolderExclamation } from "@tabler/icons-react";
@@ -74,7 +75,7 @@ export default async function FinanceSummary() {
                 className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
               >
                 <span className="min-w-0 flex-1 truncate">
-                  {associate.name}
+                  {upperCaseName(associate.name)}
                   {associate.section && <span className="text-muted-foreground"> · {associate.section}</span>}
                 </span>
                 <span

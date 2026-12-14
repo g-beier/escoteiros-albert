@@ -1332,7 +1332,7 @@ function cellLabel(row: GridRow, col: GridColumn, value: CellState, derived: boo
 function MarkKeys({ kind }: { kind: GridKind }) {
   const keys = kind === "jovens" ? ["O", "F", "J", "?", "–"] : ["S", "N", "–"];
   return (
-    <span className="inline-flex translate-y-px gap-0.5 align-baseline">
+    <span className="inline-flex gap-0.5 align-middle">
       {keys.map((key) => (
         <kbd
           key={key}
@@ -1437,7 +1437,7 @@ function CellBar({
   }
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-3 py-1.5 text-xs">
-      <p className="m-0 min-w-0 truncate" aria-live="polite">
+      <p className="m-0 min-w-0 truncate py-0.5" aria-live="polite">
         {text}
         {hint && <span className="text-muted-foreground"> · {hint}</span>}
       </p>

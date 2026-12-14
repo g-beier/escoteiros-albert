@@ -1,7 +1,7 @@
 // Modelo serializável da grade de frequência (servidor → cliente). Jovens e adultos usam a mesma grade: pessoas
 // nas linhas, agrupadas em faixas (seção ou área), datas nas colunas.
 
-import { displayCase } from "@geas/ui/lib/text";
+import { upperCaseName } from "@geas/ui/lib/text";
 import {
   activeOn,
   type AnyMark,
@@ -82,7 +82,6 @@ export type GridGroup = {
 // Montagem (servidor) ---------------------------------------------------------------------------------------------
 
 const branchFill = (branch: ScoutBranch) => (branch === "adulto" ? ROLE_COLORS.dirigente : BRANCH_COLORS[branch]);
-const titleName = (name: string) => displayCase(name);
 
 /** Jovens: colunas = sábados do ano; blocos = seções (só as não ocultas); `onlyReview` deixa só quem tem marca a revisar. */
 export function youthGrid(input: {
@@ -131,8 +130,8 @@ export function youthGrid(input: {
         .map((row) => ({
           key: `${b.section.id}:${row.person.id}`,
           associateId: row.person.id,
-          name: titleName(row.person.name),
-          fullName: titleName(row.person.name),
+          name: upperCaseName(row.person.name),
+          fullName: upperCaseName(row.person.name),
           tag: row.transition ? "em transição" : undefined,
           ackThrough: row.person.active ? (input.acks?.get(row.person.id) ?? "") : undefined,
           cells: row.cells.map((c) => ({
@@ -180,6 +179,7 @@ export function adultGrid(input: {
     areas: input.areas,
     marked: new Set(input.marks.map((m) => m.associate_id)),
     branchOrder: SCOUT_BRANCHES,
+    lastDay: sessions.filter((s) => s.day.startsWith(`${input.year}-`)).at(-1)?.day ?? null,
   });
   const review = input.marks.filter((m) => m.review_status === "para_revisar").length;
   const result = groups
@@ -197,7 +197,7 @@ export function adultGrid(input: {
           key: `${g.key}:${person.id}`,
           associateId: person.id,
           name: shortName(person),
-          fullName: titleName(person.name),
+          fullName: upperCaseName(person.name),
           percent: null,
           cells: sessions.map((s) => {
             const m = markMap.get(`${s.id}|${person.id}`);

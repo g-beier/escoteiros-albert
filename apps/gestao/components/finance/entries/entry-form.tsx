@@ -146,7 +146,7 @@ function toDraft(
       ...base,
       direction: "entrada",
       date: today(),
-      name: receive.associateName,
+      name: upperCaseName(receive.associateName),
       total: centsToInput(receive.lines.reduce((sum, line) => sum + line.openCents, 0)),
       splits: receive.lines.map((line) => ({
         ...emptySplit(),
@@ -364,7 +364,10 @@ export function EntryForm({
   /** Itens vendidos do lançamento salvo: o que já saiu do estoque volta antes de sair de novo ao editar. */
   const savedItems = useMemo(() => entry?.splits.flatMap((s) => s.items ?? []) ?? [], [entry]);
   const itemsOf = (split: SplitDraft) => (sells.has(split.categoryId) && !split.debtId ? split.items : []);
-  const associateName = (id: string) => catalogs.associates.find((a) => a.id === id)?.name ?? "o associado";
+  const associateName = (id: string) => {
+    const name = catalogs.associates.find((a) => a.id === id)?.name;
+    return name ? upperCaseName(name) : "o associado";
+  };
   /** O que entrou no rateio (com ou sem itens: o valor digitado ou sugerido). */
   const splitMagnitude = (split: SplitDraft) => magnitude(split.amount);
 

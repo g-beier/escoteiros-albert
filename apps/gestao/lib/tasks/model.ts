@@ -1,6 +1,6 @@
 import type { HomeAlertModule } from "./home-alert-modules";
 import type { Directorate } from "@/lib/associates/controls";
-import { titleCasePt } from "@geas/ui/lib/text";
+import { shortPersonName } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
 
@@ -154,8 +154,7 @@ export type TaskOrigin =
   { kind: "indicador"; code: string } | { kind: "calendario" } | { kind: "documento"; label: string };
 
 /** Nome curto de um adulto nas Ações: o apelido, senão o primeiro nome (como `task_responsibles_json`, 057). */
-export const personShortName = (name: string, nickname?: string | null) =>
-  titleCasePt(nickname?.trim() || name.trim().split(/\s+/)[0] || name);
+export const personShortName = shortPersonName;
 
 /**
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
@@ -328,10 +327,22 @@ export type Area = {
   color: AreaColor | null;
   sectionId: string | null;
   position: number;
+  /** Membros de hoje (a lista escolhida, os escotistas da seção ou os automáticos). */
   memberIds: string[];
+  /** Diretoria (`dirigente`) e Escotistas (`escotista`): membros pelas funções ativas, sem lista; null = lista. */
+  membersFrom: AreaMembersFrom | null;
   controlDirectorates: Directorate[];
   homeAlertModules: HomeAlertModule[];
 };
+
+export const AREA_MEMBERS_FROM = ["dirigente", "escotista"] as const;
+export type AreaMembersFrom = (typeof AREA_MEMBERS_FROM)[number];
+export const AREA_MEMBERS_FROM_LABELS: Record<AreaMembersFrom, string> = {
+  dirigente: "Dirigentes ativos",
+  escotista: "Escotistas ativos",
+};
+export const isAreaMembersFrom = (value: unknown): value is AreaMembersFrom =>
+  (AREA_MEMBERS_FROM as readonly unknown[]).includes(value);
 
 export type Space = { id: string; name: string; needsRequest: boolean; position: number };
 

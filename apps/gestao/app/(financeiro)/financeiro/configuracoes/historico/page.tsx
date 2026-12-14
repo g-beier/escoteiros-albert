@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader, settingsCrumbs, SettingsTabs } from "@/components/finance/nav/page-header";
 import { ModuleAudit } from "@/components/shell/module-audit";
-import type { AuditLogRow } from "@/lib/audit";
+import { auditActorLabel, type AuditLogRow } from "@/lib/audit";
 import { describeEntryEvent, type HistoryNames } from "@/lib/finance/entry-history";
 import * as registry from "@/lib/server/finance/registry";
 import { pageMember } from "@/lib/server/session";
@@ -27,7 +27,7 @@ export default async function FinanceAuditPage({
   // lançamentos e conciliação: o mesmo texto do histórico na página do lançamento
   const entryEvent = (row: AuditLogRow) =>
     row.action.startsWith("ledger_entry.") || row.action.startsWith("reconciliation.")
-      ? describeEntryEvent({ ...row, actor_email: row.actor_label }, names)
+      ? describeEntryEvent({ ...row, actor_email: auditActorLabel(row.actor_label) }, names)
       : null;
 
   return (

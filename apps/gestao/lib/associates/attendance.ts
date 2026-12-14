@@ -9,6 +9,7 @@
 // Adultos: colunas = lançamentos do Editor (data + rótulo), linhas = escotistas por seção, depois os demais adultos
 // pela primeira área das Ações de que fazem parte; dentro da área, pela próxima área de cada um (ordem das Ações). Percentual = SIM / (SIM + NÃO) no ano.
 
+import { shortPersonName } from "@geas/ui/lib/text";
 import { isFunctionActive, type AssociateFunction } from "@/lib/associates/controls";
 import { nextBranch, type ScoutBranch } from "@/lib/associates/model";
 
@@ -300,7 +301,9 @@ export type AreaMember = {
   short: string;
   position: number;
   color: string | null;
-  associate_id: string;
+  /** null nas áreas com membros automáticos: membros = quem tem função `members_from` no ano. */
+  associate_id: string | null;
+  members_from?: string | null;
 };
 
 export type AdultGroup =
@@ -309,7 +312,31 @@ export type AdultGroup =
   | { kind: "others"; key: string; title: string; rows: PersonHistory[] };
 
 /**
- * Grupos dos adultos no ano: escotista (função com seção ativa em algum dia do ano) → a seção da função mais recente;
+ * Função que vale para a faixa do ano: a que vai até a última data com frequência (`before`, exclusivo: a que termina
+ * nela ainda vale; a que começa nela já está fora, em `fns`); com duas ao mesmo tempo, a de escotista (com seção), depois
+ * a que começou por último. Se nenhuma chega até lá (saiu no meio do ano), a que terminou por último.
+ */
+export function currentFunction(
+  fns: AssociateFunction[],
+  before: string,
+  hasSection: (fn: AssociateFunction) => boolean,
+): AssociateFunction | undefined {
+  const atEnd = fns.filter((f) => !f.ended_on || f.ended_on >= before);
+  const scouterFirst = (f: AssociateFunction) => (f.kind === "escotista" && hasSection(f) ? 0 : 1);
+  if (atEnd.length)
+    return [...atEnd].sort(
+      (a, b) => scouterFirst(a) - scouterFirst(b) || (b.started_on ?? "").localeCompare(a.started_on ?? ""),
+    )[0];
+  return [...fns].sort(
+    (a, b) =>
+      (b.ended_on ?? "").localeCompare(a.ended_on ?? "") ||
+      scouterFirst(a) - scouterFirst(b) ||
+      (b.started_on ?? "").localeCompare(a.started_on ?? ""),
+  )[0];
+}
+
+/**
+ * Grupos dos adultos no ano: escotista (a função que vale no fim do ano, `currentFunction`) → a seção dela;
  * senão a primeira área das Ações (ordem das áreas) de que é membro; senão "Outros adultos" quando tem função de
  * dirigente no ano ou alguma marca. Um adulto aparece uma vez só.
  */
@@ -321,19 +348,34 @@ export function adultGroups(input: {
   areas: AreaMember[];
   marked: Set<string>;
   branchOrder: readonly ScoutBranch[];
+  /**
+   * Última data com frequência no ano (o último lançamento). As funções valem até ela, mas não as que começam nela
+   * ou depois: a troca de seção em 12/12 aparece só no ano seguinte. Sem lançamentos, o ano inteiro.
+   */
+  lastDay?: string | null;
 }): AdultGroup[] {
   const start = `${input.year}-01-01`;
-  const end = `${input.year}-12-31`;
-  const inYear = (fn: AssociateFunction) => (!fn.started_on || fn.started_on <= end) && isFunctionActive(fn, start);
+  const before = input.lastDay ?? `${input.year + 1}-01-01`;
+  const inYear = (fn: AssociateFunction) => (!fn.started_on || fn.started_on < before) && isFunctionActive(fn, start);
   const sectionById = new Map(input.sections.map((s) => [s.id, s]));
+  const fnsOf = new Map<string, AssociateFunction[]>();
+  for (const fn of input.functions) if (inYear(fn)) push(fnsOf, fn.associate_id, fn);
+  // áreas com membros automáticos (Diretoria, Escotistas): quem tem função do tipo no ano, não só hoje
+  const members = input.areas.flatMap((area) =>
+    area.associate_id
+      ? [area]
+      : input.people
+          .filter((p) => (fnsOf.get(p.id) ?? []).some((f) => f.kind === area.members_from))
+          .map((p) => ({ ...area, associate_id: p.id })),
+  );
   const areaOf = new Map<string, AreaMember>();
   // ordem das áreas das Ações (posição, depois nome) e as áreas de cada pessoa nessa ordem
   const areaRank = new Map<string, number>();
   const areasOf = new Map<string, string[]>();
-  for (const member of [...input.areas].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"))) {
+  for (const member of [...members].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"))) {
     if (!areaRank.has(member.area_id)) areaRank.set(member.area_id, areaRank.size);
-    if (!areaOf.has(member.associate_id)) areaOf.set(member.associate_id, member);
-    push(areasOf, member.associate_id, member.area_id);
+    if (!areaOf.has(member.associate_id!)) areaOf.set(member.associate_id!, member);
+    push(areasOf, member.associate_id!, member.area_id);
   }
 
   const sectionRows = new Map<string, PersonHistory[]>();
@@ -341,10 +383,10 @@ export function adultGroups(input: {
   const others: PersonHistory[] = [];
   for (const person of input.people) {
     const activeInYear = person.active || (person.left_on !== null && person.left_on >= start);
-    const fns = input.functions.filter((f) => f.associate_id === person.id && inYear(f));
-    const scouter = fns
-      .filter((f) => f.kind === "escotista" && f.section_id && sectionById.has(f.section_id))
-      .sort((a, b) => (b.started_on ?? "").localeCompare(a.started_on ?? ""))[0];
+    const fns = fnsOf.get(person.id) ?? [];
+    const current = currentFunction(fns, before, (f) => !!f.section_id && sectionById.has(f.section_id));
+    const scouter =
+      current?.kind === "escotista" && current.section_id && sectionById.has(current.section_id) ? current : null;
     const marked = input.marked.has(person.id);
     if (scouter && (activeInYear || marked)) {
       push(sectionRows, scouter.section_id!, person);
@@ -384,7 +426,7 @@ export function adultGroups(input: {
       groups.push({
         kind: "area",
         key: `a:${a.area_id}`,
-        title: a.name,
+        title: a.short,
         color: a.color,
         rows: areaRows.get(a.area_id)!.sort((x, y) => nextArea(x, a.area_id) - nextArea(y, a.area_id) || byName(x, y)),
       });
@@ -398,10 +440,8 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
 };
 
 /** Apelido, senão o primeiro nome (como nas Ações). */
-export function shortName(person: Pick<PersonHistory, "name" | "nickname">) {
-  const raw = person.nickname?.trim() || person.name.trim().split(/\s+/)[0] || person.name;
-  return raw.charAt(0).toLocaleUpperCase("pt-BR") + raw.slice(1).toLocaleLowerCase("pt-BR");
-}
+export const shortName = (person: Pick<PersonHistory, "name" | "nickname">) =>
+  shortPersonName(person.name, person.nickname);
 
 /** SIM / (SIM + NÃO), arredondado; null sem nenhum dos dois. */
 export function presencePercent(marks: (AnyMark | null | undefined)[]): number | null {

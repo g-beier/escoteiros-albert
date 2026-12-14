@@ -123,7 +123,7 @@ export function AssociateRelatives({
               {ordered.map((link) => (
                 <TableRow key={link.id}>
                   <TableCell className={cn("whitespace-normal")}>
-                    <span className="font-medium uppercase">{link.relative_name}</span>
+                    <span className="font-medium">{upperCaseName(link.relative_name)}</span>
                     {(link.relative_associate_id || link.sibling_count > 0) && (
                       <span className="block text-[11px] text-muted-foreground">
                         {link.relative_associate_id && (
@@ -153,7 +153,7 @@ export function AssociateRelatives({
                           variant="ghost"
                           size="sm"
                           onClick={() => setOpen({ kind: "editar", link })}
-                          aria-label={`Editar ${link.relative_name}`}
+                          aria-label={`Editar ${upperCaseName(link.relative_name)}`}
                         >
                           <IconPencil data-icon="inline-start" /> Editar
                         </Button>
@@ -161,7 +161,7 @@ export function AssociateRelatives({
                           variant="destructive"
                           size="sm"
                           onClick={() => setOpen({ kind: "desvincular", link })}
-                          aria-label={`Desvincular ${link.relative_name}`}
+                          aria-label={`Desvincular ${upperCaseName(link.relative_name)}`}
                         >
                           Desvincular
                         </Button>
@@ -204,7 +204,7 @@ export function AssociateRelatives({
         <ActionDialog
           open
           onOpenChange={close}
-          title={`Desvincular ${open.link.relative_name}?`}
+          title={`Desvincular ${upperCaseName(open.link.relative_name)}?`}
           action={unlinkRelative}
           submitLabel="Desvincular"
           destructive
@@ -229,7 +229,7 @@ export function AssociateRelatives({
 function FinancialToggle({ link, canEdit, canClear }: { link: RelativeLink; canEdit: boolean; canClear: boolean }) {
   const [state, formAction, pending] = useActionState<ActionResult, FormData>(setFinancialRelative, {});
   useActionToast(state);
-  const label = `Responsável financeiro: ${link.relative_name}`;
+  const label = `Responsável financeiro: ${upperCaseName(link.relative_name)}`;
   if (link.financial && (!canClear || !canEdit))
     return (
       <Toggle
@@ -311,9 +311,9 @@ function RelativeDialog({
   };
 
   const titles = {
-    novo: `Novo familiar de ${associate.name}`,
-    vincular: `Vincular familiar a ${associate.name}`,
-    editar: `Editar ${link?.relative_name ?? ""}`,
+    novo: `Novo familiar de ${upperCaseName(associate.name)}`,
+    vincular: `Vincular familiar a ${upperCaseName(associate.name)}`,
+    editar: `Editar ${upperCaseName(link?.relative_name ?? "")}`,
   };
   const descriptions = {
     novo: "Os itens de controle de familiar já começam com o valor inicial configurado.",

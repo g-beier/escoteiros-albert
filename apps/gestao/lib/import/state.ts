@@ -263,6 +263,8 @@ export type StateTasksExtra = {
     color: string | null;
     sectionId: string | null;
     members: string[];
+    /** Membros automáticos (`dirigente` | `escotista`); null = a lista `members`. */
+    membersFrom: string | null;
     directorates: string[];
     alerts: string[];
   }[];

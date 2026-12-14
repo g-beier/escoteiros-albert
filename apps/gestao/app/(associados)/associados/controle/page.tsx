@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { cookies } from "next/headers";
 import { Link } from "@geas/ui/components/link";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -166,7 +167,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
               {renewalReviews.map((review) => (
                 <li key={review.associateId}>
                   <Link href={`/associados/${review.associateId}#registration-review-title`} className="text-primary">
-                    {review.name}
+                    {upperCaseName(review.name)}
                   </Link>
                 </li>
               ))}

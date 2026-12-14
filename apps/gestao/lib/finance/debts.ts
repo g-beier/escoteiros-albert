@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 /**
  * Devedores (Mensalidades › Devedores; 023, 024): conta a receber por associado. Cada `Debt` é uma linha da conta, numa
  * rubrica de receita (mensalidade, lojinha, atividades…), paga só por rateios ligados a ela (`entry_splits.debt_id`),
@@ -110,7 +111,7 @@ export function groupDebts(debts: Debt[]): DebtorGroup[] {
     const key = debt.associateId ?? `devedor-${debt.debtorNumber}`;
     const group = groups.get(key) ?? {
       key,
-      label: debt.associateName ?? `Devedor ${debt.debtorNumber}`,
+      label: debt.associateName ? upperCaseName(debt.associateName) : `Devedor ${debt.debtorNumber}`,
       associateId: debt.associateId,
       debts: [],
       amountCents: 0,

@@ -1,4 +1,4 @@
-import type { AuditFilters, AuditLogRow, AuditModule } from "@/lib/audit";
+import { auditActorLabel, type AuditFilters, type AuditLogRow, type AuditModule } from "@/lib/audit";
 import type { Db } from "@/lib/server/db";
 import { rpc } from "@/lib/server/pg/db";
 
@@ -29,5 +29,5 @@ export async function log(db: Db, groupId: string, module: AuditModule, filters:
 /** Quem aparece no histórico do módulo (filtro "Quem"). */
 export async function actors(db: Db, groupId: string, module: AuditModule) {
   const rows = await rpc(db, "audit_actors", { p_group_id: groupId, p_module: module });
-  return rows.map((row) => ({ value: row.actor_id, label: row.actor_label }));
+  return rows.map((row) => ({ value: row.actor_id, label: auditActorLabel(row.actor_label) }));
 }

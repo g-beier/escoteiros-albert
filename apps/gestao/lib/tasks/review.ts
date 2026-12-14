@@ -5,6 +5,7 @@ import { dayMonth, monthName, shortRange } from "@/lib/tasks/dates";
 import {
   CHECK_LABELS,
   EVENT_OUTCOME_LABELS,
+  personShortName,
   TASK_KIND_LABELS,
   type EventRow,
   type TaskCheck,
@@ -58,7 +59,10 @@ export function reviewQueue(input: {
     const unit = c.sectionId
       ? sectionName(c.sectionId)
       : c.associateId
-        ? (task.people.find((p) => p.associateId === c.associateId)?.name ?? "Pessoa")
+        ? (() => {
+            const p = task.people.find((person) => person.associateId === c.associateId);
+            return p ? personShortName(p.name, p.nickname) : "Pessoa";
+          })()
         : "";
     const period = c.period
       ? monthName(c.period)

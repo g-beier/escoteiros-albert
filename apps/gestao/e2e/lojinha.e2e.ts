@@ -13,6 +13,7 @@ const scarf = uniqueName("Lenço");
 const category = uniqueName("Venda de lenços");
 const entry = uniqueName("Venda na reunião");
 const buyer = uniqueName("Comprador");
+const displayedName = buyer.toLocaleUpperCase("pt-BR");
 const creditSale = uniqueName("Lenço fiado");
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 const badge = `${scarf} distintivo`;
@@ -44,7 +45,12 @@ test.afterAll(() => {
     select set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true)
       from auth.users u where u.email = ${literal(E2E_ADMIN_EMAIL)};
     set local role authenticated;
-    select public.delete_ledger_entry(e.id) from public.ledger_entries e where e.group_id = ${literal(gid)} and e.name = ${literal(buyer)};
+    -- Excluir os recebimentos antes dos lançamentos que geraram as dívidas.
+    select public.delete_ledger_entry(e.id) from public.ledger_entries e
+    where e.group_id = ${literal(gid)} and exists (
+      select 1 from public.entry_splits s join public.debts d on d.id = s.debt_id
+      where s.entry_id = e.id and d.description like ${literal(`${creditSale}%`)}
+    );
     select public.delete_ledger_entry(e.id) from public.ledger_entries e where e.group_id = ${literal(gid)} and e.name in (${literal(entry)}, ${literal(creditSale)});
     select public.delete_debt(d.id) from public.debts d where d.group_id = ${literal(gid)} and d.description like ${literal(`${creditSale}%`)};
     commit;`);
@@ -160,7 +166,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);
     await page
-      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${buyer}`) })
+      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${displayedName}`) })
       .click();
     await expect(page.getByRole("group", { name: "Dívida 1" }).getByLabel("Valor", { exact: true })).toHaveValue(
       "40,00",
@@ -178,7 +184,7 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
   await test.step("1 lenço todo fiado: nada no caixa, só a dívida", async () => {
     await saleSplit(fiado, "1");
     await page
-      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s25,00\\) de ${buyer}`) })
+      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s25,00\\) de ${displayedName}`) })
       .click();
     await expect(page.getByLabel("Nome do lançamento")).toHaveCount(0);
     await page.getByRole("button", { name: "Lançar dívida" }).click();
@@ -191,14 +197,14 @@ test("venda paga em parte e venda toda fiada viram dívida da conta; Receber qui
 
   await test.step("em Devedores, a conta tem as duas linhas; Receber quita tudo", async () => {
     await page.goto("/financeiro/mensalidades/devedores");
-    const account = page.getByRole("button", { name: new RegExp(`^${buyer}`) });
+    const account = page.getByRole("button", { name: new RegExp(`^${displayedName}`) });
     await expect(page.getByRole("row").filter({ has: account })).toContainText("faltam R$ 65,00");
     await account.click();
     await expect(page.getByText(new RegExp(`Venda: 1× ${scarf}`))).toBeVisible();
-    await page.getByRole("button", { name: `Ações de ${buyer}` }).click();
+    await page.getByRole("button", { name: `Ações de ${displayedName}` }).click();
     await page.getByRole("menuitem", { name: "Receber…" }).click();
     await expect(page.getByRole("heading", { name: "Receber dívida" })).toBeVisible();
-    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(buyer);
+    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(displayedName);
     await expect(page.getByLabel(/^Valor total/)).toHaveValue("65,00");
     await chooseOption(page, "Forma de pagamento", "PIX");
     await chooseOption(page, "Conta", E2E_ACCOUNTS[0]);

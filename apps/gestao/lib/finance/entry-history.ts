@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { dbErrorText } from "@/lib/db-errors";
 import { dateBR, money } from "@/lib/format";
 import { receiptNumber } from "./receipts";
@@ -64,7 +65,10 @@ const filed = (value: unknown) => (value ? "Arquivado" : "Pendente");
 function splitText(split: Split, names: HistoryNames) {
   const parts = [name(names.categories, split.category_id), cents(split.amount_cents)];
   if (split.description?.trim()) parts.push(split.description.trim());
-  if (split.associate_id) parts.push(name(names.associates, split.associate_id));
+  if (split.associate_id) {
+    const person = names.associates.get(split.associate_id);
+    parts.push(person ? upperCaseName(person) : "(removido)");
+  }
   if (split.document) parts.push(split.document);
   if (split.document_filed) parts.push("Arquivado");
   return parts.join(" · ");
@@ -252,7 +256,7 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
       return {
         title: `Recibo de ${payment ? "pagamento" : "doação"} nº ${numberOf(details)} emitido`,
         changes: [
-          { label: payment ? "Recebido por" : "Doador", after: text(details.donor_name) },
+          { label: payment ? "Recebido por" : "Doador", after: upperCaseName(text(details.donor_name)) },
           ...(typeof details.amount_cents === "number" ? [{ label: "Valor", after: cents(details.amount_cents) }] : []),
           ...(typeof details.notes_line === "string"
             ? [{ label: "Observação", after: `+ ${details.notes_line}` }]
@@ -268,12 +272,12 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
     case "ledger_entry.receipt_waived":
       return {
         title: "Recibo de doação dispensado (doação de empresa)",
-        changes: [{ label: "Empresa", after: text(details.donor_name) }],
+        changes: [{ label: "Empresa", after: upperCaseName(text(details.donor_name)) }],
       };
     case "ledger_entry.receipt_waiver_removed":
       return {
         title: "Dispensa de recibo desfeita",
-        changes: [{ label: "Empresa", before: text(details.donor_name) }],
+        changes: [{ label: "Empresa", before: upperCaseName(text(details.donor_name)) }],
       };
     default:
       return { title: row.action, changes: [] };

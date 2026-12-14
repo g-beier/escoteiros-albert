@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { IconFileTypePdf } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -182,11 +183,11 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                       <Link
                         href={`/associados/${associate.id}/vida-escoteira`}
                         className={cn(
-                          "block truncate text-sm leading-tight font-medium uppercase hover:underline",
+                          "block truncate text-sm leading-tight font-medium hover:underline",
                           !associate.active && "text-muted-foreground",
                         )}
                       >
-                        {associate.name}
+                        {upperCaseName(associate.name)}
                       </Link>
                       <span className="block truncate text-[11px] leading-tight text-muted-foreground">
                         {summary.promiseDate ? (
@@ -215,7 +216,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                           from={from}
                           to={to}
                           size="sm"
-                          label={`Vida escoteira de ${associate.name}`}
+                          label={`Vida escoteira de ${upperCaseName(associate.name)}`}
                         />
                       ) : (
                         <span className="relative text-[11px] text-muted-foreground">sem período registrado</span>

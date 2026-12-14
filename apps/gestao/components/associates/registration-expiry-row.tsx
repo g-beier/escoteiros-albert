@@ -1,5 +1,6 @@
 "use client";
 
+import { upperCaseName } from "@geas/ui/lib/text";
 import { useState, type ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
@@ -60,7 +61,7 @@ export function RegistrationExpiryRow({
             {children}
           </Link>
         )}
-        <RowActionsButton groups={groups} label={`Ações de ${expiry.item}: ${name}`} />
+        <RowActionsButton groups={groups} label={`Ações de ${expiry.item}: ${upperCaseName(name)}`} />
       </RowContextMenu>
       {target && <ControlStatusDialog target={target} today={today} onClose={() => setTarget(null)} />}
     </>

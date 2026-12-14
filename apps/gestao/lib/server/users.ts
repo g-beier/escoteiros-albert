@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import {
   ROLE_MODULES,
   isModuleRole,
@@ -36,7 +37,10 @@ export async function linkableAssociates(db: Db, groupId: string): Promise<{ val
     (sql) => sql`
     select id, name, active from public.associates where group_id = ${groupId} and branch = 'adulto' order by active desc, name`,
   );
-  return adults.map((a) => ({ value: a.id, label: a.active ? a.name : `${a.name} (desligado)` }));
+  return adults.map((a) => ({
+    value: a.id,
+    label: a.active ? upperCaseName(a.name) : `${upperCaseName(a.name)} (desligado)`,
+  }));
 }
 
 /** Papel de cada módulo no formulário (`role-<módulo>`); ausente = "Sem acesso" (módulo que quem cadastra não administra). */

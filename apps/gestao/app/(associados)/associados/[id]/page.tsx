@@ -104,7 +104,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       <PageBody width="narrow">
         <PageHeader
           title={upperCaseName(associate.name)}
-          crumbs={[{ label: "Associados", href: "/associados" }, { label: associate.name }]}
+          crumbs={[{ label: "Associados", href: "/associados" }, { label: titleCasePt(associate.name) }]}
           description={associate.notes ?? undefined}
           actions={
             canEdit && (

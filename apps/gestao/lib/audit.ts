@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
 import { branchLabels } from "@/lib/associates/model";
 import { dateBR, money } from "@/lib/format";
@@ -452,6 +453,17 @@ export function auditHref(entityType: string, entityId: string | null, live: boo
 }
 
 /** Texto de cada evento; `custom` responde pelos eventos que o módulo descreve do seu jeito (lançamentos). */
+/** Quem fez: o associado ligado ao acesso (nome completo, em maiúsculas), senão o e-mail; "Sistema" e "Usuário removido" ficam como vêm. */
+export const auditActorLabel = (label: string | null) =>
+  !label
+    ? "Sistema"
+    : label.includes("@") || label === "Sistema" || label === "Usuário removido"
+      ? label
+      : upperCaseName(label);
+
+/** Registros que são pessoas: o nome completo em maiúsculas, como nas outras telas. */
+const PERSON_ENTITIES = new Set(["associate", "relative"]);
+
 export function describeAudit(
   rows: AuditLogRow[],
   module: AuditModule,
@@ -462,11 +474,12 @@ export function describeAudit(
     return {
       id: row.id,
       at: row.created_at,
-      actor: row.actor_label ?? "Sistema",
+      actor: auditActorLabel(row.actor_label),
       title: own?.title ?? auditTitle(row.action),
       entityType: row.entity_type,
       kind: AUDIT_ENTITY_TYPES[module][row.entity_type] ?? row.entity_type,
-      name: row.entity_label,
+      name:
+        row.entity_label && PERSON_ENTITIES.has(row.entity_type) ? upperCaseName(row.entity_label) : row.entity_label,
       href: auditHref(row.entity_type, row.entity_id, row.entity_live),
       changes: own?.changes ?? auditChanges(row, module),
     };

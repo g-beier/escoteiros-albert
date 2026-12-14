@@ -6152,9 +6152,11 @@ begin
         select * into a from public.task_areas where group_id = p_group_id and section_id = public.import_task_section(p_group_id, r);
         if a.id is null then raise exception '%', public.err('a_secao_nao_tem_area', jsonb_build_array(r->>'section')); end if;
       end if;
-      -- Área de seção: os membros são os escotistas dela (a lista do arquivo não vale).
+      -- Área de seção: os membros são os escotistas dela; Diretoria e Escotistas: pelas funções (a lista do arquivo não vale).
       if a.section_id is not null then
         select coalesce(array_agg(associate_id), '{}') into members from public.task_area_members where area_id = a.id;
+      elsif a.members_from is not null then
+        members := '{}';
       else
         members := coalesce(array(select jsonb_array_elements_text(r->'members'))::uuid[], '{}');
       end if;
@@ -11291,6 +11293,7 @@ begin
   if a.id is null then raise exception 'area_nao_encontrada_2'; end if;
   perform public.tasks_require_manage(a.group_id);
   if a.section_id is not null then raise exception 'a_area_de_uma_secao_sai_junto_com_a_secao'; end if;
+  if a.members_from is not null then raise exception 'a_area_automatica_nao_pode_ser_excluida'; end if;
   if exists (select 1 from public.task_responsibles where area_id = a.id) then
     raise exception 'a_area_responde_por_acoes_troque_o_responsavel_delas_antes';
   end if;
@@ -11327,6 +11330,8 @@ begin
     where id = p_id and group_id = p_group_id returning id into saved;
     if saved is null then raise exception 'area_nao_encontrada_2'; end if;
   end if;
+  -- Diretoria e Escotistas: os membros vêm das funções; não há lista para gravar
+  if exists (select 1 from public.task_areas where id = saved and members_from is not null) then p_member_ids := '{}'; end if;
   delete from public.task_area_members where area_id = saved and associate_id <> all(coalesce(p_member_ids, '{}'));
   insert into public.task_area_members(area_id, associate_id, group_id)
   select saved, m, p_group_id from unnest(coalesce(p_member_ids, '{}')) m on conflict do nothing;
@@ -11335,6 +11340,35 @@ begin
   return saved;
 exception when unique_violation then raise exception 'ja_existe_uma_area_com_essa_sigla';
 end;
+$$;
+
+
+--
+-- Name: task_area_people(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Membros de cada área hoje: a lista escolhida; nas áreas de seção, os escotistas ativos dela; nas duas áreas
+-- automáticas do grupo (Diretoria e Escotistas, `members_from`), quem tem função ativa daquele tipo. Só ativos.
+--
+
+CREATE FUNCTION public.task_area_people(p_group_id uuid) RETURNS TABLE(area_id uuid, associate_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  with fns as (
+    select f.associate_id, f.kind, f.section_id
+    from public.associate_functions f join public.associates p on p.id = f.associate_id and p.active
+    where f.group_id = p_group_id and (f.started_on is null or f.started_on <= public.tasks_today())
+      and (f.ended_on is null or f.ended_on > public.tasks_today())
+  )
+  select m.area_id, m.associate_id
+  from public.task_area_members m
+  join public.task_areas a on a.id = m.area_id and a.section_id is null and a.members_from is null
+  join public.associates p on p.id = m.associate_id and p.active
+  where m.group_id = p_group_id and public.is_group_member(p_group_id)
+  union
+  select a.id, f.associate_id
+  from public.task_areas a join fns f on (a.section_id is not null and f.kind = 'escotista' and f.section_id = a.section_id)
+    or (a.section_id is null and f.kind::text = a.members_from)
+  where a.group_id = p_group_id and public.is_group_member(p_group_id);
 $$;
 
 
@@ -12767,32 +12801,9 @@ CREATE FUNCTION public.tasks_my_areas(p_group_id uuid) RETURNS uuid[]
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  with me as (
-    select id from public.associates
-    where id = public.tasks_my_associate(p_group_id) and group_id = p_group_id and active
-  ), roles as (
-    select f.kind, f.section_id
-    from public.associate_functions f join me on me.id = f.associate_id
-    where f.group_id = p_group_id and (f.started_on is null or f.started_on <= public.tasks_today())
-      and (f.ended_on is null or f.ended_on > public.tasks_today())
-  )
-  select coalesce(array_agg(a.id order by a.id), '{}'::uuid[])
-  from public.task_areas a cross join me
-  where a.group_id = p_group_id and (
-    exists (select 1 from public.task_area_members m where m.area_id = a.id and m.associate_id = me.id)
-    or exists (
-      select 1 from roles f
-      where (f.kind = 'escotista' and (
-        a.section_id = f.section_id
-        or (a.section_id is null and (
-          lower(trim(a.short)) in ('chefia', 'chefias', 'escotistas')
-          or lower(trim(a.name)) in ('chefia', 'chefias', 'chefias de seção', 'escotistas')
-        ))
-      )) or (f.kind = 'dirigente' and a.section_id is null and (
-        lower(trim(a.short)) = 'diretoria' or lower(trim(a.name)) = 'diretoria'
-      ))
-    )
-  );
+  select coalesce(array_agg(p.area_id order by p.area_id), '{}'::uuid[])
+  from public.task_area_people(p_group_id) p
+  where p.associate_id = public.tasks_my_associate(p_group_id);
 $$;
 
 
@@ -12950,13 +12961,13 @@ begin
     as o(name, short, external, position)
   on conflict do nothing;
 
-  insert into public.task_areas(group_id, name, short, color, position)
-  select p_group_id, a.name, a.short, a.color, a.position
-  from (values ('Presidência', 'Presidente', 'azul', 0), ('Diretoria', 'Diretoria', 'azul', 1),
-    ('Diretoria de Métodos Educativos', 'DME', 'azul', 2), ('Diretoria Administrativa', 'DA', 'azul', 3),
-    ('Diretoria Financeira', 'DF', 'azul', 4), ('Diretoria de Comunicação', 'Comunicação', 'azul', 5),
-    ('Chefias de seção', 'chefias', 'lilas', 6), ('Escotistas', 'Escotistas', 'lilas', 7))
-    as a(name, short, color, position)
+  insert into public.task_areas(group_id, name, short, color, position, members_from)
+  select p_group_id, a.name, a.short, a.color, a.position, a.members_from
+  from (values ('Presidência', 'Presidente', 'azul', 0, null), ('Diretoria', 'Diretoria', 'azul', 1, 'dirigente'),
+    ('Diretoria de Métodos Educativos', 'DME', 'azul', 2, null), ('Diretoria Administrativa', 'DA', 'azul', 3, null),
+    ('Diretoria Financeira', 'DF', 'azul', 4, null), ('Diretoria de Comunicação', 'Comunicação', 'azul', 5, null),
+    ('Chefias de seção', 'chefias', 'lilas', 6, null), ('Escotistas', 'Escotistas', 'lilas', 7, 'escotista'))
+    as a(name, short, color, position, members_from)
   on conflict do nothing;
   select coalesce(max(position), 0) + 1 into pos from public.task_areas where group_id = p_group_id;
   for s in select id, name from public.sections where group_id = p_group_id and active order by branch, name loop
@@ -15259,6 +15270,8 @@ CREATE TABLE public.task_areas (
     "position" integer DEFAULT 0 NOT NULL,
     control_directorates public.directorate[] DEFAULT '{}'::public.directorate[] NOT NULL,
     home_alert_modules text[] DEFAULT '{}'::text[] NOT NULL,
+    members_from text,
+    CONSTRAINT task_areas_members_from CHECK (((members_from IS NULL) OR ((members_from = ANY (ARRAY['dirigente'::text, 'escotista'::text])) AND (section_id IS NULL)))),
     CONSTRAINT task_areas_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_areas_home_alert_modules_check CHECK (((array_position(home_alert_modules, NULL::text) IS NULL) AND (home_alert_modules <@ ARRAY['associados'::text, 'acoes'::text, 'financeiro'::text, 'inventario'::text, 'educativos'::text]))),
     CONSTRAINT task_areas_name CHECK (((char_length(name) >= 2) AND (char_length(name) <= 60))),
@@ -17290,6 +17303,14 @@ CREATE INDEX task_area_members_associate_idx ON public.task_area_members USING b
 --
 
 CREATE UNIQUE INDEX task_areas_section_idx ON public.task_areas USING btree (section_id) WHERE (section_id IS NOT NULL);
+
+
+--
+-- Name: task_areas_members_from_idx; Type: INDEX; Schema: public; Owner: -
+-- Uma Diretoria e uma Escotistas automáticas por grupo.
+--
+
+CREATE UNIQUE INDEX task_areas_members_from_idx ON public.task_areas USING btree (group_id, members_from) WHERE (members_from IS NOT NULL);
 
 
 --
@@ -23396,6 +23417,8 @@ GRANT ALL ON FUNCTION public.task_area_delete(p_id uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_color text, p_member_ids uuid[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_color text, p_member_ids uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_area_people(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_area_people(p_group_id uuid) TO authenticated;
 
 
 --
@@ -24949,15 +24972,20 @@ $$;
 -- (quem lê Associados pode não ler as Ações).
 --
 
-CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid)
+CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid, members_from text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select a.id, a.name, a.short, a.position, a.color, m.associate_id
+  -- Áreas com membros automáticos vêm numa linha sem pessoa: a grade usa as funções do ano (não só as de hoje).
+  select a.id, a.name, a.short, a.position, a.color, m.associate_id, null::text
   from public.task_areas a
   join public.task_area_members m on m.area_id = a.id
-  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.section_id is null
-  order by a.position, a.name;
+  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.section_id is null and a.members_from is null
+  union all
+  select a.id, a.name, a.short, a.position, a.color, null::uuid, a.members_from
+  from public.task_areas a
+  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.members_from is not null
+  order by 4, 2;
 $$;
 
 REVOKE ALL ON FUNCTION public.attendance_youth_set(p_group_id uuid, p_cells jsonb, p_mark text) FROM PUBLIC;

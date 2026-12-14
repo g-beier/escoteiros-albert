@@ -61,7 +61,7 @@ describe("snapshotChanges", () => {
     expect(snapshotChanges(base, { ...base, splits: two }, names)).toEqual([
       { label: "Rateio removido", before: "2.1 Material · -R$ 30,00 · Cartolina" },
       { label: "Rateio incluído", after: "2.1 Material · -R$ 20,00 · Cartolina" },
-      { label: "Rateio incluído", after: "2.2 Transporte · -R$ 10,00 · Ônibus · Ana" },
+      { label: "Rateio incluído", after: "2.2 Transporte · -R$ 10,00 · Ônibus · ANA" },
     ]);
   });
 });

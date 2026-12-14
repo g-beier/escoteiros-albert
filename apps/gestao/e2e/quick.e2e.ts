@@ -104,9 +104,10 @@ test("busca única: acha o associado (sem acento nem maiúsculas) e o menu Regis
   await page.getByLabel("Buscar material ou associado").fill(`associado rapido ${words.at(-1)!.toLowerCase()}`);
   await page.getByRole("button", { name: "Buscar" }).click();
   await expect(page.getByRole("heading", { name: "Associados" })).toBeVisible();
-  await page.getByRole("link", { name: new RegExp(person) }).click();
+  const displayedName = person.toLocaleUpperCase("pt-BR");
+  await page.getByRole("link", { name: new RegExp(displayedName) }).click();
   await expect(page).toHaveURL(/\/associados\/[0-9a-f-]{36}/);
-  await expect(page.getByRole("heading", { name: person })).toBeVisible();
+  await expect(page.getByRole("heading", { name: displayedName, exact: true })).toBeVisible();
 });
 
 test("carregamento lento entre telas: barra no topo e o aviso “Carregando…”", async ({ page }) => {

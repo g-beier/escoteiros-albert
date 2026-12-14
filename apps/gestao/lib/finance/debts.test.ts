@@ -52,9 +52,9 @@ describe("debts", () => {
       debt(500, 500, 3, "Caio"),
     ]);
     expect(groups.map((g) => [g.label, g.openCents, g.openCount, g.debts.length])).toEqual([
-      ["Ana", 4000, 1, 1],
-      ["Bia", 3000, 2, 2],
-      ["Caio", 0, 0, 1],
+      ["ANA", 4000, 1, 1],
+      ["BIA", 3000, 2, 2],
+      ["CAIO", 0, 0, 1],
     ]);
     expect(groupDebts([debt(100, 100, 2), debt(100, 100, 1)]).map((g) => g.label)).toEqual(["Devedor 1", "Devedor 2"]);
   });

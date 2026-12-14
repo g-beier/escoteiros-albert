@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
 import { SectionCard } from "@geas/ui/components/section-card";
@@ -61,7 +62,11 @@ export default async function NewEntryPage({
     if (!associate) notFound();
     const settings = await fetchRegistrationSettings(db, member.groupId);
     const draft = registrationDraft(registro, direcao, settings, catalogs.categories);
-    registration = { ...draft, direction: direcao, name: `${draft.description} — ${associate.name}`.slice(0, 200) };
+    registration = {
+      ...draft,
+      direction: direcao,
+      name: `${draft.description} — ${upperCaseName(associate.name)}`.slice(0, 200),
+    };
   }
   const title = receive
     ? "Receber dívida"
@@ -106,7 +111,7 @@ export default async function NewEntryPage({
           description={
             receive ? (
               <>
-                {receive.associateName}:{" "}
+                {upperCaseName(receive.associateName)}:{" "}
                 <span className="num">{money(receive.lines.reduce((sum, l) => sum + l.openCents, 0) / 100)}</span> em
                 aberto ({receive.lines.length} {receive.lines.length === 1 ? "dívida" : "dívidas"}). Recebeu menos?
                 Diminua o valor dos rateios (ou remova algum) e o total; cada rateio abate a dívida ligada a ele.

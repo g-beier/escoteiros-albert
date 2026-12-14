@@ -33,3 +33,10 @@ export const displayCase = (text: string) => (isShouting(text) ? titleCasePt(tex
 
 /** Caixa alta para nomes completos em fichas, listas e documentos. */
 export const upperCaseName = (name: string) => name.toLocaleUpperCase("pt-BR");
+
+/**
+ * Nome curto (apelido, senão o primeiro nome) com só as iniciais maiúsculas: "MARIA CLARA SOUZA" → "Maria",
+ * apelido "BIA" → "Bia". Regra das telas: nome completo em `upperCaseName`, nome curto aqui.
+ */
+export const shortPersonName = (name: string, nickname?: string | null) =>
+  titleCasePt(nickname?.trim() || name.trim().split(/\s+/)[0] || name);
