@@ -80,6 +80,7 @@ test("Resumo do Financeiro mostra o saldo de cada conta e leva aos lançamentos 
 
 test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
   const name = uniqueName("Transição no Início");
+  const displayedName = name.toLocaleUpperCase("pt-BR");
   const id = psql(`
     with a as (
       insert into public.associates(group_id, name, branch, birth_date, promise_date, joined_on)
@@ -118,24 +119,24 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
       where group_id = ${literal(groupId)} and short = 'DME';`);
     await page.reload();
     await expect(page.getByRole("region", { name: "Transição de ramo" })).toContainText(name, { ignoreCase: true });
-    await stars.getByRole("button", { name: `Ações de ${name}` }).click();
+    await stars.getByRole("button", { name: `Ações de ${displayedName}`, exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "Ver vida escoteira" })).toHaveAttribute(
       "href",
       `/associados/${id}/vida-escoteira`,
     );
     await page.getByRole("menuitem", { name: "Registrar entrega…" }).click();
     const delivery = page.getByRole("dialog", { name: /Entrega da/ });
-    await expect(delivery).toContainText(name);
+    await expect(delivery).toContainText(displayedName);
     await delivery.getByRole("button", { name: "Registrar entrega" }).click();
     await expect(page.getByText(/Certificado da \d+ª estrela entregue/)).toBeVisible();
-    await expect(stars.getByRole("button", { name: `Ações de ${name}` })).toHaveCount(0);
+    await expect(stars.getByRole("button", { name: `Ações de ${displayedName}`, exact: true })).toHaveCount(0);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     const transitions = page.getByRole("region", { name: "Transição de ramo" });
     await expect(transitions.getByRole("button", { name: "Registrar passagem…" })).toHaveCount(0);
     const row = transitions.getByRole("listitem").filter({ hasText: name });
     const link = row.getByRole("link");
-    const more = row.getByRole("button", { name: `Ações de ${name}` });
+    const more = row.getByRole("button", { name: `Ações de ${displayedName}`, exact: true });
     const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
     const normalBackground = await background();
     await link.hover();
@@ -153,7 +154,7 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
     await expect(passage).toContainText("Escoteiro → Sênior");
     await passage.getByRole("button", { name: "Registrar passagem" }).click();
     await expect(page.getByText("Passagem registrada.")).toBeVisible();
-    await expect(transitions.getByRole("button", { name: `Ações de ${name}` })).toHaveCount(0);
+    await expect(transitions.getByRole("button", { name: `Ações de ${displayedName}`, exact: true })).toHaveCount(0);
     await expect(page).toHaveURL((url) => url.pathname === "/" && !url.search);
   } finally {
     psql(`
@@ -203,6 +204,7 @@ test("cadastro provisório aparece em Vencimentos de registro até virar definit
 
 test("Vencimentos de registro usa as configurações do Financeiro e abre os controles", async ({ page }) => {
   const name = uniqueName("Registro");
+  const displayedName = name.toLocaleUpperCase("pt-BR");
   const group = psql(`
     select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
     where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
@@ -263,7 +265,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
         .getByRole("region", { name: "Vencimentos de registro" })
         .getByRole("listitem")
         .filter({ hasText: name });
-      await row.getByText(name, { exact: true }).click({ button: "right" });
+      await row.getByText(displayedName, { exact: true }).click({ button: "right" });
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     };
 
@@ -316,7 +318,7 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     await validity.getByLabel("Data", { exact: true }).fill(future);
     await validity.getByRole("button", { name: "Salvar situação" }).click();
     await expect(
-      page.getByRole("region", { name: "Vencimentos de registro" }).getByText(name, { exact: true }),
+      page.getByRole("region", { name: "Vencimentos de registro" }).getByText(displayedName, { exact: true }),
     ).toHaveCount(0);
   } finally {
     psql(`

@@ -9,6 +9,7 @@ import { chooseOption, chooseSearchOption, uniqueName } from "./support/entries"
 test.describe.configure({ mode: "serial" });
 
 const associate = uniqueName("Devedor");
+const displayedName = associate.toLocaleUpperCase("pt-BR");
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 let category = "";
@@ -61,12 +62,12 @@ test("devedores: nova dívida com duas linhas, acordo da conta, receber uma e ex
     await expect(page.getByText("Dívida anotada.")).toBeVisible();
   });
 
-  const account = page.getByRole("button", { name: new RegExp(`^${associate}`) });
+  const account = page.getByRole("button", { name: new RegExp(`^${displayedName}`) });
   const accountRow = page.getByRole("row").filter({ has: account });
   await expect(accountRow).toContainText("faltam R$ 160,00");
 
   await test.step("acordo na conta", async () => {
-    await page.getByRole("button", { name: `Ações de ${associate}` }).click();
+    await page.getByRole("button", { name: `Ações de ${displayedName}` }).click();
     await page.getByRole("menuitem", { name: "Acordo de pagamento…" }).click();
     await page.getByRole("dialog").getByLabel("Acordo (opcional)").fill("3x de R$ 50,00");
     await page.getByRole("dialog").getByRole("button", { name: "Salvar acordo" }).click();
@@ -81,7 +82,7 @@ test("devedores: nova dívida com duas linhas, acordo da conta, receber uma e ex
     await row.getByRole("button", { name: /^Ações da dívida/ }).click();
     await page.getByRole("menuitem", { name: "Receber só esta…" }).click();
     await expect(page.getByRole("heading", { name: "Receber dívida" })).toBeVisible();
-    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(associate);
+    await expect(page.getByLabel("Nome do lançamento")).toHaveValue(displayedName);
     await expect(page.getByRole("group", { name: "Rubrica 1" }).getByLabel("Paga a dívida (opcional)")).toContainText(
       description,
     );
@@ -128,7 +129,7 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
     await page.getByRole("option", { name: associate }).click();
     await split.getByLabel(/^Valor/).fill("100,00");
     await page
-      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${associate}`) })
+      .getByRole("button", { name: new RegExp(`^Criar dívida com a diferença \\(R\\$\\s40,00\\) de ${displayedName}`) })
       .click();
     await expect(page.getByRole("group", { name: "Dívida 1" }).getByLabel("Valor", { exact: true })).toHaveValue(
       "40,00",
@@ -151,9 +152,9 @@ test("lançamento: a diferença vira linha de dívida; depois, Receber da conta 
     const dialog = page.getByRole("dialog");
     // já vem escolhido quando só ele tem dívida em aberto
     const who = dialog.getByRole("combobox", { name: "Associado" });
-    if ((await who.inputValue()) !== associate) {
+    if ((await who.inputValue()) !== displayedName) {
       await who.fill(associate);
-      await page.getByRole("option", { name: associate }).click();
+      await page.getByRole("option", { name: displayedName, exact: true }).click();
     }
     await dialog.getByLabel("Valor recebido", { exact: true }).fill("30,00");
     await expect(dialog).toContainText("Repartido: R$ 30,00");
