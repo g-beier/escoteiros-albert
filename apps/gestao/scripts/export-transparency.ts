@@ -8,6 +8,9 @@
  * Banco local (Docker, dados fictícios) nunca vai para o site: apaga os arquivos e a página sai sem a seção.
  * TRANSPARENCY_ALLOW_LOCAL=1 usa o banco local mesmo assim, só para ver o layout (não publique esse build).
  * Grupo: TRANSPARENCY_GROUP (nome) ou "Grupo Escoteiro Albert Schweitzer".
+ *
+ * Feature flag: só gera com TRANSPARENCY_GESTAO=on. Desligada (padrão enquanto o financeiro não tem os dados do
+ * grupo), apaga os arquivos e a página mostra a planilha antiga (iframe do Google Sheets), sem tocar no banco.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -39,6 +42,13 @@ function fail(reason: string): never {
 }
 
 async function main() {
+  if (process.env.TRANSPARENCY_GESTAO !== "on") {
+    clearReports();
+    console.warn(
+      "Transparência: Realizado do Gestão desligado (TRANSPARENCY_GESTAO=on liga); a página mostra a planilha.",
+    );
+    return;
+  }
   if (process.env.TRANSPARENCY_SKIP === "1") {
     clearReports();
     console.warn("TRANSPARENCY_SKIP=1: prestação de contas não gerada; a página Transparência sai sem o Realizado.");

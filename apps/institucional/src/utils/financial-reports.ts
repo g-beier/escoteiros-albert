@@ -30,13 +30,24 @@ export type FinancialReportRow = FinancialReport['rows'][number];
 const files = import.meta.glob('../data/prestacao-contas/*.json', { eager: true, import: 'default' });
 
 /**
+ * Feature flag: o Realizado vem do Gestão só com TRANSPARENCY_GESTAO=on (no build e no dev).
+ * Desligada, a página Transparência mostra a planilha antiga (iframe), e o prebuild não lê o banco.
+ */
+export const realizadoDoGestao = process.env.TRANSPARENCY_GESTAO === 'on';
+
+/** Planilha publicada no Google Sheets, usada enquanto o Realizado do Gestão está desligado. */
+export const PLANILHA_REALIZADO_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQaCuKIEqC0uPjxQFTmpWA6k0CT2qwuQesnGmcudaxE167Y5UyurJLMfaUGf6AfmE4TdbwNRP6Xksfh/pubhtml?gid=1711792376&single=true&widget=false&headers=false&chrome=false';
+
+/**
  * Em `astro dev` sem nenhum arquivo publicado, o Realizado é a amostra fictícia de
  * src/data/realizado-amostra.ts, para desenhar a página; o build nunca a usa.
  */
-export const usandoAmostra = import.meta.env.DEV && Object.keys(files).length === 0;
+export const usandoAmostra = realizadoDoGestao && import.meta.env.DEV && Object.keys(files).length === 0;
 
 /** Relatórios publicados, do ano mais recente para o mais antigo. Arquivo inválido quebra o build. */
 export function getFinancialReports(): FinancialReport[] {
+  if (!realizadoDoGestao) return [];
   if (usandoAmostra) return [realizadoAmostra()];
   return Object.entries(files)
     .map(([path, data]) => {

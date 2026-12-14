@@ -37,7 +37,7 @@ const ROW =
     <SectionHead
       id={`${id}-titulo`}
       title="Atas e documentos"
-      subtitle="Estatuto, regulamentos e o que cada assembleia decidiu. O que ainda não está aqui pode ser pedido à diretoria."
+      subtitle="Estatuto, regulamento e as decisões de cada Assembleia de Grupo. Se precisar de algum documento que não está aqui, peça à Diretoria."
       class="md:mb-0 lg:sticky lg:top-28 lg:self-start"
     />
 
@@ -86,7 +86,9 @@ const ROW =
                 <a href={a.pasta} target="_blank" rel="noopener" class={`${ROW} mt-3 border-b`}>
                   <span>
                     <span class="text-heading block font-medium group-hover/doc:text-purple-400">{a.titulo}</span>
-                    <span class="text-muted block text-sm text-pretty">Edital, propostas, ata e pareceres</span>
+                    <span class="text-muted block text-sm text-pretty">
+                      {a.conteudo ?? 'Edital de convocação, propostas, ata e pareceres'}
+                    </span>
                   </span>
                   <span class="text-muted flex shrink-0 items-center gap-2 text-sm">
                     Pasta no Drive

@@ -89,8 +89,8 @@ const shares = (kind: 'receita' | 'despesa') => {
   return top;
 };
 const composicao = [
-  { titulo: 'De onde veio', kind: 'receita' as const, cor: 'bg-green-400', itens: shares('receita') },
-  { titulo: 'Para onde foi', kind: 'despesa' as const, cor: 'bg-orange-400', itens: shares('despesa') },
+  { titulo: 'Receitas por origem', kind: 'receita' as const, cor: 'bg-green-400', itens: shares('receita') },
+  { titulo: 'Despesas por destino', kind: 'despesa' as const, cor: 'bg-orange-400', itens: shares('despesa') },
 ];
 
 const label = (r: (typeof rows)[number]) => (r.code ? `${r.code} ${r.name}` : r.name);
@@ -105,7 +105,8 @@ const id = `realizado-${year}`;
       partial ? (
         <>
           <strong class="text-heading font-semibold">Ano em andamento:</strong> lançamentos até{' '}
-          {formatDateBR(periodEnd)}. Depois do fechamento, a Comissão Fiscal examina as contas e a assembleia vota.
+          {formatDateBR(periodEnd)}. Depois do fechamento, a Comissão Fiscal dá seu parecer e a Assembleia de Grupo vota
+          as contas.
         </>
       ) : (
         <>
@@ -139,15 +140,14 @@ const id = `realizado-${year}`;
       }
     </div>
     <div class="border-t-2 border-gray-800 pt-3">
-      <dt class="text-muted text-sm">Resultado {ate}</dt>
+      <dt class="text-muted text-sm">Resultado líquido {ate}</dt>
       <dd
         class:list={[
           'font-heading mt-1 text-3xl font-bold tabular-nums',
           result < 0 ? 'text-orange-600' : 'text-heading',
         ]}
       >
-        {formatSigned(result)}{' '}
-        <span class="text-muted font-sans text-base font-normal">{result < 0 ? 'faltou' : 'sobrou'}</span>
+        {formatSigned(result)}
       </dd>
       <dd class="text-muted mt-1 text-sm text-pretty">Receitas menos despesas no período. Não é o saldo em conta.</dd>
     </div>
@@ -319,7 +319,7 @@ const id = `realizado-${year}`;
     </div>
 
     <ul class="text-muted mt-3 flex flex-col gap-1 text-sm">
-      <li>Valores em reais. Clique num grupo para ver as rubricas dele.</li>
+      <li>Valores em reais. Clique em um grupo para ver suas rubricas.</li>
       {partial && <li>Os meses seguintes a {MONTHS_LONG[n - 1]} ainda não têm lançamentos.</li>}
       {hasNegative && <li>Valores negativos são devoluções (estornos), que reduzem o total da rubrica.</li>}
     </ul>

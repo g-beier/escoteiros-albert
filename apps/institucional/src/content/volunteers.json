@@ -141,7 +141,7 @@
   {
     "id": 23,
     "name": "Rolf",
-    "title": "Membro da CF e Mestre Assistente",
+    "title": "Membro da Comissão Fiscal e Mestre Assistente",
     "tags": ["comissão-fiscal", "clã-pioneiro"],
     "image": "~/assets/images/adultos/rolf.png"
   },
@@ -164,7 +164,7 @@
     "title": "Vice-Presidente de Honra",
     "tags": ["honorífico"]
   },
-  { "id": 27, "name": "Tatiane", "title": "Membro da CF", "tags": ["comissão-fiscal"] },
+  { "id": 27, "name": "Tatiane", "title": "Membro da Comissão Fiscal", "tags": ["comissão-fiscal"] },
   {
     "id": 32,
     "name": "Ricardo",

@@ -11,7 +11,7 @@ export default ({ config: _themeConfig = 'src/config.yaml' } = {}) => {
 
     hooks: {
       'astro:config:setup': async ({
-        // command,
+        command,
         config,
         // injectRoute,
         // isRestart,
@@ -31,7 +31,8 @@ export default ({ config: _themeConfig = 'src/config.yaml' } = {}) => {
           site: SITE.site,
           base: SITE.base,
 
-          trailingSlash: SITE.trailingSlash ? 'always' : 'never',
+          // 'always' só no build: no dev, o Astro 7 manda /_image para /_image/ e as imagens dão 404.
+          trailingSlash: SITE.trailingSlash ? (command === 'dev' ? 'ignore' : 'always') : 'never',
 
           vite: {
             plugins: [

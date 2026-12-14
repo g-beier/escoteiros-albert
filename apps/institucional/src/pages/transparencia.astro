@@ -10,10 +10,18 @@ import Perguntas from '~/components/home/Perguntas.astro';
 import AtasDocumentos from '~/components/transparencia/AtasDocumentos.astro';
 import DadosGrupo from '~/components/transparencia/DadosGrupo.astro';
 import RealizedReport from '~/components/widgets/RealizedReport.astro';
-import { formatShare, getFinancialReports, groupShares, periodLabel, usandoAmostra } from '~/utils/financial-reports';
+import {
+  formatShare,
+  getFinancialReports,
+  groupShares,
+  periodLabel,
+  PLANILHA_REALIZADO_URL,
+  usandoAmostra,
+} from '~/utils/financial-reports';
 import { CONTACT_EMAIL, WHATSAPP_URL } from '~/navigation';
 
-// Realizado gerado no prebuild a partir do financeiro (src/data/prestacao-contas/*.json).
+// Realizado gerado no prebuild a partir do financeiro (src/data/prestacao-contas/*.json), só com a flag
+// TRANSPARENCY_GESTAO=on; sem relatório, a seção mostra a planilha publicada (iframe).
 const [latestReport, ...olderReports] = getFinancialReports();
 
 // Contagem do cadastro do grupo; atualize os números junto com a data.
@@ -36,7 +44,7 @@ const fontesTexto = fontes.length
   : '';
 
 const atalhos = [
-  ...(latestReport ? [{ href: '#realizado', text: `Contas de ${latestReport.year}` }] : []),
+  { href: '#realizado', text: latestReport ? `Contas de ${latestReport.year}` : 'Contas do grupo' },
   { href: '#documentos', text: 'Atas e documentos' },
   { href: '#governanca', text: 'Como o grupo é gerido' },
 ];
@@ -45,97 +53,123 @@ const atalhos = [
 <Layout metadata={metadata}>
   <PageHead
     title="Transparência"
-    lede="O Grupo Escoteiro Albert Schweitzer é uma associação sem fins lucrativos. Aqui estão nossas contas, os documentos do grupo e como ele é gerido."
+    lede="O Grupo Escoteiro Albert Schweitzer é uma associação civil sem fins lucrativos. Aqui você encontra nossas contas, os documentos oficiais e como o grupo é gerido."
   >
     <Atalhos label="Nesta página" items={atalhos} />
     <DadosGrupo slot="aside" associados={associados} />
   </PageHead>
 
-  {
-    latestReport && (
-      <section
-        id="realizado"
-        class="not-prose scroll-mt-18 border-y border-gray-200 bg-gray-50/50"
-        aria-labelledby="realizado-titulo"
-      >
-        <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
-          <SectionHead
-            id="realizado-titulo"
-            title={`Contas de ${latestReport.year}`}
-            subtitle="Receitas e despesas como registradas no sistema financeiro do grupo, por rubrica e mês."
-          />
-          {usandoAmostra && (
-            <p class="mb-8 rounded-lg border border-dashed border-orange-600 px-4 py-2 text-sm text-orange-600">
-              Só no dev: valores fictícios de src/data/realizado-amostra.ts. Publicado, aparece o export do financeiro.
-            </p>
-          )}
-          <RealizedReport report={latestReport} previous={olderReports[0]} />
-          {olderReports.map((report, i) => (
-            <details class="group mt-14 border-t border-gray-200 pt-6">
-              <summary class="text-heading flex min-h-11 cursor-pointer list-none items-center gap-2 text-xl font-semibold [&::-webkit-details-marker]:hidden">
-                <Icon
-                  name="tabler:plus"
-                  class="size-5 text-purple-400 transition-transform duration-200 group-open:rotate-45"
-                  aria-hidden="true"
-                />
-                Contas de {report.year}
-              </summary>
-              <div class="mt-8">
-                <RealizedReport report={report} previous={olderReports[i + 1]} />
-              </div>
-            </details>
-          ))}
-        </div>
-      </section>
-    )
-  }
+  <section
+    id="realizado"
+    class="not-prose scroll-mt-18 border-y border-gray-200 bg-gray-50/50"
+    aria-labelledby="realizado-titulo"
+  >
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+      {
+        latestReport ? (
+          <>
+            <SectionHead
+              id="realizado-titulo"
+              title={`Contas de ${latestReport.year}`}
+              subtitle="Receitas e despesas registradas no sistema financeiro do grupo, por rubrica e por mês."
+            />
+            {usandoAmostra && (
+              <p class="mb-8 rounded-lg border border-dashed border-orange-600 px-4 py-2 text-sm text-orange-600">
+                Só no dev: valores fictícios de src/data/realizado-amostra.ts. Publicado, aparece o export do
+                financeiro.
+              </p>
+            )}
+            <RealizedReport report={latestReport} previous={olderReports[0]} />
+            {olderReports.map((report, i) => (
+              <details class="group mt-14 border-t border-gray-200 pt-6">
+                <summary class="text-heading flex min-h-11 cursor-pointer list-none items-center gap-2 text-xl font-semibold [&::-webkit-details-marker]:hidden">
+                  <Icon
+                    name="tabler:plus"
+                    class="size-5 text-purple-400 transition-transform duration-200 group-open:rotate-45"
+                    aria-hidden="true"
+                  />
+                  Contas de {report.year}
+                </summary>
+                <div class="mt-8">
+                  <RealizedReport report={report} previous={olderReports[i + 1]} />
+                </div>
+              </details>
+            ))}
+          </>
+        ) : (
+          <>
+            <SectionHead
+              id="realizado-titulo"
+              title="Contas do grupo"
+              subtitle="Receitas e despesas realizadas, na planilha de prestação de contas do grupo."
+            />
+            <div class="relative">
+              <iframe
+                class="relative z-1 aspect-4/3 w-full rounded-2xl border border-gray-200 bg-transparent md:aspect-video"
+                title="Resumo dos valores realizados"
+                loading="lazy"
+                src={PLANILHA_REALIZADO_URL}
+              />
+              <span
+                class="absolute top-1/2 left-1/2 block size-8 -translate-1/2 animate-spin rounded-full border-4 border-purple-400 border-b-transparent motion-reduce:animate-none md:size-12"
+                aria-hidden="true"
+              />
+            </div>
+          </>
+        )
+      }
+    </div>
+  </section>
 
   <AtasDocumentos />
 
   <Perguntas
     id="governanca"
     title="Como o grupo é gerido"
-    subtitle="Quem decide, quem fiscaliza e de onde vem o dinheiro."
+    subtitle="Quem decide, quem fiscaliza e de onde vêm os recursos."
     whatsapp={WHATSAPP_URL}
     items={[
       {
         title: 'Quem dirige o grupo?',
         description:
-          'A Diretoria de Grupo, eleita em assembleia geral por todos os associados, cuida da gestão administrativa e financeira. O mandato é de dois anos, com possibilidade de reeleição.',
+          'A Diretoria de Grupo, eleita pela Assembleia de Grupo, responde pela gestão administrativa e financeira. O mandato é de dois anos, com possibilidade de reeleição.',
       },
       {
         title: 'Quem fiscaliza as contas?',
         description:
-          'A Comissão Fiscal, também eleita em assembleia e independente da diretoria. Ela examina os documentos contábeis e dá parecer anual sobre as contas do grupo.',
+          'A Comissão Fiscal, também eleita pela Assembleia de Grupo e independente da Diretoria. Ela examina o balanço anual e dá um parecer, apresentado à Assembleia.',
       },
       {
         title: 'De onde vêm os recursos?',
-        description: `Principalmente das mensalidades dos associados, da arrecadação em eventos e de doações de famílias e apoiadores. O grupo não recebe repasse regular de verbas públicas.${fontesTexto}`,
-        ...(latestReport && { callToAction: { text: `Ver as contas de ${latestReport.year}`, href: '#realizado' } }),
+        description: `Principalmente das mensalidades dos associados, da arrecadação em eventos e de doações de famílias e apoiadores. O grupo não recebe repasses regulares de verbas públicas.${fontesTexto}`,
+        callToAction: {
+          text: latestReport ? `Ver as contas de ${latestReport.year}` : 'Ver as contas',
+          href: '#realizado',
+        },
       },
       {
         title: 'Como são definidas as mensalidades?',
         description:
-          'Os valores são deliberados em assembleia geral, considerando o custo do grupo e a capacidade das famílias. Há apoio para situações de vulnerabilidade.',
+          'O valor é aprovado a cada ano pela Assembleia de Grupo, considerando os custos do grupo e a capacidade de pagamento das famílias. Há apoio para situações de vulnerabilidade.',
       },
       {
         title: 'O grupo tem isenção fiscal?',
         description:
-          'O GEAS busca o enquadramento como entidade sem fins lucrativos junto aos órgãos competentes. Informações sobre certificações vigentes podem ser pedidas à diretoria.',
+          'O GEAS busca o enquadramento como entidade sem fins lucrativos junto aos órgãos competentes. Informações sobre certificações vigentes podem ser pedidas à Diretoria.',
       },
     ]}
   />
 
   <div class="not-prose mx-auto max-w-7xl px-4 pb-16 sm:px-6 md:pb-24">
     <CaixaConvite id="mais-informacoes" title="Precisa de mais informações?" icon="tabler:file-search">
-      Atas, pareceres, cópias autenticadas ou esclarecimentos sobre a gestão do grupo podem ser pedidos diretamente à
-      diretoria.
+      Atas, pareceres, cópias autenticadas e esclarecimentos sobre a gestão do grupo podem ser pedidos diretamente à
+      Diretoria.
       <Button
         slot="acoes"
         variant="primary"
         href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Transparência: pedido de informação')}`}
         icon="tabler:mail"
-        text="Escrever à diretoria"
+        text="Escrever à Diretoria"
         class="w-full whitespace-nowrap sm:w-auto"
       />
     </CaixaConvite>
