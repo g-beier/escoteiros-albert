@@ -1,31 +1,31 @@
-// Manutenção do banco do Gestão no Azure, rodada pelo Container Apps Job (imagem `job` do Dockerfile), de dentro da
-// VNet: o Postgres não tem endereço público. Também roda localmente contra o banco do Docker. Uso:
-//   node scripts/maintenance.mjs setup       cria (ou troca a senha de) o papel de login do app e inicializa o banco
+// Manutenção do banco do Gestão no Azure, rodada pelo SSH do App Service (o Postgres só é alcançável de dentro da
+// VNet; passo a passo em db/README.md). Também roda localmente contra o banco do Docker. Uso:
+//   node scripts/maintenance.mjs setup       cria (ou troca a senha de) o papel de login do app, inicializa o banco e
+//                                             agenda a exclusão diária (cron)
 //   node scripts/maintenance.mjs status      informa se o schema inicial está presente
 //   node scripts/maintenance.mjs bootstrap   primeiro administrador e o grupo (só num banco sem grupo)
-//   node scripts/maintenance.mjs dump        pg_dump -Fc enviado ao contêiner `backups` do Blob Storage
-//   node scripts/maintenance.mjs purge       exclui de vez os associados que passaram da quarentena (Job agendado, diário)
+//   node scripts/maintenance.mjs cron        agenda no pg_cron a exclusão diária de associados em quarentena (06:15 UTC)
+//   node scripts/maintenance.mjs purge       roda essa exclusão agora
 //
-// Variáveis:
+// Variáveis (no SSH, coladas na sessão e nunca gravadas no app):
 //   DATABASE_ADMIN_URL      o dono dos objetos (administrador do servidor), com sslmode=verify-full no Azure
 //   APP_DB_ROLE             papel de login do app (padrão geas_app)
 //   APP_DB_PASSWORD         senha desse papel (setup)
 //   BOOTSTRAP_ADMIN_EMAIL   e-mail Google do primeiro administrador (bootstrap)
 //   BOOTSTRAP_GROUP_NAME    nome do grupo (padrão: Grupo Escoteiro Albert Schweitzer)
-//   AZURE_STORAGE_ACCOUNT_URL + AZURE_CLIENT_ID   conta e identidade gerenciada do Job (dump)
 //
-// Nada aqui imprime senhas, URLs de conexão ou dados do grupo (os logs vão para o Log Analytics).
-import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+// Nada aqui imprime senhas, URLs de conexão ou dados do grupo.
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const APP_ROLE = process.env.APP_DB_ROLE || "geas_app";
 const GROUP_NAME = process.env.BOOTSTRAP_GROUP_NAME || "Grupo Escoteiro Albert Schweitzer";
-const BACKUP_CONTAINER = "backups";
+// exclusão diária no pg_cron: 06:15 UTC = 03:15 em Brasília (o pg_cron agenda em UTC)
+const PURGE_JOB = "geas-purge";
+const PURGE_SCHEDULE = "15 6 * * *";
 
 function required(name) {
   const value = process.env[name];
@@ -58,6 +58,7 @@ async function setup() {
     await sql.end();
   }
   runDatabase();
+  await cron();
 }
 
 async function bootstrap() {
@@ -77,52 +78,36 @@ async function bootstrap() {
   }
 }
 
-/** Parâmetros de conexão do libpq a partir da URL (sem a senha na linha de comando). */
-function libpqEnv(url) {
-  const parsed = new URL(url);
-  const sslmode = parsed.searchParams.get("sslmode");
-  return {
-    PGHOST: parsed.hostname,
-    PGPORT: parsed.port || "5432",
-    PGUSER: decodeURIComponent(parsed.username),
-    PGPASSWORD: decodeURIComponent(parsed.password),
-    PGDATABASE: decodeURIComponent(parsed.pathname.slice(1)),
-    ...(sslmode ? { PGSSLMODE: sslmode } : {}),
-    // verify-full com as autoridades do sistema (o certificado do Azure é de CA pública)
-    ...(sslmode === "verify-full" || sslmode === "verify-ca" ? { PGSSLROOTCERT: "system" } : {}),
-  };
-}
-
-function pgDump(file) {
-  return new Promise((done, fail) => {
-    const child = spawn("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", `--file=${file}`], {
-      stdio: ["ignore", "inherit", "inherit"],
-      env: { ...process.env, ...libpqEnv(required("DATABASE_ADMIN_URL")) },
-    });
-    child.on("error", fail);
-    child.on("exit", (code) => (code === 0 ? done() : fail(new Error(`pg_dump terminou com código ${code}.`))));
-  });
-}
-
-async function dump() {
-  const accountUrl = required("AZURE_STORAGE_ACCOUNT_URL");
-  const dir = mkdtempSync(join(tmpdir(), "geas-dump-"));
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+$/, "").replace("T", "-");
-  const name = `geas-${stamp}.dump`;
-  const file = resolve(dir, name);
+/**
+ * Agenda a exclusão diária no pg_cron (Azure: extensão liberada em `azure.extensions` e carregada por
+ * `shared_preload_libraries`, ver infra/resources.bicep). O pg_cron vive no banco `postgres` e roda o comando no banco
+ * do app com o administrador (dono de `associates_purge_due`). Idempotente: reagendar com o mesmo nome substitui.
+ * Sem pg_cron (banco local), avisa e segue: localmente a exclusão é `npm run db:purge`.
+ */
+async function cron() {
+  const url = new URL(required("DATABASE_ADMIN_URL"));
+  const database = decodeURIComponent(url.pathname.slice(1));
+  url.pathname = "/postgres";
+  const sql = postgres(url.toString(), { max: 1, onnotice: () => {}, connect_timeout: 30 });
   try {
-    await pgDump(file);
-    const { BlobServiceClient } = await import("@azure/storage-blob");
-    const { DefaultAzureCredential } = await import("@azure/identity");
-    const blob = new BlobServiceClient(accountUrl, new DefaultAzureCredential())
-      .getContainerClient(BACKUP_CONTAINER)
-      .getBlockBlobClient(name);
-    await blob.uploadStream(createReadStream(file), 4 * 1024 * 1024, 4, {
-      blobHTTPHeaders: { blobContentType: "application/octet-stream" },
-    });
-    console.log(`Dump enviado: ${BACKUP_CONTAINER}/${name} (${Math.round(statSync(file).size / 1024)} kB).`);
+    const [available] = await sql`select 1 from pg_available_extensions where name = 'pg_cron'`;
+    if (!available) {
+      console.log("pg_cron indisponível neste servidor: exclusão diária não agendada (local: npm run db:purge).");
+      return;
+    }
+    try {
+      await sql`create extension if not exists pg_cron`;
+    } catch (error) {
+      if (String(error?.message).includes("shared_preload_libraries"))
+        throw new Error(
+          "pg_cron ainda não carregado: reinicie o servidor Postgres (db/README.md) e rode `cron` de novo.",
+        );
+      throw error;
+    }
+    await sql`select cron.schedule_in_database(${PURGE_JOB}, ${PURGE_SCHEDULE}, 'select public.associates_purge_due()', ${database})`;
+    console.log(`Exclusão diária agendada no pg_cron (${PURGE_JOB}, ${PURGE_SCHEDULE} UTC).`);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await sql.end();
   }
 }
 
@@ -141,7 +126,7 @@ const commands = {
   setup,
   status: () => runDatabase("status"),
   bootstrap,
-  dump,
+  cron,
   purge,
 };
 

@@ -11,7 +11,7 @@ valendo para o que fica depois. Infra e Azure: `.azure/deployment-plan.md`.
 3. **Importação do inventário por CSV** (seção 3): feito.
 4. **Vida escoteira** (seção 4): feito, com a importação (009) e os avisos de estrela aos chefes no Início (026).
 5. **Ir ao ar** (seção 5): tela de consentimento do Google (página `/privacidade` pronta), Azure, domínio
-   `gestao.escoteirosalbert.com.br`, carga real pelos CSVs, uso pela diretoria em paralelo às planilhas.
+   `app.escoteirosalbert.com.br`, carga real pelos CSVs, uso pela diretoria em paralelo às planilhas.
 6. **Antes da contagem de 2027**: conferência anual no Inventário (Passo 4 do backlog do inventário; a folha impressa
    já existe).
 
@@ -158,7 +158,7 @@ Passos e estado em `.azure/deployment-plan.md` (etapa 1 feita; etapas 2 a 5 pend
 - **Azure:** ativar o crédito Nonprofit, login, conferir assinatura, políticas e cotas (etapa 2); provisionar (etapa 3);
   homologar com dados fictícios e testar o restore do backup (etapa 4); corte (etapa 5).
 - **Google:** publicar a tela de consentimento OAuth (página `/privacidade` pronta).
-- **Domínio:** `gestao.escoteirosalbert.com.br`, certificado, CORS do Blob.
+- **Domínio:** `app.escoteirosalbert.com.br`, certificado, CORS do Blob.
 - **Carga real:** `npm run associates:csv` e `inventory:csv` nas planilhas do grupo, vida escoteira e lançamentos
   convertidos seguindo `apps/gestao/docs/importacao.md`, conferidos na pré-visualização de `/importar`. Os CSVs nunca
   entram no repositório.

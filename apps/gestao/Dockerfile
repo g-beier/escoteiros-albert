@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
-# Imagens do Gestão para o Azure (linux/amd64). Contexto = raiz do monorepo (lockfile e packages/ui):
+# Imagem do Gestão (linux/amd64) para testar localmente o servidor de produção sob limites de memória e CPU. O Azure não
+# usa imagem: o App Service recebe o pacote standalone por zip (infra/scripts/deploy-app.sh), com o mesmo conteúdo.
+# Contexto = raiz do monorepo (lockfile e packages/ui):
 #   docker build --platform linux/amd64 -f apps/gestao/Dockerfile --target app -t gestao .
-#   docker build --platform linux/amd64 -f apps/gestao/Dockerfile --target job -t gestao-job .
 # `app`: servidor Next (output standalone), usuário não root, porta 3000.
-# `job`: manutenção do banco (scripts/maintenance.mjs: schema inicial, papel do app, primeiro administrador, dump).
 # NEXT_PUBLIC_* entram no build (são lidas no navegador): mudar um toggle exige nova imagem.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
@@ -45,24 +45,3 @@ COPY --from=build --chown=node:node /repo/apps/gestao/assets/fonts ./apps/gestao
 USER node
 EXPOSE 3000
 CMD ["node", "apps/gestao/server.js"]
-
-# Só as dependências de produção, para o Job (postgres e @azure/*).
-FROM deps AS job-deps
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --workspace=@geas/gestao --include-workspace-root=false --ignore-scripts --no-audit --no-fund --omit=dev
-
-FROM ${NODE_IMAGE} AS job
-# pg_dump da mesma versão do servidor (17), do repositório oficial do PostgreSQL
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
-  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
-  && apt-get install -y --no-install-recommends postgresql-client-17 \
-  && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production
-WORKDIR /job
-COPY --from=job-deps /repo/node_modules ./node_modules
-COPY apps/gestao/scripts/db.mjs apps/gestao/scripts/maintenance.mjs ./scripts/
-COPY apps/gestao/db/init ./db/init
-USER node
-ENTRYPOINT ["node", "scripts/maintenance.mjs"]
-CMD ["status"]

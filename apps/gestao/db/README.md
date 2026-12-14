@@ -32,51 +32,88 @@ todo o `public`. O papel de login do app é criado por ambiente (senha nunca vai
 ## Azure
 
 Ainda não existe (nada provisionado). Plano, custos e etapas: `.azure/deployment-plan.md` e `docs/estimativa-azure.md`
-(raiz do repositório). Tudo é descrito em Bicep (`infra/`) e aplicado pelo azd (`azure.yaml`), nunca pelo CI.
+(raiz do repositório). A infraestrutura é descrita em Bicep (`infra/`) e aplicada pelo azd (`azure.yaml`), sempre da
+máquina de quem opera. O app é publicado por `infra/scripts/deploy-app.sh`, normalmente pelo botão "Deploy Gestão" do
+GitHub Actions (`.github/workflows/deploy.yml`, com aprovação); a manutenção do banco nunca roda no GitHub.
 
-- **Imagens** (`apps/gestao/Dockerfile`, contexto = raiz do monorepo, linux/amd64): `app` (Next standalone, usuário
-  não root, porta 3000, heap de 512 MB) e `job` (Node + `pg_dump` 17 + `scripts/maintenance.mjs`, `db.mjs` e os
-  scripts em `db/init`). Os toggles `NEXT_PUBLIC_*` entram no build da `app`.
-- **Recursos** (`infra/resources.bicep`): VNet (`/27` do ambiente, `/28` do Postgres), Postgres Flexible 17 B1ms sem
-  endereço público, Container Apps (0–1 réplica, 0,5 vCPU / 1 GiB), Container Apps Job manual, Storage sem chave
-  compartilhada (contêineres `comprovantes` e `backups`, CORS só com a origem do app), ACR Basic, Key Vault (RBAC,
-  purge protection), Log Analytics com teto diário e duas identidades gerenciadas: a do app lê só `database-url` e
-  `google-client-secret`; a do Job lê a credencial de administrador e grava só em `backups`.
+- **Recursos** (`infra/resources.bicep`): VNet (`/27` da integração do App Service, `/28` do Postgres), Postgres
+  Flexible 17 B1ms sem endereço público (pg_cron liberado), App Service B1 Linux (Node 24, Always On, health check em
+  `/login`, integração com a VNet só para o tráfego privado), Storage sem chave compartilhada (contêiner `comprovantes`,
+  CORS só com a origem do app), Key Vault (RBAC, purge protection), Log Analytics com teto diário (console do app,
+  plataforma e logs do Postgres) e alertas por e-mail (app fora do ar, erros 5xx, exclusão diária com erro). Uma
+  identidade gerenciada, a do app, lê só `database-url` e `google-client-secret`. Quem roda o `azd provision` recebe
+  leitura de `database-admin-url` e `app-db-password` para a manutenção.
+- **Pacote** (`infra/scripts/deploy-app.sh`): build do Next com os toggles `NEXT_PUBLIC_*` do ambiente do azd, raiz do
+  standalone + `.next/static`, `public`, fontes dos PDFs, `scripts/maintenance.mjs`, `scripts/db.mjs`, `db/init` e o
+  driver `postgres`. `--pacote` só monta (`apps/gestao/.deploy.zip`); sem a opção, publica por zip deploy e reinicia o
+  app (30–60 s fora do ar: o B1 não tem slots).
 - **Senhas:** `postgresAdminPassword` e `appDbPassword` (≥ 16 caracteres) e `googleClientSecret` são pedidos pelo azd
   na primeira vez e gravados no Key Vault; a cópia local fica em `.azure/<ambiente>/` (fora do git).
+
+### Manutenção pelo SSH
+
+O banco só é alcançável de dentro da VNet, e o app está nela. A manutenção (`scripts/maintenance.mjs`) roda numa sessão
+SSH no próprio app, com a credencial de administrador colada na sessão: ela some quando a sessão fecha e nunca vai para
+as configurações do app.
+
+1. Na sua máquina, copie o segredo do Key Vault (um de cada vez):
+
+   ```bash
+   eval "$(azd env get-values)"
+   az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" -n database-admin-url --query value -o tsv | pbcopy
+   ```
+
+2. Abra o SSH: portal do Azure › App Service `$AZURE_APP_SERVICE_NAME` › Ferramentas de desenvolvimento › SSH (login
+   do Entra ID; usuário e senha de publicação estão desligados).
+3. Na sessão, cole sem eco nem histórico e rode o comando:
+
+   ```bash
+   cd /home/site/wwwroot/apps/gestao
+   read -rs DATABASE_ADMIN_URL && export DATABASE_ADMIN_URL   # cole e Enter (não aparece)
+   node scripts/maintenance.mjs status
+   ```
+
+4. Feche a sessão (`exit`) ao terminar.
 
 ### Primeira subida (etapa 3 do plano, exige login)
 
 1. `azd provision --preview`, revisar; depois `azd provision`.
-2. `azd deploy`: publica a imagem do app e, pelo hook `infra/hooks/job-image.sh`, a do Job.
-3. Banco, pelo Job (de dentro da VNet), na ordem:
-
-   ```bash
-   eval "$(azd env get-values)"
-   # troca o comando do Job e dispara uma execução (sem override no start, que substituiria as variáveis com segredos)
-   job() {
-     az containerapp job update -n "$AZURE_CONTAINER_JOB_NAME" -g "$AZURE_RESOURCE_GROUP" --args "$1" -o none &&
-     az containerapp job start -n "$AZURE_CONTAINER_JOB_NAME" -g "$AZURE_RESOURCE_GROUP" -o none
-   }
-   job setup     # cria geas_app com a senha do Key Vault e inicializa o schema
-   ```
-
-   Primeiro administrador: `az containerapp job update … --set-env-vars BOOTSTRAP_ADMIN_EMAIL=<e-mail>`, `job bootstrap`
-   e depois `--remove-env-vars BOOTSTRAP_ADMIN_EMAIL`. Recusa se já houver grupo; os demais usuários entram por
-   `/usuarios`. Saída de cada execução: logs do Job no portal ou `az containerapp job logs show`.
-4. **Google:** cliente OAuth "Aplicativo da Web" com o redirect `<APP_URL>/auth/callback` (`APP_URL` sai do
+2. Reinicie o Postgres uma vez, para carregar o pg_cron (`shared_preload_libraries` só vale após reiniciar):
+   `az postgres flexible-server restart -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_POSTGRES_NAME"`.
+3. `infra/scripts/github-setup.sh` (da raiz): cria o ambiente `producao` do GitHub (só `main`, aprovação de quem está
+   logado no `gh`, ou dos logins passados como argumento) e grava as variáveis do workflow. Depois, Actions › Deploy
+   Gestão › Run workflow e aprovar. (Sem GitHub: `infra/scripts/deploy-app.sh` da sua máquina, com `az login`.)
+4. Banco, pelo SSH, na ordem:
+   - `setup`: além de `DATABASE_ADMIN_URL`, cole `APP_DB_PASSWORD` (segredo `app-db-password`) do mesmo jeito. Cria
+     `geas_app`, inicializa o schema e agenda a exclusão diária no pg_cron.
+   - `bootstrap`: `export BOOTSTRAP_ADMIN_EMAIL=<e-mail Google>` antes. Recusa se já houver grupo; os demais usuários
+     entram por `/usuarios`.
+5. **Google:** cliente OAuth "Aplicativo da Web" com o redirect `<APP_URL>/auth/callback` (`APP_URL` sai do
    `azd env get-values`); `GOOGLE_CLIENT_ID` com `azd env set` e novo `azd provision`.
-5. **Domínio próprio** (etapa 5): `APP_URL_CUSTOM` com `azd env set`, certificado gerenciado no Container Apps.
+6. **Domínio próprio** (etapa 5): no DNS de `escoteirosalbert.com.br`, `CNAME app → $AZURE_APP_SERVICE_HOST` e
+   `TXT asuid.app → <id>` (`az webapp show -g … -n … --query customDomainVerificationId`); depois
+   `az webapp config hostname add --hostname app.escoteirosalbert.com.br`, certificado gerenciado
+   (`az webapp config ssl create --hostname …`) e `az webapp config ssl bind … --ssl-type SNI`. Por fim
+   `azd env set APP_URL_CUSTOM https://app.escoteirosalbert.com.br`, `azd provision` (atualiza `APP_URL` e o CORS) e
+   `infra/scripts/github-setup.sh` (atualiza o link do ambiente).
 
 ### Rotina
 
-- `job setup` inicializa somente se o banco estiver vazio e garante os papéis do app; `job status` verifica se o schema
-  inicial está presente. Não há comando de migrations.
-- Backups: os automáticos do Flexible Server (7 dias); antes de mudanças grandes, `job dump` (`pg_dump -Fc` no
-  contêiner `backups`, apagado após 90 dias).
-- Trocar a senha do app: novo `appDbPassword` no azd, `azd provision`, `job setup`, nova revisão do app.
-- Exclusão definitiva de associados (quarentena de 60 dias): o Job agendado `caj-geas-purge-<ambiente>` roda todo dia
-  às 06:15 UTC (o log traz só a contagem). Local: `npm run db:purge --workspace=@geas/gestao`.
+- **Nova versão do app:** Actions › Deploy Gestão › Run workflow (só da `main`, com o CI verde) e aprovar no ambiente
+  `producao`; de preferência à noite (o app reinicia). Trocar um toggle `NEXT_PUBLIC_*`: `azd env set`, rodar
+  `infra/scripts/github-setup.sh` de novo e fazer o deploy.
+- `setup` inicializa somente se o banco estiver vazio, garante os papéis do app e reagenda a exclusão diária; `status`
+  verifica se o schema inicial está presente. Não há comando de migrations: antes da primeira mudança de schema depois
+  do go-live, definir como ela entra no pacote e roda pelo SSH.
+- **Backups:** os automáticos do Flexible Server (7 dias, restauração para qualquer momento, num servidor novo). Não há
+  `pg_dump` no pacote.
+- **Trocar a senha do app:** novo `appDbPassword` no azd, `azd provision`, `setup` pelo SSH, reiniciar o app.
+- **Exclusão definitiva de associados** (quarentena de 60 dias): pg_cron, job `geas-purge`, todo dia às 06:15 UTC.
+  Histórico em `cron.job_run_details` (banco `postgres`); erro gera alerta por e-mail. Rodar na hora: `purge` pelo SSH.
+  Local: `npm run db:purge --workspace=@geas/gestao`.
+- **Alertas:** e-mail para `BUDGET_EMAILS` (azd) e os Proprietários da assinatura: app fora do ar (health check < 100%
+  por 15 min; com uma instância só, o App Service a troca sozinho só após 1 h), mais de 5 erros 5xx em 15 min, exclusão
+  diária com erro, orçamento.
 
 O export de transparência do site (`scripts/export-transparency.ts`) lê com `DATABASE_ADMIN_URL`, que no Azure
 não é alcançável de fora da VNet: use "Exportar para o site" no Gestão e faça o build com `TRANSPARENCY_SKIP=1`.

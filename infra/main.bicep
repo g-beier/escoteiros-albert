@@ -11,17 +11,17 @@ param environmentName string
 @description('Região de tudo. brazilsouth: dados pessoais (inclusive de menores) ficam no país.')
 param location string = 'brazilsouth'
 
-@description('Login do administrador do Postgres (dono das tabelas; só o Job usa).')
+@description('Login do administrador do Postgres (dono das tabelas; só a manutenção pelo SSH usa).')
 param postgresAdminLogin string = 'geasadmin'
 
 @secure()
 @minLength(16)
-@description('Senha do administrador do Postgres. Vai para o Key Vault; só o Job lê.')
+@description('Senha do administrador do Postgres. Vai para o Key Vault; o app não lê.')
 param postgresAdminPassword string
 
 @secure()
 @minLength(16)
-@description('Senha do papel de login do app (geas_app). O Job a aplica no banco com `setup`.')
+@description('Senha do papel de login do app (geas_app). Aplicada no banco por `maintenance.mjs setup`.')
 param appDbPassword string
 
 @description('Client ID do cliente OAuth do Google (Aplicativo da Web, redirect <APP_URL>/auth/callback).')
@@ -31,14 +31,8 @@ param googleClientId string = ''
 @description('Client secret do cliente OAuth do Google.')
 param googleClientSecret string = ''
 
-@description('Origem pública do app (ex.: https://gestao.escoteirosalbert.com.br). Vazio: o domínio padrão do Container Apps.')
+@description('Origem pública do app (ex.: https://app.escoteirosalbert.com.br). Vazio: o domínio padrão do App Service.')
 param appUrl string = ''
-
-@description('Imagem do app no ACR (preenchida pelo azd depois do primeiro deploy). Vazio: imagem de exemplo.')
-param gestaoImage string = ''
-
-@description('Imagem do Job de manutenção (preenchida pelo hook infra/hooks/job-image.sh). Vazio: imagem de exemplo.')
-param jobImage string = ''
 
 @description('Plano do Postgres. Se o B1ms não estiver liberado, ver docs/azure-alternativas-banco.md (ex.: Standard_B2s).')
 param postgresSku string = 'Standard_B1ms'
@@ -47,7 +41,23 @@ param postgresSku string = 'Standard_B1ms'
 @description('Camada do plano do Postgres (Burstable para a série B).')
 param postgresTier string = 'Burstable'
 
+@description('Teto mensal do orçamento em US$ (plano, seção 4.5: ~US$ 48 previstos, fixos; 60 deixa folga para logs e alertas).')
+param budgetAmount int = 60
+
+@description('E-mails dos alertas (orçamento, app fora do ar, erros, exclusão diária), separados por vírgula. Vazio: só os Proprietários da assinatura.')
+param budgetEmails string = ''
+
+@description('Primeiro dia do mês em que o orçamento começa (AAAA-MM-01). Fixo: mudar a data recria o histórico.')
+param budgetStartDate string = '2026-12-01'
+
+@description('Object ID de quem opera a manutenção (lê as senhas no Key Vault). Padrão: quem roda o azd provision.')
+param operatorPrincipalId string = deployer().objectId
+
+@description('Repositório do GitHub (dono/nome) que publica o app pelo ambiente `producao`. Vazio: sem deploy pelo GitHub.')
+param githubRepository string = ''
+
 var tags = { 'azd-env-name': environmentName, app: 'geas-gestao' }
+var alertEmails = filter(map(split(budgetEmails, ','), e => trim(e)), e => !empty(e))
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-11-01' = {
   name: 'rg-geas-${environmentName}'
@@ -68,20 +78,53 @@ module resources 'resources.bicep' = {
     googleClientId: googleClientId
     googleClientSecret: googleClientSecret
     appUrl: appUrl
-    gestaoImage: gestaoImage
-    jobImage: jobImage
     postgresSku: postgresSku
     postgresTier: postgresTier
+    alertEmails: alertEmails
+    operatorPrincipalId: operatorPrincipalId
+    githubRepository: githubRepository
   }
 }
 
-// Saídas lidas pelo azd (registro e deploy) e pelo hook do Job. Nenhuma é segredo.
+// Orçamento da assinatura inteira (pega também o que for criado fora deste template).
+// Só avisa, não corta nada: o crédito Nonprofit é consumido sem limite de gastos e, vencido ou esgotado, vai ao cartão.
+var budgetAlerts = {
+  real80: { threshold: 80, thresholdType: 'Actual' }
+  real100: { threshold: 100, thresholdType: 'Actual' }
+  previsto100: { threshold: 100, thresholdType: 'Forecasted' }
+}
+
+resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
+  name: 'orcamento-geas-${environmentName}'
+  properties: {
+    category: 'Cost'
+    amount: budgetAmount
+    timeGrain: 'Monthly'
+    timePeriod: { startDate: budgetStartDate }
+    notifications: toObject(
+      items(budgetAlerts),
+      a => a.key,
+      a => {
+        enabled: true
+        operator: 'GreaterThan'
+        threshold: a.value.threshold
+        thresholdType: a.value.thresholdType
+        contactEmails: alertEmails
+        contactRoles: ['Owner']
+        locale: 'pt-br'
+      }
+    )
+  }
+}
+
+// Saídas gravadas no ambiente do azd e lidas por infra/scripts/deploy-app.sh e pelo runbook. Nenhuma é segredo.
 output AZURE_LOCATION string = location
 output AZURE_RESOURCE_GROUP string = rg.name
-output AZURE_CONTAINER_REGISTRY_ENDPOINT string = resources.outputs.registryLoginServer
-output AZURE_CONTAINER_REGISTRY_NAME string = resources.outputs.registryName
-output AZURE_CONTAINER_APP_NAME string = resources.outputs.appName
-output AZURE_CONTAINER_JOB_NAME string = resources.outputs.jobName
-output AZURE_CONTAINER_PURGE_JOB_NAME string = resources.outputs.purgeJobName
+output AZURE_APP_SERVICE_NAME string = resources.outputs.appName
+output AZURE_APP_SERVICE_HOST string = resources.outputs.appDefaultHost
+output AZURE_KEY_VAULT_NAME string = resources.outputs.vaultName
+output AZURE_POSTGRES_NAME string = resources.outputs.postgresName
+output AZURE_TENANT_ID string = tenant().tenantId
+output AZURE_DEPLOY_CLIENT_ID string = resources.outputs.deployClientId
 output AZURE_STORAGE_ACCOUNT_URL string = resources.outputs.storageAccountUrl
 output APP_URL string = resources.outputs.appUrl

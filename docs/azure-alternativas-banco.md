@@ -1,5 +1,8 @@
 # Gestão GEAS: alternativas de banco no Azure (Brasil)
 
+> **Nota de 14/12/2026:** o B1ms foi liberado em São Paulo e a estrutura passou a ser App Service B1 (opção C de
+> `.azure/deployment-plan.md`, ~US$ 48/mês). Este documento fica como histórico da avaliação.
+
 Avaliação técnica de 22/11/2026. Se o Postgres B1ms não estiver liberado em São Paulo, duas saídas cabem no crédito:
 o Burstable v2 (B2ats_v2) em São Paulo, a cerca de US$ 64/mês, ou o B1ms no Rio (Brazil Southeast), a cerca de
 US$ 74/mês. Antes delas, vale pedir à Microsoft a liberação do B1ms em São Paulo. Trocar o Postgres pelo Azure SQL

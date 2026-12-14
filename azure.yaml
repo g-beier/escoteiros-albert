@@ -1,31 +1,12 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
-# Gestão no Azure (plano: .azure/deployment-plan.md). Infra em infra/ (Bicep). Antes de provisionar:
-# `azd provision --preview` revisado. As senhas (postgresAdminPassword, appDbPassword) e o googleClientSecret são
-# pedidos pelo azd na primeira vez e ficam só na configuração local do ambiente (.azure/<ambiente>/, fora do git).
+# Gestão no Azure (plano: .azure/deployment-plan.md). Infra em infra/ (Bicep), aplicada só pelo azd, nunca pelo CI.
+# Antes de provisionar: `azd provision --preview` revisado. As senhas (postgresAdminPassword, appDbPassword) e o
+# googleClientSecret são pedidos pelo azd na primeira vez e ficam só na configuração local do ambiente
+# (.azure/<ambiente>/, fora do git).
+#
+# O app não é publicado pelo `azd deploy`: o pacote do monorepo (Next standalone + scripts de manutenção) é montado e
+# enviado ao App Service por infra/scripts/deploy-app.sh, que lê as saídas deste ambiente.
 name: geas-gestao
 infra:
   provider: bicep
   path: infra
-services:
-  gestao:
-    project: ./apps/gestao
-    host: containerapp
-    language: js
-    docker:
-      path: ./Dockerfile
-      # monorepo: o build precisa do lockfile da raiz e de packages/ui
-      context: ../..
-      target: app
-      platform: linux/amd64
-      # toggles NEXT_PUBLIC_* entram no build (ver apps/gestao/Dockerfile)
-      buildArgs:
-        - NEXT_PUBLIC_FEATURE_ATTACHMENTS=${NEXT_PUBLIC_FEATURE_ATTACHMENTS}
-        - NEXT_PUBLIC_FEATURE_FILHOTES=${NEXT_PUBLIC_FEATURE_FILHOTES}
-hooks:
-  # imagem do Job de manutenção (target `job`), publicada no mesmo registro e gravada em JOB_IMAGE
-  postdeploy:
-    posix:
-      shell: sh
-      run: ./infra/hooks/job-image.sh
-      interactive: false
-      continueOnError: false
