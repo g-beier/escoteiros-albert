@@ -120,6 +120,7 @@ const ACTION_TITLES: Record<string, string> = {
   "associate.function_deleted": "Excluiu função",
   "associate.movement_added": "Registrou entrada ou saída",
   "associate.movement_removed": "Removeu entrada ou saída",
+  "associate.movements_imported": "Importou as entradas e saídas",
   "associate.life_notes_set": "Alterou as notas da vida escoteira",
   "associate.life_period_added": "Incluiu período na vida escoteira",
   "associate.life_periods_added": "Incluiu períodos na vida escoteira",

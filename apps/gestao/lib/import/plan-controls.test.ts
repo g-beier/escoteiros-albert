@@ -152,7 +152,7 @@ describe("formatos de data do controle", () => {
     }).files[0]!;
     expect(result.payload[0]!.cells).toEqual([{ item: "Curso de brigadista", itemId: "i6", status: "nao" }]);
   });
-  it("exporta a conclusão do estágio como OK e mantém a data somente enquanto está pendente", async () => {
+  it("exporta a conclusão do estágio com a data, para a reimportação manter a de início", async () => {
     const { controlCell } = await import("@/lib/import/export");
     const status = (value: string, statusDate: string | null) => ({
       associateId: id(1),
@@ -165,7 +165,8 @@ describe("formatos de data do controle", () => {
       note: null,
     });
     expect(controlCell(status("pendente", "2026-03-10"), "data_etapa")).toBe("10/03/2026");
-    expect(controlCell(status("ok", "2026-03-10"), "data_etapa")).toBe("OK");
+    expect(controlCell(status("ok", "2026-03-10"), "data_etapa")).toBe("ok 10/03/2026");
+    expect(controlCell(status("ok", null), "data_etapa")).toBe("ok");
   });
 });
 

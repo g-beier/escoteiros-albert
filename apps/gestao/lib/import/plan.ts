@@ -51,7 +51,7 @@ import type {
   StateStatus,
 } from "@/lib/import/state";
 import { cleanText, nameKey, parseControlCell, type ControlCell } from "@/lib/import/values";
-import { planAdultAttendance, planYouthAttendance } from "@/lib/import/plan-attendance";
+import { planAdultAttendance, planAttendanceConfig, planYouthAttendance } from "@/lib/import/plan-attendance";
 import { planTaskEvents, planTasks, type PlannedTask, type PlannedTaskEvent } from "@/lib/import/plan-tasks";
 
 /**
@@ -1049,7 +1049,8 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
     for (const [header, raw] of Object.entries(row.dynamic)) {
       const item = columns.get(header);
       if (!item) continue;
-      if (audience && !(audience in item.audiences)) {
+      const pioneer = audience === "jovem" && target?.person?.branch === "pioneiro" && !("jovem" in item.audiences);
+      if (audience && !pioneer && !(audience in item.audiences)) {
         errors.push(`${item.name}: não se aplica a ${AUDIENCE_LABEL[audience]}`);
         continue;
       }
@@ -1075,6 +1076,17 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
                 (target!.associateId ? s.associateId === target!.associateId : s.relativeId === target!.relativeId),
             )
           : undefined;
+      if (cell.clear) {
+        // sem situação: apaga a que houver; pessoa nova ainda ganha a inicial ao ser cadastrada
+        // sem situação no app: nada a apagar (pessoa que só vai ser criada ganha a inicial: apaga depois)
+        const known = target?.associateId
+          ? ctx.state.people.some((p) => p.id === target!.associateId)
+          : !!target?.relativeId && ctx.state.relatives.some((r) => r.id === target!.relativeId);
+        if (!current && known) continue;
+        changes.push({ field: item.name, before: showCell(current, item.valueKind), after: "vazio" });
+        cells.push({ item: item.name, ...(item.id ? { itemId: item.id } : {}), clear: true });
+        continue;
+      }
       const status = cell.status ?? "ok";
       const same =
         current &&
@@ -1110,6 +1122,80 @@ function planControls(file: ReadFile, ctx: PlanContext, batchErrors: string[]): 
     } else Object.assign(payload, personPayload(target.person!));
     plan.payload.push(payload);
   }
+  return plan;
+}
+
+// movimentacoes.csv -------------------------------------------------------------------------------------------------
+
+function planMovements(file: ReadFile, ctx: PlanContext): PlannedFile {
+  const plan = emptyPlan(file);
+  type Entry = { row: ReadRow; errors: string[]; fact: { date: string; kind: string; reason: string | null } };
+  const byPerson = new Map<PersonRef, Entry[]>();
+  for (const row of file.rows) {
+    const v = row.values;
+    const errors = [...row.errors];
+    const person = citedPerson(ctx, v, errors);
+    const date = str(v, "date");
+    const kind = str(v, "kind");
+    if (date && date > ctx.options.today) errors.push("data no futuro");
+    if (!person || !date || !kind) {
+      plan.rows.push(errorRow(row, str(v, "person") ?? "", errors.length ? errors : ["linha incompleta"]));
+      continue;
+    }
+    byPerson.set(person, [
+      ...(byPerson.get(person) ?? []),
+      { row, errors, fact: { date, kind, reason: str(v, "reason") ?? null } },
+    ]);
+  }
+  const label = (person: PersonRef, fact: Entry["fact"]) =>
+    `${person.name} · ${fact.kind === "saida" ? "saída" : "entrada"} ${showDate(fact.date)}`;
+  for (const [person, entries] of byPerson) {
+    // na ordem das datas; no mesmo dia, a ordem do arquivo
+    const sorted = entries
+      .map((e, index) => ({ e, index }))
+      .sort((a, b) => a.e.fact.date.localeCompare(b.e.fact.date) || a.index - b.index);
+    sorted.forEach(({ e }, index) => {
+      const expected = index % 2 === 0 ? "entrada" : "saida";
+      if (e.fact.kind !== expected)
+        e.errors.push(
+          index === 0 ? "a primeira linha da pessoa é uma entrada" : "entrada e saída precisam se alternar",
+        );
+    });
+    const failed = entries.find((e) => e.errors.length);
+    if (failed) {
+      for (const e of entries)
+        plan.rows.push(
+          errorRow(
+            e.row,
+            label(person, e.fact),
+            e.errors.length ? e.errors : [`${person.name} fica de fora: corrija a linha ${failed.row.line}`],
+          ),
+        );
+      continue;
+    }
+    const facts = sorted.map(({ e }) => e.fact);
+    const current = person.id
+      ? (ctx.state.movements ?? [])
+          .filter((m) => m.associateId === person.id)
+          .map((m) => ({ date: m.date, kind: m.kind, reason: m.reason }))
+      : [];
+    const same = JSON.stringify(facts) === JSON.stringify(current);
+    sorted.forEach(({ e }, index) =>
+      plan.rows.push({
+        line: e.row.line,
+        action: same ? "igual" : current.length ? "atualiza" : "nova",
+        label: label(person, e.fact),
+        changes: [],
+        errors: [],
+        warnings:
+          !same && index === 0 && current.length
+            ? [`substitui ${current.length} entrada(s) e saída(s) de ${person.name} no app`]
+            : [],
+      }),
+    );
+    if (!same) plan.payload.push({ line: sorted[0]!.e.row.line, ...personPayload(person), movements: facts });
+  }
+  plan.rows.sort((a, b) => a.line - b.line);
   return plan;
 }
 
@@ -1156,6 +1242,8 @@ function planLife(file: ReadFile, ctx: PlanContext): PlannedFile {
       if (start && start > ctx.options.today) errors.push("início no futuro");
       if (end && end > ctx.options.today) errors.push("fim no futuro (deixe vazio enquanto vigente)");
       Object.assign(fact, { branch, started_on: start, ended_on: end ?? null, place: str(v, "place") ?? null });
+      // origem só quando a coluna vem: sem ela, o período entra como planilha e a comparação a ignora
+      if (str(v, "source")) fact.source = str(v, "source");
       label = `${showChoice(BRANCH_CHOICES, branch)} ${showDate(start)} – ${end ? showDate(end) : "vigente"}${str(v, "place") ? ` (${str(v, "place")})` : ""}`;
     } else if (kind === "exclusao") {
       const reason = str(v, "reason");
@@ -1234,7 +1322,13 @@ function planLife(file: ReadFile, ctx: PlanContext): PlannedFile {
       periodo: person.id
         ? ctx.state.life.periods
             .filter((p) => p.associateId === person.id)
-            .map((p) => ({ branch: p.branch, started_on: p.started, ended_on: p.ended, place: p.place }))
+            .map((p) => ({
+              branch: p.branch,
+              started_on: p.started,
+              ended_on: p.ended,
+              place: p.place,
+              source: p.source,
+            }))
         : [],
       exclusao: person.id
         ? ctx.state.life.exclusions
@@ -1263,7 +1357,10 @@ function planLife(file: ReadFile, ctx: PlanContext): PlannedFile {
         kind === "anotacao"
           ? [{ text: ofKind.map((r) => r.fact.text).join("\n") }]
           : ofKind.map((r) => r.fact).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-      const before = [...current[kind]].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+      const withSource = kind === "periodo" && ofKind.some((r) => r.fact.source !== undefined);
+      const before = [...current[kind]]
+        .map((fact) => (kind === "periodo" && !withSource ? { ...fact, source: undefined } : fact))
+        .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
       const same = sameFacts(facts, before);
       const replaced = current[kind].length;
       const [one, many] = LIFE_LABEL[kind];
@@ -1951,6 +2048,8 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   "vida-escoteira": planLife,
   "frequencia-jovens": planYouthAttendance,
   "frequencia-adultos": planAdultAttendance,
+  "frequencia-config": planAttendanceConfig,
+  movimentacoes: planMovements,
   "itens-controle": planItems,
   controle: planControls,
   secoes: planSections,

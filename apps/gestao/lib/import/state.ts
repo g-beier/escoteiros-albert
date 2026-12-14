@@ -7,6 +7,9 @@ import type { TaskStage } from "@/lib/tasks/model";
 export type StateSection = { id: string; branch: string; name: string; active: boolean };
 export type StatePatrol = { id: string; sectionId: string; name: string; active: boolean };
 
+/** Entrada ou saída do grupo (`associate_movements`), na ordem em que aconteceram. */
+export type StateMovement = { associateId: string; date: string; kind: string; reason: string | null };
+
 export type StatePerson = {
   id: string;
   name: string;
@@ -83,6 +86,8 @@ export type StateLifePeriod = {
   started: string;
   ended: string | null;
   place: string | null;
+  /** `associate_life_periods.source`: planilha, cadastro, automatico ou manual. */
+  source?: string;
 };
 export type StateLifeExclusion = {
   associateId: string;
@@ -139,6 +144,8 @@ export type StatePaymentMethod = StateNamed & { defaultAccount?: string | null }
 /** Mensalidades (Financeiro › Mensalidades). */
 export type StateFees = {
   settings: { dueRule: string; dueDay: number; categoryId: string | null } | null;
+  /** Registro anual na UEB (`registration_settings`). */
+  registration?: { amount: number | null; expenseCategoryId: string | null; incomeCategoryId: string | null } | null;
   years: {
     year: number;
     monthly: number;
@@ -315,6 +322,10 @@ export type StateAttendance = {
   off: { sectionId: string; day: string }[];
   sessions: { id: string; day: string; label: string | null; position: number }[];
   adult: { sessionId: string; associateId: string; mark: string }[];
+  /** Período das atividades dos jovens por ano (`attendance_periods`). */
+  periods?: { year: number; starts: string; ends: string }[];
+  /** Destaque dos adultos (`attendance_settings.adult_highlight_pct`). */
+  highlight?: number | null;
 };
 export const EMPTY_ATTENDANCE: StateAttendance = { youth: [], off: [], sessions: [], adult: [] };
 
@@ -327,6 +338,7 @@ export type ImportState = {
   links: StateLink[];
   items: StateItem[];
   statuses: StateStatus[];
+  movements?: StateMovement[];
   life: StateLife;
   inventory: StateInventory;
   finance: StateFinance;

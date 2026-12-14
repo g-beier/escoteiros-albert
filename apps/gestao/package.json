@@ -27,7 +27,8 @@
     "attendance:csv": "node --import tsx scripts/associates/frequencia-para-csv.ts",
     "scout-life:csv": "node --import tsx scripts/scout-life/planilha-para-csv.ts",
     "finance:csv": "node --import tsx scripts/finance/planilha-para-csv.ts",
-    "tasks:csv": "node --import tsx scripts/tasks/planilha-para-csv.ts"
+    "tasks:csv": "node --import tsx scripts/tasks/planilha-para-csv.ts",
+    "export:check": "node --import tsx scripts/export-check.ts"
   },
   "dependencies": {
     "@azure/identity": "^4.14.1",

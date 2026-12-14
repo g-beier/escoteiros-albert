@@ -5,6 +5,8 @@ import {
   BRANCH_CHOICES,
   CONDITION_CHOICES,
   CONTROL_STATUS_CHOICES,
+  LIFE_SOURCE_CHOICES,
+  MOVEMENT_CHOICES,
   DIRECTORATE_CHOICES,
   EXCLUSION_CHOICES,
   FUNCTION_CHOICES,
@@ -27,7 +29,14 @@ import {
   ADULT_ATTENDANCE_CHOICES,
 } from "@/lib/import/contract";
 import { EMPTY_ATTENDANCE } from "@/lib/import/state";
-import type { ImportState, StateFinance, StateStatus, StateTasks, StateTasksExtra } from "@/lib/import/state";
+import type {
+  ImportState,
+  StateFinance,
+  StateItem,
+  StateStatus,
+  StateTasks,
+  StateTasksExtra,
+} from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
 import { partText, pendingText, rangeText } from "@/lib/import/plan-tasks";
 import { writeImportCsv } from "@/lib/import/read";
@@ -179,47 +188,59 @@ export function itemsCsv(state: ImportState): string {
   );
 }
 
-/** Célula do controle no formato que `parseControlCell` lê de volta. */
+/** Célula do controle no formato que `parseControlCell` lê de volta: a curta quando ela leva tudo, senão a completa. */
 export function controlCell(status: StateStatus | undefined, valueKind: string): string {
   if (!status) return "";
   const label = showChoice(CONTROL_STATUS_CHOICES, status.status);
+  const ok = status.status === "ok";
+  const pending = status.status === "pendente";
+  const { year, statusDate: date, validUntil: until } = status;
   let text: string;
-  if (valueKind === "ano")
-    text = status.status === "ok" && status.year ? String(status.year) : [label, status.year].filter(Boolean).join(" ");
-  else if (valueKind === "data")
-    text =
-      status.status === "ok" && status.validUntil
-        ? showDate(status.validUntil)
-        : [label, showDate(status.validUntil)].filter(Boolean).join(" ");
-  else if (valueKind === "data_registro")
-    text =
-      status.status === "ok" && status.statusDate
-        ? showDate(status.statusDate)
-        : [label, showDate(status.statusDate)].filter(Boolean).join(" ");
-  else if (valueKind === "data_etapa")
-    text =
-      status.status === "pendente" && status.statusDate
-        ? showDate(status.statusDate)
-        : status.status === "ok"
-          ? "OK"
-          : label;
-  else text = [label, showDate(status.statusDate)].filter(Boolean).join(" ");
+  if (valueKind === "ano" && ok && year && !date && !until) text = String(year);
+  else if (valueKind === "data" && ok && until && !date) text = showDate(until);
+  else if (valueKind === "data_registro" && ok && date && !until) text = showDate(date);
+  else if (valueKind === "data_etapa" && pending && date && !until) text = showDate(date);
+  else if (
+    valueKind !== "data" &&
+    !until &&
+    !(valueKind === "ano" && year && date) &&
+    !(valueKind === "data_etapa" && pending && date)
+  )
+    // `<situação> [ano]` ou `<situação> [data]`: a data é a da situação (no item de data seria a validade)
+    text = [label, valueKind === "ano" ? year : "", showDate(date)].filter(Boolean).join(" ");
+  else
+    text = [
+      label,
+      valueKind === "ano" ? year : "",
+      date ? `em ${showDate(date)}` : "",
+      until ? `até ${showDate(until)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
   return status.note ? `${text} - ${status.note}` : text;
 }
+
+/** Item que, ao cadastrar a pessoa, já ganha uma situação inicial: sem situação na origem, a célula diz `vazio`. */
+const hasInitial = (item: StateItem, audience: string) => Boolean(item.audiences[audience]);
 
 /** Matriz do controle: associados ativos e os responsáveis dos jovens ativos, uma coluna por item ativo. */
 export function controlsCsv(state: ImportState): string {
   const items = state.items.filter((item) => item.active);
   const statusOf = new Map(state.statuses.map((s) => [`${s.associateId ?? s.relativeId}|${s.itemId}`, s]));
   const fixed = fileSpec("controle").columns.map((column) => column.header);
-  const people = state.people.filter((p) => p.active);
+  // Também quem saiu: as situações dele (ex.: "a remover") voltam iguais.
+  const people = state.people;
   const byId = new Map(people.map((p) => [p.id, p]));
   const rows: (string | null)[][] = [];
   // Situação que sobrou fora do público do item (a matriz também ignora) não sai.
-  const cell = (id: string, audience: string) =>
-    items.map((item) =>
-      audience in item.audiences ? controlCell(statusOf.get(`${id}|${item.id}`), item.valueKind) : "",
-    );
+  // Pioneiro: nos itens que não valem para jovem, é controlado como responsável (control_status_set).
+  const cell = (id: string, base: string, branch?: string) =>
+    items.map((item) => {
+      const audience = branch === "pioneiro" && !("jovem" in item.audiences) ? "responsavel" : base;
+      if (!(audience in item.audiences)) return "";
+      const status = statusOf.get(`${id}|${item.id}`);
+      return status ? controlCell(status, item.valueKind) : hasInitial(item, audience) ? "vazio" : "";
+    });
   for (const p of people) {
     rows.push([
       p.branch === "adulto" ? "adulto" : "jovem",
@@ -228,7 +249,7 @@ export function controlsCsv(state: ImportState): string {
       showDate(p.birth),
       "",
       "",
-      ...cell(p.id, p.branch === "adulto" ? "adulto" : "jovem"),
+      ...cell(p.id, p.branch === "adulto" ? "adulto" : "jovem", p.branch),
     ]);
   }
   // Familiares: pelo jovem de nome menor (os ids dos familiares não voltam iguais), em ordem de jovem e de nome.
@@ -333,6 +354,39 @@ export function adultAttendanceCsv(state: ImportState): string {
   return writeImportCsv(header("frequencia-adultos"), rows);
 }
 
+/** movimentacoes.csv: as entradas e saídas de cada pessoa, na ordem em que aconteceram. */
+export function movementsCsv(state: ImportState): string {
+  const people = new Map(state.people.map((p) => [p.id, p]));
+  const rows = (state.movements ?? [])
+    .map((m, index) => ({ m, p: people.get(m.associateId), index }))
+    .filter((x) => x.p)
+    .sort((a, b) => a.p!.name.localeCompare(b.p!.name, "pt-BR") || a.p!.id.localeCompare(b.p!.id) || a.index - b.index)
+    .map(({ m, p }) => [
+      p!.id,
+      p!.name,
+      showDate(p!.birth),
+      showDate(m.date),
+      showChoice(MOVEMENT_CHOICES, m.kind),
+      m.reason,
+    ]);
+  return writeImportCsv(header("movimentacoes"), rows);
+}
+
+/** frequencia-config.csv: um ano por linha (período); o destaque do grupo vai na primeira (ou num ano só com ele). */
+export function attendanceConfigCsv(state: ImportState): string {
+  const attendance = state.attendance ?? EMPTY_ATTENDANCE;
+  const periods = attendance.periods ?? [];
+  const highlight = attendance.highlight ?? null;
+  const rows: (string | null)[][] = periods.map((p, index) => [
+    String(p.year),
+    showDate(p.starts),
+    showDate(p.ends),
+    index === 0 && highlight !== null ? String(highlight) : "",
+  ]);
+  if (!rows.length && highlight !== null) rows.push([String(new Date().getFullYear()), "", "", String(highlight)]);
+  return writeImportCsv(header("frequencia-config"), rows);
+}
+
 export function lifeCsv(state: ImportState): string {
   const people = new Map(state.people.map((p) => [p.id, p]));
   const rows: (string | number | null)[][] = [];
@@ -344,7 +398,7 @@ export function lifeCsv(state: ImportState): string {
     const who = base(associateId);
     if (who) rows.push([...who, ...cells]);
   };
-  //          tipo, ramo, início, fim, outro grupo, motivo, data, título, descrição, estrela, entregue em
+  //          tipo, ramo, início, fim, outro grupo, motivo, data, título, descrição, estrela, entregue em, origem
   for (const p of state.life.periods)
     push(p.associateId, [
       "período",
@@ -358,6 +412,7 @@ export function lifeCsv(state: ImportState): string {
       "",
       "",
       "",
+      showChoice(LIFE_SOURCE_CHOICES, p.source),
     ]);
   for (const e of state.life.exclusions)
     push(e.associateId, [
@@ -580,9 +635,14 @@ export function paymentMethodsCsv(rows: PaymentMethodExport[]): string {
   );
 }
 
-/** mensalidades-config.csv: um ano por linha; o vencimento e a rubrica do grupo vão na primeira. */
-export function feeConfigCsv(fees: NonNullable<StateFinance["fees"]>, categoryCode: string | null): string {
+/** mensalidades-config.csv: um ano por linha; o vencimento, a rubrica e o registro do grupo vão na primeira. */
+export function feeConfigCsv(
+  fees: NonNullable<StateFinance["fees"]>,
+  categoryCode: string | null,
+  registrationCodes: { expense: string | null; income: string | null } = { expense: null, income: null },
+): string {
   const settings = fees.settings;
+  const registration = fees.registration;
   return writeImportCsv(
     header("mensalidades-config"),
     fees.years.map((y, index) => [
@@ -595,6 +655,9 @@ export function feeConfigCsv(fees: NonNullable<StateFinance["fees"]>, categoryCo
       index === 0 && settings ? showChoice(FEE_DUE_RULE_CHOICES, settings.dueRule) : "",
       index === 0 && settings ? String(settings.dueDay) : "",
       index === 0 ? (categoryCode ?? "") : "",
+      index === 0 && registration?.amount != null ? money(registration.amount) : "",
+      index === 0 ? (registrationCodes.expense ?? "") : "",
+      index === 0 ? (registrationCodes.income ?? "") : "",
     ]),
   );
 }
@@ -988,12 +1051,14 @@ export const EXPORTABLE = [
   "secoes",
   "itens-controle",
   "pessoas",
+  "movimentacoes",
   "funcoes",
   "responsaveis",
   "controle",
   "vida-escoteira",
   "frequencia-jovens",
   "frequencia-adultos",
+  "frequencia-config",
   "inventario-familias",
   "inventario-divisoes",
   "inventario-lotes",
