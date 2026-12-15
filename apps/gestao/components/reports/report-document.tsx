@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { RULE_PURPLE, updatedLabel } from "@/lib/associates/reports";
 import { REPORT_FONT, registerReportFonts } from "./fonts";
@@ -73,6 +73,16 @@ export function contentWidth(size: "A4" | "A3", orientation: "portrait" | "lands
   return (orientation === "portrait" ? short : long) * MM - 2 * MARGIN.x;
 }
 
+/**
+ * Página de continuação de uma parte: começa em página nova, sem o cabeçalho (logos e título). Para relatórios longos
+ * que dividem o conteúdo em páginas por conta própria: o react-pdf refaz o layout de todo o resto a cada quebra de
+ * página, então uma `<Page>` com dezenas de páginas custa o quadrado delas (Pendências: −40% dividindo por seção).
+ */
+export type ContinuedPart = { continued: ReactNode };
+
+const isContinued = (part: ReactNode | ContinuedPart): part is ContinuedPart =>
+  typeof part === "object" && part !== null && !isValidElement(part) && "continued" in part;
+
 export function ReportDocument({
   title,
   footerName,
@@ -90,8 +100,11 @@ export function ReportDocument({
   issuedOn: string;
   /** Conteúdo de um relatório de uma parte só. */
   children?: ReactNode;
-  /** Partes que começam em página nova, cada uma com o cabeçalho (ex.: Doc 10: contagem e responsáveis). */
-  parts?: ReactNode[];
+  /**
+   * Partes que começam em página nova, cada uma com o cabeçalho (ex.: Doc 10: contagem e responsáveis);
+   * `{ continued }` começa em página nova sem o cabeçalho.
+   */
+  parts?: (ReactNode | ContinuedPart)[];
   size?: "A4" | "A3";
   orientation?: "portrait" | "landscape";
 }) {
@@ -104,28 +117,34 @@ export function ReportDocument({
       author="Grupo Escoteiro Albert Schweitzer - 38º/RS"
       language="pt-BR"
     >
-      {sections.map((content, index) => (
-        <Page key={index} size={size} orientation={orientation} style={styles.page}>
-          <View style={styles.header}>
-            <View style={styles.brand}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
-              <Image src={face} style={styles.face} />
-              <View style={styles.org}>
-                <Text style={styles.region}>União dos Escoteiros do Brasil - Região do Rio Grande do Sul</Text>
-                <Text style={styles.group}>Grupo Escoteiro Albert Schweitzer - 38º/RS</Text>
+      {sections.map((section, index) => {
+        const continued = isContinued(section);
+        const content = continued ? section.continued : section;
+        return (
+          <Page key={index} size={size} orientation={orientation} style={styles.page}>
+            {continued ? null : (
+              <View style={styles.header}>
+                <View style={styles.brand}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
+                  <Image src={face} style={styles.face} />
+                  <View style={styles.org}>
+                    <Text style={styles.region}>União dos Escoteiros do Brasil - Região do Rio Grande do Sul</Text>
+                    <Text style={styles.group}>Grupo Escoteiro Albert Schweitzer - 38º/RS</Text>
+                  </View>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
+                  <Image src={wosm} style={styles.wosm} />
+                </View>
+                <Text style={styles.title}>{title}</Text>
               </View>
-              {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
-              <Image src={wosm} style={styles.wosm} />
+            )}
+            {content}
+            <View style={styles.footer} fixed>
+              <Text>{footerName}</Text>
+              <Text>Atualizado em: {updatedLabel(issuedOn)}</Text>
             </View>
-            <Text style={styles.title}>{title}</Text>
-          </View>
-          {content}
-          <View style={styles.footer} fixed>
-            <Text>{footerName}</Text>
-            <Text>Atualizado em: {updatedLabel(issuedOn)}</Text>
-          </View>
-        </Page>
-      ))}
+          </Page>
+        );
+      })}
     </Document>
   );
 }

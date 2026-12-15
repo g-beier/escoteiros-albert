@@ -400,11 +400,12 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
       // página pública que não depende de sessão nem do banco; o health check não segue redirecionamentos. Com uma
       // instância só, o App Service a troca só após 1 h doente: o alerta app-fora-do-ar avisa antes (15 min)
       healthCheckPath: '/login'
+      // sem isto o App Service Linux não gera AppServiceHTTPLogs, mesmo com a categoria ligada no diagnóstico
+      httpLoggingEnabled: true
       http20Enabled: true
       minTlsVersion: '1.2'
       scmMinTlsVersion: '1.2'
       ftpsState: 'Disabled'
-      httpLoggingEnabled: false
       vnetRouteAllEnabled: false
       appSettings: [
         { name: 'DATABASE_URL', value: '@Microsoft.KeyVault(SecretUri=${secretDatabaseUrl.properties.secretUri})' }
