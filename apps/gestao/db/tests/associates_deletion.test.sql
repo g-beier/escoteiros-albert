@@ -1,6 +1,6 @@
 -- pgTAP: excluir associado com quarentena (schema inicial). Rode com `npm run test:db`.
 begin;
-select plan(26);
+select plan(28);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -55,6 +55,17 @@ select is((select count(*)::int from public.relatives where id = :'mae'), 1, 're
 select is((select count(*)::int from public.relatives where id = :'pai'), 0, 'responsável só dele vai junto');
 select is((select count(*)::int from public.audit_events where action = 'associate.deleted' and entity_id in (:'dupla', :'outro')), 2, 'exclusão auditada');
 select is((select count(*)::int from public.associate_movements where associate_id = :'dupla'), 0, 'movimentos apagados');
+
+-- Falha no meio (pg_cron, sem ninguém olhando): sai com a chave que o alerta procura e não apaga nada.
+create function pg_temp.falha_teste() returns trigger language plpgsql as $$ begin raise exception 'falha_teste'; end; $$;
+create trigger falha_teste before delete on public.associates for each row execute function pg_temp.falha_teste();
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select public.associates_request_deletion(:'irma', 'Teste') is not null as irma_req \gset
+select tests.logout() \gset
+update public.associates set deletion_due_on = current_date where id = :'irma';
+select throws_like('select public.associates_purge_due()', '{"key": "exclusao_diaria_falhou", "args": ["falha_teste"]}', 'erro sai com a chave exclusao_diaria_falhou');
+select is((select count(*)::int from public.associates where id = :'irma'), 1, 'erro não apaga ninguém');
+drop trigger falha_teste on public.associates;
 
 select * from finish();
 rollback;

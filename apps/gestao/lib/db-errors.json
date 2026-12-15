@@ -280,6 +280,7 @@
   "evento_nao_encontrado_2": "evento \"{1}\" não encontrado",
   "evento_nao_encontrado_3": "Evento não encontrado",
   "evento_nao_encontrado_ou_sem_permissao": "Evento não encontrado ou sem permissão",
+  "exclusao_diaria_falhou": "A exclusão diária de associados em quarentena falhou: {1}",
   "explique_o_ajuste_na_observacao": "Explique o ajuste na observação",
   "familia_nao_encontrada": "Família não encontrada",
   "familiar_nao_encontrado": "familiar não encontrado",

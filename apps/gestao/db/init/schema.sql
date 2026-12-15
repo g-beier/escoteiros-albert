@@ -1342,6 +1342,9 @@ begin
     purged := purged + 1;
   end loop;
   return purged;
+-- roda sem ninguém olhando (pg_cron): qualquer erro sai com a chave, que o alerta procura no log do Postgres
+exception when others then
+  raise exception '%', public.err('exclusao_diaria_falhou', jsonb_build_array(sqlerrm));
 end;
 $$;
 

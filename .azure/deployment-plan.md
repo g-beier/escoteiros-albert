@@ -1,10 +1,11 @@
 # Azure Deployment Plan
 
-> **Status:** Planning
+> **Status:** Homologação (etapa 4) — infraestrutura provisionada e app no ar com dados fictícios; falta o corte (etapa 5)
 
 Generated: 2026-11-21, revisado com estimativa de uso. Elaborado **sem login no Azure**, a pedido do usuário.
 Escopo atual (usuário, 2026-11-22): **só ajustes do projeto de desenvolvimento, sem testes**. Não existe produção e
-todos os dados começam em 2027. Etapas 1 em diante não estão aprovadas. Nada criado no Azure.
+todos os dados começam em 2027. Atualização de 2026-12-15: etapas 1 a 3 feitas (revisão 4, opção C, com login);
+recursos criados em brazilsouth e app homologado com dados fictícios.
 Versão para os voluntários: `docs/estimativa-azure.md`.
 
 ## 1. Project Overview
@@ -173,7 +174,7 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 | ~~Cota de App Service~~ | **Resolvido em 2026-12-14:** `Microsoft.Web` registrado; cota B1 em brazilsouth = 30 |
 | Instância travada | Always On; health check em `/login`; com uma instância o App Service só a troca após 1 h, então o alerta "app fora do ar" avisa em 15 min; reiniciar pelo portal |
 | Queda no deploy (sem slots) | deploy fora do horário de uso; slots só no Standard (bem mais caro) |
-| Streaming do RSC pelo front-end do App Service | não documentado: medir no primeiro deploy (etapa 4) |
+| Streaming do RSC pelo front-end do App Service | não documentado: telas navegam normalmente desde 2026-12-14; falta conferir pelos logs se a resposta chega em partes |
 | PDF A3 e Início em 1 núcleo | **Medido na etapa 4 (2026-12-14):** PDF travava o servidor no B1. B3 + worker thread de PDF; teste local do pacote: Início em 0,4 s com 3 PDFs rodando |
 | pg_cron: reinício para carregar, consulta do alerta | runbook manda reiniciar uma vez; conferir a consulta do alerta com uma falha provocada (etapa 4) |
 | Credencial de admin no SSH | só na sessão (`read -rs`), nunca nas configurações; leitura do segredo só para quem opera |
@@ -183,7 +184,8 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 
 ## 6. Provisioning Limit Checklist
 
-O template exige esta tabela completa antes da aprovação final. Sem login ela fica pendente e bloqueia a etapa 3.
+O template exige esta tabela completa antes da aprovação final. Os recursos foram criados pelo `azd provision`
+(etapa 3, 2026-12-14) sem esbarrar em cota; as linhas "pendente" abaixo ficaram sem conferência formal.
 
 | Resource Type | Number to Deploy | Total After Deployment | Limit/Quota | Notes |
 |---|--:|---|---|---|
@@ -206,8 +208,8 @@ O template exige esta tabela completa antes da aprovação final. Sem login ela 
 - [x] Estimar uso e dimensionar
 - [x] Instalar `az` e `azd`
 - [x] **Usuário aprova etapa 0**
-- [ ] **Usuário aprova etapa 1**
-- [ ] **Usuário aprova o plano final (após etapa 2)**
+- [x] **Usuário aprova etapa 1**
+- [x] **Usuário aprova o plano final (após etapa 2)** (implícita: provisionou em 2026-12-14)
 
 ### Etapa 0: ajustes de desenvolvimento (aprovada em 2026-11-22, sem testes)
 - [x] Validação do destino depois do login
@@ -252,22 +254,26 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [x] Ativar o crédito; login; confirmar assinatura com o usuário (2026-12-14; saldo a ver em microsoftazuresponsorships.com)
 - [x] Políticas e capacidade do B1ms (2026-12-14)
 - [x] `Microsoft.Web` e `Microsoft.Quota` registrados; cota B1 = 30 (2026-12-14)
-- [ ] Registrar os demais provedores (`DBforPostgreSQL`, `KeyVault`, `Storage`, `OperationalInsights`, `Insights`, `Network`, `ManagedIdentity`) e completar a seção 6
+- [x] Registrar os demais provedores (o `azd provision` registrou ao criar; seção 6 sem conferência formal das cotas)
 - [x] Orçamento e alertas no Bicep (2026-12-14)
-- [ ] Aprovação final do plano
+- [x] Aprovação final do plano
 
 ### Etapa 3: validar e provisionar (~meio dia)
-- [ ] Status "Ready for Validation", depois azure-validate e `azd provision --preview`
-- [ ] `azd provision`, reiniciar o Postgres (pg_cron), `infra/scripts/github-setup.sh`, deploy pelo botão, `setup` e `bootstrap` pelo SSH
+- [x] `azd provision --preview` e `azd provision` (2026-12-14)
+- [x] Reiniciar o Postgres (pg_cron), `infra/scripts/github-setup.sh`, deploy pelo botão, `setup` e `bootstrap` pelo SSH (2026-12-14)
 
 ### Etapa 4: homologar com dados fictícios (~meio dia + 1 semana de observação)
 - [x] Login (2026-12-14, após corrigir o segredo do OAuth); carga fictícia pelo ZIP (nomes e nascimentos trocados)
-- [ ] Um fluxo por módulo, os 3 PDFs: primeira rodada no B1 lenta (PDF trava o servidor) → B3 + worker; refazer após o deploy
-- [ ] Logs HTTP por URL ligados (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs
+- [x] Um fluxo por módulo, os 3 PDFs: primeira rodada no B1 lenta (PDF trava o servidor) → B3 + worker (#39) e paginação nova do react-pdf (#40); refeito em 2026-12-15, usuário considerou bom
+- [x] Logs HTTP por URL ligados (#40) (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs
 - [x] Deploy pelo botão: 3 min 42 s (2026-12-15, run 49438260582)
-- [ ] CPU do B3 (2026-12-15): sem cota nem throttling (`cfs_quota_us -1`, `nr_throttled 0`), mas o núcleo é ~8× mais lento que um Mac M (bench de laço: 4,1 s contra 0,49 s); PDFs otimizados com o motor de paginação novo do react-pdf, layout contínuo igual (local: Pendências 1.170 → ~600 ms, Inventário 1.530 → ~920 ms, mês do Ações 700 → 350 ms); depois testar P0v3 por 1 h
-- [ ] Telas: Início e Ações 2,5–6 s eram SQL (RLS chamando `can_read_*` por linha, `task_is_mine` refazendo as áreas por ação); local `task_rows` 270 → 8 ms, Início 400 → 90 ms. Aplicar `db/changes/2026-12-15-*` pelo SSH (`maintenance.mjs apply`) depois do deploy e medir de novo
-- [ ] Streaming do RSC, memória (PDF A3), tempo de deploy, alertas (derrubar o app; provocar erro no `purge`)
+- [x] CPU do B3 (2026-12-15): sem cota nem throttling (`cfs_quota_us -1`, `nr_throttled 0`), mas o núcleo é ~8× mais lento que um Mac M (bench de laço: 4,1 s contra 0,49 s); PDFs otimizados com o motor de paginação novo do react-pdf, layout contínuo igual (local: Pendências 1.170 → ~600 ms, Inventário 1.530 → ~920 ms, mês do Ações 700 → 350 ms); depois testar P0v3 por 1 h (opcional; desempenho atual aceito)
+- [x] Telas: Início e Ações 2,5–6 s eram SQL (RLS chamando `can_read_*` por linha, `task_is_mine` refazendo as áreas por ação); local `task_rows` 270 → 8 ms, Início 400 → 90 ms. Aplicado em 2026-12-15: deploy do `e38e0232` (#41; o pacote anterior não tinha `apply`) e `maintenance.mjs apply` dos dois arquivos pelo SSH, na ordem. Usuário confirmou melhora no Início, Ações e troca de módulos; medição pelos logs não feita
+- [ ] **Alertas (2026-12-15):**
+  - "Fora do ar": app parado 20 min sem e-mail. Com o app parado não há `HealthCheckStatus` (sem dado, não 0) e alerta de métrica não dispara sem dado: ele só pega app rodando que responde mal. Falta decidir o teste de disponibilidade externo (Application Insights standard test em `/login`) e testar o alerta atual apontando o health check para um caminho 404 por ~20 min.
+  - Exclusão diária: job temporário no pg_cron com `associates_purge_due(1)` falhou e o erro chegou ao Log Analytics em 2–4 min (`errorLevel_s = ERROR`, texto em `Message`). Mas um erro de dentro da função não cita o nome dela e o log não traz `STATEMENT`: a função passa a sair com a chave `exclusao_diaria_falhou` (`db/changes/2026-12-15-3-exclusao-diaria-erro.sql`) e o alerta procura a chave. Falta: deploy + `apply` + `azd provision`, juntos com as próximas mudanças; conferir se o e-mail do teste chegou.
+- [ ] **Memória:** gerar a linha do tempo A3 do Ações algumas vezes e olhar a memória do App Service no portal
+- [ ] Streaming do RSC pelos logs (opcional)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
 ### Etapa 5: corte (~1 dia)
@@ -291,7 +297,13 @@ Esforços são estimativas de trabalho, não prazos. Deploy pelo GitHub Actions 
 
 ## 9. Next Steps
 
-> Current: Planning, revisão 4 (opção C) escrita e validada localmente; etapa 2 (provedores) e aprovação final pendentes.
+> Current (2026-12-15): etapa 4 quase concluída. Próximos, nesta ordem:
+> 1. Pedir o DNS de `app.escoteirosalbert.com.br` (CNAME + TXT `asuid.app`) a quem administra o domínio: a espera não depende de nós.
+> 2. Testar os alertas (~15 min) e a memória com o PDF A3.
+> 3. Ensaiar o restore do backup em servidor temporário (confirmar antes de criar e de apagar).
+> 4. Etapa 5: certificado, OAuth com o domínio novo, CORS do Blob, banco vazio, primeiro administrador, cadastros de 2027.
+>
+> Pool de conexões (`DATABASE_POOL_MAX`, padrão 5) e créditos de CPU do B1ms (métrica "CPU Credits Remaining") são os primeiros limites se o uso simultâneo crescer; subir o pool não precisa de deploy.
 
 Perguntas em aberto:
 1. Movimentações de material por ano e frequência de acesso (hoje suposições).
