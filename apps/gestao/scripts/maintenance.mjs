@@ -6,6 +6,8 @@
 //   node scripts/maintenance.mjs bootstrap   primeiro administrador e o grupo (só num banco sem grupo)
 //   node scripts/maintenance.mjs cron        agenda no pg_cron a exclusão diária de associados em quarentena (06:15 UTC)
 //   node scripts/maintenance.mjs purge       roda essa exclusão agora
+//   node scripts/maintenance.mjs apply <arquivo>
+//                                             aplica uma mudança de schema de db/changes (idempotente, numa transação)
 //
 // Variáveis (no SSH, coladas na sessão e nunca gravadas no app):
 //   DATABASE_ADMIN_URL      o dono dos objetos (administrador do servidor), com sslmode=verify-full no Azure
@@ -16,7 +18,8 @@
 //
 // Nada aqui imprime senhas, URLs de conexão ou dados do grupo.
 import { execFileSync } from "node:child_process";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
@@ -122,7 +125,28 @@ async function purge() {
   }
 }
 
+/**
+ * Mudança de schema num banco já inicializado: um arquivo de db/changes (o schema.sql já traz o mesmo para bancos
+ * novos). Os arquivos são idempotentes (`create or replace`, `drop … if exists`) e trazem o próprio begin/commit, então
+ * rodar de novo não estraga nada e um erro no meio não deixa nada pela metade.
+ */
+async function apply() {
+  const name = process.argv[3];
+  if (!name) throw new Error("Informe o arquivo: node scripts/maintenance.mjs apply db/changes/<arquivo>.sql");
+  // só arquivos da pasta db/changes do pacote, pelo nome (aceita o caminho ou só o nome)
+  const file = join(here, "..", "db", "changes", basename(name));
+  const text = readFileSync(file, "utf8");
+  const sql = connect();
+  try {
+    await sql.unsafe(text);
+    console.log(`Mudança aplicada: ${basename(file)}.`);
+  } finally {
+    await sql.end();
+  }
+}
+
 const commands = {
+  apply,
   setup,
   status: () => runDatabase("status"),
   bootstrap,

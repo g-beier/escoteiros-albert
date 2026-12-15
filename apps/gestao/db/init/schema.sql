@@ -727,6 +727,22 @@ $$;
 
 
 --
+-- Name: quarantined_associate_ids(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- Associados em quarentena nos grupos do usuário, de uma vez (para as políticas; ver my_group_ids).
+CREATE FUNCTION public.quarantined_associate_ids() RETURNS uuid[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(array_agg(a.id), '{}'::uuid[])
+  from public.associates a
+  where a.deletion_due_on is not null
+    and a.group_id in (select m.group_id from public.memberships m where m.user_id = auth.uid());
+$$;
+
+
+--
 -- Name: associate_snapshot(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1281,7 +1297,7 @@ CREATE FUNCTION public.associates_my_control_directorates(p_group_id uuid) RETUR
   from public.task_areas a
   cross join lateral unnest(a.control_directorates) d(directorate)
   where public.can_read_associates(p_group_id) and a.group_id = p_group_id
-    and a.id = any(public.tasks_my_areas(p_group_id));
+    and a.id = any((select public.tasks_my_areas(p_group_id))::uuid[]);
 $$;
 
 
@@ -8721,6 +8737,30 @@ $$;
 
 
 --
+-- Name: my_group_ids(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- Grupos em que o usuário passa numa checagem (as mesmas funções can_*). As políticas comparam
+-- `group_id = ANY ((SELECT my_group_ids(...)))`: o subselect sem coluna da linha é calculado uma vez por consulta,
+-- em vez de chamar can_read_*(group_id) (security definer, ~25 µs) em cada linha.
+CREATE FUNCTION public.my_group_ids(p_check text) RETURNS uuid[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(array_agg(m.group_id), '{}'::uuid[])
+  from public.memberships m
+  where m.user_id = auth.uid() and case p_check
+    when 'read_finance' then public.can_read_finance(m.group_id)
+    when 'read_tasks' then public.can_read_tasks(m.group_id)
+    when 'read_associates' then public.can_read_associates(m.group_id)
+    when 'read_inventory' then public.can_read_inventory(m.group_id)
+    when 'edit_group' then public.can_edit_group(m.group_id)
+    when 'member' then true
+  end;
+$$;
+
+
+--
 -- Name: module_role_of(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12242,16 +12282,9 @@ CREATE FUNCTION public.task_is_mine(p_task_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select exists (
-    select 1 from public.tasks t join public.task_responsibles r on r.task_id = t.id
-    where t.id = p_task_id and (
-      r.associate_id = public.tasks_my_associate(t.group_id)
-      or r.area_id = any(public.tasks_my_areas(t.group_id))
-      or (r.service and exists (
-        select 1 from public.task_plan_months pm
-        join public.task_areas ar on ar.section_id = pm.service_section_id
-        where pm.plan_id = t.plan_id and ar.id = any(public.tasks_my_areas(t.group_id))))));
+  select coalesce((select r.mine from public.task_rows r where r.id = p_task_id), false);
 $$;
+
 
 
 --
@@ -12445,22 +12478,26 @@ $$;
 
 
 --
--- Name: task_responsibles_json(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_responsibles_rows(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_responsibles_json(p_task_id uuid) RETURNS jsonb
+-- Responsáveis de todas as ações que o usuário lê, de uma vez (a task_rows junta por task_id); security definer para
+-- mostrar o nome do adulto a quem lê as Ações sem ler os Associados.
+CREATE FUNCTION public.task_responsibles_rows() RETURNS TABLE(task_id uuid, responsibles jsonb)
     LANGUAGE sql STABLE SECURITY DEFINER
+    ROWS 300
     SET search_path TO ''
     AS $$
-  select coalesce(jsonb_agg(jsonb_build_object('associate_id', r.associate_id, 'area_id', r.area_id,
+  select r.task_id, jsonb_agg(jsonb_build_object('associate_id', r.associate_id, 'area_id', r.area_id,
       'service', r.service,
       'label', case when r.service then 'Seção de serviço' else coalesce(ar.short, nullif(trim(a.nickname), ''), split_part(trim(a.name), ' ', 1)) end,
       'name', case when r.service then 'Seção de serviço' else coalesce(ar.name, a.name) end,
-      'color', ar.color, 'section_id', ar.section_id) order by r.position), '[]')
+      'color', ar.color, 'section_id', ar.section_id) order by r.position)
   from public.task_responsibles r
   left join public.associates a on a.id = r.associate_id
   left join public.task_areas ar on ar.id = r.area_id
-  where r.task_id = p_task_id and public.can_read_tasks(r.group_id);
+  where r.group_id = any((select public.my_group_ids('read_tasks'))::uuid[])
+  group by r.task_id;
 $$;
 
 
@@ -12794,6 +12831,21 @@ $$;
 
 
 --
+-- Name: tasks_me(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+-- O usuário em cada grupo: o adulto ligado ao acesso e as áreas das Ações em que responde.
+CREATE FUNCTION public.tasks_me() RETURNS TABLE(group_id uuid, associate_id uuid, areas uuid[])
+    LANGUAGE sql STABLE SECURITY DEFINER
+    ROWS 1
+    SET search_path TO ''
+    AS $$
+  select m.group_id, m.associate_id, public.tasks_my_areas(m.group_id)
+  from public.memberships m where m.user_id = auth.uid();
+$$;
+
+
+--
 -- Name: tasks_my_areas(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12831,7 +12883,7 @@ CREATE FUNCTION public.tasks_my_home_alert_modules(p_group_id uuid) RETURNS text
   from public.task_areas a
   cross join lateral unnest(a.home_alert_modules) m(module)
   where public.is_group_member(p_group_id) and a.group_id = p_group_id
-    and a.id = any(public.tasks_my_areas(p_group_id));
+    and a.id = any((select public.tasks_my_areas(p_group_id))::uuid[]);
 $$;
 
 
@@ -15600,7 +15652,7 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     t.created_by,
     t.created_at,
     t.updated_at,
-    r.responsibles,
+    COALESCE(rs.responsibles, '[]'::jsonb) AS responsibles,
     t.unit,
     t.group_line,
     t.due_kind,
@@ -15614,9 +15666,15 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     COALESCE(( SELECT array_agg(s.section_id) AS array_agg
            FROM public.task_sections s
           WHERE (s.task_id = t.id)), '{}'::uuid[]) AS section_ids,
-    public.task_is_mine(t.id) AS mine,
+    COALESCE(( SELECT true AS bool
+           FROM public.task_responsibles mr
+          WHERE ((mr.task_id = t.id) AND ((mr.associate_id = me.associate_id) OR (mr.area_id = ANY (me.areas)) OR (mr.service AND (EXISTS ( SELECT 1
+                   FROM (public.task_plan_months pm
+                     JOIN public.task_areas ar ON ((ar.section_id = pm.service_section_id)))
+                  WHERE ((pm.plan_id = t.plan_id) AND (ar.id = ANY (me.areas))))))))
+         LIMIT 1), false) AS mine,
     public.inventory_search_normalize(concat_ws(' '::text, t.title, t.short, e.title, e.short, e.theme, t.notes, ( SELECT string_agg(concat_ws(' '::text, (x.value ->> 'label'::text), (x.value ->> 'name'::text)), ' '::text) AS string_agg
-           FROM jsonb_array_elements(r.responsibles) x(value)))) AS search_text,
+           FROM jsonb_array_elements(rs.responsibles) x(value)))) AS search_text,
     t.pending_fields,
     COALESCE(e.pending_fields, '{}'::text[]) AS event_pending_fields,
     COALESCE(( SELECT jsonb_agg(jsonb_build_object('starts_on', a.starts_on, 'ends_on', a.ends_on) ORDER BY a.starts_on) AS jsonb_agg
@@ -15627,10 +15685,11 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
     t.review_status,
     e.theme AS event_theme
-   FROM (((public.tasks t
+   FROM ((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
-     CROSS JOIN LATERAL ( SELECT public.task_responsibles_json(t.id) AS responsibles) r);
+     LEFT JOIN public.tasks_me() me(group_id, associate_id, areas) ON ((me.group_id = t.group_id)))
+     LEFT JOIN public.task_responsibles_rows() rs(task_id, responsibles) ON ((rs.task_id = t.id)));
 
 
 --
@@ -19787,28 +19846,28 @@ ALTER TABLE public.associates ENABLE ROW LEVEL SECURITY;
 -- Name: associate_life_events associates readers read life events; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "associates readers read life events" ON public.associate_life_events FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "associates readers read life events" ON public.associate_life_events FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_life_exclusions associates readers read life exclusions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "associates readers read life exclusions" ON public.associate_life_exclusions FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "associates readers read life exclusions" ON public.associate_life_exclusions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_life_periods associates readers read life periods; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "associates readers read life periods" ON public.associate_life_periods FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "associates readers read life periods" ON public.associate_life_periods FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_stars associates readers read stars; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "associates readers read stars" ON public.associate_stars FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "associates readers read stars" ON public.associate_stars FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
@@ -19881,14 +19940,14 @@ ALTER TABLE public.donation_signatures ENABLE ROW LEVEL SECURITY;
 -- Name: debt_accounts editors read debt accounts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "editors read debt accounts" ON public.debt_accounts FOR SELECT USING (public.can_edit_group(group_id));
+CREATE POLICY "editors read debt accounts" ON public.debt_accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('edit_group'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: debts editors read debts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "editors read debts" ON public.debts FOR SELECT USING (public.can_edit_group(group_id));
+CREATE POLICY "editors read debts" ON public.debts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('edit_group'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -19961,42 +20020,42 @@ ALTER TABLE public.fee_year_settings ENABLE ROW LEVEL SECURITY;
 -- Name: fee_adult_payers finance readers read adult payers; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read adult payers" ON public.fee_adult_payers FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "finance readers read adult payers" ON public.fee_adult_payers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: associates finance readers read associates; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read associates" ON public.associates FOR SELECT USING ((public.can_read_finance(group_id) AND (deletion_due_on IS NULL)));
+CREATE POLICY "finance readers read associates" ON public.associates FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND (deletion_due_on IS NULL)));
 
 
 --
 -- Name: donation_receipt_waivers finance readers read donation receipt waivers; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation receipt waivers" ON public.donation_receipt_waivers FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "finance readers read donation receipt waivers" ON public.donation_receipt_waivers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: donation_receipts finance readers read donation receipts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation receipts" ON public.donation_receipts FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "finance readers read donation receipts" ON public.donation_receipts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: donation_signatures finance readers read donation signatures; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation signatures" ON public.donation_signatures FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "finance readers read donation signatures" ON public.donation_signatures FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: registration_settings finance readers read registration settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read registration settings" ON public.registration_settings FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "finance readers read registration settings" ON public.registration_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20069,91 +20128,91 @@ ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 -- Name: accounts members read accounts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read accounts" ON public.accounts FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read accounts" ON public.accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: associate_functions members read associate functions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate functions" ON public.associate_functions FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read associate functions" ON public.associate_functions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_movements members read associate movements; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate movements" ON public.associate_movements FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read associate movements" ON public.associate_movements FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_moves members read associate moves; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate moves" ON public.associate_moves FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read associate moves" ON public.associate_moves FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associates members read associates; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associates" ON public.associates FOR SELECT USING ((public.can_read_associates(group_id) AND (deletion_due_on IS NULL)));
+CREATE POLICY "members read associates" ON public.associates FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (deletion_due_on IS NULL)));
 
 
 --
 -- Name: categories members read categories; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read categories" ON public.categories FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read categories" ON public.categories FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: control_item_audiences members read control item audiences; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control item audiences" ON public.control_item_audiences FOR SELECT USING (public.can_read_associates(group_id));
+CREATE POLICY "members read control item audiences" ON public.control_item_audiences FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: control_items members read control items; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control items" ON public.control_items FOR SELECT USING (public.can_read_associates(group_id));
+CREATE POLICY "members read control items" ON public.control_items FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: control_statuses members read control statuses; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control statuses" ON public.control_statuses FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read control statuses" ON public.control_statuses FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: ledger_entries members read entries; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read entries" ON public.ledger_entries FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read entries" ON public.ledger_entries FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: entry_attachments members read entry attachments; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read entry attachments" ON public.entry_attachments FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read entry attachments" ON public.entry_attachments FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: fee_associate_prices members read fee associate prices; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee associate prices" ON public.fee_associate_prices FOR SELECT USING ((public.can_read_finance(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read fee associate prices" ON public.fee_associate_prices FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_exemptions members read fee exemptions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT USING ((public.can_read_finance(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
@@ -20162,42 +20221,42 @@ CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT 
 
 CREATE POLICY "members read fee record splits" ON public.fee_record_splits FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.fee_records r
-  WHERE ((r.id = fee_record_splits.fee_record_id) AND public.can_read_finance(r.group_id)))));
+  WHERE ((r.id = fee_record_splits.fee_record_id) AND (r.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_records members read fee records; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee records" ON public.fee_records FOR SELECT USING ((public.can_read_finance(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read fee records" ON public.fee_records FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_settings members read fee settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee settings" ON public.fee_settings FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read fee settings" ON public.fee_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: fee_year_settings members read fee year settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee year settings" ON public.fee_year_settings FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read fee year settings" ON public.fee_year_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: groups members read groups; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read groups" ON public.groups FOR SELECT USING (public.is_group_member(id));
+CREATE POLICY "members read groups" ON public.groups FOR SELECT USING ((id = ANY (( SELECT public.my_group_ids('member'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: import_profiles members read import profiles; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read import profiles" ON public.import_profiles FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read import profiles" ON public.import_profiles FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20211,77 +20270,77 @@ CREATE POLICY "members read indicators" ON public.planning_indicators FOR SELECT
 -- Name: inventory_counts members read inventory counts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory counts" ON public.inventory_counts FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory counts" ON public.inventory_counts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_families members read inventory families; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory families" ON public.inventory_families FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory families" ON public.inventory_families FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_locations members read inventory locations; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory locations" ON public.inventory_locations FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory locations" ON public.inventory_locations FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_lots members read inventory lots; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory lots" ON public.inventory_lots FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory lots" ON public.inventory_lots FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_material_positions members read inventory material positions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory material positions" ON public.inventory_material_positions FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory material positions" ON public.inventory_material_positions FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_materials members read inventory materials; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory materials" ON public.inventory_materials FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory materials" ON public.inventory_materials FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_movements members read inventory movements; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory movements" ON public.inventory_movements FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory movements" ON public.inventory_movements FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: inventory_units members read inventory units; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read inventory units" ON public.inventory_units FOR SELECT USING (public.can_read_inventory(group_id));
+CREATE POLICY "members read inventory units" ON public.inventory_units FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: memberships members read memberships; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read memberships" ON public.memberships FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "members read memberships" ON public.memberships FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('member'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: patrols members read patrols; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read patrols" ON public.patrols FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "members read patrols" ON public.patrols FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('member'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: payment_methods members read payment methods; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20290,7 +20349,7 @@ CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELEC
 
 CREATE POLICY "members read reconciliation links" ON public.reconciliation_links FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.statement_lines l
-  WHERE ((l.id = reconciliation_links.statement_line_id) AND public.can_read_finance(l.group_id)))));
+  WHERE ((l.id = reconciliation_links.statement_line_id) AND (l.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
@@ -20299,42 +20358,42 @@ CREATE POLICY "members read reconciliation links" ON public.reconciliation_links
 
 CREATE POLICY "members read reconciliation rejections" ON public.reconciliation_rejections FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.statement_lines l
-  WHERE ((l.id = reconciliation_rejections.statement_line_id) AND public.can_read_finance(l.group_id)))));
+  WHERE ((l.id = reconciliation_rejections.statement_line_id) AND (l.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
 -- Name: relative_links members read relative links; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read relative links" ON public.relative_links FOR SELECT USING ((public.can_read_associates(group_id) AND ((associate_id IS NULL) OR (NOT public.associate_quarantined(associate_id)))));
+CREATE POLICY "members read relative links" ON public.relative_links FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: relatives members read relatives; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read relatives" ON public.relatives FOR SELECT USING (public.can_read_associates(group_id));
+CREATE POLICY "members read relatives" ON public.relatives FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: entry_sale_draws members read sale draws; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read sale draws" ON public.entry_sale_draws FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read sale draws" ON public.entry_sale_draws FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: entry_sale_items members read sale items; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read sale items" ON public.entry_sale_items FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read sale items" ON public.entry_sale_items FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: sections members read sections; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read sections" ON public.sections FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "members read sections" ON public.sections FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('member'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20343,21 +20402,21 @@ CREATE POLICY "members read sections" ON public.sections FOR SELECT USING (publi
 
 CREATE POLICY "members read splits" ON public.entry_splits FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.ledger_entries e
-  WHERE ((e.id = entry_splits.entry_id) AND public.can_read_finance(e.group_id)))));
+  WHERE ((e.id = entry_splits.entry_id) AND (e.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
 -- Name: statement_imports members read statement imports; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read statement imports" ON public.statement_imports FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read statement imports" ON public.statement_imports FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: statement_lines members read statement lines; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read statement lines" ON public.statement_lines FOR SELECT USING (public.can_read_finance(group_id));
+CREATE POLICY "members read statement lines" ON public.statement_lines FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20414,7 +20473,7 @@ ALTER TABLE public.reconciliation_rejections ENABLE ROW LEVEL SECURITY;
 -- Name: registration_renewal_reviews registration_renewal_read; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY registration_renewal_read ON public.registration_renewal_reviews FOR SELECT TO authenticated USING (public.can_read_associates(group_id));
+CREATE POLICY registration_renewal_read ON public.registration_renewal_reviews FOR SELECT TO authenticated USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20466,7 +20525,7 @@ ALTER TABLE public.revenue_invoice_groups ENABLE ROW LEVEL SECURITY;
 -- Name: revenue_invoice_groups revenue_invoice_groups_read; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY revenue_invoice_groups_read ON public.revenue_invoice_groups FOR SELECT TO authenticated USING (public.can_read_finance(group_id));
+CREATE POLICY revenue_invoice_groups_read ON public.revenue_invoice_groups FOR SELECT TO authenticated USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20479,7 +20538,7 @@ ALTER TABLE public.revenue_invoices ENABLE ROW LEVEL SECURITY;
 -- Name: revenue_invoices revenue_invoices_read; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY revenue_invoices_read ON public.revenue_invoices FOR SELECT TO authenticated USING (public.can_read_finance(group_id));
+CREATE POLICY revenue_invoices_read ON public.revenue_invoices FOR SELECT TO authenticated USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -20636,147 +20695,147 @@ ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 -- Name: task_display_settings tasks readers read display settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read display settings" ON public.task_display_settings FOR SELECT TO authenticated USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read display settings" ON public.task_display_settings FOR SELECT TO authenticated USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_area_members tasks readers read task_area_members; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_area_members" ON public.task_area_members FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_area_members" ON public.task_area_members FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_areas tasks readers read task_areas; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_areas" ON public.task_areas FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_areas" ON public.task_areas FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_attendance tasks readers read task_attendance; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_attendance" ON public.task_attendance FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_attendance" ON public.task_attendance FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_checks tasks readers read task_checks; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_checks" ON public.task_checks FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_checks" ON public.task_checks FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_event_alternatives tasks readers read task_event_alternatives; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_event_alternatives" ON public.task_event_alternatives FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_event_alternatives" ON public.task_event_alternatives FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_event_parts tasks readers read task_event_parts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_event_parts" ON public.task_event_parts FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_event_parts" ON public.task_event_parts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_event_sections tasks readers read task_event_sections; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_event_sections" ON public.task_event_sections FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_event_sections" ON public.task_event_sections FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_events tasks readers read task_events; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_events" ON public.task_events FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_events" ON public.task_events FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_organizers tasks readers read task_organizers; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_organizers" ON public.task_organizers FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_organizers" ON public.task_organizers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_origins tasks readers read task_origins; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_origins" ON public.task_origins FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_origins" ON public.task_origins FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_people tasks readers read task_people; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_people" ON public.task_people FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_people" ON public.task_people FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_plan_months tasks readers read task_plan_months; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_plan_months" ON public.task_plan_months FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_plan_months" ON public.task_plan_months FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_plans tasks readers read task_plans; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_plans" ON public.task_plans FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_plans" ON public.task_plans FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_responsible_aliases tasks readers read task_responsible_aliases; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_responsible_aliases" ON public.task_responsible_aliases FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_responsible_aliases" ON public.task_responsible_aliases FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_responsibles tasks readers read task_responsibles; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_responsibles" ON public.task_responsibles FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_responsibles" ON public.task_responsibles FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_sections tasks readers read task_sections; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_sections" ON public.task_sections FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_sections" ON public.task_sections FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_space_bookings tasks readers read task_space_bookings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_space_bookings" ON public.task_space_bookings FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_space_bookings" ON public.task_space_bookings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_spaces tasks readers read task_spaces; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_spaces" ON public.task_spaces FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_spaces" ON public.task_spaces FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_stages tasks readers read task_stages; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_stages" ON public.task_stages FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read task_stages" ON public.task_stages FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: tasks tasks readers read tasks; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read tasks" ON public.tasks FOR SELECT USING (public.can_read_tasks(group_id));
+CREATE POLICY "tasks readers read tasks" ON public.tasks FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -23630,6 +23689,23 @@ GRANT ALL ON FUNCTION public.task_is_mine(p_task_id uuid) TO authenticated;
 
 
 --
+-- Name: FUNCTION my_group_ids(p_check text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.my_group_ids(p_check text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_group_ids(p_check text) TO authenticated;
+
+
+--
+-- Name: FUNCTION quarantined_associate_ids(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.quarantined_associate_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.quarantined_associate_ids() TO authenticated;
+
+
+
+--
 -- Name: FUNCTION task_organizer_delete(p_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -23686,11 +23762,11 @@ GRANT ALL ON FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_y
 
 
 --
--- Name: FUNCTION task_responsibles_json(p_task_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_responsibles_rows(); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_responsibles_json(p_task_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_responsibles_json(p_task_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_responsibles_rows() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_responsibles_rows() TO authenticated;
 
 
 --
@@ -23744,6 +23820,14 @@ REVOKE ALL ON FUNCTION public.tasks_audit(p_group_id uuid, p_action text, p_type
 --
 
 REVOKE ALL ON FUNCTION public.tasks_contributor_review() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tasks_me(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.tasks_me() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.tasks_me() TO authenticated;
 
 
 --
@@ -24695,13 +24779,13 @@ ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_adult_marks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "associates readers read youth attendance" ON public.attendance_youth_marks FOR SELECT
-  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read section off days" ON public.attendance_section_off FOR SELECT
-  USING (public.can_read_associates(group_id));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "associates readers read attendance sessions" ON public.attendance_sessions FOR SELECT
-  USING (public.can_read_associates(group_id));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "associates readers read adult attendance" ON public.attendance_adult_marks FOR SELECT
-  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 
 GRANT SELECT ON TABLE public.attendance_youth_marks TO authenticated;
 GRANT SELECT ON TABLE public.attendance_section_off TO authenticated;
@@ -25197,7 +25281,7 @@ ALTER TABLE ONLY public.attendance_periods
     ADD CONSTRAINT attendance_periods_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_periods ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read attendance periods" ON public.attendance_periods FOR SELECT
-  USING (public.can_read_associates(group_id));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.attendance_periods TO authenticated;
 
 --
@@ -25258,7 +25342,7 @@ ALTER TABLE ONLY public.attendance_settings
     ADD CONSTRAINT attendance_settings_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_settings ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read attendance settings" ON public.attendance_settings FOR SELECT
-  USING (public.can_read_associates(group_id));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.attendance_settings TO authenticated;
 
 --
@@ -25312,7 +25396,7 @@ ALTER TABLE ONLY public.attendance_absence_acks
     ADD CONSTRAINT attendance_absence_acks_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_absence_acks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read absence acks" ON public.attendance_absence_acks FOR SELECT
-  USING ((public.can_read_associates(group_id) AND (NOT public.associate_quarantined(associate_id))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 GRANT SELECT ON TABLE public.attendance_absence_acks TO authenticated;
 
 --
