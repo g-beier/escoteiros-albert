@@ -347,8 +347,8 @@ export function ProgramReport({
   issuedOn,
   pages,
   months,
-  sectionFill,
-  sectionName,
+  sectionFills,
+  sectionNames,
   legend,
   today,
 }: {
@@ -358,11 +358,14 @@ export function ProgramReport({
   issuedOn: string;
   pages: ProgramPage[];
   months: PlanMonth[];
-  sectionFill: (id: string) => string;
-  sectionName: (id: string) => string;
+  /** Cor e nome por id de seção: mapas (não funções), para o PDF poder ser gerado na worker (lib/server/reports.ts). */
+  sectionFills: Record<string, string>;
+  sectionNames: Record<string, string>;
   legend: { label: string; color: string }[];
 }) {
   const width = contentWidth("A3", "landscape");
+  const sectionFill = (id: string) => sectionFills[id] ?? AREA_COLOR_FILL.azul;
+  const sectionName = (id: string) => sectionNames[id] ?? "";
   return (
     <ReportDocument
       title={title}

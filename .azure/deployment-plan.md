@@ -18,6 +18,11 @@ Versão para os voluntários: `docs/estimativa-azure.md`.
 desenho com Container Apps (~US$ 64/mês, ver 5.1), cuja VNet própria custava ~US$ 26/mês só em balanceador e IPs.
 Detalhe para os voluntários em `docs/estimativa-azure.md` (versão 5).
 
+**Revisão 5 (2026-12-14, homologação):** o B1 travava com PDFs (CPU em 99%, respostas de 12–55 s, um núcleo) e não
+serve a cinco pessoas juntas. Decidido: **B3** (4 núcleos, 7 GB, US$ 59,13/mês) + PDFs numa worker thread
+(`lib/server/reports.ts`), total ~US$ 93/mês (~US$ 1.110/ano, 56% do crédito). Teto aceito: ~US$ 150/mês. Avisos do
+orçamento em US$ 75, 100, 125 e 140 (base 125: 60/80/100/112%).
+
 ## 2. Requirements
 
 | Atributo | Valor | Origem |
@@ -108,13 +113,13 @@ custo (seção 4.5) e virou só uma medida de uso.
 
 | Item | US$/mês |
 |---|--:|
-| App Service B1 Linux (US$ 0,02/h) | 14,60 |
+| App Service B3 Linux (revisão 5; o B1 era 14,60) | 59,13 |
 | Postgres B1ms (US$ 0,035/h) | 25,55 |
 | Disco de 32 GB | 6,99 |
 | DNS privado | 0,50 |
 | Alertas (2 de métrica, 1 de log a cada 6 h) | ~0,70 |
 | Key Vault, Storage, Log Analytics (dentro da franquia de 5 GB) | centavos |
-| **Total** | **~48,34** |
+| **Total** | **~92,87** |
 
 Não inclui impostos, câmbio nem plano de suporte (o crédito não paga suporte). Desenho anterior (Container Apps em VNet):
 63,66 fixos, com balanceador 18,25 + 2 IPs 7,30 + ACR 5,07 no lugar do App Service.
@@ -169,10 +174,10 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 | Instância travada | Always On; health check em `/login`; com uma instância o App Service só a troca após 1 h, então o alerta "app fora do ar" avisa em 15 min; reiniciar pelo portal |
 | Queda no deploy (sem slots) | deploy fora do horário de uso; slots só no Standard (bem mais caro) |
 | Streaming do RSC pelo front-end do App Service | não documentado: medir no primeiro deploy (etapa 4) |
-| PDF A3 e Início em 1 núcleo | medir na etapa 4; subir para B2 (+~US$ 15) se preciso |
+| PDF A3 e Início em 1 núcleo | **Medido na etapa 4 (2026-12-14):** PDF travava o servidor no B1. B3 + worker thread de PDF; teste local do pacote: Início em 0,4 s com 3 PDFs rodando |
 | pg_cron: reinício para carregar, consulta do alerta | runbook manda reiniciar uma vez; conferir a consulta do alerta com uma falha provocada (etapa 4) |
 | Credencial de admin no SSH | só na sessão (`read -rs`), nunca nas configurações; leitura do segredo só para quem opera |
-| Crédito vence em 12 meses e cobra no cartão | orçamento de US$ 60/mês na assinatura inteira (`infra/main.bicep`): alertas real 80% e 100% e previsto 100%, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
+| Crédito vence em 12 meses e cobra no cartão | orçamento na assinatura inteira (`infra/main.bicep`, base US$ 125): avisos reais em US$ 75, 100, 125 e 140, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
 | Subnet não muda depois | `/27` comporta até 3 instâncias do B1 com folga |
 | Um único servidor de banco, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
 
@@ -256,7 +261,9 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] `azd provision`, reiniciar o Postgres (pg_cron), `infra/scripts/github-setup.sh`, deploy pelo botão, `setup` e `bootstrap` pelo SSH
 
 ### Etapa 4: homologar com dados fictícios (~meio dia + 1 semana de observação)
-- [ ] Login, um fluxo por módulo, os 3 PDFs
+- [x] Login (2026-12-14, após corrigir o segredo do OAuth); carga fictícia pelo ZIP (nomes e nascimentos trocados)
+- [ ] Um fluxo por módulo, os 3 PDFs: primeira rodada no B1 lenta (PDF trava o servidor) → B3 + worker; refazer após o deploy
+- [ ] Logs HTTP por URL ligados (`AppServiceHTTPLogs`) para medir telas e PDFs
 - [ ] Streaming do RSC, memória (PDF A3), tempo de deploy, alertas (derrubar o app; provocar erro no `purge`)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 

@@ -6,3 +6,6 @@ e2e/.auth
 # pacote do deploy no App Service (infra/scripts/deploy-app.sh)
 .deploy/
 .deploy.zip
+
+# worker de PDF (scripts/build-pdf-worker.mjs, gerada no build)
+pdf-worker/

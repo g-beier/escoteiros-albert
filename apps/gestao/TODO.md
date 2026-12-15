@@ -95,6 +95,9 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
 1. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
 2. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
 3. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
+4. **Registro rápido dos jovens com swipe** (pedido na homologação, 2026-12-14): em cada linha, arrastar para um
+   lado marca presença e para o outro, falta. Curto: OK / F (os padrões). Puxando mais: aparecem as outras
+   marcas do mesmo lado, `–` (não estava) junto do OK e FJ junto do F. Substitui ou complementa as caixas.
 
 Aguardando (não fazer ainda): contagem de presentes; Regra 173 (≤ 70% em 12
 meses) fora: nada calculado nem sugerido para a vida escoteira.

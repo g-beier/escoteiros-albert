@@ -29,6 +29,9 @@ param googleClientId string
 param googleClientSecret string
 param appUrl string
 param postgresSku string
+
+@description('Plano do App Service (Basic Linux).')
+param appServiceSku string
 param postgresTier string
 param alertEmails array
 @description('Object ID de quem opera (lê as senhas no Key Vault para a manutenção). Vazio: ninguém recebe o papel.')
@@ -362,14 +365,15 @@ resource operatorReadsAppPassword 'Microsoft.Authorization/roleAssignments@2022-
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// App Service: plano B1 Linux (1 núcleo, 1,75 GB, preço fixo) e o app Node 24 com o pacote standalone.
+// App Service: plano Basic Linux (B3 = 4 núcleos, 7 GB, preço fixo; homologação de 2026-12-14: o B1 travava com PDFs
+// e cinco pessoas) e o app Node 24 com o pacote standalone. Os PDFs rodam numa worker thread (lib/server/reports.ts).
 
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: names.plan
   location: location
   tags: tags
   kind: 'linux'
-  sku: { name: 'B1', tier: 'Basic', capacity: 1 }
+  sku: { name: appServiceSku, tier: 'Basic', capacity: 1 }
   properties: { reserved: true }
 }
 
@@ -414,8 +418,11 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'NEXT_TELEMETRY_DISABLED', value: '1' }
         // o Next escuta em HOSTNAME:PORT (PORT vem do App Service)
         { name: 'HOSTNAME', value: '0.0.0.0' }
-        // 1,75 GB no B1, com SO e o Kudu: heap de 768 MB (medido: pico de 394 MiB com heap de 512)
-        { name: 'NODE_OPTIONS', value: '--max-old-space-size=768' }
+        // A imagem Node pode gastar mais de um minuto com certificados e extração antes de iniciar o Next.
+        { name: 'WEBSITES_CONTAINER_START_TIME_LIMIT', value: '230' }
+        // 7 GB no B3, com SO e o Kudu: heap de 2 GB na thread principal (no B1, medido: pico de 394 MiB com heap de 512);
+        // a worker de PDF tem o próprio limite (lib/server/reports.ts)
+        { name: 'NODE_OPTIONS', value: '--max-old-space-size=2048' }
         // o pacote já vem buildado; nada de npm install/build no servidor
         { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
       ]
@@ -472,6 +479,8 @@ resource appDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-previe
     logs: [
       { category: 'AppServiceConsoleLogs', enabled: true }
       { category: 'AppServicePlatformLogs', enabled: true }
+      // uma linha por requisição (URL, status, tempo): mede as telas e os PDFs
+      { category: 'AppServiceHTTPLogs', enabled: true }
     ]
   }
 }
@@ -569,7 +578,13 @@ resource alertPurge 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' 
     criteria: {
       allOf: [
         {
-          query: 'AzureDiagnostics | where ResourceProvider == "MICROSOFT.DBFORPOSTGRESQL" and Category == "PostgreSQLLogs" | where errorLevel_s in ("ERROR", "FATAL") and Message has "associates_purge_due"'
+          // As colunas específicas do PostgreSQL aparecem quando chegam os primeiros logs.
+          query: '''
+            AzureDiagnostics
+            | where ResourceProvider == "MICROSOFT.DBFORPOSTGRESQL" and Category == "PostgreSQLLogs"
+            | where column_ifexists("errorLevel_s", "") in ("ERROR", "FATAL")
+            | where column_ifexists("Message", "") has "associates_purge_due"
+            '''
           timeAggregation: 'Count'
           operator: 'GreaterThan'
           threshold: 0
