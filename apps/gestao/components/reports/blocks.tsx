@@ -110,24 +110,68 @@ export function Cell({
   size?: number;
 }) {
   const text = typeof children === "string" ? children : null;
+  const empty = children == null || children === "" || children === false;
   return (
-    <View style={[styles.cell, { backgroundColor: fill }, width ? { width } : { flex }]}>
-      <Text
-        style={[
-          styles.text,
-          {
-            fontSize: fitSize(text, fit && bold ? Math.floor(fit * 0.9) : fit, size),
-            textAlign: align,
-            textTransform: uppercase ? "uppercase" : "none",
-          },
-          bold ? { fontWeight: 700 } : {},
-          color ? { color } : {},
-        ]}
-      >
-        {children ?? " "}
-      </Text>
+    <View style={cellStyle(fill, width, flex)}>
+      {empty ? null : (
+        <Text
+          style={textStyle(
+            fitSize(text, fit && bold ? Math.floor(fit * 0.9) : fit, size),
+            align,
+            uppercase,
+            bold,
+            color,
+          )}
+        >
+          {children}
+        </Text>
+      )}
     </View>
   );
+}
+
+// Estilos das células reaproveitados (um objeto por combinação, não um array novo por célula): o react-pdf funde e
+// interpreta o estilo de cada nó atributo por atributo, e as tabelas grandes têm milhares de células. Fundo branco
+// não é pintado (a página já é branca). Célula vazia fica sem texto: a altura vem da linha (`Row`).
+type Style = ReturnType<typeof StyleSheet.create>[string];
+
+const cellStyles = new Map<string, Style>();
+function cellStyle(fill: string, width: number | undefined, flex: number): Style {
+  const key = `${fill}|${width ?? ""}|${flex}`;
+  let style = cellStyles.get(key);
+  if (!style) {
+    style = {
+      ...styles.cell,
+      ...(fill === NO_COLOR ? {} : { backgroundColor: fill }),
+      ...(width ? { width } : { flex }),
+    };
+    cellStyles.set(key, style);
+  }
+  return style;
+}
+
+const textStyles = new Map<string, Style>();
+function textStyle(
+  fontSize: number,
+  align: "left" | "center" | "right",
+  uppercase: boolean,
+  bold: boolean,
+  color: string | undefined,
+): Style {
+  const key = `${fontSize}|${align}|${uppercase}|${bold}|${color ?? ""}`;
+  let style = textStyles.get(key);
+  if (!style) {
+    style = {
+      ...styles.text,
+      fontSize,
+      textAlign: align,
+      textTransform: uppercase ? "uppercase" : "none",
+      ...(bold ? { fontWeight: 700 } : {}),
+      ...(color ? { color } : {}),
+    };
+    textStyles.set(key, style);
+  }
+  return style;
 }
 
 /**

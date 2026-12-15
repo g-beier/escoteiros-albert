@@ -73,6 +73,14 @@ export function contentWidth(size: "A4" | "A3", orientation: "portrait" | "lands
   return (orientation === "portrait" ? short : long) * MM - 2 * MARGIN.x;
 }
 
+/**
+ * Motor de paginação. Padrão: o novo do react-pdf (layout 5.2, opcional), que mede o conteúdo uma vez e distribui nas
+ * páginas; o antigo refaz o layout de todo o resto a cada quebra, custo que cresce com o quadrado das páginas
+ * (Pendências −49%, conferência do inventário −41%, mesmas páginas). `PDF_PAGINATION=classic` volta ao antigo sem
+ * novo deploy (configuração do App Service), caso o novo erre algum relatório.
+ */
+const classicPagination = () => process.env.PDF_PAGINATION === "classic";
+
 export function ReportDocument({
   title,
   footerName,
@@ -97,6 +105,22 @@ export function ReportDocument({
 }) {
   registerReportFonts();
   const { face, wosm } = loadLogos();
+  const footer = (
+    <View style={styles.footer} fixed>
+      <Text>{footerName}</Text>
+      <Text>Atualizado em: {updatedLabel(issuedOn)}</Text>
+    </View>
+  );
+  const classic = classicPagination();
+  // No motor novo o rodapé vem do molde de cada página (`layout`): `fixed` com posição absoluta não se repete nele.
+  const pageLayout = classic
+    ? undefined
+    : ({ children: page }: { children: ReactNode }) => (
+        <>
+          {page}
+          {footer}
+        </>
+      );
   const sections = parts ?? [children];
   return (
     <Document
@@ -105,7 +129,7 @@ export function ReportDocument({
       language="pt-BR"
     >
       {sections.map((content, index) => (
-        <Page key={index} size={size} orientation={orientation} style={styles.page}>
+        <Page key={index} size={size} orientation={orientation} style={styles.page} layout={pageLayout}>
           <View style={styles.header}>
             <View style={styles.brand}>
               {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf, não <img> */}
@@ -120,10 +144,7 @@ export function ReportDocument({
             <Text style={styles.title}>{title}</Text>
           </View>
           {content}
-          <View style={styles.footer} fixed>
-            <Text>{footerName}</Text>
-            <Text>Atualizado em: {updatedLabel(issuedOn)}</Text>
-          </View>
+          {classic ? footer : null}
         </Page>
       ))}
     </Document>
