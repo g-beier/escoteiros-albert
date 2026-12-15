@@ -1587,12 +1587,14 @@ export type Functions = {
   merge_ledger_entries: { Args: { p_group_id: string; p_split_ids: string[]; p_entry: Json }; Returns: string };
   module_role_of: { Args: { p_group_id: string; p_module: string }; Returns: Enums["module_role"] };
   move_ledger_entries_account: { Args: { p_entry_ids: string[]; p_account_id: string }; Returns: Json };
+  my_group_ids: { Args: { p_check: string }; Returns: string[] };
   next_category_position: { Args: { p_parent_id: string }; Returns: number };
   open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
   payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
   pioneer_init_controls: { Args: { p_associate_id: string; p_group_id: string }; Returns: undefined };
   preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
+  quarantined_associate_ids: { Args: Record<string, never>; Returns: string[] };
   realized_by_month: { Args: { p_group_id: string; p_year: number }; Returns: { category_id: string; month: number; amount_cents: number }[] };
   receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
   receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
@@ -1694,7 +1696,7 @@ export type Functions = {
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string }; Returns: undefined };
   task_plan_months_save: { Args: { p_plan_id: string; p_months: Json }; Returns: number };
   task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };
-  task_responsibles_json: { Args: { p_task_id: string }; Returns: Json };
+  task_responsibles_rows: { Args: Record<string, never>; Returns: { task_id: string; responsibles: Json }[] };
   task_save: { Args: { p_group_id: string; p_task_id: string; p_plan_id: string; p_kind: Enums["task_kind"]; p_cadence: Enums["task_cadence"]; p_title: string; p_short: string; p_event_id: string; p_starts_on: string; p_due_on: string; p_date_text: string; p_months: number[]; p_section_ids: string[]; p_remind_days: number; p_notes: string; p_responsibles: Json; p_origins: Json; p_unit?: string; p_group_line?: boolean; p_people?: string[]; p_due_kind?: string; p_stages?: Json; p_pending_fields?: string[] }; Returns: string };
   task_snapshot: { Args: { p_task_id: string }; Returns: Json };
   task_space_delete: { Args: { p_id: string }; Returns: undefined };
@@ -1702,6 +1704,7 @@ export type Functions = {
   tasks_adults: { Args: { p_group_id: string }; Returns: { id: string; name: string; nickname: string; active: boolean; scouter_section_ids: string[]; dirigente: boolean }[] };
   tasks_audit: { Args: { p_group_id: string; p_action: string; p_type: string; p_id: string; p_details?: Json }; Returns: undefined };
   tasks_clean: { Args: { p_text: string }; Returns: string };
+  tasks_me: { Args: Record<string, never>; Returns: { group_id: string; associate_id: string; areas: string[] }[] };
   tasks_my_areas: { Args: { p_group_id: string }; Returns: string[] };
   tasks_my_associate: { Args: { p_group_id: string }; Returns: string };
   tasks_my_home_alert_modules: { Args: { p_group_id: string }; Returns: string[] };

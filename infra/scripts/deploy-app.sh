@@ -39,6 +39,7 @@ cp -R apps/gestao/pdf-worker "$out/apps/gestao/pdf-worker"
 # que o bundle do app traz embutido e o standalone não copia
 cp apps/gestao/scripts/db.mjs apps/gestao/scripts/maintenance.mjs "$out/apps/gestao/scripts/"
 cp -R apps/gestao/db/init "$out/apps/gestao/db/init"
+cp -R apps/gestao/db/changes "$out/apps/gestao/db/changes"
 rm -rf "$out/node_modules/postgres"
 cp -RL node_modules/postgres "$out/node_modules/postgres"
 # nenhum segredo local no pacote

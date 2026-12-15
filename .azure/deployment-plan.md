@@ -266,6 +266,7 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] Logs HTTP por URL ligados (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs
 - [x] Deploy pelo botão: 3 min 42 s (2026-12-15, run 49438260582)
 - [ ] CPU do B3 (2026-12-15): sem cota nem throttling (`cfs_quota_us -1`, `nr_throttled 0`), mas o núcleo é ~8× mais lento que um Mac M (bench de laço: 4,1 s contra 0,49 s); PDFs otimizados com o motor de paginação novo do react-pdf, layout contínuo igual (local: Pendências 1.170 → ~600 ms, Inventário 1.530 → ~920 ms, mês do Ações 700 → 350 ms); depois testar P0v3 por 1 h
+- [ ] Telas: Início e Ações 2,5–6 s eram SQL (RLS chamando `can_read_*` por linha, `task_is_mine` refazendo as áreas por ação); local `task_rows` 270 → 8 ms, Início 400 → 90 ms. Aplicar `db/changes/2026-12-15-*` pelo SSH (`maintenance.mjs apply`) depois do deploy e medir de novo
 - [ ] Streaming do RSC, memória (PDF A3), tempo de deploy, alertas (derrubar o app; provocar erro no `purge`)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
