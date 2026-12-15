@@ -122,8 +122,8 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           pages={pages}
           today={ctx.today}
           months={months}
-          sectionFill={(id) => sectionFill(ctx.branchOf(id))}
-          sectionName={sectionNames(ctx)}
+          sectionFills={Object.fromEntries(ctx.sections.map((s) => [s.id, sectionFill(ctx.branchOf(s.id))]))}
+          sectionNames={Object.fromEntries(ctx.sections.map((s) => [s.id, s.name]))}
           legend={legend}
         />
       ) as ReactElement<DocumentProps>,

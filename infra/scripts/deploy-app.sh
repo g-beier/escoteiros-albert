@@ -31,6 +31,10 @@ rm -rf "$out/apps/gestao/public" "$out/apps/gestao/assets/fonts"
 cp -R apps/gestao/public "$out/apps/gestao/public"
 # fontes dos PDFs, lidas do disco pelo @react-pdf
 cp -R apps/gestao/assets/fonts "$out/apps/gestao/assets/fonts"
+# worker de PDF (gerada no build): sem ela os relatórios voltam para a thread principal e travam o servidor
+test -f apps/gestao/pdf-worker/pdf-worker.mjs || { echo "Falta apps/gestao/pdf-worker/pdf-worker.mjs" >&2; exit 1; }
+rm -rf "$out/apps/gestao/pdf-worker"
+cp -R apps/gestao/pdf-worker "$out/apps/gestao/pdf-worker"
 # manutenção pelo SSH (apps/gestao/db/README.md): scripts, schema inicial e o driver postgres (sem dependências),
 # que o bundle do app traz embutido e o standalone não copia
 cp apps/gestao/scripts/db.mjs apps/gestao/scripts/maintenance.mjs "$out/apps/gestao/scripts/"

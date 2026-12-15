@@ -29,7 +29,7 @@ param googleClientId string = ''
 
 @secure()
 @description('Client secret do cliente OAuth do Google.')
-param googleClientSecret string = ''
+param googleClientSecret string
 
 @description('Origem pública do app (ex.: https://app.escoteirosalbert.com.br). Vazio: o domínio padrão do App Service.')
 param appUrl string = ''
@@ -41,8 +41,12 @@ param postgresSku string = 'Standard_B1ms'
 @description('Camada do plano do Postgres (Burstable para a série B).')
 param postgresTier string = 'Burstable'
 
-@description('Teto mensal do orçamento em US$ (plano, seção 4.5: ~US$ 48 previstos, fixos; 60 deixa folga para logs e alertas).')
-param budgetAmount int = 60
+@allowed(['B1', 'B2', 'B3'])
+@description('Plano do App Service. B3 (4 núcleos, 7 GB, ~US$ 59/mês) desde a homologação de 2026-12-14.')
+param appServiceSku string = 'B3'
+
+@description('Base do orçamento mensal em US$: os avisos saem em 60/80/100/112% dela (US$ 75, 100, 125, 140; decidido em 2026-12-14, ~US$ 93 previstos com o B3, teto de ~US$ 150 pelo crédito de US$ 2.000/ano).')
+param budgetAmount int = 125
 
 @description('E-mails dos alertas (orçamento, app fora do ar, erros, exclusão diária), separados por vírgula. Vazio: só os Proprietários da assinatura.')
 param budgetEmails string = ''
@@ -79,6 +83,7 @@ module resources 'resources.bicep' = {
     googleClientSecret: googleClientSecret
     appUrl: appUrl
     postgresSku: postgresSku
+    appServiceSku: appServiceSku
     postgresTier: postgresTier
     alertEmails: alertEmails
     operatorPrincipalId: operatorPrincipalId
@@ -88,10 +93,12 @@ module resources 'resources.bicep' = {
 
 // Orçamento da assinatura inteira (pega também o que for criado fora deste template).
 // Só avisa, não corta nada: o crédito Nonprofit é consumido sem limite de gastos e, vencido ou esgotado, vai ao cartão.
+// O Azure só aceita percentuais inteiros da base: com 125, US$ 75, 100, 125 e 140.
 var budgetAlerts = {
-  real80: { threshold: 80, thresholdType: 'Actual' }
-  real100: { threshold: 100, thresholdType: 'Actual' }
-  previsto100: { threshold: 100, thresholdType: 'Forecasted' }
+  real75: { threshold: 60, thresholdType: 'Actual' }
+  real100: { threshold: 80, thresholdType: 'Actual' }
+  real125: { threshold: 100, thresholdType: 'Actual' }
+  real140: { threshold: 112, thresholdType: 'Actual' }
 }
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {

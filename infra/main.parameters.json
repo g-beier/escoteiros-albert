@@ -8,6 +8,7 @@
     "appUrl": { "value": "${APP_URL_CUSTOM=}" },
     "postgresSku": { "value": "${POSTGRES_SKU=Standard_B1ms}" },
     "postgresTier": { "value": "${POSTGRES_TIER=Burstable}" },
+    "appServiceSku": { "value": "${APP_SERVICE_SKU=B3}" },
     "budgetEmails": { "value": "${BUDGET_EMAILS=}" },
     "githubRepository": { "value": "${GITHUB_REPOSITORY=g-beier/escoteiros-albert}" }
   }
