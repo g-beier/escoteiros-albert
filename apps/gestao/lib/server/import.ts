@@ -5,7 +5,7 @@ import * as taskList from "@/lib/server/tasks/tasks";
 import { originsInput } from "@/lib/tasks/labels";
 import { SERVICE_REF, responsibleRef } from "@/lib/tasks/model";
 import type { PlannedFile } from "@/lib/import/plan";
-import type { ResponsibleAliasRow } from "@/lib/import/task-responsibles";
+import { batchPayload, type ResponsibleAliasRow } from "@/lib/import/task-responsibles";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 import type { Json } from "@/lib/server/pg/schema";
@@ -354,7 +354,8 @@ export type BatchResult = Record<string, Record<string, number>>;
 
 /**
  * Grava os arquivos planejados (só as linhas novas e alteradas), na ordem do plano; os vínculos de responsáveis das
- * Ações escolhidos na prévia vão no mesmo lote, antes.
+ * Ações escolhidos na prévia vão no mesmo lote, logo antes de `acoes`: depois das pessoas e áreas do mesmo envio,
+ * que eles podem citar (carga completa num banco vazio).
  */
 export async function save(
   db: Db,
@@ -362,10 +363,7 @@ export async function save(
   files: PlannedFile[],
   responsibleAliases: ResponsibleAliasRow[] = [],
 ): Promise<BatchResult> {
-  const payload = [
-    ...(responsibleAliases.length ? [{ kind: "acoes-responsaveis", rows: responsibleAliases as unknown[] }] : []),
-    ...files.filter((file) => file.payload.length).map((file) => ({ kind: file.kind, rows: file.payload })),
-  ];
+  const payload = batchPayload(files, responsibleAliases);
   if (!payload.length) return {};
   const data = await rpc(db, "import_batch", { p_group_id: groupId, p_files: payload as Json });
   return (data ?? {}) as BatchResult;

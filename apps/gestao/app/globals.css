@@ -7,9 +7,15 @@
     user-select: none;
   }
 
-  :is(input, textarea, [contenteditable]:not([contenteditable="false"]), [data-native-context-menu]) {
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"]), [data-native-context-menu], [data-copy]) {
     -webkit-user-select: text;
     user-select: text;
+  }
+
+  /* Texto copiável (components/shell/app-interactions.tsx): num link, arrastar seleciona o texto em vez de arrastar o
+     link (o atributo draggable={false} cobre o Firefox). */
+  :is(a[data-copy], [data-copy] a) {
+    -webkit-user-drag: none;
   }
 }
 

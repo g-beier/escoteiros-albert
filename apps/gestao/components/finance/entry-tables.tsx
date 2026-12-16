@@ -38,7 +38,7 @@ const cell = "px-2.5 py-1 align-middle whitespace-nowrap";
 /** Texto da célula numa linha só: ocupa a largura da coluna e só é cortado (com reticências) quando não cabe. */
 function Clip({ text }: { text: string | null | undefined }) {
   return text ? (
-    <span className="block truncate" title={text}>
+    <span className="block truncate" title={text} data-copy>
       {text}
     </span>
   ) : (

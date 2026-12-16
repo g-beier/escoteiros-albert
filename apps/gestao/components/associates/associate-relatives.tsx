@@ -123,7 +123,9 @@ export function AssociateRelatives({
               {ordered.map((link) => (
                 <TableRow key={link.id}>
                   <TableCell className={cn("whitespace-normal")}>
-                    <span className="font-medium">{upperCaseName(link.relative_name)}</span>
+                    <span className="font-medium" data-copy>
+                      {upperCaseName(link.relative_name)}
+                    </span>
                     {(link.relative_associate_id || link.sibling_count > 0) && (
                       <span className="block text-[11px] text-muted-foreground">
                         {link.relative_associate_id && (

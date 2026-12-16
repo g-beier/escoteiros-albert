@@ -42,11 +42,13 @@ try {
         return result.file;
       });
     const state = await imports.state(db, groupId);
-    if (module === "actions") state.tasks = await imports.tasksState(db, groupId);
+    // estado das Ações sempre que o lote tiver arquivos delas (pasta actions ou um lote completo)
+    const hasTasks = files.some((file) => file.name.startsWith("acoes"));
+    if (hasTasks) state.tasks = await imports.tasksState(db, groupId);
     // vínculos dos responsáveis das Ações (texto da planilha → refs), como na prévia de /importar
     const choicesFile = resolve(directory, "input", "acoes-responsaveis.json");
     const responsibleChoices =
-      module === "actions" && existsSync(choicesFile) ? JSON.parse(readFileSync(choicesFile, "utf8")) : undefined;
+      hasTasks && existsSync(choicesFile) ? JSON.parse(readFileSync(choicesFile, "utf8")) : undefined;
     const plan = planBatch(files, state, { filhotes: FILHOTES_ENABLED, today: todayISO(), responsibleChoices });
     writeFileSync(
       resolve(directory, "log", `revisao-${module}-${mode}.json`),
@@ -66,6 +68,19 @@ try {
             creations: file.creations,
             totals: planTotals(file),
             rejected: file.rows.filter((row) => row.errors.length).map(({ line, errors }) => ({ line, errors })),
+            // campos alterados por linha "atualiza" (sem nomes: só o campo e quantas linhas)
+            changedFields: Object.fromEntries(
+              [...file.rows.flatMap((row) => (row.changes ?? []).map((change) => change.field))].reduce(
+                (count, field) => count.set(field, (count.get(field) ?? 0) + 1),
+                new Map<string, number>(),
+              ),
+            ),
+            changeExamples: Object.fromEntries(
+              file.rows
+                .flatMap((row) => row.changes ?? [])
+                .reverse()
+                .map((change) => [change.field, `${change.before} → ${change.after}`]),
+            ),
           })),
         },
         null,

@@ -297,6 +297,9 @@ export function EntryLink({
     <Link
       href={detailHref(entryId)}
       aria-label={label}
+      // O nome do lançamento se copia arrastando por cima (components/shell/app-interactions.tsx).
+      data-copy
+      draggable={false}
       className={cn("font-medium underline-offset-2 hover:underline focus-visible:underline", className)}
     >
       {children}

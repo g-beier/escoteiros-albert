@@ -38,6 +38,22 @@ export type ResponsibleAliasRow = {
   pending: boolean;
 };
 
+/**
+ * Ordem dos arquivos enviados a `import_batch`: a do plano, com os vínculos de responsáveis escolhidos na prévia logo
+ * antes de `acoes`. Eles citam adultos e áreas que podem chegar no mesmo envio (carga completa num banco vazio), então
+ * não podem ir antes de `pessoas`, `funcoes` e `acoes-areas`.
+ */
+export function batchPayload(
+  files: readonly { kind: string; payload: unknown[] }[],
+  aliases: readonly ResponsibleAliasRow[],
+): { kind: string; rows: unknown[] }[] {
+  const payload = files.filter((file) => file.payload.length).map((file) => ({ kind: file.kind, rows: file.payload }));
+  if (!aliases.length) return payload;
+  const at = payload.findIndex((file) => file.kind === "acoes");
+  payload.splice(at < 0 ? payload.length : at, 0, { kind: "acoes-responsaveis", rows: [...aliases] });
+  return payload;
+}
+
 const SERVICE_WORDS = new Set(
   ["seção de serviço", "secao de servico", "{serviço}", "{servico}", "serviço", "chefia da seção de serviço"].map(
     nameKey,

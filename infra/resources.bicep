@@ -563,8 +563,9 @@ resource alert5xx 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
-// Exclusão diária (pg_cron, 06:15 UTC) com erro: o Postgres registra o comando que falhou junto com o erro.
-// A consulta precisa ser conferida no servidor real (etapa 4 do plano).
+// Exclusão diária (pg_cron, 06:15 UTC) com erro. O erro de dentro da função não cita o nome dela e o log do Azure não
+// traz a linha STATEMENT: a função sai sempre com a chave exclusao_diaria_falhou (db/init/schema.sql). Conferido no
+// servidor real em 2026-12-15: errorLevel_s e Message existem e o erro chega em 2–4 min.
 resource alertPurge 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
   name: 'exclusao-diaria-falhou-${environmentName}'
   location: location
@@ -584,7 +585,7 @@ resource alertPurge 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' 
             AzureDiagnostics
             | where ResourceProvider == "MICROSOFT.DBFORPOSTGRESQL" and Category == "PostgreSQLLogs"
             | where column_ifexists("errorLevel_s", "") in ("ERROR", "FATAL")
-            | where column_ifexists("Message", "") has "associates_purge_due"
+            | where column_ifexists("Message", "") has_any ("exclusao_diaria_falhou", "associates_purge_due")
             '''
           timeAggregation: 'Count'
           operator: 'GreaterThan'

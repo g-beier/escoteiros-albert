@@ -93,8 +93,19 @@ export function RowActionsButton({
   );
 }
 
-/** Campo, link ou botão: o clique direito ali fica com o navegador (colar, abrir em nova aba…). */
+/** Campo ou link: o clique direito ali fica com o navegador (colar, nova aba…). */
 const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
+
+/**
+ * Texto copiável (`data-copy`) com uma seleção dentro dele: quem selecionou quer copiar, então o clique direito fica
+ * com o navegador (Copiar). Sem seleção, o mesmo clique abre o menu da linha, como em qualquer outro ponto dela.
+ */
+function selectedCopyText(target: Element) {
+  const copy = target.closest("[data-copy]");
+  const selection = window.getSelection();
+  if (!copy || !selection || selection.isCollapsed || !selection.rangeCount) return false;
+  return selection.getRangeAt(0).intersectsNode(copy);
+}
 
 /**
  * Clique direito em `render` (a linha da tabela, a célula) abre as mesmas ações. Sem ações, só devolve o elemento.
@@ -120,8 +131,11 @@ export function RowContextMenu({
       <ContextMenuTrigger
         render={render}
         onContextMenu={(event) => {
-          const target = (event.target as Element).closest(NATIVE_MENU);
-          if (target && !(includeLinks && target.matches("a[href]"))) event.preventBaseUIHandler();
+          const element = event.target as Element;
+          const target = element.closest(NATIVE_MENU);
+          // Com `includeLinks`, o link abre o menu da linha; um texto copiável selecionado fica com o navegador.
+          if (selectedCopyText(element) || (target && !(includeLinks && target.matches("a[href]"))))
+            event.preventBaseUIHandler();
         }}
       >
         {children}
@@ -156,7 +170,7 @@ export function DelegatedContextMenu({
         render={render}
         onContextMenu={(event) => {
           const target = event.target as Element;
-          const cell = target.closest(NATIVE_MENU) ? null : target.closest(`[${attr}]`);
+          const cell = target.closest(NATIVE_MENU) || selectedCopyText(target) ? null : target.closest(`[${attr}]`);
           const next = cell ? clean(groupsFor(cell.getAttribute(attr) ?? "")) : [];
           if (!next.length) {
             event.preventBaseUIHandler();

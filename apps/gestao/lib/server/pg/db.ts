@@ -1,4 +1,4 @@
-import type { Fragment, PendingQuery, Row, TransactionSql } from "postgres";
+import postgres, { type Fragment, type PendingQuery, type Row, type TransactionSql } from "postgres";
 import { dbErrorText } from "@/lib/db-errors";
 import { DataError, type Db } from "@/lib/server/db";
 import { pool } from "./client";
@@ -26,8 +26,10 @@ export type { Fragment };
 
 function toDataError(error: unknown): Error {
   if (error instanceof DataError) return error;
-  const pg = error as { name?: string; message?: string; code?: string };
-  if (pg?.name === "PostgresError") return new DataError(dbErrorText(pg.message ?? "Erro no banco de dados."), pg.code);
+  // instanceof, nunca `name === "PostgresError"`: no build de produção o driver vai minificado e o nome da classe vira "f"
+  if (error instanceof postgres.PostgresError)
+    return new DataError(dbErrorText(error.message || "Erro no banco de dados."), error.code);
+  const pg = error as { message?: string; code?: string };
   if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
     return new DataError("Banco de dados indisponível. Tente de novo em instantes.", pg.code);
   return error instanceof Error ? error : new Error(String(error));

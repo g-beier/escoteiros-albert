@@ -444,6 +444,8 @@ function AssociateLine({
         <span className="flex min-w-0 items-center gap-2">
           <Link
             href={`/associados/${associate.id}`}
+            data-copy
+            draggable={false}
             title={upperCaseName(associate.name)}
             className="min-w-0 truncate font-medium hover:underline"
           >
