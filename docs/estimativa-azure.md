@@ -1,19 +1,21 @@
 # Gestão do Grupo Escoteiro Albert Schweitzer: hospedagem, uso e custo previsto
 
-Estimativa de 14/12/2026, **versão 5**, para os voluntários do grupo.
+Estimativa de 16/12/2026, **versão 6**, para os voluntários do grupo.
 
-> **O que mudou na versão 5:** o sistema passa a rodar num servidor pequeno **sempre ligado** (App Service), em vez de um serviço que desliga quando ninguém usa (Container Apps). O custo cai de cerca de **US$ 64 para cerca de US$ 48 por mês**, o primeiro acesso deixa de demorar alguns segundos e o uso deixa de mexer na conta. A contrapartida: cada atualização do sistema o deixa fora do ar por cerca de 1 minuto, e por isso as atualizações serão feitas à noite. O crédito da Microsoft já está ativo e o banco pequeno está liberado em São Paulo.
+> **O que mudou na versão 6:** os serviços foram criados em 14/12/2026 e o custo agora é **medido**. No teste com dados fictícios, os relatórios em PDF travavam o servidor pequeno; ele passou para o tamanho **B3** (4 processadores, 7 GB). Em compensação, a assinatura tem a **franquia gratuita de 12 meses** da Microsoft, que paga o banco de dados até **16/11/2027**. Resultado: cerca de **US$ 60 por mês** até lá e cerca de **US$ 93 por mês** depois.
+>
+> Versão 5 (14/12/2026): o sistema passa a rodar num servidor pequeno **sempre ligado** (App Service), em vez de um serviço que desliga quando ninguém usa (Container Apps). O custo cai de cerca de **US$ 64 para cerca de US$ 48 por mês**, o primeiro acesso deixa de demorar alguns segundos e o uso deixa de mexer na conta. A contrapartida: cada atualização do sistema o deixa fora do ar por cerca de 1 minuto, e por isso as atualizações serão feitas à noite. O crédito da Microsoft já está ativo e o banco pequeno está liberado em São Paulo.
 >
 > Versão 4 (02/12/2026): entraram o módulo Ações, o Registro rápido pelo celular, os recibos de doação e a exclusão automática de associados após a quarentena.
 
 ## Em resumo
 
-- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário, Associados e Ações. Hoje ele está em desenvolvimento e **ainda não está no ar**.
+- **O que é:** o Gestão é o sistema interno do grupo, com Financeiro, Inventário, Associados e Ações. Os serviços já estão criados e em **teste com dados fictícios**; os dados reais entram em 2027.
 - **Onde ficaria:** na nuvem da Microsoft (Azure), com os dados em São Paulo.
 - **Quando começa:** todos os dados começam em **2027**. Não serão importados anos anteriores.
-- **Quanto custa:** cerca de **US$ 48 por mês**, ou **US$ 580 por ano**, sempre o mesmo valor, use-se muito ou pouco.
-- **Quem paga:** o crédito de **US$ 2.000 por ano** que a Microsoft dá a organizações sem fins lucrativos, já ativo para o grupo até novembro de 2027. O sistema usaria cerca de **29%** dele. Se o crédito não for renovado, o valor sai do cartão cadastrado.
-- **O que falta:** nada foi criado ainda. Falta revisar a configuração, criar os serviços, testar com dados fictícios e cadastrar os dados de 2027.
+- **Quanto custa:** cerca de **US$ 60 por mês** até 16/11/2027 (o banco está na franquia gratuita) e cerca de **US$ 93 por mês** depois, sempre o mesmo valor, use-se muito ou pouco.
+- **Quem paga:** o crédito de **US$ 2.000 por ano** que a Microsoft dá a organizações sem fins lucrativos, já ativo para o grupo até novembro de 2027. Do início (14/12/2026) até o fim deste crédito, o sistema usa cerca de **US$ 665, 33%** dele. Num crédito renovado, sem a franquia, seriam cerca de **US$ 1.115 por ano, 56%**. Se o crédito não for renovado, o valor sai do cartão cadastrado.
+- **O que falta:** terminar o teste com dados fictícios e cadastrar os dados de 2027.
 
 ## O que o sistema faz
 
@@ -35,15 +37,17 @@ Valores em dólar, por mês, na região de São Paulo.
 
 | Serviço | Para que serve | Configuração | Preço |
 |---|---|---|--:|
-| App Service | Executa o sistema, sempre ligado | 1 processador, 1,75 GB de memória (B1) | 14,60 |
-| Azure Database for PostgreSQL | Banco de dados | 1 processador, 2 GB de memória (B1ms) | 25,55 |
-| Disco do banco | Espaço para os dados | 32 GB, o menor disponível | 6,99 |
+| App Service | Executa o sistema, sempre ligado | 4 processadores, 7 GB de memória (B3) | 59,13 |
+| Azure Database for PostgreSQL | Banco de dados | 1 processador, 2 GB de memória (B1ms) | 25,55 (0 até 16/11/2027) |
+| Disco do banco | Espaço para os dados | 32 GB, o menor disponível | 6,99 (0 até 16/11/2027) |
 | DNS privado | Permite ao sistema achar o banco na rede privada | 1 | 0,50 |
 | Alertas | Avisam por e-mail se o sistema cair, der erros ou a exclusão automática falhar | 3 alertas | cerca de 0,70 |
 | Log Analytics | Registro de erros e funcionamento | Teto de 0,15 GB por dia, dentro da franquia de 5 GB | 0 dentro da franquia |
 | Key Vault | Cofre das senhas do sistema | Padrão | centavos |
 | Blob Storage | Comprovantes, recurso hoje desligado | Cerca de 1 GB por ano, se ligado | centavos |
-| **Total previsto** | | | **cerca de 48,34** |
+| **Total** | | | **cerca de 60,33 até 16/11/2027; 92,87 depois** |
+
+**Franquia gratuita:** toda assinatura nova do Azure ganha 12 meses de alguns serviços sem custo; a do grupo vai de 16/11/2026 a 16/11/2027 e cobre **um** banco B1ms com até 32 GB de disco e 32 GB de cópias de segurança. A conta de 15/12/2026 confirmou o banco a R$ 0. Trocar o banco de tamanho, criar um segundo ou passar de 32 GB faz ele voltar a ser cobrado.
 
 O login usa a conta Google de cada pessoa, sem custo. Só entra quem o administrador do grupo cadastrar.
 
@@ -92,7 +96,7 @@ O tráfego de internet de todos os usuários caiu de cerca de 390 MB para cerca 
 
 ### Uso não muda a conta
 
-O servidor fica ligado o tempo todo por um preço fixo, então o número de acessos e de horas de uso não altera o custo. O limite passa a ser a capacidade do servidor: 20 acessos ao mesmo tempo foram testados sem falhas num servidor menor que este. Se os relatórios em PDF ficarem lentos, o próximo tamanho (B2, com o dobro de processador e memória) custa cerca de US$ 15 a mais por mês.
+O servidor fica ligado o tempo todo por um preço fixo, então o número de acessos e de horas de uso não altera o custo. O limite passa a ser a capacidade do servidor: 20 acessos ao mesmo tempo foram testados sem falhas num servidor menor que este. O B3 é o maior tamanho da linha básica; os relatórios em PDF rodam separados do resto, para não travar quem está usando o sistema.
 
 A exclusão diária de associados em quarentena roda dentro do próprio banco, de madrugada, sem custo.
 
@@ -100,13 +104,14 @@ A exclusão diária de associados em quarentena roda dentro do próprio banco, d
 
 | Período | O que muda | Custo no mês |
 |---|---|--:|
-| Janeiro | Saldos iniciais, cadastros por planilha (CSV) e plano de ações | 48,34 |
-| Fevereiro a dezembro | Uso normal (mensalidades de março a dezembro) | 48,34 |
-| **Ano de 2027** | | **cerca de 580** |
+| Janeiro | Saldos iniciais, cadastros por planilha (CSV) e plano de ações | 60,33 |
+| Fevereiro a meados de novembro | Uso normal (mensalidades de março a dezembro) | 60,33 |
+| Meados de novembro a dezembro | Acaba a franquia gratuita; o banco passa a ser cobrado | 92,87 |
+| **Ano de 2027** | | **cerca de 775** |
 
 **Inventário e associados:** a planilha do inventário (Doc 31) e as dos associados (Docs 10, 13, 14 e 22) agora entram pela tela Importar, em CSV, sem digitar as 1.300 linhas (eram cerca de 43 horas de trabalho voluntário em janeiro). Digitar à mão não muda o custo.
 
-Cada mês em que os serviços ficarem criados antes de janeiro de 2027 acrescenta cerca de US$ 48.
+Os serviços estão criados desde 14/12/2026: dezembro de 2026 custa cerca de US$ 34, já contado nos US$ 665 do crédito atual.
 
 Para começar em 2027, o grupo precisa reunir:
 
@@ -128,10 +133,11 @@ O disco de 32 GB sobra por muitos anos.
 
 | Cenário | Por mês | Por ano | Parte do crédito |
 |---|--:|--:|--:|
-| 20 pessoas, 2 vezes por semana (previsto) | 48,34 | 580 | 29% |
-| 20 pessoas, todos os dias | 48,34 | 580 | 29% |
-| Sistema ocupado o tempo todo (por exemplo, robôs da internet acessando) | 48,34 | 580 | 29% |
-| Servidor maior (B2), se os relatórios ficarem lentos | cerca de 63 | cerca de 760 | 38% |
+| 20 pessoas, 2 vezes por semana (previsto), com a franquia | 60,33 | 725 | 36% |
+| 20 pessoas, todos os dias, com a franquia | 60,33 | 725 | 36% |
+| Sistema ocupado o tempo todo (por exemplo, robôs da internet acessando) | 60,33 | 725 | 36% |
+| Qualquer uso, depois da franquia (a partir de 16/11/2027) | 92,87 | 1.115 | 56% |
+| Teto aceito pelo grupo | 150 | 1.800 | 90% |
 
 ## Escolhas feitas
 
@@ -150,7 +156,8 @@ O disco de 32 GB sobra por muitos anos.
 - O crédito do [programa da Microsoft para organizações sem fins lucrativos](https://nonprofit.microsoft.com) foi ativado em 16/11/2026.
 - Ele vale por 12 meses e a **renovação é manual**. Se vencer, **a cobrança vai para o cartão cadastrado**.
 - O saldo não passa de um ano para o outro e não paga planos de suporte.
-- Há um alerta de orçamento de US$ 60 por mês (acima do custo previsto, com folga) e haverá um lembrete 30 dias antes do vencimento (16/11/2027). O alerta avisa, mas não interrompe a cobrança.
+- Há avisos de orçamento por e-mail quando o mês passa de US$ 75, 100, 125 e 140 (o primeiro já dispara com cerca de US$ 15 acima do normal) e haverá um lembrete 30 dias antes do vencimento (16/11/2027). O aviso não interrompe a cobrança.
+- A franquia gratuita vence no mesmo dia do crédito e **não se renova**: a partir daí o banco custa cerca de US$ 33 por mês.
 
 ## O que precisamos dos voluntários
 
@@ -165,7 +172,7 @@ O disco de 32 GB sobra por muitos anos.
 
 ## Como calculamos
 
-- **Preços:** tabela pública do Azure para a região Brazil South, consultada em 14/12/2026, com mês de 730 horas. Não incluem impostos, IOF, câmbio nem reajustes. Para converter em reais, multiplique pela cotação do dia.
+- **Preços:** tabela pública do Azure para a região Brazil South, consultada em 14/12/2026, com mês de 730 horas, conferida com a conta real de 15/12/2026 (B3 a R$ 0,4755 por hora, banco a R$ 0). Não incluem impostos, IOF, câmbio nem reajustes. Para converter em reais, multiplique pela cotação do dia.
 - **Medição:** o sistema foi executado num computador de desenvolvimento, com cinco anos de dados fictícios. Foram medidas 13 telas, as listas roladas até o fim, 20 acessos simultâneos (sem falhas) e 3 relatórios (requisições, memória e crescimento do banco).
 - **Contas:** Financeiro = 4 telas por lançamento, 1,5 por linha de extrato, 1 por mensalidade e 800 consultas. Inventário = 4 por movimentação e 1.000 consultas. Associados = 3 por alteração e 1.100 consultas. Início = 2 por acesso. Ações = 5 por acesso. Registro rápido = 2 por registro. Janeiro soma o lançamento dos saldos, a conferência das planilhas importadas e o cadastro do plano de ações.
 - **Limites:** gravações foram estimadas, não medidas. A velocidade no Azure não foi medida (será no teste com dados fictícios). Registros de erro foram estimados dentro da franquia.
