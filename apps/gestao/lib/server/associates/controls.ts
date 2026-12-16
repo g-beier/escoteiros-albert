@@ -108,6 +108,21 @@ export async function updateItem(db: Db, id: string, input: ItemInput & { active
   });
 }
 
+/** Exclui o item com as situações registradas nele; devolve quantas situações saíram. */
+export async function deleteItem(db: Db, id: string): Promise<number> {
+  return Number(await rpc(db, "control_item_delete", { p_item_id: id }));
+}
+
+/** Quantas situações cada item tem registradas (associados e responsáveis), para avisar antes de excluir. */
+export async function statusCounts(db: Db, groupId: string): Promise<Record<string, number>> {
+  const list = await rows<{ item_id: string; total: string }>(
+    db,
+    (sql) => sql`
+    select item_id, count(*) as total from public.control_statuses where group_id = ${groupId} group by item_id`,
+  );
+  return Object.fromEntries(list.map((row) => [row.item_id, Number(row.total)]));
+}
+
 /** Põe o item na posição, na própria diretoria ou em outra (os outros se ajustam na função SQL). */
 export async function placeItem(db: Db, id: string, position: number, directorate?: Directorate): Promise<void> {
   await rpc(db, "control_item_place", { p_item_id: id, p_position: position, p_directorate: directorate });

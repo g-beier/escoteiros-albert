@@ -17,7 +17,7 @@ test.afterAll(() => {
   `);
 });
 
-test("contas: cadastrar, editar e inativar", async ({ page }) => {
+test("contas: cadastrar, editar, inativar e excluir", async ({ page }) => {
   await page.goto("/financeiro/configuracoes");
   await expect(page).toHaveURL(/\/financeiro\/configuracoes\/contas$/);
   await page.getByRole("button", { name: "Nova conta" }).click();
@@ -41,29 +41,47 @@ test("contas: cadastrar, editar e inativar", async ({ page }) => {
   await expect(page.getByText(`Conta “${account}” salva.`)).toBeVisible();
   await expect(row).toContainText("R$ 100,00");
 
-  await row.getByRole("button", { name: "Inativar" }).click();
+  // inativar e excluir ficam no ⋯ (também no clique direito); sem lançamentos, a conta pode ser excluída
+  await row.getByRole("button", { name: `Mais ações de ${account}` }).click();
+  await page.getByRole("menuitem", { name: "Inativar" }).click();
   await expect(page.getByText("Conta inativada.")).toBeVisible();
   await expect(row).toContainText("Inativa");
+
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Excluir…" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir conta" }).click();
+  await expect(page.getByText("Conta excluída.")).toBeVisible();
+  await expect(row).toHaveCount(0);
 });
 
-test("formas de pagamento: cadastrar, conta padrão, renomear e inativar", async ({ page }) => {
+test("formas de pagamento: cadastrar, conta padrão, renomear, inativar e excluir", async ({ page }) => {
   await page.goto("/financeiro/configuracoes/formas");
-  await page.getByLabel("Nova forma de pagamento").fill(method);
-  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: "Nova forma de pagamento" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nome").fill(method);
+  await chooseOption(page, "Conta padrão (opcional)", "Conta E2E", dialog);
+  await dialog.getByRole("button", { name: "Cadastrar forma de pagamento" }).click();
   await expect(page.getByText(`“${method}” cadastrada.`)).toBeVisible();
 
-  const row = page.getByRole("row").filter({ has: page.getByLabel(`Nome de ${method}`) });
-  await row.getByLabel(`Conta padrão de ${method}`).click();
-  await page.getByRole("option", { name: "Conta E2E", exact: true }).click();
-  await expect(page.getByText("Conta padrão salva.")).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: method });
+  await expect(row).toContainText("Conta E2E");
 
   const renamed = `${method} renomeada`;
-  await row.getByLabel(`Nome de ${method}`).fill(renamed);
-  await row.getByRole("button", { name: `Salvar ${method}` }).click();
+  await row.getByRole("button", { name: `Editar ${method}` }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nome").fill(renamed);
+  await dialog.getByRole("button", { name: "Salvar forma de pagamento" }).click();
   await expect(page.getByText(`“${renamed}” salva.`)).toBeVisible();
 
-  const renamedRow = page.getByRole("row").filter({ has: page.getByLabel(`Nome de ${renamed}`) });
-  await renamedRow.getByRole("button", { name: "Inativar" }).click();
+  const renamedRow = page.getByRole("row").filter({ hasText: renamed });
+  await renamedRow.getByRole("button", { name: `Mais ações de ${renamed}` }).click();
+  await page.getByRole("menuitem", { name: "Inativar" }).click();
   await expect(page.getByText("Forma de pagamento inativada.")).toBeVisible();
   await expect(renamedRow).toContainText("Inativa");
+
+  await renamedRow.getByRole("button", { name: `Mais ações de ${renamed}` }).click();
+  await page.getByRole("menuitem", { name: "Excluir…" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir forma de pagamento" }).click();
+  await expect(page.getByText("Forma de pagamento excluída.")).toBeVisible();
+  await expect(renamedRow).toHaveCount(0);
 });

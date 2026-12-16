@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useActionState, useOptimistic, useState, useTransition } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
@@ -29,13 +29,15 @@ import {
   type MoveKey,
 } from "@geas/ui/components/tree-drag";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
-import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
 import {
+  deleteControlItem,
   placeControlItem,
   saveControlItem,
   toggleControlItem,
 } from "@/app/(associados)/associados/configuracoes/itens/actions";
+import { RowContextMenu } from "@/components/shell/row-actions";
+import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import {
   audienceNames,
   audiencesSummary,
@@ -115,11 +117,20 @@ function placeLocal(items: ControlItem[], id: string, to: Destination): ControlI
 }
 
 /**
- * Itens de controle por diretoria. Quem edita cria, edita (diálogo), desativa/reativa e reordena arrastando pela
- * alça, também para outra diretoria (soltar no cabeçalho põe no começo dela; cada soltura grava na hora,
- * control_item_place). Itens nunca se apagam.
+ * Itens de controle por diretoria. Quem edita cria, edita (diálogo), inativa/reativa, exclui (com as situações
+ * registradas no item, depois de confirmar) e reordena arrastando pela alça, também para outra diretoria (soltar no
+ * cabeçalho põe no começo dela; cada soltura grava na hora, control_item_place).
  */
-export function ControlItemsManager({ items: saved, canEdit }: { items: ControlItem[]; canEdit: boolean }) {
+export function ControlItemsManager({
+  items: saved,
+  statusCounts,
+  canEdit,
+}: {
+  items: ControlItem[];
+  /** Situações registradas por item. */
+  statusCounts: Record<string, number>;
+  canEdit: boolean;
+}) {
   const [editing, setEditing] = useState<{ item: ControlItem | null; directorate: Directorate } | null>(null);
   const [items, applyPlace] = useOptimistic(saved, (current, move: { id: string; to: Destination }) =>
     placeLocal(current, move.id, move.to),
@@ -155,11 +166,7 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
 
   return (
     <SectionCard aria-labelledby="items-title" className="min-w-0">
-      <SectionHeader
-        title="Itens de controle"
-        titleId="items-title"
-        description="O que se acompanha por pessoa (documentos, sistemas, canais, etapas), por diretoria. Desative o que deixou de valer: o histórico fica."
-      >
+      <SectionHeader title="Itens de controle" titleId="items-title">
         <SectionCount>
           {active} ativos de {items.length}
         </SectionCount>
@@ -175,13 +182,13 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>Item</TableHead>
-              <TableHead className={cn("w-24")}>Tipo</TableHead>
-              <TableHead className={cn("w-60")}>Se aplica a (valor inicial)</TableHead>
-              <TableHead className={cn("w-24")}>Validade</TableHead>
-              <TableHead className={cn("w-28")}>No desligamento</TableHead>
-              <TableHead className={cn("w-24")}>Status</TableHead>
+              <TableHead className="w-24">Tipo</TableHead>
+              <TableHead className="w-60">Se aplica a (valor inicial)</TableHead>
+              <TableHead className="w-24">Validade</TableHead>
+              <TableHead className="w-28">No desligamento</TableHead>
+              <TableHead className="w-24">Status</TableHead>
               {canEdit && (
-                <TableHead className={cn("w-44")}>
+                <TableHead className="w-20">
                   <span className="sr-only">Ações</span>
                 </TableHead>
               )}
@@ -210,7 +217,7 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                       className={cn("hover:bg-transparent", drag.dropFor(headerKey(directorate)) && DROP_CLASS.inside)}
                       {...(canEdit ? drag.rowProps(headerKey(directorate)) : {})}
                     >
-                      <TableCell colSpan={columns} className={cn("text-xs text-muted-foreground")}>
+                      <TableCell colSpan={columns} className="text-xs text-muted-foreground">
                         Nenhum item.
                       </TableCell>
                     </TableRow>
@@ -219,6 +226,7 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
                     <ItemRow
                       key={item.id}
                       item={item}
+                      statuses={statusCounts[item.id] ?? 0}
                       canEdit={canEdit}
                       draggable={canEdit && items.length > 1}
                       placing={placing}
@@ -271,6 +279,7 @@ export function ControlItemsManager({ items: saved, canEdit }: { items: ControlI
 
 type RowProps = {
   item: ControlItem;
+  statuses: number;
   canEdit: boolean;
   draggable: boolean;
   placing: boolean;
@@ -281,25 +290,54 @@ type RowProps = {
   onEdit: () => void;
 };
 
-function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, handleProps, onEdit }: RowProps) {
-  const [toggling, startToggle] = useTransition();
+function ItemRow({
+  item,
+  statuses,
+  canEdit,
+  draggable,
+  placing,
+  dragging,
+  drop,
+  rowProps,
+  handleProps,
+  onEdit,
+}: RowProps) {
+  const [run, pending] = useCatalogCommand();
   const valueKind = controlValueKind(item.value_kind);
-  const toggle = () =>
-    startToggle(async () => {
-      const result = await toggleControlItem(item.id, !item.active);
-      if (result.error) toast.error(result.error);
-      else if (result.success) toast.success(result.success);
-    });
+  const groups = canEdit
+    ? catalogActionGroups({
+        onEdit,
+        active: item.active,
+        busy: pending,
+        onToggle: () => run(() => toggleControlItem(item.id, !item.active)),
+        onDelete: () =>
+          run(() => deleteControlItem(item.id), {
+            title: `Excluir o item “${item.name}”?`,
+            description:
+              statuses > 0
+                ? `Saem com ele ${statuses} ${statuses === 1 ? "situação registrada" : "situações registradas"} (de associados e responsáveis), e a coluna some da matriz. Não dá para desfazer; para só tirar das telas, inative.`
+                : "Nenhuma situação registrada nele. A coluna some da matriz.",
+            confirmLabel: "Excluir item",
+          }),
+      })
+    : [];
   return (
-    <TableRow
-      className={cn(!item.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
-      {...(canEdit ? rowProps : {})}
+    <RowContextMenu
+      groups={groups}
+      render={
+        <TableRow
+          className={cn(!item.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
+          {...(canEdit ? rowProps : {})}
+        />
+      }
     >
-      <TableCell className={cn("whitespace-normal")}>
+      <TableCell className="whitespace-normal">
         <div className="flex items-center gap-2">
           {canEdit &&
             (draggable ? <DragHandle id={item.id} disabled={placing} {...handleProps} /> : <DragHandleSpacer />)}
-          <span className="font-medium">{item.name}</span>
+          <span className="font-medium" data-copy>
+            {item.name}
+          </span>
         </div>
       </TableCell>
       <TableCell>
@@ -310,33 +348,18 @@ function ItemRow({ item, canEdit, draggable, placing, dragging, drop, rowProps, 
           </span>
         )}
       </TableCell>
-      <TableCell className={cn("whitespace-normal")}>{audiencesSummary(item.audiences)}</TableCell>
+      <TableCell className="whitespace-normal">{audiencesSummary(item.audiences)}</TableCell>
       <TableCell>{validityLabel(item.validity_months)}</TableCell>
       <TableCell>{item.remove_on_leave ? "Remover" : "—"}</TableCell>
       <TableCell>
-        <Badge size="md" variant={item.active ? "success" : "muted"}>
-          {item.active ? "Ativo" : "Inativo"}
-        </Badge>
+        <ActiveBadge active={item.active} feminine={false} />
       </TableCell>
       {canEdit && (
         <TableCell>
-          <div className="flex items-center gap-1.5">
-            <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Editar ${item.name}`}>
-              <IconPencil data-icon="inline-start" /> Editar
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggle}
-              disabled={toggling}
-              aria-label={`${item.active ? "Desativar" : "Reativar"} ${item.name}`}
-            >
-              {item.active ? "Desativar" : "Reativar"}
-            </Button>
-          </div>
+          <CatalogRowActions name={item.name} groups={groups} onEdit={onEdit} />
         </TableCell>
       )}
-    </TableRow>
+    </RowContextMenu>
   );
 }
 

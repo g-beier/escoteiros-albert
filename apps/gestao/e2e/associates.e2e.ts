@@ -26,9 +26,11 @@ test.afterAll(() => {
 });
 
 async function addSection(page: Page, branch: string, name: string) {
-  await chooseOption(page, "Ramo", branch);
-  await page.getByLabel("Nova seção").fill(name);
-  await page.getByRole("button", { name: "Adicionar seção" }).click();
+  await page.getByRole("button", { name: "Nova seção" }).click();
+  const dialog = page.getByRole("dialog");
+  await chooseOption(page, "Ramo", branch, dialog);
+  await dialog.getByLabel("Nome").fill(name);
+  await dialog.getByRole("button", { name: "Cadastrar seção" }).click();
   await expect(page.getByText(`Seção “${name}” cadastrada.`)).toBeVisible();
 }
 
@@ -38,12 +40,10 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await expect(page.locator("html")).toHaveAttribute("data-app", "associados");
   await addSection(page, "Escoteiro", troop);
   await addSection(page, "Sênior", senior);
-  await page.getByLabel(`Nova equipe em ${troop}`).fill(patrol);
-  await page
-    .getByRole("row")
-    .filter({ has: page.getByLabel(`Nova equipe em ${troop}`) })
-    .getByRole("button", { name: "Equipe" })
-    .click();
+  await page.getByRole("button", { name: `Mais ações de ${troop}` }).click();
+  await page.getByRole("menuitem", { name: "Nova equipe…" }).click();
+  await page.getByRole("dialog").getByLabel("Nome").fill(patrol);
+  await page.getByRole("dialog").getByRole("button", { name: "Cadastrar equipe" }).click();
   await expect(page.getByText(`Equipe “${patrol}” cadastrada.`)).toBeVisible();
 
   // cadastro só com o ramo (seção e equipe vêm depois, pela edição), com nascimento e entrada

@@ -489,9 +489,9 @@ export type Tables = {
     description: string;
     associate_id: string | null;
     debt_id: string | null;
+    document: string | null;
     document_filed: boolean;
     revenue_invoice_id: string | null;
-    document: string | null;
   };
   fee_adult_payers: {
     group_id: string;
@@ -1405,6 +1405,7 @@ export type Functions = {
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
   control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };
   control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean }; Returns: string };
+  control_item_delete: { Args: { p_item_id: string }; Returns: number };
   control_item_place: { Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] }; Returns: undefined };
   control_item_save_audiences: { Args: { p_item_id: string; p_group_id: string; p_audiences: Json }; Returns: undefined };
   control_item_snapshot: { Args: { p_item_id: string }; Returns: Json };
@@ -1438,6 +1439,7 @@ export type Functions = {
   debt_rows: { Args: { p_group_id: string }; Returns: { id: string; debt_date: string; amount_cents: number; paid_cents: number; description: string; agreement: string; associate_id: string; associate_name: string; debtor_number: number; payments: Json; category_id: string; category_label: string; origin: Enums["debt_origin"]; origin_entry_id: string; fee_year: number; fee_month: number; updated_at: string }[] };
   debt_settle_fee: { Args: { p_debt_id: string }; Returns: undefined };
   debt_snapshot: { Args: { p_id: string }; Returns: Json };
+  delete_account: { Args: { p_account_id: string }; Returns: undefined };
   delete_associate_movement: { Args: { p_movement_id: string }; Returns: undefined };
   delete_debt: { Args: { p_id: string }; Returns: undefined };
   delete_entry_attachment: { Args: { p_attachment_id: string }; Returns: string };
@@ -1445,6 +1447,7 @@ export type Functions = {
   delete_import_profile: { Args: { p_profile_id: string }; Returns: Json };
   delete_ledger_entries: { Args: { p_group_id: string; p_entry_ids: string[] }; Returns: Json };
   delete_ledger_entry: { Args: { p_entry_id: string }; Returns: undefined };
+  delete_payment_method: { Args: { p_payment_method_id: string }; Returns: undefined };
   delete_statement_import: { Args: { p_import_id: string }; Returns: Json };
   dissolve_reconciliation_sets: { Args: { p_set_ids: string[]; p_reason: string }; Returns: number };
   donation_receipt_cancel: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
@@ -1532,6 +1535,8 @@ export type Functions = {
   inventory_check_tag: { Args: { p_group_id: string; p_material_id: string; p_unit_id: string; p_tag: string }; Returns: string };
   inventory_clean: { Args: { p_text: string }; Returns: string };
   inventory_condition_rank: { Args: { c: Enums["inventory_condition"] }; Returns: number };
+  inventory_delete_family: { Args: { p_family_id: string }; Returns: undefined };
+  inventory_delete_location: { Args: { p_location_id: string }; Returns: undefined };
   inventory_lock_lot: { Args: { p_lot_id: string }; Returns: Tables["inventory_lots"] };
   inventory_lock_unit: { Args: { p_unit_id: string }; Returns: Tables["inventory_units"] };
   inventory_log: { Args: { p_group_id: string; p_kind: Enums["inventory_movement_kind"]; p_material_id: string; p_lot_id: string; p_unit_id: string; p_quantity: number; p_from_location: string; p_to_location: string; p_from_condition: Enums["inventory_condition"]; p_to_condition: Enums["inventory_condition"]; p_reason: Enums["inventory_write_off_reason"]; p_notes: string; p_details: Json }; Returns: number };

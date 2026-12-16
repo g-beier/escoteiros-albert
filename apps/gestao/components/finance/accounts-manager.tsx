@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import {
   createAccount,
+  deleteAccount,
   setAccountActive,
   updateAccount,
   type CatalogFormState,
@@ -27,11 +28,13 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { ACCOUNT_KINDS, accountDetails, type Account, type AccountKind } from "@/lib/finance/accounts";
 import { centsToInput, dateBR, money } from "@/lib/format";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
-import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
 import { ActionForm } from "@geas/ui/components/action-form";
+import { RowContextMenu } from "@/components/shell/row-actions";
+import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 
-export type AccountItem = Account & { usage: number };
+/** Conta com quantos lançamentos e linhas de extrato a usam (com algum dos dois, não se exclui). */
+export type AccountItem = Account & { usage: number; statements: number };
 
 const initial: CatalogFormState = {};
 const kindOptions = Object.entries(ACCOUNT_KINDS).map(([value, label]) => ({ value, label }));
@@ -40,11 +43,7 @@ export function AccountsManager({ accounts, canEdit }: { accounts: AccountItem[]
   const [editing, setEditing] = useState<AccountItem | "new" | null>(null);
   return (
     <SectionCard aria-labelledby="accounts-title">
-      <SectionHeader
-        title="Contas"
-        titleId="accounts-title"
-        description="Onde o dinheiro está: conta corrente, poupança, caixa. Cada lançamento pertence a uma conta."
-      >
+      <SectionHeader title="Contas" titleId="accounts-title">
         <SectionCount>
           {accounts.filter((a) => a.active).length} ativas de {accounts.length}
         </SectionCount>
@@ -63,7 +62,12 @@ export function AccountsManager({ accounts, canEdit }: { accounts: AccountItem[]
             <TableHead>Conta contábil</TableHead>
             <TableHead className="text-right">Saldo inicial</TableHead>
             <TableHead className="text-right">Uso</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead className="w-24">Status</TableHead>
+            {canEdit && (
+              <TableHead className="w-20">
+                <span className="sr-only">Ações</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -94,14 +98,45 @@ export function AccountsManager({ accounts, canEdit }: { accounts: AccountItem[]
   );
 }
 
+/** Motivo de a conta não poder ser excluída, ou null. */
+function accountInUse(account: AccountItem) {
+  const parts = [
+    account.usage > 0 && `${account.usage} ${account.usage === 1 ? "lançamento" : "lançamentos"}`,
+    account.statements > 0 && `${account.statements} ${account.statements === 1 ? "linha" : "linhas"} de extrato`,
+  ].filter(Boolean);
+  return parts.length ? `Tem ${parts.join(" e ")}` : null;
+}
+
 function AccountRow({ account, canEdit, onEdit }: { account: AccountItem; canEdit: boolean; onEdit: () => void }) {
-  const [toggleState, toggle, toggling] = useActionState(setAccountActive, initial);
-  useActionToast(toggleState);
+  const [run, pending] = useCatalogCommand();
   const details = accountDetails(account);
+  const toggle = () => {
+    const data = new FormData();
+    data.set("id", account.id);
+    data.set("active", String(!account.active));
+    run(() => setAccountActive({}, data));
+  };
+  const groups = canEdit
+    ? catalogActionGroups({
+        onEdit,
+        active: account.active,
+        busy: pending,
+        onToggle: toggle,
+        deleteBlocked: accountInUse(account),
+        onDelete: () =>
+          run(() => deleteAccount(account.id), {
+            title: `Excluir a conta “${account.name}”?`,
+            description: "A conta nunca foi usada. Ela sai do cadastro e das formas de pagamento que a sugeriam.",
+            confirmLabel: "Excluir conta",
+          }),
+      })
+    : [];
   return (
-    <TableRow className={cn(!account.active && "text-muted-foreground")}>
+    <RowContextMenu groups={groups} render={<TableRow className={cn(!account.active && "text-muted-foreground")} />}>
       <TableCell>
-        <div className="font-medium">{account.name}</div>
+        <div className="font-medium" data-copy>
+          {account.name}
+        </div>
         {details && <div className="text-xs text-muted-foreground">{details}</div>}
       </TableCell>
       <TableCell>{ACCOUNT_KINDS[account.kind]}</TableCell>
@@ -114,33 +149,14 @@ function AccountRow({ account, canEdit, onEdit }: { account: AccountItem; canEdi
         {account.usage}
       </TableCell>
       <TableCell>
-        <div className="flex items-center gap-2">
-          <Badge size="md" variant={account.active ? "success" : "muted"}>
-            {account.active ? "Ativa" : "Inativa"}
-          </Badge>
-          {canEdit && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Editar ${account.name}`}
-                onClick={onEdit}
-              >
-                <IconPencil />
-              </Button>
-              <form action={toggle}>
-                <input type="hidden" name="id" value={account.id} />
-                <input type="hidden" name="active" value={String(!account.active)} />
-                <Button type="submit" variant="outline" size="sm" disabled={toggling}>
-                  {account.active ? "Inativar" : "Reativar"}
-                </Button>
-              </form>
-            </>
-          )}
-        </div>
+        <ActiveBadge active={account.active} />
       </TableCell>
-    </TableRow>
+      {canEdit && (
+        <TableCell>
+          <CatalogRowActions name={account.name} groups={groups} onEdit={onEdit} />
+        </TableCell>
+      )}
+    </RowContextMenu>
   );
 }
 

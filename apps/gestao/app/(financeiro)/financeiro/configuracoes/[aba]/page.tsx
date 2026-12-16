@@ -7,13 +7,12 @@ import { fetchFeePrices, fetchFeeSettings } from "@/lib/server/finance/fees";
 import { currentYear } from "@/lib/finance/filters";
 import { PageBody, PageHeader, settingsCrumbs, SettingsTabs } from "@/components/finance/nav/page-header";
 import { AccountsManager } from "@/components/finance/accounts-manager";
-import { CatalogManager } from "@/components/finance/catalog-manager";
+import { PaymentMethodsManager } from "@/components/finance/payment-methods-manager";
 import { CategoriesManager } from "@/components/finance/categories-manager";
 import type { SavedCategory } from "@/lib/finance/category-draft";
 import { ProfilesManager, type ProfileItem } from "@/components/finance/import/profiles-manager";
 import { profileAccountUses, profileSettingsSummary } from "@/lib/finance/import-flow";
 import { fetchImportProfiles } from "@/lib/server/finance/statements";
-import { CATALOG_KINDS } from "@/lib/finance/catalogs";
 import { sortCategories } from "@/lib/finance/categories";
 import * as registry from "@/lib/server/finance/registry";
 import * as receipts from "@/lib/server/finance/receipts";
@@ -23,7 +22,7 @@ import { ReceiptSettingsForm } from "@/components/finance/receipts/receipt-setti
 
 const TABS = {
   contas:
-    "Onde o dinheiro está (conta corrente, poupança, caixa), com saldo inicial e conta contábil de contrapartida.",
+    "Onde o dinheiro está (conta corrente, poupança, caixa), com saldo inicial e conta contábil de contrapartida. Cada lançamento pertence a uma conta.",
   rubricas:
     "Classificação dos rateios, em árvore pelo código, com a conta contábil usada na exportação para a contabilidade. Para mover alguns rateios para outra rubrica, clique no número da coluna Uso; ao excluir uma rubrica, os rateios dela vão para a rubrica pai.",
   formas:
@@ -111,21 +110,17 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
           crumbs={settingsCrumbs(tab)}
           tabs={<SettingsTabs current={tab} />}
           description={
-            tab === "perfis" || tab === "mensalidades" || tab === "recibos"
-              ? TABS[tab]
-              : `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos.`
+            tab === "contas" || tab === "formas"
+              ? `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos; só se exclui o que nunca foi usado.`
+              : tab === "rubricas"
+                ? `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos.`
+                : TABS[tab]
           }
         />
         {tab === "contas" && <AccountsManager accounts={accounts} canEdit={canEdit} />}
         {tab === "perfis" && <ProfilesManager profiles={profileItems} />}
         {tab === "formas" && (
-          <CatalogManager
-            kind="payment_methods"
-            {...CATALOG_KINDS.payment_methods}
-            items={paymentMethodItems}
-            canEdit={canEdit}
-            accounts={accountOptions}
-          />
+          <PaymentMethodsManager items={paymentMethodItems} canEdit={canEdit} accounts={accountOptions} />
         )}
         {tab === "mensalidades" && registration && (
           <BillingSettingsForm

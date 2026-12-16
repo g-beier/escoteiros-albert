@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction, zodInputError } from "@/lib/action";
-import { CATALOG_KINDS, isCatalogKind, type CatalogKind } from "@/lib/finance/catalogs";
+import { CATALOG_KINDS } from "@/lib/finance/catalogs";
 import { parseLedgerCode } from "@/lib/finance/ledger-code";
 import { readAccountForm } from "@/lib/finance/accounts";
 import * as registry from "@/lib/server/finance/registry";
@@ -24,19 +24,13 @@ function valid<T>(
   return result.data;
 }
 
-function readKind(formData: FormData): CatalogKind {
-  const kind = formData.get("kind");
-  if (!isCatalogKind(kind)) throw new InputError("Cadastro inválido.");
-  return kind;
-}
-
-const readName = (formData: FormData, kind: CatalogKind) =>
+const readName = (formData: FormData) =>
   valid(
     z
       .string()
       .trim()
       .min(2, "Informe um nome com ao menos 2 caracteres.")
-      .max(CATALOG_KINDS[kind].maxLength)
+      .max(CATALOG_KINDS.payment_methods.maxLength)
       .safeParse(formData.get("name") ?? ""),
   );
 const readId = (value: FormDataEntryValue | null, message: string) => valid(z.uuid().safeParse(value), message);
@@ -48,46 +42,41 @@ function revalidate() {
 
 // Formas de pagamento (014)
 
-export async function createCatalogItem(_previous: CatalogFormState, formData: FormData): Promise<CatalogFormState> {
+const optionalAccount = (value: FormDataEntryValue | null) =>
+  valid(z.union([z.uuid(), z.literal("")]).safeParse(value ?? ""), "Conta inválida.") || null;
+
+/** Cria (sem `id`) ou edita uma forma de pagamento: nome e conta padrão (gravada só quando muda). */
+export async function savePaymentMethod(_previous: CatalogFormState, formData: FormData): Promise<CatalogFormState> {
   return runAction(editor, async ({ db, groupId }) => {
-    const name = readName(formData, readKind(formData));
-    await registry.createPaymentMethod(db, groupId, name);
+    const id = formData.get("id") ? readId(formData.get("id"), "Forma de pagamento inválida.") : null;
+    const name = readName(formData);
+    const account = optionalAccount(formData.get("defaultAccountId"));
+    const previous = optionalAccount(formData.get("previousAccountId"));
+    const saved = id ?? (await registry.createPaymentMethod(db, groupId, name));
+    if (id) await registry.renamePaymentMethod(db, id, name);
+    if (account !== previous) await registry.setPaymentMethodDefaultAccount(db, saved, account);
     revalidate();
-    return `“${name}” cadastrada.`;
+    return id ? `“${name}” salva.` : `“${name}” cadastrada.`;
   });
 }
 
-/** Ativa/inativa (campo `active`) ou renomeia. */
-export async function updateCatalogItem(_previous: CatalogFormState, formData: FormData): Promise<CatalogFormState> {
+/** Inativa ou reativa uma forma de pagamento. */
+export async function setPaymentMethodActive(id: unknown, active: boolean): Promise<CatalogFormState> {
   return runAction(editor, async ({ db }) => {
-    const kind = readKind(formData);
-    const id = readId(formData.get("id"), "Cadastro inválido.");
-    if (formData.has("active")) {
-      const active = formData.get("active") === "true";
-      await registry.setPaymentMethodActive(db, id, active);
-      revalidate();
-      return active
-        ? { success: "Forma de pagamento reativada." }
-        : { success: "Forma de pagamento inativada.", tone: "neutral" };
-    }
-    const name = readName(formData, kind);
-    await registry.renamePaymentMethod(db, id, name);
+    await registry.setPaymentMethodActive(db, valid(z.uuid().safeParse(id), "Forma de pagamento inválida."), active);
     revalidate();
-    return `“${name}” salva.`;
+    return active
+      ? { success: "Forma de pagamento reativada." }
+      : { success: "Forma de pagamento inativada.", tone: "neutral" };
   });
 }
 
-/** Conta padrão da forma de pagamento; `accountId` vazio remove o padrão. */
-export async function setPaymentMethodDefaultAccount(
-  paymentMethodId: unknown,
-  accountId: unknown,
-): Promise<CatalogFormState> {
+/** Exclui uma forma de pagamento sem lançamentos. */
+export async function deletePaymentMethod(id: unknown): Promise<CatalogFormState> {
   return runAction(editor, async ({ db }) => {
-    const method = valid(z.uuid().safeParse(paymentMethodId));
-    const account = valid(z.union([z.uuid(), z.literal("")]).safeParse(accountId));
-    await registry.setPaymentMethodDefaultAccount(db, method, account || null);
+    await registry.deletePaymentMethod(db, valid(z.uuid().safeParse(id), "Forma de pagamento inválida."));
     revalidate();
-    return account ? { success: "Conta padrão salva." } : { success: "Conta padrão removida.", tone: "neutral" };
+    return { success: "Forma de pagamento excluída.", tone: "neutral" };
   });
 }
 
@@ -159,6 +148,15 @@ export async function setAccountActive(_previous: CatalogFormState, formData: Fo
     await registry.setAccountActive(db, id, active);
     revalidate();
     return active ? { success: "Conta reativada." } : { success: "Conta inativada.", tone: "neutral" };
+  });
+}
+
+/** Exclui uma conta sem lançamentos nem extratos. */
+export async function deleteAccount(id: unknown): Promise<CatalogFormState> {
+  return runAction(editor, async ({ db }) => {
+    await registry.deleteAccount(db, valid(z.uuid().safeParse(id), "Conta inválida."));
+    revalidate();
+    return { success: "Conta excluída.", tone: "neutral" };
   });
 }
 

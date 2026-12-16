@@ -16,20 +16,30 @@ export async function listPaths(db: Db, groupId: string): Promise<LocationPath[]
   return list.sort(treeOrder);
 }
 
-/** Configurações › Divisões: árvore com descrição e quanto material há em cada divisão (e com as de baixo). */
+/**
+ * Configurações › Divisões: árvore com descrição, quanto material há em cada divisão (e com as de baixo) e se ela já
+ * guardou material (o mesmo critério de `inventory_delete_location`).
+ */
 export async function listForSettings(db: Db, groupId: string): Promise<LocationItem[]> {
-  const [paths, { details, lots, units }] = await Promise.all([
+  const [paths, { details, lots, units, used }] = await Promise.all([
     listPaths(db, groupId),
     run(db, async (sql) => {
-      const [details, lots, units] = await Promise.all([
+      const [details, lots, units, used] = await Promise.all([
         sql`select id, description from public.inventory_locations where group_id = ${groupId}`,
         sql`select location_id from public.inventory_lots where group_id = ${groupId} and quantity > 0`,
         sql`select location_id from public.inventory_units where group_id = ${groupId} and written_off_at is null`,
+        sql`
+          select location_id from public.inventory_lots where group_id = ${groupId}
+          union select location_id from public.inventory_units where group_id = ${groupId}
+          union select location_id from public.inventory_counts where group_id = ${groupId}
+          union select from_location_id from public.inventory_movements where group_id = ${groupId} and from_location_id is not null
+          union select to_location_id from public.inventory_movements where group_id = ${groupId} and to_location_id is not null`,
       ]);
       return {
         details: [...details] as unknown as { id: string; description: string | null }[],
         lots: [...lots] as unknown as { location_id: string }[],
         units: [...units] as unknown as { location_id: string }[],
+        used: new Set(used.map((row) => row.location_id as string)),
       };
     }),
   ]);
@@ -52,6 +62,7 @@ export async function listForSettings(db: Db, groupId: string): Promise<Location
     active: row.active,
     own: own.get(row.id) ?? 0,
     total: total.get(row.id) ?? 0,
+    history: used.has(row.id),
   }));
 }
 
@@ -86,6 +97,11 @@ export async function setActive(db: Db, groupId: string, id: string, active: boo
     p_active: active,
   });
   return location.name;
+}
+
+/** Exclui uma divisão sem subdivisões que nunca guardou material (o banco recusa as outras). */
+export async function remove(db: Db, id: string): Promise<void> {
+  await rpc(db, "inventory_delete_location", { p_location_id: id });
 }
 
 /** Solta a divisão antes, depois ou dentro (no fim) de outra. */

@@ -21,7 +21,7 @@ export default async function LocationsPage() {
           crumbs={settingsCrumbs("divisoes")}
           description={
             member.inventory.canReview
-              ? "Onde os materiais do grupo ficam guardados. Arraste pela alça para reordenar ou pôr dentro de outra; clique numa divisão para ver o que há nela."
+              ? "Onde os materiais do grupo ficam guardados, em árvore (Diretoria › Armário de ferro). Arraste pela alça para reordenar ou pôr dentro de outra; clique numa divisão para ver o que há nela. Inative a que não se usa mais; só se exclui a divisão que nunca guardou material."
               : "Onde os materiais do grupo ficam guardados. Só Editores do Inventário alteram as divisões."
           }
         />
