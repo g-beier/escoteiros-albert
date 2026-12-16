@@ -787,7 +787,12 @@ function MaterialLine({
         </td>
       )}
       <td data-n="" style={indent(depth)}>
-        <Link href={withBack(`/inventario/materiais/${material.id}`, back)} className="hover:underline">
+        <Link
+          href={withBack(`/inventario/materiais/${material.id}`, back)}
+          data-copy
+          draggable={false}
+          className="hover:underline"
+        >
           {material.name}
         </Link>
         {line.sale_quantity ? (

@@ -149,7 +149,9 @@ export function TaskCardView({
       <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
         <div className="flex min-w-0 items-center gap-2 px-3 py-2">
           <div className="min-w-0">
-            <h3 className="m-0 text-base font-bold text-primary italic">{task.title}</h3>
+            <h3 className="m-0 text-base font-bold text-primary italic" data-copy>
+              {task.title}
+            </h3>
             {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
           </div>
           {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}

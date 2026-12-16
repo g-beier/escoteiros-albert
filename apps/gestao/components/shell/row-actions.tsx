@@ -93,8 +93,8 @@ export function RowActionsButton({
   );
 }
 
-/** Campo, link ou botão: o clique direito ali fica com o navegador (colar, abrir em nova aba…). */
-const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
+/** Campo, link ou texto copiável (`data-copy`): o clique direito ali fica com o navegador (colar, copiar, nova aba…). */
+const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href], [data-copy]";
 
 /**
  * Clique direito em `render` (a linha da tabela, a célula) abre as mesmas ações. Sem ações, só devolve o elemento.
@@ -121,7 +121,9 @@ export function RowContextMenu({
         render={render}
         onContextMenu={(event) => {
           const target = (event.target as Element).closest(NATIVE_MENU);
-          if (target && !(includeLinks && target.matches("a[href]"))) event.preventBaseUIHandler();
+          // Com `includeLinks`, o link abre o menu da linha; um texto copiável selecionado continua com o navegador.
+          const selected = target?.matches("[data-copy], [data-copy] *") && !window.getSelection()?.isCollapsed;
+          if (target && (selected || !(includeLinks && target.matches("a[href]")))) event.preventBaseUIHandler();
         }}
       >
         {children}

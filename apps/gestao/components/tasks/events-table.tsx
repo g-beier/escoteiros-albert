@@ -170,7 +170,9 @@ export function EventsTable({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{e.title}</span>
+                        <span className="font-medium" data-copy>
+                          {e.title}
+                        </span>
                         {e.short && e.short !== e.title && (
                           <span className="text-xs text-muted-foreground">{e.short}</span>
                         )}

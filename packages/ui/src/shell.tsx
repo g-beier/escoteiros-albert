@@ -331,7 +331,9 @@ export function PageHeader({
         </nav>
       )}
       <div className="geas-page-header__row">
-        <h1 className={hideTitle ? "geas-sr-only" : undefined}>{title}</h1>
+        <h1 className={hideTitle ? "geas-sr-only" : undefined} data-copy>
+          {title}
+        </h1>
         {tabs}
         {actions && <div className="geas-page-header__actions">{actions}</div>}
       </div>
