@@ -88,8 +88,12 @@ export function NavigationProgress() {
   const active = from === here && phase !== "waiting";
   return (
     <>
+      {/* Filho direto do <body> e hidratado por último (Suspense de useSearchParams): se um diálogo ou menu modal da
+          Base UI abre antes, ele marca este elemento com `data-base-ui-inert`, que o servidor não mandou. O atributo é
+          posto de propósito e deve ficar; o aviso de hidratação desse caso não aponta erro. */}
       <div
         aria-hidden
+        suppressHydrationWarning
         className={cn(
           "pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 overflow-hidden transition-opacity duration-200",
           active ? "opacity-100" : "opacity-0",
