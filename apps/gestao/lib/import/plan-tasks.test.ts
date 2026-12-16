@@ -3,6 +3,7 @@ import { taskEventsCsv, tasksCsv } from "@/lib/import/export";
 import { planBatch } from "@/lib/import/plan";
 import { parseMonths } from "@/lib/import/plan-tasks";
 import { readImportFile } from "@/lib/import/read";
+import { batchPayload } from "@/lib/import/task-responsibles";
 import { EMPTY_STATE, type ImportState, type StateTasks } from "@/lib/import/state";
 
 const options = { filhotes: false, today: "2026-12-01" };
@@ -426,5 +427,22 @@ describe("importação das Ações: responsáveis, código e eventos com o mesmo
       ...options,
     });
     expect(plan.files[0].rows.map((r) => [r.action, r.changes, r.errors])).toEqual([["igual", [], []]]);
+  });
+});
+
+describe("ordem do envio dos vínculos de responsáveis", () => {
+  const alias = { source_key: "ana", source: "Ana", refs: [{ associate_id: "p1" }], pending: false };
+  const file = (kind: string) => ({ kind, payload: [{}] });
+
+  it("vão logo antes de acoes, depois das pessoas e áreas do mesmo envio", () => {
+    const kinds = batchPayload([file("pessoas"), file("funcoes"), file("acoes-areas"), file("acoes")], [alias]).map(
+      (f) => f.kind,
+    );
+    expect(kinds).toEqual(["pessoas", "funcoes", "acoes-areas", "acoes-responsaveis", "acoes"]);
+  });
+
+  it("sem acoes no envio, vão no fim; sem vínculos, nada muda; arquivo sem linhas não vai", () => {
+    expect(batchPayload([file("pessoas")], [alias]).map((f) => f.kind)).toEqual(["pessoas", "acoes-responsaveis"]);
+    expect(batchPayload([file("pessoas"), { kind: "acoes", payload: [] }], []).map((f) => f.kind)).toEqual(["pessoas"]);
   });
 });
