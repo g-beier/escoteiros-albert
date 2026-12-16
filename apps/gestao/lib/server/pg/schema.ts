@@ -1319,6 +1319,7 @@ export type Functions = {
   append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
   associate_function_snapshot: { Args: { p_function_id: string }; Returns: Json };
+  associate_provisional_due_on: { Args: { p_associate_id: string }; Returns: string };
   associate_quarantined: { Args: { p_associate_id: string }; Returns: boolean };
   associate_snapshot: { Args: { p_associate_id: string }; Returns: Json };
   associate_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };

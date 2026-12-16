@@ -15,15 +15,9 @@ import { count, one, rows, rpc, run } from "@/lib/server/pg/db";
 
 const PROFILE_COLUMNS =
   "id, name, branch, active, section_id, section, patrol_id, patrol, birth_date, promise_date, joined_on, notes, left_on, review_status, transition_started_on, registration, nickname, " +
-  // Prazo do provisório: "Validade do registro" no Controle de dados (gravada na entrada, editável); sem ela, a
+  // Prazo do provisório (SQL associate_provisional_due_on): "Validade do registro" do Controle de dados, senão a
   // última entrada + 30 dias. Nunca `created_at`, que muda quando o cadastro é reimportado.
-  "case when registration = 'provisorio' then coalesce(" +
-  "(select max(s.valid_until) from public.control_statuses s join public.control_items i on i.id = s.item_id" +
-  " where s.associate_id = associate_profile_rows.id and i.active and i.value_kind = 'data'" +
-  " and lower(trim(i.name)) = 'validade do registro'), " +
-  "(select max(m.movement_date) from public.associate_movements m" +
-  " where m.associate_id = associate_profile_rows.id and m.kind = 'entrada') + 30, " +
-  "(created_at at time zone 'America/Sao_Paulo')::date + 30) end as provisional_due_on";
+  "case when registration = 'provisorio' then public.associate_provisional_due_on(id) end as provisional_due_on";
 
 /** Associados do grupo (ativos e desligados), por nome. */
 export async function list(db: Db, groupId: string): Promise<AssociateProfile[]> {

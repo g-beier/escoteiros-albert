@@ -39,6 +39,24 @@ $$;
 
 REVOKE ALL ON FUNCTION public.registration_provisional_controls() FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION public.associate_provisional_due_on(p_associate_id uuid) RETURNS date
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  -- Prazo do registro provisório: "Validade do registro" (gravada na entrada com a nota "provisório", editável no
+  -- Controle de dados); sem ela, a última entrada + 30 dias; sem entrada, a criação + 30. Com o RLS de quem lê.
+  select coalesce(
+    (select max(s.valid_until) from public.control_statuses s join public.control_items i on i.id = s.item_id
+      where s.associate_id = p_associate_id and i.active and i.value_kind = 'data'
+        and lower(trim(i.name)) = 'validade do registro'),
+    (select max(m.movement_date) from public.associate_movements m
+      where m.associate_id = p_associate_id and m.kind = 'entrada') + 30,
+    (select (a.created_at at time zone 'America/Sao_Paulo')::date + 30 from public.associates a where a.id = p_associate_id));
+$$;
+
+REVOKE ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) TO authenticated;
+
 DROP TRIGGER IF EXISTS associate_movements_registration ON public.associate_movements;
 CREATE TRIGGER associate_movements_registration AFTER INSERT ON public.associate_movements FOR EACH ROW EXECUTE FUNCTION public.registration_provisional_controls();
 DROP TRIGGER IF EXISTS associates_registration ON public.associates;

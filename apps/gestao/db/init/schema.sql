@@ -9081,6 +9081,26 @@ $$;
 
 
 --
+-- Name: associate_provisional_due_on(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.associate_provisional_due_on(p_associate_id uuid) RETURNS date
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  -- Prazo do registro provisório: "Validade do registro" (gravada na entrada com a nota "provisório", editável no
+  -- Controle de dados); sem ela, a última entrada + 30 dias; sem entrada, a criação + 30. Com o RLS de quem lê.
+  select coalesce(
+    (select max(s.valid_until) from public.control_statuses s join public.control_items i on i.id = s.item_id
+      where s.associate_id = p_associate_id and i.active and i.value_kind = 'data'
+        and lower(trim(i.name)) = 'validade do registro'),
+    (select max(m.movement_date) from public.associate_movements m
+      where m.associate_id = p_associate_id and m.kind = 'entrada') + 30,
+    (select (a.created_at at time zone 'America/Sao_Paulo')::date + 30 from public.associates a where a.id = p_associate_id));
+$$;
+
+
+--
 -- Name: registration_provisional_controls(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -23017,6 +23037,14 @@ GRANT ALL ON FUNCTION public.realized_by_month(p_group_id uuid, p_year integer) 
 --
 
 GRANT ALL ON FUNCTION public.receipt_number(p_number integer, p_year integer) TO authenticated;
+
+
+--
+-- Name: FUNCTION associate_provisional_due_on(p_associate_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) TO authenticated;
 
 
 --

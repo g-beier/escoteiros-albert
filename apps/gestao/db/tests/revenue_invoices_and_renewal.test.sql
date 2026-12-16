@@ -1,5 +1,5 @@
 begin;
-select plan(46);
+select plan(47);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -142,6 +142,7 @@ select is((select valid_until from public.control_statuses where associate_id = 
   current_date + 30, 'entrada de provisório grava o prazo de 30 dias em Validade do registro');
 select is((select note from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
   'provisório', 'prazo do provisório leva a nota "provisório"');
+select is(public.associate_provisional_due_on(:'aid'), current_date + 30, 'prazo lido da Validade do registro');
 select tests.logout() \gset
 update public.control_items set directorate = 'financeira' where id in (:'valid_id', :'year_id');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
