@@ -84,10 +84,24 @@ export function saturdaysOf(year: number): string[] {
   return days;
 }
 
-/** Ano da frequência em `?ano=` (2000–2100), senão o ano de hoje. */
+/** Primeiro ano da frequência no Gestão: anos anteriores ficaram nas planilhas e não aparecem nas telas. */
+export const ATTENDANCE_FIRST_YEAR = 2026;
+
+/** Ano da frequência em `?ano=` (de 2026 a 2100), senão o ano de hoje. */
 export function attendanceYearOf(value: string | null | undefined, today: string) {
   const year = Number(value);
-  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : Number(today.slice(0, 4));
+  return Number.isInteger(year) && year >= ATTENDANCE_FIRST_YEAR && year <= 2100
+    ? year
+    : Math.max(ATTENDANCE_FIRST_YEAR, Number(today.slice(0, 4)));
+}
+
+/** Anos que as telas oferecem: de 2026 até o ano que vem (e o escolhido, se for além), em ordem. */
+export function attendanceYears(today: string, extra: number[] = []): number[] {
+  const last = Math.max(ATTENDANCE_FIRST_YEAR, Number(today.slice(0, 4)) + 1);
+  const years = new Set<number>();
+  for (let year = ATTENDANCE_FIRST_YEAR; year <= last; year++) years.add(year);
+  for (const year of extra) if (year >= ATTENDANCE_FIRST_YEAR) years.add(year);
+  return [...years].sort((a, b) => a - b);
 }
 
 export const isSaturday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 6;
@@ -452,6 +466,47 @@ export function presencePercent(marks: (AnyMark | null | undefined)[]): number |
     else if (mark === "nao" || mark === "f") no++;
   }
   return yes + no ? Math.round((yes / (yes + no)) * 100) : null;
+}
+
+/**
+ * Totalizadores de uma pessoa (ou de um lançamento): `activities` = atividades com chamada (OK, F, FJ, ? / SIM, NÃO);
+ * `present` = OK / SIM; `counted` = presenças + faltas (F / NÃO), a base do percentual (FJ, ? e – não entram, como
+ * em `presencePercent`).
+ */
+export type AttendanceTotals = { activities: number; present: number; counted: number; percent: number | null };
+
+const HELD: ReadonlySet<AnyMark> = new Set(["ok", "f", "fj", "averiguar", "sim", "nao"]);
+
+export function attendanceTotals(marks: (AnyMark | null | undefined)[]): AttendanceTotals {
+  let activities = 0;
+  let present = 0;
+  let counted = 0;
+  for (const mark of marks) {
+    if (!mark || !HELD.has(mark)) continue;
+    activities++;
+    if (mark === "ok" || mark === "sim") present++;
+    if (mark === "ok" || mark === "sim" || mark === "f" || mark === "nao") counted++;
+  }
+  return { activities, present, counted, percent: counted ? Math.round((present / counted) * 100) : null };
+}
+
+/**
+ * Totalizadores de um bloco (seção): `activities` = datas em que alguém do bloco tem chamada (fora os dias "sem
+ * atividade", que também ficam fora das somas); presenças e base somadas de todos; percentual sobre a soma.
+ */
+export function blockTotals(rows: { marks: (AnyMark | null | undefined)[]; off?: boolean[] }[]): AttendanceTotals {
+  const held = new Set<number>();
+  let present = 0;
+  let counted = 0;
+  for (const row of rows) {
+    row.marks.forEach((mark, c) => {
+      if (mark && HELD.has(mark) && !row.off?.[c]) held.add(c);
+    });
+    const totals = attendanceTotals(row.marks.filter((_, c) => !row.off?.[c]));
+    present += totals.present;
+    counted += totals.counted;
+  }
+  return { activities: held.size, present, counted, percent: counted ? Math.round((present / counted) * 100) : null };
 }
 
 /** Sessões em ordem: dia, depois a posição no dia. */

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeOn,
   adultGroups,
+  attendanceYearOf,
+  attendanceYears,
   presencePercent,
   periodSaturdays,
   saturdaysOf,
@@ -9,6 +11,8 @@ import {
   youthBlocks,
   type PersonHistory,
   type SectionInfo,
+  attendanceTotals,
+  blockTotals,
 } from "./attendance";
 import { SCOUT_BRANCHES } from "./model";
 
@@ -335,5 +339,46 @@ describe("presencePercent", () => {
   it("SIM / (SIM + NÃO), ignora '–' e a confirmar", () => {
     expect(presencePercent(["sim", "nao", "na", null, "sim", "sim"])).toBe(75);
     expect(presencePercent(["na", null])).toBeNull();
+  });
+});
+
+describe("anos da frequência", () => {
+  it("começa em 2026 e vai até o ano que vem", () => {
+    expect(attendanceYears("2026-12-16")).toEqual([2026, 2027]);
+    expect(attendanceYears("2028-03-01")).toEqual([2026, 2027, 2028, 2029]);
+  });
+  it("inclui um ano escolhido além, nunca anteriores a 2026", () => {
+    expect(attendanceYears("2026-12-16", [2024, 2025, 2030])).toEqual([2026, 2027, 2030]);
+  });
+  it("ano pedido antes de 2026 ou inválido cai no ano de hoje", () => {
+    expect(attendanceYearOf("2025", "2027-05-10")).toBe(2027);
+    expect(attendanceYearOf("abc", "2026-12-16")).toBe(2026);
+    expect(attendanceYearOf("2027", "2026-12-16")).toBe(2027);
+  });
+});
+
+describe("totalizadores", () => {
+  it("pessoa: atividades com chamada, presença sobre presença + faltas", () => {
+    expect(attendanceTotals(["ok", "f", "fj", "averiguar", "na", null, "ok"])).toEqual({
+      activities: 5,
+      present: 2,
+      counted: 3,
+      percent: 67,
+    });
+    expect(attendanceTotals(["sim", "nao", "na", null])).toEqual({
+      activities: 2,
+      present: 1,
+      counted: 2,
+      percent: 50,
+    });
+    expect(attendanceTotals([null, "na"])).toEqual({ activities: 0, present: 0, counted: 0, percent: null });
+  });
+  it("bloco: datas com chamada de alguém, sem os dias sem atividade; percentual sobre a soma", () => {
+    expect(
+      blockTotals([
+        { marks: ["ok", "f", null, "ok"], off: [false, false, false, true] },
+        { marks: ["ok", null, "fj", "ok"], off: [false, false, false, true] },
+      ]),
+    ).toEqual({ activities: 3, present: 2, counted: 3, percent: 67 });
   });
 });

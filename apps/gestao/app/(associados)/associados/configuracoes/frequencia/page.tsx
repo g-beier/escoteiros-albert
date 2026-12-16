@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { AttendanceSettings } from "@/components/associates/attendance/attendance-settings";
 import { SettingsTabs, settingsCrumbs } from "@/components/associates/settings-tabs";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { attendanceYears } from "@/lib/associates/attendance";
 import { todayISO } from "@/lib/associates/model";
 import * as attendance from "@/lib/server/associates/attendance";
 import { pageSession } from "@/lib/server/session";
@@ -17,9 +18,9 @@ export default async function AttendanceSettingsPage() {
   const { db, groupId } = member;
   const canEdit = member.associates.canReview;
   const settings = await attendance.settings(db, groupId);
-  const current = Number(todayISO().slice(0, 4));
-  const years = [...new Set([current - 1, current, current + 1, ...settings.periods.map((p) => p.year)])].sort(
-    (a, b) => b - a,
+  const years = attendanceYears(
+    todayISO(),
+    settings.periods.map((p) => p.year),
   );
 
   return (

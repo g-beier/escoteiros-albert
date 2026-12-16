@@ -44,7 +44,9 @@ import {
   dayOf,
   longDay,
   monthOf,
-  presencePercent,
+  attendanceTotals,
+  blockTotals,
+  type AttendanceTotals,
   type AdultMark,
   type AnyMark,
   type YouthMark,
@@ -426,6 +428,20 @@ export function AttendanceGrid({
       presentMark,
     );
   const reviewable = selection.filter(({ r, c }) => state[r][c].mark);
+  // Totalizadores de cada bloco (seção), das marcas na tela: acompanham cada marca digitada.
+  const groupTotals = useMemo(
+    () =>
+      groups.map((_, g) =>
+        blockTotals(
+          flat.flatMap((f, r) =>
+            f.groupIndex === g
+              ? [{ marks: state[r].map((cell) => cell.mark), off: f.row.cells.map((cell) => cell.off) }]
+              : [],
+          ),
+        ),
+      ),
+    [groups, flat, state],
+  );
   const allReview = reviewable.length > 0 && reviewable.every(({ r, c }) => state[r][c].review);
 
   // sábado sem atividade: seleção dentro de um bloco só (jovens)
@@ -655,6 +671,7 @@ export function AttendanceGrid({
               {columns.map((col, c) => (
                 <col key={col.key} className={single && c === active?.c ? "bg-primary/[0.06]" : undefined} />
               ))}
+              <col />
             </colgroup>
             <Head
               columns={columns}
@@ -664,7 +681,14 @@ export function AttendanceGrid({
             />
             <tbody>
               {flat.map((f, r) => (
-                <RowGroup key={f.row.key + f.group.key} f={f} r={r} columns={columns} onBand={selectBlockColumn}>
+                <RowGroup
+                  key={f.row.key + f.group.key}
+                  f={f}
+                  r={r}
+                  columns={columns}
+                  onBand={selectBlockColumn}
+                  totals={groupTotals[f.groupIndex]}
+                >
                   <Row
                     r={r}
                     row={f.row}
@@ -728,6 +752,67 @@ function todayColumn(columns: GridColumn[]) {
 
 const NAME_W = "w-(--name-w) min-w-(--name-w) max-w-(--name-w)";
 const YOUTH_COL = "w-10 min-w-10 max-w-10";
+/** Coluna dos totalizadores, presa à direita: fica à vista enquanto a grade rola pelos sábados. */
+const TOTALS_CELL = "sticky right-0 z-10 w-36 max-w-36 min-w-36 border-0 px-1 py-0";
+
+/** Três valores lado a lado, nas mesmas larguras do cabeçalho (Ativ. | Pres. | %). */
+function TotalsLine({ values, className }: { values: [React.ReactNode, string?][]; className?: string }) {
+  return (
+    <span className={cn("grid grid-cols-[2.5rem_1fr_2.75rem] items-center text-center", className)}>
+      {values.map(([value, title], i) => (
+        <span key={i} title={title} className="truncate">
+          {value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Totais de um jovem (atividades, presenças/base e percentual) ou de uma seção (`percentOnly`: só o percentual; as
+ * contagens somadas dos jovens não dizem nada e ficam em branco).
+ */
+function YouthTotals({
+  totals,
+  label,
+  percentOnly = false,
+}: {
+  totals: AttendanceTotals;
+  label: string;
+  percentOnly?: boolean;
+}) {
+  const percent = totals.percent === null ? "sem percentual" : `${totals.percent}% de presença`;
+  return (
+    <>
+      <span className="sr-only">
+        {label}
+        {percentOnly
+          ? percent
+          : `${totals.activities} atividades, ${totals.present} presenças em ${totals.counted}, ${percent}`}
+      </span>
+      <TotalsLine
+        className="num tabular-nums"
+        values={[
+          [
+            <span aria-hidden key="a">
+              {percentOnly ? "" : totals.activities || "–"}
+            </span>,
+          ],
+          [
+            <span aria-hidden key="p">
+              {percentOnly ? "" : totals.counted ? `${totals.present}/${totals.counted}` : "–"}
+            </span>,
+          ],
+          [
+            <span aria-hidden key="c">
+              {totals.percent === null ? "–" : `${totals.percent}%`}
+            </span>,
+          ],
+        ]}
+      />
+    </>
+  );
+}
 /** Uma célula de marca (jovens e adultos). */
 // Contorno de uma seleção de várias células: um retângulo só em volta do bloco, sem célula "ativa" destacada (a marca
 // vai para todas). O anel de célula ativa fica para a seleção de uma célula.
@@ -850,6 +935,24 @@ function Head({
             <span className="sticky left-48">{MONTH_LONG[monthOf(columns[m.start].day)]}</span>
           </th>
         ))}
+        <th
+          rowSpan={2}
+          scope="colgroup"
+          className={cn(
+            TOTALS_CELL,
+            "z-30 h-14 bg-card align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]",
+          )}
+        >
+          <span className="block pb-1 text-center">Total no ano</span>
+          <TotalsLine
+            className="pb-1.5"
+            values={[
+              ["Ativ.", "Atividades com chamada (OK, F, FJ ou ?)"],
+              ["Pres.", "Presenças (OK) sobre presenças e faltas (OK + F); FJ e ? não entram na conta"],
+              ["%", "Percentual de presença: OK / (OK + F)"],
+            ]}
+          />
+        </th>
       </tr>
       <tr>
         {columns.map((col, c) => (
@@ -917,12 +1020,14 @@ function RowGroup({
   r,
   columns,
   onBand,
+  totals,
   children,
 }: {
   f: FlatRow;
   r: number;
   columns: GridColumn[];
   onBand: (groupIndex: number, c: number) => void;
+  totals: AttendanceTotals;
   children: React.ReactNode;
 }) {
   if (!f.firstOfGroup) return children;
@@ -955,6 +1060,12 @@ function RowGroup({
             />
           </td>
         ))}
+        <td
+          className={cn(TOTALS_CELL, "h-6 text-[11px] font-semibold text-foreground")}
+          style={{ backgroundColor: f.group.fill, boxShadow: "inset 2px 0 0 var(--grid-strong)" }}
+        >
+          <YouthTotals totals={totals} label={`${f.group.title}: `} percentOnly />
+        </td>
       </tr>
       {children}
     </>
@@ -1034,6 +1145,17 @@ const Row = memo(function Row({
           )}
         />
       ))}
+      <td
+        className={cn(
+          TOTALS_CELL,
+          "h-7 bg-card text-xs text-foreground shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]",
+        )}
+      >
+        <YouthTotals
+          totals={attendanceTotals(cells.filter((_, c) => !row.cells[c].off).map((cell) => cell.mark))}
+          label={`${row.name}: `}
+        />
+      </td>
     </tr>
   );
 });
@@ -1071,6 +1193,8 @@ function AdultTable({
   onMoveSession?: (id: string, target: string, place: "before" | "after") => void;
 }) {
   const single = !!rect && rect.r0 === rect.r1 && rect.c0 === rect.c1;
+  // atividades realizadas: lançamentos já passados (os futuros ainda podem não acontecer)
+  const held = columns.filter((col) => col.past).length;
   const months = useMemo(() => spans(columns.map((col) => monthOf(col.day))), [columns]);
   const monthAt = new Map(months.map((m) => [m.start, m.span]));
   // linha mais forte no começo de cada bloco (seção, área); valores CSS, porque variam por célula
@@ -1111,6 +1235,7 @@ function AdultTable({
         {flat.map((f, r) => (
           <col key={f.row.key} className={single && r === active?.r ? "bg-primary/[0.06]" : undefined} />
         ))}
+        <col />
       </colgroup>
       <thead className="sticky top-0 z-20 bg-card">
         <tr>
@@ -1119,6 +1244,10 @@ function AdultTable({
             colSpan={3}
             className="sticky left-0 z-30 border-0 bg-card px-3 py-0 text-left align-bottom shadow-[inset_-2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
           >
+            <span className="block pb-1 text-xs font-normal tracking-normal text-muted-foreground normal-case">
+              <strong className="num font-semibold text-foreground">{held}</strong>{" "}
+              {held === 1 ? "atividade realizada" : "atividades realizadas"}
+            </span>
             <span className="block pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
               Data
             </span>
@@ -1143,6 +1272,14 @@ function AdultTable({
               </button>
             </th>
           ))}
+          <th
+            rowSpan={3}
+            scope="col"
+            title="Presentes no lançamento: SIM sobre SIM + NÃO"
+            className="sticky right-0 z-30 w-18 max-w-18 min-w-18 border-0 bg-card px-1 py-0 pb-2 text-center align-bottom text-[11px] font-semibold tracking-wide text-muted-foreground uppercase shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-2px_0_var(--grid-strong)]"
+          >
+            Presentes
+          </th>
         </tr>
         <tr>
           {flat.map((f, r) => {
@@ -1172,13 +1309,13 @@ function AdultTable({
         </tr>
         <tr>
           {flat.map((f, r) => {
-            const percent = presencePercent(state[r].map((c) => c.mark));
+            const { present, counted, percent } = attendanceTotals(state[r].map((c) => c.mark));
             const low = highlightBelow !== null && percent !== null && percent < highlightBelow;
             return (
               <th
                 key={f.row.key}
                 className={cn(
-                  "h-6 border-0 bg-card px-1 py-0 text-center text-[11px] font-normal tracking-normal text-muted-foreground normal-case",
+                  "h-10 border-0 bg-card px-1 py-0.5 text-center text-[11px] leading-tight font-normal tracking-normal text-muted-foreground normal-case",
                   ADULT_COL,
                 )}
                 style={{ boxShadow: `${left(r)}, inset 0 -2px 0 var(--grid-strong)` }}
@@ -1191,7 +1328,14 @@ function AdultTable({
                 >
                   {percent === null ? "–" : `${percent}%`}
                 </span>
-                <span className="sr-only"> de presença no ano{low ? `, abaixo de ${highlightBelow}%` : ""}</span>
+                <span className="block num tabular-nums" title="SIM sobre SIM + NÃO no ano">
+                  {counted ? `${present}/${counted}` : "–"}
+                </span>
+                <span className="sr-only">
+                  {" "}
+                  de presença no ano{counted ? `, ${present} de ${counted}` : ""}
+                  {low ? `, abaixo de ${highlightBelow}%` : ""}
+                </span>
               </th>
             );
           })}
@@ -1306,11 +1450,39 @@ function AdultTable({
                   shadow={`${left(r)}, ${top}`}
                 />
               ))}
+              <SessionTotal marks={flat.map((_, r) => state[r][c].mark)} top={top} dotted={dotted} />
             </tr>
           );
         })}
       </tbody>
     </table>
+  );
+}
+
+/** Total de um lançamento (adultos): quantos SIM entre os SIM + NÃO, preso à direita. */
+function SessionTotal({ marks, top, dotted }: { marks: (AnyMark | null)[]; top: string; dotted?: string }) {
+  const { present, counted } = attendanceTotals(marks);
+  return (
+    <td
+      className={cn(
+        "sticky right-0 z-10 w-18 max-w-18 min-w-18 border-0 bg-card px-1 py-0 text-center num text-xs tabular-nums",
+        dotted,
+      )}
+      style={{ boxShadow: `inset 2px 0 0 var(--grid-strong), ${top}` }}
+    >
+      {counted ? (
+        <>
+          <span aria-hidden>
+            {present}/{counted}
+          </span>
+          <span className="sr-only">
+            {present} presentes de {counted}
+          </span>
+        </>
+      ) : (
+        <span className="text-muted-foreground">–</span>
+      )}
+    </td>
   );
 }
 
