@@ -191,7 +191,9 @@ test("cadastro provisório aparece em Vencimentos de registro até virar definit
     for (const label of ["Registrar renovação", "Receber pagamento", "Criar dívida"]) {
       await expect(page.getByRole("menuitem", { name: label })).toBeVisible();
     }
-    psql(`update public.associates set created_at = now() - interval '31 days' where id = ${id};`);
+    // O prazo fica em "Validade do registro" (nota "provisório"), editável no Controle de dados.
+    psql(`update public.control_statuses s set valid_until = current_date - 1 from public.control_items i
+      where i.id = s.item_id and s.associate_id = ${id} and i.name = 'Validade do registro' and s.note = 'provisório';`);
     await page.reload();
     await expect(reminder).toContainText("venceu ontem");
     psql(`update public.associates set registration = 'definitivo' where id = ${id};`);

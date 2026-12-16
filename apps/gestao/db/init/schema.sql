@@ -9081,6 +9081,62 @@ $$;
 
 
 --
+-- Name: associate_provisional_due_on(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.associate_provisional_due_on(p_associate_id uuid) RETURNS date
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  -- Prazo do registro provisório: "Validade do registro" (gravada na entrada com a nota "provisório", editável no
+  -- Controle de dados); sem ela, a última entrada + 30 dias; sem entrada, a criação + 30. Com o RLS de quem lê.
+  select coalesce(
+    (select max(s.valid_until) from public.control_statuses s join public.control_items i on i.id = s.item_id
+      where s.associate_id = p_associate_id and i.active and i.value_kind = 'data'
+        and lower(trim(i.name)) = 'validade do registro'),
+    (select max(m.movement_date) from public.associate_movements m
+      where m.associate_id = p_associate_id and m.kind = 'entrada') + 30,
+    (select (a.created_at at time zone 'America/Sao_Paulo')::date + 30 from public.associates a where a.id = p_associate_id));
+$$;
+
+
+--
+-- Name: registration_provisional_controls(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.registration_provisional_controls() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Prazo do registro provisório (30 dias da entrada) guardado em "Validade do registro" com a nota "provisório",
+-- editável no Controle de dados. Entrada de alguém provisório grava o prazo (sem passar por cima de uma validade
+-- de verdade); ao virar definitivo, o prazo provisório sai.
+declare person public.associates;
+begin
+  if tg_table_name = 'associate_movements' then
+    if new.kind <> 'entrada' then return null; end if;
+    select * into person from public.associates where id = new.associate_id;
+    if person.registration <> 'provisorio' then return null; end if;
+    insert into public.control_statuses(group_id, associate_id, item_id, status, status_date, valid_until, note, updated_by)
+    select person.group_id, person.id, i.id, 'ok', new.movement_date, new.movement_date + 30, 'provisório', auth.uid()
+    from public.control_items i
+    where i.group_id = person.group_id and i.active and i.value_kind = 'data'
+      and lower(trim(i.name)) = 'validade do registro'
+      and public.control_item_applies(i.id, public.associate_audience_of(person.id))
+    on conflict (associate_id, item_id) do update set status = excluded.status, status_date = excluded.status_date,
+      valid_until = excluded.valid_until, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()
+    where control_statuses.valid_until is null or control_statuses.note = 'provisório';
+  elsif old.registration = 'provisorio' and new.registration = 'definitivo' then
+    delete from public.control_statuses s using public.control_items i
+    where s.associate_id = new.id and i.id = s.item_id and i.value_kind = 'data'
+      and lower(trim(i.name)) = 'validade do registro' and s.note = 'provisório';
+  end if;
+  return null;
+end;
+$$;
+
+
+--
 -- Name: registration_renew(uuid, uuid, uuid, date, text, uuid, text, boolean, bigint, jsonb, uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -9143,8 +9199,10 @@ begin
     order by item_id for update;
   old_validity := public.control_status_snapshot(person.id, validity_id);
   old_year := public.control_status_snapshot(person.id, year_id);
-  new_date := (coalesce((old_validity->>'valid_until')::date,
-    case when person.registration = 'provisorio' then p_date end) + interval '12 months')::date;
+  -- Provisório: a validade gravada é a do prazo de 30 dias (nota "provisório"); o ano conta do pagamento.
+  new_date := ((case when person.registration = 'provisorio'
+      and (old_validity->>'valid_until' is null or old_validity->>'note' = 'provisório') then p_date
+    else (old_validity->>'valid_until')::date end) + interval '12 months')::date;
   if new_date is null then raise exception 'informe_a_validade_anterior_no_controle_de_dados_antes_de'; end if;
 
   new_entry := public.create_ledger_entry(p_group_id, p_date, p_name, p_payment_method_id, p_document,
@@ -9154,7 +9212,9 @@ begin
   values (p_group_id, person.id, validity_id, 'ok', p_date, new_date, null, auth.uid()),
     (p_group_id, person.id, year_id, 'ok', p_date, null, new_year, auth.uid())
   on conflict (associate_id, item_id) do update set status = excluded.status, status_date = excluded.status_date,
-    valid_until = excluded.valid_until, value_year = excluded.value_year, updated_by = excluded.updated_by, updated_at = now();
+    valid_until = excluded.valid_until, value_year = excluded.value_year,
+    note = case when control_statuses.note = 'provisório' then null else control_statuses.note end,
+    updated_by = excluded.updated_by, updated_at = now();
 
   insert into public.registration_renewal_reviews(id, group_id, associate_id, entry_id, validity_item_id, year_item_id,
     previous_validity, previous_year, next_validity, next_year)
@@ -17638,6 +17698,13 @@ CREATE TRIGGER associate_movements_life_follow AFTER INSERT ON public.associate_
 
 
 --
+-- Name: associate_movements associate_movements_registration; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associate_movements_registration AFTER INSERT ON public.associate_movements FOR EACH ROW EXECUTE FUNCTION public.registration_provisional_controls();
+
+
+--
 -- Name: associate_movements associate_movements_sync_active; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -17698,6 +17765,13 @@ CREATE TRIGGER control_item_initial_no_guard BEFORE INSERT OR UPDATE OF initial_
 --
 
 CREATE TRIGGER control_items_allow_no_standard BEFORE INSERT OR UPDATE ON public.control_items FOR EACH ROW EXECUTE FUNCTION public.control_items_allow_no_standard();
+
+
+--
+-- Name: associates associates_registration; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_registration AFTER UPDATE OF registration ON public.associates FOR EACH ROW EXECUTE FUNCTION public.registration_provisional_controls();
 
 
 --
@@ -22966,6 +23040,21 @@ GRANT ALL ON FUNCTION public.receipt_number(p_number integer, p_year integer) TO
 
 
 --
+-- Name: FUNCTION associate_provisional_due_on(p_associate_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.associate_provisional_due_on(p_associate_id uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION registration_provisional_controls(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.registration_provisional_controls() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION registration_renew(p_request_id uuid, p_group_id uuid, p_associate_id uuid, p_date date, p_name text, p_payment_method_id uuid, p_document text, p_document_filed boolean, p_total_cents bigint, p_splits jsonb, p_account_id uuid, p_notes text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -25261,6 +25350,145 @@ $$;
 
 REVOKE ALL ON FUNCTION public.import_attendance_youth(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.import_attendance_adult(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
+
+--
+-- Excluir cadastros sem uso (2026-12-16): contas, formas de pagamento, divisões, famílias e itens de controle.
+--
+
+-- Conta sem lançamentos nem extratos. As formas de pagamento que a sugeriam ficam sem conta padrão (FK set null).
+CREATE OR REPLACE FUNCTION public.delete_account(p_account_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare account public.accounts%rowtype; cleared int := 0;
+begin
+  select * into account from public.accounts where id = p_account_id for update;
+  if account.id is null or not public.can_edit_group(account.group_id) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if exists (select 1 from public.ledger_entries where account_id = account.id)
+    or exists (select 1 from public.statement_lines where account_id = account.id)
+    or exists (select 1 from public.statement_imports where account_id = account.id) then
+    raise exception 'conta_em_uso_nao_pode_ser_excluida';
+  end if;
+  select count(*) into cleared from public.payment_methods where default_account_id = account.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (account.group_id, auth.uid(), 'account.deleted', 'account', account.id::text,
+    jsonb_build_object('name', account.name, 'kind', account.kind, 'bank', account.bank, 'branch', account.branch,
+      'number', account.number, 'opening_balance_cents', account.opening_balance_cents, 'opening_date', account.opening_date,
+      'ledger_code', account.ledger_code, 'active', account.active, 'cleared_payment_method_defaults', cleared));
+  delete from public.accounts where id = account.id;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_account(p_account_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.delete_account(p_account_id uuid) TO authenticated;
+
+-- Forma de pagamento sem lançamentos.
+CREATE OR REPLACE FUNCTION public.delete_payment_method(p_payment_method_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare method public.payment_methods%rowtype;
+begin
+  select * into method from public.payment_methods where id = p_payment_method_id for update;
+  if method.id is null or not public.can_edit_group(method.group_id) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if exists (select 1 from public.ledger_entries where payment_method_id = method.id) then
+    raise exception 'forma_de_pagamento_em_uso_nao_pode_ser_excluida';
+  end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (method.group_id, auth.uid(), 'payment_method.deleted', 'payment_method', method.id::text,
+    jsonb_build_object('name', method.name, 'active', method.active, 'default_account_id', method.default_account_id));
+  delete from public.payment_methods where id = method.id;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_payment_method(p_payment_method_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.delete_payment_method(p_payment_method_id uuid) TO authenticated;
+
+-- Divisão sem subdivisões e que nunca guardou material: lotes (mesmo zerados) e peças (mesmo baixadas) ficam no
+-- histórico das movimentações, e as contagens da conferência são por divisão. A ordem dos materiais nela sai junto.
+CREATE OR REPLACE FUNCTION public.inventory_delete_location(p_location_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare location public.inventory_locations%rowtype; location_path text;
+begin
+  select * into location from public.inventory_locations where id = p_location_id for update;
+  if location.id is null then raise exception 'divisao_nao_encontrada'; end if;
+  if not public.can_manage_inventory(location.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if exists (select 1 from public.inventory_locations where parent_id = location.id) then
+    raise exception 'divisao_com_subdivisoes_nao_pode_ser_excluida';
+  end if;
+  if exists (select 1 from public.inventory_lots where location_id = location.id)
+    or exists (select 1 from public.inventory_units where location_id = location.id)
+    or exists (select 1 from public.inventory_counts where location_id = location.id)
+    or exists (select 1 from public.inventory_movements where location.id in (from_location_id, to_location_id)) then
+    raise exception 'divisao_com_historico_nao_pode_ser_excluida';
+  end if;
+  select path into location_path from public.inventory_location_paths where id = location.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (location.group_id, auth.uid(), 'inventory.location_deleted', 'inventory_location', location.id::text,
+    jsonb_build_object('name', location.name, 'path', location_path, 'parent_id', location.parent_id,
+      'description', location.description, 'active', location.active));
+  delete from public.inventory_locations where id = location.id;
+  update public.inventory_locations l set position = o.rn
+  from (select id, row_number() over (order by position, name) as rn from public.inventory_locations
+        where group_id = location.group_id and parent_id is not distinct from location.parent_id) o
+  where l.id = o.id and l.position <> o.rn;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.inventory_delete_location(p_location_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_delete_location(p_location_id uuid) TO authenticated;
+
+-- Família sem materiais (ativos ou não).
+CREATE OR REPLACE FUNCTION public.inventory_delete_family(p_family_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare family public.inventory_families%rowtype;
+begin
+  select * into family from public.inventory_families where id = p_family_id for update;
+  if family.id is null then raise exception 'familia_nao_encontrada'; end if;
+  if not public.can_manage_inventory(family.group_id) then raise exception 'sem_permissao_para_alterar_familias'; end if;
+  if exists (select 1 from public.inventory_materials where family_id = family.id) then
+    raise exception 'familia_com_materiais_nao_pode_ser_excluida';
+  end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (family.group_id, auth.uid(), 'inventory.family_deleted', 'inventory_family', family.id::text,
+    jsonb_build_object('name', family.name, 'code', family.code, 'active', family.active));
+  delete from public.inventory_families where id = family.id;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.inventory_delete_family(p_family_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_delete_family(p_family_id uuid) TO authenticated;
+
+-- Item de controle: sai da matriz com as situações registradas nele (de associados e responsáveis). O histórico
+-- guarda o retrato do item e quantas situações saíram; as situações de cada pessoa ficam nos eventos já gravados.
+-- Devolve quantas situações foram apagadas.
+CREATE OR REPLACE FUNCTION public.control_item_delete(p_item_id uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare item public.control_items%rowtype; removed int := 0;
+begin
+  select * into item from public.control_items where id = p_item_id for update;
+  if item.id is null or not public.can_manage_associates(item.group_id) then
+    raise exception 'item_nao_encontrado_ou_sem_permissao';
+  end if;
+  select count(*) into removed from public.control_statuses where item_id = item.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (item.group_id, auth.uid(), 'control_item.deleted', 'control_item', item.id::text,
+    public.control_item_snapshot(item.id) || jsonb_build_object('statuses_removed', removed));
+  delete from public.control_items where id = item.id;
+  perform public.control_items_renumber(item.group_id, item.directorate);
+  return removed;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.control_item_delete(p_item_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.control_item_delete(p_item_id uuid) TO authenticated;
+
 
 --
 -- Name: attendance_periods; Type: TABLE; Schema: public; Owner: -

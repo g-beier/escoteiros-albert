@@ -3,7 +3,7 @@
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
 import {
@@ -22,13 +22,15 @@ import { DragHandle, DROP_CLASS, useTreeDrag, type DropPlace, type HandleProps }
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { Textarea } from "@geas/ui/components/textarea";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
-import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
 import {
+  deleteLocation,
   placeLocation,
   saveLocation,
-  setLocationActive,
+  toggleLocation,
 } from "@/app/(inventario)/inventario/configuracoes/divisoes/actions";
+import { RowContextMenu } from "@/components/shell/row-actions";
+import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { placeError, placeLocal } from "@/lib/inventory/locations";
 
 import type { LocationItem } from "@/lib/inventory/model";
@@ -67,17 +69,13 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
   const active = locations.filter((location) => location.active).length;
   return (
     <SectionCard aria-labelledby="locations-title">
-      <SectionHeader
-        title="Divisões"
-        titleId="locations-title"
-        description="Onde o material fica guardado, em árvore: Diretoria › Armário de ferro, Cozinha › Estante de canecas › 2º nível."
-      >
+      <SectionHeader title="Divisões" titleId="locations-title">
         <SectionCount>
           {active} ativas de {locations.length}
         </SectionCount>
         {canManage && (
           <Button onClick={() => setEditing({ location: null, parentId: null })}>
-            <IconPlus /> Nova divisão
+            <IconPlus data-icon="inline-start" /> Nova divisão
           </Button>
         )}
       </SectionHeader>
@@ -90,13 +88,18 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Divisão</TableHead>
-                <TableHead className={cn("w-28 text-right")} title="Lotes com saldo e peças nesta divisão">
+                <TableHead className="w-28 text-right" title="Lotes com saldo e peças nesta divisão">
                   Aqui
                 </TableHead>
-                <TableHead className={cn("w-36 text-right")} title="Somando as subdivisões">
+                <TableHead className="w-36 text-right" title="Somando as subdivisões">
                   Com subdivisões
                 </TableHead>
-                <TableHead className={cn(canManage ? "w-64" : "w-24")}>Status</TableHead>
+                <TableHead className="w-24">Status</TableHead>
+                {canManage && (
+                  <TableHead className="w-20">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -105,6 +108,7 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
                   key={location.id}
                   location={location}
                   canManage={canManage}
+                  hasChildren={locations.some((child) => child.parentId === location.id)}
                   placing={placing}
                   dragging={drag.dragKey === location.id}
                   drop={drag.dropFor(location.id)}
@@ -155,6 +159,7 @@ export function LocationsManager({ locations: saved, canManage }: { locations: L
 type RowProps = {
   location: LocationItem;
   canManage: boolean;
+  hasChildren: boolean;
   placing: boolean;
   dragging: boolean;
   drop: DropPlace | null;
@@ -167,6 +172,7 @@ type RowProps = {
 function LocationRow({
   location,
   canManage,
+  hasChildren,
   placing,
   dragging,
   drop,
@@ -175,12 +181,40 @@ function LocationRow({
   onEdit,
   onAddChild,
 }: RowProps) {
-  const [state, toggle, toggling] = useActionState(setLocationActive, initial);
-  useActionToast(state);
+  const [run, pending] = useCatalogCommand();
+  const groups = canManage
+    ? catalogActionGroups({
+        onEdit,
+        extra: [location.active && { label: "Nova subdivisão…", onSelect: onAddChild }],
+        active: location.active,
+        busy: pending,
+        onToggle: () => run(() => toggleLocation(location.id, !location.active)),
+        deleteBlocked: hasChildren
+          ? "Tem subdivisões"
+          : location.history
+            ? "Já guardou material (tem histórico)"
+            : null,
+        onDelete: () =>
+          run(() => deleteLocation(location.id), {
+            title: `Excluir a divisão “${location.path}”?`,
+            description: "Ela nunca guardou material e sai da árvore.",
+            confirmLabel: "Excluir divisão",
+          }),
+      })
+    : [];
   return (
-    <TableRow
-      className={cn(!location.active && "text-muted-foreground", dragging && "opacity-40", drop && DROP_CLASS[drop])}
-      {...rowProps}
+    <RowContextMenu
+      groups={groups}
+      render={
+        <TableRow
+          className={cn(
+            !location.active && "text-muted-foreground",
+            dragging && "opacity-40",
+            drop && DROP_CLASS[drop],
+          )}
+          {...rowProps}
+        />
+      }
     >
       <TableCell>
         <div className="flex items-center gap-1.5">
@@ -193,6 +227,8 @@ function LocationRow({
               <Link
                 href={`/inventario/materiais?divisao=${location.id}`}
                 className={cn("hover:underline", location.depth === 0 ? "font-semibold" : "font-medium")}
+                data-copy
+                draggable={false}
               >
                 {location.name}
               </Link>
@@ -203,56 +239,19 @@ function LocationRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className={cn("text-right num")}>
+      <TableCell className="text-right num">
         {location.own || <span className="text-muted-foreground">—</span>}
       </TableCell>
-      <TableCell className={cn("text-right num text-muted-foreground")}>{location.total}</TableCell>
+      <TableCell className="text-right num text-muted-foreground">{location.total}</TableCell>
       <TableCell>
-        <div className="flex items-center gap-2">
-          <Badge size="md" variant={location.active ? "success" : "muted"}>
-            {location.active ? "Ativa" : "Inativa"}
-          </Badge>
-          {canManage && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Editar ${location.path}`}
-                onClick={onEdit}
-              >
-                <IconPencil />
-              </Button>
-              {location.active && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Nova subdivisão em ${location.path}`}
-                  title="Nova subdivisão"
-                  onClick={onAddChild}
-                >
-                  <IconPlus />
-                </Button>
-              )}
-              <form action={toggle}>
-                <input type="hidden" name="id" value={location.id} />
-                <input type="hidden" name="active" value={String(!location.active)} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  disabled={toggling}
-                  aria-label={`${location.active ? "Inativar" : "Reativar"} ${location.path}`}
-                >
-                  {location.active ? "Inativar" : "Reativar"}
-                </Button>
-              </form>
-            </>
-          )}
-        </div>
+        <ActiveBadge active={location.active} />
       </TableCell>
-    </TableRow>
+      {canManage && (
+        <TableCell>
+          <CatalogRowActions name={location.path} groups={groups} onEdit={onEdit} />
+        </TableCell>
+      )}
+    </RowContextMenu>
   );
 }
 

@@ -158,8 +158,11 @@ export type AssociateProfile = {
   transition_started_on?: string | null;
   /** Registro na UEB (054): novos cadastros começam provisórios. */
   registration?: Registration;
-  /** Data do cadastro no fuso do grupo, usada para o prazo do registro provisório. */
-  registered_on?: string;
+  /**
+   * Prazo do registro provisório (`AAAA-MM-DD`): a "Validade do registro" do Controle de dados, gravada com a nota
+   * "provisório" na entrada (entrada + 30 dias) e editável ali; nulo para definitivo.
+   */
+  provisional_due_on?: string | null;
   /** Apelido curto (até 8 caracteres), para referências como "Ver Manu" nos relatórios (054). */
   nickname?: string | null;
 };

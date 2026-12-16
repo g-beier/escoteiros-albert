@@ -86,14 +86,25 @@ const styles = StyleSheet.create({
 
 const blank = (count: number) => Array.from({ length: Math.max(count, 0) }, (_, i) => i);
 
-/** Nome numa lista: maiúsculas, vermelho se pendente, negrito se eleito/comissão fiscal. */
+/**
+ * Nome numa lista: maiúsculas, vermelho se pendente, negrito se eleito/comissão fiscal. Registro provisório: o prazo
+ * na coluna de conferência ("até 19/01"; vencido em vermelho e negrito, "venc. 19/01").
+ */
 function NameRow({ person }: { person?: Doc10Name }) {
   return (
     <Row>
       <Cell fit={NAME_FIT} bold={person?.bold} color={person?.red ? PENDING_RED : undefined}>
         {person && upperCaseName(person.name)}
       </Cell>
-      <Cell width={CHECK} />
+      <Cell
+        width={CHECK}
+        size={COMPACT_FONT}
+        uppercase={false}
+        bold={person?.expired}
+        color={person?.expired ? PENDING_RED : undefined}
+      >
+        {person?.due}
+      </Cell>
     </Row>
   );
 }

@@ -255,11 +255,38 @@ export type Expiry = {
   days: number;
 };
 
-type ProvisionalRegistration = Pick<AssociateProfile, "id" | "name" | "active" | "registration" | "registered_on">;
+type ProvisionalRegistration = Pick<AssociateProfile, "id" | "name" | "active" | "registration" | "provisional_due_on">;
 
+/** Prazo do provisório: vem do banco ("Validade do registro", entrada + 30 dias quando não há). */
 export function provisionalRegistrationDueOn(person: ProvisionalRegistration): string | null {
-  if (!person.active || person.registration !== "provisorio" || !person.registered_on) return null;
-  return toISO(toTime(person.registered_on) + PROVISIONAL_REGISTRATION_DAYS * DAY);
+  if (!person.active || person.registration !== "provisorio" || !person.provisional_due_on) return null;
+  return person.provisional_due_on;
+}
+
+/** O registro provisório "vence em breve" nestes dias antes do vencimento (antes disso fica só a data). */
+export const PROVISIONAL_WARNING_DAYS = 7;
+
+export type ProvisionalState = {
+  dueOn: string;
+  /** Dias até o vencimento (negativo = vencido há tantos dias). */
+  days: number;
+  level: "vencido" | "vencendo" | "em_dia";
+};
+
+/** Situação do registro provisório de um associado ativo na data `today`; nulo para definitivo ou desligado. */
+export function provisionalState(person: ProvisionalRegistration, today: string): ProvisionalState | null {
+  const dueOn = provisionalRegistrationDueOn(person);
+  if (!dueOn) return null;
+  const days = Math.round((toTime(dueOn) - toTime(today)) / DAY);
+  return { dueOn, days, level: days < 0 ? "vencido" : days <= PROVISIONAL_WARNING_DAYS ? "vencendo" : "em_dia" };
+}
+
+/** Texto curto da situação: "Vencido em 19/01", "Vence hoje", "Vence em 3 dias", "Até 19/01". */
+export function provisionalText(state: ProvisionalState): string {
+  const day = `${state.dueOn.slice(8, 10)}/${state.dueOn.slice(5, 7)}`;
+  if (state.level === "vencido") return `Vencido em ${day}`;
+  if (state.level === "em_dia") return `Até ${day}`;
+  return state.days === 0 ? "Vence hoje" : state.days === 1 ? "Vence amanhã" : `Vence em ${state.days} dias`;
 }
 
 export function provisionalRegistrationExpiries(people: ProvisionalRegistration[], today: string): Expiry[] {
@@ -285,13 +312,14 @@ export function provisionalRegistrationExpiries(people: ProvisionalRegistration[
  */
 export function registrationExpiries(
   rows: { associate_id: string | null; item_id: string; status: string; valid_until: string | null }[],
-  people: { id: string; name: string; active: boolean }[],
+  people: { id: string; name: string; active: boolean; registration?: string }[],
   items: { id: string; name: string }[],
   today: string,
   days = VALIDITY_WARNING_DAYS,
 ): Expiry[] {
   const until = toISO(toTime(today) + days * DAY);
-  const person = new Map(people.filter((p) => p.active).map((p) => [p.id, p.name]));
+  // O provisório já entra como "Registro provisório" (provisionalRegistrationExpiries), com a mesma validade.
+  const person = new Map(people.filter((p) => p.active && p.registration !== "provisorio").map((p) => [p.id, p.name]));
   const itemName = new Map(items.map((i) => [i.id, i.name]));
   return rows
     .flatMap((row) => {

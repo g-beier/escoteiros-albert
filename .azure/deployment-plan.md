@@ -24,6 +24,14 @@ serve a cinco pessoas juntas. Decidido: **B3** (4 núcleos, 7 GB, US$ 59,13/mês
 (`lib/server/reports.ts`), total ~US$ 93/mês (~US$ 1.110/ano, 56% do crédito). Teto aceito: ~US$ 150/mês. Avisos do
 orçamento em US$ 75, 100, 125 e 140 (base 125: 60/80/100/112%).
 
+**Revisão 6 (2026-12-16, custo medido):** a assinatura tem a franquia gratuita de 12 meses
+(`azure-signup-rg/azure-free-service`, 2026-11-16 a 2027-11-16), e o Cost Management mostra o Postgres no medidor
+"B1MS Compute - Free" (750 h/mês) com disco e backup a zero. Custo real até 2027-11-16: **~US$ 60/mês** (só o B3 e
+centavos), ~US$ 665 do início (2026-12-14) ao fim do crédito atual (33% de US$ 2.000). Depois da franquia, ~US$ 93/mês
+(~US$ 1.115/ano, 56% de um crédito renovado). A franquia cobre **um** servidor B1ms com até 32 GB de disco e 32 GB de
+backup: trocar o SKU, ligar HA, criar outro servidor ou aumentar o disco passa a cobrar. Avisos do orçamento mantidos (o
+de US$ 75 dispara com ~US$ 15 fora do normal).
+
 ## 2. Requirements
 
 | Atributo | Valor | Origem |
@@ -115,12 +123,21 @@ custo (seção 4.5) e virou só uma medida de uso.
 | Item | US$/mês |
 |---|--:|
 | App Service B3 Linux (revisão 5; o B1 era 14,60) | 59,13 |
-| Postgres B1ms (US$ 0,035/h) | 25,55 |
-| Disco de 32 GB | 6,99 |
+| Postgres B1ms (US$ 0,035/h) | 25,55 (0 na franquia até 2027-11-16) |
+| Disco de 32 GB | 6,99 (0 na franquia até 2027-11-16) |
 | DNS privado | 0,50 |
 | Alertas (2 de métrica, 1 de log a cada 6 h) | ~0,70 |
 | Key Vault, Storage, Log Analytics (dentro da franquia de 5 GB) | centavos |
-| **Total** | **~92,87** |
+| **Total** | **~92,87 (~60,33 na franquia)** |
+
+Medido em 2026-12-15 (Cost Management, dia inteiro): B3 R$ 10,85 por 22,8 h (R$ 0,4755/h, câmbio implícito ~5,87),
+Postgres "B1MS Compute - Free" 24 h a R$ 0, disco a R$ 0, DNS R$ 0,09, o resto em frações de centavo.
+
+| Período | US$ | Parte do crédito |
+|---|--:|--:|
+| 2026-12-14 a 2027-11-16 (crédito atual, banco na franquia) | ~665 | 33% |
+| Ano seguinte, se o crédito for renovado (banco pago) | ~1.115 | 56% |
+| Teto aceito (US$ 150/mês por 12 meses) | 1.800 | 90% |
 
 Não inclui impostos, câmbio nem plano de suporte (o crédito não paga suporte). Desenho anterior (Container Apps em VNet):
 63,66 fixos, com balanceador 18,25 + 2 IPs 7,30 + ACR 5,07 no lugar do App Service.
@@ -277,7 +294,7 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
 ### Etapa 5: corte (~1 dia)
-- [ ] Domínio `app.escoteirosalbert.com.br` (decidido 2026-12-14; CNAME + TXT `asuid`, certificado gerenciado do App Service, `APP_URL_CUSTOM` no azd), OAuth publicado, CORS do Blob
+- [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo
 - [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
 - [ ] Conferir saldos de abertura em 01/01/2027; lembrete de renovação do crédito
 - [ ] Revisar custo após 30 dias
@@ -298,10 +315,10 @@ Esforços são estimativas de trabalho, não prazos. Deploy pelo GitHub Actions 
 ## 9. Next Steps
 
 > Current (2026-12-15): etapa 4 quase concluída. Próximos, nesta ordem:
-> 1. Pedir o DNS de `app.escoteirosalbert.com.br` (CNAME + TXT `asuid.app`) a quem administra o domínio: a espera não depende de nós.
+> 1. ~~DNS e domínio~~ (feito 2026-12-16).
 > 2. Testar os alertas (~15 min) e a memória com o PDF A3.
 > 3. Ensaiar o restore do backup em servidor temporário (confirmar antes de criar e de apagar).
-> 4. Etapa 5: certificado, OAuth com o domínio novo, CORS do Blob, banco vazio, primeiro administrador, cadastros de 2027.
+> 4. Etapa 5: banco vazio, primeiro administrador, cadastros de 2027.
 >
 > Pool de conexões (`DATABASE_POOL_MAX`, padrão 5) e créditos de CPU do B1ms (métrica "CPU Credits Remaining") são os primeiros limites se o uso simultâneo crescer; subir o pool não precisa de deploy.
 

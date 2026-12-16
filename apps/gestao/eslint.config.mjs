@@ -53,5 +53,13 @@ export default defineConfig([
     ignores: ["components/**/reports/**"],
     rules: { "no-restricted-syntax": colorRules },
   },
-  globalIgnores([".next/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "lib/server/pg/schema.ts"]),
+  globalIgnores([
+    ".next/**",
+    ".deploy/**",
+    "pdf-worker/**",
+    "next-env.d.ts",
+    "playwright-report/**",
+    "test-results/**",
+    "lib/server/pg/schema.ts",
+  ]),
 ]);

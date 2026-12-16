@@ -1,9 +1,8 @@
 "use client";
 
-import { confirmSubmit } from "@geas/ui/components/confirm-dialog";
-import { useActionState, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
@@ -12,7 +11,6 @@ import { Label } from "@geas/ui/components/label";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { DragHandle, DROP_CLASS, useTreeDrag, type DropPlace } from "@geas/ui/components/tree-drag";
-import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import {
   deleteArea,
@@ -25,6 +23,8 @@ import {
   saveSpace,
 } from "@/app/(acoes)/acoes/actions";
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
+import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
+import { RowContextMenu } from "@/components/shell/row-actions";
 import { ColorSwatches } from "@/components/tasks/color-swatches";
 import { adultOption, Field, MultiPicker } from "@/components/tasks/fields";
 import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
@@ -72,31 +72,18 @@ function useFlatOrder<T extends { id: string }>(kind: Kind, items: T[], labelOf:
   return { ordered, drag, placing };
 }
 
-function DeleteButton({
-  action,
-  name,
-  value,
-  label,
-}: {
-  action: FormAction;
-  name: string;
-  value: string;
-  label: string;
-}) {
-  const [state, formAction, pending] = useActionState(action, {});
-  useActionToast(state);
-  return (
-    <form
-      onSubmit={(e) =>
-        confirmSubmit(e, { title: `Apagar ${label}?`, confirmLabel: "Apagar", destructive: true }, formAction)
-      }
-    >
-      <input type="hidden" name={name} value={value} />
-      <Button type="submit" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Apagar ${label}`}>
-        <IconTrash aria-hidden />
-      </Button>
-    </form>
-  );
+/** Excluir com confirmação, pela Server Action de formulário do cadastro (`field` = nome do campo do id). */
+function useDelete(action: FormAction, field: string) {
+  const [run] = useCatalogCommand();
+  return (id: string, label: string) =>
+    run(
+      () => {
+        const data = new FormData();
+        data.set(field, id);
+        return action({}, data);
+      },
+      { title: `Excluir ${label}?`, confirmLabel: "Excluir" },
+    );
 }
 
 function ListCard({
@@ -109,7 +96,8 @@ function ListCard({
   children,
 }: {
   title: string;
-  description: string;
+  /** Só quando a aba tem mais de um cartão; senão a explicação fica no cabeçalho da página. */
+  description?: string;
   count: string;
   canManage: boolean;
   onNew: () => void;
@@ -122,7 +110,7 @@ function ListCard({
         <SectionCount>{count}</SectionCount>
         {canManage && (
           <Button onClick={onNew}>
-            <IconPlus aria-hidden /> {newLabel}
+            <IconPlus data-icon="inline-start" /> {newLabel}
           </Button>
         )}
       </SectionHeader>
@@ -136,10 +124,10 @@ function ListCard({
 export function OrganizersManager({ organizers, canManage }: { organizers: Organizer[]; canManage: boolean }) {
   const { ordered, drag, placing } = useFlatOrder("orgaos", organizers, (o) => o.name);
   const [editing, setEditing] = useState<Organizer | null | "new">(null);
+  const remove = useDelete(deleteOrganizer, "organizerId");
   return (
     <ListCard
       title="Órgãos"
-      description="Cada órgão ocupa uma linha no Calendário, na ordem definida aqui."
       count={`${organizers.length}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
@@ -153,7 +141,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
             <TableHead className="w-32">Tipo</TableHead>
             {canManage && (
               <TableHead className="w-24">
-                <span className="sr-only">Opções</span>
+                <span className="sr-only">Ações</span>
               </TableHead>
             )}
           </TableRow>
@@ -161,11 +149,22 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
         <TableBody>
           {ordered.map((o) => {
             const drop = drag.dropFor(o.id);
+            const groups = canManage
+              ? catalogActionGroups({
+                  onEdit: () => setEditing(o),
+                  onDelete: () => remove(o.id, `o órgão ${o.name}`),
+                })
+              : [];
             return (
-              <TableRow
+              <RowContextMenu
                 key={o.id}
-                {...(canManage ? drag.rowProps(o.id) : {})}
-                className={cn(drop && DROP_CLASS[drop], drag.dragKey === o.id && "opacity-50")}
+                groups={groups}
+                render={
+                  <TableRow
+                    {...(canManage ? drag.rowProps(o.id) : {})}
+                    className={cn(drop && DROP_CLASS[drop], drag.dragKey === o.id && "opacity-50")}
+                  />
+                }
               >
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -185,25 +184,10 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
                 </TableCell>
                 {canManage && (
                   <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setEditing(o)}
-                        aria-label={`Editar ${o.name}`}
-                      >
-                        <IconPencil aria-hidden />
-                      </Button>
-                      <DeleteButton
-                        action={deleteOrganizer}
-                        name="organizerId"
-                        value={o.id}
-                        label={`o órgão ${o.name}`}
-                      />
-                    </div>
+                    <CatalogRowActions name={o.name} groups={groups} onEdit={() => setEditing(o)} />
                   </TableCell>
                 )}
-              </TableRow>
+              </RowContextMenu>
             );
           })}
         </TableBody>
@@ -309,6 +293,7 @@ export function AreasManager({
 }) {
   const { ordered, drag, placing } = useFlatOrder("areas", areas, (a) => a.name);
   const [editing, setEditing] = useState<Area | null | "new">(null);
+  const remove = useDelete(deleteArea, "areaId");
   const adultName = new Map(adults.map((a) => [a.id, personShortName(a.name, a.nickname)]));
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
   return (
@@ -328,7 +313,7 @@ export function AreasManager({
             <TableHead className="px-1.5 sm:px-3">Membros vinculados</TableHead>
             {canManage && (
               <TableHead className="w-14 px-1.5 sm:w-24 sm:px-3">
-                <span className="sr-only">Opções</span>
+                <span className="sr-only">Ações</span>
               </TableHead>
             )}
           </TableRow>
@@ -338,11 +323,27 @@ export function AreasManager({
             const members = a.memberIds.map((id) => adultName.get(id) ?? "?").join(", ");
             const drop = drag.dropFor(a.id);
             const fill = areaFill(a.color, a.sectionId ? branchOf.get(a.sectionId) : null);
+            const groups = canManage
+              ? catalogActionGroups({
+                  onEdit: () => setEditing(a),
+                  onDelete: () => remove(a.id, `a área ${a.name}`),
+                  deleteBlocked: a.sectionId
+                    ? "Área da seção: sai com a seção"
+                    : a.membersFrom
+                      ? "Área automática do sistema"
+                      : null,
+                })
+              : [];
             return (
-              <TableRow
+              <RowContextMenu
                 key={a.id}
-                {...(canManage ? drag.rowProps(a.id) : {})}
-                className={cn(drop && DROP_CLASS[drop], drag.dragKey === a.id && "opacity-50")}
+                groups={groups}
+                render={
+                  <TableRow
+                    {...(canManage ? drag.rowProps(a.id) : {})}
+                    className={cn(drop && DROP_CLASS[drop], drag.dragKey === a.id && "opacity-50")}
+                  />
+                }
               >
                 <TableCell className="px-1.5 sm:px-3">
                   <div className="flex items-center gap-1 sm:gap-2">
@@ -389,22 +390,10 @@ export function AreasManager({
                 </TableCell>
                 {canManage && (
                   <TableCell className="px-1.5 sm:px-3">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setEditing(a)}
-                        aria-label={`Editar ${a.name}`}
-                      >
-                        <IconPencil aria-hidden />
-                      </Button>
-                      {!a.sectionId && !a.membersFrom && (
-                        <DeleteButton action={deleteArea} name="areaId" value={a.id} label={`a área ${a.name}`} />
-                      )}
-                    </div>
+                    <CatalogRowActions name={a.name} groups={groups} onEdit={() => setEditing(a)} />
                   </TableCell>
                 )}
-              </TableRow>
+              </RowContextMenu>
             );
           })}
         </TableBody>
@@ -543,10 +532,10 @@ function AreaDialog({
 export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManage: boolean }) {
   const { ordered, drag, placing } = useFlatOrder("espacos", spaces, (s) => s.name);
   const [editing, setEditing] = useState<Space | null | "new">(null);
+  const remove = useDelete(deleteSpace, "spaceId");
   return (
     <ListCard
       title="Espaços"
-      description="Espaços da sede e do entorno para reservar; os marcados como “pedir” dependem de pedido a quem cede."
       count={`${spaces.length}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
@@ -559,7 +548,7 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
             <TableHead className="w-32">Pedir</TableHead>
             {canManage && (
               <TableHead className="w-24">
-                <span className="sr-only">Opções</span>
+                <span className="sr-only">Ações</span>
               </TableHead>
             )}
           </TableRow>
@@ -567,11 +556,22 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
         <TableBody>
           {ordered.map((s) => {
             const drop = drag.dropFor(s.id);
+            const groups = canManage
+              ? catalogActionGroups({
+                  onEdit: () => setEditing(s),
+                  onDelete: () => remove(s.id, `o espaço ${s.name}`),
+                })
+              : [];
             return (
-              <TableRow
+              <RowContextMenu
                 key={s.id}
-                {...(canManage ? drag.rowProps(s.id) : {})}
-                className={cn(drop && DROP_CLASS[drop], drag.dragKey === s.id && "opacity-50")}
+                groups={groups}
+                render={
+                  <TableRow
+                    {...(canManage ? drag.rowProps(s.id) : {})}
+                    className={cn(drop && DROP_CLASS[drop], drag.dragKey === s.id && "opacity-50")}
+                  />
+                }
               >
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -582,20 +582,10 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
                 <TableCell>{s.needsRequest ? <Badge variant="caution">Pedir</Badge> : "—"}</TableCell>
                 {canManage && (
                   <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setEditing(s)}
-                        aria-label={`Editar ${s.name}`}
-                      >
-                        <IconPencil aria-hidden />
-                      </Button>
-                      <DeleteButton action={deleteSpace} name="spaceId" value={s.id} label={`o espaço ${s.name}`} />
-                    </div>
+                    <CatalogRowActions name={s.name} groups={groups} onEdit={() => setEditing(s)} />
                   </TableCell>
                 )}
-              </TableRow>
+              </RowContextMenu>
             );
           })}
         </TableBody>

@@ -4,11 +4,11 @@ import { IconFlag } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
-import { attendanceYearOf } from "@/lib/associates/attendance";
+import { attendanceYearOf, attendanceYears } from "@/lib/associates/attendance";
 
 export type AttendanceSearch = { ano?: string; ocultar?: string; revisar?: string };
 
-/** Ano da grade: `?ano=` (2000–2100), senão o ano de hoje. */
+/** Ano da grade: `?ano=` (de 2026 em diante), senão o ano de hoje. */
 export const attendanceYear = (search: AttendanceSearch, today: string) => attendanceYearOf(search.ano, today);
 
 const query = (search: AttendanceSearch, changes: Partial<AttendanceSearch>) => {
@@ -36,8 +36,7 @@ export function AttendanceHeader({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
-  const thisYear = Number(today.slice(0, 4));
-  const years = [...new Set([thisYear - 2, thisYear - 1, thisYear, thisYear + 1, year])].sort();
+  const years = attendanceYears(today, [year]);
   const base = `/associados/frequencia/${current}`;
   const reviewing = search.revisar === "1";
   return (

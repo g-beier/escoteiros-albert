@@ -78,3 +78,8 @@ export async function setActive(db: Db, groupId: string, id: string, active: boo
   });
   return family.name;
 }
+
+/** Exclui uma família sem materiais (o banco recusa as outras). */
+export async function remove(db: Db, id: string): Promise<void> {
+  await rpc(db, "inventory_delete_family", { p_family_id: id });
+}

@@ -18,6 +18,7 @@ export default async function SpacesSettingsPage() {
           title="Configurações"
           crumbs={settingsCrumbs("espacos")}
           tabs={<SettingsTabs current="espacos" canReview={member.tasks.canReview} />}
+          description="Espaços da sede e do entorno para reservar; os marcados como “pedir” dependem de pedido a quem cede."
         />
         <SpacesManager spaces={spaces} canManage={member.tasks.canReview} />
       </PageBody>

@@ -8,6 +8,7 @@ import {
   IconClockCheck,
   IconClockQuestion,
   IconClipboardCheck,
+  IconHourglassLow,
   IconPlus,
 } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -24,11 +25,13 @@ import {
 } from "@/components/associates/bulk-edit";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { AppHeader } from "@/components/associates/app-header";
+import { ProvisionalBadge } from "@/components/associates/provisional-badge";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { activeFunctionKinds, scouterSections } from "@/lib/associates/controls";
-import { transitionOf } from "@/lib/associates/alerts";
+import { PROVISIONAL_REGISTRATION_DAYS, provisionalState, transitionOf } from "@/lib/associates/alerts";
 import {
+  byRegistration,
   cardSorts,
   DEFAULT_CARD_SORT,
   nextCardSort,
@@ -63,6 +66,8 @@ type Search = {
   situacao?: string;
   q?: string;
   revisao?: string;
+  /** `provisorio`: só os ativos com registro provisório. */
+  registro?: string;
   excluido?: string;
   /** Ordem de cada cartão, `<cartão>:<campo>` (`cardSorts`); sem valor = por nome. */
   ordem?: string | string[];
@@ -95,9 +100,13 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   const youth = active.filter((a) => a.branch !== "adulto").length;
   const onlyReview = params.revisao === "para_revisar";
   const toReview = all.filter((a) => a.review_status === "para_revisar").length;
+  const onlyProvisional = params.registro === "provisorio";
+  const provisional = active.flatMap((a) => provisionalState(a, today) ?? []);
+  const provisionalDue = provisional.filter((state) => state.level !== "em_dia").length;
   const shown = all.filter(
     (a) =>
       (!onlyReview || a.review_status === "para_revisar") &&
+      (!onlyProvisional || provisionalState(a, today)) &&
       (!branch || a.branch === branch) &&
       (status === "todos" || (status === "ativos") === a.active) &&
       matchesQuery(a.name, params.q),
@@ -132,6 +141,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
     if (params.situacao) next.set("situacao", params.situacao);
     if (params.q) next.set("q", params.q);
     if (onlyReview) next.set("revisao", "para_revisar");
+    if (onlyProvisional) next.set("registro", "provisorio");
     return next.size ? `/associados?${next}` : "/associados";
   };
   // Ordem por cartão: os cabeçalhos são links que trocam só a do cartão e mantêm o resto da URL.
@@ -231,6 +241,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
       content
     );
 
+  const cards = listCards(groups, branch);
   const body =
     groups.length === 0 ? (
       <SectionCard>
@@ -252,8 +263,10 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             )}
             {count}
           </div>
-          <div className="columns-md gap-4">
-            {listCards(groups, branch).map((card) => (
+          {/* Colunas de 36rem, no máximo 3 e nunca mais que os cartões: a lista ocupa a largura toda (um cartão
+              sozinho vai de ponta a ponta) e cada cartão tem espaço para o nome inteiro. */}
+          <div className="gap-4" style={{ columns: `36rem ${Math.min(3, cards.length)}` }}>
+            {cards.map((card) => (
               <SectionCard key={card.key} className="@container mb-4 break-inside-avoid">
                 <SectionHeader title={card.label}>
                   <SectionCount>
@@ -284,26 +297,50 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             </>
           }
           notices={
-            onlyReview ? (
-              <AttentionLink
-                href={reviewToggle(params, false)}
-                icon={<IconClipboardCheck />}
-                active
-                title="Mostrar todos os associados"
-              >
-                Só os para revisar
-              </AttentionLink>
-            ) : (
-              toReview > 0 && (
+            <>
+              {onlyProvisional ? (
                 <AttentionLink
-                  href={reviewToggle(params, true)}
-                  icon={<IconClipboardCheck />}
-                  title="Cadastros ainda não revisados"
+                  href={filterToggle(params, "registro", null)}
+                  icon={<IconHourglassLow />}
+                  active
+                  title="Mostrar todos os associados"
                 >
-                  {toReview} para revisar
+                  Só registro provisório
                 </AttentionLink>
-              )
-            )
+              ) : (
+                provisional.length > 0 && (
+                  <AttentionLink
+                    href={filterToggle(params, "registro", "provisorio")}
+                    icon={<IconHourglassLow />}
+                    title={`Registro provisório vale ${PROVISIONAL_REGISTRATION_DAYS} dias desde a entrada`}
+                  >
+                    {provisional.length} com registro provisório
+                    {provisionalDue > 0 &&
+                      ` (${provisionalDue} ${provisionalDue === 1 ? "vencido ou vencendo" : "vencidos ou vencendo"})`}
+                  </AttentionLink>
+                )
+              )}
+              {onlyReview ? (
+                <AttentionLink
+                  href={filterToggle(params, "revisao", null)}
+                  icon={<IconClipboardCheck />}
+                  active
+                  title="Mostrar todos os associados"
+                >
+                  Só os para revisar
+                </AttentionLink>
+              ) : (
+                toReview > 0 && (
+                  <AttentionLink
+                    href={filterToggle(params, "revisao", "para_revisar")}
+                    icon={<IconClipboardCheck />}
+                    title="Cadastros ainda não revisados"
+                  >
+                    {toReview} para revisar
+                  </AttentionLink>
+                )
+              )}
+            </>
           }
           actions={
             <>
@@ -338,15 +375,14 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   );
 }
 
-/** Liga ou desliga o filtro do registro rápido, mantendo os demais. */
-function reviewToggle(params: Search, on: boolean) {
+/** Liga (`value`) ou desliga (null) um filtro dos avisos (revisão, registro provisório), mantendo os demais. */
+function filterToggle(params: Search, key: "revisao" | "registro", value: string | null) {
   const next = new URLSearchParams(
-    Object.entries(params).filter(([key, value]) => key !== "revisao" && typeof value === "string") as [
-      string,
-      string,
-    ][],
+    Object.entries(params).filter(
+      ([name, current]) => name !== key && name !== "excluido" && typeof current === "string",
+    ) as [string, string][],
   );
-  if (on) next.set("revisao", "para_revisar");
+  if (value) next.set(key, value);
   return next.size ? `/associados?${next}` : "/associados";
 }
 
@@ -365,7 +401,7 @@ function listCards(groups: ListGroup[], branch: string): ListCard[] {
           key: group.key,
           label: group.label,
           count: group.count,
-          groups: group.rows.length ? [{ ...group, label: "", rows: group.rows }] : [],
+          groups: group.rows.length ? byRegistration(group.key, group.rows) : [],
         });
       else cards.at(-1)?.groups.push(group);
     }
@@ -389,11 +425,14 @@ function listCards(groups: ListGroup[], branch: string): ListCard[] {
       key: section,
       label: section,
       count: rows.length,
-      groups: [{ key: section, level: "root", label: "", count: rows.length, rows }],
+      groups: byRegistration(section, rows),
     }));
 }
 
-/** Subtítulo dentro do cartão Adultos da aba Todos: o grupo por função (Escotistas, Diretores…) ou Sem função. */
+/**
+ * Subtítulo dentro de um cartão: no de Adultos da aba Todos, o grupo por função (Escotistas, Diretores…) ou Sem
+ * função; nos de jovens com algum provisório, Registro definitivo / Registro provisório (como no Doc 10).
+ */
 function GroupRow({ group, canBulk }: { group: ListGroup; canBulk: boolean }) {
   if (!group.label) return null;
   const label = (
@@ -429,6 +468,7 @@ function AssociateLine({
   scouterOf?: string[];
 }) {
   const place = placeOf(associate, scouterOf);
+  const provisional = provisionalState(associate, today);
   return (
     <TableRow
       className={cn(
@@ -439,15 +479,14 @@ function AssociateLine({
       {canBulk && (
         <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
       )}
-      {/* Nome numa linha só: o que não cabe vira reticências e o nome inteiro fica no `title`. */}
-      <TableCell>
-        <span className="flex min-w-0 items-center gap-2">
+      {/* Nome inteiro: o que não cabe quebra linha (nunca reticências); os selos vão ao lado ou descem juntos. */}
+      <TableCell className="whitespace-normal">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <Link
             href={`/associados/${associate.id}`}
             data-copy
             draggable={false}
-            title={upperCaseName(associate.name)}
-            className="min-w-0 truncate font-medium hover:underline"
+            className="min-w-0 leading-snug font-medium break-words hover:underline"
           >
             {upperCaseName(associate.name)}
           </Link>
@@ -456,6 +495,7 @@ function AssociateLine({
               Revisar
             </Badge>
           )}
+          {provisional && <ProvisionalBadge state={provisional} className="shrink-0" />}
           {!associate.active && (
             // A data só no cartão largo: no estreito ela tomaria a coluna toda e o nome sumiria.
             <Badge

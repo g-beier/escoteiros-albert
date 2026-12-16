@@ -8,6 +8,7 @@
 // demais, com "Ver <jovem casa>" (célula mesclada quando todos os familiares do jovem apontam para a mesma casa).
 
 import { shortPersonName } from "@geas/ui/lib/text";
+import { provisionalState } from "./alerts";
 import { isFunctionActive, type AssociateFunction } from "./controls";
 import { branchLabels, SECTION_BRANCHES, type AssociateProfile, type ScoutBranch, type SectionItem } from "./model";
 import { guardianOrder, relativeHomes, type RelativeLink } from "./relatives";
@@ -20,8 +21,11 @@ export const BLANK_LIST_ROWS = 2;
 export const BLANK_FAMILIES = 2;
 export const BLANK_FAMILY_ROWS = 2;
 
-/** Nome no relatório: `red` = pendência de cadastro (registro rápido para revisar); `bold` = eleito/comissão fiscal. */
-export type Doc10Name = { id: string; name: string; red?: boolean; bold?: boolean };
+/**
+ * Nome no relatório: `red` = pendência de cadastro (registro rápido para revisar); `bold` = eleito/comissão fiscal;
+ * `due` = prazo do registro provisório (texto da coluna de conferência, "até 19/01"; `expired`: já vencido).
+ */
+export type Doc10Name = { id: string; name: string; red?: boolean; bold?: boolean; due?: string; expired?: boolean };
 
 export type Doc10Section = {
   key: string;
@@ -161,7 +165,16 @@ export function buildDoc10({ associates, functions, sections, links, paxtu, toda
       .map((a) => asName(a));
     const members = youthIn(bucket);
     const definitive = members.filter((a) => a.registration !== "provisorio").map((a) => asName(a));
-    const provisional = members.filter((a) => a.registration === "provisorio").map((a) => asName(a));
+    const provisional = members
+      .filter((a) => a.registration === "provisorio")
+      .map((a): Doc10Name => {
+        const state = provisionalState(a, today);
+        if (!state) return asName(a);
+        const day = `${state.dueOn.slice(8, 10)}/${state.dueOn.slice(5, 7)}`;
+        return state.level === "vencido"
+          ? { ...asName(a), due: `venc. ${day}`, expired: true }
+          : { ...asName(a), due: `até ${day}` };
+      });
     return {
       key: bucket.key,
       title: bucket.title,

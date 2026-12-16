@@ -53,7 +53,8 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await page.getByRole("dialog").getByLabel("Nome").fill(root);
   await page.getByRole("dialog").getByRole("button", { name: "Cadastrar divisão" }).click();
   await expect(page.getByText("Divisão cadastrada.")).toBeVisible();
-  await page.getByRole("button", { name: `Nova subdivisão em ${root}` }).click();
+  await page.getByRole("button", { name: `Mais ações de ${root}` }).click();
+  await page.getByRole("menuitem", { name: "Nova subdivisão…" }).click();
   await page.getByRole("dialog").getByLabel("Nome").fill(sub);
   await page.getByRole("dialog").getByRole("button", { name: "Cadastrar divisão" }).click();
   await expect(page.getByRole("link", { name: sub })).toBeVisible();

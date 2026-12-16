@@ -27,3 +27,20 @@ export async function setFamilyActive(_previous: ActionResult, formData: FormDat
     return active ? { success: `${name} reativada.` } : { success: `${name} inativada.`, tone: "neutral" };
   });
 }
+
+/** Exclui uma família sem materiais. */
+export async function deleteFamily(id: string): Promise<ActionResult> {
+  return runAction(managerOnly, async ({ db }) => {
+    await families.remove(db, id);
+    revalidatePath("/inventario/configuracoes/familias");
+    return { success: "Família excluída.", tone: "neutral" };
+  });
+}
+
+/** Inativa ou reativa (chamada direta, do menu da linha). */
+export async function toggleFamily(id: string, active: boolean): Promise<ActionResult> {
+  const data = new FormData();
+  data.set("id", id);
+  data.set("active", String(active));
+  return setFamilyActive({}, data);
+}

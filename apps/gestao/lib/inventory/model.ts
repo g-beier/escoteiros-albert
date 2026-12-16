@@ -211,6 +211,8 @@ export type LocationItem = {
   own: number;
   /** O mesmo, somando as subdivisões. */
   total: number;
+  /** Já guardou material (lotes, peças, contagens ou movimentações): não se exclui, só se inativa. */
+  history: boolean;
 };
 
 // Entradas das funções de escrita (já validadas pela action).

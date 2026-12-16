@@ -66,15 +66,18 @@ A tesouraria lança as vendas da Lojinha no Financeiro sem precisar de papel no 
 
 Fonte: planilha "Doc 31 – Inventário" (uma aba por área, quantidades de 2024, 2025 e 2026, estado em texto livre, valor unitário e observações). Na importação:
 
-- Cada aba vira uma divisão; os subtítulos de cada aba viram subdivisões (patrulhas, estantes, caixas, pastas), exceto onde são famílias: Lenços, Camisetas e Moletons (produtos da Lojinha, com o tamanho como variação) e os tipos de distintivo.
+- Cada aba vira uma divisão, e a formatação da coluna A dá a árvore abaixo dela: negrito com fundo cinza e sem contagem = divisão da aba (Estante, Armário, Gaveteiro, patrulhas); negrito sem fundo e sem contagem = subdivisão da divisão aberta (Armário › Lenços, Camisetas, DME - …; Distintivos › Insígnias de interesse especial › Tribo da Terra), ou da própria aba se nenhuma estiver aberta. A linha logo abaixo de um cabeçalho é o móvel ou recipiente (Estante de ferro, Armário de ferro com portas, Caixa de primeiros socorros) e fica como primeiro material; uma linha em negrito com contagem no meio da lista abre a divisão e é o primeiro material dela (Armário › Caixa de costura, Cozinha › Mesa ao lado da pia).
+- A ordem das linhas é a ordem dos materiais em cada divisão (coluna `ordem`) e a das divisões (`inventario-divisoes.csv`, também as vazias).
+- Em Camisetas e Moletons o tamanho no fim do nome vira a variação do lote: "Camisetas pretas" é um material com um lote por tamanho (XXG … 8); o singular junta com o plural ("Camiseta cinza 8 (mostruário)" = Camisetas cinzas, variação "8 (mostruário)").
 - A divisão da planilha é o ponto de partida: onde ela não diz a estante ou o armário, os chefes completam na primeira conferência.
 - Cada linha vira um lote (linhas repetidas do mesmo material, com condição ou valor diferentes, viram lotes diferentes; linhas com contagem por condição, como "2 ruins / 1 razoável / 1 ok", são divididas). A quantidade atual é a de 2026 ou, onde 2026 não foi contado, a de 2025. As contagens de 2024 a 2026 entram como histórico das conferências.
 - O estado em texto livre vira condição; o que não for condição (validade, observações) vai para o campo certo.
 - Linhas com quantidade atual 0 não viram lote (a planilha guarda o histórico). As marcadas "ver onde está" são candidatas a extravio na primeira conferência.
 - A coluna Categoria (só a Alcateia tem: Atividade, Compartilhado, Infraestrutura, Primeiros Socorros) não tem campo próprio no modelo: vai para a observação do lote.
 - A aba BARRACAS (B1 a B11, conferidas em 10/01/2026) vira peças com etiqueta, família Barracas (`001`): B1 = `GEAS-001-0001` … B11 = `GEAS-001-0011`, com o código antigo e a descrição de cada uma, no material "Barraca etiquetada" e na divisão provisória Almoxarifado › Barracas (a conferir). Falta conciliar com as linhas de barraca das abas das seções (que continuam como lotes), para não contar a mesma barraca duas vezes.
-- Descartados: a aba ALCATEIA TESTE e as linhas "a adquirir" (lista de compras, não patrimônio).
-- Lenços, camisetas, moletons e distintivos entram, por enquanto, como materiais por quantidade em subdivisões (Diretoria › Lenços, Distintivos e certificados › <grupo>…), sem família; viram produtos com variações no passo 2 (Lojinha).
+- A aba da Alcateia (hoje ALCATEIA TESTE, com o cabeçalho na linha 1 e sem divisões) entra inteira na divisão Alcateia.
+- Descartados: as linhas "a adquirir" (lista de compras, não patrimônio).
+- Lenços, camisetas, moletons e distintivos entram, por enquanto, como materiais por quantidade em subdivisões (Diretoria › Armário › Lenços, Distintivos e certificados › <grupo>…), sem família.
 
 Conversor de referência (os CSV são dados do grupo e não são versionados):
 

@@ -18,6 +18,7 @@ export default async function OrganizersSettingsPage() {
           title="Configurações"
           crumbs={settingsCrumbs("orgaos")}
           tabs={<SettingsTabs current="orgaos" canReview={member.tasks.canReview} />}
+          description="Quem promove os eventos: o grupo e os órgãos de fora. Cada órgão ocupa uma linha no Calendário, na ordem definida aqui (arraste pela alça)."
         />
         <OrganizersManager organizers={organizers} canManage={member.tasks.canReview} />
       </PageBody>

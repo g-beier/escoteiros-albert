@@ -125,7 +125,7 @@ select lives_ok(format($$select public.control_status_set(%L, %L, 'pendente', nu
 select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'lia', :'whats'), '{"key": "o_item_nao_se_aplica_a_este"%', 'WhatsApp Só Avisos não se aplica a jovem');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'convidado', null, null, null)$$, :'lia', :'insta'), 'jovem convidado');
 select lives_ok(format($$select public.control_status_clear(%L, %L)$$, :'lia', :'insta'), 'volta para sem registro');
-select is((select count(*)::int from public.control_statuses where associate_id = :'lia'), 0, 'sem registro');
+select is((select count(*)::int from public.control_statuses where associate_id = :'lia' and note is distinct from 'provisório'), 0, 'sem registro');
 
 -- Itens que mostram um valor: ano (value_year) e data (valid_until) --------------------------------
 select id as ano from public.control_items where group_id = :'gid_a' and name = 'Ano-base do registro' \gset
@@ -164,7 +164,7 @@ select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null,
 -- Desligamento abre "a remover" ---------------------------------------------------------------
 select lives_ok(format($$select public.associates_leave(%L, current_date, 'Saiu')$$, :'edu'), 'desliga adulto');
 select is((select string_agg(i.name || ':' || s.status, ',' order by i.name) from public.control_statuses s join public.control_items i on i.id = s.item_id where s.associate_id = :'edu'),
-  'Contatos no e-mail do GEAS:a_remover,Ficha médica impressa:ok,PPF:ok,WhatsApp Só Avisos:pendente', 'só itens removíveis com acesso viram a remover');
+  'Contatos no e-mail do GEAS:a_remover,Ficha médica impressa:ok,PPF:ok,Validade do registro:ok,WhatsApp Só Avisos:pendente', 'só itens removíveis com acesso viram a remover');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'removido', current_date, null, null)$$, :'edu', :'email'), 'desligado: marca removido');
 select lives_ok(format($$select public.associates_rejoin(%L, current_date, null)$$, :'edu'), 'reingressa');
 select is((select status::text from public.control_statuses where associate_id = :'edu' and item_id = :'email'), 'removido', 'reingresso não mexe nas situações');
@@ -187,7 +187,7 @@ select is((select active::text || '|' || (select kind || ':' || reason from publ
 
 -- Consulta lê e não escreve -------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select ok((select count(*) from public.control_status_rows where associate_id = :'edu') = 4 and exists (select 1 from public.associate_function_rows where associate_id = :'edu'),
+select ok((select count(*) from public.control_status_rows where associate_id = :'edu') = 5 and exists (select 1 from public.associate_function_rows where associate_id = :'edu'),
   'consulta lê situações e funções');
 select throws_like(format($$select public.control_status_set(%L, %L, 'ok', null, null, null)$$, :'edu', :'ficha'), 'associado_nao_encontrado_ou_sem_permissao', 'consulta não marca situação');
 select throws_like(format($$select public.control_item_create(%L, 'Consulta', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'sem_permissao_para_alterar_itens_de_controle_neste_grupo', 'consulta não cria item');

@@ -176,3 +176,29 @@ export function sortRows(
     return byName(a, b);
   });
 }
+
+/**
+ * Jovens de um cartão divididos como no Doc 10: "Registro definitivo" e depois "Registro provisório". Sem nenhum
+ * provisório, um grupo só, sem subtítulo (o cartão fica como antes).
+ */
+export function byRegistration(key: string, rows: AssociateProfile[]): ListGroup[] {
+  const provisional = rows.filter((row) => row.registration === "provisorio");
+  if (!provisional.length) return [{ key, level: "root", label: "", count: rows.length, rows }];
+  const definitive = rows.filter((row) => row.registration !== "provisorio");
+  return [
+    {
+      key: `${key}-definitivo`,
+      level: "sub",
+      label: "Registro definitivo",
+      count: definitive.length,
+      rows: definitive,
+    },
+    {
+      key: `${key}-provisorio`,
+      level: "sub",
+      label: "Registro provisório",
+      count: provisional.length,
+      rows: provisional,
+    },
+  ].filter((group) => group.count) as ListGroup[];
+}

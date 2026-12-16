@@ -3,7 +3,7 @@
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useEffect, useState } from "react";
-import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import {
   Dialog,
@@ -18,9 +18,10 @@ import { Label } from "@geas/ui/components/label";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
-import { Badge } from "@geas/ui/components/badge";
 import { cn } from "@geas/ui/lib/utils";
-import { saveFamily, setFamilyActive } from "@/app/(inventario)/inventario/configuracoes/familias/actions";
+import { deleteFamily, saveFamily, toggleFamily } from "@/app/(inventario)/inventario/configuracoes/familias/actions";
+import { RowContextMenu } from "@/components/shell/row-actions";
+import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 
 import type { FamilyItem } from "@/lib/inventory/model";
 import { ActionForm } from "@geas/ui/components/action-form";
@@ -33,17 +34,13 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
   const [editing, setEditing] = useState<FamilyItem | "new" | null>(null);
   return (
     <SectionCard aria-labelledby="families-title">
-      <SectionHeader
-        title="Famílias"
-        titleId="families-title"
-        description="Agrupam materiais do mesmo tipo (todas as barracas, todos os fogareiros). O código de 3 dígitos entra na etiqueta: GEAS-001-0001."
-      >
+      <SectionHeader title="Famílias" titleId="families-title">
         <SectionCount>
           {families.filter((f) => f.active).length} ativas de {families.length}
         </SectionCount>
         {canManage && (
           <Button onClick={() => setEditing("new")}>
-            <IconPlus /> Nova família
+            <IconPlus data-icon="inline-start" /> Nova família
           </Button>
         )}
       </SectionHeader>
@@ -55,13 +52,18 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
             <TableCaption className="sr-only">Famílias de materiais</TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn("w-24")}>Código</TableHead>
+                <TableHead className="w-24">Código</TableHead>
                 <TableHead>Família</TableHead>
-                <TableHead className={cn("w-28 text-right")}>Materiais</TableHead>
-                <TableHead className={cn("w-28 text-right")} title="Peças com etiqueta">
+                <TableHead className="w-28 text-right">Materiais</TableHead>
+                <TableHead className="w-28 text-right" title="Peças com etiqueta">
                   Etiquetadas
                 </TableHead>
-                <TableHead className={cn("w-52")}>Status</TableHead>
+                <TableHead className="w-24">Status</TableHead>
+                {canManage && (
+                  <TableHead className="w-20">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -95,52 +97,47 @@ export function FamiliesManager({ families, canManage }: { families: FamilyItem[
 }
 
 function FamilyRow({ family, canManage, onEdit }: { family: FamilyItem; canManage: boolean; onEdit: () => void }) {
-  const [state, toggle, toggling] = useActionState(setFamilyActive, initial);
-  useActionToast(state);
+  const [run, pending] = useCatalogCommand();
+  const groups = canManage
+    ? catalogActionGroups({
+        onEdit,
+        active: family.active,
+        busy: pending,
+        onToggle: () => run(() => toggleFamily(family.id, !family.active)),
+        deleteBlocked:
+          family.materials > 0 ? `Tem ${family.materials} ${family.materials === 1 ? "material" : "materiais"}` : null,
+        onDelete: () =>
+          run(() => deleteFamily(family.id), {
+            title: `Excluir a família “${family.name}”?`,
+            description: "Ela não tem materiais e sai do cadastro; o código fica livre para outra família.",
+            confirmLabel: "Excluir família",
+          }),
+      })
+    : [];
   return (
-    <TableRow className={cn(!family.active && "text-muted-foreground")}>
-      <TableCell className={cn("num")}>{family.code ?? <span className="text-muted-foreground">—</span>}</TableCell>
+    <RowContextMenu groups={groups} render={<TableRow className={cn(!family.active && "text-muted-foreground")} />}>
+      <TableCell className="num">{family.code ?? <span className="text-muted-foreground">—</span>}</TableCell>
       <TableCell>
-        <Link href={`/inventario/materiais?familia=${family.id}`} className="font-medium hover:underline">
+        <Link
+          href={`/inventario/materiais?familia=${family.id}`}
+          className="font-medium hover:underline"
+          data-copy
+          draggable={false}
+        >
           {family.name}
         </Link>
       </TableCell>
-      <TableCell className={cn("text-right num")}>{family.materials}</TableCell>
-      <TableCell className={cn("text-right num text-muted-foreground")}>{family.tagged}</TableCell>
+      <TableCell className="text-right num">{family.materials}</TableCell>
+      <TableCell className="text-right num text-muted-foreground">{family.tagged}</TableCell>
       <TableCell>
-        <div className="flex items-center gap-2">
-          <Badge size="md" variant={family.active ? "success" : "muted"}>
-            {family.active ? "Ativa" : "Inativa"}
-          </Badge>
-          {canManage && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Editar ${family.name}`}
-                onClick={onEdit}
-              >
-                <IconPencil />
-              </Button>
-              <form action={toggle}>
-                <input type="hidden" name="id" value={family.id} />
-                <input type="hidden" name="active" value={String(!family.active)} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  disabled={toggling}
-                  aria-label={`${family.active ? "Inativar" : "Reativar"} ${family.name}`}
-                >
-                  {family.active ? "Inativar" : "Reativar"}
-                </Button>
-              </form>
-            </>
-          )}
-        </div>
+        <ActiveBadge active={family.active} />
       </TableCell>
-    </TableRow>
+      {canManage && (
+        <TableCell>
+          <CatalogRowActions name={family.name} groups={groups} onEdit={onEdit} />
+        </TableCell>
+      )}
+    </RowContextMenu>
   );
 }
 

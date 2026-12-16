@@ -21,8 +21,8 @@ export default async function FamiliesPage() {
           crumbs={settingsCrumbs("familias")}
           description={
             member.inventory.canReview
-              ? "Tipos de material. Clique numa família para ver os materiais dela."
-              : "Tipos de material. Só Editores do Inventário alteram as famílias."
+              ? "Agrupam materiais do mesmo tipo (todas as barracas, todos os fogareiros); o código de 3 dígitos entra na etiqueta: GEAS-001-0001. Clique numa família para ver os materiais dela. Inative a que não se usa mais; só se exclui a família sem materiais."
+              : "Agrupam materiais do mesmo tipo; o código de 3 dígitos entra na etiqueta: GEAS-001-0001. Só Editores do Inventário alteram as famílias."
           }
         />
         <FamiliesManager families={items} canManage={member.inventory.canReview} />

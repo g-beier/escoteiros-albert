@@ -24,10 +24,10 @@ select lives_ok(format($$select public.control_item_update(%L, 'Palestra Vamos F
   'desativa a palestra');
 
 select public.associates_create(:'gid_a', 'Ana Teste', 'escoteiro', null, null, null, null, null, null) as ana \gset
-select is((select count(*)::int from public.control_statuses where associate_id = :'ana'),
+select is((select count(*)::int from public.control_statuses where associate_id = :'ana' and note is distinct from 'provisório'),
   (select count(*)::int from public.control_items i join public.control_item_audiences a on a.item_id = i.id
    where i.group_id = :'gid_a' and i.active and a.audience = 'jovem' and a.initial_status is not null),
-  'jovem nasce com uma situação por item ativo de jovem com valor inicial');
+  'jovem nasce com uma situação por item ativo de jovem com valor inicial (fora o prazo do provisório)');
 select is((select count(*)::int from public.control_statuses where associate_id = :'ana' and status = 'pendente' and status_date = current_date), 8,
   'oito pendências com a data de hoje (ano-base e validade do registro começam sem registro)');
 select is((select status || '|' || valid_until from public.control_statuses where associate_id = :'ana' and item_id = :'medica'),
@@ -50,7 +50,7 @@ select lives_ok(format($$select public.associates_move(%L, current_date, 'adulto
 select is((select count(*)::int from public.control_statuses s where s.associate_id = :'pio'
     and not exists (select 1 from public.control_item_audiences a where a.item_id = s.item_id and a.audience = 'adulto')), 0,
   'passagem a adulto apaga as situações dos itens só de jovens (016)');
-select is((select count(*)::int from public.control_statuses where associate_id = :'pio'),
+select is((select count(*)::int from public.control_statuses where associate_id = :'pio' and note is distinct from 'provisório'),
   (select count(*)::int from public.control_items i join public.control_item_audiences a on a.item_id = i.id
     where i.group_id = :'gid_a' and i.active and a.audience = 'adulto' and a.initial_status is not null),
   'passagem a adulto cria a situação inicial dos itens de adultos (016)');

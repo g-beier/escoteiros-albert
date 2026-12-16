@@ -15,7 +15,8 @@ import * as controls from "@/lib/server/associates/controls";
 import { associatesEditorOrError } from "@/lib/server/session";
 import { id, text } from "../../form-data";
 
-// Itens de controle (041): nunca se apagam, só se desativam. Nome único no grupo: conferido na função SQL.
+// Itens de controle (041): inativar mantém o histórico; excluir (2026-12-16) apaga o item com as situações registradas
+// nele. Nome único no grupo: conferido na função SQL.
 
 const editor = () => associatesEditorOrError("Sem permissão para configurar os itens de controle.");
 
@@ -70,7 +71,7 @@ export async function saveControlItem(_previous: ActionResult, formData: FormDat
   });
 }
 
-/** Desativa ou reativa, mantendo o resto do item. */
+/** Inativa ou reativa, mantendo o resto do item. */
 export async function toggleControlItem(itemId: string, active: boolean): Promise<ActionResult> {
   return runAction(editor, async ({ db, groupId }) => {
     const item = (await controls.items(db, groupId)).find((i) => i.id === itemId);
@@ -86,7 +87,23 @@ export async function toggleControlItem(itemId: string, active: boolean): Promis
       active,
     });
     revalidate();
-    return active ? `Item “${item.name}” reativado.` : { success: `Item “${item.name}” desativado.`, tone: "neutral" };
+    return active ? `Item “${item.name}” reativado.` : { success: `Item “${item.name}” inativado.`, tone: "neutral" };
+  });
+}
+
+/** Exclui o item e as situações registradas nele (de associados e responsáveis). */
+export async function deleteControlItem(itemId: string): Promise<ActionResult> {
+  return runAction(editor, async ({ db }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(itemId)) throw new InputError("Item inválido. Recarregue a página.");
+    const removed = await controls.deleteItem(db, itemId);
+    revalidate();
+    return {
+      success:
+        removed > 0
+          ? `Item excluído, com ${removed} ${removed === 1 ? "situação registrada" : "situações registradas"}.`
+          : "Item excluído.",
+      tone: "neutral",
+    };
   });
 }
 

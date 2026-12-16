@@ -1,9 +1,7 @@
 "use client";
 
-import { confirmSubmit } from "@geas/ui/components/confirm-dialog";
 import { useActionState, useEffect, useState } from "react";
 import { Link } from "@geas/ui/components/link";
-import { IconPencil, IconTrash } from "@tabler/icons-react";
 import {
   deleteImportProfile,
   renameImportProfile,
@@ -27,6 +25,9 @@ import { dateBR } from "@/lib/format";
 import type { ProfileAccountUse } from "@/lib/finance/import-flow";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { ActionForm } from "@geas/ui/components/action-form";
+import { EmptyState } from "@geas/ui/components/empty-state";
+import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
+import { RowContextMenu } from "@/components/shell/row-actions";
 
 export type ProfileItem = {
   id: string;
@@ -62,9 +63,7 @@ export function ProfilesManager({ profiles }: { profiles: ProfileItem[] }) {
         </SectionCount>
       </SectionHeader>
       {profiles.length === 0 ? (
-        <p className="m-0 px-4 py-3 text-xs text-muted-foreground">
-          Nenhum perfil ainda. O primeiro é salvo na primeira importação de extrato.
-        </p>
+        <EmptyState title="Nenhum perfil ainda. O primeiro é salvo na primeira importação de extrato." />
       ) : (
         <Table>
           <TableCaption className="sr-only">Perfis de leitura do grupo</TableCaption>
@@ -74,7 +73,7 @@ export function ProfilesManager({ profiles }: { profiles: ProfileItem[] }) {
               <TableHead>Contas</TableHead>
               <TableHead>Ajustes de leitura</TableHead>
               <TableHead>Atualizado</TableHead>
-              <TableHead>
+              <TableHead className="w-20">
                 <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
@@ -101,11 +100,29 @@ export function ProfilesManager({ profiles }: { profiles: ProfileItem[] }) {
 }
 
 function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () => void }) {
-  const [state, remove, removing] = useActionState(deleteImportProfile, initial);
-  useActionToast(state);
+  const [run] = useCatalogCommand();
   const current = profile.accounts.filter((use) => use.current);
+  const warning = current.length
+    ? `É o perfil atual de ${current.map((use) => use.accountName).join(", ")}: a próxima importação começa com sugestões. `
+    : "";
+  const groups = catalogActionGroups({
+    onEdit: onRename,
+    onDelete: () =>
+      run(
+        () => {
+          const data = new FormData();
+          data.set("id", profile.id);
+          return deleteImportProfile({}, data);
+        },
+        {
+          title: `Excluir o perfil “${profile.name}”?`,
+          description: `${warning}As importações feitas com ele continuam.`,
+          confirmLabel: "Excluir perfil",
+        },
+      ),
+  });
   return (
-    <TableRow>
+    <RowContextMenu groups={groups} render={<TableRow />}>
       <TableCell>
         <div className="font-medium">{profile.name}</div>
         {profile.format !== "ofx" && (
@@ -139,47 +156,9 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
       <TableCell className="text-muted-foreground">{profile.summary}</TableCell>
       <TableCell className="num">{dateBR(profile.updatedAt.slice(0, 10))}</TableCell>
       <TableCell>
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Renomear ${profile.name}`}
-            onClick={onRename}
-          >
-            <IconPencil />
-          </Button>
-          <form
-            onSubmit={(event) => {
-              const warning = current.length
-                ? `É o perfil atual de ${current.map((use) => use.accountName).join(", ")}: a próxima importação começa com sugestões. `
-                : "";
-              confirmSubmit(
-                event,
-                {
-                  title: `Excluir o perfil “${profile.name}”?`,
-                  description: `${warning}As importações feitas com ele continuam.`,
-                  confirmLabel: "Excluir perfil",
-                  destructive: true,
-                },
-                remove,
-              );
-            }}
-          >
-            <input type="hidden" name="id" value={profile.id} />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Excluir ${profile.name}`}
-              disabled={removing}
-            >
-              <IconTrash />
-            </Button>
-          </form>
-        </div>
+        <CatalogRowActions name={profile.name} groups={groups} onEdit={onRename} />
       </TableCell>
-    </TableRow>
+    </RowContextMenu>
   );
 }
 

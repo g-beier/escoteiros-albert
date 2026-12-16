@@ -53,7 +53,8 @@ export async function settingsCatalogs(db: Db, groupId: string) {
             (select count(*) from public.ledger_entries e where e.payment_method_id = p.id) as usage
           from public.payment_methods p where p.group_id = ${groupId} order by p.active desc, p.name`,
       sql`select a.id, a.name, a.kind, a.bank, a.branch, a.number, a.opening_balance_cents, a.opening_date, a.active, a.ledger_code,
-            (select count(*) from public.ledger_entries e where e.account_id = a.id) as usage
+            (select count(*) from public.ledger_entries e where e.account_id = a.id) as usage,
+            (select count(*) from public.statement_lines l where l.account_id = a.id) as statements
           from public.accounts a where a.group_id = ${groupId} order by a.active desc, a.name`,
     ]);
     return {
@@ -65,7 +66,9 @@ export async function settingsCatalogs(db: Db, groupId: string) {
         usage: Number(row.usage),
         defaultAccountId: row.default_account_id,
       })),
-      accounts: [...accounts] as unknown as AccountItem[],
+      accounts: accounts.map(
+        (row) => ({ ...row, usage: Number(row.usage), statements: Number(row.statements) }) as unknown as AccountItem,
+      ),
     };
   });
 }
@@ -81,14 +84,19 @@ export async function profileImports(db: Db, groupId: string): Promise<ProfileIm
 
 // Formas de pagamento
 
-export async function createPaymentMethod(db: Db, groupId: string, name: string) {
-  await rpc(db, "create_payment_method", { p_group_id: groupId, p_name: name });
+/** Cria e devolve o id. */
+export async function createPaymentMethod(db: Db, groupId: string, name: string): Promise<string> {
+  return (await rpc(db, "create_payment_method", { p_group_id: groupId, p_name: name })) as string;
 }
 export async function renamePaymentMethod(db: Db, id: string, name: string) {
   await rpc(db, "update_payment_method", { p_payment_method_id: id, p_name: name });
 }
 export async function setPaymentMethodActive(db: Db, id: string, active: boolean) {
   await rpc(db, "set_payment_method_active", { p_payment_method_id: id, p_active: active });
+}
+/** Exclui uma forma de pagamento sem lançamentos (o banco recusa as que têm). */
+export async function deletePaymentMethod(db: Db, id: string) {
+  await rpc(db, "delete_payment_method", { p_payment_method_id: id });
 }
 /** Conta sugerida nos lançamentos da forma de pagamento (`null` remove). */
 export async function setPaymentMethodDefaultAccount(db: Db, id: string, accountId: string | null) {
@@ -105,6 +113,10 @@ export async function updateAccount(db: Db, id: string, input: AccountInput) {
 }
 export async function setAccountActive(db: Db, id: string, active: boolean) {
   await rpc(db, "set_account_active", { p_account_id: id, p_active: active });
+}
+/** Exclui uma conta sem lançamentos nem extratos (o banco recusa as que têm). */
+export async function deleteAccount(db: Db, id: string) {
+  await rpc(db, "delete_account", { p_account_id: id });
 }
 
 // Rubricas: a árvore inteira (rascunho da tela) numa chamada.

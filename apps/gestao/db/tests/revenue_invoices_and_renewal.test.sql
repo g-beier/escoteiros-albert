@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(47);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -138,6 +138,11 @@ select is((select financial from public.relative_links where id = :'link_id'), f
 
 select id as valid_id from public.control_items where group_id = :'gid_a' and name = 'Validade do registro' \gset
 select id as year_id from public.control_items where group_id = :'gid_a' and name = 'Ano-base do registro' \gset
+select is((select valid_until from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  current_date + 30, 'entrada de provisório grava o prazo de 30 dias em Validade do registro');
+select is((select note from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  'provisório', 'prazo do provisório leva a nota "provisório"');
+select is(public.associate_provisional_due_on(:'aid'), current_date + 30, 'prazo lido da Validade do registro');
 select tests.logout() \gset
 update public.control_items set directorate = 'financeira' where id in (:'valid_id', :'year_id');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -170,5 +175,28 @@ select is((select registration::text from public.associates where id = :'aid'), 
 select public.registration_renewal_review(:'provisional_request', 'undo', null, null, 'Cancelar atualização da ficha');
 select is((select count(*) from public.control_statuses where associate_id = :'aid' and item_id in (:'valid_id', :'year_id')),
   0::bigint, 'desfazer remove tanto a nova validade quanto o novo ano-base');
+
+select tests.logout() \gset
+insert into public.control_statuses(group_id, associate_id, item_id, status, status_date, valid_until, note)
+values (:'gid_a', :'aid', :'valid_id', 'ok', current_date - 10, current_date + 20, 'provisório');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select gen_random_uuid() as trial_request \gset
+select public.registration_renew(:'trial_request', :'gid_a', :'aid', current_date, 'Renovação do provisório', :'pix_a',
+  null, false, -5000, :'renewal_splits', :'acc_a', null) \gset
+select is((select valid_until from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  (current_date + interval '12 months')::date, 'prazo provisório não soma: renovação conta da data do lançamento');
+select is((select note from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  null, 'renovação tira a nota "provisório"');
+select public.registration_renewal_review(:'trial_request', 'undo', null, null, 'Teste');
+
+select tests.logout() \gset
+update public.control_statuses set note = 'provisório' where associate_id = :'aid' and item_id = :'valid_id';
+update public.associates set registration = 'definitivo' where id = :'aid';
+select is((select count(*) from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  0::bigint, 'virar definitivo tira o prazo provisório');
+insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason)
+values (:'gid_a', :'aid', current_date, 'entrada', 'Teste');
+select is((select count(*) from public.control_statuses where associate_id = :'aid' and item_id = :'valid_id'),
+  0::bigint, 'entrada de definitivo não grava prazo');
 select * from finish();
 rollback;

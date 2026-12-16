@@ -15,6 +15,16 @@ describe("Doc 10", () => {
     expect(tropa.definitive.map((a) => a.name)).toEqual(["Davi Escoteiro", "Isa Escoteira", "Sol Escoteira"]);
   });
 
+  it("provisório: prazo de 30 dias na coluna de conferência, vencido em destaque", () => {
+    const caio = (provisional_due_on: string) =>
+      buildDoc10({
+        ...input,
+        associates: input.associates.map((a) => (a.id === "caio" ? { ...a, provisional_due_on } : a)),
+      }).sections[0].provisional[0];
+    expect(caio("2026-12-10")).toMatchObject({ due: "até 10/12" });
+    expect(caio("2026-10-31")).toMatchObject({ due: "venc. 31/10", expired: true });
+  });
+
   it("totais, diretoria com eleitos e outros com a comissão fiscal em negrito", () => {
     expect(doc.totalScouters).toBe(2);
     expect(doc.board).toEqual([

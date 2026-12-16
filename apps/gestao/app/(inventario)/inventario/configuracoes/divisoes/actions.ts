@@ -35,6 +35,24 @@ export async function setLocationActive(_previous: ActionResult, formData: FormD
   });
 }
 
+/** Inativa ou reativa (chamada direta, do menu da linha). */
+export async function toggleLocation(id: string, active: boolean): Promise<ActionResult> {
+  const data = new FormData();
+  data.set("id", id);
+  data.set("active", String(active));
+  return setLocationActive({}, data);
+}
+
+/** Exclui uma divisão sem subdivisões que nunca guardou material. */
+export async function deleteLocation(id: string): Promise<ActionResult> {
+  return runAction(managerOnly, async ({ db }) => {
+    await locations.remove(db, id);
+    revalidatePath("/inventario/configuracoes/divisoes");
+    revalidatePath("/inventario/materiais");
+    return { success: "Divisão excluída.", tone: "neutral" };
+  });
+}
+
 /** Solta a divisão antes, depois ou dentro (no fim) de outra, arrastando na lista (ordem dos locais em Materiais e nos seletores). */
 export async function placeLocation(id: string, target: string, place: DropPlace): Promise<ActionResult> {
   return runAction(managerOnly, async ({ db }) => {
