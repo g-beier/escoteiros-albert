@@ -294,7 +294,7 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
 ### Etapa 5: corte (~1 dia)
-- [ ] Domínio `app.escoteirosalbert.com.br` (decidido 2026-12-14; CNAME + TXT `asuid`, certificado gerenciado do App Service, `APP_URL_CUSTOM` no azd), OAuth publicado, CORS do Blob
+- [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo
 - [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
 - [ ] Conferir saldos de abertura em 01/01/2027; lembrete de renovação do crédito
 - [ ] Revisar custo após 30 dias
@@ -315,10 +315,10 @@ Esforços são estimativas de trabalho, não prazos. Deploy pelo GitHub Actions 
 ## 9. Next Steps
 
 > Current (2026-12-15): etapa 4 quase concluída. Próximos, nesta ordem:
-> 1. Pedir o DNS de `app.escoteirosalbert.com.br` (CNAME + TXT `asuid.app`) a quem administra o domínio: a espera não depende de nós.
+> 1. ~~DNS e domínio~~ (feito 2026-12-16).
 > 2. Testar os alertas (~15 min) e a memória com o PDF A3.
 > 3. Ensaiar o restore do backup em servidor temporário (confirmar antes de criar e de apagar).
-> 4. Etapa 5: certificado, OAuth com o domínio novo, CORS do Blob, banco vazio, primeiro administrador, cadastros de 2027.
+> 4. Etapa 5: banco vazio, primeiro administrador, cadastros de 2027.
 >
 > Pool de conexões (`DATABASE_POOL_MAX`, padrão 5) e créditos de CPU do B1ms (métrica "CPU Credits Remaining") são os primeiros limites se o uso simultâneo crescer; subir o pool não precisa de deploy.
 
