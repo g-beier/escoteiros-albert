@@ -5,10 +5,12 @@ import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { pendingRegistrationReviews } from "@/lib/server/associates/registration-reviews";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
+import { ProvisionalBadge } from "@/components/associates/provisional-badge";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { ControlFilters } from "@/components/associates/control-filters";
 import { ControlLegend, ControlMatrix, type MatrixRow } from "@/components/associates/control-matrix";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { provisionalState } from "@/lib/associates/alerts";
 import { matchesQuery } from "@/lib/associates/list";
 import { controlBlocks } from "@/lib/associates/control-rows";
 import {
@@ -25,7 +27,7 @@ import {
   rowHasPending,
   statusMap,
 } from "@/lib/associates/controls";
-import { todayISO } from "@/lib/associates/model";
+import { branchLabels, todayISO } from "@/lib/associates/model";
 import * as associatesData from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as functionsData from "@/lib/server/associates/functions";
@@ -62,6 +64,17 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     audience === "jovem" ? relativesData.links(db, groupId) : Promise.resolve([]),
     pendingRegistrationReviews(db, groupId),
   ]);
+  // Registro provisório: jovens ficam fora da matriz até o definitivo; os adultos estão nela. Os dois aparecem num
+  // cartão próprio com o prazo de 30 dias, para o controle saber quem ainda precisa do registro definitivo.
+  const provisional = associates
+    .filter((a) => (a.branch === "adulto") === (audience === "adulto"))
+    .flatMap((a) => {
+      const state = provisionalState(a, today);
+      return state ? [{ associate: a, state }] : [];
+    })
+    .sort(
+      (a, b) => a.state.dueOn.localeCompare(b.state.dueOn) || a.associate.name.localeCompare(b.associate.name, "pt-BR"),
+    );
   const groups = matrixGroups(allItems, audience, hidden);
   const items = groups.flatMap((group) => group.items);
   const map = statusMap(statuses);
@@ -169,6 +182,34 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                   <Link href={`/associados/${review.associateId}#registration-review-title`} className="text-primary">
                     {upperCaseName(review.name)}
                   </Link>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        )}
+        {provisional.length > 0 && (
+          <SectionCard>
+            <SectionHeader
+              title="Registro provisório"
+              description={
+                audience === "jovem"
+                  ? "Estes jovens ainda não aparecem na matriz: entram nela quando o cadastro passa a registro definitivo."
+                  : "Adultos com registro provisório: o definitivo precisa sair antes do prazo."
+              }
+            />
+            <ul className="grid px-4 py-2 text-sm">
+              {provisional.map(({ associate, state }) => (
+                <li
+                  key={associate.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-1.5 first:border-t-0"
+                >
+                  <Link href={`/associados/${associate.id}`} className="font-medium text-primary hover:underline">
+                    {upperCaseName(associate.name)}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    {associate.section ?? branchLabels[associate.branch]}
+                  </span>
+                  <ProvisionalBadge state={state} />
                 </li>
               ))}
             </ul>

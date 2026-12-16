@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionKind } from "./controls";
-import { cardSorts, listGroups, matchesQuery, nextCardSort, sortRows, withCardSort } from "./list";
+import { byRegistration, cardSorts, listGroups, matchesQuery, nextCardSort, sortRows, withCardSort } from "./list";
 import type { AssociateProfile, ScoutBranch } from "./model";
 
 const person = (name: string, branch: ScoutBranch, section_id: string | null = null): AssociateProfile => ({
@@ -62,6 +62,15 @@ describe("lista de associados", () => {
     expect(matchesQuery("José Antônio", "jose ANTO")).toBe(true);
     expect(matchesQuery("Ana", "bia")).toBe(false);
     expect(matchesQuery("Ana", " ")).toBe(true);
+  });
+  it("divide os jovens em registro definitivo e provisório só quando há provisório", () => {
+    const youth = [person("Ana", "lobinho"), { ...person("Bia", "lobinho"), registration: "provisorio" as const }];
+    expect(shape(byRegistration("a1", [youth[0]]))).toEqual(["root:(1):Ana"]);
+    expect(shape(byRegistration("a1", youth))).toEqual([
+      "sub:Registro definitivo(1):Ana",
+      "sub:Registro provisório(1):Bia",
+    ]);
+    expect(shape(byRegistration("a1", [youth[1]]))).toEqual(["sub:Registro provisório(1):Bia"]);
   });
 });
 

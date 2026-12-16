@@ -9081,6 +9081,42 @@ $$;
 
 
 --
+-- Name: registration_provisional_controls(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.registration_provisional_controls() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Prazo do registro provisório (30 dias da entrada) guardado em "Validade do registro" com a nota "provisório",
+-- editável no Controle de dados. Entrada de alguém provisório grava o prazo (sem passar por cima de uma validade
+-- de verdade); ao virar definitivo, o prazo provisório sai.
+declare person public.associates;
+begin
+  if tg_table_name = 'associate_movements' then
+    if new.kind <> 'entrada' then return null; end if;
+    select * into person from public.associates where id = new.associate_id;
+    if person.registration <> 'provisorio' then return null; end if;
+    insert into public.control_statuses(group_id, associate_id, item_id, status, status_date, valid_until, note, updated_by)
+    select person.group_id, person.id, i.id, 'ok', new.movement_date, new.movement_date + 30, 'provisório', auth.uid()
+    from public.control_items i
+    where i.group_id = person.group_id and i.active and i.value_kind = 'data'
+      and lower(trim(i.name)) = 'validade do registro'
+      and public.control_item_applies(i.id, public.associate_audience_of(person.id))
+    on conflict (associate_id, item_id) do update set status = excluded.status, status_date = excluded.status_date,
+      valid_until = excluded.valid_until, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()
+    where control_statuses.valid_until is null or control_statuses.note = 'provisório';
+  elsif old.registration = 'provisorio' and new.registration = 'definitivo' then
+    delete from public.control_statuses s using public.control_items i
+    where s.associate_id = new.id and i.id = s.item_id and i.value_kind = 'data'
+      and lower(trim(i.name)) = 'validade do registro' and s.note = 'provisório';
+  end if;
+  return null;
+end;
+$$;
+
+
+--
 -- Name: registration_renew(uuid, uuid, uuid, date, text, uuid, text, boolean, bigint, jsonb, uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -9143,8 +9179,10 @@ begin
     order by item_id for update;
   old_validity := public.control_status_snapshot(person.id, validity_id);
   old_year := public.control_status_snapshot(person.id, year_id);
-  new_date := (coalesce((old_validity->>'valid_until')::date,
-    case when person.registration = 'provisorio' then p_date end) + interval '12 months')::date;
+  -- Provisório: a validade gravada é a do prazo de 30 dias (nota "provisório"); o ano conta do pagamento.
+  new_date := ((case when person.registration = 'provisorio'
+      and (old_validity->>'valid_until' is null or old_validity->>'note' = 'provisório') then p_date
+    else (old_validity->>'valid_until')::date end) + interval '12 months')::date;
   if new_date is null then raise exception 'informe_a_validade_anterior_no_controle_de_dados_antes_de'; end if;
 
   new_entry := public.create_ledger_entry(p_group_id, p_date, p_name, p_payment_method_id, p_document,
@@ -9154,7 +9192,9 @@ begin
   values (p_group_id, person.id, validity_id, 'ok', p_date, new_date, null, auth.uid()),
     (p_group_id, person.id, year_id, 'ok', p_date, null, new_year, auth.uid())
   on conflict (associate_id, item_id) do update set status = excluded.status, status_date = excluded.status_date,
-    valid_until = excluded.valid_until, value_year = excluded.value_year, updated_by = excluded.updated_by, updated_at = now();
+    valid_until = excluded.valid_until, value_year = excluded.value_year,
+    note = case when control_statuses.note = 'provisório' then null else control_statuses.note end,
+    updated_by = excluded.updated_by, updated_at = now();
 
   insert into public.registration_renewal_reviews(id, group_id, associate_id, entry_id, validity_item_id, year_item_id,
     previous_validity, previous_year, next_validity, next_year)
@@ -17638,6 +17678,13 @@ CREATE TRIGGER associate_movements_life_follow AFTER INSERT ON public.associate_
 
 
 --
+-- Name: associate_movements associate_movements_registration; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associate_movements_registration AFTER INSERT ON public.associate_movements FOR EACH ROW EXECUTE FUNCTION public.registration_provisional_controls();
+
+
+--
 -- Name: associate_movements associate_movements_sync_active; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -17698,6 +17745,13 @@ CREATE TRIGGER control_item_initial_no_guard BEFORE INSERT OR UPDATE OF initial_
 --
 
 CREATE TRIGGER control_items_allow_no_standard BEFORE INSERT OR UPDATE ON public.control_items FOR EACH ROW EXECUTE FUNCTION public.control_items_allow_no_standard();
+
+
+--
+-- Name: associates associates_registration; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_registration AFTER UPDATE OF registration ON public.associates FOR EACH ROW EXECUTE FUNCTION public.registration_provisional_controls();
 
 
 --
@@ -22966,6 +23020,13 @@ GRANT ALL ON FUNCTION public.receipt_number(p_number integer, p_year integer) TO
 
 
 --
+-- Name: FUNCTION registration_provisional_controls(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.registration_provisional_controls() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION registration_renew(p_request_id uuid, p_group_id uuid, p_associate_id uuid, p_date date, p_name text, p_payment_method_id uuid, p_document text, p_document_filed boolean, p_total_cents bigint, p_splits jsonb, p_account_id uuid, p_notes text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -25263,67 +25324,6 @@ REVOKE ALL ON FUNCTION public.import_attendance_youth(p_group_id uuid, p_rows js
 REVOKE ALL ON FUNCTION public.import_attendance_adult(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
 
 --
--- Name: attendance_periods; Type: TABLE; Schema: public; Owner: -
--- Período de atividades dos jovens no ano: a grade mostra só os sábados entre o primeiro e o último.
---
-
-CREATE TABLE public.attendance_periods (
-    group_id uuid NOT NULL,
-    year integer NOT NULL,
-    starts_on date NOT NULL,
-    ends_on date NOT NULL,
-    updated_by uuid,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT attendance_periods_order CHECK ((starts_on <= ends_on)),
-    CONSTRAINT attendance_periods_year CHECK (((EXTRACT(year FROM starts_on) = (year)::numeric) AND (EXTRACT(year FROM ends_on) = (year)::numeric)))
-);
-
-ALTER TABLE ONLY public.attendance_periods
-    ADD CONSTRAINT attendance_periods_pkey PRIMARY KEY (group_id, year);
-ALTER TABLE ONLY public.attendance_periods
-    ADD CONSTRAINT attendance_periods_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
-ALTER TABLE public.attendance_periods ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "associates readers read attendance periods" ON public.attendance_periods FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
-GRANT SELECT ON TABLE public.attendance_periods TO authenticated;
-
---
--- Name: attendance_period_set(uuid, integer, date, date); Type: FUNCTION; Schema: public; Owner: -
--- Grava o período do ano (sem datas = o ano inteiro).
---
-
-CREATE FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare old public.attendance_periods%rowtype;
-begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
-  if (p_starts_on is null) <> (p_ends_on is null)
-     or (p_starts_on is not null and (p_starts_on > p_ends_on
-       or extract(year from p_starts_on) <> p_year or extract(year from p_ends_on) <> p_year)) then
-    raise exception 'periodo_de_frequencia_invalido';
-  end if;
-  select * into old from public.attendance_periods where group_id = p_group_id and year = p_year for update;
-  if p_starts_on is null then
-    if old.group_id is null then return; end if;
-    delete from public.attendance_periods where group_id = p_group_id and year = p_year;
-  else
-    if old.starts_on = p_starts_on and old.ends_on = p_ends_on then return; end if;
-    insert into public.attendance_periods (group_id, year, starts_on, ends_on, updated_by)
-    values (p_group_id, p_year, p_starts_on, p_ends_on, auth.uid())
-    on conflict (group_id, year) do update
-      set starts_on = excluded.starts_on, ends_on = excluded.ends_on, updated_by = excluded.updated_by, updated_at = now();
-  end if;
-  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
-  values (p_group_id, auth.uid(), 'attendance.period_set', 'group', p_group_id::text, jsonb_build_object(
-    'year', p_year,
-    'before', case when old.group_id is null then null else jsonb_build_object('starts_on', old.starts_on, 'ends_on', old.ends_on) end,
-    'after', case when p_starts_on is null then null else jsonb_build_object('starts_on', p_starts_on, 'ends_on', p_ends_on) end));
-end;
-$$;
-
---
 -- Excluir cadastros sem uso (2026-12-16): contas, formas de pagamento, divisões, famílias e itens de controle.
 --
 
@@ -25461,6 +25461,67 @@ $$;
 REVOKE ALL ON FUNCTION public.control_item_delete(p_item_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.control_item_delete(p_item_id uuid) TO authenticated;
 
+
+--
+-- Name: attendance_periods; Type: TABLE; Schema: public; Owner: -
+-- Período de atividades dos jovens no ano: a grade mostra só os sábados entre o primeiro e o último.
+--
+
+CREATE TABLE public.attendance_periods (
+    group_id uuid NOT NULL,
+    year integer NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attendance_periods_order CHECK ((starts_on <= ends_on)),
+    CONSTRAINT attendance_periods_year CHECK (((EXTRACT(year FROM starts_on) = (year)::numeric) AND (EXTRACT(year FROM ends_on) = (year)::numeric)))
+);
+
+ALTER TABLE ONLY public.attendance_periods
+    ADD CONSTRAINT attendance_periods_pkey PRIMARY KEY (group_id, year);
+ALTER TABLE ONLY public.attendance_periods
+    ADD CONSTRAINT attendance_periods_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+ALTER TABLE public.attendance_periods ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "associates readers read attendance periods" ON public.attendance_periods FOR SELECT
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+GRANT SELECT ON TABLE public.attendance_periods TO authenticated;
+
+--
+-- Name: attendance_period_set(uuid, integer, date, date); Type: FUNCTION; Schema: public; Owner: -
+-- Grava o período do ano (sem datas = o ano inteiro).
+--
+
+CREATE FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare old public.attendance_periods%rowtype;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if (p_starts_on is null) <> (p_ends_on is null)
+     or (p_starts_on is not null and (p_starts_on > p_ends_on
+       or extract(year from p_starts_on) <> p_year or extract(year from p_ends_on) <> p_year)) then
+    raise exception 'periodo_de_frequencia_invalido';
+  end if;
+  select * into old from public.attendance_periods where group_id = p_group_id and year = p_year for update;
+  if p_starts_on is null then
+    if old.group_id is null then return; end if;
+    delete from public.attendance_periods where group_id = p_group_id and year = p_year;
+  else
+    if old.starts_on = p_starts_on and old.ends_on = p_ends_on then return; end if;
+    insert into public.attendance_periods (group_id, year, starts_on, ends_on, updated_by)
+    values (p_group_id, p_year, p_starts_on, p_ends_on, auth.uid())
+    on conflict (group_id, year) do update
+      set starts_on = excluded.starts_on, ends_on = excluded.ends_on, updated_by = excluded.updated_by, updated_at = now();
+  end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.period_set', 'group', p_group_id::text, jsonb_build_object(
+    'year', p_year,
+    'before', case when old.group_id is null then null else jsonb_build_object('starts_on', old.starts_on, 'ends_on', old.ends_on) end,
+    'after', case when p_starts_on is null then null else jsonb_build_object('starts_on', p_starts_on, 'ends_on', p_ends_on) end));
+end;
+$$;
 
 REVOKE ALL ON FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_starts_on date, p_ends_on date) TO authenticated;

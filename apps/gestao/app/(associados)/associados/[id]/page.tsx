@@ -12,6 +12,7 @@ import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/se
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/associates/app-header";
+import { ProvisionalBadge } from "@/components/associates/provisional-badge";
 import { AssociateActions } from "@/components/associates/associate-actions";
 import { AssociateControls } from "@/components/associates/associate-controls";
 import { AssociateFunctions } from "@/components/associates/associate-functions";
@@ -21,7 +22,7 @@ import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
-import { provisionalRegistrationDueOn, transitionOf, transitionWindow } from "@/lib/associates/alerts";
+import { provisionalState, transitionOf, transitionWindow } from "@/lib/associates/alerts";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { associateAudiences, scouterSections } from "@/lib/associates/controls";
 import {
@@ -86,7 +87,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       .join(" › ");
   const canEdit = member.associates.canWrite;
   const transition = transitionOf(associate, today);
-  const provisionalDueOn = provisionalRegistrationDueOn(associate);
+  const provisional = provisionalState(associate, today);
   const span = youth ? transitionWindow(associate) : null;
   const scouterOf = youth ? [] : (scouterSections(functions, today).get(id) ?? []);
   const lifeNow = lifeSummary({
@@ -151,9 +152,10 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             </Fact>
             {associate.nickname && <Fact label="Apelido">{titleCasePt(associate.nickname)}</Fact>}
             <Fact label="Registro">{associate.registration ? registrationLabels[associate.registration] : "—"}</Fact>
-            {provisionalDueOn && (
+            {provisional && (
               <Fact label="Prazo do registro provisório">
-                <span className="num">{dateBR(provisionalDueOn)}</span>
+                <span className="num">{dateBR(provisional.dueOn)}</span>{" "}
+                {provisional.level !== "em_dia" && <ProvisionalBadge state={provisional} />}
               </Fact>
             )}
             <Fact label="Promessa">

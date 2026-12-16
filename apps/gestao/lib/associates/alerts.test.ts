@@ -3,6 +3,8 @@ import type { ScoutBranch } from "./model";
 import {
   addMonths,
   provisionalRegistrationExpiries,
+  provisionalState,
+  provisionalText,
   registrationExpiries,
   relativeDay,
   scouterSections,
@@ -199,13 +201,13 @@ describe("transitions", () => {
 });
 
 describe("registrationExpiries e relativeDay", () => {
-  it("lembra o prazo de 30 dias desde o cadastro até o registro definitivo ou o desligamento", () => {
+  it("lembra o prazo do provisório até o registro definitivo ou o desligamento", () => {
     const person = {
       id: "a",
       name: "Ana",
       active: true,
       registration: "provisorio" as const,
-      registered_on: "2026-12-20",
+      provisional_due_on: "2027-01-19",
     };
     const people = [
       person,
@@ -218,6 +220,27 @@ describe("registrationExpiries e relativeDay", () => {
     expect(provisionalRegistrationExpiries(people, "2027-01-20")).toMatchObject([
       { associateId: "a", validUntil: "2027-01-19", days: -1 },
     ]);
+  });
+
+  it("situação do provisório: em dia, vencendo nos últimos 7 dias, vencido depois do prazo", () => {
+    const person = {
+      id: "a",
+      name: "Ana",
+      active: true,
+      registration: "provisorio" as const,
+      provisional_due_on: "2027-01-19",
+    };
+    const at = (today: string) => provisionalState(person, today);
+    expect(at("2027-01-01")).toEqual({ dueOn: "2027-01-19", days: 18, level: "em_dia" });
+    expect(provisionalText(at("2027-01-01")!)).toBe("Até 19/01");
+    expect(at("2027-01-12")?.level).toBe("vencendo");
+    expect(provisionalText(at("2027-01-16")!)).toBe("Vence em 3 dias");
+    expect(provisionalText(at("2027-01-18")!)).toBe("Vence amanhã");
+    expect(provisionalText(at("2027-01-19")!)).toBe("Vence hoje");
+    expect(at("2027-01-20")?.level).toBe("vencido");
+    expect(provisionalText(at("2027-01-20")!)).toBe("Vencido em 19/01");
+    expect(provisionalState({ ...person, registration: "definitivo" }, "2027-01-20")).toBeNull();
+    expect(provisionalState({ ...person, active: false }, "2027-01-20")).toBeNull();
   });
 
   it("vencidos e vencendo na janela de aviso, de associados ativos com situação ok; vencidos primeiro", () => {
