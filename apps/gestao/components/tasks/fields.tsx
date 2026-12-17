@@ -186,8 +186,9 @@ export function responsibleOptions(
 }
 
 /**
- * Ordem dos escolhidos, arrastando pela alça (mouse, toque ou setas no teclado). Mostra o nome completo, como as opções
- * da busca: o apelido do chip não distingue dois adultos com o mesmo apelido.
+ * Ordem dos membros automáticos de uma área (escotistas da seção, dirigentes, escotistas), arrastando pela alça
+ * (mouse, toque ou setas no teclado). Mostra o nome completo, como as opções da busca: dois adultos podem ter o mesmo
+ * apelido. Áreas com lista escolhida (as diretorias) não têm esta ordem.
  */
 export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange: (items: PickOption[]) => void }) {
   const labelOf = (id: string) => items.find((option) => option.value === id)?.label ?? "";
@@ -208,8 +209,10 @@ export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange
   });
 
   if (items.length === 0) return null;
+  // mesmo desenho das linhas das tabelas de Configurações (Áreas, Órgãos): a linha inteira acende no hover, a alça é
+  // a mesma, e o arrasto marca a borda de cima/baixo da linha alvo
   return (
-    <ol aria-label="Ordem dos membros" className="divide-y rounded-md border">
+    <ol aria-label="Ordem dos membros" className="m-0 list-none overflow-hidden rounded-md border p-0">
       {items.map((item) => {
         const drop = drag.dropFor(item.value);
         return (
@@ -217,7 +220,7 @@ export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange
             key={item.value}
             {...drag.rowProps(item.value)}
             className={cn(
-              "flex items-center gap-2 px-2 text-sm",
+              "flex min-h-9 items-center gap-2 border-b px-3 py-1.5 text-sm transition-colors last:border-b-0 hover:bg-muted/50",
               drop && DROP_CLASS[drop],
               drag.dragKey === item.value && "opacity-50",
             )}
@@ -226,7 +229,7 @@ export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange
               id={item.value}
               {...drag.handleProps(item.value)}
               disabled={items.length < 2}
-              className="grid size-8 place-items-center pointer-coarse:size-11"
+              className="pointer-coarse:p-2.5"
             />
             <span className="min-w-0 break-words">{labelOf(item.value)}</span>
           </li>
@@ -247,7 +250,6 @@ export function MultiPicker({
   defaultValue = [],
   placeholder = "Buscar…",
   onChange,
-  orderable = false,
 }: {
   id: string;
   name: string;
@@ -255,7 +257,6 @@ export function MultiPicker({
   defaultValue?: string[];
   placeholder?: string;
   onChange?: (values: string[]) => void;
-  orderable?: boolean;
 }) {
   const anchor = useComboboxAnchor();
   const { clear } = useFieldError(name);
@@ -308,16 +309,6 @@ export function MultiPicker({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {orderable && selected.length > 1 && (
-        <PickerOrder
-          items={selected}
-          onChange={(next) => {
-            setSelected(next);
-            clear();
-            onChange?.(next.map((o) => o.value));
-          }}
-        />
-      )}
     </>
   );
 }

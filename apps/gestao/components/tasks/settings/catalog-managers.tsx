@@ -483,7 +483,7 @@ function AreaDialog({
           name="member"
           label="Membros vinculados"
           className="sm:col-span-2"
-          hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”. Com duas ou mais, arraste pela alça para mudar a ordem."
+          hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
         >
           <MultiPicker
             id="area-members"
@@ -491,7 +491,6 @@ function AreaDialog({
             options={activeAdults}
             defaultValue={area?.memberIds ?? []}
             placeholder="Buscar adulto…"
-            orderable
           />
         </Field>
       )}

@@ -39,6 +39,7 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
       await page.getByRole("button", { name: `Editar ${name}`, exact: true }).click();
     };
 
+    // área com lista escolhida (uma diretoria): os nomes vêm na ordem da escolha, sem lista de ordem
     await page.getByRole("button", { name: "Nova área" }).click();
     await dialog.getByLabel("Sigla").fill("E2E-Ordem");
     await dialog.getByLabel("Nome", { exact: true }).fill(directorate);
@@ -47,16 +48,21 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
       await search.fill(name);
       await page.getByRole("option", { name, exact: true }).click();
     }
-    await expect(members).toHaveText([assistant, chief]);
     await expect(dialog.getByText(nickname, { exact: true })).toBeVisible(); // o chip
+    await expect(dialog.getByRole("list", { name: "Ordem dos membros" })).toHaveCount(0);
+    await save();
+
+    // área automática (escotistas da seção): ordem arrastando, com o nome completo
+    await edit(troop);
+    await expect(members).toHaveText([assistant, chief]);
     await expect(members.filter({ hasText: nickname })).toHaveCount(0);
-    await dialog.getByLabel("Nome", { exact: true }).click();
     const handle = dialog.getByRole("button", { name: `Mover ${chief}` });
     await handle.dragTo(members.filter({ hasText: assistant }), { targetPosition: { x: 30, y: 4 } });
     await expect(members).toHaveText([chief, assistant]);
     await handle.press("ArrowDown");
     await expect(members).toHaveText([assistant, chief]);
     await handle.press("ArrowUp");
+    await expect(members).toHaveText([chief, assistant]);
     await save();
 
     const mobile = await browser.newContext({
@@ -71,8 +77,8 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
       await phone.getByRole("button", { name: `Editar ${troop}`, exact: true }).click();
       const sectionDialog = phone.getByRole("dialog");
       const sectionMembers = sectionDialog.getByRole("list", { name: "Ordem dos membros" }).getByRole("listitem");
-      await expect(sectionMembers).toHaveText([assistant, chief]);
-      const grip = sectionDialog.getByRole("button", { name: `Mover ${chief}` });
+      await expect(sectionMembers).toHaveText([chief, assistant]);
+      const grip = sectionDialog.getByRole("button", { name: `Mover ${assistant}` });
       await grip.scrollIntoViewIfNeeded();
       const from = (await grip.boundingBox())!;
       const to = (await sectionMembers.first().boundingBox())!;
@@ -84,7 +90,7 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
       });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: to.y + 5 }] });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(sectionMembers).toHaveText([chief, assistant]);
+      await expect(sectionMembers).toHaveText([assistant, chief]);
       await sectionDialog.getByRole("button", { name: "Salvar", exact: true }).click();
       await expect(sectionDialog).toBeHidden();
     } finally {
@@ -92,11 +98,9 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
     }
 
     await page.reload();
-    for (const name of [directorate, troop]) {
-      await edit(name);
-      await expect(members).toHaveText([chief, assistant]);
-      await dialog.getByRole("button", { name: "Cancelar" }).click();
-    }
+    await edit(troop);
+    await expect(members).toHaveText([assistant, chief]);
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
 
     psql(`update public.associate_functions f set ended_on = current_date
       from public.associates a where f.associate_id = a.id and a.group_id = ${group}
