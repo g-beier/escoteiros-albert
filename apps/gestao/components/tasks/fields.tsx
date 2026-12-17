@@ -15,6 +15,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from "@geas/ui/components/combobox";
+import { DragHandle, DROP_CLASS, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
 import { cn } from "@geas/ui/lib/utils";
@@ -185,6 +186,57 @@ export function responsibleOptions(
 }
 
 /**
+ * Ordem dos escolhidos, arrastando pela alça (mouse, toque ou setas no teclado). Mostra o nome completo, como as opções
+ * da busca: o apelido do chip não distingue dois adultos com o mesmo apelido.
+ */
+export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange: (items: PickOption[]) => void }) {
+  const labelOf = (id: string) => items.find((option) => option.value === id)?.label ?? "";
+  const drag = useTreeDrag({
+    flat: true,
+    touch: true,
+    order: items.map((item) => item.value),
+    labelOf,
+    dropError: (id, target, place) => (id === target || place === "inside" ? "" : null),
+    onDrop: (id, target, place) => {
+      const moving = items.find((item) => item.value === id);
+      if (!moving) return;
+      const next = items.filter((item) => item.value !== id);
+      const index = next.findIndex((item) => item.value === target) + (place === "after" ? 1 : 0);
+      next.splice(index, 0, moving);
+      if (next[index] !== items[index]) onChange(next);
+    },
+  });
+
+  if (items.length === 0) return null;
+  return (
+    <ol aria-label="Ordem dos membros" className="divide-y rounded-md border">
+      {items.map((item) => {
+        const drop = drag.dropFor(item.value);
+        return (
+          <li
+            key={item.value}
+            {...drag.rowProps(item.value)}
+            className={cn(
+              "flex items-center gap-2 px-2 text-sm",
+              drop && DROP_CLASS[drop],
+              drag.dragKey === item.value && "opacity-50",
+            )}
+          >
+            <DragHandle
+              id={item.value}
+              {...drag.handleProps(item.value)}
+              disabled={items.length < 2}
+              className="grid size-8 place-items-center pointer-coarse:size-11"
+            />
+            <span className="min-w-0 break-words">{labelOf(item.value)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
  * Vários responsáveis num campo só (chips com busca): áreas e adultos misturados, na ordem escolhida. Cada escolha vai
  * no formulário como `name` repetido.
  */
@@ -195,6 +247,7 @@ export function MultiPicker({
   defaultValue = [],
   placeholder = "Buscar…",
   onChange,
+  orderable = false,
 }: {
   id: string;
   name: string;
@@ -202,6 +255,7 @@ export function MultiPicker({
   defaultValue?: string[];
   placeholder?: string;
   onChange?: (values: string[]) => void;
+  orderable?: boolean;
 }) {
   const anchor = useComboboxAnchor();
   const { clear } = useFieldError(name);
@@ -254,6 +308,16 @@ export function MultiPicker({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
+      {orderable && selected.length > 1 && (
+        <PickerOrder
+          items={selected}
+          onChange={(next) => {
+            setSelected(next);
+            clear();
+            onChange?.(next.map((o) => o.value));
+          }}
+        />
+      )}
     </>
   );
 }

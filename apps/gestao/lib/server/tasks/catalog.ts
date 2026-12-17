@@ -153,7 +153,17 @@ export async function areas(db: Db, groupId: string): Promise<Area[]> {
       sql`select id, name, short, color, section_id, position, members_from, home_alert_modules, to_json(control_directorates) as control_directorates from public.task_areas where group_id = ${groupId}
           order by position, name`,
       // membros de hoje: a lista escolhida, os escotistas da seção ou os automáticos pelas funções ativas
-      sql`select area_id, associate_id from public.task_area_people(${groupId})`,
+      sql`select p.area_id, p.associate_id
+          from public.task_area_people(${groupId}) p
+          join public.task_areas a on a.id = p.area_id
+          left join public.tasks_adults(${groupId}) person on person.id = p.associate_id
+          left join public.task_area_members m on m.area_id = p.area_id and m.associate_id = p.associate_id
+          order by p.area_id,
+            case when a.section_id is not null or a.members_from is not null
+              then array_position(a.member_order, p.associate_id)
+              else m.position
+            end nulls last,
+            coalesce(person.nickname, person.name), p.associate_id`,
     ]);
     return {
       list: [...list] as unknown as {
@@ -254,19 +264,21 @@ export async function saveArea(
     short: string;
     color: AreaColor | null;
     memberIds: string[];
+    memberOrder: string[] | null;
     controlDirectorates: Directorate[];
     homeAlertModules: HomeAlertModule[];
   },
 ) {
-  // Diretoria e Escotistas (membros pelas funções) e áreas de seção: o banco ignora a lista
-  await run(
-    db,
-    (sql) => sql`
-    select public.task_area_save_home_settings(${groupId}::uuid, ${a.id}::uuid, ${a.name}, ${a.short},
-      ${a.color}, ${a.memberIds}::uuid[],
-      array(select jsonb_array_elements_text(${sql.json(a.controlDirectorates)})::public.directorate),
-      ${a.homeAlertModules}::text[])`,
-  );
+  await run(db, async (sql) => {
+    const [saved] = await sql<{ id: string }[]>`
+      select public.task_area_save_home_settings(${groupId}::uuid, ${a.id}::uuid, ${a.name}, ${a.short},
+        ${a.color}, ${a.memberIds}::uuid[],
+        array(select jsonb_array_elements_text(${sql.json(a.controlDirectorates)})::public.directorate),
+        ${a.homeAlertModules}::text[]) as id`;
+    if (a.memberOrder) {
+      await sql`select public.task_area_save_member_order(${groupId}::uuid, ${saved.id}::uuid, ${a.memberOrder}::uuid[])`;
+    }
+  });
 }
 export const deleteArea = (db: Db, id: string) => rpc(db, "task_area_delete", { p_id: id });
 

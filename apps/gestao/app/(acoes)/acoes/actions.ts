@@ -587,6 +587,7 @@ export async function saveArea(_previous: ActionResult, formData: FormData): Pro
       short: required(formData, "short", "a sigla", 16),
       color: isAreaColor(color) ? color : null,
       memberIds: ids(formData, "member"),
+      memberOrder: flag(formData, "memberOrderChanged") ? ids(formData, "memberOrder") : null,
       controlDirectorates,
       homeAlertModules,
     });

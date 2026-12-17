@@ -6173,7 +6173,7 @@ begin
       end if;
       -- Área de seção: os membros são os escotistas dela; Diretoria e Escotistas: pelas funções (a lista do arquivo não vale).
       if a.section_id is not null then
-        select coalesce(array_agg(associate_id), '{}') into members from public.task_area_members where area_id = a.id;
+        select coalesce(array_agg(associate_id order by position, associate_id), '{}') into members from public.task_area_members where area_id = a.id;
       elsif a.members_from is not null then
         members := '{}';
       else
@@ -11436,8 +11436,12 @@ begin
   -- Diretoria e Escotistas: os membros vêm das funções; não há lista para gravar
   if exists (select 1 from public.task_areas where id = saved and members_from is not null) then p_member_ids := '{}'; end if;
   delete from public.task_area_members where area_id = saved and associate_id <> all(coalesce(p_member_ids, '{}'));
-  insert into public.task_area_members(area_id, associate_id, group_id)
-  select saved, m, p_group_id from unnest(coalesce(p_member_ids, '{}')) m on conflict do nothing;
+  insert into public.task_area_members(area_id, associate_id, group_id, position)
+  select saved, m.id, p_group_id, min(m.ordinality)::integer
+  from unnest(p_member_ids) with ordinality m(id, ordinality)
+  group by m.id
+  on conflict (area_id, associate_id) do update set position = excluded.position
+  where task_area_members.position is distinct from excluded.position;
   perform public.tasks_audit(p_group_id, 'task_area.saved', 'task_area', saved,
     jsonb_build_object('name', p_name, 'short', p_short, 'members', p_member_ids));
   return saved;
@@ -11472,6 +11476,41 @@ CREATE FUNCTION public.task_area_people(p_group_id uuid) RETURNS TABLE(area_id u
   from public.task_areas a join fns f on (a.section_id is not null and f.kind = 'escotista' and f.section_id = a.section_id)
     or (a.section_id is null and f.kind::text = a.members_from)
   where a.group_id = p_group_id and public.is_group_member(p_group_id);
+$$;
+
+
+CREATE FUNCTION public.task_area_save_member_order(p_group_id uuid, p_id uuid, p_ids uuid[]) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  previous uuid[];
+  selected uuid[];
+begin
+  perform public.tasks_require_manage(p_group_id);
+  select member_order into previous from public.task_areas
+  where id = p_id and group_id = p_group_id and (section_id is not null or members_from is not null)
+  for update;
+  if not found then raise exception 'area_nao_encontrada_2'; end if;
+
+  -- O formulário pode ter sido aberto antes de uma mudança nas funções. Só ordena membros atuais
+  -- e mantém as posições relativas já registradas para quem estiver fora da lista atual.
+  select coalesce(array_agg(m.id order by m.position), '{}') into selected
+  from (
+    select i.id, min(i.position) as position
+    from unnest(p_ids) with ordinality i(id, position)
+    join public.task_area_people(p_group_id) p on p.area_id = p_id and p.associate_id = i.id
+    group by i.id
+  ) m;
+  selected := selected || array(
+    select i.id from unnest(previous) i(id) where i.id <> all(selected)
+  );
+  if previous is distinct from selected then
+    update public.task_areas set member_order = selected where id = p_id;
+    perform public.tasks_audit(p_group_id, 'task_area.member_order_saved', 'task_area', p_id,
+      jsonb_build_object('before', previous, 'after', selected));
+  end if;
+end;
 $$;
 
 
@@ -15367,7 +15406,8 @@ CREATE TABLE public.task_alert_prefs (
 CREATE TABLE public.task_area_members (
     area_id uuid NOT NULL,
     associate_id uuid NOT NULL,
-    group_id uuid NOT NULL
+    group_id uuid NOT NULL,
+    position integer DEFAULT 0 NOT NULL
 );
 
 
@@ -15386,6 +15426,7 @@ CREATE TABLE public.task_areas (
     control_directorates public.directorate[] DEFAULT '{}'::public.directorate[] NOT NULL,
     home_alert_modules text[] DEFAULT '{}'::text[] NOT NULL,
     members_from text,
+    member_order uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     CONSTRAINT task_areas_members_from CHECK (((members_from IS NULL) OR ((members_from = ANY (ARRAY['dirigente'::text, 'escotista'::text])) AND (section_id IS NULL)))),
     CONSTRAINT task_areas_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_areas_home_alert_modules_check CHECK (((array_position(home_alert_modules, NULL::text) IS NULL) AND (home_alert_modules <@ ARRAY['associados'::text, 'acoes'::text, 'financeiro'::text, 'inventario'::text, 'educativos'::text]))),
@@ -23570,6 +23611,9 @@ REVOKE ALL ON FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name 
 GRANT ALL ON FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_color text, p_member_ids uuid[]) TO authenticated;
 REVOKE ALL ON FUNCTION public.task_area_people(p_group_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_area_people(p_group_id uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.task_area_save_member_order(p_group_id uuid, p_id uuid, p_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_area_save_member_order(p_group_id uuid, p_id uuid, p_ids uuid[]) TO authenticated;
 
 
 --

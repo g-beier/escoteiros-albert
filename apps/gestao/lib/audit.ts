@@ -203,6 +203,7 @@ const ACTION_TITLES: Record<string, string> = {
   "task_plan.month_saved": "Alterou meses do plano",
   "task_booking.status": "Mudou a situação da reserva",
   "task_group_row_color.saved": "Mudou a cor da linha do grupo",
+  "task_area.member_order_saved": "Reordenou os membros da área",
 };
 
 const SUFFIX_TITLES: Record<string, string> = {
@@ -420,6 +421,8 @@ export function auditChanges(row: AuditLogRow, module: AuditModule): AuditChange
     changes.push({ label: "Posição", before: show("", details.from, module), after: show("", details.to, module) });
     return changes;
   }
+  // só ids, na ordem: o título e o nome da área já dizem o que mudou
+  if (row.action === "task_area.member_order_saved") return [];
   const before = details.before;
   const after = details.after;
   const prefix: AuditChange[] = row.item_label ? [{ label: "Item", after: row.item_label }] : [];

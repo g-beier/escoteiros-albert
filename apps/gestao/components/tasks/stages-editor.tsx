@@ -16,7 +16,7 @@ let seq = 0;
 const withKeys = (list: TaskStage[]): Draft[] => list.map((s) => ({ ...s, key: `etapa${++seq}` }));
 
 const ROW = "grid grid-cols-[1.25rem_minmax(0,1fr)_8.5rem_8.5rem_2rem] items-center gap-x-2";
-const HEAD = "text-[11px] font-semibold text-muted-foreground uppercase";
+const HEAD = "text-[12px] font-semibold text-muted-foreground uppercase";
 
 /**
  * Etapas de uma ação por etapas (as colunas da grade): nome curto e meses de início e fim, na ordem da lista, que se
@@ -77,7 +77,6 @@ export function StagesEditor({ plan, initial }: { plan: TaskPlan; initial: TaskS
           return (
             <div
               key={stage.key}
-              data-drag-row=""
               className={cn(
                 ROW,
                 "rounded-md bg-popover py-0.5",
@@ -85,6 +84,7 @@ export function StagesEditor({ plan, initial }: { plan: TaskPlan; initial: TaskS
                 drop && DROP_CLASS[drop],
               )}
               {...drag.rowProps(stage.key)}
+              data-drag-row=""
             >
               <DragHandle id={`etapa-${stage.key}`} {...drag.handleProps(stage.key)} className="ml-0" />
               <Input
