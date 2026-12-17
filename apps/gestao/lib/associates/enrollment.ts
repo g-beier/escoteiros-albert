@@ -11,7 +11,13 @@ export const ENROLLMENT_FLOWS = ["inscricao", "efetivacao"] as const;
 export type EnrollmentFlow = (typeof ENROLLMENT_FLOWS)[number];
 export const enrollmentFlowLabels: Record<EnrollmentFlow, string> = {
   inscricao: "Inscrição",
-  efetivacao: "Efetivação do registro",
+  efetivacao: "Registro definitivo",
+};
+
+/** O que é cada etapa do POP 01, em uma frase (ficha do jovem, topo do assistente). */
+export const enrollmentFlowHints: Record<EnrollmentFlow, string> = {
+  inscricao: "Do primeiro contato até o jovem entrar no grupo, com registro provisório (30 dias) ou já definitivo.",
+  efetivacao: "Antes de vencer o provisório: continuidade, ficha médica, pagamento, aprovação da Diretoria e acolhida.",
 };
 
 /** Modalidade gravada; visitante só orienta (nada no sistema). */
@@ -458,7 +464,7 @@ function comunicacao(ctx: EnrollmentContext): EnrollmentStep {
     pop: efetivacao ? "Itens 7 e 12" : "Itens 6, 11 e 12",
     roles: ["DA", "DME"],
     speech: efetivacao
-      ? ["Informar a família e a chefia da efetivação e do que ainda falta."]
+      ? ["Informar a família e a chefia do registro definitivo e do que ainda falta."]
       : [
           "Combinar os cuidados de saúde com a família e o jovem e compartilhar, reservadamente, só o necessário com quem vai executá-los. Nunca enviar fichas a grupos gerais.",
           "Pedir a concordância antes de incluir alguém nos grupos de WhatsApp; no destaque do provisório, só os contatos necessários.",

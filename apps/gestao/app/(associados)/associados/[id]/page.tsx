@@ -238,6 +238,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             enrollments={enrollmentList.map((e) => ({
               id: e.id,
               flow: e.flow,
+              modality: e.modality,
               startedAt: e.startedAt,
               finishedAt: e.finishedAt,
               outcome: e.outcome,
@@ -246,6 +247,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
                 return { pending: list.length, next: list.slice(0, 3).map((p) => p.label) };
               })(),
             }))}
+            registration={associate.registration ?? "definitivo"}
+            provisionalDueOn={associate.provisional_due_on ?? null}
             canStart={
               canEdit &&
               associate.active &&

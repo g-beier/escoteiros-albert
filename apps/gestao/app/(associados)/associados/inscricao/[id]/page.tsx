@@ -7,7 +7,12 @@ import { AppHeader } from "@/components/associates/app-header";
 import { EnrollmentProgress } from "@/components/associates/enrollment/enrollment-progress";
 import { EnrollmentRecord } from "@/components/associates/enrollment/enrollment-record";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { enrollmentFlowLabels, isEnrollmentStepId, FINISH_STEP } from "@/lib/associates/enrollment";
+import {
+  enrollmentFlowHints,
+  enrollmentFlowLabels,
+  isEnrollmentStepId,
+  FINISH_STEP,
+} from "@/lib/associates/enrollment";
 import { todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
@@ -62,6 +67,13 @@ export default async function EnrollmentPage({
       <PageBody>
         <PageHeader
           title={title}
+          description={`${
+            enrollment.flow === "efetivacao"
+              ? "Etapa 2 de 2 do POP 01."
+              : enrollment.modality === "provisorio"
+                ? "Etapa 1 de 2 do POP 01."
+                : "POP 01, registro definitivo direto."
+          } ${enrollmentFlowHints[enrollment.flow]}`}
           crumbs={[
             { label: "Associados", href: "/associados" },
             { label: titleCasePt(person.name), href: `/associados/${person.id}` },

@@ -208,11 +208,7 @@ export function EnrollmentProgress({
         {enrollment.startedBy ? `por ${upperCaseName(enrollment.startedBy)} ` : ""}em{" "}
         {dateBR(enrollment.startedAt.slice(0, 10))}
       </p>
-      <WizardSteps
-        steps={barSteps}
-        current={step}
-        label={`Passos da ${enrollmentFlowLabels[enrollment.flow].toLowerCase()}`}
-      />
+      <WizardSteps steps={barSteps} current={step} label={`Passos: ${enrollmentFlowLabels[enrollment.flow]}`} />
 
       <form
         className="contents"
@@ -295,7 +291,7 @@ export function EnrollmentProgress({
         >
           {finishing ? (
             <Button type="submit" size="lg" disabled={busy}>
-              {busy ? "Concluindo…" : follow ? "Concluir e abrir a efetivação" : "Concluir"}
+              {busy ? "Concluindo…" : follow ? "Concluir e abrir o registro definitivo" : "Concluir"}
             </Button>
           ) : (
             <Button type="submit" size="lg">
@@ -385,7 +381,7 @@ function StepExtras({
             const ok = await confirmAction({
               title: "Registrar a desistência?",
               description:
-                "A efetivação fica encerrada como desistência e o assistente de desligamento abre em seguida.",
+                "O registro definitivo fica encerrado como desistência e o assistente de desligamento abre em seguida.",
               confirmLabel: "Registrar desistência",
               destructive: true,
             });
@@ -434,7 +430,8 @@ function StepExtras({
     return (
       <p className="m-0 text-sm">
         Informar à chefia: provisório até <strong className="num">{dateBR(person.provisional_due_on)}</strong>
-        {person.section ? `, ${person.section}` : ""}. A efetivação abre quando esta inscrição for concluída.
+        {person.section ? `, ${person.section}` : ""}. A etapa 2, o registro definitivo, abre quando esta inscrição for
+        concluída.
       </p>
     );
   void today;
@@ -495,7 +492,7 @@ function Finish({
               ? "Pode concluir com itens sem marcar: eles ficam registrados como não feitos. Ou clique num item para voltar ao passo dele, ou deixe em andamento e volte depois (Início › Inscrições em andamento)."
               : "Tudo certo para concluir.",
             follow &&
-              "Concluir abre a efetivação do registro, que acompanha a ficha médica e o prazo do provisório até o definitivo.",
+              "Concluir abre a etapa 2, o registro definitivo: ficha médica, pagamento, aprovação e acolhida, antes de vencer o provisório.",
           ]
             .filter(Boolean)
             .join(" ")}

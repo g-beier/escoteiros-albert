@@ -147,9 +147,12 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await page.getByRole("button", { name: "Revisar e concluir" }).click();
   await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registro provisório efetivado no Paxtu" })).toBeVisible();
-  await page.getByRole("button", { name: "Concluir e abrir a efetivação" }).click();
+  await page.getByRole("button", { name: "Concluir e abrir o registro definitivo" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
-  await expect(page.getByText("Efetivação do registro em andamento")).toBeVisible();
+  // a ficha mostra as duas etapas do POP 01: inscrição concluída, registro definitivo em andamento
+  const stages = page.getByRole("region", { name: "Inscrição pelo POP 01" }).getByRole("listitem");
+  await expect(stages.filter({ hasText: "Etapa 1: Inscrição" })).toContainText(/Concluída em/);
+  await expect(stages.filter({ hasText: "Etapa 2: Registro definitivo" })).toContainText(/Em andamento desde/);
   // quem lê o Financeiro vê as mensalidades na ficha; provisório não paga
   const fees = page.getByRole("region", { name: /^Mensalidades \d{4}$/ });
   await expect(fees.getByText("Registro provisório: não paga mensalidade até o registro definitivo.")).toBeVisible();

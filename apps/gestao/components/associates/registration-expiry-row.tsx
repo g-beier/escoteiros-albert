@@ -31,7 +31,7 @@ export function RegistrationExpiryRow({
   const query = `registro=${encodeURIComponent(associateId)}`;
   const entryHref = `/financeiro/lancamentos/novo?${query}`;
   const groups: RowActionGroups = [
-    [canEffectuate && provisional && { label: "Efetivar registro…", href: `/associados/${associateId}#inscricao` }],
+    [canEffectuate && provisional && { label: "Registro definitivo…", href: `/associados/${associateId}#inscricao` }],
     [
       canLaunch && { label: "Registrar renovação", href: `${entryHref}&direcao=saida` },
       canLaunch && { label: "Receber pagamento", href: `${entryHref}&direcao=entrada` },
