@@ -14,6 +14,7 @@ import {
 import { Label } from "@geas/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
+import { CreatableCombobox } from "@geas/ui/components/option-controls";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
 import { saveAssociate } from "@/app/(associados)/associados/actions";
@@ -26,7 +27,7 @@ import {
   type Placement,
   type Registration,
 } from "@/lib/associates/model";
-import { familyChoices, type Relative } from "@/lib/associates/relatives";
+import { familyChoices, type FamilyChoice, type Relative } from "@/lib/associates/relatives";
 import { EMPTY_PLACEMENT, PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { useToday } from "@/components/shell/use-today";
@@ -243,38 +244,7 @@ export function AssociateForm({
             <fieldset key={row} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
               <legend className="px-1 text-xs font-medium">Familiar {index + 1}</legend>
               <input type="hidden" name="familyRow" value={row} />
-              <Field id={`family-existing-${row}`} label="Vincular familiar existente">
-                <select
-                  className="h-9 rounded-md border bg-background px-2 text-sm"
-                  id={`family-existing-${row}`}
-                  name={`familyExisting${row}`}
-                >
-                  <option value="">Cadastrar novo familiar</option>
-                  <optgroup label="Familiares já cadastrados">
-                    {choices
-                      .filter((c) => c.kind === "familiar")
-                      .map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                  {choices.some((c) => c.kind === "associado") && (
-                    <optgroup label="Associados do grupo">
-                      {choices
-                        .filter((c) => c.kind === "associado")
-                        .map((c) => (
-                          <option key={c.value} value={c.value}>
-                            {c.label}
-                          </option>
-                        ))}
-                    </optgroup>
-                  )}
-                </select>
-              </Field>
-              <Field id={`family-name-${row}`} label="Nome do novo familiar">
-                <Input id={`family-name-${row}`} name={`familyName${row}`} maxLength={120} className="uppercase" />
-              </Field>
+              <FamilyPerson row={row} choices={choices} />
               <Field id={`family-kinship-${row}`} label="Parentesco">
                 <select
                   className="h-9 rounded-md border bg-background px-2 text-sm"
@@ -342,5 +312,40 @@ export function AssociateForm({
         </Link>
       </div>
     </ActionForm>
+  );
+}
+
+/** Familiar de uma linha: escolhe da lista (familiar ou associado) ou digita um nome novo; vai ao form como antes. */
+function FamilyPerson({ row, choices }: { row: number; choices: FamilyChoice[] }) {
+  const [value, setValue] = useState("");
+  const [text, setText] = useState("");
+  const kind = choices.find((c) => c.value === value)?.kind;
+  return (
+    <div className="grid gap-1.5 sm:col-span-2">
+      <Label htmlFor={`family-person-${row}`}>Nome</Label>
+      <CreatableCombobox
+        id={`family-person-${row}`}
+        value={value}
+        text={text}
+        onValueChange={setValue}
+        onTextChange={(name) => setText(name.slice(0, 120))}
+        options={choices.map(({ value, label }) => ({ value, label }))}
+        createLabel="Cadastrar novo familiar"
+        placeholder="Buscar ou digitar o nome completo…"
+        inputClassName="[&_input]:uppercase [&_input::placeholder]:normal-case"
+        aria-describedby={`family-person-hint-${row}`}
+      />
+      <input type="hidden" name={`familyExisting${row}`} value={value} />
+      <input type="hidden" name={`familyName${row}`} value={value ? "" : text} />
+      <p id={`family-person-hint-${row}`} className="m-0 text-xs text-muted-foreground">
+        {value
+          ? kind === "associado"
+            ? "Associado do grupo: fica ligado ao cadastro dele."
+            : "Familiar já cadastrado (de um irmão, por exemplo)."
+          : text
+            ? "Novo familiar: será cadastrado com este nome."
+            : "Escolha da lista (familiar já cadastrado ou associado do grupo) ou digite o nome de alguém novo."}
+      </p>
+    </div>
   );
 }

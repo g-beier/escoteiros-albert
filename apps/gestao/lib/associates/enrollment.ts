@@ -78,6 +78,10 @@ export type EnrollmentStepId = (typeof ENROLLMENT_STEP_IDS)[number];
 export const isEnrollmentStepId = (value: string): value is EnrollmentStepId =>
   (ENROLLMENT_STEP_IDS as readonly string[]).includes(value);
 
+/** Passo final do andamento de uma inscrição gravada, depois dos passos do POP: o que falta e concluir. */
+export const FINISH_STEP = "conclusao";
+export type EnrollmentStepKey = EnrollmentStepId | typeof FINISH_STEP;
+
 export type EnrollmentStep = {
   id: EnrollmentStepId;
   /** Rótulo curto na barra de passos. */

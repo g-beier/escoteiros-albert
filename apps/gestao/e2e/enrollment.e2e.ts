@@ -80,7 +80,11 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
 
   await expect(page.getByRole("heading", { name: "Responsável legal e autorização" })).toBeVisible();
   await page.getByRole("button", { name: "Adicionar familiar" }).click();
-  await page.getByLabel("Nome do novo familiar").fill(mother);
+  // um só campo: lista de familiares e associados, ou um nome novo
+  const relative = page.getByRole("group", { name: "Familiar 1" }).getByRole("combobox", { name: "Nome" });
+  await relative.fill(mother);
+  await page.getByRole("option", { name: new RegExp(`Cadastrar novo familiar: ${mother}`, "i") }).click();
+  await expect(page.getByText("Novo familiar: será cadastrado com este nome.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Autorização prévia escrita/ }).check();
   await page.getByRole("checkbox", { name: /Responsável legal confirmado/ }).check();
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -138,6 +142,11 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await expect(page).toHaveURL(/\/associados\/inscricao\//);
 
   await page.goto(`${page.url().split("?")[0]}?passo=comunicacao`);
+  // concluir é um passo próprio, depois dos itens do último passo, com o botão no rodapé
+  await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Revisar e concluir" }).click();
+  await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registro provisório efetivado no Paxtu" })).toBeVisible();
   await page.getByRole("button", { name: "Concluir e abrir a efetivação" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
   await expect(page.getByText("Efetivação do registro em andamento")).toBeVisible();

@@ -16,7 +16,7 @@ import {
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
-import { OptionCombobox, OptionSelect } from "@geas/ui/components/option-controls";
+import { CreatableCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
 import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wizard";
@@ -821,34 +821,40 @@ function FamilyEditor({
 }) {
   const update = (row: number, patch: Partial<FamilyDraft>) =>
     onChange(rows.map((f) => (f.row === row ? { ...f, ...patch } : f)));
-  const options = familyChoices(relatives, people, exclude).map(({ value, label }) => ({ value, label }));
+  const choices = familyChoices(relatives, people, exclude);
+  const options = choices.map(({ value, label }) => ({ value, label }));
   return (
     <fieldset className="m-0 grid gap-3 border-0 p-0">
       <legend className="mb-1.5 text-xs font-semibold text-muted-foreground uppercase">Familiares</legend>
       {rows.map((f, index) => (
-        <fieldset key={f.row} className="m-0 grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+        <fieldset
+          key={f.row}
+          className="m-0 grid items-start gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        >
           <legend className="px-1 text-xs font-medium">Familiar {index + 1}</legend>
           <div className="grid gap-1.5">
-            <Label htmlFor={`fam-existing-${f.row}`}>Familiar já cadastrado ou associado do grupo</Label>
-            <OptionCombobox
-              id={`fam-existing-${f.row}`}
+            <Label htmlFor={`fam-person-${f.row}`}>Nome</Label>
+            <CreatableCombobox
+              id={`fam-person-${f.row}`}
               value={f.relativeId}
-              onValueChange={(value) => update(f.row, { relativeId: value, name: value ? "" : f.name })}
+              text={f.name}
+              onValueChange={(value) => update(f.row, { relativeId: value })}
+              onTextChange={(name) => update(f.row, { name: name.slice(0, 120) })}
               options={options}
-              placeholder="Buscar familiar ou associado…"
+              createLabel="Cadastrar novo familiar"
+              placeholder="Buscar ou digitar o nome completo…"
+              inputClassName="[&_input]:uppercase [&_input::placeholder]:normal-case"
+              aria-describedby={`fam-person-hint-${f.row}`}
             />
-            <p className="m-0 text-xs text-muted-foreground">Ex.: a mãe escotista, ou o irmão já inscrito.</p>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`fam-name-${f.row}`}>Nome do novo familiar</Label>
-            <Input
-              id={`fam-name-${f.row}`}
-              className="uppercase"
-              maxLength={120}
-              disabled={!!f.relativeId}
-              value={f.name}
-              onChange={(event) => update(f.row, { name: event.target.value })}
-            />
+            <p id={`fam-person-hint-${f.row}`} className="m-0 text-xs text-muted-foreground">
+              {f.relativeId
+                ? choices.find((c) => c.value === f.relativeId)?.kind === "associado"
+                  ? "Associado do grupo: fica ligado ao cadastro dele."
+                  : "Familiar já cadastrado (de um irmão, por exemplo)."
+                : f.name
+                  ? "Novo familiar: será cadastrado com este nome."
+                  : "Escolha da lista (familiar já cadastrado ou associado do grupo) ou digite o nome de alguém novo."}
+            </p>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={`fam-kinship-${f.row}`}>Parentesco</Label>

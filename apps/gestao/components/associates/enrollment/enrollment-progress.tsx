@@ -25,11 +25,13 @@ import {
   enrollmentOriginLabels,
   enrollmentPending,
   enrollmentSteps,
+  FINISH_STEP,
   markText,
   type EnrollmentCheck,
   type EnrollmentField,
   type EnrollmentStep,
   type EnrollmentStepId,
+  type EnrollmentStepKey as StepKey,
 } from "@/lib/associates/enrollment";
 import type { Registration, ScoutBranch } from "@/lib/associates/model";
 import { dateBR } from "@/lib/format";
@@ -76,7 +78,7 @@ export function EnrollmentProgress({
   enrollment: Enrollment;
   person: EnrollmentPerson;
   today: string;
-  initialStep: EnrollmentStepId | null;
+  initialStep: StepKey | null;
   canEditControl: boolean;
   editors: string[];
   finance: { canWrite: boolean; contacts: string[] };
@@ -95,15 +97,16 @@ export function EnrollmentProgress({
     welcome_on: enrollment.welcomeOn ?? "",
     board_approved_on: enrollment.boardApprovedOn ?? "",
   });
-  const firstOpen = live.find((s) => s.checks.some((c) => !enrollment.marks[c.key]))?.id ?? live.at(-1)!.id;
-  const [step, setStep] = useState<EnrollmentStepId>(
-    initialStep && live.some((s) => s.id === initialStep) ? initialStep : firstOpen,
+  const firstOpen: StepKey = live.find((s) => s.checks.some((c) => !enrollment.marks[c.key]))?.id ?? FINISH_STEP;
+  const [step, setStep] = useState<StepKey>(
+    initialStep && (initialStep === FINISH_STEP || live.some((s) => s.id === initialStep)) ? initialStep : firstOpen,
   );
   const [moved, setMoved] = useState(false);
   const [busy, startTransition] = useTransition();
-  const index = live.findIndex((s) => s.id === step);
-  const current = live[index]!;
-  const go = (next: EnrollmentStepId) => {
+  const finishing = step === FINISH_STEP;
+  const index = finishing ? live.length : live.findIndex((s) => s.id === step);
+  const current = live[Math.min(index, live.length - 1)]!;
+  const go = (next: StepKey) => {
     setStep(next);
     setMoved(true);
     // o passo fica na URL: recarregar, voltar do Financeiro ou do perfil reabre aqui
@@ -181,8 +184,12 @@ export function EnrollmentProgress({
     ) : null;
 
   const pending = enrollmentPending(ctx, marks, fields, today);
-  const barSteps = steps.map((s) => ({ id: s.id, label: s.label }));
-  const last = index === live.length - 1;
+  const barSteps = [
+    ...steps.map((s) => ({ id: s.id as string, label: s.label })),
+    { id: FINISH_STEP, label: "Conclusão" },
+  ];
+  const follow = enrollment.flow === "inscricao" && enrollment.modality === "provisorio";
+  const finish = () => run(() => finishEnrollment({}, toData({ enrollmentId: enrollment.id, outcome: "concluida" })));
   const provisional = person.registration === "provisorio";
 
   return (
@@ -211,57 +218,68 @@ export function EnrollmentProgress({
         className="contents"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!last) go(live[index + 1]!.id);
+          if (finishing) finish();
+          else go(live[index + 1]?.id ?? FINISH_STEP);
         }}
       >
-        <WizardPanel
-          key={current.id}
-          focusTitle={moved}
-          title={current.title}
-          description={<StepMeta pop={current.pop} roles={current.roles} />}
-        >
-          <StepBody
-            speech={<SpeechNotes items={current.speech} />}
-            checks={
-              current.checks.length > 0 && (
-                <CheckList label="Assinalar">
-                  {current.checks.map((check) => (
-                    <CheckRow
-                      key={check.key}
-                      idPrefix="andamento"
-                      check={check}
-                      checked={!!marks[check.key]}
-                      onCheckedChange={(done) => toggle(check, done)}
-                      note={notes[check.key]}
-                      onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
-                      onNoteBlur={() => saveNote(check)}
-                      meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
-                      extra={fieldInput(check)}
-                    />
-                  ))}
-                </CheckList>
-              )
-            }
+        {finishing ? (
+          <WizardPanel
+            key={FINISH_STEP}
+            focusTitle={moved}
+            title="Conclusão"
+            description="Confira o que ficou sem marcar antes de concluir."
           >
-            <StepExtras
-              step={current}
-              enrollment={enrollment}
-              person={person}
-              today={today}
-              finance={finance}
-              validity={validity}
-              busy={busy}
-              run={run}
-            />
-            {!canEditControl && current.checks.some((c) => c.control) && (
-              <p className="m-0 text-xs text-muted-foreground">
-                Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
-                aqui fica o registro do que foi feito.
-              </p>
-            )}
-            {last && <Finish enrollment={enrollment} pending={pending} steps={live} onGo={go} today={today} />}
-          </StepBody>
-        </WizardPanel>
+            <Finish follow={follow} pending={pending} steps={live} onGo={go} today={today} />
+          </WizardPanel>
+        ) : (
+          <WizardPanel
+            key={current.id}
+            focusTitle={moved}
+            title={current.title}
+            description={<StepMeta pop={current.pop} roles={current.roles} />}
+          >
+            <StepBody
+              speech={<SpeechNotes items={current.speech} />}
+              checks={
+                current.checks.length > 0 && (
+                  <CheckList label="Assinalar">
+                    {current.checks.map((check) => (
+                      <CheckRow
+                        key={check.key}
+                        idPrefix="andamento"
+                        check={check}
+                        checked={!!marks[check.key]}
+                        onCheckedChange={(done) => toggle(check, done)}
+                        note={notes[check.key]}
+                        onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
+                        onNoteBlur={() => saveNote(check)}
+                        meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
+                        extra={fieldInput(check)}
+                      />
+                    ))}
+                  </CheckList>
+                )
+              }
+            >
+              <StepExtras
+                step={current}
+                enrollment={enrollment}
+                person={person}
+                today={today}
+                finance={finance}
+                validity={validity}
+                busy={busy}
+                run={run}
+              />
+              {!canEditControl && current.checks.some((c) => c.control) && (
+                <p className="m-0 text-xs text-muted-foreground">
+                  Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
+                  aqui fica o registro do que foi feito.
+                </p>
+              )}
+            </StepBody>
+          </WizardPanel>
+        )}
         <WizardFooter
           back={
             index > 0 ? (
@@ -275,9 +293,13 @@ export function EnrollmentProgress({
             )
           }
         >
-          {!last && (
+          {finishing ? (
+            <Button type="submit" size="lg" disabled={busy}>
+              {busy ? "Concluindo…" : follow ? "Concluir e abrir a efetivação" : "Concluir"}
+            </Button>
+          ) : (
             <Button type="submit" size="lg">
-              Continuar
+              {index === live.length - 1 ? "Revisar e concluir" : "Continuar"}
             </Button>
           )}
         </WizardFooter>
@@ -420,80 +442,71 @@ function StepExtras({
 }
 
 function Finish({
-  enrollment,
+  follow,
   pending,
   steps,
   onGo,
   today,
 }: {
-  enrollment: Enrollment;
+  follow: boolean;
   pending: ReturnType<typeof enrollmentPending>;
   steps: EnrollmentStep[];
   onGo: (step: EnrollmentStepId) => void;
   today: string;
 }) {
-  const [busy, startTransition] = useTransition();
-  const follow = enrollment.flow === "inscricao" && enrollment.modality === "provisorio";
   const stepLabel = (id: EnrollmentStepId) => steps.find((s) => s.id === id)?.label ?? id;
-  const others = pending.filter((p) => steps.at(-1)?.id !== p.step);
   return (
-    <section aria-labelledby="enrollment-pending" className="grid gap-3 border-t pt-3">
-      <h3 id="enrollment-pending" className="m-0 text-sm font-semibold">
-        {others.length ? `Ainda sem marcar (${others.length})` : "Tudo assinalado nos passos anteriores"}
-      </h3>
-      {others.length > 0 && (
-        <ul className="m-0 grid list-none gap-1 p-0 text-sm">
-          {others.map((p) => (
-            <li key={p.key} className="flex flex-wrap items-baseline gap-x-2">
-              <button
-                type="button"
-                className="text-left underline-offset-2 hover:underline"
-                onClick={() => onGo(p.step)}
-              >
-                {p.label}
-              </button>
-              <span className="text-xs text-muted-foreground">
-                {stepLabel(p.step)} · {p.role}
-                {p.due && (
-                  <span className={cn("num", p.overdue && "font-semibold text-destructive")}>
-                    {" "}
-                    · até {dateBR(p.due)}
-                    {p.overdue ? " (vencido)" : ""}
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="grid max-w-3xl gap-4">
+      <section aria-labelledby="enrollment-pending" className="grid gap-2">
+        <h3 id="enrollment-pending" className="m-0 text-sm font-semibold">
+          {pending.length ? `Sem marcar (${pending.length})` : "Tudo assinalado"}
+        </h3>
+        {pending.length > 0 && (
+          <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
+            {pending.map((p) => (
+              <li key={p.key} className="flex flex-wrap items-baseline gap-x-2">
+                <button
+                  type="button"
+                  className="text-left underline-offset-2 hover:underline"
+                  onClick={() => onGo(p.step)}
+                >
+                  {p.label}
+                </button>
+                <span className="text-xs text-muted-foreground">
+                  {stepLabel(p.step)} · {p.role}
+                  {p.due && (
+                    <span className={cn("num", p.overdue && "font-semibold text-destructive")}>
+                      {" "}
+                      · até {dateBR(p.due)}
+                      {p.overdue ? " (vencido)" : ""}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <Alert>
         <IconInfoCircle aria-hidden />
         <AlertDescription>
-          {follow
-            ? "Concluir esta inscrição abre a efetivação do registro, que acompanha a ficha médica e o prazo do provisório até o definitivo."
-            : others.length
-              ? "Pode concluir com itens sem marcar: eles ficam registrados como não feitos. Ou deixe em andamento e volte depois (Início › Inscrições em andamento)."
-              : "Tudo certo para concluir."}
+          {[
+            pending.length
+              ? "Pode concluir com itens sem marcar: eles ficam registrados como não feitos. Ou clique num item para voltar ao passo dele, ou deixe em andamento e volte depois (Início › Inscrições em andamento)."
+              : "Tudo certo para concluir.",
+            follow &&
+              "Concluir abre a efetivação do registro, que acompanha a ficha médica e o prazo do provisório até o definitivo.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </AlertDescription>
       </Alert>
-      <div className="flex flex-wrap gap-2 print:hidden">
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            startTransition(async () => {
-              const result = await finishEnrollment({}, toData({ enrollmentId: enrollment.id, outcome: "concluida" }));
-              if (result?.error) toast.error(result.error);
-            })
-          }
-        >
-          {busy ? "Concluindo…" : follow ? "Concluir e abrir a efetivação" : "Concluir"}
-        </Button>
+      <div className="print:hidden">
         <Button type="button" variant="outline" onClick={() => window.print()}>
           <IconPrinter aria-hidden /> Imprimir
         </Button>
       </div>
       <p className="m-0 hidden text-xs print:block">Impresso em {dateBR(today)}.</p>
-    </section>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { EnrollmentProgress } from "@/components/associates/enrollment/enrollment-progress";
 import { EnrollmentRecord } from "@/components/associates/enrollment/enrollment-record";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { enrollmentFlowLabels, isEnrollmentStepId } from "@/lib/associates/enrollment";
+import { enrollmentFlowLabels, isEnrollmentStepId, FINISH_STEP } from "@/lib/associates/enrollment";
 import { todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
@@ -79,7 +79,7 @@ export default async function EnrollmentPage({
             enrollment={enrollment}
             person={person}
             today={today}
-            initialStep={passo && isEnrollmentStepId(passo) ? passo : null}
+            initialStep={passo === FINISH_STEP ? FINISH_STEP : passo && isEnrollmentStepId(passo) ? passo : null}
             canEditControl={member.associates.canReview}
             editors={editors}
             finance={{ canWrite: member.finance.canWrite, contacts: financeContacts }}
