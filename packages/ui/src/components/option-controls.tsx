@@ -151,14 +151,13 @@ const sameText = (a: string, b: string) => a.trim().localeCompare(b.trim(), "pt-
  * Combobox que escolhe da lista ou aceita um nome novo: digitar mostra as opções que batem e, no fim, "Cadastrar
  * novo: «texto»"; sair do campo com um texto que não é de nenhuma opção também fica como novo (o mesmo nome de uma
  * opção, sem diferença de maiúsculas e acentos, escolhe a opção). `value` = opção escolhida, `text` = nome novo; um
- * zera o outro.
+ * zera o outro; os dois chegam juntos em `onChange` (uma só atualização de estado).
  */
 export function CreatableCombobox({
   id,
   value,
   text,
-  onValueChange,
-  onTextChange,
+  onChange,
   options,
   createLabel = "Cadastrar novo",
   placeholder = "Buscar ou digitar um nome novo…",
@@ -170,8 +169,7 @@ export function CreatableCombobox({
   id?: string;
   value: string;
   text: string;
-  onValueChange: (value: string) => void;
-  onTextChange: (text: string) => void;
+  onChange: (next: { value: string; text: string }) => void;
   options: Option[];
   createLabel?: string;
   placeholder?: string;
@@ -192,16 +190,13 @@ export function CreatableCombobox({
 
   const choose = (item: CreatableItem | null) => {
     if (!item) {
-      onValueChange("");
-      onTextChange("");
+      onChange({ value: "", text: "" });
       setQuery("");
     } else if (item.create) {
-      onValueChange("");
-      onTextChange(item.label);
+      onChange({ value: "", text: item.label });
       setQuery(item.label);
     } else {
-      onValueChange(item.value);
-      onTextChange("");
+      onChange({ value: item.value, text: "" });
       setQuery(item.label);
     }
   };

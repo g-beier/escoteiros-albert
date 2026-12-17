@@ -838,8 +838,7 @@ function FamilyEditor({
               id={`fam-person-${f.row}`}
               value={f.relativeId}
               text={f.name}
-              onValueChange={(value) => update(f.row, { relativeId: value })}
-              onTextChange={(name) => update(f.row, { name: name.slice(0, 120) })}
+              onChange={({ value, text }) => update(f.row, { relativeId: value, name: text.slice(0, 120) })}
               options={options}
               createLabel="Cadastrar novo familiar"
               placeholder="Buscar ou digitar o nome completo…"

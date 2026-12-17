@@ -180,6 +180,23 @@ test("efetivação: tornar definitivo tira o prazo do provisório", async ({ pag
   ).toBe("t");
 });
 
+test("familiar já no grupo: escolher da lista fica escolhido e deixa avançar", async ({ page }) => {
+  await triage(page, `${E2E_PREFIX} Irmão ${stamp} Costa`, openSection);
+  await page.getByRole("checkbox", { name: /Registro no Paxtu consultado/ }).check();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Responsável legal e autorização" })).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar familiar" }).click();
+  const relative = page.getByRole("group", { name: "Familiar 1" }).getByRole("combobox", { name: "Nome" });
+  await relative.fill(`${filler} 1`);
+  await page.getByRole("option", { name: new RegExp(`^${filler} 1 `, "i") }).click();
+  await expect(relative).toHaveValue(new RegExp(`^${filler} 1`, "i"));
+  await expect(page.getByText("Associado do grupo: fica ligado ao cadastro dele.")).toBeVisible();
+  await page.getByRole("checkbox", { name: /Autorização prévia escrita/ }).check();
+  await page.getByRole("checkbox", { name: /Responsável legal confirmado/ }).check();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Documentação antes de participar" })).toBeVisible();
+});
+
 test("visitante só orienta: nada gravado", async ({ page }) => {
   await triage(page, visitor, openSection, "Visitante");
   await page.getByRole("button", { name: "Seguir como visitante" }).click();

@@ -327,8 +327,10 @@ function FamilyPerson({ row, choices }: { row: number; choices: FamilyChoice[] }
         id={`family-person-${row}`}
         value={value}
         text={text}
-        onValueChange={setValue}
-        onTextChange={(name) => setText(name.slice(0, 120))}
+        onChange={(next) => {
+          setValue(next.value);
+          setText(next.text.slice(0, 120));
+        }}
         options={choices.map(({ value, label }) => ({ value, label }))}
         createLabel="Cadastrar novo familiar"
         placeholder="Buscar ou digitar o nome completo…"
