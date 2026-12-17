@@ -5,9 +5,10 @@ import { IconCheck } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 
 /**
- * Assistente em passos (desligamento no Associados; depois, os POPs): um passo por vez, os anteriores marcados como
- * feitos. Só a apresentação: quem usa guarda o passo atual e decide quando avançar. No celular, "Passo 2 de 5" com
- * barra; da `sm` em diante, todos os passos em linha.
+ * Assistente em passos (desligamento e inscrição no Associados): um passo por vez, os anteriores marcados como
+ * feitos. Só a apresentação: quem usa guarda o passo atual e decide quando avançar. Uma linha compacta em qualquer
+ * largura: só o passo atual mostra o nome; os anteriores são ✓ e os próximos o número, quase colados (o nome de cada
+ * um fica no `title` e para o leitor de tela).
  */
 export type WizardStep = { id: string; label: string };
 
@@ -25,52 +26,46 @@ export function WizardSteps({
     steps.findIndex((step) => step.id === current),
   );
   return (
-    <nav aria-label={label} className="grid gap-2">
-      <div className="grid gap-1.5 sm:hidden">
-        <p className="m-0 text-sm">
-          <span className="text-muted-foreground">
-            Passo {index + 1} de {steps.length} ·{" "}
-          </span>
-          <strong className="font-semibold">{steps[index]?.label}</strong>
-        </p>
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${((index + 1) / steps.length) * 100}%` }}
-          />
-        </div>
-      </div>
-      <ol className="m-0 hidden list-none items-center gap-2 p-0 sm:flex">
+    <nav aria-label={label}>
+      <ol className="m-0 flex list-none flex-wrap items-center gap-y-2 p-0">
         {steps.map((step, i) => {
           const done = i < index;
           const active = i === index;
           return (
-            <li
-              key={step.id}
-              aria-current={active ? "step" : undefined}
-              className="flex min-w-0 flex-1 items-center gap-2 last:flex-none"
-            >
+            <li key={step.id} aria-current={active ? "step" : undefined} className="flex items-center">
+              {i > 0 && <span aria-hidden className={cn("h-px w-2 sm:w-3", i <= index ? "bg-primary" : "bg-border")} />}
               <span
+                title={active ? undefined : step.label}
                 className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold",
-                  done && "border-primary bg-primary text-primary-foreground",
-                  active && "border-primary text-primary",
-                  !done && !active && "text-muted-foreground",
+                  "flex items-center gap-2 rounded-full",
+                  active && "bg-brand-purple-soft py-0.5 pr-3 pl-0.5",
                 )}
               >
-                {done ? <IconCheck className="size-4" stroke={2.5} aria-label="feito" /> : i + 1}
-              </span>
-              <span
-                className={cn(
-                  "truncate text-sm",
-                  active ? "font-semibold" : done ? "text-foreground" : "text-muted-foreground",
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-full border num text-xs font-semibold sm:size-7",
+                    done && "border-primary bg-primary text-primary-foreground",
+                    active && "border-primary bg-background text-primary",
+                    !done && !active && "bg-background text-muted-foreground",
+                  )}
+                >
+                  {done ? <IconCheck className="size-3.5 sm:size-4" stroke={2.5} aria-hidden /> : i + 1}
+                </span>
+                {active ? (
+                  <span className="text-sm font-semibold whitespace-nowrap">
+                    {step.label}
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      · {i + 1} de {steps.length}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="sr-only">
+                    {step.label}
+                    {done ? " (feito)" : ""}
+                  </span>
                 )}
-              >
-                {step.label}
               </span>
-              {i < steps.length - 1 && (
-                <span aria-hidden className={cn("h-px min-w-4 flex-1", done ? "bg-primary" : "bg-border")} />
-              )}
             </li>
           );
         })}

@@ -10,7 +10,7 @@ import type {
 import type { Registration, ScoutBranch } from "@/lib/associates/model";
 import type { Db } from "@/lib/server/db";
 import { one, rows, rpc, run, type Tx } from "@/lib/server/pg/db";
-import type { LinkInput } from "./relatives";
+import { attachFamily, type FamilyInput } from "./relatives";
 
 // Assistente do POP 01: andamento em `associate_enrollments` (leitura pela RLS do Associados; escrita só pelas funções
 // auditadas enrollment_*). A gravação do cadastro cria o associado (ou o reingresso), os familiares, as situações do
@@ -168,7 +168,7 @@ export type EnrollInput = {
   notes: string | null;
   registration: EnrollmentModality;
   origin: EnrollmentOrigin;
-  family: (LinkInput & { relativeId: string | null; name: string | null })[];
+  family: FamilyInput[];
   checks: string[];
   checkNotes: Record<string, string>;
   fields: Partial<Record<EnrollmentField | "note", string | null>>;
@@ -209,16 +209,7 @@ export async function enroll(
           ${input.registration}::public.associate_registration, ${input.nickname})`;
       }
     }
-    for (const relative of input.family) {
-      if (relative.relativeId) {
-        await sql`select public.relatives_link(${associateId}::uuid, ${relative.relativeId}::uuid,
-          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal}, ${relative.financial})`;
-      } else {
-        await sql`select public.relatives_create(${associateId}::uuid, ${relative.name},
-          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal},
-          ${relative.financial}, null::uuid)`;
-      }
-    }
+    await attachFamily(sql, associateId, input.family);
     await writeControls(sql, groupId, associateId, input.controls);
     const [started] = await sql`select public.enrollment_start(${associateId}::uuid, 'inscricao',
       ${input.registration}, ${input.origin}, ${input.checks}::text[], ${sql.json(input.fields)}) as id`;

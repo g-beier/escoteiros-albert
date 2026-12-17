@@ -26,7 +26,7 @@ export default async function NewEnrollmentPage() {
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title="Inscrição de jovem"
           crumbs={[{ label: "Associados", href: "/associados" }, { label: "Inscrição de jovem" }]}

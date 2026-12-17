@@ -34,7 +34,7 @@ import {
 import type { Registration, ScoutBranch } from "@/lib/associates/model";
 import { dateBR } from "@/lib/format";
 import type { Enrollment } from "@/lib/server/associates/enrollment";
-import { CheckList, CheckRow, SpeechNotes, StepMeta } from "./parts";
+import { CheckList, CheckRow, SpeechNotes, StepBody, StepMeta } from "./parts";
 
 export type EnrollmentPerson = {
   id: string;
@@ -220,42 +220,47 @@ export function EnrollmentProgress({
           title={current.title}
           description={<StepMeta pop={current.pop} roles={current.roles} />}
         >
-          <SpeechNotes items={current.speech} />
-          <StepExtras
-            step={current}
-            enrollment={enrollment}
-            person={person}
-            today={today}
-            finance={finance}
-            validity={validity}
-            busy={busy}
-            run={run}
-          />
-          {current.checks.length > 0 && (
-            <CheckList label="Assinalar">
-              {current.checks.map((check) => (
-                <CheckRow
-                  key={check.key}
-                  idPrefix="andamento"
-                  check={check}
-                  checked={!!marks[check.key]}
-                  onCheckedChange={(done) => toggle(check, done)}
-                  note={notes[check.key]}
-                  onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
-                  onNoteBlur={() => saveNote(check)}
-                  meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
-                  extra={fieldInput(check)}
-                />
-              ))}
-            </CheckList>
-          )}
-          {!canEditControl && current.checks.some((c) => c.control) && (
-            <p className="m-0 text-xs text-muted-foreground">
-              Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
-              aqui fica o registro do que foi feito.
-            </p>
-          )}
-          {last && <Finish enrollment={enrollment} pending={pending} steps={live} onGo={go} today={today} />}
+          <StepBody
+            speech={<SpeechNotes items={current.speech} />}
+            checks={
+              current.checks.length > 0 && (
+                <CheckList label="Assinalar">
+                  {current.checks.map((check) => (
+                    <CheckRow
+                      key={check.key}
+                      idPrefix="andamento"
+                      check={check}
+                      checked={!!marks[check.key]}
+                      onCheckedChange={(done) => toggle(check, done)}
+                      note={notes[check.key]}
+                      onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
+                      onNoteBlur={() => saveNote(check)}
+                      meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
+                      extra={fieldInput(check)}
+                    />
+                  ))}
+                </CheckList>
+              )
+            }
+          >
+            <StepExtras
+              step={current}
+              enrollment={enrollment}
+              person={person}
+              today={today}
+              finance={finance}
+              validity={validity}
+              busy={busy}
+              run={run}
+            />
+            {!canEditControl && current.checks.some((c) => c.control) && (
+              <p className="m-0 text-xs text-muted-foreground">
+                Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
+                aqui fica o registro do que foi feito.
+              </p>
+            )}
+            {last && <Finish enrollment={enrollment} pending={pending} steps={live} onGo={go} today={today} />}
+          </StepBody>
         </WizardPanel>
         <WizardFooter
           back={

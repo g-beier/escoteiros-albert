@@ -27,7 +27,7 @@ import {
   type Placement,
   type Registration,
 } from "@/lib/associates/model";
-import type { Relative } from "@/lib/associates/relatives";
+import { familyChoices, type Relative } from "@/lib/associates/relatives";
 import { EMPTY_PLACEMENT, PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
 import { ActionForm } from "@geas/ui/components/action-form";
 import { useToday } from "@/components/shell/use-today";
@@ -75,6 +75,7 @@ export function AssociateForm({
   today: serverToday,
   quick = false,
   relatives = [],
+  familyAssociates = [],
   userId,
 }: {
   catalog: Catalog;
@@ -82,6 +83,8 @@ export function AssociateForm({
   today: string;
   quick?: boolean;
   relatives?: Relative[];
+  /** Associados que podem ser o familiar (a mãe escotista): entram no seletor como `a:<id>`. */
+  familyAssociates?: { id: string; name: string; active: boolean; branch: string }[];
   /** Dono dos registros guardados na fila sem sinal (só no registro rápido). */
   userId?: string;
 }) {
@@ -115,6 +118,7 @@ export function AssociateForm({
   const [place, setPlace] = useState(current ?? EMPTY_PLACEMENT);
   const creating = !associate;
   const [familyRows, setFamilyRows] = useState<number[]>([]);
+  const choices = familyChoices(relatives, familyAssociates);
   const [nextFamilyRow, setNextFamilyRow] = useState(0);
   const [registration, setRegistration] = useState<string>(associate?.registration ?? "provisorio");
 
@@ -247,11 +251,26 @@ export function AssociateForm({
                   name={`familyExisting${row}`}
                 >
                   <option value="">Cadastrar novo familiar</option>
-                  {relatives.map((relative) => (
-                    <option key={relative.id} value={relative.id}>
-                      {upperCaseName(relative.name)}
-                    </option>
-                  ))}
+                  <optgroup label="Familiares já cadastrados">
+                    {choices
+                      .filter((c) => c.kind === "familiar")
+                      .map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                  {choices.some((c) => c.kind === "associado") && (
+                    <optgroup label="Associados do grupo">
+                      {choices
+                        .filter((c) => c.kind === "associado")
+                        .map((c) => (
+                          <option key={c.value} value={c.value}>
+                            {c.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
                 </select>
               </Field>
               <Field id={`family-name-${row}`} label="Nome do novo familiar">

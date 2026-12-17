@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { IconMessageCircle } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Checkbox } from "@geas/ui/components/checkbox";
@@ -30,6 +30,39 @@ export function RoleBadge({ role }: { role: EnrollmentRole }) {
     <Badge variant="muted" size="md" title={`Conduz: ${enrollmentRoleLabels[role]}`}>
       {enrollmentRoleLabels[role]}
     </Badge>
+  );
+}
+
+/**
+ * Corpo de um passo. No desktop, duas colunas: o que se preenche à esquerda e o roteiro (conversa + itens a
+ * assinalar) à direita, fixo ao rolar; sem campos, conversa e itens lado a lado. No celular, uma coluna: conversa,
+ * campos, itens.
+ */
+export function StepBody({
+  speech,
+  checks,
+  children,
+}: {
+  speech: ReactNode;
+  checks?: ReactNode;
+  children?: ReactNode;
+}) {
+  const hasMain = Children.toArray(children).length > 0;
+  if (!hasMain)
+    return (
+      <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
+        {speech}
+        {checks}
+      </div>
+    );
+  return (
+    <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+      <div className="grid min-w-0 gap-4">{children}</div>
+      <aside aria-label="Roteiro do passo" className="contents lg:sticky lg:top-4 lg:row-span-2 lg:grid lg:gap-4">
+        <div className="order-first lg:order-none">{speech}</div>
+        {checks}
+      </aside>
+    </div>
   );
 }
 

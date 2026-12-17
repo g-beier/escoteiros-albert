@@ -59,7 +59,7 @@ export default async function EnrollmentPage({
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
-      <PageBody width="narrow">
+      <PageBody>
         <PageHeader
           title={title}
           crumbs={[

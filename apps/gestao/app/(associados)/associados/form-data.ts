@@ -39,6 +39,8 @@ export function notes(data: FormData, key = "notes", max = 500, label = "Observa
 
 export type FamilyRow = {
   relativeId: string | null;
+  /** Associado do grupo que é o familiar (valor `a:<id>` no seletor de existentes). */
+  relativeAssociateId: string | null;
   name: string | null;
   kinship: Kinship;
   kinshipNote: string | null;
@@ -58,14 +60,21 @@ export function familyRows(formData: FormData): FamilyRow[] {
     const kinshipNote = notes(formData, `familyOther${row}`, 60);
     const error = kinshipNoteError(kinship, kinshipNote);
     if (error) throw new InputError(error);
-    const relativeId = optionalId(formData, `familyExisting${row}`);
+    // o seletor de existentes traz familiares (id) e associados do grupo (`a:<id>`)
+    const existing = text(formData, `familyExisting${row}`);
+    const asAssociate = existing.startsWith("a:");
+    const existingId = asAssociate ? existing.slice(2) : existing;
+    if (existingId && !UUID.test(existingId)) throw new InputError("Confira o familiar escolhido.");
+    const relativeId = existingId && !asAssociate ? existingId : null;
+    const relativeAssociateId = existingId && asAssociate ? existingId : null;
     const relativeName = notes(formData, `familyName${row}`, 120);
-    if (!relativeId && (!relativeName || relativeName.length < 2))
+    if (!existingId && (!relativeName || relativeName.length < 2))
       throw new InputError("Informe o nome do familiar ou vincule um cadastro existente.");
-    if (relativeId && relativeName)
+    if (existingId && relativeName)
       throw new InputError("Escolha um familiar existente ou preencha o nome de um novo familiar.");
     return {
       relativeId,
+      relativeAssociateId,
       name: relativeName,
       kinship,
       kinshipNote,

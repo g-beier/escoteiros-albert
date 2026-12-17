@@ -52,9 +52,16 @@ import {
   type ScoutBranch,
   type SectionItem,
 } from "@/lib/associates/model";
-import { isKinship, kinshipLabels, KINSHIPS, type Kinship, type Relative } from "@/lib/associates/relatives";
+import {
+  familyChoices,
+  isKinship,
+  kinshipLabels,
+  KINSHIPS,
+  type Kinship,
+  type Relative,
+} from "@/lib/associates/relatives";
 import { dateBR } from "@/lib/format";
-import { CheckList, CheckRow, SpeechNotes, StepMeta } from "./parts";
+import { CheckList, CheckRow, SpeechNotes, StepBody, StepMeta } from "./parts";
 
 type Modality = "provisorio" | "definitivo" | "visitante";
 type Person = { id: string; name: string; birth_date: string | null; active: boolean; branch: ScoutBranch };
@@ -260,236 +267,240 @@ export function NewEnrollmentWizard({
             title={stepOf("triagem").title}
             description={<StepMeta pop={stepOf("triagem").pop} roles={stepOf("triagem").roles} />}
           >
-            <SpeechNotes items={stepOf("triagem").speech} />
-            <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="grid gap-1.5">
-                <Label htmlFor="enroll-name">Nome completo</Label>
-                <Input
-                  id="enroll-name"
-                  className="uppercase"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={name}
-                  autoComplete="off"
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setExistingId(null);
-                  }}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="enroll-birth">Nascimento</Label>
-                <Input
-                  id="enroll-birth"
-                  type="date"
-                  required
-                  max={today}
-                  value={birth}
-                  className="num"
-                  onChange={(event) => {
-                    setBirth(event.target.value);
-                    setBranch("");
-                    setSectionId("");
-                  }}
-                />
-              </div>
-            </div>
-            {months !== null && (
-              <p className="m-0 text-sm">
-                <span className="num">{ageText(months)}</span>
-                {suggestion.branch ? (
-                  <>
-                    {" "}
-                    · ramo sugerido: <strong>{branchLabels[suggestion.branch]}</strong>
-                  </>
-                ) : null}
-                {suggestion.note && <span className="block text-xs text-muted-foreground">{suggestion.note}</span>}
-                {suggestion.alternative && (
-                  <span className="block text-xs text-muted-foreground">
-                    Caso limítrofe: ouvir o jovem e a família e preferir o seguinte ({branchLabels[suggestion.branch!]}
-                    ); {branchLabels[suggestion.alternative]} também é possível.
-                  </span>
-                )}
-              </p>
-            )}
-            {activeMatch && (
-              <Alert variant="destructive">
-                <IconAlertTriangle aria-hidden />
-                <AlertDescription>
-                  {upperCaseName(activeMatch.name)} já é associado ativo.{" "}
-                  <Link href={`/associados/${activeMatch.id}`}>Ver o cadastro</Link>. Não duplicar.
-                </AlertDescription>
-              </Alert>
-            )}
-            {matches
-              .filter((p) => !p.active)
-              .map((p) => (
-                <Alert key={p.id}>
-                  <IconInfoCircle aria-hidden />
-                  <AlertDescription className="grid gap-2">
-                    <span>
-                      {upperCaseName(p.name)}
-                      {p.birth_date ? ` (nascido em ${dateBR(p.birth_date)})` : ""} já foi do grupo (
-                      {branchLabels[p.branch]}).
-                    </span>
-                    <span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={existingId === p.id ? "default" : "outline"}
-                        aria-pressed={existingId === p.id}
-                        onClick={() => {
-                          if (existingId === p.id) {
-                            setExistingId(null);
-                            setOrigin("novo");
-                          } else {
-                            setExistingId(p.id);
-                            setOrigin("retorno");
-                            if (!birth && p.birth_date) setBirth(p.birth_date);
-                          }
-                        }}
-                      >
-                        {existingId === p.id ? "Retorno deste cadastro ✓" : "É a mesma pessoa: retorno"}
-                      </Button>
-                    </span>
-                  </AlertDescription>
-                </Alert>
-              ))}
-            {quarantineMatch && (
-              <Alert>
-                <IconInfoCircle aria-hidden />
-                <AlertDescription>
-                  Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a um Editor para
-                  restaurá-lo em vez de cadastrar de novo.
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <ChoiceGroup
-              legend="Situação no Paxtu"
-              value={origin}
-              onChange={(value) => {
-                setOrigin(value as EnrollmentOrigin);
-                if (value !== "retorno") setExistingId(null);
-              }}
-              options={ENROLLMENT_ORIGINS.map((value) => ({
-                value,
-                title: enrollmentOriginLabels[value],
-                hint: ORIGIN_HINTS[value],
-              }))}
-              columns={3}
-            />
-            <ChoiceGroup
-              legend="Registro"
-              value={modality}
-              onChange={(value) => setModality(value as Modality)}
-              options={MODALITIES}
-              columns={3}
-            />
-
-            {modality !== "visitante" && (
-              <div className="grid gap-3">
+            <StepBody
+              speech={<SpeechNotes items={stepOf("triagem").speech} />}
+              checks={
+                modality !== "visitante" && (
+                  <CheckList label="Assinalar">{renderChecks(stepOf("triagem").checks)}</CheckList>
+                )
+              }
+            >
+              <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="enroll-branch">Ramo</Label>
-                  <OptionSelect
-                    id="enroll-branch"
-                    value={chosenBranch}
-                    onValueChange={(value) => {
-                      setBranch(value as ScoutBranch);
-                      setSectionId("");
-                      setOverCapacity(false);
+                  <Label htmlFor="enroll-name">Nome completo</Label>
+                  <Input
+                    id="enroll-name"
+                    className="uppercase"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={name}
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setExistingId(null);
                     }}
-                    options={YOUTH_BRANCHES.map((b) => ({
-                      value: b,
-                      label: branchLabels[b],
-                      detail: b === suggestion.branch ? "sugerido" : undefined,
-                    }))}
-                    className="sm:max-w-64"
                   />
                 </div>
-                {chosenBranch && (
-                  <fieldset className="m-0 grid gap-1.5 border-0 p-0">
-                    <legend className="mb-1.5 text-xs font-medium">Seção (vagas)</legend>
-                    {sectionList.length ? (
-                      <RadioGroup
-                        value={sectionId}
-                        onValueChange={(value) => {
-                          setSectionId(String(value));
-                          setOverCapacity(false);
-                        }}
-                        className="grid gap-2 sm:grid-cols-2"
-                        aria-label="Seção"
-                      >
-                        {sectionList.map((section) => {
-                          const v = vacancy(section.id);
-                          return (
-                            <FieldLabel
-                              key={section.id}
-                              htmlFor={`enroll-section-${section.id}`}
-                              className="has-data-checked:border-primary"
-                            >
-                              <ChoiceField orientation="horizontal">
-                                <FieldContent>
-                                  <FieldTitle>{section.name}</FieldTitle>
-                                  <FieldDescription className={cn("num", v.full && "text-destructive")}>
-                                    {vacancyLabel(v)}
-                                  </FieldDescription>
-                                </FieldContent>
-                                <RadioGroupItem value={section.id} id={`enroll-section-${section.id}`} />
-                              </ChoiceField>
-                            </FieldLabel>
-                          );
-                        })}
-                      </RadioGroup>
-                    ) : (
-                      <p className="m-0 text-sm text-muted-foreground">
-                        Nenhuma seção ativa do {branchLabels[chosenBranch]}. Cadastre em Configurações › Seções.
-                      </p>
-                    )}
-                  </fieldset>
-                )}
-                {full && chosenSection && (
-                  <Alert variant="destructive">
-                    <IconAlertTriangle aria-hidden />
+                <div className="grid gap-1.5">
+                  <Label htmlFor="enroll-birth">Nascimento</Label>
+                  <Input
+                    id="enroll-birth"
+                    type="date"
+                    required
+                    max={today}
+                    value={birth}
+                    className="num"
+                    onChange={(event) => {
+                      setBirth(event.target.value);
+                      setBranch("");
+                      setSectionId("");
+                    }}
+                  />
+                </div>
+              </div>
+              {months !== null && (
+                <p className="m-0 text-sm">
+                  <span className="num">{ageText(months)}</span>
+                  {suggestion.branch ? (
+                    <>
+                      {" "}
+                      · ramo sugerido: <strong>{branchLabels[suggestion.branch]}</strong>
+                    </>
+                  ) : null}
+                  {suggestion.note && <span className="block text-xs text-muted-foreground">{suggestion.note}</span>}
+                  {suggestion.alternative && (
+                    <span className="block text-xs text-muted-foreground">
+                      Caso limítrofe: ouvir o jovem e a família e preferir o seguinte (
+                      {branchLabels[suggestion.branch!]}
+                      ); {branchLabels[suggestion.alternative]} também é possível.
+                    </span>
+                  )}
+                </p>
+              )}
+              {activeMatch && (
+                <Alert variant="destructive">
+                  <IconAlertTriangle aria-hidden />
+                  <AlertDescription>
+                    {upperCaseName(activeMatch.name)} já é associado ativo.{" "}
+                    <Link href={`/associados/${activeMatch.id}`}>Ver o cadastro</Link>. Não duplicar.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {matches
+                .filter((p) => !p.active)
+                .map((p) => (
+                  <Alert key={p.id}>
+                    <IconInfoCircle aria-hidden />
                     <AlertDescription className="grid gap-2">
                       <span>
-                        {chosenSection.name} está lotada ({vacancyLabel(vacancy(chosenSection.id))}). Sem vaga, ofereça
-                        contato quando abrir uma, ou outra seção do ramo.
+                        {upperCaseName(p.name)}
+                        {p.birth_date ? ` (nascido em ${dateBR(p.birth_date)})` : ""} já foi do grupo (
+                        {branchLabels[p.branch]}).
                       </span>
-                      <span className="flex items-start gap-2">
-                        <Checkbox
-                          id="enroll-over"
-                          checked={overCapacity}
-                          onCheckedChange={(on) => setOverCapacity(on === true)}
-                          className="mt-0.5"
-                        />
-                        <Label htmlFor="enroll-over" className="leading-snug text-foreground">
-                          A Diretoria autorizou exceder o limite
-                        </Label>
+                      <span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={existingId === p.id ? "default" : "outline"}
+                          aria-pressed={existingId === p.id}
+                          onClick={() => {
+                            if (existingId === p.id) {
+                              setExistingId(null);
+                              setOrigin("novo");
+                            } else {
+                              setExistingId(p.id);
+                              setOrigin("retorno");
+                              if (!birth && p.birth_date) setBirth(p.birth_date);
+                            }
+                          }}
+                        >
+                          {existingId === p.id ? "Retorno deste cadastro ✓" : "É a mesma pessoa: retorno"}
+                        </Button>
                       </span>
-                      {overCapacity && (
-                        <span className="grid gap-1">
-                          <Label htmlFor="enroll-over-note" className="text-xs text-foreground">
-                            Quem autorizou e por quê
-                          </Label>
-                          <Input
-                            id="enroll-over-note"
-                            maxLength={300}
-                            value={capacityNote}
-                            onChange={(event) => setCapacityNote(event.target.value)}
-                          />
-                        </span>
-                      )}
                     </AlertDescription>
                   </Alert>
-                )}
-              </div>
-            )}
+                ))}
+              {quarantineMatch && (
+                <Alert>
+                  <IconInfoCircle aria-hidden />
+                  <AlertDescription>
+                    Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a um Editor para
+                    restaurá-lo em vez de cadastrar de novo.
+                  </AlertDescription>
+                </Alert>
+              )}
 
-            {modality !== "visitante" && (
-              <CheckList label="Assinalar">{renderChecks(stepOf("triagem").checks)}</CheckList>
-            )}
+              <ChoiceGroup
+                legend="Situação no Paxtu"
+                value={origin}
+                onChange={(value) => {
+                  setOrigin(value as EnrollmentOrigin);
+                  if (value !== "retorno") setExistingId(null);
+                }}
+                options={ENROLLMENT_ORIGINS.map((value) => ({
+                  value,
+                  title: enrollmentOriginLabels[value],
+                  hint: ORIGIN_HINTS[value],
+                }))}
+                columns={3}
+              />
+              <ChoiceGroup
+                legend="Registro"
+                value={modality}
+                onChange={(value) => setModality(value as Modality)}
+                options={MODALITIES}
+                columns={3}
+              />
+
+              {modality !== "visitante" && (
+                <div className="grid items-start gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="enroll-branch">Ramo</Label>
+                    <OptionSelect
+                      id="enroll-branch"
+                      value={chosenBranch}
+                      onValueChange={(value) => {
+                        setBranch(value as ScoutBranch);
+                        setSectionId("");
+                        setOverCapacity(false);
+                      }}
+                      options={YOUTH_BRANCHES.map((b) => ({
+                        value: b,
+                        label: branchLabels[b],
+                        detail: b === suggestion.branch ? "sugerido" : undefined,
+                      }))}
+                    />
+                  </div>
+                  {chosenBranch && (
+                    <fieldset className="m-0 grid gap-1.5 border-0 p-0">
+                      <legend className="mb-1.5 text-xs font-medium">Seção (vagas)</legend>
+                      {sectionList.length ? (
+                        <RadioGroup
+                          value={sectionId}
+                          onValueChange={(value) => {
+                            setSectionId(String(value));
+                            setOverCapacity(false);
+                          }}
+                          className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+                          aria-label="Seção"
+                        >
+                          {sectionList.map((section) => {
+                            const v = vacancy(section.id);
+                            return (
+                              <FieldLabel
+                                key={section.id}
+                                htmlFor={`enroll-section-${section.id}`}
+                                className="has-data-checked:border-primary"
+                              >
+                                <ChoiceField orientation="horizontal">
+                                  <FieldContent>
+                                    <FieldTitle>{section.name}</FieldTitle>
+                                    <FieldDescription className={cn("num", v.full && "text-destructive")}>
+                                      {vacancyLabel(v)}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                  <RadioGroupItem value={section.id} id={`enroll-section-${section.id}`} />
+                                </ChoiceField>
+                              </FieldLabel>
+                            );
+                          })}
+                        </RadioGroup>
+                      ) : (
+                        <p className="m-0 text-sm text-muted-foreground">
+                          Nenhuma seção ativa do {branchLabels[chosenBranch]}. Cadastre em Configurações › Seções.
+                        </p>
+                      )}
+                    </fieldset>
+                  )}
+                  {full && chosenSection && (
+                    <Alert variant="destructive" className="sm:col-span-2">
+                      <IconAlertTriangle aria-hidden />
+                      <AlertDescription className="grid gap-2">
+                        <span>
+                          {chosenSection.name} está lotada ({vacancyLabel(vacancy(chosenSection.id))}). Sem vaga,
+                          ofereça contato quando abrir uma, ou outra seção do ramo.
+                        </span>
+                        <span className="flex items-start gap-2">
+                          <Checkbox
+                            id="enroll-over"
+                            checked={overCapacity}
+                            onCheckedChange={(on) => setOverCapacity(on === true)}
+                            className="mt-0.5"
+                          />
+                          <Label htmlFor="enroll-over" className="leading-snug text-foreground">
+                            A Diretoria autorizou exceder o limite
+                          </Label>
+                        </span>
+                        {overCapacity && (
+                          <span className="grid gap-1">
+                            <Label htmlFor="enroll-over-note" className="text-xs text-foreground">
+                              Quem autorizou e por quê
+                            </Label>
+                            <Input
+                              id="enroll-over-note"
+                              maxLength={300}
+                              value={capacityNote}
+                              onChange={(event) => setCapacityNote(event.target.value)}
+                            />
+                          </span>
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+            </StepBody>
           </WizardPanel>
           <WizardFooter back={backLink}>
             <Button
@@ -510,10 +521,11 @@ export function NewEnrollmentWizard({
             title={`Visita de ${upperCaseName(name)}`}
             description="Item 3 e documentação de visitante do POP 01. Nada é gravado no Gestão: o registro é no Paxtu."
           >
-            <SpeechNotes items={VISITOR.speech} />
-            <CheckList label="Assinalar">
-              {renderChecks(VISITOR.checks.filter((c) => ctx.minor || c.key !== "visita_autorizacao"))}
-            </CheckList>
+            <StepBody speech={<SpeechNotes items={VISITOR.speech} />}>
+              <CheckList label="Assinalar">
+                {renderChecks(VISITOR.checks.filter((c) => ctx.minor || c.key !== "visita_autorizacao"))}
+              </CheckList>
+            </StepBody>
           </WizardPanel>
           <WizardFooter back={backButton("triagem")}>
             <Link href="/associados" className={buttonVariants({ size: "lg" })}>
@@ -536,28 +548,33 @@ export function NewEnrollmentWizard({
             title={stepOf("responsaveis").title}
             description={<StepMeta pop={stepOf("responsaveis").pop} roles={stepOf("responsaveis").roles} />}
           >
-            <SpeechNotes items={stepOf("responsaveis").speech} />
-            {ctx.minor && (
-              <FamilyEditor
-                rows={family}
-                relatives={relatives}
-                financialRow={financialRow}
-                onFinancial={setFinancialRow}
-                onChange={setFamily}
-                onAdd={() => {
-                  setFamily((rows) => [
-                    ...rows,
-                    { row: nextRow, relativeId: "", name: "", kinship: "mae", other: "", legal: rows.length === 0 },
-                  ]);
-                  if (financialRow === null) setFinancialRow(nextRow);
-                  setNextRow((n) => n + 1);
-                }}
-              />
-            )}
-            {ctx.minor && family.length > 0 && !family.some((f) => f.legal) && (
-              <p className="m-0 text-xs text-destructive">Marque quem é o responsável legal.</p>
-            )}
-            <CheckList label="Assinalar">{renderChecks(stepOf("responsaveis").checks)}</CheckList>
+            <StepBody
+              speech={<SpeechNotes items={stepOf("responsaveis").speech} />}
+              checks={<CheckList label="Assinalar">{renderChecks(stepOf("responsaveis").checks)}</CheckList>}
+            >
+              {ctx.minor && (
+                <FamilyEditor
+                  rows={family}
+                  relatives={relatives}
+                  people={people}
+                  exclude={existingId}
+                  financialRow={financialRow}
+                  onFinancial={setFinancialRow}
+                  onChange={setFamily}
+                  onAdd={() => {
+                    setFamily((rows) => [
+                      ...rows,
+                      { row: nextRow, relativeId: "", name: "", kinship: "mae", other: "", legal: rows.length === 0 },
+                    ]);
+                    if (financialRow === null) setFinancialRow(nextRow);
+                    setNextRow((n) => n + 1);
+                  }}
+                />
+              )}
+              {ctx.minor && family.length > 0 && !family.some((f) => f.legal) && (
+                <p className="m-0 text-xs text-destructive">Marque quem é o responsável legal.</p>
+              )}
+            </StepBody>
           </WizardPanel>
           <WizardFooter back={backButton(previous("responsaveis"))}>
             <Button
@@ -584,27 +601,28 @@ export function NewEnrollmentWizard({
             title={stepOf("documentos").title}
             description={<StepMeta pop={stepOf("documentos").pop} roles={stepOf("documentos").roles} />}
           >
-            <SpeechNotes items={stepOf("documentos").speech} />
-            <CheckList label="Assinalar">
-              {renderChecks(stepOf("documentos").checks, (check) =>
-                check.field === "medical_due_on" &&
-                (modality === "provisorio" ? checks.has(check.key) : !checks.has(check.key)) ? (
-                  <div className="grid max-w-56 gap-1">
-                    <Label htmlFor="enroll-medical-due" className="text-xs">
-                      Devolução da ficha médica até
-                    </Label>
-                    <Input
-                      id="enroll-medical-due"
-                      type="date"
-                      value={medicalDueOnValue}
-                      min={today}
-                      className="num"
-                      onChange={(event) => setMedicalDue(event.target.value || null)}
-                    />
-                  </div>
-                ) : null,
-              )}
-            </CheckList>
+            <StepBody speech={<SpeechNotes items={stepOf("documentos").speech} />}>
+              <CheckList label="Assinalar">
+                {renderChecks(stepOf("documentos").checks, (check) =>
+                  check.field === "medical_due_on" &&
+                  (modality === "provisorio" ? checks.has(check.key) : !checks.has(check.key)) ? (
+                    <div className="grid max-w-56 gap-1">
+                      <Label htmlFor="enroll-medical-due" className="text-xs">
+                        Devolução da ficha médica até
+                      </Label>
+                      <Input
+                        id="enroll-medical-due"
+                        type="date"
+                        value={medicalDueOnValue}
+                        min={today}
+                        className="num"
+                        onChange={(event) => setMedicalDue(event.target.value || null)}
+                      />
+                    </div>
+                  ) : null,
+                )}
+              </CheckList>
+            </StepBody>
           </WizardPanel>
           <WizardFooter back={backButton(previous("documentos"))}>
             <Button type="submit" size="lg" disabled={missingRequired("documentos").length > 0}>
@@ -644,80 +662,82 @@ export function NewEnrollmentWizard({
             title={stepOf("cadastro").title}
             description={<StepMeta pop={stepOf("cadastro").pop} roles={stepOf("cadastro").roles} />}
           >
-            <SpeechNotes items={stepOf("cadastro").speech} />
-            <Summary
-              name={name}
-              birth={birth}
-              age={ageText(months)}
-              modality={modality === "definitivo" ? "Definitivo" : "Provisório"}
-              origin={enrollmentOriginLabels[origin]}
-              place={
-                chosenBranch && chosenSection
-                  ? `${branchLabels[chosenBranch]} › ${chosenSection.name} (${vacancyLabel(vacancy(chosenSection.id))})`
-                  : "—"
-              }
-              family={ctx.minor ? family : []}
-              relatives={relatives}
-              financialRow={financialRow}
-              done={draftSteps.flatMap((s) => s.checks).filter((c) => checks.has(c.key)).length}
-              total={draftSteps.flatMap((s) => s.checks).length}
-            />
-            <div className="grid items-start gap-3 sm:grid-cols-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="enroll-joined">{existingId ? "Data do reingresso" : "Entrada no grupo"}</Label>
-                <Input
-                  id="enroll-joined"
-                  name="joinedOn"
-                  type="date"
-                  required
-                  max={today}
-                  value={joinedOn}
-                  className="num"
-                  onChange={(event) => setJoinedOn(event.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="enroll-patrol">Equipe (opcional)</Label>
-                <OptionSelect
-                  id="enroll-patrol"
-                  value={patrolId}
-                  onValueChange={setPatrolId}
-                  emptyLabel="Sem equipe"
-                  options={patrolChoices(patrols, sectionId).map((p) => ({ value: p.id, label: p.name }))}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="enroll-nickname">Apelido (opcional)</Label>
-                <Input
-                  id="enroll-nickname"
-                  name="nickname"
-                  maxLength={NICKNAME_MAX}
-                  value={nickname}
-                  autoComplete="off"
-                  placeholder="Ex.: Manu"
-                  onChange={(event) => setNickname(event.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="enroll-notes">Observações do cadastro (opcional)</Label>
-              <Textarea
-                id="enroll-notes"
-                name="notes"
-                maxLength={500}
-                rows={2}
-                value={associateNotes}
-                onChange={(event) => setAssociateNotes(event.target.value)}
+            <StepBody speech={<SpeechNotes items={stepOf("cadastro").speech} />}>
+              <Summary
+                people={people}
+                name={name}
+                birth={birth}
+                age={ageText(months)}
+                modality={modality === "definitivo" ? "Definitivo" : "Provisório"}
+                origin={enrollmentOriginLabels[origin]}
+                place={
+                  chosenBranch && chosenSection
+                    ? `${branchLabels[chosenBranch]} › ${chosenSection.name} (${vacancyLabel(vacancy(chosenSection.id))})`
+                    : "—"
+                }
+                family={ctx.minor ? family : []}
+                relatives={relatives}
+                financialRow={financialRow}
+                done={draftSteps.flatMap((s) => s.checks).filter((c) => checks.has(c.key)).length}
+                total={draftSteps.flatMap((s) => s.checks).length}
               />
-            </div>
-            <Alert>
-              <IconInfoCircle aria-hidden />
-              <AlertDescription>
-                {canEditControl
-                  ? "Ao gravar: o cadastro, os familiares, o Controle de dados (Paxtu, termo, ficha médica, ficha de associação) e o andamento desta inscrição. Os Docs 10, 12, 13, 14 e 22 já saem atualizados."
-                  : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "um Editor do Associados"}.`}
-              </AlertDescription>
-            </Alert>
+              <div className="grid items-start gap-3 sm:grid-cols-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="enroll-joined">{existingId ? "Data do reingresso" : "Entrada no grupo"}</Label>
+                  <Input
+                    id="enroll-joined"
+                    name="joinedOn"
+                    type="date"
+                    required
+                    max={today}
+                    value={joinedOn}
+                    className="num"
+                    onChange={(event) => setJoinedOn(event.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="enroll-patrol">Equipe (opcional)</Label>
+                  <OptionSelect
+                    id="enroll-patrol"
+                    value={patrolId}
+                    onValueChange={setPatrolId}
+                    emptyLabel="Sem equipe"
+                    options={patrolChoices(patrols, sectionId).map((p) => ({ value: p.id, label: p.name }))}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="enroll-nickname">Apelido (opcional)</Label>
+                  <Input
+                    id="enroll-nickname"
+                    name="nickname"
+                    maxLength={NICKNAME_MAX}
+                    value={nickname}
+                    autoComplete="off"
+                    placeholder="Ex.: Manu"
+                    onChange={(event) => setNickname(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="enroll-notes">Observações do cadastro (opcional)</Label>
+                <Textarea
+                  id="enroll-notes"
+                  name="notes"
+                  maxLength={500}
+                  rows={2}
+                  value={associateNotes}
+                  onChange={(event) => setAssociateNotes(event.target.value)}
+                />
+              </div>
+              <Alert>
+                <IconInfoCircle aria-hidden />
+                <AlertDescription>
+                  {canEditControl
+                    ? "Ao gravar: o cadastro, os familiares, o Controle de dados (Paxtu, termo, ficha médica, ficha de associação) e o andamento desta inscrição. Os Docs 10, 12, 13, 14 e 22 já saem atualizados."
+                    : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "um Editor do Associados"}.`}
+                </AlertDescription>
+              </Alert>
+            </StepBody>
           </WizardPanel>
           <WizardFooter back={backButton(previous("cadastro"))}>
             <Button type="submit" size="lg" disabled={saving || !joinedOn}>
@@ -782,6 +802,8 @@ const familyValid = (rows: FamilyDraft[], minor: boolean) =>
 function FamilyEditor({
   rows,
   relatives,
+  people,
+  exclude,
   financialRow,
   onFinancial,
   onChange,
@@ -789,6 +811,9 @@ function FamilyEditor({
 }: {
   rows: FamilyDraft[];
   relatives: Relative[];
+  people: Person[];
+  /** Cadastro em retorno: não é familiar de si mesmo. */
+  exclude: string | null;
   financialRow: number | null;
   onFinancial: (row: number | null) => void;
   onChange: (rows: FamilyDraft[]) => void;
@@ -796,7 +821,7 @@ function FamilyEditor({
 }) {
   const update = (row: number, patch: Partial<FamilyDraft>) =>
     onChange(rows.map((f) => (f.row === row ? { ...f, ...patch } : f)));
-  const options = relatives.map((r) => ({ value: r.id, label: upperCaseName(r.name) }));
+  const options = familyChoices(relatives, people, exclude).map(({ value, label }) => ({ value, label }));
   return (
     <fieldset className="m-0 grid gap-3 border-0 p-0">
       <legend className="mb-1.5 text-xs font-semibold text-muted-foreground uppercase">Familiares</legend>
@@ -804,14 +829,15 @@ function FamilyEditor({
         <fieldset key={f.row} className="m-0 grid gap-3 rounded-md border p-3 sm:grid-cols-2">
           <legend className="px-1 text-xs font-medium">Familiar {index + 1}</legend>
           <div className="grid gap-1.5">
-            <Label htmlFor={`fam-existing-${f.row}`}>Familiar já cadastrado (irmão no grupo)</Label>
+            <Label htmlFor={`fam-existing-${f.row}`}>Familiar já cadastrado ou associado do grupo</Label>
             <OptionCombobox
               id={`fam-existing-${f.row}`}
               value={f.relativeId}
               onValueChange={(value) => update(f.row, { relativeId: value, name: value ? "" : f.name })}
               options={options}
-              placeholder="Buscar familiar…"
+              placeholder="Buscar familiar ou associado…"
             />
+            <p className="m-0 text-xs text-muted-foreground">Ex.: a mãe escotista, ou o irmão já inscrito.</p>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={`fam-name-${f.row}`}>Nome do novo familiar</Label>
@@ -911,6 +937,7 @@ function Summary({
   place,
   family,
   relatives,
+  people,
   financialRow,
   done,
   total,
@@ -923,13 +950,18 @@ function Summary({
   place: string;
   family: FamilyDraft[];
   relatives: Relative[];
+  people: Person[];
   financialRow: number | null;
   done: number;
   total: number;
 }) {
   const familyText = family
     .map((f) => {
-      const who = f.relativeId ? (relatives.find((r) => r.id === f.relativeId)?.name ?? "") : f.name;
+      const who = f.relativeId.startsWith("a:")
+        ? (people.find((p) => p.id === f.relativeId.slice(2))?.name ?? "")
+        : f.relativeId
+          ? (relatives.find((r) => r.id === f.relativeId)?.name ?? "")
+          : f.name;
       const roles = [f.legal && "legal", financialRow === f.row && "financeiro"].filter(Boolean).join(", ");
       const kin = f.kinship === "outro" ? f.other || "outro" : kinshipLabels[f.kinship].toLowerCase();
       return `${upperCaseName(who)} (${kin}${roles ? `; ${roles}` : ""})`;
