@@ -48,17 +48,17 @@ typography:
     lineHeight: 1.5
   body:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "14px"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   control:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.625
   label:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "11px"
+    fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.025em"
   module-mark:
