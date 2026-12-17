@@ -224,6 +224,7 @@ export type Tables = {
     deletion_requested_at: string | null;
     deletion_requested_by: string | null;
     deletion_reason: string | null;
+    definitive_on: string | null;
   };
   attendance_absence_acks: {
     group_id: string;

@@ -27,6 +27,8 @@ export type StatePerson = {
   notes: string | null;
   /** Início da transição de ramo (050). */
   transitionStarted?: string | null;
+  /** Dia em que o registro passou a definitivo (mensalidades contam a partir do mês). */
+  definitiveOn?: string | null;
 };
 
 export type StateFunction = {

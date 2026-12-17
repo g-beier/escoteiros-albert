@@ -450,6 +450,7 @@ const PERSON_FIELDS: { key: string; label: string; show: (value: string | null |
   { key: "promise", label: "promessa", show: showDate },
   { key: "notes", label: "observação", show: (value) => value ?? "" },
   { key: "transitionStarted", label: "transição iniciada", show: showDate },
+  { key: "definitiveOn", label: "definitivo em", show: showDate },
 ];
 
 function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -491,6 +492,10 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     const transition = str(v, "transitionStarted");
     if (transition && transition > ctx.options.today) errors.push("transição iniciada no futuro");
     if (transition && branch === "adulto") errors.push("adultos não têm transição de ramo");
+    const definitiveOn = str(v, "definitiveOn");
+    if (definitiveOn && definitiveOn > ctx.options.today) errors.push("definitivo em no futuro");
+    if (definitiveOn && (str(v, "registration") ?? existing?.registration ?? "provisorio") !== "definitivo")
+      errors.push("definitivo em só com registro definitivo");
     if (birth && promise && promise < birth) errors.push("promessa antes do nascimento");
     if (birth && joined && joined < birth) errors.push("entrada antes do nascimento");
 

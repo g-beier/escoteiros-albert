@@ -677,6 +677,14 @@ export const FILES: readonly FileSpec[] = [
         help: "Início da transição para o próximo ramo (Pioneiro: partida programada). Só jovens ativos.",
         example: "",
       },
+      {
+        key: "definitiveOn",
+        header: "definitivo em",
+        aliases: ["registro definitivo em", "data do definitivo"],
+        type: { kind: "data" },
+        help: "Dia em que o registro provisório passou a definitivo: as mensalidades contam a partir desse mês. Vazio = desde a entrada. Só com registro definitivo.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -695,6 +703,7 @@ export const FILES: readonly FileSpec[] = [
         "motivo",
         "observação",
         "transição iniciada",
+        "definitivo em",
       ],
       rows: [
         [
@@ -709,6 +718,7 @@ export const FILES: readonly FileSpec[] = [
           "10/03/2022",
           "18/06/2022",
           "ativo",
+          "",
           "",
           "",
           "",
@@ -730,6 +740,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -743,6 +754,7 @@ export const FILES: readonly FileSpec[] = [
           "01/03/2019",
           "12/05/2019",
           "ativo",
+          "",
           "",
           "",
           "",
@@ -762,6 +774,7 @@ export const FILES: readonly FileSpec[] = [
           "desligado",
           "20/12/2025",
           "Mudou de cidade",
+          "",
           "",
           "",
         ],

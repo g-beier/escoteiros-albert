@@ -233,15 +233,16 @@ Ano-base do registro;administrativa;etapa;ano;;não;;;sim;sim;não;;sim
 | `motivo` (ou `motivo do desligamento`) |  | texto (até 120) | Motivo do desligamento. |  |
 | `observação` (ou `observacao`, `obs`, `notas`) |  | texto (até 500) | Observação geral. |  |
 | `transição iniciada` (ou `transicao`, `inicio da transicao`, `partida programada`) |  | data dd/mm/aaaa | Início da transição para o próximo ramo (Pioneiro: partida programada). Só jovens ativos. |  |
+| `definitivo em` (ou `registro definitivo em`, `data do definitivo`) |  | data dd/mm/aaaa | Dia em que o registro provisório passou a definitivo: as mensalidades contam a partir desse mês. Vazio = desde a entrada. Só com registro definitivo. |  |
 
 Exemplo:
 
 ```csv
-id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação;transição iniciada
-;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;;
-;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;;
-;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;;
-;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;
+id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação;transição iniciada;definitivo em
+;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;;;
+;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;;;
+;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;;;
+;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;;
 ```
 
 ### `movimentacoes.csv`: Associados: entradas e saídas do grupo

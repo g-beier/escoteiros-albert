@@ -10,6 +10,7 @@ import {
   siblingPrices,
   withAdultExemptions,
   groupFeeSuggestions,
+  chargedMonths,
   monthsInGroup,
   priceForAssociate,
   dueDate,
@@ -415,6 +416,23 @@ describe("entradas e saídas", () => {
     ]);
     expect([...monthsInGroup(2026, [mv("2026-08-01", "entrada")])]).toEqual([8, 9, 10, 11, 12]);
     expect([...monthsInGroup(2026, [mv("2025-11-30", "saida")])]).toEqual([]);
+  });
+  it("entrada e saída no mesmo dia (desistência): só aquele mês; saída e retorno no mesmo dia: segue no grupo", () => {
+    expect([...monthsInGroup(2026, [mv("2026-12-17", "entrada"), mv("2026-12-17", "saida")])]).toEqual([12]);
+    expect([...monthsInGroup(2026, [mv("2026-12-17", "saida"), mv("2026-12-17", "entrada")])]).toEqual([12]);
+    expect([
+      ...monthsInGroup(2026, [mv("2026-02-01", "entrada"), mv("2026-06-15", "saida"), mv("2026-06-15", "entrada")]),
+    ]).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+  it("cobra a partir do mês do registro definitivo; provisório não paga", () => {
+    const all = monthsInGroup(2026, []);
+    expect([...chargedMonths(2026, all, { registration: "provisorio" })]).toEqual([]);
+    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: null })]).toHaveLength(10);
+    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2026-10-05" })]).toEqual([
+      10, 11, 12,
+    ]);
+    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2025-12-20" })]).toHaveLength(10);
+    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2027-01-10" })]).toEqual([]);
   });
   it("fora do grupo: sem atraso, previsto proporcional e linha oculta se o ano todo", () => {
     const base = {

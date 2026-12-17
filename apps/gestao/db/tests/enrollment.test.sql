@@ -2,7 +2,7 @@
 -- definitivo e concluir; Colaborador conduz, Consulta só lê; uma aberta por associado e fluxo; tudo auditado.
 -- Rode com `npm run test:db`.
 begin;
-select plan(24);
+select plan(26);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.colab.a@escoteirosalbert.com.br');
@@ -54,11 +54,20 @@ select public.enrollment_start(:'lobo', 'efetivacao', 'provisorio', 'novo', '{}'
 
 -- efetivação: tornar definitivo tira o prazo do provisório
 select ok((select registration = 'provisorio' from public.associates where id = :'lobo'), 'começa provisório');
+select tests.logout() \gset
+update public.associates set created_at = now() - interval '2 days' where id = :'lobo';
+select tests.login('00000000-0000-0000-0000-00000000f0a4') \gset
 select lives_ok(format($$select public.enrollment_make_definitive(%L)$$, :'efet'), 'torna definitivo');
 select is((select registration::text from public.associates where id = :'lobo'), 'definitivo', 'cadastro definitivo');
+select is((select definitive_on from public.associates where id = :'lobo'), (now() at time zone 'America/Sao_Paulo')::date,
+  'definitivo em = hoje (mensalidades contam a partir deste mês)');
 select is((select count(*)::int from public.control_statuses s join public.control_items i on i.id = s.item_id
   where s.associate_id = :'lobo' and lower(i.name) = 'validade do registro' and s.note = 'provisório'), 0, 'prazo do provisório saiu');
 select throws_like(format($$select public.enrollment_make_definitive(%L)$$, :'efet'), 'o_registro_ja_e_definitivo', 'só uma vez');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select public.associates_update(:'lobo', a.name, a.birth_date, a.promise_date, a.joined_on, a.notes, 'provisorio', a.nickname)
+  from public.associates a where a.id = :'lobo' \gset
+select is((select definitive_on from public.associates where id = :'lobo'), null, 'voltar a provisório limpa a data');
 
 select tests.logout() \gset
 select is((select count(*)::int from public.audit_events where entity_id = :'lobo' and action like 'enrollment.%'), 7,

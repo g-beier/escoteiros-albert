@@ -141,6 +141,10 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await page.getByRole("button", { name: "Concluir e abrir a efetivação" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
   await expect(page.getByText("Efetivação do registro em andamento")).toBeVisible();
+  // quem lê o Financeiro vê as mensalidades na ficha; provisório não paga
+  const fees = page.getByRole("region", { name: /^Mensalidades \d{4}$/ });
+  await expect(fees.getByText("Registro provisório: sem mensalidade até o registro definitivo.")).toBeVisible();
+  await expect(fees.getByRole("link", { name: "Abrir em Mensalidades" })).toBeVisible();
 });
 
 test("efetivação: tornar definitivo tira o prazo do provisório", async ({ page }) => {
@@ -156,6 +160,12 @@ test("efetivação: tornar definitivo tira o prazo do provisório", async ({ pag
     .poll(() => psql(`select registration from public.associates where id = ${literal(id)};`))
     .toBe("definitivo");
   await expect(page.getByText("Registro definitivo no cadastro.")).toBeVisible();
+  // definitivo hoje: as mensalidades contam a partir deste mês
+  expect(
+    psql(
+      `select definitive_on = (now() at time zone 'America/Sao_Paulo')::date from public.associates where id = ${literal(id)};`,
+    ),
+  ).toBe("t");
 });
 
 test("visitante só orienta: nada gravado", async ({ page }) => {

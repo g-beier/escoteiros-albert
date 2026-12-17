@@ -21,6 +21,9 @@ import { AssociateRelatives } from "@/components/associates/associate-relatives"
 import { ReviewNotice } from "@/components/associates/review-notice";
 import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
+import { FeeSummaryCard } from "@/components/associates/fee-summary-card";
+import { currentYear } from "@/lib/finance/filters";
+import { fetchFeeYear } from "@/lib/server/finance/fees";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
 import { provisionalState, transitionOf, transitionWindow } from "@/lib/associates/alerts";
@@ -76,6 +79,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     people,
     renewalReview,
     enrollmentList,
+    feeYear,
   ] = await Promise.all([
     associates.history(db, id),
     sectionsData.catalog(db, groupId),
@@ -88,6 +92,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     youth ? associates.list(db, groupId) : Promise.resolve([]),
     pendingRegistrationReview(db, id),
     youth ? enrollmentsData.ofAssociate(db, groupId, id) : Promise.resolve([]),
+    // mensalidades do ano, só para ver (quem lê o Financeiro); a grade do grupo é a mesma conta da tela de Mensalidades
+    member.finance.canRead ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
   ]);
   const today = todayISO();
   const audiences = associateAudiences(associate.branch);
@@ -235,7 +241,10 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
               startedAt: e.startedAt,
               finishedAt: e.finishedAt,
               outcome: e.outcome,
-              pending: e.finishedAt ? 0 : pendingOf(e, associate, today).length,
+              ...(() => {
+                const list = e.finishedAt ? [] : pendingOf(e, associate, today);
+                return { pending: list.length, next: list.slice(0, 3).map((p) => p.label) };
+              })(),
             }))}
             canStart={
               canEdit &&
@@ -243,6 +252,14 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
               associate.registration === "provisorio" &&
               !enrollmentList.some((e) => !e.finishedAt && e.flow === "efetivacao")
             }
+          />
+        )}
+
+        {feeYear && (
+          <FeeSummaryCard
+            year={feeYear.year}
+            row={feeYear.rows.find((r) => r.associate.id === id) ?? null}
+            section={associate.section ?? null}
           />
         )}
 

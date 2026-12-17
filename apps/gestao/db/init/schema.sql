@@ -1185,6 +1185,28 @@ $$;
 
 
 --
+-- Name: associates_definitive_on(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.associates_definitive_on() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if new.registration = 'provisorio' then
+    new.definitive_on := null;
+  elsif old.registration = 'provisorio' and new.definitive_on is null
+    -- criado nesta mesma transação (definitivo direto, importação): conta desde a entrada
+    and old.created_at < now()
+    and coalesce(current_setting('geas.importing', true), '') <> 'on' then
+    new.definitive_on := (now() at time zone 'America/Sao_Paulo')::date;
+  end if;
+  return new;
+end;
+$$;
+
+
+--
 -- Name: associates_follow_audience(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6015,6 +6037,10 @@ begin
           perform public.associates_update(person_id, a.name, a.birth_date, a.promise_date, a.joined_on, a.notes,
             coalesce((r->>'registration')::public.associate_registration, a.registration), public.import_text(r, 'nickname'));
         end if;
+        if r ? 'definitiveOn' then
+          update public.associates set definitive_on = case when registration = 'definitivo' then public.import_date(r, 'definitiveOn') end
+          where id = person_id;
+        end if;
         if public.import_date(r, 'transitionStarted') is not null and r->>'situation' is distinct from 'desligado' then
           perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
         end if;
@@ -6045,6 +6071,10 @@ begin
         coalesce((r->>'registration')::public.associate_registration, a.registration),
         coalesce(public.import_text(r, 'nickname'), a.nickname),
         branch, section_id, patrol_id);
+      if r ? 'definitiveOn' then
+        update public.associates set definitive_on = case when registration = 'definitivo' then public.import_date(r, 'definitiveOn') end
+        where id = person_id;
+      end if;
       -- Com uma única movimentação (a entrada do cadastro), ela acompanha a data de entrada corrigida.
       if public.import_date(r, 'joined') is not null
         and (select count(*) from public.associate_movements where associate_id = person_id) = 1 then
@@ -8275,6 +8305,7 @@ CREATE TABLE public.associates (
     deletion_requested_at timestamp with time zone,
     deletion_requested_by uuid,
     deletion_reason text,
+    definitive_on date,
     CONSTRAINT associates_deletion_complete CHECK (((deletion_due_on IS NULL) = (deletion_requested_at IS NULL))),
     CONSTRAINT associates_deletion_reason_check CHECK ((char_length(deletion_reason) <= 200)),
     CONSTRAINT associates_life_notes_check CHECK ((char_length(life_notes) <= 4000)),
@@ -8284,6 +8315,13 @@ CREATE TABLE public.associates (
     CONSTRAINT associates_patrol_needs_section CHECK (((patrol_id IS NULL) OR (section_id IS NOT NULL))),
     CONSTRAINT associates_review_status_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text])))
 );
+
+
+--
+-- Name: COLUMN associates.definitive_on; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.associates.definitive_on IS 'Dia em que o registro passou de provisório a definitivo (mensalidades contam a partir do mês). Nulo = desde a entrada.';
 
 
 --
@@ -18076,6 +18114,13 @@ CREATE TRIGGER associates_clear_transition BEFORE UPDATE ON public.associates FO
 --
 
 CREATE TRIGGER associates_contributor_review BEFORE INSERT OR UPDATE ON public.associates FOR EACH ROW EXECUTE FUNCTION public.associates_contributor_review();
+
+
+--
+-- Name: associates associates_follow_audience; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_definitive_on BEFORE UPDATE OF registration ON public.associates FOR EACH ROW EXECUTE FUNCTION public.associates_definitive_on();
 
 
 --

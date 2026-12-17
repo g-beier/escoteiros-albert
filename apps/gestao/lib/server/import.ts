@@ -104,7 +104,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
           join public.sections s on s.id = p.section_id where s.group_id = ${groupId} order by p.name`,
       sql`select id, name, nickname, birth_date as birth, branch::text as branch, section_id as "sectionId", patrol_id as "patrolId",
             registration::text as registration, joined_on as joined, promise_date as promise, active,
-            case when active then null else left_on end as left, notes, transition_started_on as "transitionStarted"
+            case when active then null else left_on end as left, notes, transition_started_on as "transitionStarted",
+            (select a.definitive_on from public.associates a where a.id = associate_profile_rows.id) as "definitiveOn"
           from public.associate_profile_rows where group_id = ${groupId} order by name limit 20000`,
       sql`select id, associate_id as "associateId", kind::text as kind, title, section_id as "sectionId", started_on as started,
             ended_on as ended, elected
@@ -377,6 +378,7 @@ export async function exportPeople(db: Db, groupId: string) {
     (sql) => sql`
     select r.id, r.name, r.nickname, r.birth_date, r.branch::text as branch, r.section, r.patrol, r.registration::text as registration,
       r.joined_on, r.promise_date, r.active, r.left_on, r.notes, r.transition_started_on,
+      (select a.definitive_on from public.associates a where a.id = r.id) as definitive_on,
       case when not r.active then (select m.reason from public.associate_movements m where m.associate_id = r.id and m.kind = 'saida'
         order by m.movement_date desc, m.created_at desc limit 1) end as left_reason
     from public.associate_profile_rows r where r.group_id = ${groupId} order by r.name limit 20000`,

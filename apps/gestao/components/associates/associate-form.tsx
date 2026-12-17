@@ -1,6 +1,5 @@
 "use client";
 
-import { upperCaseName } from "@geas/ui/lib/text";
 import { Link } from "@geas/ui/components/link";
 import { useActionState, useState } from "react";
 import { Button, buttonVariants } from "@geas/ui/components/button";

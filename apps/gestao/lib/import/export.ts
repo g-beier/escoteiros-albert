@@ -64,6 +64,7 @@ export type PersonExport = {
   notes: string | null;
   transition_started_on: string | null;
   left_reason: string | null;
+  definitive_on?: string | null;
 };
 
 export type SectionExport = { branch: string; section: string; patrol: string | null; active: boolean };
@@ -89,6 +90,7 @@ export function peopleCsv(people: PersonExport[]): string {
       p.active ? "" : p.left_reason,
       p.notes,
       p.active ? showDate(p.transition_started_on) : "",
+      p.registration === "definitivo" ? showDate(p.definitive_on ?? null) : "",
     ]),
   );
 }

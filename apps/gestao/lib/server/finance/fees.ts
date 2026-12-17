@@ -109,7 +109,8 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
             where group_id = ${groupId} and year = ${year} order by associate_id`,
           sql`select id, associate_id, movement_date, kind, reason from public.associate_movements
             where group_id = ${groupId} order by movement_date, id`,
-          sql`select r.id, r.name, r.branch, r.section, r.patrol, r.active, a.birth_date
+          sql`select r.id, r.name, r.branch, r.section, r.patrol, r.active, a.birth_date,
+              a.registration::text as registration, a.definitive_on::text as "definitiveOn"
             from public.associate_rows r join public.associates a on a.id = r.id
             where r.group_id = ${groupId} order by r.name, r.id`,
           sql`select r.associate_id, r.month, r.status, r.note,

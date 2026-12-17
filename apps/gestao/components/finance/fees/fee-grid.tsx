@@ -866,6 +866,7 @@ const FeeLine = memo(function FeeLine({
           {row.associate.patrol && ` › ${row.associate.patrol}`}
           {exempt && ` · isento: ${row.exemption!.reason}`}
           {row.hidden === "fora" && " · fora do grupo no ano"}
+          {row.hidden === "provisorio" && " · registro provisório: sem mensalidade até o definitivo"}
           {row.movements.length > 0 && <MovementSummary movements={row.movements} />}
           {individualPrice && (
             <span className="text-foreground">

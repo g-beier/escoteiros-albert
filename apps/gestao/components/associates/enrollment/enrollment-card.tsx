@@ -18,6 +18,8 @@ export type EnrollmentSummary = {
   outcome: EnrollmentOutcome | null;
   /** Itens ainda sem marcar (só das em andamento). */
   pending: number;
+  /** Os próximos itens sem marcar, pelo nome (até três). */
+  next?: string[];
 };
 
 /**
@@ -44,8 +46,12 @@ export function EnrollmentCard({
   if (!open.length && !done.length && !canStart) return null;
   return (
     <SectionCard id="inscricao" className="scroll-mt-4" aria-labelledby="enrollment-card-title">
-      <SectionHeader titleId="enrollment-card-title" title="Inscrição (POP 01)" />
+      <SectionHeader titleId="enrollment-card-title" title="Inscrição no grupo (POP 01)" />
       <div className="grid gap-3 p-4 text-sm">
+        <p className="m-0 text-muted-foreground">
+          O passo a passo do POP 01 com este jovem: conversas, documentos entregues e conferências, com quem marcou cada
+          item e quando. Os dados do cadastro ficam nesta ficha.
+        </p>
         {open.map((e) => (
           <div key={e.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
@@ -56,6 +62,12 @@ export function EnrollmentCard({
                   {" "}
                   · {e.pending ? `${e.pending} ${e.pending === 1 ? "item" : "itens"} sem marcar` : "tudo marcado"}
                 </span>
+                {e.next && e.next.length > 0 && (
+                  <span className="block text-xs text-muted-foreground">
+                    Falta: {e.next.join("; ")}
+                    {e.pending > e.next.length ? "…" : ""}
+                  </span>
+                )}
               </span>
             </span>
             <Link href={`/associados/inscricao/${e.id}`} className={buttonVariants({ size: "sm" })}>
@@ -80,7 +92,7 @@ export function EnrollmentCard({
               <li key={e.id}>
                 <Link href={`/associados/inscricao/${e.id}`}>
                   {enrollmentFlowLabels[e.flow]} {e.outcome === "desistencia" ? "encerrada (desistência)" : "concluída"}{" "}
-                  em {dateBR(e.finishedAt!.slice(0, 10))}
+                  em {dateBR(e.finishedAt!.slice(0, 10))}: ver o registro
                 </Link>
               </li>
             ))}
