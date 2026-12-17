@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import {
   Field as ChoiceField,
@@ -55,15 +56,32 @@ export function MaterialForm({
   material,
   hasStock = false,
   back,
+  cancelHref,
+  onCancel,
+  onSaved,
+  onConvert,
 }: {
   families: Option[];
   locations?: Option[];
   material?: MaterialDefaults;
   hasStock?: boolean;
-  /** Lista com filtros para onde o detalhe volta depois de salvar (`voltar`). */
+  /** Lista com os filtros de origem. */
   back?: string;
+  cancelHref?: string;
+  onCancel?: () => void;
+  onSaved?: (message: string) => void | Promise<void>;
+  onConvert?: () => void;
 }) {
-  const [state, action, pending] = useActionState(saveMaterial, {} as ActionResult);
+  async function saveInline(previous: ActionResult, data: FormData): Promise<ActionResult> {
+    data.set("inline", "1");
+    const result = await saveMaterial(previous, data);
+    if (onSaved && result.success) {
+      await onSaved(result.success);
+      return {};
+    }
+    return result;
+  }
+  const [state, action, pending] = useActionState(onSaved ? saveInline : saveMaterial, {});
   useActionToast(state);
   const [familyId, setFamilyId] = useState(material?.family_id ?? "");
   const [tracking, setTracking] = useState<string>(material?.tracking ?? "");
@@ -85,6 +103,7 @@ export function MaterialForm({
           minLength={2}
           maxLength={120}
           defaultValue={material?.name}
+          data-autofocus=""
           placeholder="Ex.: Barraca iglu 4 pessoas"
         />
       </Field>
@@ -117,9 +136,20 @@ export function MaterialForm({
           ))}
         </RadioGroup>
         {hasStock && (
-          <span className="text-xs text-muted-foreground">Não muda depois que o material tem lotes ou peças.</span>
+          <span className="text-xs text-muted-foreground">
+            {onConvert
+              ? "Para corrigir o controle, converta o saldo dos lotes em peças."
+              : "O controle está vinculado aos registros de estoque."}
+          </span>
         )}
       </fieldset>
+      {onConvert && (
+        <div>
+          <Button type="button" variant="outline" onClick={onConvert} disabled={pending}>
+            Converter para controle por peça
+          </Button>
+        </div>
+      )}
 
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <Field id="material-family" label="Família">
@@ -245,7 +275,17 @@ export function MaterialForm({
         </section>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+            Cancelar
+          </Button>
+        )}
+        {cancelHref && !pending && (
+          <Link href={cancelHref} replace className={buttonVariants({ variant: "outline" })}>
+            Cancelar
+          </Link>
+        )}
         <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : material ? "Salvar material" : "Cadastrar material"}
         </Button>

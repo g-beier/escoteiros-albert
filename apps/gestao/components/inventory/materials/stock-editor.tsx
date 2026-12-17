@@ -1,70 +1,82 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { loadRowLots } from "@/app/(inventario)/inventario/materiais/actions";
-import { RowStockDialog, type WithdrawLot } from "./withdraw";
+import { loadMaterialSheet } from "@/app/(inventario)/inventario/materiais/actions";
+import { MaterialSheet, type SheetData } from "./material-sheet";
 
 type Target = {
   materialId: string;
-  materialName: string;
-  consumable: boolean;
   locationId: string;
-  locationPath: string;
-  lots: WithdrawLot[];
+  trigger: HTMLElement;
 };
 
-/**
- * Botões ± da lista de Materiais com um só ouvinte de clique (delegado). Os botões (`button[data-stock]`) são
- * renderizados no servidor, sem dados nem handler; a linha (`<tr>`) leva o material e a divisão em `data-*`
- * (`data-m`, `data-l`, `data-name`, `data-path`, `data-cons`). Os lotes da linha vêm do servidor ao clicar, e não no
- * HTML de cada linha (era a maior parte do peso da página, junto com as classes do botão).
- */
-export function StockEditor({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<Target | null>(null);
+/** A lista carrega a ficha só quando alguém abre uma linha. */
+export function StockEditor({ back, children }: { back: string; children: ReactNode }) {
+  const [sheet, setSheet] = useState<{ target: Target; data: SheetData } | null>(null);
+  const active = useRef<Target | null>(null);
+  const request = useRef(0);
 
-  async function onClick(event: React.MouseEvent<HTMLDivElement>) {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-stock]");
-    const row = button?.closest("tr");
-    if (!button || !row || button.getAttribute("aria-busy") === "true") return;
-    const { m: materialId, l: locationId, name, path, cons } = row.dataset;
-    if (!materialId || !locationId || !name) return;
-    button.setAttribute("aria-busy", "true");
+  async function load(target: Target) {
+    const sequence = ++request.current;
     try {
-      const result = await loadRowLots(materialId, locationId);
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
+      const result = await loadMaterialSheet(target.materialId);
+      if (active.current !== target || sequence !== request.current) return false;
+      if ("error" in result) toast.error(result.error);
+      else {
+        setSheet({ target, data: result });
+        return true;
       }
-      const locationPath = path ?? "";
-      setTarget({
-        materialId,
-        materialName: name,
-        consumable: cons !== undefined,
-        locationId,
-        locationPath,
-        lots: result.lots.map((lot) => ({ ...lot, path: locationPath || "—" })),
-      });
     } catch {
-      toast.error("Não foi possível carregar os lotes. Tente de novo.");
+      if (active.current === target) toast.error("Não foi possível carregar a ficha. Tente de novo.");
+    }
+    return false;
+  }
+
+  function close(target: Target) {
+    active.current = null;
+    setSheet(null);
+    requestAnimationFrame(() => target.trigger.focus({ preventScroll: true }));
+  }
+
+  async function onClick(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const trigger = (event.target as Element).closest<HTMLElement>("[data-material-sheet]");
+    const row = trigger?.closest("tr");
+    if (!trigger || !row?.dataset.m) return;
+    event.preventDefault();
+    if (active.current) return;
+
+    const target = { materialId: row.dataset.m, locationId: row.dataset.location ?? "", trigger };
+    active.current = target;
+    trigger.setAttribute("aria-busy", "true");
+    try {
+      if (!(await load(target))) active.current = null;
     } finally {
-      button.removeAttribute("aria-busy");
+      trigger.removeAttribute("aria-busy");
     }
   }
 
   return (
     <>
-      {/* Delegação: o clique (ou Enter/Espaço, que o navegador converte em clique no botão) sobe até aqui. */}
-      <div onClick={onClick} className="contents">
+      <div onClickCapture={onClick} className="contents">
         {children}
       </div>
-      {target && (
-        <RowStockDialog
-          key={`${target.materialId}|${target.locationId}`}
-          {...target}
-          onOpenChange={(open) => {
-            if (!open) setTarget(null);
-          }}
+      {sheet && (
+        <MaterialSheet
+          data={sheet.data}
+          initialLocation={sheet.target.locationId}
+          back={back}
+          onClose={() => close(sheet.target)}
+          onChanged={() => load(sheet.target)}
         />
       )}
     </>

@@ -9,8 +9,11 @@ import { DataError } from "@/lib/server/db";
 import { BULK_ACTIONS, type BulkAction, type BulkTarget, type EntryInput } from "@/lib/inventory/model";
 import type { Condition, Origin, Tracking, WriteOffReason } from "@/lib/inventory/vocabulary";
 import { parseMoneyToCents } from "@/lib/money";
+import { locationOptions } from "@/lib/inventory/locations";
+import * as locations from "@/lib/server/inventory/locations";
+import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
-import { inventoryEditorOrError, inventoryWriterOrError } from "@/lib/server/session";
+import { inventoryEditorOrError, inventoryReaderOrError, inventoryWriterOrError } from "@/lib/server/session";
 
 // Validação dos formulários aqui; as escritas são as funções inventory_* (lib/server/inventory/materials.ts),
 // auditadas, e as do chefe ficam para revisar.
@@ -106,7 +109,7 @@ function firstEntry(formData: FormData, tracking: Tracking) {
 }
 
 /**
- * Cadastro e edição do material; ao salvar, volta para o detalhe (onde se lançam lotes ou peças).
+ * Edição na lista confirma no diálogo; cadastro e edição em página própria voltam ao detalhe.
  * No cadastro, com "Registrar a primeira entrada", grava também um lote (por quantidade) ou as peças (por peça).
  */
 export async function saveMaterial(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -154,7 +157,10 @@ export async function saveMaterial(_previous: ActionResult, formData: FormData):
     }
   });
   if (result.error || !savedId) return result;
-  redirect(withBack(`/inventario/materiais/${savedId}`, materialsBackHref(formData.get("voltar")?.toString())));
+  if (text(formData, "id") && formData.get("inline") === "1") {
+    return { success: "Cadastro do material salvo." };
+  }
+  redirect(withBack(`/inventario/materiais/${savedId}`, materialsBackHref(text(formData, "voltar"))));
 }
 
 export async function addLot(_previous: ActionResult, formData: FormData) {
@@ -354,29 +360,66 @@ const BULK_DONE: Record<BulkAction, string> = {
   venda: "Lojinha atualizada",
 };
 
-/**
- * Lotes de um material numa divisão, para o diálogo ± da lista (a lista não leva os lotes de cada linha no HTML).
- * Leitura: devolve os lotes ou a mensagem de erro.
- */
-export async function loadRowLots(
-  materialId: unknown,
-  locationId: unknown,
-): Promise<{ lots: Awaited<ReturnType<typeof materials.openLotsAt>> } | { error: string }> {
-  const member = await inventoryWriterOrError();
-  if ("error" in member) return member;
-  const uuid = /^[0-9a-f-]{36}$/i;
-  if (
-    typeof materialId !== "string" ||
-    typeof locationId !== "string" ||
-    !uuid.test(materialId) ||
-    !uuid.test(locationId)
-  )
-    return { error: "Registro inválido. Recarregue a página." };
-  try {
-    return { lots: await materials.openLotsAt(member.db, materialId, locationId) };
-  } catch (error) {
-    return { error: error instanceof DataError ? error.message : "Não foi possível carregar os lotes." };
+/** Ficha operacional da lista. O histórico continua na rota do material. */
+export async function loadMaterialSheet(materialId: string) {
+  const member = await inventoryReaderOrError();
+  if ("error" in member) return { error: member.error } as const;
+  if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId)) {
+    return { error: "Registro inválido. Recarregue a página." } as const;
   }
+  const { db, groupId, inventory } = member;
+  const material = await materials.get(db, groupId, materialId);
+  if (!material) return { error: "Material não encontrado." } as const;
+  const isLot = material.tracking === "lot";
+  const [paths, lots, units, edit, nextTag] = await Promise.all([
+    locations.listPaths(db, groupId),
+    isLot ? materials.lots(db, materialId) : [],
+    isLot ? [] : materials.units(db, materialId),
+    inventory.canWrite ? materials.getForEdit(db, groupId, materialId) : null,
+    !isLot && material.family_id && inventory.canWrite ? materials.nextTag(db, material.family_id) : null,
+  ]);
+  const pathOf = new Map(paths.map((row) => [row.id, row.path]));
+  const withPath = <T extends { location_id: string }>(rows: T[]) =>
+    rows
+      .map((row) => ({ ...row, path: pathOf.get(row.location_id) ?? "—" }))
+      .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
+  return {
+    material,
+    lots: withPath(lots),
+    units: withPath(units),
+    locations: locationOptions(paths),
+    canWrite: inventory.canWrite,
+    canReview: inventory.canReview,
+    nextTag,
+    edit: edit && { ...edit, families: await families.listOptions(db, groupId, edit.material.family_id) },
+  };
+}
+
+export async function convertMaterialToUnits(_previous: ActionResult, formData: FormData) {
+  return record(formData, async (db) => {
+    const materialId = id(formData, "materialId");
+    const expected: Record<string, [string, number]> = Object.fromEntries(
+      formData.getAll("lot").map((value) => {
+        const [lotId, locationId, quantity, extra] = String(value).split("|");
+        const uuid = /^[0-9a-f-]{36}$/i;
+        const count = Number(quantity);
+        if (
+          extra !== undefined ||
+          !uuid.test(lotId) ||
+          !uuid.test(locationId) ||
+          !Number.isSafeInteger(count) ||
+          count <= 0
+        ) {
+          throw new InputError("Conferência inválida. Reabra a ficha e tente novamente.");
+        }
+        return [lotId, [locationId, count]];
+      }),
+    );
+    const converted = await materials.convertToUnits(db, materialId, expected);
+    return converted === 1
+      ? "Material convertido. 1 peça criada."
+      : `Material convertido. ${converted ?? 0} peças criadas.`;
+  });
 }
 
 export async function writeOffLot(_previous: ActionResult, formData: FormData) {

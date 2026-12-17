@@ -2,7 +2,7 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
-import { IconMinus, IconPlus, IconShoppingBag } from "@tabler/icons-react";
+import { IconMinus, IconPencil, IconPlus, IconShoppingBag } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
@@ -56,18 +56,34 @@ export function AddLotButton({
   materialId,
   locations,
   canSell = false,
+  locationId,
+  onChanged,
 }: {
   materialId: string;
   locations: Option[];
   canSell?: boolean;
+  locationId?: string;
+  onChanged?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  function close(next: boolean) {
+    setOpen(next);
+    if (!next) onChanged?.();
+  }
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
         <IconPlus data-icon="inline-start" /> Adicionar lote
       </Button>
-      {open && <AddLotDialog materialId={materialId} locations={locations} canSell={canSell} onOpenChange={setOpen} />}
+      {open && (
+        <AddLotDialog
+          materialId={materialId}
+          locations={locations}
+          canSell={canSell}
+          locationId={locationId}
+          onOpenChange={close}
+        />
+      )}
     </>
   );
 }
@@ -84,6 +100,7 @@ export function LotsTable({
   locations,
   canEdit,
   canSell = false,
+  onChanged,
 }: {
   materialId: string;
   materialName: string;
@@ -93,10 +110,13 @@ export function LotsTable({
   canEdit: boolean;
   /** Editor do Inventário: põe lotes à venda na Lojinha (021). */
   canSell?: boolean;
+  onChanged?: () => void;
 }) {
   const [active, setActive] = useState<{ mode: Mode; lot: LotRow; quantity?: number } | null>(null);
   const close = (open: boolean) => {
-    if (!open) setActive(null);
+    if (open) return;
+    setActive(null);
+    onChanged?.();
   };
   const lot = active?.lot;
   const hidden: Record<string, string> = lot ? { materialId, lotId: lot.id } : {};
@@ -189,7 +209,7 @@ export function LotsTable({
                   </TableCell>
                   {canEdit && (
                     <TableCell>
-                      <span className="flex justify-end gap-1">
+                      <span className="flex items-center justify-end gap-1">
                         <Button
                           size="sm"
                           variant="outline"
@@ -197,6 +217,15 @@ export function LotsTable({
                           aria-label={`${withdrawLabel(consumable)} do lote em ${row.path}`}
                         >
                           <IconMinus data-icon="inline-start" /> {withdrawLabel(consumable)}
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title="Editar lote"
+                          onClick={() => setActive({ mode: "edit", lot: row })}
+                          aria-label={`Editar lote em ${row.path}${row.variant ? ` (${row.variant})` : ""}`}
+                        >
+                          <IconPencil aria-hidden />
                         </Button>
                         <RowActionsButton groups={actions} label={`Mais ações do lote em ${row.path}`} />
                       </span>

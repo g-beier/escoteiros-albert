@@ -45,7 +45,13 @@ export default async function EditMaterial({
         <SectionCard>
           <SectionHeader title="Material" />
           <div className="p-4">
-            <MaterialForm families={familyOptions} material={material} hasStock={hasStock} back={back} />
+            <MaterialForm
+              families={familyOptions}
+              material={material}
+              hasStock={hasStock}
+              back={back}
+              cancelHref={detailHref}
+            />
           </div>
         </SectionCard>
       </PageBody>

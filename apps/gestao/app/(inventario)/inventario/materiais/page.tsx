@@ -5,8 +5,8 @@ import {
   IconAlertTriangle,
   IconArrowsSort,
   IconClipboardCheck,
+  IconFolderOpen,
   IconPlus,
-  IconPlusMinus,
   IconPrinter,
   IconShoppingBag,
 } from "@tabler/icons-react";
@@ -208,13 +208,12 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     member.inventory.canReview && state.sort === "posicao" && byLocation.has(locationId)
       ? withBack(`/inventario/materiais/ordenar?divisao=${locationId}`, here)
       : undefined;
-  const span = columns.length + 1 + (canEdit ? 2 : 0);
+  const span = columns.length + 2 + (canEdit ? 1 : 0);
   // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
   const clearHref = materialsHref({ divisao: params.divisao });
   const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
   // Edição em massa: divisões ativas (na ordem da árvore) e famílias para os diálogos da barra de ações.
   const locationOptions = paths.filter((row) => row.active).map((row) => ({ value: row.id, label: row.path }));
-  // Botão ± das linhas (material por quantidade): os lotes vêm do servidor ao clicar (StockEditor), não no HTML.
   const pathOf = new Map(paths.map((row) => [row.id, row.path]));
   const stockActions: StockActions | null = canEdit ? { pathOf } : null;
   // Linhas da tabela em sequência (subtítulos e materiais), cortadas em blocos que o navegador pula fora da tela.
@@ -322,6 +321,11 @@ export default async function Materials({ searchParams }: { searchParams: Promis
               </Link>
             )}
           </SectionHeader>
+          {canEdit && distinct > 0 && (
+            <p className="m-0 px-4 py-2 text-xs text-muted-foreground">
+              Marque linhas para alterar vários materiais de uma vez.
+            </p>
+          )}
           {/* A tabela fica mesmo vazia: o cabeçalho tem os menus das colunas, para desfazer o filtro. Corpo em blocos
             (`cv-table`/`cv-rows` do tema): o navegador pula os que estão fora da tela. */}
           <IconSprite icons={SPRITE} />
@@ -339,7 +343,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                   ...(canEdit ? ["2.25rem"] : []),
                   "minmax(12rem, 1fr)",
                   ...columns.map((id) => HEADS[id].track),
-                  ...(canEdit ? ["2.5rem"] : []),
+                  "2.75rem",
                 ])}
               >
                 <TableCaption className="sr-only">
@@ -384,11 +388,9 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                         />
                       ),
                     )}
-                    {canEdit && (
-                      <TableHead className={cn("w-10")}>
-                        <span className="sr-only">Incluir ou remover</span>
-                      </TableHead>
-                    )}
+                    <TableHead>
+                      <span className="sr-only">Ficha do material</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 {chunk(rows).map((block, index) => (
@@ -588,7 +590,7 @@ function GroupRow({
 
 const empty = <span className="text-muted-foreground">—</span>;
 
-/** Quem edita ganha o ouvinte único dos botões ± (StockEditor); quem só lê, a tabela pura. */
+/** A ficha está disponível também para consulta; seleção em massa exige escrita. */
 const EditorFrame = ({
   canEdit,
   canSell,
@@ -603,22 +605,25 @@ const EditorFrame = ({
   locations: Option[];
   families: Option[];
   children: React.ReactNode;
-}) =>
-  canEdit ? (
-    <BulkSelection key={listKey} locations={locations} families={families} canSell={canSell}>
-      <StockEditor>{children}</StockEditor>
-    </BulkSelection>
-  ) : (
-    <>{children}</>
-  );
+}) => (
+  <StockEditor key={listKey} back={listKey}>
+    {canEdit ? (
+      <BulkSelection locations={locations} families={families} canSell={canSell}>
+        {children}
+      </BulkSelection>
+    ) : (
+      children
+    )}
+  </StockEditor>
+);
 
-const SPRITE = { "plus-minus": IconPlusMinus, alert: IconAlertTriangle, sale: IconShoppingBag };
+const SPRITE = { sheet: IconFolderOpen, alert: IconAlertTriangle, sale: IconShoppingBag };
 
 /**
  * Estilo das linhas de material, uma vez só no `<table>` (variantes do Tailwind), e não repetido em cada linha: no App
  * Router cada classe vai duas vezes na página (HTML + payload RSC). As células levam só `data-a` (alinhamento:
  * `c` centro, `r` direita, `q` quantidade, `m` contagem esmaecida) e `data-n` (nome, com quebra); o estado é
- * `data-cond` (as cores de ConditionPill), as etiquetas `data-tag` (Badge outline) e o botão ± `data-stock`.
+ * `data-cond` (as cores de ConditionPill), as etiquetas `data-tag` (Badge outline) e o botão da ficha.
  */
 const MAT_BODY = [
   "[&_tr[data-m]]:border-b [&_tr[data-m]]:transition-colors [&_tr[data-m]:hover]:bg-muted/50 [&_tr[data-off]]:opacity-60",
@@ -631,8 +636,8 @@ const MAT_BODY = [
   "[&_[data-cond=regular]]:bg-warning-soft [&_[data-cond=regular]]:text-warning [&_[data-cond=manutencao]]:bg-info-soft [&_[data-cond=manutencao]]:text-info",
   "[&_[data-cond=ruim]]:bg-destructive-soft [&_[data-cond=ruim]]:text-destructive [&_[data-cond=inservivel]]:bg-destructive [&_[data-cond=inservivel]]:text-white",
   "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
-  "[&_button[data-stock]]:inline-flex [&_button[data-stock]]:size-6 [&_button[data-stock]]:items-center [&_button[data-stock]]:justify-center [&_button[data-stock]]:rounded-full [&_button[data-stock]]:border [&_button[data-stock]]:border-transparent [&_button[data-stock]]:outline-none",
-  "[&_button[data-stock]:hover]:bg-muted [&_button[data-stock]:hover]:text-foreground [&_button[data-stock]:focus-visible]:border-ring [&_button[data-stock]:focus-visible]:ring-2 [&_button[data-stock]:focus-visible]:ring-ring [&_button[data-stock][aria-busy=true]]:animate-pulse",
+  "[&_td[data-a=actions]]:px-1! [&_td[data-a=actions]]:text-right [&_button[data-row-action]]:inline-flex [&_button[data-row-action]]:size-8 [&_button[data-row-action]]:align-middle [&_button[data-row-action]]:pointer-coarse:size-9 [&_button[data-row-action]]:items-center [&_button[data-row-action]]:justify-center [&_button[data-row-action]]:rounded-full [&_button[data-row-action]]:border [&_button[data-row-action]]:border-transparent [&_button[data-row-action]]:outline-none",
+  "[&_button[data-row-action]:hover]:bg-muted [&_button[data-row-action]:hover]:text-foreground [&_button[data-row-action]:focus-visible]:border-ring [&_button[data-row-action]:focus-visible]:ring-2 [&_button[data-row-action]:focus-visible]:ring-ring [&_[data-material-sheet][aria-busy=true]]:animate-pulse",
 ].join(" ");
 
 /** Faixa do valor unitário: um valor quando todos os lotes/peças têm o mesmo. */
@@ -696,7 +701,7 @@ function saleLabel(line: Line) {
 }
 
 /**
- * Material numa divisão: as colunas visíveis, com os valores daquela divisão; para quem edita, o botão ± no fim.
+ * Material numa divisão: os valores daquela divisão e o acesso à ficha na última coluna.
  * `<tr>`/`<td>` simples (sem as classes de TableRow/TableCell em cada célula); o material e a divisão vão no `<tr>`
  * para o StockEditor.
  */
@@ -715,7 +720,6 @@ function MaterialLine({
 }) {
   const { material } = line;
   const kinds = Object.values(line.conditions).filter((quantity) => (quantity ?? 0) > 0).length;
-  const stock = actions && material.tracking === "lot" && material.active && line.location_id;
   const cells: Record<ColumnId, () => React.ReactNode> = {
     estado: () => (
       <td>{condition(line.worst_condition, kinds > 1 ? conditionBreakdown(line.conditions) : undefined)}</td>
@@ -768,14 +772,7 @@ function MaterialLine({
     ),
   };
   return (
-    <tr
-      data-m={material.id}
-      data-l={stock ? line.location_id : undefined}
-      data-name={stock ? material.name : undefined}
-      data-path={stock ? (actions.pathOf.get(line.location_id) ?? "") : undefined}
-      data-cons={stock && material.consumable ? "" : undefined}
-      data-off={material.active ? undefined : ""}
-    >
+    <tr data-m={material.id} data-location={line.location_id || undefined} data-off={material.active ? undefined : ""}>
       {actions && (
         <td data-a="b">
           <input
@@ -790,6 +787,8 @@ function MaterialLine({
         <Link
           href={withBack(`/inventario/materiais/${material.id}`, back)}
           data-copy
+          data-material-sheet=""
+          aria-haspopup="dialog"
           draggable={false}
           className="hover:underline"
         >
@@ -811,20 +810,18 @@ function MaterialLine({
       {columns.map((id) => (
         <Fragment key={id}>{cells[id]()}</Fragment>
       ))}
-      {actions && (
-        <td data-a="b">
-          {stock && (
-            <button
-              type="button"
-              data-stock=""
-              aria-label={`Incluir ou remover: ${material.name}`}
-              title={`Incluir ou remover: ${material.name}`}
-            >
-              <SpriteIcon id="plus-minus" className="size-3" />
-            </button>
-          )}
-        </td>
-      )}
+      <td data-a="actions">
+        <button
+          type="button"
+          data-row-action=""
+          data-material-sheet=""
+          aria-haspopup="dialog"
+          aria-label={`Abrir ficha: ${material.name}`}
+          title="Abrir ficha"
+        >
+          <SpriteIcon id="sheet" className="size-4" />
+        </button>
+      </td>
     </tr>
   );
 }

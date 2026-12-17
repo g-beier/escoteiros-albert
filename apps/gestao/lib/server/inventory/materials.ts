@@ -106,6 +106,10 @@ export async function getForEdit(
   return { material: defaults as MaterialDefaults, hasStock };
 }
 
+export function convertToUnits(db: Db, materialId: string, expected: Record<string, [string, number]>) {
+  return rpc(db, "inventory_convert_to_units", { p_material_id: materialId, p_expected: expected });
+}
+
 /** Lotes com saldo, na ordem de entrada. */
 export async function lots(db: Db, materialId: string): Promise<Lot[]> {
   return rows<Lot>(
@@ -128,20 +132,6 @@ export async function openLots(
     db,
     (sql) => sql`
     select id, material_id, location_id, quantity, condition, expires_on, variant from public.inventory_lots where group_id = ${groupId} and quantity > 0`,
-  );
-}
-
-/** Lotes com saldo de um material numa divisão (diálogo ± da lista de Materiais, carregado ao abrir). */
-export async function openLotsAt(
-  db: Db,
-  materialId: string,
-  locationId: string,
-): Promise<Pick<Lot, "id" | "location_id" | "quantity" | "condition" | "expires_on" | "variant">[]> {
-  return rows(
-    db,
-    (sql) => sql`
-    select id, location_id, quantity, condition, expires_on, variant from public.inventory_lots
-    where material_id = ${materialId} and location_id = ${locationId} and quantity > 0`,
   );
 }
 

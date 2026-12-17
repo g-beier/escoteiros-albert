@@ -183,7 +183,7 @@ export function BulkSelection({
           title={`Dar baixa: ${count}`}
           submitLabel="Dar baixa em tudo"
           hidden={hidden("baixa")}
-          description={`Baixa de toda a quantidade de cada linha (lotes e peças daquela divisão). Para baixar só parte, use o ± da linha.${stockNote}`}
+          description={`Baixa de toda a quantidade de cada linha (lotes e peças daquela divisão). Para baixar só parte, abra a ficha do material.${stockNote}`}
         >
           <SelectField
             id="bulk-reason"

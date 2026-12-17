@@ -1,4 +1,7 @@
 {
+  "material_ja_controlado_por_peca": "Este material já é controlado por peça.",
+  "conversao_material_com_venda_vigente": "Este material tem uma venda vinculada a um lote que ainda pode receber devolução.",
+  "saldo_mudou_antes_da_conversao": "O saldo mudou. Confira a lista de lotes e tente novamente.",
   "a_acao_continua_e_acompanhada_nos_meses_escolhidos": "A ação contínua é acompanhada nos meses escolhidos",
   "a_acao_continua_nao_tem_prazo": "A ação contínua não tem prazo",
   "a_acao_de_um_evento_e_acompanhada_mes_a_mes_ate_o_evento": "A ação de um evento é acompanhada mês a mês até o evento",

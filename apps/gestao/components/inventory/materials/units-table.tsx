@@ -2,7 +2,7 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
@@ -103,13 +103,21 @@ export function AddUnitButton({
   locations,
   nextTag,
   familyCode,
+  locationId,
+  onChanged,
 }: {
   materialId: string;
   locations: Option[];
   nextTag: string | null;
   familyCode: string | null;
+  locationId?: string;
+  onChanged?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  function close(next: boolean) {
+    setOpen(next);
+    if (!next) onChanged?.();
+  }
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
@@ -118,14 +126,14 @@ export function AddUnitButton({
       {open && (
         <ActionDialog
           open
-          onOpenChange={setOpen}
+          onOpenChange={close}
           title="Adicionar peça"
           description="Entrada de uma peça deste material."
           action={addUnit}
           submitLabel="Adicionar"
           hidden={{ materialId }}
         >
-          <LocationField id="unit-new-location" locations={locations} />
+          <LocationField id="unit-new-location" locations={locations} defaultValue={locationId} />
           <IdentityFields prefix="unit-new" nextTag={nextTag} familyCode={familyCode} />
           <ConditionField id="unit-new-condition" defaultValue="bom" />
           <EntryFields prefix="unit-new" valueLabel="Valor estimado" />
@@ -142,6 +150,7 @@ export function UnitsTable({
   canEdit,
   nextTag,
   familyCode,
+  onChanged,
 }: {
   materialId: string;
   units: UnitRow[];
@@ -149,10 +158,13 @@ export function UnitsTable({
   canEdit: boolean;
   nextTag: string | null;
   familyCode: string | null;
+  onChanged?: () => void;
 }) {
   const [active, setActive] = useState<{ mode: Mode; unit: UnitRow } | null>(null);
   const close = (open: boolean) => {
-    if (!open) setActive(null);
+    if (open) return;
+    setActive(null);
+    onChanged?.();
   };
   const unit = active?.unit;
   /** Ações da unidade: no ⋯ e no clique direito da linha. */
@@ -230,7 +242,18 @@ export function UnitsTable({
                   </TableCell>
                   {canEdit && (
                     <TableCell>
-                      <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />
+                      <span className="flex items-center justify-end gap-1">
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title="Editar peça"
+                          onClick={() => setActive({ mode: "edit", unit: row })}
+                          aria-label={`Editar peça: ${label(row)}`}
+                        >
+                          <IconPencil aria-hidden />
+                        </Button>
+                        <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />
+                      </span>
                     </TableCell>
                   )}
                 </RowContextMenu>

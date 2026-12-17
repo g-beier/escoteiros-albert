@@ -16,12 +16,12 @@ import type { Lot, Movement, Unit } from "@/lib/inventory/model";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
-import { AddLotButton, Expiry, LotsTable } from "@/components/inventory/materials/lots-table";
+import { Expiry } from "@/components/inventory/materials/lots-table";
 import { ReviewNotice } from "@/components/inventory/materials/review-notice";
 import { ReviewButton } from "@/components/inventory/review";
 import { ReviewDetails } from "@/components/inventory/review-details";
 import { reviewMovements } from "../../movimentacoes/actions";
-import { AddUnitButton, UnitsTable } from "@/components/inventory/materials/units-table";
+import { MaterialStock } from "@/components/inventory/materials/material-stock";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   CONDITION_LABELS,
@@ -75,7 +75,6 @@ export default async function MaterialDetail({
       .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
   const lots = withPath(lotData);
   const units = withPath(unitData);
-  const activeUnits = units.filter((row) => !row.written_off_at).length;
   const unitLabel = new Map(units.map((row) => [row.id, row.tag ?? row.legacy_code ?? "peça"]));
   const locations = locationOptions(paths);
   const pending = movements.filter((row) => row.review_status === "para_revisar").length;
@@ -156,56 +155,17 @@ export default async function MaterialDetail({
         </PageHeader>
         {member.inventory.canWrite && !member.inventory.canReview && <ReviewNotice />}
 
-        <SectionCard>
-          <SectionHeader
-            title={isLot ? "Lotes" : "Peças"}
-            description={
-              isLot
-                ? "Cada lote é uma quantidade numa divisão, com condição, valor e validade próprios."
-                : "Cada peça tem divisão, condição e etiqueta próprias."
-            }
-          >
-            <SectionCount>
-              {isLot
-                ? `${lots.length} ${lots.length === 1 ? "lote" : "lotes"}`
-                : `${activeUnits} ${activeUnits === 1 ? "peça" : "peças"}`}
-            </SectionCount>
-            {member.inventory.canWrite &&
-              material.active &&
-              (isLot ? (
-                <AddLotButton materialId={id} locations={locations} canSell={member.inventory.canReview} />
-              ) : (
-                <AddUnitButton
-                  materialId={id}
-                  locations={locations}
-                  nextTag={nextTag}
-                  familyCode={material.family_code}
-                />
-              ))}
-          </SectionHeader>
-          {isLot ? (
-            <LotsTable
-              materialId={id}
-              materialName={material.name}
-              consumable={material.consumable}
-              lots={lots}
-              locations={locations}
-              canEdit={member.inventory.canWrite}
-              canSell={member.inventory.canReview}
-            />
-          ) : (
-            <UnitsTable
-              materialId={id}
-              units={units}
-              locations={locations}
-              canEdit={member.inventory.canWrite}
-              nextTag={nextTag}
-              familyCode={material.family_code}
-            />
-          )}
-        </SectionCard>
+        <MaterialStock
+          material={material}
+          lots={lots}
+          units={units}
+          locations={locations}
+          nextTag={nextTag}
+          canWrite={member.inventory.canWrite}
+          canReview={member.inventory.canReview}
+        />
 
-        <SectionCard>
+        <SectionCard id="historico">
           <SectionHeader title="Histórico">
             <SectionCount>
               {movements.length === 100

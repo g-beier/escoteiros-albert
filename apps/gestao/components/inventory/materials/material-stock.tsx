@@ -1,0 +1,82 @@
+import type { Option } from "@geas/ui/components/option-controls";
+import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
+import type { Lot, Material, Unit } from "@/lib/inventory/model";
+import { AddLotButton, LotsTable } from "./lots-table";
+import { AddUnitButton, UnitsTable } from "./units-table";
+
+export function MaterialStock({
+  material,
+  lots,
+  units,
+  locations,
+  nextTag,
+  canWrite,
+  canReview,
+  locationId,
+  onChanged,
+}: {
+  material: Material;
+  lots: (Lot & { path: string })[];
+  units: (Unit & { path: string })[];
+  locations: Option[];
+  nextTag: string | null;
+  canWrite: boolean;
+  canReview: boolean;
+  locationId?: string;
+  onChanged?: () => void;
+}) {
+  const isLot = material.tracking === "lot";
+  const count = isLot ? lots.length : units.filter((unit) => !unit.written_off_at).length;
+  const countLabel = isLot ? (count === 1 ? "lote" : "lotes") : count === 1 ? "peça" : "peças";
+  return (
+    <SectionCard>
+      <SectionHeader title={isLot ? "Lotes" : "Peças"}>
+        <SectionCount>
+          {count} {countLabel}
+        </SectionCount>
+        {canWrite &&
+          material.active &&
+          (isLot ? (
+            <AddLotButton
+              materialId={material.id}
+              locations={locations}
+              canSell={canReview}
+              locationId={locationId}
+              onChanged={onChanged}
+            />
+          ) : (
+            <AddUnitButton
+              materialId={material.id}
+              locations={locations}
+              nextTag={nextTag}
+              familyCode={material.family_code}
+              locationId={locationId}
+              onChanged={onChanged}
+            />
+          ))}
+      </SectionHeader>
+      {isLot ? (
+        <LotsTable
+          materialId={material.id}
+          materialName={material.name}
+          consumable={material.consumable}
+          lots={lots}
+          locations={locations}
+          canEdit={canWrite}
+          canSell={canReview}
+          onChanged={onChanged}
+        />
+      ) : (
+        <UnitsTable
+          materialId={material.id}
+          units={units}
+          locations={locations}
+          canEdit={canWrite}
+          nextTag={nextTag}
+          familyCode={material.family_code}
+          onChanged={onChanged}
+        />
+      )}
+    </SectionCard>
+  );
+}
