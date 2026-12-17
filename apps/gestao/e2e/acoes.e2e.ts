@@ -214,7 +214,7 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
     const organizer = calendar.getByRole("rowheader").first();
     // Dá altura à faixa do evento do cenário para exercitar a rolagem vertical.
     await organizer.evaluate((element) => {
-      element.style.minHeight = "800px";
+      element.style.minHeight = "1200px";
     });
     const month = calendar.getByRole("columnheader", { name: "Mês", exact: true });
     const saturdays = calendar.getByText("Sábados", { exact: true });
@@ -223,9 +223,15 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
     await scroller.evaluate((element) => element.scrollTo(400, 0));
     const appHeader = page.getByRole("banner");
     expect((await appHeader.boundingBox())!.x).toBeCloseTo(0);
-    await scroller.evaluate((element) => {
-      element.scrollTop = 400;
-    });
+    // Rola até passar do topo do calendário, seja qual for a altura do cabeçalho da página acima dele.
+    const top = await scroller.evaluate(
+      (element, table) => {
+        const offset = table!.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
+        element.scrollTop = Math.round(offset) + 200;
+        return element.scrollTop;
+      },
+      await calendar.elementHandle(),
+    );
     const [monthBox, saturdaysBox, serviceBox, organizerBox, appBox] = await Promise.all(
       [month, saturdays, service, organizer, appHeader].map((locator) => locator.boundingBox()),
     );
@@ -239,7 +245,7 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
     const cookieName = `geas-calendar-scroll-${year}-ano`;
     await expect
       .poll(async () => (await page.context().cookies(page.url())).find((cookie) => cookie.name === cookieName)?.value)
-      .toBe("400:400");
+      .toBe(`400:${top}`);
     await page.reload();
     await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBe(400);
     await page.goto(`/acoes/linha-do-tempo?ano=${year}&periodo=1s`);
