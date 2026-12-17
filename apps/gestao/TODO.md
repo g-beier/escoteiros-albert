@@ -88,16 +88,14 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
   adultos: continua.
 - **Registro rápido dos jovens** (`/rapido/frequencia`, Editores do Associados): seção em abas, sábado com setas
   (abre no último), chamada com caixas (marcada = OK; vazia = F ao salvar, menos FJ/?/– já lançados), "Todos
-  presentes", "Sem atividade". Grava só o que mudou. Sem sinal: a tela abre do cache (todas as seções do último
+  presentes", "Sem atividade". No celular, arrastar o nome também marca (direita OK, mais longe –; esquerda F,
+  mais longe FJ); na tela grande, botões OK | F | FJ | – em cada linha. Grava só o que mudou. Sem sinal: a tela abre do cache (todas as seções do último
   sábado) e a chamada vai para a fila (`frequencia`, com `base` por célula: se a grade mudou, "Enviar por cima").
 
 **Falta:**
 1. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
 2. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
 3. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
-4. **Registro rápido dos jovens com swipe** (pedido na homologação, 2026-12-14): em cada linha, arrastar para um
-   lado marca presença e para o outro, falta. Curto: OK / F (os padrões). Puxando mais: aparecem as outras
-   marcas do mesmo lado, `–` (não estava) junto do OK e FJ junto do F. Substitui ou complementa as caixas.
 
 Aguardando (não fazer ainda): contagem de presentes; Regra 173 (≤ 70% em 12
 meses) fora: nada calculado nem sugerido para a vida escoteira.
