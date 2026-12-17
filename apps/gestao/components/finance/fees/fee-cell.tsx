@@ -313,7 +313,7 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
         <div className="grid gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <Label htmlFor={noteId}>Observação</Label>
-            <span className="text-[11px] text-muted-foreground" aria-live="polite">
+            <span className="text-xs text-muted-foreground" aria-live="polite">
               {saveState === "saving" ? "Salvando…" : saveState === "saved" ? "Salvo!" : ""}
             </span>
           </div>

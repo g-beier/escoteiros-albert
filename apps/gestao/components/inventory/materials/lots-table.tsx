@@ -151,10 +151,10 @@ export function LotsTable({
                   <TableCell className={cn("whitespace-normal")}>
                     {row.path}
                     {row.variant && (
-                      <span className="block text-[11px] text-muted-foreground">Variação: {row.variant}</span>
+                      <span className="block text-xs text-muted-foreground">Variação: {row.variant}</span>
                     )}
                     {row.for_sale && (
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary">
+                      <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-primary">
                         <IconShoppingBag className="size-3.5" aria-hidden /> À venda ·{" "}
                         {row.sale_price_cents != null ? (
                           <span className="num">{formatCents(row.sale_price_cents)}</span>
@@ -181,7 +181,7 @@ export function LotsTable({
                   <TableCell>
                     {ORIGIN_LABELS[row.origin]}
                     {row.acquired_on && (
-                      <span className="block num text-[11px] text-muted-foreground">{dateBR(row.acquired_on)}</span>
+                      <span className="block num text-xs text-muted-foreground">{dateBR(row.acquired_on)}</span>
                     )}
                   </TableCell>
                   <TableCell className={cn("max-w-72 whitespace-pre-line text-muted-foreground")}>

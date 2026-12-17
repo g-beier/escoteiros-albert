@@ -860,7 +860,7 @@ const FeeLine = memo(function FeeLine({
         >
           {upperCaseName(row.associate.name)}
         </span>
-        <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
           {isScoutBranch(row.associate.branch) ? branchLabels[row.associate.branch] : row.associate.branch}
           {row.associate.section && ` · ${row.associate.section}`}
           {row.associate.patrol && ` › ${row.associate.patrol}`}

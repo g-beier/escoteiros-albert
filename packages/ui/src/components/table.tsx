@@ -59,7 +59,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
       className={cn(
         // Cabeçalho igual em todos os módulos: rótulo pequeno em caixa alta, cor secundária. py-0 anula o padding do
         // `th` legado (theme.css), que deixava o cabeçalho mais alto que o h-8.
-        "h-8 px-3 py-0 text-left align-middle text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase [&:has([role=checkbox])]:pr-0",
+        "h-8 px-3 py-0 text-left align-middle text-[12px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}

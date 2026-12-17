@@ -193,7 +193,7 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
     return "Ação excluída.";
   });
   const back = text(formData, "voltar");
-  if (!result.error && back.startsWith("/acoes")) redirect(back);
+  if (!result.error && back === "/acoes/lista") redirect(back, "replace");
   return result;
 }
 
@@ -587,6 +587,7 @@ export async function saveArea(_previous: ActionResult, formData: FormData): Pro
       short: required(formData, "short", "a sigla", 16),
       color: isAreaColor(color) ? color : null,
       memberIds: ids(formData, "member"),
+      memberOrder: flag(formData, "memberOrderChanged") ? ids(formData, "memberOrder") : null,
       controlDirectorates,
       homeAlertModules,
     });

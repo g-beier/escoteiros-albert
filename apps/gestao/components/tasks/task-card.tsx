@@ -1,23 +1,49 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  IconCalendarEvent,
+  IconCalendarMonth,
+  IconCircleDashedCheck,
+  IconHistory,
+  IconRepeat,
+  type Icon,
+} from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { cn } from "@geas/ui/lib/utils";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { deleteTask } from "@/app/(acoes)/acoes/actions";
 import { RowActionsButton } from "@/components/shell/row-actions";
-import { CheckGrid } from "@/components/tasks/check-grid";
+import { CheckGrid, isSingleBox } from "@/components/tasks/check-grid";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
-import type { MonthCard } from "@/lib/tasks/monthly";
+import { responsibleGroups, type MonthCard } from "@/lib/tasks/monthly";
 import type { TaskState } from "@/lib/tasks/periods";
 import { monthName } from "@/lib/tasks/dates";
 import { taskEventContext } from "@/lib/tasks/labels";
-import { taskPendingFields, type TaskRow } from "@/lib/tasks/model";
+import { TASK_KIND_LABELS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 /** Cartão de acompanhamento com o que quem está logado pode fazer nele. */
 export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
+
+const LABEL = "flex shrink-0 items-center bg-muted px-3 text-xs font-semibold text-muted-foreground uppercase";
+
+/**
+ * Colunas do grupo pela largura dele (container query): estreito, só a ação (Data e Origem vão embaixo dela); largo,
+ * ação | Data | Origem | ⋯ com Data e Origem de largura fixa, alinhadas entre os grupos (13rem, 16rem no bem largo).
+ */
+const COLUMNS =
+  "@5xl:grid @5xl:grid-cols-[minmax(0,1fr)_13rem_13rem_2.5rem] @6xl:grid-cols-[minmax(0,1fr)_16rem_16rem_2.5rem]";
+
+/** Ícone do tipo antes do título: classifica a linha sem disputar com ela (o nome do tipo só no hover). */
+const KIND_ICONS: Record<TaskKind, Icon> = {
+  evento: IconCalendarEvent,
+  mes: IconCalendarMonth,
+  continua: IconRepeat,
+  sem_data: IconCircleDashedCheck,
+};
 
 const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>> = {
   atrasada: { label: "Atrasada", variant: "destructive" },
@@ -26,10 +52,9 @@ const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destruct
 };
 
 /**
- * Exclusão de uma ação sem sair da tela (a de um evento leva só o acompanhamento, o evento fica). `onDeleted` roda
- * quando o servidor confirma (a janela do Calendário fecha).
+ * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso.
  */
-export function useDeleteTask(onDeleted?: () => void) {
+export function useDeleteTask(onDeleted?: () => void, deleteRedirect?: string) {
   const [result, remove, removing] = useActionState(deleteTask, {});
   useActionToast(result);
   const done = useRef(onDeleted);
@@ -58,6 +83,7 @@ export function useDeleteTask(onDeleted?: () => void) {
     if (!confirmed) return;
     const form = new FormData();
     form.set("taskId", task.id);
+    if (deleteRedirect) form.set("voltar", deleteRedirect);
     startTransition(() => remove(form));
   };
   return { onDelete, removing };
@@ -88,12 +114,106 @@ export function TaskEditDialog({
   );
 }
 
+/** Ícone do tipo da ação, com o nome para o leitor de tela e no hover (no toque não abre: o tipo é secundário). */
+function KindIcon({ kind }: { kind: TaskKind }) {
+  const KindGlyph = KIND_ICONS[kind];
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="mt-0.5 flex shrink-0 text-muted-foreground" />}>
+        <KindGlyph className="size-4" aria-hidden />
+        <span className="sr-only">{TASK_KIND_LABELS[kind]}: </span>
+      </TooltipTrigger>
+      <TooltipContent>{TASK_KIND_LABELS[kind]}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Observação da ação: até duas linhas; "mais" abre o resto quando não coube. */
+function ClampedNotes({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, text]);
+  return (
+    <div className="mt-1 max-w-[75ch]">
+      <p
+        ref={ref}
+        className={cn("m-0 text-sm leading-relaxed whitespace-pre-line text-foreground", !open && "line-clamp-2")}
+        data-copy
+      >
+        <span className="sr-only">Observação: </span>
+        {text}
+      </p>
+      {(overflows || open) && (
+        <button
+          type="button"
+          className="mt-0.5 text-xs font-medium text-primary hover:underline"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "menos" : "mais"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
- * O cartão de uma ação, igual no Acompanhamento, na Lista, na página da ação e na janela do Calendário: responsável
- * colorido, o que é, a data e a origem; o menu ⋯ (editar, abrir, excluir) para quem pode editar; embaixo, a grade do
- * acompanhamento.
+ * Grupo de responsável, como no Doc 04: a faixa com quem responde (colorida) e os rótulos Data e Origem uma vez só;
+ * embaixo, uma linha por ação. A página da ação, a Lista e o Calendário usam o mesmo grupo com uma linha.
  */
-export function TaskCardView({
+export function ResponsibleGroupView({
+  responsible,
+  fill,
+  pending = false,
+  label,
+  children,
+}: {
+  responsible: string;
+  fill: string;
+  /** Responsável a definir: o nome em vermelho. */
+  pending?: boolean;
+  /** Nome do grupo para o leitor de tela (padrão: "Responsável: …"). */
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="@container overflow-hidden surface" aria-label={label ?? `Responsável: ${responsible}`}>
+      <div className={cn("flex border-b", COLUMNS)}>
+        <div className="flex min-w-0 items-stretch">
+          <span className={LABEL}>Responsável</span>
+          <span
+            className={cn("flex min-w-0 items-center px-3 py-1.5 text-sm font-bold", pending && "text-destructive")}
+            style={{ background: fill }}
+            title={pending ? "Responsável a definir" : undefined}
+          >
+            <span className="truncate">{responsible}</span>
+            {pending && <span className="sr-only"> (a definir)</span>}
+          </span>
+        </div>
+        <span className={cn(LABEL, "hidden justify-center @5xl:flex")}>Data</span>
+        <span className={cn(LABEL, "hidden justify-center @5xl:flex")}>Origem</span>
+        <span className="hidden bg-muted @5xl:block" aria-hidden />
+      </div>
+      <div className="divide-y">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * Uma ação dentro do grupo: ícone do tipo, título, selos e a observação; Data e Origem nas colunas fixas; o menu ⋯
+ * (editar, abrir, excluir) para quem pode editar. A caixa única vai na mesma linha, colada à Data; as faixas de meses,
+ * etapas ou seções descem para baixo, alinhadas à direita.
+ */
+export function TaskRowView({
   card,
   onEdit,
   onDelete,
@@ -120,86 +240,133 @@ export function TaskCardView({
   const eventContext = taskEventContext(task);
   const badge = STATE_BADGE[card.state];
   const pending = taskPendingFields(task);
+  const notes = task.notes?.trim();
+  const single = isSingleBox(card);
+  const menu = card.canEdit ? (
+    <RowActionsButton
+      label={`Mais ações de ${task.title}`}
+      groups={[
+        [
+          onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
+          showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
+        ],
+        [
+          {
+            label: followsEvent ? "Excluir acompanhamento…" : "Excluir ação…",
+            destructive: true,
+            disabled: !onDelete,
+            onSelect: onDelete,
+          },
+        ],
+      ]}
+    />
+  ) : null;
+  const date = (
+    <span
+      className={cn("num font-semibold text-primary", pending.has("data") && "text-destructive")}
+      title={pending.has("data") ? "Data a definir" : undefined}
+    >
+      {card.date || "—"}
+      {pending.has("data") && <span className="sr-only"> (a definir)</span>}
+    </span>
+  );
+  const origin = <span className="text-primary">{card.origin || "—"}</span>;
+  const grid = (
+    <CheckGrid
+      card={card}
+      canMark={card.canMark}
+      canReview={canReview}
+      userId={userId}
+      onSaved={onSaved}
+      className={single ? "p-0" : undefined}
+    />
+  );
+  // primeira linha (ícone, título, caixa única, Data, Origem, ⋯) com a altura da caixa: tudo alinhado por ela
+  const line = "flex min-h-[1.875rem] items-center";
   return (
-    <article className="overflow-hidden surface" aria-label={task.title}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-        <div className="flex min-w-0 items-stretch">
-          <span className="flex items-center bg-muted px-3 text-[11px] font-semibold text-muted-foreground uppercase">
-            Responsável
-          </span>
-          <span
-            className={cn(
-              "flex min-w-0 items-center px-3 py-1.5 text-sm font-bold",
-              pending.has("responsavel") && "text-destructive",
-            )}
-            style={{ background: card.fill }}
-            title={pending.has("responsavel") ? "Responsável a definir" : undefined}
-          >
-            <span className="truncate">{card.responsible}</span>
-            {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
-          </span>
+    <article className={COLUMNS} aria-label={task.title}>
+      <div className="min-w-0 px-3 py-2.5">
+        <div className="flex items-start gap-3">
+          {/* a caixa única fica ao lado do título; quando o título ficaria estreito demais (celular), desce */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-2">
+              <span className={line}>
+                <KindIcon kind={task.kind} />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                <h3 className="m-0 py-1 text-base leading-snug font-semibold text-primary" data-copy>
+                  {task.title}
+                </h3>
+                {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
+                {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+                {card.openSince && card.state === "em_dia" && (
+                  <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
+                    <IconHistory data-icon="inline-start" aria-hidden />
+                    Em aberto desde {monthName(card.openSince).slice(0, 3).toLowerCase()}.
+                  </Badge>
+                )}
+              </div>
+            </div>
+            {single && <div className="ml-auto shrink-0">{grid}</div>}
+          </div>
+          {menu && <span className={cn(line, "-mr-1.5 shrink-0 @5xl:hidden")}>{menu}</span>}
         </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Data
-        </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Origem
+        {/* embaixo da linha do título, na largura toda da ação (também sob a caixa única) */}
+        <div className="pl-6">
+          {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
+          {notes && <ClampedNotes text={notes} />}
+          {/* estreito: Data e Origem embaixo da ação, com o rótulo */}
+          <p className="m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm @5xl:hidden">
+            <span>
+              <span className="text-xs text-muted-foreground uppercase">Data </span>
+              {date}
+            </span>
+            <span>
+              <span className="text-xs text-muted-foreground uppercase">Origem </span>
+              {origin}
+            </span>
+          </p>
         </div>
       </div>
-      <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-        <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-          <div className="min-w-0">
-            <h3 className="m-0 text-base font-bold text-primary italic" data-copy>
-              {task.title}
-            </h3>
-            {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
-          </div>
-          {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
-          {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-          {card.openSince && card.state === "em_dia" && (
-            <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
-              Em aberto desde {monthName(card.openSince).slice(0, 3).toLowerCase()}.
-            </Badge>
-          )}
-          <div className="ml-auto flex shrink-0 items-center">
-            {card.canEdit && (
-              <RowActionsButton
-                label={`Mais ações de ${task.title}`}
-                groups={[
-                  [
-                    onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
-                    showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
-                  ],
-                  [
-                    {
-                      label: followsEvent ? "Excluir acompanhamento…" : "Excluir ação…",
-                      destructive: true,
-                      disabled: !onDelete,
-                      onSelect: onDelete,
-                    },
-                  ],
-                ]}
-              />
-            )}
-          </div>
-        </div>
-        <div className="flex items-center px-3 pb-2 num text-sm font-semibold text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Data: </span>
-          {/* rótulos longos ("A cada ciclo de programa") quebram em duas linhas: juntas e centralizadas */}
-          <span
-            className={cn("text-center leading-tight", pending.has("data") && "text-destructive")}
-            title={pending.has("data") ? "Data a definir" : undefined}
-          >
-            {card.date || "—"}
-            {pending.has("data") && <span className="sr-only"> (a definir)</span>}
-          </span>
-        </div>
-        <div className="flex items-center px-3 pb-2 text-sm text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Origem: </span>
-          {card.origin || "—"}
-        </div>
+      {/* Data e Origem no alto, na altura da linha do título; sem fio vertical (as colunas fixas já alinham) */}
+      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @5xl:block">
+        <div className={cn(line, "justify-center")}>{date}</div>
       </div>
-      <CheckGrid card={card} canMark={card.canMark} canReview={canReview} userId={userId} onSaved={onSaved} />
+      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @5xl:block">
+        <div className={cn(line, "justify-center")}>{origin}</div>
+      </div>
+      <div className="hidden py-2.5 @5xl:block">
+        <div className={cn(line, "justify-center")}>{menu}</div>
+      </div>
+      {!single && <div className="@5xl:col-span-4">{grid}</div>}
     </article>
   );
+}
+
+/** Uma ação sozinha (janela do Calendário): o grupo do responsável dela com uma linha. */
+export function TaskCardView(props: Parameters<typeof TaskRowView>[0]) {
+  const { card } = props;
+  return (
+    <ResponsibleGroupView
+      responsible={card.responsible}
+      fill={card.fill}
+      pending={taskPendingFields(card.task).has("responsavel")}
+    >
+      <TaskRowView {...props} />
+    </ResponsibleGroupView>
+  );
+}
+
+/** Cartões em grupos de responsável (Acompanhamento, Lista, página da ação). */
+export function TaskGroups({ cards, renderRow }: { cards: TaskCard[]; renderRow: (card: TaskCard) => ReactNode }) {
+  return responsibleGroups(cards).map((group) => (
+    <ResponsibleGroupView
+      key={group.key}
+      responsible={group.responsible}
+      fill={group.fill}
+      pending={group.cards.every((c) => taskPendingFields(c.task).has("responsavel"))}
+    >
+      {group.cards.map(renderRow)}
+    </ResponsibleGroupView>
+  ));
 }

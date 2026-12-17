@@ -129,18 +129,18 @@ export function CategoryPicker({
                 className="flex min-w-0 flex-1 items-baseline gap-2"
                 style={{ paddingLeft: `${item.depth * 1.1}rem` }}
               >
-                <span className={cn("w-10 shrink-0 text-right num text-[11px]", toneClass(item.kind))}>
+                <span className={cn("w-10 shrink-0 text-right num text-xs", toneClass(item.kind))}>
                   {item.code ?? "—"}
                 </span>
                 <span className={cn("truncate", item.isGroup && "font-semibold")}>{item.name}</span>
                 {item.isGroup && (
-                  <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">grupo</span>
+                  <span className="shrink-0 rounded bg-muted px-1 text-xs text-muted-foreground">grupo</span>
                 )}
                 {!item.active && (
-                  <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">inativa</span>
+                  <span className="shrink-0 rounded bg-muted px-1 text-xs text-muted-foreground">inativa</span>
                 )}
                 {item.depth >= 1 && (
-                  <span className="ml-auto hidden truncate text-[11px] text-muted-foreground sm:inline">
+                  <span className="ml-auto hidden truncate text-xs text-muted-foreground sm:inline">
                     {item.path.split(" › ").slice(0, -1).join(" › ")}
                   </span>
                 )}

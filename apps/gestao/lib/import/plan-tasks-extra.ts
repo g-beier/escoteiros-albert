@@ -292,11 +292,7 @@ export function planTaskAreas(file: ReadFile, ctx: PlanContext): PlannedFile {
     };
     const changes: Change[] = [];
     const compare = compareInto(changes);
-    const memberText = (ids: string[]) =>
-      ids
-        .map((id) => adultLabel(known.tasks, id))
-        .sort()
-        .join("; ");
+    const memberText = (ids: string[]) => ids.map((id) => adultLabel(known.tasks, id)).join("; ");
     const directorateText = (values: string[]) =>
       values
         .map((value) => showChoice(DIRECTORATE_CHOICES, value))

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
@@ -86,12 +87,49 @@ function useQueuedMarks(userId: string | undefined) {
  * Sem sinal (com `userId`), a marca vai para a fila do aparelho (lib/offline-queue.ts, `kind: "marca"`, com a marca
  * que a pessoa viu como `base`) e a caixa mostra o valor da fila com contorno tracejado até ser enviada.
  */
+/** Acima disto o nome da etapa não cabe em duas linhas da coluna: corta com reticências e mostra inteiro no hover/foco. */
+const LONG_LABEL = 20;
+
+/** Nome da coluna (mês ou etapa) em até duas linhas; o longo ("CONFERÊNCIA DO PERCENTUAL ANUAL") abre num tooltip. */
+function ColumnLabel({ label }: { label: string }) {
+  if (label.length <= LONG_LABEL) return <span className="line-clamp-2 hyphens-auto">{label}</span>;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            tabIndex={0}
+            className="line-clamp-2 cursor-help rounded-sm hyphens-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        }
+      >
+        {label}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64 justify-center text-center">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Uma caixa só (um período, sem linhas de seção ou pessoa): vai na mesma linha do título, colada à Data (Doc 04). */
+export function isSingleBox(card: Pick<MonthCard, "columns" | "rows">) {
+  return card.columns.length === 1 && card.rows.length === 1 && !card.rows[0].label;
+}
+
+/** Seções (ou pessoas) num período só: uma faixa "ALCATEIA [ ] TROPA ESCOTEIRA [ ] …" no lugar da matriz. */
+const isStrip = (card: Pick<MonthCard, "columns" | "rows">) =>
+  card.columns.length === 1 && card.rows.length > 1 && card.rows.some((r) => r.label);
+
+/** Etapas de uma linha só (grupo): "2º BIMESTRE [ ] 3º BIMESTRE [ ] …", o nome ao lado da caixa (Doc 04). */
+const isStageStrip = (card: Pick<MonthCard, "columns" | "rows">) =>
+  card.rows.length === 1 && !card.rows[0].label && card.columns.length > 1 && card.columns.every((c) => c.stageId);
+
 export function CheckGrid({
   card,
   canMark,
   canReview = false,
   userId,
   onSaved,
+  className = "px-3 pt-1 pb-3",
 }: {
   card: MonthCard;
   canMark: boolean;
@@ -100,14 +138,140 @@ export function CheckGrid({
   userId?: string;
   /** Depois de cada gravação com sinal (a janela do Calendário pede o cartão de novo). */
   onSaved?: () => void;
+  /** Respiro em volta da grade (a caixa única na linha do título vai sem). */
+  className?: string;
 }) {
   const { columns, rows, cells } = card;
   const today = useToday(card.today);
   const queued = useQueuedMarks(userId);
   const hasHeader = columns.some((c) => c.label || c.sub);
   const hasRowLabels = rows.some((r) => r.label);
+  const cellAt = (r: number, i: number) => {
+    const row = rows[r];
+    const c = columns[i];
+    return (
+      <Cell
+        userId={userId}
+        onSaved={onSaved}
+        queued={
+          queued.get(
+            keyOf({
+              taskId: card.task.id,
+              period: c.period,
+              stageId: c.stageId,
+              sectionId: row.sectionId,
+              associateId: row.associateId,
+            }),
+          ) ?? null
+        }
+        card={card}
+        period={c.period}
+        stageId={c.stageId}
+        sectionId={row.sectionId}
+        associateId={row.associateId}
+        cell={cells[r][i]}
+        label={[row.label, c.label].filter(Boolean).join(", ") || card.task.title}
+        canMark={canMark && !cells[r][i].na}
+        canReview={canReview}
+        today={today}
+      />
+    );
+  };
+  if (isSingleBox(card)) {
+    const column = columns[0];
+    const period = [column.label, column.sub].filter(Boolean).join(" · ");
+    // caixa única na linha do título: o período à esquerda dela, para a caixa ficar na altura do título
+    return (
+      <div className={cn("flex items-center gap-2", className)}>
+        {period && (
+          <span
+            className={cn(
+              "text-xs leading-tight font-medium uppercase",
+              column.current ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {period}
+          </span>
+        )}
+        <div
+          className="relative w-24 border border-foreground/30 text-center text-xs"
+          style={{ background: rows[0].fill ?? column.fill ?? card.fill }}
+          role="group"
+          aria-label={`Acompanhamento: ${card.task.title}`}
+        >
+          {cellAt(0, 0)}
+        </div>
+      </div>
+    );
+  }
+  if (isStrip(card) || isStageStrip(card)) {
+    const bySection = isStrip(card);
+    const column = columns[0];
+    // seções num período: o nome de cada seção; etapas numa linha: o nome de cada etapa (os meses no hover)
+    const pairs = bySection
+      ? rows.map((row, r) => ({
+          key: row.key,
+          label: row.label,
+          title: undefined,
+          upper: !row.associateId,
+          current: false,
+          fill: row.fill ?? column.fill ?? card.fill,
+          cell: cellAt(r, 0),
+        }))
+      : columns.map((c, i) => ({
+          key: c.key,
+          label: c.label,
+          title: c.sub,
+          upper: true,
+          current: c.current,
+          fill: rows[0].fill ?? c.fill ?? card.fill,
+          cell: cellAt(0, i),
+        }));
+    const period = bySection ? [column.label, column.sub].filter(Boolean).join(" · ") : "";
+    // pela largura do grupo (container query): estreito, um par por linha como a matriz; largo, todos numa linha
+    return (
+      <div className={className} role="group" aria-label={`Acompanhamento: ${card.task.title}`}>
+        <div className="flex flex-col items-end @3xl:flex-row @3xl:flex-wrap @3xl:items-center @3xl:justify-end @3xl:gap-x-5 @3xl:gap-y-1.5">
+          {/* o período da faixa abre a linha (estreito: em cima da coluna) */}
+          {period && (
+            <span
+              className={cn(
+                "mb-1 text-xs leading-tight font-medium uppercase @3xl:mb-0",
+                column.current ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {period}
+            </span>
+          )}
+          {pairs.map((pair, i) => (
+            <div key={pair.key} className="flex items-center">
+              <span
+                className={cn(
+                  "pr-2 text-right text-xs font-semibold whitespace-nowrap",
+                  pair.upper ? "uppercase" : "normal-case",
+                  !bySection && !pair.current && "text-muted-foreground",
+                )}
+                title={pair.title}
+              >
+                {pair.label}
+              </span>
+              <div
+                className={cn(
+                  "relative w-24 border border-foreground/30 text-center text-xs",
+                  i > 0 && "max-@3xl:-mt-px",
+                )}
+                style={{ background: pair.fill }}
+              >
+                {pair.cell}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="overflow-x-auto px-3 pt-1 pb-3">
+    <div className={cn("overflow-x-auto", className)}>
       <table
         className="ml-auto w-auto min-w-0 border-separate border-spacing-0 text-xs"
         aria-label={`Acompanhamento: ${card.task.title}`}
@@ -121,13 +285,13 @@ export function CheckGrid({
                   key={c.key}
                   scope="col"
                   className={cn(
-                    "w-24 max-w-24 min-w-24 border-0 bg-transparent px-1 py-1 text-center align-bottom text-[11px] leading-tight font-medium uppercase",
+                    "w-24 max-w-24 min-w-24 border-0 bg-transparent px-1 py-1 text-center align-bottom text-xs leading-tight font-medium uppercase",
                     !c.sub && "whitespace-nowrap",
                     c.current ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {c.label}
-                  {c.sub && <span className="block text-[11px] font-normal text-muted-foreground">{c.sub}</span>}
+                  <ColumnLabel label={c.label} />
+                  {c.sub && <span className="block text-xs font-normal text-muted-foreground">{c.sub}</span>}
                 </th>
               ))}
             </tr>
@@ -140,7 +304,7 @@ export function CheckGrid({
                 <th
                   scope="row"
                   className={cn(
-                    "border-0 bg-transparent py-1 pr-3 pl-2 text-right text-[11px] font-semibold whitespace-nowrap",
+                    "border-0 bg-transparent py-1 pr-3 pl-2 text-right text-xs font-semibold whitespace-nowrap",
                     row.associateId ? "normal-case" : "uppercase",
                   )}
                 >
@@ -157,31 +321,7 @@ export function CheckGrid({
                   )}
                   style={{ background: row.fill ?? c.fill ?? card.fill }}
                 >
-                  <Cell
-                    userId={userId}
-                    onSaved={onSaved}
-                    queued={
-                      queued.get(
-                        keyOf({
-                          taskId: card.task.id,
-                          period: c.period,
-                          stageId: c.stageId,
-                          sectionId: row.sectionId,
-                          associateId: row.associateId,
-                        }),
-                      ) ?? null
-                    }
-                    card={card}
-                    period={c.period}
-                    stageId={c.stageId}
-                    sectionId={row.sectionId}
-                    associateId={row.associateId}
-                    cell={cells[r][i]}
-                    label={[row.label, c.label].filter(Boolean).join(", ") || card.task.title}
-                    canMark={canMark && !cells[r][i].na}
-                    canReview={canReview}
-                    today={today}
-                  />
+                  {cellAt(r, i)}
                 </td>
               ))}
             </tr>
@@ -512,7 +652,7 @@ function Cell({
               />
               <p
                 id={`${id}-done-help`}
-                className={cn("m-0 text-[11px]", dateError ? "font-medium text-destructive" : "text-muted-foreground")}
+                className={cn("m-0 text-xs", dateError ? "font-medium text-destructive" : "text-muted-foreground")}
               >
                 {dateError ??
                   (value === "na" ? "“-----” não leva data." : "Data futura fica prevista, para confirmar depois.")}
@@ -543,7 +683,7 @@ function Cell({
                 Limpar
               </Button>
               <div className="flex items-center gap-2">
-                <span role="status" className="text-[11px] text-muted-foreground">
+                <span role="status" className="text-xs text-muted-foreground">
                   {/* "Salvando…" só com o envio em andamento; durante a espera (digitando) e antes do 1º envio, nada; "Salvo!" quando tudo foi */}
                   {pending ? "Salvando…" : unsaved ? "" : sentOnce ? "Salvo!" : ""}
                 </span>

@@ -35,15 +35,20 @@ export function ConfirmDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onAnswer(false)}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 isolate z-50 bg-black/60 duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        {/* forceRender: dentro de outra janela (o "Descartar?" de um cadastro) o Base UI não desenharia o fundo, e a
+            pergunta ficava branca sobre a janela branca, sem separação */}
+        <DialogPrimitive.Backdrop
+          forceRender
+          className="fixed inset-0 isolate z-50 bg-black/60 duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+        />
         <DialogPrimitive.Popup
           role="alertdialog"
           initialFocus={options?.destructive ? cancelRef : confirmRef}
-          className="fixed top-1/2 left-1/2 z-50 grid w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3 rounded-xl bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0"
+          className="fixed top-1/2 left-1/2 z-50 grid w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3 rounded-xl bg-popover p-4 text-xs/relaxed text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0"
         >
           {options && (
             <>
-              <DialogPrimitive.Title className="m-0 font-heading text-sm font-medium">
+              <DialogPrimitive.Title className="m-0 font-heading text-sm font-semibold">
                 {options.title}
               </DialogPrimitive.Title>
               {options.description && (
@@ -59,7 +64,11 @@ export function ConfirmDialog({
                   ref={confirmRef}
                   type="button"
                   variant={options.destructive ? "destructive" : "default"}
-                  className={cn(options.destructive && "font-semibold")}
+                  // a última palavra antes de perder algo: vermelho cheio, não o tom suave das ações de linha
+                  className={cn(
+                    options.destructive &&
+                      "bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90",
+                  )}
                   onClick={() => onAnswer(true)}
                 >
                   {options.confirmLabel}

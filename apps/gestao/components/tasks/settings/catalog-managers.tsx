@@ -26,7 +26,7 @@ import { ActionDialog, type FormAction } from "@/components/shell/action-dialog"
 import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowContextMenu } from "@/components/shell/row-actions";
 import { ColorSwatches } from "@/components/tasks/color-swatches";
-import { adultOption, Field, MultiPicker } from "@/components/tasks/fields";
+import { adultOption, Field, MultiPicker, PickerOrder } from "@/components/tasks/fields";
 import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
 import { HOME_ALERT_MODULES, HOME_ALERT_MODULE_LABELS } from "@/lib/tasks/home-alert-modules";
 import { areaFill } from "@/lib/tasks/labels";
@@ -371,13 +371,12 @@ export function AreasManager({
                   )}
                 </TableCell>
                 <TableCell className="px-1.5 text-xs sm:px-3">
-                  {a.sectionId ? (
-                    <span className="block truncate text-muted-foreground" title="Escotistas da seção">
-                      Escotistas da seção
-                    </span>
-                  ) : a.membersFrom ? (
+                  {a.sectionId || a.membersFrom ? (
                     <span className="block max-w-96 truncate normal-case" title={members}>
-                      <span className="text-muted-foreground">{AREA_MEMBERS_FROM_LABELS[a.membersFrom]}:</span>{" "}
+                      <span className="text-muted-foreground">
+                        {a.sectionId ? "Escotistas da seção" : a.membersFrom && AREA_MEMBERS_FROM_LABELS[a.membersFrom]}
+                        :
+                      </span>{" "}
                       {members || "ninguém hoje"}
                     </span>
                   ) : a.memberIds.length ? (
@@ -425,6 +424,11 @@ function AreaDialog({
   onClose: () => void;
 }) {
   const [color, setColor] = useState<string>(area?.color ?? (area?.sectionId ? "" : "azul"));
+  const automatic = !!(area?.sectionId || area?.membersFrom);
+  const activeAdults = adults.filter((a) => a.active).map((a) => adultOption(a));
+  const [memberOrder, setMemberOrder] = useState<typeof activeAdults | null>(null);
+  const automaticMembers =
+    memberOrder ?? (area?.memberIds ?? []).flatMap((id) => activeAdults.filter((option) => option.value === id));
   return (
     <ActionDialog
       open
@@ -434,7 +438,7 @@ function AreaDialog({
         area?.sectionId
           ? "Área de uma seção: os escotistas ativos dela já são membros."
           : area?.membersFrom
-            ? `Área do sistema: os membros são os ${area.membersFrom === "dirigente" ? "dirigentes" : "escotistas"} com função ativa no Associados, sem lista para escolher.`
+            ? `Área do sistema: os membros são os ${area.membersFrom === "dirigente" ? "dirigentes" : "escotistas"} com função ativa no Associados.`
             : undefined
       }
       action={saveArea}
@@ -453,37 +457,42 @@ function AreaDialog({
       <Field id="area-name" name="name" label="Nome" className="sm:col-span-2">
         <Input id="area-name" name="name" defaultValue={area?.name} maxLength={60} required />
       </Field>
-      {area?.membersFrom ? (
-        <p className="m-0 text-sm sm:col-span-2">
-          <span className="font-medium">Membros: </span>
-          <span className="text-muted-foreground">
-            {area.memberIds.length
-              ? area.memberIds
-                  .map((id) => adults.find((a) => a.id === id))
-                  .filter((a) => a !== undefined)
-                  .map((a) => personShortName(a.name, a.nickname))
-                  .join(", ")
-              : "ninguém hoje"}
-          </span>
-        </p>
+      {automatic ? (
+        <fieldset className="grid gap-2 sm:col-span-2">
+          <legend className="mb-1.5 text-sm font-medium">Membros automáticos</legend>
+          {automaticMembers.length > 0 ? (
+            <PickerOrder items={automaticMembers} onChange={setMemberOrder} />
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Ninguém hoje.</p>
+          )}
+          {automaticMembers.length > 1 && (
+            <p className="m-0 text-xs text-muted-foreground">Arraste pela alça para mudar a ordem.</p>
+          )}
+          {memberOrder && (
+            <>
+              <input type="hidden" name="memberOrderChanged" value="1" />
+              {memberOrder.map((option) => (
+                <input key={option.value} type="hidden" name="memberOrder" value={option.value} />
+              ))}
+            </>
+          )}
+        </fieldset>
       ) : (
-        !area?.sectionId && (
-          <Field
+        <Field
+          id="area-members"
+          name="member"
+          label="Membros vinculados"
+          className="sm:col-span-2"
+          hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
+        >
+          <MultiPicker
             id="area-members"
             name="member"
-            label="Membros vinculados"
-            className="sm:col-span-2"
-            hint="As ações da área aparecem para essas pessoas ao marcar “Só as minhas”."
-          >
-            <MultiPicker
-              id="area-members"
-              name="member"
-              options={adults.filter((a) => a.active).map((a) => adultOption(a))}
-              defaultValue={area?.memberIds ?? []}
-              placeholder="Buscar adulto…"
-            />
-          </Field>
-        )
+            options={activeAdults}
+            defaultValue={area?.memberIds ?? []}
+            placeholder="Buscar adulto…"
+          />
+        </Field>
       )}
       <fieldset className="grid gap-2 sm:col-span-2">
         <legend className="mb-1.5 text-sm font-medium">Avisos por área no Início</legend>

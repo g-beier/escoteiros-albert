@@ -160,6 +160,12 @@
 }
 
 @theme inline {
+  /* Escala de texto um degrau acima da padrão do Tailwind: o Outfit tem olho pequeno e, a 12px, os rótulos, células e
+   * botões (text-xs) cansavam a leitura. xs 13px e sm 15px; as alturas de botões e campos continuam as mesmas. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: calc(1.375 / 0.9375);
   --font-sans: var(--geas-font);
   --font-heading: var(--font-sans);
   --font-numeric: var(--font-sans);
@@ -385,7 +391,7 @@
   /* Mesmo rótulo do `TableHead` (@geas/ui/components/table), para as tabelas montadas à mão. */
   th {
     text-align: left;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--muted-foreground);
     text-transform: uppercase;
@@ -396,7 +402,7 @@
   td {
     padding: 16px 22px;
     border-top: 1px solid var(--line);
-    font-size: 14px;
+    font-size: 15px;
   }
   ::selection {
     background: color-mix(in srgb, var(--yellow) 30%, transparent);

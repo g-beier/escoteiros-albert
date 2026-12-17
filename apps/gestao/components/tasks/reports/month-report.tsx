@@ -3,7 +3,7 @@ import { LINE } from "@/components/reports/blocks";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
 import { taskEventContext } from "@/lib/tasks/labels";
 import { taskPendingFields } from "@/lib/tasks/model";
-import type { MonthBlock, MonthCard } from "@/lib/tasks/monthly";
+import { cardNotes, type MonthBlock, type MonthCard } from "@/lib/tasks/monthly";
 
 // Documento do mês (planilha "Programa de Grupo 2027 – Maio"): blocos por tipo, um cartão por ação com RESPONSÁVEL
 // (colorido), título, DATA e INDICADOR; embaixo, a grade do acompanhamento (períodos × grupo, seções ou pessoas), com
@@ -134,14 +134,7 @@ function Grid({ card }: { card: MonthCard }) {
     const start = band * columnsPerBand;
     return { start, columns: card.columns.slice(start, start + columnsPerBand) };
   });
-  const notes = card.rows.flatMap((row, r) =>
-    card.columns.flatMap((col, i) => {
-      const note = card.cells[r][i].check?.note;
-      return note
-        ? [{ key: `${row.key}-${col.key}`, where: [row.label, col.label].filter(Boolean).join(", "), note }]
-        : [];
-    }),
-  );
+  const notes = cardNotes(card).map((n) => ({ ...n, where: [n.row, n.column].filter(Boolean).join(", ") }));
   return (
     <View>
       {bands.map(({ start, columns }) => {

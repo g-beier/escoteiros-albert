@@ -15,6 +15,7 @@ import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TASK_LIST = "/acoes/lista";
 
 /** Uma ação com todo o acompanhamento do ano (todos os meses, seções ou a marca única). */
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -68,10 +69,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           title={task.title}
           crumbs={[
             { label: "Ações", href: "/acoes" },
-            { label: "Lista", href: "/acoes/lista" },
+            { label: "Lista", href: TASK_LIST },
             { label: task.short ?? task.title },
           ]}
-          actions={canEdit ? <DeleteTaskButton taskId={task.id} title={task.title} back="/acoes/lista" /> : undefined}
+          actions={canEdit ? <DeleteTaskButton taskId={task.id} title={task.title} back={TASK_LIST} /> : undefined}
           description={
             <>
               {TASK_KIND_LABELS[task.kind]} · {TASK_CADENCE_LABELS[task.cadence].toLowerCase()} · {plan.title}
@@ -87,7 +88,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   </Link>
                 </>
               )}
-              {task.notes && <span className="mt-1 block whitespace-pre-line">{task.notes}</span>}
             </>
           }
         />
@@ -97,6 +97,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           blocks={[{ label: "Acompanhamento", cards: [card] }]}
           context={context}
           canCreate={false}
+          deleteRedirect={TASK_LIST}
+          showOpen={false}
         />
       </PageBody>
     </div>

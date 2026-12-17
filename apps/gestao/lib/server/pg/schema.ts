@@ -1012,6 +1012,7 @@ export type Tables = {
     area_id: string;
     associate_id: string;
     group_id: string;
+    position: number;
   };
   task_areas: {
     id: string;
@@ -1024,6 +1025,7 @@ export type Tables = {
     control_directorates: Enums["directorate"][];
     home_alert_modules: string[];
     members_from: string | null;
+    member_order: string[];
   };
   task_attendance: {
     event_id: string;
@@ -1675,6 +1677,7 @@ export type Functions = {
   task_area_people: { Args: { p_group_id: string }; Returns: { area_id: string; associate_id: string }[] };
   task_area_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[] }; Returns: string };
   task_area_save_home_settings: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][]; p_modules: string[] }; Returns: string };
+  task_area_save_member_order: { Args: { p_group_id: string; p_id: string; p_ids: string[] }; Returns: undefined };
   task_area_save_with_control: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][] }; Returns: string };
   task_attendance_set: { Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string }; Returns: undefined };
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };

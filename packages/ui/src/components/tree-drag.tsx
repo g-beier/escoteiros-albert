@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { IconGripVertical } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 
@@ -35,6 +35,8 @@ type Options = {
   labelOf: (key: string) => string;
   /** Lista sem níveis: metade de cima solta antes, a de baixo depois (nunca dentro). */
   flat?: boolean;
+  /** Arrasto por toque a partir da alça. */
+  touch?: boolean;
 };
 
 /** Onde a seta leva `key`: irmã de cima/baixo, dentro da irmã de cima ou logo depois do pai. */
@@ -99,21 +101,30 @@ function keepFocus(id: string) {
  * `data-drag-row`, a imagem do arrasto); `DragHandle` é a alça na primeira célula.
  * Pelo teclado, a alça é um botão: ↑/↓ trocam de lugar com a irmã, → põe dentro da irmã de cima, ← sai do pai.
  */
-export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf, flat = false }: Options) {
+export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf, flat = false, touch = false }: Options) {
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ key: string; place: DropPlace } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const touchDrag = useRef<{ id: number; list: HTMLElement } | null>(null);
 
   const end = () => {
     setDragKey(null);
     setDrop(null);
     setHint(null);
   };
-  const placeFor = (event: DragEvent<HTMLElement>): DropPlace => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const y = (event.clientY - rect.top) / rect.height;
+  const placeFor = (row: HTMLElement, clientY: number): DropPlace => {
+    const rect = row.getBoundingClientRect();
+    const y = (clientY - rect.top) / rect.height;
     if (flat) return y < 0.5 ? "before" : "after";
     return y < 0.3 ? "before" : y > 0.7 ? "after" : "inside";
+  };
+
+  const touchTarget = (key: string, event: PointerEvent<HTMLElement>) => {
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-drag-row]");
+    const target = row?.dataset.dragRow;
+    if (!row || !target || target === key || !touchDrag.current?.list.contains(row)) return null;
+    const place = placeFor(row, event.clientY);
+    return dropError(key, target, place) === null ? { key: target, place } : null;
   };
 
   return {
@@ -122,9 +133,10 @@ export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf, flat 
     hint,
     dropFor: (key: string) => (drop?.key === key ? drop.place : null),
     rowProps: (key: string) => ({
+      ...(touch ? { "data-drag-row": key } : {}),
       onDragOver: (event: DragEvent<HTMLElement>) => {
         if (!dragKey) return;
-        const place = placeFor(event);
+        const place = placeFor(event.currentTarget, event.clientY);
         const error = dropError(dragKey, key, place);
         if (error === null) {
           event.preventDefault();
@@ -146,6 +158,33 @@ export function useTreeDrag({ dropError, onDrop, order, parentOf, labelOf, flat 
       label: labelOf(key),
       onDragStart: () => setDragKey(key),
       onDragEnd: end,
+      touchHandlers: touch
+        ? {
+            onPointerDown: (event) => {
+              if (event.pointerType !== "touch" || !event.isPrimary) return;
+              const list = event.currentTarget.closest<HTMLElement>("[data-drag-row]")?.parentElement;
+              if (!list) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              touchDrag.current = { id: event.pointerId, list };
+              setDragKey(key);
+            },
+            onPointerMove: (event) => {
+              if (touchDrag.current?.id === event.pointerId) setDrop(touchTarget(key, event));
+            },
+            onPointerUp: (event) => {
+              if (touchDrag.current?.id !== event.pointerId) return;
+              const target = touchTarget(key, event);
+              touchDrag.current = null;
+              end();
+              if (target) onDrop(key, target.key, target.place);
+            },
+            onLostPointerCapture: (event) => {
+              if (touchDrag.current?.id !== event.pointerId) return;
+              touchDrag.current = null;
+              end();
+            },
+          }
+        : undefined,
       onKeyMove: (move) => {
         const drop = keyboardDrop(key, move, order, parentOf);
         if (!drop) return;
@@ -168,6 +207,10 @@ export type HandleProps = {
   onDragEnd: () => void;
   /** Seta apertada com a alça em foco. */
   onKeyMove?: (move: MoveKey) => void;
+  touchHandlers?: Pick<
+    React.ComponentProps<"button">,
+    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onLostPointerCapture"
+  >;
 };
 
 /**
@@ -180,12 +223,14 @@ export function DragHandle({
   onDragStart,
   onDragEnd,
   onKeyMove,
+  touchHandlers,
   disabled = false,
   className,
 }: HandleProps & { id: string; disabled?: boolean; className?: string }) {
   const keyHelp = onKeyMove ? "; com o teclado, use as setas" : "";
   return (
     <button
+      {...(disabled ? undefined : touchHandlers)}
       type="button"
       draggable={!disabled}
       data-drag-handle={id}
@@ -195,6 +240,7 @@ export function DragHandle({
       title={`Arraste para mover${keyHelp}`}
       className={cn(
         "-ml-1 shrink-0 cursor-grab rounded border-0 bg-transparent p-0.5 text-muted-foreground hover:bg-muted active:cursor-grabbing aria-disabled:cursor-default aria-disabled:opacity-50",
+        touchHandlers && "touch-none",
         className,
       )}
       onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {

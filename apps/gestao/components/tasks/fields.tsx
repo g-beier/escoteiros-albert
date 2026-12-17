@@ -15,6 +15,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from "@geas/ui/components/combobox";
+import { DragHandle, DROP_CLASS, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
 import { cn } from "@geas/ui/lib/utils";
@@ -139,18 +140,27 @@ export function PendingToggle({
   );
 }
 
-type PickOption = { value: string; label: string; detail?: string };
+type PickOption = {
+  value: string;
+  label: string;
+  /** Ao lado do rótulo, na lista (nome da área). */
+  detail?: string;
+  /** No chip, quando outro que o rótulo (o apelido do adulto). */
+  chip?: string;
+  /** Também acha por isto, sem mostrar (o apelido do adulto). */
+  keywords?: string;
+};
 
 /**
- * Adulto numa lista de escolha: o apelido (ou o primeiro nome) no rótulo e no chip, o nome completo ao lado quando é
- * outro; a busca acha pelos dois.
+ * Adulto numa lista de escolha: o nome completo na lista, o apelido (ou o primeiro nome) no chip; a busca acha pelos
+ * dois.
  */
 export function adultOption(a: { id: string; name: string; nickname?: string | null }, prefix = ""): PickOption {
-  const label = personShortName(a.name, a.nickname);
   return {
     value: `${prefix}${a.id}`,
-    label,
-    detail: upperCaseName(label) === upperCaseName(a.name.trim()) ? undefined : upperCaseName(a.name),
+    label: upperCaseName(a.name),
+    chip: personShortName(a.name, a.nickname),
+    keywords: a.nickname ?? undefined,
   };
 }
 
@@ -173,6 +183,60 @@ export function responsibleOptions(
     ...areas.map((a) => ({ value: `r:${a.id}`, label: a.short, detail: a.short === a.name ? undefined : a.name })),
     ...adults.filter((a) => a.active).map((a) => adultOption(a, "a:")),
   ];
+}
+
+/**
+ * Ordem dos membros automáticos de uma área (escotistas da seção, dirigentes, escotistas), arrastando pela alça
+ * (mouse, toque ou setas no teclado). Mostra o nome completo, como as opções da busca: dois adultos podem ter o mesmo
+ * apelido. Áreas com lista escolhida (as diretorias) não têm esta ordem.
+ */
+export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange: (items: PickOption[]) => void }) {
+  const labelOf = (id: string) => items.find((option) => option.value === id)?.label ?? "";
+  const drag = useTreeDrag({
+    flat: true,
+    touch: true,
+    order: items.map((item) => item.value),
+    labelOf,
+    dropError: (id, target, place) => (id === target || place === "inside" ? "" : null),
+    onDrop: (id, target, place) => {
+      const moving = items.find((item) => item.value === id);
+      if (!moving) return;
+      const next = items.filter((item) => item.value !== id);
+      const index = next.findIndex((item) => item.value === target) + (place === "after" ? 1 : 0);
+      next.splice(index, 0, moving);
+      if (next[index] !== items[index]) onChange(next);
+    },
+  });
+
+  if (items.length === 0) return null;
+  // mesmo desenho das linhas das tabelas de Configurações (Áreas, Órgãos): a linha inteira acende no hover, a alça é
+  // a mesma, e o arrasto marca a borda de cima/baixo da linha alvo
+  return (
+    <ol aria-label="Ordem dos membros" className="m-0 list-none overflow-hidden rounded-md border p-0">
+      {items.map((item) => {
+        const drop = drag.dropFor(item.value);
+        return (
+          <li
+            key={item.value}
+            {...drag.rowProps(item.value)}
+            className={cn(
+              "flex min-h-9 items-center gap-2 border-b px-3 py-1.5 text-sm transition-colors last:border-b-0 hover:bg-muted/50",
+              drop && DROP_CLASS[drop],
+              drag.dragKey === item.value && "opacity-50",
+            )}
+          >
+            <DragHandle
+              id={item.value}
+              {...drag.handleProps(item.value)}
+              disabled={items.length < 2}
+              className="pointer-coarse:p-2.5"
+            />
+            <span className="min-w-0 break-words">{labelOf(item.value)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /**
@@ -215,9 +279,9 @@ export function MultiPicker({
           onChange?.(next.map((o) => o.value));
         }}
         itemToStringLabel={(item: PickOption) => item.label}
-        // acha pelo rótulo curto e pelo detalhe (nome completo, nome da área)
+        // acha pelo rótulo, pelo detalhe (nome da área) e pelas palavras ocultas (apelido)
         filter={(item: PickOption, query: string) =>
-          searchKey(`${item.label} ${item.detail ?? ""}`).includes(searchKey(query.trim()))
+          searchKey(`${item.label} ${item.detail ?? ""} ${item.keywords ?? ""}`).includes(searchKey(query.trim()))
         }
         isItemEqualToValue={(a: PickOption, b: PickOption) => a.value === b.value}
       >
@@ -226,7 +290,7 @@ export function MultiPicker({
             {(values: PickOption[]) =>
               values.map((o) => (
                 <ComboboxChip key={o.value} aria-label={o.detail ? `${o.label} (${o.detail})` : o.label}>
-                  {o.label}
+                  {o.chip ?? o.label}
                 </ComboboxChip>
               ))
             }

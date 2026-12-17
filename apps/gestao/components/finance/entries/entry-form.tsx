@@ -891,7 +891,7 @@ export function EntryForm({
                   disabled={readOnly}
                 />
                 {split.debtId && (
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     A rubrica é a da dívida. O valor entra nela e abate o que falta em Devedores.
                   </span>
                 )}

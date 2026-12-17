@@ -117,7 +117,7 @@ export function MaterialForm({
           ))}
         </RadioGroup>
         {hasStock && (
-          <span className="text-[11px] text-muted-foreground">Não muda depois que o material tem lotes ou peças.</span>
+          <span className="text-xs text-muted-foreground">Não muda depois que o material tem lotes ou peças.</span>
         )}
       </fieldset>
 
@@ -216,7 +216,7 @@ export function MaterialForm({
                   className="num"
                 />
                 {!isLot && (
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Até {MAX_UNITS_ON_CREATE}; as peças entram sem etiqueta (etiquete no detalhe do material).
                   </span>
                 )}
