@@ -10,7 +10,7 @@ import {
   type RegistrationEntryPrefill,
   type StatementLinePrefill,
 } from "@/components/finance/entries/entry-form";
-import { listHref } from "@/lib/finance/entries";
+import { listHref, registrationBackHref } from "@/lib/finance/entries";
 import { dateBR, money } from "@/lib/format";
 import { guessPaymentMethod, safeReconciliationHref, suggestedEntryName } from "@/lib/finance/reconciliation";
 import { statementLine, type StatementLine } from "@/lib/server/finance/statements";
@@ -75,7 +75,13 @@ export default async function NewEntryPage({
         ? "Registrar renovação"
         : "Receber pagamento"
       : "Novo lançamento";
-  const backHref = line ? safeReconciliationHref(voltar) : receive ? DEBTS_HREF : registration ? "/" : listHref(voltar);
+  const backHref = line
+    ? safeReconciliationHref(voltar)
+    : receive
+      ? DEBTS_HREF
+      : registration
+        ? registrationBackHref(voltar)
+        : listHref(voltar);
   const fromLine: StatementLinePrefill | undefined = line
     ? {
         id: line.id,
@@ -106,7 +112,13 @@ export default async function NewEntryPage({
                     { label: "Devedores", href: DEBTS_HREF },
                     { label: "Receber dívida" },
                   ]
-                : [{ label: registration ? "Início" : "Lançamentos", href: backHref }, { label: title }]
+                : [
+                    {
+                      label: registration ? (backHref === "/" ? "Início" : "Inscrição") : "Lançamentos",
+                      href: backHref,
+                    },
+                    { label: title },
+                  ]
           }
           description={
             receive ? (

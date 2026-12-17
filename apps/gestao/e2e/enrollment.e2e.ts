@@ -121,6 +121,13 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await expect(page.getByRole("checkbox", { name: /Carta de boas-vindas/ })).toBeChecked();
   await expect(page.getByText(/^por .* em \d{2}\/\d{2}\/\d{4}/).first()).toBeVisible();
 
+  // o Financeiro volta para o mesmo passo (não para o Início)
+  await page.getByRole("link", { name: "Receber pagamento do registro" }).click();
+  await expect(page).toHaveURL(/\/financeiro\/lancamentos\/novo\?.*voltar=/);
+  await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Inscrição" }).click();
+  await expect(page).toHaveURL(/\/associados\/inscricao\/[0-9a-f-]{36}\?passo=orientacao$/);
+  await expect(page.getByRole("heading", { name: "Orientação inicial e finanças" })).toBeVisible();
+
   // Início lista a inscrição em andamento
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inscrições em andamento" })).toBeVisible();

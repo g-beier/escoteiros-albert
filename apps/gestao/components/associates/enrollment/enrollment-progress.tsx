@@ -106,6 +106,8 @@ export function EnrollmentProgress({
   const go = (next: EnrollmentStepId) => {
     setStep(next);
     setMoved(true);
+    // o passo fica na URL: recarregar, voltar do Financeiro ou do perfil reabre aqui
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?passo=${next}`);
   };
 
   const run = (work: () => Promise<ActionResult>, onError?: () => void) =>
@@ -299,7 +301,9 @@ function StepExtras({
   busy: boolean;
   run: (work: () => Promise<ActionResult>) => void;
 }): ReactNode {
-  const query = `registro=${encodeURIComponent(person.id)}`;
+  // o Financeiro volta para este passo depois de salvar ou cancelar o lançamento
+  const back = `/associados/inscricao/${enrollment.id}?passo=${step.id}`;
+  const query = `registro=${encodeURIComponent(person.id)}&voltar=${encodeURIComponent(back)}`;
   const financeLinks = finance.canWrite ? (
     <span className="flex flex-wrap gap-2">
       <Link
@@ -314,6 +318,9 @@ function StepExtras({
       >
         Registrar renovação na UEB
       </Link>
+      <span className="basis-full text-xs text-muted-foreground">
+        Depois de salvar o lançamento, o Financeiro volta para este passo. Assinale o item aqui.
+      </span>
     </span>
   ) : (
     <span className="text-muted-foreground">
