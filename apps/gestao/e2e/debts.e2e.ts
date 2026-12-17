@@ -15,7 +15,9 @@ const group = `(select m.group_id from public.memberships m join auth.users u on
 let category = "";
 
 test.beforeAll(() => {
-  psql(`insert into public.associates(group_id, name, branch) select ${group}, ${literal(associate)}, 'escoteiro';`);
+  psql(
+    `insert into public.associates(group_id, name, branch, registration) select ${group}, ${literal(associate)}, 'escoteiro', 'definitivo';`,
+  );
   // uma rubrica de receita que não é de mensalidade
   category =
     psql(`select name from public.categories where group_id = ${group} and kind = 'receita' and parent_id is not null and active

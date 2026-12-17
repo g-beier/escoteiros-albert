@@ -396,19 +396,24 @@ export type FeeAssociate = {
 
 /**
  * Meses cobrados: os meses no grupo a partir do registro definitivo. Provisório: nenhum. Sem data do definitivo
- * (cadastro antigo ou definitivo desde a entrada): todos os meses no grupo.
+ * (cadastro antigo ou definitivo desde a entrada): todos os meses no grupo. O mês do definitivo só é cobrado se o
+ * definitivo veio até o vencimento dele; depois disso, a cobrança começa no mês seguinte.
  */
 export function chargedMonths(
   year: number,
   inGroup: Set<number>,
   associate: Pick<FeeAssociate, "registration" | "definitiveOn">,
+  settings: Pick<FeeSettings, "dueRule" | "dueDay">,
 ): Set<number> {
   if (associate.registration === "provisorio") return new Set();
   if (!associate.definitiveOn) return inGroup;
-  const since = Number(associate.definitiveOn.slice(0, 4));
-  const fromMonth = since < year ? 1 : since > year ? 13 : Number(associate.definitiveOn.slice(5, 7));
+  const definitiveOn = associate.definitiveOn.slice(0, 10);
+  const since = Number(definitiveOn.slice(0, 4));
+  let fromMonth = since < year ? 1 : since > year ? 13 : Number(definitiveOn.slice(5, 7));
+  if (since === year && definitiveOn > dueDate(year, fromMonth, settings)) fromMonth += 1;
   return new Set([...inGroup].filter((month) => month >= fromMonth));
 }
+
 /** Isenção no ano; `automatic` = adulto isento por padrão (070), que sai marcando "paga mensalidade". */
 export type FeeExemption = { associateId: string; reason: string; automatic?: boolean };
 
@@ -483,8 +488,11 @@ export type FeeRow = {
   monthsInGroup: number;
   /** Meses no grupo marcados "isento" (não cobrados). */
   exemptMonths: number;
-  /** Por que a linha fica oculta por padrão: isento no ano, fora do grupo o ano todo ou ainda provisório. */
-  hidden: "isento" | "fora" | "provisorio" | null;
+  /**
+   * Por que a linha fica oculta por padrão: isento no ano, fora do grupo o ano todo, ainda provisório ou definitivo
+   * tarde demais para algum mês do ano ser cobrado.
+   */
+  hidden: "isento" | "fora" | "provisorio" | "definitivo" | null;
   /** Um por mês de FEE_MONTHS. */
   cells: { month: number; state: CellState; record?: FeeRecord; suggestion?: FeeSuggestion }[];
   paid: number;
@@ -525,7 +533,8 @@ export function buildFeeRows(input: {
     .map((associate) => {
       const exemption = exemptions.get(associate.id) ?? null;
       const movements = movementsOf.get(associate.id) ?? [];
-      const inGroup = chargedMonths(year, monthsInGroup(year, movements), associate);
+      const present = monthsInGroup(year, movements);
+      const inGroup = chargedMonths(year, present, associate, settings);
       const provisional = associate.registration === "provisorio";
       const cells = FEE_MONTHS.map((month, i) => {
         const record = records.get(recordKey(associate.id, month));
@@ -548,7 +557,9 @@ export function buildFeeRows(input: {
           : inGroup.size === 0
             ? provisional
               ? ("provisorio" as const)
-              : ("fora" as const)
+              : present.size
+                ? ("definitivo" as const)
+                : ("fora" as const)
             : null,
         paid: cells.filter((c) => c.state === "pago").length,
         // atrasado (calculado) e não pago (registrado) contam como dívida

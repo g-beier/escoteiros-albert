@@ -867,6 +867,7 @@ const FeeLine = memo(function FeeLine({
           {exempt && ` · isento: ${row.exemption!.reason}`}
           {row.hidden === "fora" && " · fora do grupo no ano"}
           {row.hidden === "provisorio" && " · registro provisório: sem mensalidade até o definitivo"}
+          {row.hidden === "definitivo" && " · registro definitivo no fim do ano: cobra a partir do próximo"}
           {row.movements.length > 0 && <MovementSummary movements={row.movements} />}
           {individualPrice && (
             <span className="text-foreground">

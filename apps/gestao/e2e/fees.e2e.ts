@@ -23,8 +23,9 @@ async function searchAssociate(page: Page, month: string, status: string) {
 }
 
 test.beforeAll(() => {
-  psql(`insert into public.associates(group_id, name, branch)
-    select m.group_id, ${literal(associate)}, 'escoteiro' from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
+  // definitivo: provisório não paga mensalidade e some da grade
+  psql(`insert into public.associates(group_id, name, branch, registration)
+    select m.group_id, ${literal(associate)}, 'escoteiro', 'definitivo' from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
 });
 test.afterAll(() => {
   cleanupE2eGroup();

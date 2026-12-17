@@ -21,9 +21,9 @@ import { AssociateRelatives } from "@/components/associates/associate-relatives"
 import { ReviewNotice } from "@/components/associates/review-notice";
 import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
-import { FeeSummaryCard } from "@/components/associates/fee-summary-card";
+import { FeeSummaryCard, type FeeSummary } from "@/components/associates/fee-summary-card";
 import { currentYear } from "@/lib/finance/filters";
-import { fetchFeeYear } from "@/lib/server/finance/fees";
+import { fetchFeeYear, type FeeYear } from "@/lib/server/finance/fees";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
 import { provisionalState, transitionOf, transitionWindow } from "@/lib/associates/alerts";
@@ -255,14 +255,6 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           />
         )}
 
-        {feeYear && (
-          <FeeSummaryCard
-            year={feeYear.year}
-            row={feeYear.rows.find((r) => r.associate.id === id) ?? null}
-            section={associate.section ?? null}
-          />
-        )}
-
         <LifeCard
           associateId={id}
           periods={life.periods}
@@ -300,6 +292,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
               }))}
           />
         )}
+
+        {feeYear && <FeeSummaryCard {...feeSummary(feeYear, id)} />}
 
         {renewalReview && (
           <RegistrationReview
@@ -414,4 +408,23 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
       <dd className="m-0">{children}</dd>
     </div>
   );
+}
+
+/** Cartão de mensalidades da ficha: a linha do associado e o valor do mês dele (individual > irmão > ano). */
+function feeSummary(data: FeeYear, id: string): FeeSummary {
+  const individual = data.individualPrices[id];
+  const sibling = data.siblingPrices[id];
+  const monthlyCents = individual?.monthlyCents ?? sibling?.monthlyCents ?? data.price?.monthlyCents ?? null;
+  const monthlyNote = individual
+    ? individual.reason || "valor individual"
+    : sibling && data.price && sibling.monthlyCents !== data.price.monthlyCents
+      ? `desconto de irmão (${sibling.rank}º)`
+      : null;
+  return {
+    year: data.year,
+    row: data.rows.find((r) => r.associate.id === id) ?? null,
+    monthlyCents,
+    monthlyNote,
+    payer: data.payers[id]?.name ?? null,
+  };
 }

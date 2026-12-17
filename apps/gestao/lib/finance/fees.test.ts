@@ -424,15 +424,19 @@ describe("entradas e saídas", () => {
       ...monthsInGroup(2026, [mv("2026-02-01", "entrada"), mv("2026-06-15", "saida"), mv("2026-06-15", "entrada")]),
     ]).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
-  it("cobra a partir do mês do registro definitivo; provisório não paga", () => {
+  it("cobra a partir do mês do registro definitivo; depois do vencimento, do mês seguinte; provisório não paga", () => {
     const all = monthsInGroup(2026, []);
-    expect([...chargedMonths(2026, all, { registration: "provisorio" })]).toEqual([]);
-    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: null })]).toHaveLength(10);
-    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2026-10-05" })]).toEqual([
-      10, 11, 12,
-    ]);
-    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2025-12-20" })]).toHaveLength(10);
-    expect([...chargedMonths(2026, all, { registration: "definitivo", definitiveOn: "2027-01-10" })]).toEqual([]);
+    const rule = { dueRule: "dia_fixo" as const, dueDay: 10 };
+    const charged = (definitiveOn: string | null, registration = "definitivo") => [
+      ...chargedMonths(2026, all, { registration, definitiveOn }, rule),
+    ];
+    expect(charged(null, "provisorio")).toEqual([]);
+    expect(charged(null)).toHaveLength(10);
+    expect(charged("2026-10-10")).toEqual([10, 11, 12]);
+    expect(charged("2026-10-11")).toEqual([11, 12]);
+    expect(charged("2026-12-17")).toEqual([]);
+    expect(charged("2025-12-20")).toHaveLength(10);
+    expect(charged("2027-01-10")).toEqual([]);
   });
   it("fora do grupo: sem atraso, previsto proporcional e linha oculta se o ano todo", () => {
     const base = {

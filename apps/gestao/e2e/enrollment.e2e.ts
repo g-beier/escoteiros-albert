@@ -143,7 +143,7 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await expect(page.getByText("Efetivação do registro em andamento")).toBeVisible();
   // quem lê o Financeiro vê as mensalidades na ficha; provisório não paga
   const fees = page.getByRole("region", { name: /^Mensalidades \d{4}$/ });
-  await expect(fees.getByText("Registro provisório: sem mensalidade até o registro definitivo.")).toBeVisible();
+  await expect(fees.getByText("Registro provisório: não paga mensalidade até o registro definitivo.")).toBeVisible();
   await expect(fees.getByRole("link", { name: "Abrir em Mensalidades" })).toBeVisible();
 });
 
