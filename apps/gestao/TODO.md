@@ -1,9 +1,5 @@
 # TO DO
 
-## Gerais
-
-- Mensagens ao usuário devem ter código bem definido, mas o texto deve ser da aplicação, não do banco.
-
 ## Doc 02 – Plano de Grupo (módulo Ações)
 
 Caminho do Indaba: indicadores → avaliações → diagnóstico coletivo → metas (trienais) → ações
@@ -93,6 +89,7 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
   sábado) e a chamada vai para a fila (`frequencia`, com `base` por célula: se a grade mudou, "Enviar por cima").
 
 **Falta:**
+
 1. **Registro rápido, o que falta:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
 2. "Copiar evento do Ações" no calendário "Datas" (ponto nos dias com evento).
 3. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
