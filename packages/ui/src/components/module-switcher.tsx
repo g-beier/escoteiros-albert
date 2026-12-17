@@ -54,7 +54,11 @@ export function ModuleSwitcher({ label, options }: { label: string; options: Mod
       className="geas-brand__apps"
       data-open={open || undefined}
       onBlur={(event) => {
-        if (open && !event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+        // fecha só quando o foco vai para outro elemento fora (Tab). Sem destino (`relatedTarget` null) não: no
+        // Safari do iPhone tocar num link não lhe dá foco, o item focado perde o foco sem destino e fechar aqui
+        // desmontava o link antes do clique (o menu abria e nada navegava). Toque fora fecha pelo `pointerdown`.
+        const next = event.relatedTarget as Node | null;
+        if (open && next && !event.currentTarget.contains(next)) setOpen(false);
       }}
     >
       <button
