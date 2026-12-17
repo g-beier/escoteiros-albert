@@ -42,12 +42,28 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
   );
 }
 
+/**
+ * Esc com a lista fechada: o Base UI apagaria a seleção inteira (e seguraria o Esc, então o diálogo não fecharia). No
+ * app, Esc só fecha: a lista aberta, senão o diálogo ou o popover em volta; apagar é com Backspace/Delete ou o ×.
+ */
+function keepSelectionOnEscape(
+  onKeyDown: ComboboxPrimitive.Input.Props["onKeyDown"],
+): ComboboxPrimitive.Input.Props["onKeyDown"] {
+  return (event) => {
+    onKeyDown?.(event);
+    if (event.key === "Escape" && event.currentTarget.getAttribute("aria-expanded") !== "true") {
+      event.preventBaseUIHandler();
+    }
+  };
+}
+
 function ComboboxInput({
   className,
   children,
   disabled = false,
   showTrigger = true,
   showClear = false,
+  onKeyDown,
   ...props
 }: ComboboxPrimitive.Input.Props & {
   showTrigger?: boolean;
@@ -55,7 +71,11 @@ function ComboboxInput({
 }) {
   return (
     <InputGroup className={cn("w-auto", className)}>
-      <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
+      <ComboboxPrimitive.Input
+        render={<InputGroupInput disabled={disabled} />}
+        onKeyDown={keepSelectionOnEscape(onKeyDown)}
+        {...props}
+      />
       <InputGroupAddon align="inline-end">
         {showTrigger && (
           <InputGroupButton
@@ -229,10 +249,11 @@ function ComboboxChip({
   );
 }
 
-function ComboboxChipsInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
+function ComboboxChipsInput({ className, onKeyDown, ...props }: ComboboxPrimitive.Input.Props) {
   return (
     <ComboboxPrimitive.Input
       data-slot="combobox-chip-input"
+      onKeyDown={keepSelectionOnEscape(onKeyDown)}
       className={cn("min-w-16 flex-1 outline-none placeholder:text-muted-foreground", className)}
       {...props}
     />

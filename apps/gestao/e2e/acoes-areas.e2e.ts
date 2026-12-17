@@ -50,6 +50,14 @@ test("Salva a ordem dos membros da diretoria e dos escotistas da seção", async
     }
     await expect(dialog.getByText(nickname, { exact: true })).toBeVisible(); // o chip
     await expect(dialog.getByRole("list", { name: "Ordem dos membros" })).toHaveCount(0);
+    // Esc fecha a lista e depois a janela (que pergunta se descarta); nunca apaga os escolhidos
+    if ((await search.getAttribute("aria-expanded")) === "true") await search.press("Escape");
+    await expect(search).toHaveAttribute("aria-expanded", "false");
+    await search.press("Escape");
+    const discard = page.getByRole("alertdialog", { name: "Descartar o que foi digitado?" });
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(dialog.getByText(nickname, { exact: true })).toBeVisible();
     await save();
 
     // área automática (escotistas da seção): ordem arrastando, com o nome completo
