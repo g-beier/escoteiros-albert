@@ -146,7 +146,11 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Revisar e concluir" }).click();
   await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Registro provisório efetivado no Paxtu" })).toBeVisible();
+  // itens de qualquer passo, inclusive de antes do cadastro, se marcam aqui mesmo
+  const paxtu = page.getByRole("checkbox", { name: /Registro provisório efetivado no Paxtu/ });
+  await paxtu.check();
+  await expect(paxtu).toBeChecked();
+  await expect(page.getByRole("button", { name: "Imprimir" })).toBeVisible();
   await page.getByRole("button", { name: "Concluir e abrir o registro definitivo" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
   // a ficha mostra as duas etapas do POP 01: inscrição concluída, registro definitivo em andamento

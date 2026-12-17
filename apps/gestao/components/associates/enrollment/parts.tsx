@@ -85,10 +85,21 @@ export function SpeechNotes({ items, title = "Conversa" }: { items: readonly str
 }
 
 /** Lista de itens a assinalar. */
-export function CheckList({ label, children }: { label: string; children: ReactNode }) {
+export function CheckList({
+  label,
+  hideLabel = false,
+  children,
+}: {
+  label: string;
+  /** O título visível já está em volta (ex.: o nome do passo na Conclusão): o rótulo fica só para leitor de tela. */
+  hideLabel?: boolean;
+  children: ReactNode;
+}) {
   return (
     <fieldset className="m-0 grid gap-0 border-0 p-0">
-      <legend className="mb-1.5 text-xs font-semibold text-muted-foreground uppercase">{label}</legend>
+      <legend className={hideLabel ? "sr-only" : "mb-1.5 text-xs font-semibold text-muted-foreground uppercase"}>
+        {label}
+      </legend>
       <ul className="m-0 grid list-none divide-y p-0">{children}</ul>
     </fieldset>
   );

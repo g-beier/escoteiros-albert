@@ -225,7 +225,27 @@ export function EnrollmentProgress({
             title="Conclusão"
             description="Confira o que ficou sem marcar antes de concluir."
           >
-            <Finish follow={follow} pending={pending} steps={live} onGo={go} today={today} />
+            <Finish
+              follow={follow}
+              pending={pending}
+              steps={steps}
+              live={live.map((s) => s.id)}
+              onGo={go}
+              today={today}
+              row={(check) => (
+                <CheckRow
+                  idPrefix="conclusao"
+                  check={check}
+                  checked={!!marks[check.key]}
+                  onCheckedChange={(done) => toggle(check, done)}
+                  note={notes[check.key]}
+                  onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
+                  onNoteBlur={() => saveNote(check)}
+                  meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
+                  extra={fieldInput(check)}
+                />
+              )}
+            />
           </WizardPanel>
         ) : (
           <WizardPanel
@@ -290,9 +310,14 @@ export function EnrollmentProgress({
           }
         >
           {finishing ? (
-            <Button type="submit" size="lg" disabled={busy}>
-              {busy ? "Concluindo…" : follow ? "Concluir e abrir o registro definitivo" : "Concluir"}
-            </Button>
+            <>
+              <Button type="submit" size="lg" disabled={busy}>
+                {busy ? "Concluindo…" : follow ? "Concluir e abrir o registro definitivo" : "Concluir"}
+              </Button>
+              <Button type="button" variant="outline" size="lg" className="print:hidden" onClick={() => window.print()}>
+                <IconPrinter aria-hidden /> Imprimir
+              </Button>
+            </>
           ) : (
             <Button type="submit" size="lg">
               {index === live.length - 1 ? "Revisar e concluir" : "Continuar"}
@@ -442,68 +467,101 @@ function Finish({
   follow,
   pending,
   steps,
+  live,
   onGo,
   today,
+  row,
 }: {
   follow: boolean;
   pending: ReturnType<typeof enrollmentPending>;
+  /** Todos os passos, inclusive os de antes do cadastro (para o nome do grupo). */
   steps: EnrollmentStep[];
+  /** Passos que ainda abrem (os de antes do cadastro não voltam: os itens deles se marcam aqui). */
+  live: EnrollmentStepId[];
   onGo: (step: EnrollmentStepId) => void;
   today: string;
+  row: (check: EnrollmentCheck) => ReactNode;
 }) {
-  const stepLabel = (id: EnrollmentStepId) => steps.find((s) => s.id === id)?.label ?? id;
+  // a lista é a da chegada ao passo: marcar aqui não some com a linha (dá para desmarcar)
+  const [keys] = useState(() => new Set(pending.map((p) => p.key)));
+  const open = new Set(pending.map((p) => p.key));
+  const groups = steps
+    .map((step) => ({ step, checks: step.checks.filter((c) => keys.has(c.key)) }))
+    .filter((g) => g.checks.length > 0);
+  const left = open.size;
   return (
-    <div className="grid max-w-3xl gap-4">
-      <section aria-labelledby="enrollment-pending" className="grid gap-2">
-        <h3 id="enrollment-pending" className="m-0 text-sm font-semibold">
-          {pending.length ? `Sem marcar (${pending.length})` : "Tudo assinalado"}
-        </h3>
-        {pending.length > 0 && (
-          <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
-            {pending.map((p) => (
-              <li key={p.key} className="flex flex-wrap items-baseline gap-x-2">
-                <button
-                  type="button"
-                  className="text-left underline-offset-2 hover:underline"
-                  onClick={() => onGo(p.step)}
-                >
-                  {p.label}
-                </button>
-                <span className="text-xs text-muted-foreground">
-                  {stepLabel(p.step)} · {p.role}
-                  {p.due && (
-                    <span className={cn("num", p.overdue && "font-semibold text-destructive")}>
-                      {" "}
-                      · até {dateBR(p.due)}
-                      {p.overdue ? " (vencido)" : ""}
-                    </span>
-                  )}
-                </span>
+    <StepBody
+      speech={
+        <section aria-label="Ao concluir" className="grid gap-2 rounded-md bg-muted/60 p-3 text-sm">
+          <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase">
+            <IconInfoCircle className="size-4" aria-hidden />
+            Ao concluir
+          </p>
+          <ul className="m-0 grid list-disc gap-1 pl-5 marker:text-muted-foreground">
+            <li>Itens sem marcar ficam registrados como não feitos.</li>
+            {follow && (
+              <li>
+                Abre a etapa 2, o <strong>registro definitivo</strong>: ficha médica, pagamento, aprovação e acolhida,
+                antes de vencer o provisório.
               </li>
-            ))}
+            )}
+            <li>Para terminar depois, é só sair: a inscrição fica em Início › Inscrições em andamento.</li>
           </ul>
+        </section>
+      }
+    >
+      <p className="m-0 text-sm">
+        {left === 0 ? (
+          <strong>Tudo assinalado. Pode concluir.</strong>
+        ) : (
+          <>
+            <strong className="num">
+              {left} {left === 1 ? "item sem marcar" : "itens sem marcar"}
+            </strong>
+            <span className="text-muted-foreground">: marque aqui o que já foi feito, ou volte ao passo.</span>
+          </>
         )}
-      </section>
-      <Alert>
-        <IconInfoCircle aria-hidden />
-        <AlertDescription>
-          {[
-            pending.length
-              ? "Pode concluir com itens sem marcar: eles ficam registrados como não feitos. Ou clique num item para voltar ao passo dele, ou deixe em andamento e volte depois (Início › Inscrições em andamento)."
-              : "Tudo certo para concluir.",
-            follow &&
-              "Concluir abre a etapa 2, o registro definitivo: ficha médica, pagamento, aprovação e acolhida, antes de vencer o provisório.",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </AlertDescription>
-      </Alert>
-      <div className="print:hidden">
-        <Button type="button" variant="outline" onClick={() => window.print()}>
-          <IconPrinter aria-hidden /> Imprimir
-        </Button>
-      </div>
+      </p>
+      {groups.length > 0 && (
+        <div className="gap-x-8 md:columns-2">
+          {groups.map(({ step, checks }) => (
+            <section
+              key={step.id}
+              aria-labelledby={`pend-${step.id}`}
+              className="mb-5 grid break-inside-avoid gap-1 border-t pt-2"
+            >
+              <header className="flex items-baseline justify-between gap-2">
+                <h3 id={`pend-${step.id}`} className="m-0 text-sm font-semibold">
+                  {step.label}
+                </h3>
+                {live.includes(step.id) && (
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-primary underline-offset-2 hover:underline"
+                    onClick={() => onGo(step.id)}
+                  >
+                    Ir ao passo
+                  </button>
+                )}
+              </header>
+              <CheckList label={`Sem marcar em ${step.label}`} hideLabel>
+                {checks.map((check) => row(check))}
+              </CheckList>
+            </section>
+          ))}
+        </div>
+      )}
+      {pending.some((p) => p.overdue) && (
+        <p className="m-0 text-sm font-semibold text-destructive">
+          Prazo vencido:{" "}
+          {pending
+            .filter((p) => p.overdue)
+            .map((p) => `${p.label} (até ${dateBR(p.due!)})`)
+            .join("; ")}
+          .
+        </p>
+      )}
       <p className="m-0 hidden text-xs print:block">Impresso em {dateBR(today)}.</p>
-    </div>
+    </StepBody>
   );
 }
