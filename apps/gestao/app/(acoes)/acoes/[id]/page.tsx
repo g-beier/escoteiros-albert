@@ -87,7 +87,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   </Link>
                 </>
               )}
-              {task.notes && <span className="mt-1 block whitespace-pre-line">{task.notes}</span>}
             </>
           }
         />

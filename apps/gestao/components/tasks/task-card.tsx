@@ -19,6 +19,8 @@ import { taskPendingFields, type TaskRow } from "@/lib/tasks/model";
 /** Cartão de acompanhamento com o que quem está logado pode fazer nele. */
 export type TaskCard = MonthCard & { canMark: boolean; canEdit: boolean };
 
+const LABEL = "flex shrink-0 items-center bg-muted px-3 text-xs font-semibold text-muted-foreground uppercase";
+
 const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destructive" | "caution" | "success" }>> = {
   atrasada: { label: "Atrasada", variant: "destructive" },
   sem_marca: { label: "Mês sem marca", variant: "caution" },
@@ -120,13 +122,33 @@ export function TaskCardView({
   const eventContext = taskEventContext(task);
   const badge = STATE_BADGE[card.state];
   const pending = taskPendingFields(task);
+  const notes = task.notes?.trim();
+  const menu = card.canEdit ? (
+    <RowActionsButton
+      label={`Mais ações de ${task.title}`}
+      groups={[
+        [
+          onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
+          showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
+        ],
+        [
+          {
+            label: followsEvent ? "Excluir acompanhamento…" : "Excluir ação…",
+            destructive: true,
+            disabled: !onDelete,
+            onSelect: onDelete,
+          },
+        ],
+      ]}
+    />
+  ) : null;
   return (
-    <article className="overflow-hidden surface" aria-label={task.title}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
+    <article className="@container overflow-hidden surface" aria-label={task.title}>
+      {/* faixa de cima: quem responde, quando e de onde vem, cada um com o rótulo ao lado. Pela largura do cartão
+          (container query): estreito, Data e Origem descem para uma segunda linha; largo, tudo numa linha só */}
+      <div className="flex flex-col border-b @5xl:flex-row @5xl:items-stretch">
         <div className="flex min-w-0 items-stretch">
-          <span className="flex items-center bg-muted px-3 text-[11px] font-semibold text-muted-foreground uppercase">
-            Responsável
-          </span>
+          <span className={LABEL}>Responsável</span>
           <span
             className={cn(
               "flex min-w-0 items-center px-3 py-1.5 text-sm font-bold",
@@ -139,67 +161,56 @@ export function TaskCardView({
             {pending.has("responsavel") && <span className="sr-only"> (a definir)</span>}
           </span>
         </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Data
-        </div>
-        <div className="hidden items-center justify-center bg-muted text-[11px] font-semibold text-muted-foreground uppercase sm:flex">
-          Origem
-        </div>
-      </div>
-      <div className="grid grid-cols-1 border-b sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-        <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-          <div className="min-w-0">
-            <h3 className="m-0 text-base font-bold text-primary italic" data-copy>
-              {task.title}
-            </h3>
-            {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
-          </div>
-          {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
-          {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-          {card.openSince && card.state === "em_dia" && (
-            <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
-              Em aberto desde {monthName(card.openSince).slice(0, 3).toLowerCase()}.
-            </Badge>
-          )}
-          <div className="ml-auto flex shrink-0 items-center">
-            {card.canEdit && (
-              <RowActionsButton
-                label={`Mais ações de ${task.title}`}
-                groups={[
-                  [
-                    onEdit && { label: followsEvent ? "Editar evento…" : "Editar…", onSelect: onEdit },
-                    showOpen && { label: "Abrir a ação", href: `/acoes/${task.id}` },
-                  ],
-                  [
-                    {
-                      label: followsEvent ? "Excluir acompanhamento…" : "Excluir ação…",
-                      destructive: true,
-                      disabled: !onDelete,
-                      onSelect: onDelete,
-                    },
-                  ],
-                ]}
-              />
-            )}
-          </div>
-        </div>
-        <div className="flex items-center px-3 pb-2 num text-sm font-semibold text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Data: </span>
-          {/* rótulos longos ("A cada ciclo de programa") quebram em duas linhas: juntas e centralizadas */}
+        <div className="flex min-w-0 items-stretch border-t @5xl:ml-auto @5xl:border-t-0">
+          <span className={LABEL}>Data</span>
           <span
-            className={cn("text-center leading-tight", pending.has("data") && "text-destructive")}
+            className={cn(
+              // numa linha só, largura fixa (13rem, 16rem no cartão bem largo): Data e Origem alinhadas entre os cartões
+              "flex flex-1 items-center px-3 py-1.5 num text-sm leading-tight font-semibold text-primary @5xl:w-52 @5xl:flex-none @5xl:justify-center @5xl:text-center @6xl:w-64",
+              pending.has("data") && "text-destructive",
+            )}
             title={pending.has("data") ? "Data a definir" : undefined}
           >
             {card.date || "—"}
             {pending.has("data") && <span className="sr-only"> (a definir)</span>}
           </span>
-        </div>
-        <div className="flex items-center px-3 pb-2 text-sm text-primary sm:justify-center sm:border-l sm:pb-0">
-          <span className="sr-only sm:hidden">Origem: </span>
-          {card.origin || "—"}
+          <span className={LABEL}>Origem</span>
+          <span className="flex flex-1 items-center px-3 py-1.5 text-sm leading-tight text-primary @5xl:w-52 @5xl:flex-none @5xl:justify-center @5xl:text-center @6xl:w-64">
+            {card.origin || "—"}
+          </span>
+          {menu && <span className="flex shrink-0 items-center pr-1.5">{menu}</span>}
         </div>
       </div>
-      <CheckGrid card={card} canMark={card.canMark} canReview={canReview} userId={userId} onSaved={onSaved} />
+      {/* o que é (e a observação) à esquerda, a grade à direita; com muitas colunas, a grade desce para baixo */}
+      <div className="flex flex-wrap items-start">
+        <div className="min-w-0 flex-[1_1_22rem] px-3 pt-2.5 pb-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="m-0 text-base font-bold text-primary italic" data-copy>
+              {task.title}
+            </h3>
+            {showPlan && <Badge variant="muted">Plano {task.planYear}</Badge>}
+            {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+            {card.openSince && card.state === "em_dia" && (
+              <Badge variant="caution" title="Não foi feita no mês marcado: continua aqui até ser feita">
+                Em aberto desde {monthName(card.openSince).slice(0, 3).toLowerCase()}.
+              </Badge>
+            )}
+          </div>
+          {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
+          {notes && (
+            <p
+              className="m-0 mt-1.5 max-w-[75ch] text-sm leading-relaxed whitespace-pre-line text-foreground"
+              data-copy
+            >
+              <span className="sr-only">Observação: </span>
+              {notes}
+            </p>
+          )}
+        </div>
+        <div className="ml-auto max-w-full min-w-0">
+          <CheckGrid card={card} canMark={card.canMark} canReview={canReview} userId={userId} onSaved={onSaved} />
+        </div>
+      </div>
     </article>
   );
 }

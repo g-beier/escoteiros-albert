@@ -139,18 +139,27 @@ export function PendingToggle({
   );
 }
 
-type PickOption = { value: string; label: string; detail?: string };
+type PickOption = {
+  value: string;
+  label: string;
+  /** Ao lado do rótulo, na lista (nome da área). */
+  detail?: string;
+  /** No chip, quando outro que o rótulo (o apelido do adulto). */
+  chip?: string;
+  /** Também acha por isto, sem mostrar (o apelido do adulto). */
+  keywords?: string;
+};
 
 /**
- * Adulto numa lista de escolha: o apelido (ou o primeiro nome) no rótulo e no chip, o nome completo ao lado quando é
- * outro; a busca acha pelos dois.
+ * Adulto numa lista de escolha: o nome completo na lista, o apelido (ou o primeiro nome) no chip; a busca acha pelos
+ * dois.
  */
 export function adultOption(a: { id: string; name: string; nickname?: string | null }, prefix = ""): PickOption {
-  const label = personShortName(a.name, a.nickname);
   return {
     value: `${prefix}${a.id}`,
-    label,
-    detail: upperCaseName(label) === upperCaseName(a.name.trim()) ? undefined : upperCaseName(a.name),
+    label: upperCaseName(a.name),
+    chip: personShortName(a.name, a.nickname),
+    keywords: a.nickname ?? undefined,
   };
 }
 
@@ -215,9 +224,9 @@ export function MultiPicker({
           onChange?.(next.map((o) => o.value));
         }}
         itemToStringLabel={(item: PickOption) => item.label}
-        // acha pelo rótulo curto e pelo detalhe (nome completo, nome da área)
+        // acha pelo rótulo, pelo detalhe (nome da área) e pelas palavras ocultas (apelido)
         filter={(item: PickOption, query: string) =>
-          searchKey(`${item.label} ${item.detail ?? ""}`).includes(searchKey(query.trim()))
+          searchKey(`${item.label} ${item.detail ?? ""} ${item.keywords ?? ""}`).includes(searchKey(query.trim()))
         }
         isItemEqualToValue={(a: PickOption, b: PickOption) => a.value === b.value}
       >
@@ -226,7 +235,7 @@ export function MultiPicker({
             {(values: PickOption[]) =>
               values.map((o) => (
                 <ComboboxChip key={o.value} aria-label={o.detail ? `${o.label} (${o.detail})` : o.label}>
-                  {o.label}
+                  {o.chip ?? o.label}
                 </ComboboxChip>
               ))
             }

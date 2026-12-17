@@ -2,7 +2,7 @@
 // com a grade do acompanhamento (colunas = períodos até o mês, linhas = grupo, seções ou pessoas). Usada pela tela /acoes/mes/[mes] e pelo PDF do mês.
 
 import { compareSections } from "@/lib/associates/model";
-import { dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
+import { addMonths, dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
 import {
   originsLabel,
   resolveService,
@@ -95,6 +95,21 @@ export function cellText(cell: { check: Pick<TaskCheck, "doneOn" | "value"> | nu
   return cell.na ? CHECK_LABELS.na : "";
 }
 
+/** Observações escritas nas caixas, na ordem da grade: onde ("SÊNIOR, MARÇO") e o texto. */
+export function cardNotes(card: Pick<MonthCard, "rows" | "columns" | "cells">) {
+  return card.rows.flatMap((row, r) =>
+    card.columns.flatMap((col, i) => {
+      const note = card.cells[r][i].check?.note?.trim();
+      return note
+        ? [{ key: `${row.key}-${col.key}`, row: row.label, column: col.label, text: cellText(card.cells[r][i]), note }]
+        : [];
+    }),
+  );
+}
+
+/** Linha de baixo do cabeçalho da coluna, sem repetir a de cima (etapa "FEV" de fevereiro só: "FEV", não "FEV FEV"). */
+const subLabel = (label: string, sub: string | undefined) => (sub && sub !== label ? sub : undefined);
+
 export type MonthBlock = { label: string; byResponsible?: boolean; cards: MonthCard[] };
 
 /** Cartão de uma ação na página de `month` (`month` = fim do plano mostra o ano todo, como no detalhe). */
@@ -135,7 +150,16 @@ export function monthCard(input: {
       .sort(compareSections);
     const grid = taskGrid({ ...task, sectionIds: sections.map((section) => section.id) }, month, checks, plan, today);
     const selected = selectedSingleMonths(task, plan);
-    const selectedLabel = selected.length > 1 ? selected.map((m) => monthHeading(m).slice(0, 3)).join(" · ") : "";
+    // meses marcados no cabeçalho: "ANO TODO" com todos (ou nenhum = todos), "FEV–DEZ" quando seguidos, senão as siglas
+    const contiguous = selected.every((m, i) => i === 0 || addMonths(selected[i - 1], 1) === m);
+    const selectedLabel =
+      selected.length >= 12
+        ? "ANO TODO"
+        : selected.length > 2 && contiguous
+          ? stageWindow(selected[0], selected[selected.length - 1])
+          : selected.length > 1
+            ? selected.map((m) => monthHeading(m).slice(0, 3)).join(" · ")
+            : "";
     const person = new Map(task.people.map((p) => [p.associateId, personShortName(p.name, p.nickname)]));
     return {
       columns: grid.columns.map((c) => {
@@ -150,7 +174,10 @@ export function monthCard(input: {
               : c.kind === "etapa"
                 ? (c.label ?? "").toUpperCase()
                 : "",
-          sub: c.kind === "etapa" ? stageWindow(c.start, c.end) : selectedLabel || service?.label,
+          sub: subLabel(
+            c.kind === "etapa" ? (c.label ?? "").toUpperCase() : "",
+            c.kind === "etapa" ? stageWindow(c.start, c.end) : selectedLabel || service?.label,
+          ),
           current: selected.length
             ? selected.includes(input.currentMonth ?? month)
             : input.currentMonth
