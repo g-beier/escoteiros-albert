@@ -51,6 +51,11 @@ const frontmatterSchema = z.object({
   order: z.number().int().optional(),
   /** Rascunho: não aparece na lista nem abre. */
   draft: z.boolean().default(false),
+  /** Assistente do procedimento no Gestão (caminho interno, ex.: "/associados/inscricao/nova"): botão no cabeçalho. */
+  wizard: z
+    .string()
+    .regex(/^\/[a-z0-9/_-]+$/, "wizard: caminho interno começando por /")
+    .optional(),
 });
 
 export type PopMeta = z.infer<typeof frontmatterSchema> & { slug: string };

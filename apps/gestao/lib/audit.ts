@@ -1,4 +1,5 @@
 import { upperCaseName } from "@geas/ui/lib/text";
+import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
 import { branchLabels } from "@/lib/associates/model";
 import { dateBR, money } from "@/lib/format";
@@ -144,6 +145,11 @@ const ACTION_TITLES: Record<string, string> = {
   "relative.linked": "Vinculou familiar a jovem",
   "relative.unlinked": "Desvinculou familiar de jovem",
   "relative.link_updated": "Alterou o vínculo do familiar",
+  "enrollment.started": "Abriu inscrição (POP 01)",
+  "enrollment.checked": "Assinalou item da inscrição",
+  "enrollment.unchecked": "Desmarcou item da inscrição",
+  "enrollment.updated": "Alterou datas da inscrição",
+  "enrollment.finished": "Concluiu inscrição",
   "control_status.set": "Registrou situação",
   "control_status.cleared": "Limpou situação",
   "attendance.youth_set": "Lançou frequência dos jovens",
@@ -306,6 +312,13 @@ const FIELD_LABELS: Record<string, string> = {
   sibling_discount_pct: "Desconto de irmãos (%)",
   sibling_discount_from: "Desconto a partir do irmão",
   pays: "Paga mensalidade",
+  key: "Item",
+  checks: "Itens assinalados",
+  flow: "Fluxo",
+  modality: "Registro",
+  medical_due_on: "Ficha médica até",
+  welcome_on: "Acolhida",
+  board_approved_on: "Aprovação da Diretoria",
 };
 
 /** Valores de enumerações, por campo. */
@@ -314,7 +327,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   branch: branchLabels,
   condition: CONDITION_LABELS,
   tracking: TRACKING_LABELS,
-  origin: ORIGIN_LABELS,
+  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels },
   write_off_reason: WRITE_OFF_LABELS,
   review_status: REVIEW_LABELS,
   cadence: TASK_CADENCE_LABELS,
@@ -323,7 +336,11 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   registration: { provisorio: "Provisório", definitivo: "Definitivo" },
   value_kind: { situacao: "Situação", ano: "Ano", data: "Data" },
   movement: MOVEMENT_LABELS,
-  outcome: { realizado: "Realizado", cancelado: "Cancelado" },
+  outcome: { realizado: "Realizado", cancelado: "Cancelado", concluida: "Concluída", desistencia: "Desistência" },
+  flow: enrollmentFlowLabels,
+  modality: { provisorio: "Provisório", definitivo: "Definitivo" },
+  key: ENROLLMENT_CHECK_LABELS,
+  checks: ENROLLMENT_CHECK_LABELS,
 };
 
 /** Valores que dependem do módulo (o mesmo nome de campo quer dizer coisas diferentes). */

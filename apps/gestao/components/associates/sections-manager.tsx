@@ -22,6 +22,7 @@ import {
   branchLabels,
   hasPatrols,
   SCOUT_BRANCHES,
+  SECTION_CAPACITY,
   SECTION_BRANCHES,
   type PatrolItem,
   type SectionItem,
@@ -119,6 +120,7 @@ export function SectionsManager({
                         kind="section"
                         item={section}
                         count={counts.youth[section.id] ?? 0}
+                        capacity={SECTION_CAPACITY[group.branch]}
                         scouters={counts.scouters[section.id] ?? 0}
                         canEdit={canEdit}
                         onEdit={() => setEditing({ kind: "section", item: section })}
@@ -171,6 +173,7 @@ function NameRow({
   kind,
   item,
   count,
+  capacity,
   scouters,
   sectionName,
   canEdit,
@@ -181,6 +184,8 @@ function NameRow({
   kind: "section" | "patrol";
   item: { id: string; name: string; active: boolean };
   count: number;
+  /** Limite de jovens da seção (SECTION_CAPACITY); nulo sem limite. */
+  capacity?: number | null;
   scouters?: number;
   sectionName?: string;
   canEdit: boolean;
@@ -218,7 +223,12 @@ function NameRow({
         )}
         <span data-copy>{item.name}</span>
       </TableCell>
-      <TableCell className="text-right num">{count}</TableCell>
+      <TableCell
+        className={cn("text-right num", capacity != null && count >= capacity && "font-semibold text-destructive")}
+        title={capacity != null ? `${count} de ${capacity} vagas${count >= capacity ? " (lotada)" : ""}` : undefined}
+      >
+        {capacity != null ? `${count}/${capacity}` : count}
+      </TableCell>
       <TableCell className="text-right num">{scouters}</TableCell>
       <TableCell>
         <ActiveBadge active={item.active} />

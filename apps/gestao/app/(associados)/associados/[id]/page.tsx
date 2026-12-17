@@ -45,6 +45,9 @@ import * as sectionsData from "@/lib/server/associates/sections";
 import { leaveContext } from "@/lib/server/associates/leaving";
 import { pendingOwners, removalProgress } from "@/lib/associates/leaving";
 import { pageSession } from "@/lib/server/session";
+import * as enrollmentsData from "@/lib/server/associates/enrollment";
+import { EnrollmentCard } from "@/components/associates/enrollment/enrollment-card";
+import { pendingOf } from "@/lib/associates/enrollment";
 
 /**
  * Ficha do associado, o único lugar com entrada, passagens e histórico: dados (jovem: período de transição do ramo;
@@ -61,19 +64,31 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
   const associate = await associates.get(db, groupId, id);
   if (!associate) notFound();
   const youth = associate.branch !== "adulto";
-  const [{ moves, movements }, catalog, functions, items, statuses, links, life, relatives, people, renewalReview] =
-    await Promise.all([
-      associates.history(db, id),
-      sectionsData.catalog(db, groupId),
-      functionsData.listOf(db, id),
-      controls.items(db, groupId),
-      controls.statusesOf(db, id),
-      relativesData.linksOf(db, id),
-      lifeData.ofAssociate(db, id),
-      youth ? relativesData.list(db, groupId) : Promise.resolve([]),
-      youth ? associates.list(db, groupId) : Promise.resolve([]),
-      pendingRegistrationReview(db, id),
-    ]);
+  const [
+    { moves, movements },
+    catalog,
+    functions,
+    items,
+    statuses,
+    links,
+    life,
+    relatives,
+    people,
+    renewalReview,
+    enrollmentList,
+  ] = await Promise.all([
+    associates.history(db, id),
+    sectionsData.catalog(db, groupId),
+    functionsData.listOf(db, id),
+    controls.items(db, groupId),
+    controls.statusesOf(db, id),
+    relativesData.linksOf(db, id),
+    lifeData.ofAssociate(db, id),
+    youth ? relativesData.list(db, groupId) : Promise.resolve([]),
+    youth ? associates.list(db, groupId) : Promise.resolve([]),
+    pendingRegistrationReview(db, id),
+    youth ? enrollmentsData.ofAssociate(db, groupId, id) : Promise.resolve([]),
+  ]);
   const today = todayISO();
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
@@ -208,6 +223,26 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             branch={associate.branch}
             canEdit={canEdit}
             today={today}
+          />
+        )}
+
+        {youth && (
+          <EnrollmentCard
+            associateId={id}
+            enrollments={enrollmentList.map((e) => ({
+              id: e.id,
+              flow: e.flow,
+              startedAt: e.startedAt,
+              finishedAt: e.finishedAt,
+              outcome: e.outcome,
+              pending: e.finishedAt ? 0 : pendingOf(e, associate, today).length,
+            }))}
+            canStart={
+              canEdit &&
+              associate.active &&
+              associate.registration === "provisorio" &&
+              !enrollmentList.some((e) => !e.finishedAt && e.flow === "efetivacao")
+            }
           />
         )}
 

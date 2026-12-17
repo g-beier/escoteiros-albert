@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
+import { buttonVariants } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
+import { IconListCheck } from "@tabler/icons-react";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { PopToc } from "@/components/pops/pop-toc";
 import { GestaoHeader } from "@/components/shell/gestao-header";
@@ -51,6 +54,13 @@ export default async function PopPage({ params }: Props) {
           }
           crumbs={[{ label: "Procedimentos", href: "/pops" }, { label: pop.title }]}
           description={pop.summary}
+          actions={
+            pop.wizard && wizardAllowed(pop, member) ? (
+              <Link href={pop.wizard} className={buttonVariants({ size: "lg" })}>
+                <IconListCheck data-icon="inline-start" /> Iniciar assistente
+              </Link>
+            ) : undefined
+          }
         >
           <PopFacts pop={pop} />
         </PageHeader>
@@ -65,6 +75,15 @@ export default async function PopPage({ params }: Props) {
       </PageBody>
     </div>
   );
+}
+
+/** O assistente escreve no módulo do POP: só aparece para quem escreve nele. */
+function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMember>>) {
+  if (pop.module === "associados") return member.associates.canWrite;
+  if (pop.module === "financeiro") return member.finance.canWrite;
+  if (pop.module === "inventario") return member.inventory.canWrite;
+  if (pop.module === "acoes") return member.tasks.canWrite;
+  return true;
 }
 
 /** Ficha do procedimento: o que o .docx trazia no quadro do topo, sem repetir no texto. */

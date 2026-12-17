@@ -28,6 +28,41 @@ export function nextBranch(branch: ScoutBranch): ScoutBranch | null {
   return ALL_SCOUT_BRANCHES[ALL_SCOUT_BRANCHES.indexOf(branch) + 1] ?? null;
 }
 
+/**
+ * Vagas por seção (decisão da Diretoria, 2026-12-17): até 10 filhotes, 24 lobinhos, 32 escoteiros ou seniores; o clã
+ * (Pioneiro) não tem limite. Conta os jovens ativos da seção, provisórios incluídos.
+ */
+export const SECTION_CAPACITY: Record<ScoutBranch, number | null> = {
+  filhote: 10,
+  lobinho: 24,
+  escoteiro: 32,
+  senior: 32,
+  pioneiro: null,
+  adulto: null,
+};
+
+export type SectionVacancy = {
+  count: number;
+  /** Limite do ramo; nulo = sem limite. */
+  capacity: number | null;
+  /** Vagas livres (nulo sem limite; nunca negativo). */
+  free: number | null;
+  full: boolean;
+};
+
+export function sectionVacancy(branch: ScoutBranch, count: number): SectionVacancy {
+  const capacity = SECTION_CAPACITY[branch];
+  if (capacity === null) return { count, capacity, free: null, full: false };
+  return { count, capacity, free: Math.max(0, capacity - count), full: count >= capacity };
+}
+
+/** "18/24 · 6 vagas", "24/24 · lotada", "12 jovens · sem limite". */
+export function vacancyLabel(v: SectionVacancy): string {
+  if (v.capacity === null) return `${v.count} ${v.count === 1 ? "jovem" : "jovens"} · sem limite`;
+  if (v.full) return `${v.count}/${v.capacity} · lotada`;
+  return `${v.count}/${v.capacity} · ${v.free} ${v.free === 1 ? "vaga" : "vagas"}`;
+}
+
 const byName = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base", numeric: true });
 
 /** Ordem das seções: ramo, depois nome. Seções sem ramo conhecido ficam por último. */

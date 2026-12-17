@@ -8,6 +8,7 @@ import {
   IconClockCheck,
   IconClockQuestion,
   IconClipboardCheck,
+  IconListCheck,
   IconHourglassLow,
   IconPlugConnectedX,
   IconPlus,
@@ -357,6 +358,11 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           actions={
             <>
               <ReportsDialog toReview={toReview} />
+              {member.associates.canWrite && (
+                <Link href="/associados/inscricao/nova" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                  <IconListCheck data-icon="inline-start" /> Inscrever jovem
+                </Link>
+              )}
               {member.associates.canWrite && (
                 <Link href="/associados/novo" className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo associado

@@ -2,9 +2,9 @@
 
 ## POPs com assistente
 
-Os procedimentos (`/pops`) ganham um modo assistente: cada passo (h3) vira uma etapa a confirmar, com o
-componente `@geas/ui/components/wizard` (o mesmo do desligamento). Decidir antes: se o andamento fica salvo (quem,
-quando) e se algum POP dispara ações do app.
+Feito para o POP 01 (Inscrição de jovens, `/associados/inscricao`, 2026-12-17): andamento salvo em
+`associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Próximos: POP 02 e 03,
+cada um com o seu assistente quando o procedimento gravar algo no app (texto puro não precisa).
 
 ## Doc 02 – Plano de Grupo (módulo Ações)
 

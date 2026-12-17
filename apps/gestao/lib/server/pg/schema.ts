@@ -52,6 +52,24 @@ export type Tables = {
     group_id: string | null;
     audience: Enums["control_audience"] | null;
   };
+  associate_enrollments: {
+    id: string;
+    group_id: string;
+    associate_id: string;
+    flow: string;
+    modality: string;
+    origin: string;
+    checks: Json;
+    medical_due_on: string | null;
+    welcome_on: string | null;
+    board_approved_on: string | null;
+    note: string | null;
+    started_at: string;
+    started_by: string | null;
+    finished_at: string | null;
+    finished_by: string | null;
+    outcome: string | null;
+  };
   associate_function_rows: {
     id: string | null;
     group_id: string | null;
@@ -1461,6 +1479,15 @@ export type Functions = {
   donation_signature_set: { Args: { p_group_id: string; p_president_name: string; p_president_cpf: string; p_png?: Uint8Array }; Returns: string };
   donation_waiver_remove: { Args: { p_entry_id: string }; Returns: undefined };
   donation_waiver_set: { Args: { p_entry_id: string; p_donor_name: string; p_donor_cnpj: string }; Returns: undefined };
+  enrollment_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
+  enrollment_apply_fields: { Args: { p_id: string; p_fields: Json }; Returns: undefined };
+  enrollment_check: { Args: { p_id: string; p_key: string; p_done: boolean; p_note?: string }; Returns: undefined };
+  enrollment_check_key: { Args: { p_key: string }; Returns: undefined };
+  enrollment_finish: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
+  enrollment_make_definitive: { Args: { p_id: string }; Returns: undefined };
+  enrollment_set: { Args: { p_id: string; p_fields: Json }; Returns: undefined };
+  enrollment_snapshot: { Args: { p_id: string }; Returns: Json };
+  enrollment_start: { Args: { p_associate_id: string; p_flow: string; p_modality: string; p_origin: string; p_checks: string[]; p_fields: Json }; Returns: string };
   entry_debt_lines: { Args: { p_entry_id: string }; Returns: { id: string; category_id: string; description: string; associate_id: string; amount_cents: number; paid_cents: number }[] };
   entry_external_ids: { Args: { p_entry_id: string }; Returns: string[] };
   err: { Args: { p_key: string; p_args?: Json }; Returns: string };

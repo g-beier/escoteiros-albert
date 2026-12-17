@@ -13,6 +13,7 @@ export function RegistrationExpiryRow({
   canEditControl,
   canLaunch,
   canCreateDebt,
+  canEffectuate = false,
   children,
 }: {
   expiry: HomeExpiry;
@@ -20,6 +21,8 @@ export function RegistrationExpiryRow({
   canEditControl: boolean;
   canLaunch: boolean;
   canCreateDebt: boolean;
+  /** Abre o assistente do POP 01 (efetivação) a partir do cartão de inscrição do perfil. */
+  canEffectuate?: boolean;
   children: ReactNode;
 }) {
   const [target, setTarget] = useState<StatusTarget | null>(null);
@@ -28,6 +31,7 @@ export function RegistrationExpiryRow({
   const query = `registro=${encodeURIComponent(associateId)}`;
   const entryHref = `/financeiro/lancamentos/novo?${query}`;
   const groups: RowActionGroups = [
+    [canEffectuate && provisional && { label: "Efetivar registro…", href: `/associados/${associateId}#inscricao` }],
     [
       canLaunch && { label: "Registrar renovação", href: `${entryHref}&direcao=saida` },
       canLaunch && { label: "Receber pagamento", href: `${entryHref}&direcao=entrada` },

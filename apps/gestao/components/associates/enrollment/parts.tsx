@@ -1,0 +1,142 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { IconMessageCircle } from "@tabler/icons-react";
+import { Badge } from "@geas/ui/components/badge";
+import { Checkbox } from "@geas/ui/components/checkbox";
+import { Input } from "@geas/ui/components/input";
+import { Label } from "@geas/ui/components/label";
+import { cn } from "@geas/ui/lib/utils";
+import { enrollmentRoleLabels, type EnrollmentCheck, type EnrollmentRole } from "@/lib/associates/enrollment";
+
+// Peças do assistente do POP 01: falas (o que dizer ou combinar), itens a assinalar com quem conduz, e a referência
+// ao POP. Usadas antes de gravar (estado na tela) e depois (cada item salvo na hora).
+
+/** "Itens 1 e 3 do POP 01" e quem conduz. */
+export function StepMeta({ pop, roles }: { pop: string; roles: readonly EnrollmentRole[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span>{pop} do POP 01</span>
+      <span aria-hidden>·</span>
+      {roles.map((role) => (
+        <RoleBadge key={role} role={role} />
+      ))}
+    </span>
+  );
+}
+
+export function RoleBadge({ role }: { role: EnrollmentRole }) {
+  return (
+    <Badge variant="muted" size="md" title={`Conduz: ${enrollmentRoleLabels[role]}`}>
+      {enrollmentRoleLabels[role]}
+    </Badge>
+  );
+}
+
+/** Falas e conversas do passo, num bloco discreto antes dos itens. */
+export function SpeechNotes({ items, title = "Conversa" }: { items: readonly string[]; title?: string }) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={title} className="grid gap-1.5 rounded-md bg-muted/60 p-3 text-sm">
+      <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase">
+        <IconMessageCircle className="size-4" aria-hidden />
+        {title}
+      </p>
+      <ul className="m-0 grid list-disc gap-1 pl-5 marker:text-muted-foreground">
+        {items.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Lista de itens a assinalar. */
+export function CheckList({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset className="m-0 grid gap-0 border-0 p-0">
+      <legend className="mb-1.5 text-xs font-semibold text-muted-foreground uppercase">{label}</legend>
+      <ul className="m-0 grid list-none divide-y p-0">{children}</ul>
+    </fieldset>
+  );
+}
+
+/**
+ * Um item: caixa, texto, quem conduz, explicação, observação opcional (quando marcado) e, depois de gravado, quem
+ * assinalou e quando. `extra`: campo de data ligado ao item (prazo da ficha médica, data da acolhida).
+ */
+export function CheckRow({
+  check,
+  idPrefix,
+  checked,
+  onCheckedChange,
+  note,
+  onNoteChange,
+  onNoteBlur,
+  meta,
+  extra,
+  disabled,
+}: {
+  check: Pick<EnrollmentCheck, "key" | "label" | "role" | "hint" | "required" | "note">;
+  idPrefix: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  note?: string;
+  onNoteChange?: (note: string) => void;
+  onNoteBlur?: () => void;
+  meta?: ReactNode;
+  extra?: ReactNode;
+  disabled?: boolean;
+}) {
+  const id = `${idPrefix}-${check.key}`;
+  return (
+    <li className="grid gap-2 py-2.5">
+      <div className="flex items-start gap-2.5">
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+          className="mt-0.5 pointer-coarse:size-5"
+          aria-describedby={check.hint ? `${id}-hint` : undefined}
+        />
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <Label htmlFor={id} className={cn("leading-snug", checked && "text-muted-foreground")}>
+            <span>
+              {check.label}
+              {check.required && (
+                <span className="text-destructive" title="Obrigatório para seguir">
+                  {" "}
+                  *
+                </span>
+              )}
+            </span>
+          </Label>
+          {check.hint && (
+            <p id={`${id}-hint`} className="m-0 text-xs text-muted-foreground">
+              {check.hint}
+            </p>
+          )}
+          {meta && <p className="m-0 text-xs text-muted-foreground">{meta}</p>}
+        </div>
+        <RoleBadge role={check.role} />
+      </div>
+      {check.note && checked && onNoteChange && (
+        <div className="grid gap-1 pl-7">
+          <Label htmlFor={`${id}-note`} className="text-xs">
+            {check.note}
+          </Label>
+          <Input
+            id={`${id}-note`}
+            maxLength={200}
+            value={note ?? ""}
+            onChange={(event) => onNoteChange(event.target.value)}
+            onBlur={onNoteBlur}
+            disabled={disabled}
+          />
+        </div>
+      )}
+      {extra && <div className="pl-7">{extra}</div>}
+    </li>
+  );
+}

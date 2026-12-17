@@ -48,6 +48,10 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.groups": { status: "fora", reason: "O grupo é criado no banco novo (bootstrap); os dados entram nele." },
   "public.planning_indicators": { status: "fora", reason: "Catálogo global, vem do schema." },
   "public.audit_events": { status: "fora", reason: "Histórico de alterações fica de fora." },
+  "public.associate_enrollments": {
+    status: "fora",
+    reason: "Andamento das inscrições (POP 01): registro do processo, como o histórico.",
+  },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },

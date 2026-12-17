@@ -15,6 +15,7 @@ references: "Normas e documentos de referência (Estatutos, POR, Doc 05…)"
 glossary: "Siglas usadas no texto (por exemplo, DA: Diretoria Administrativa; DF: Diretoria Financeira)"
 # order: 10        # opcional: posição na lista (menor primeiro)
 # draft: true      # opcional: rascunho, não aparece nem abre
+# wizard: /associados/inscricao/nova # opcional: assistente do procedimento no Gestão (botão no topo)
 ---
 
 <!-- Responsável, execução, local, datas, aprovação, referências e siglas vão no cabeçalho acima, nunca no texto:

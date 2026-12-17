@@ -1,0 +1,487 @@
+"use client";
+
+import { useState, useTransition, type ReactNode } from "react";
+import { toast } from "sonner";
+import { IconAlertTriangle, IconInfoCircle, IconPrinter } from "@tabler/icons-react";
+import { Alert, AlertDescription } from "@geas/ui/components/alert";
+import { Button, buttonVariants } from "@geas/ui/components/button";
+import { confirmAction } from "@geas/ui/components/confirm-dialog";
+import { Input } from "@geas/ui/components/input";
+import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
+import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wizard";
+import { upperCaseName } from "@geas/ui/lib/text";
+import type { ActionResult } from "@geas/ui/lib/use-action-toast";
+import { cn } from "@geas/ui/lib/utils";
+import {
+  checkEnrollment,
+  finishEnrollment,
+  makeDefinitive,
+  setEnrollmentFields,
+} from "@/app/(associados)/associados/inscricao/actions";
+import {
+  enrollmentContext,
+  enrollmentFlowLabels,
+  enrollmentOriginLabels,
+  enrollmentPending,
+  enrollmentSteps,
+  markText,
+  type EnrollmentCheck,
+  type EnrollmentField,
+  type EnrollmentStep,
+  type EnrollmentStepId,
+} from "@/lib/associates/enrollment";
+import type { Registration, ScoutBranch } from "@/lib/associates/model";
+import { dateBR } from "@/lib/format";
+import type { Enrollment } from "@/lib/server/associates/enrollment";
+import { CheckList, CheckRow, SpeechNotes, StepMeta } from "./parts";
+
+export type EnrollmentPerson = {
+  id: string;
+  name: string;
+  branch: ScoutBranch;
+  birth_date: string | null;
+  registration: Registration;
+  provisional_due_on: string | null;
+  section: string | null;
+};
+
+const FIELD_LABELS: Record<EnrollmentField, string> = {
+  medical_due_on: "Devolução da ficha médica até",
+  welcome_on: "Data da conversa de acolhida",
+  board_approved_on: "Aprovada pela Diretoria em",
+};
+
+const toData = (entries: Record<string, string>) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(entries)) data.set(key, value);
+  return data;
+};
+
+/**
+ * Andamento de uma inscrição gravada (inscrição depois do cadastro, ou a efetivação do provisório): um passo por vez,
+ * cada item salvo ao assinalar (quem e quando ficam), datas salvas ao mudar, e o último passo lista o que falta e
+ * conclui. Os passos antes do cadastro aparecem feitos na barra.
+ */
+export function EnrollmentProgress({
+  enrollment,
+  person,
+  today,
+  initialStep,
+  canEditControl,
+  editors,
+  finance,
+  validity,
+}: {
+  enrollment: Enrollment;
+  person: EnrollmentPerson;
+  today: string;
+  initialStep: EnrollmentStepId | null;
+  canEditControl: boolean;
+  editors: string[];
+  finance: { canWrite: boolean; contacts: string[] };
+  /** "Validade do registro" no Controle de dados (nota "provisório" = ainda o prazo do provisório). */
+  validity: { validUntil: string | null; provisional: boolean } | null;
+}) {
+  const ctx = enrollmentContext(enrollment, person, today);
+  const steps = enrollmentSteps(ctx);
+  const live = steps.filter((s) => !s.draft);
+  const [marks, setMarks] = useState(enrollment.marks);
+  const [notes, setNotes] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(enrollment.marks).map(([key, mark]) => [key, mark.note ?? ""])),
+  );
+  const [fields, setFields] = useState<Record<EnrollmentField, string>>({
+    medical_due_on: enrollment.medicalDueOn ?? "",
+    welcome_on: enrollment.welcomeOn ?? "",
+    board_approved_on: enrollment.boardApprovedOn ?? "",
+  });
+  const firstOpen = live.find((s) => s.checks.some((c) => !enrollment.marks[c.key]))?.id ?? live.at(-1)!.id;
+  const [step, setStep] = useState<EnrollmentStepId>(
+    initialStep && live.some((s) => s.id === initialStep) ? initialStep : firstOpen,
+  );
+  const [moved, setMoved] = useState(false);
+  const [busy, startTransition] = useTransition();
+  const index = live.findIndex((s) => s.id === step);
+  const current = live[index]!;
+  const go = (next: EnrollmentStepId) => {
+    setStep(next);
+    setMoved(true);
+  };
+
+  const run = (work: () => Promise<ActionResult>, onError?: () => void) =>
+    startTransition(async () => {
+      const result = await work();
+      if (result.error) {
+        toast.error(result.error);
+        onError?.();
+      } else if (result.success) toast.success(result.success);
+    });
+
+  const toggle = (check: EnrollmentCheck, done: boolean) => {
+    const before = marks[check.key];
+    setMarks((m) => {
+      const next = { ...m };
+      if (done) next[check.key] = { at: new Date().toISOString(), by: null, byLabel: null, note: notes[check.key] };
+      else delete next[check.key];
+      return next;
+    });
+    run(
+      () =>
+        checkEnrollment(
+          {},
+          toData({
+            enrollmentId: enrollment.id,
+            key: check.key,
+            done: done ? "1" : "0",
+            note: notes[check.key] ?? "",
+          }),
+        ),
+      () =>
+        setMarks((m) => {
+          const next = { ...m };
+          if (before) next[check.key] = before;
+          else delete next[check.key];
+          return next;
+        }),
+    );
+  };
+  const saveNote = (check: EnrollmentCheck) => {
+    if (!marks[check.key] || (marks[check.key]!.note ?? "") === (notes[check.key] ?? "")) return;
+    setMarks((m) => ({ ...m, [check.key]: { ...m[check.key]!, note: notes[check.key] } }));
+    run(() =>
+      checkEnrollment(
+        {},
+        toData({ enrollmentId: enrollment.id, key: check.key, done: "1", note: notes[check.key] ?? "" }),
+      ),
+    );
+  };
+  const saveField = (field: EnrollmentField, value: string) => {
+    setFields((f) => ({ ...f, [field]: value }));
+    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    run(() => setEnrollmentFields({}, toData({ enrollmentId: enrollment.id, [field]: value })));
+  };
+
+  const fieldInput = (check: EnrollmentCheck) =>
+    check.field ? (
+      <div className="grid max-w-56 gap-1">
+        <Label htmlFor={`field-${check.field}`} className="text-xs">
+          {FIELD_LABELS[check.field]}
+        </Label>
+        <Input
+          id={`field-${check.field}`}
+          type="date"
+          className="num"
+          max={check.field === "board_approved_on" ? today : undefined}
+          value={fields[check.field]}
+          onChange={(event) => saveField(check.field!, event.target.value)}
+        />
+      </div>
+    ) : null;
+
+  const pending = enrollmentPending(ctx, marks, fields, today);
+  const barSteps = steps.map((s) => ({ id: s.id, label: s.label }));
+  const last = index === live.length - 1;
+  const provisional = person.registration === "provisorio";
+
+  return (
+    <div className="grid gap-5">
+      <p className="m-0 text-sm text-muted-foreground">
+        {enrollmentFlowLabels[enrollment.flow]} de{" "}
+        <strong className="text-foreground">{upperCaseName(person.name)}</strong> ·{" "}
+        {provisional ? "provisório" : "definitivo"}
+        {provisional && person.provisional_due_on && (
+          <span className={cn("num", person.provisional_due_on < today && "font-semibold text-destructive")}>
+            {" "}
+            até {dateBR(person.provisional_due_on)}
+          </span>
+        )}{" "}
+        · {enrollmentOriginLabels[enrollment.origin].toLowerCase()} · aberta{" "}
+        {enrollment.startedBy ? `por ${upperCaseName(enrollment.startedBy)} ` : ""}em{" "}
+        {dateBR(enrollment.startedAt.slice(0, 10))}
+      </p>
+      <WizardSteps
+        steps={barSteps}
+        current={step}
+        label={`Passos da ${enrollmentFlowLabels[enrollment.flow].toLowerCase()}`}
+      />
+
+      <form
+        className="contents"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!last) go(live[index + 1]!.id);
+        }}
+      >
+        <WizardPanel
+          key={current.id}
+          focusTitle={moved}
+          title={current.title}
+          description={<StepMeta pop={current.pop} roles={current.roles} />}
+        >
+          <SpeechNotes items={current.speech} />
+          <StepExtras
+            step={current}
+            enrollment={enrollment}
+            person={person}
+            today={today}
+            finance={finance}
+            validity={validity}
+            busy={busy}
+            run={run}
+          />
+          {current.checks.length > 0 && (
+            <CheckList label="Assinalar">
+              {current.checks.map((check) => (
+                <CheckRow
+                  key={check.key}
+                  idPrefix="andamento"
+                  check={check}
+                  checked={!!marks[check.key]}
+                  onCheckedChange={(done) => toggle(check, done)}
+                  note={notes[check.key]}
+                  onNoteChange={(value) => setNotes((n) => ({ ...n, [check.key]: value }))}
+                  onNoteBlur={() => saveNote(check)}
+                  meta={marks[check.key]?.byLabel ? markText(marks[check.key]!) : undefined}
+                  extra={fieldInput(check)}
+                />
+              ))}
+            </CheckList>
+          )}
+          {!canEditControl && current.checks.some((c) => c.control) && (
+            <p className="m-0 text-xs text-muted-foreground">
+              Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
+              aqui fica o registro do que foi feito.
+            </p>
+          )}
+          {last && <Finish enrollment={enrollment} pending={pending} steps={live} onGo={go} today={today} />}
+        </WizardPanel>
+        <WizardFooter
+          back={
+            index > 0 ? (
+              <Button type="button" variant="ghost" size="lg" onClick={() => go(live[index - 1]!.id)}>
+                Voltar
+              </Button>
+            ) : (
+              <Link href={`/associados/${person.id}`} className={buttonVariants({ variant: "ghost", size: "lg" })}>
+                Ver o cadastro
+              </Link>
+            )
+          }
+        >
+          {!last && (
+            <Button type="submit" size="lg">
+              Continuar
+            </Button>
+          )}
+        </WizardFooter>
+      </form>
+    </div>
+  );
+}
+
+/** O que cada passo mostra além dos itens: validade e links do Financeiro, efetivação, desistência. */
+function StepExtras({
+  step,
+  enrollment,
+  person,
+  today,
+  finance,
+  validity,
+  busy,
+  run,
+}: {
+  step: EnrollmentStep;
+  enrollment: Enrollment;
+  person: EnrollmentPerson;
+  today: string;
+  finance: { canWrite: boolean; contacts: string[] };
+  validity: { validUntil: string | null; provisional: boolean } | null;
+  busy: boolean;
+  run: (work: () => Promise<ActionResult>) => void;
+}): ReactNode {
+  const query = `registro=${encodeURIComponent(person.id)}`;
+  const financeLinks = finance.canWrite ? (
+    <span className="flex flex-wrap gap-2">
+      <Link
+        href={`/financeiro/lancamentos/novo?${query}&direcao=entrada`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Receber pagamento do registro
+      </Link>
+      <Link
+        href={`/financeiro/lancamentos/novo?${query}&direcao=saida`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Registrar renovação na UEB
+      </Link>
+    </span>
+  ) : (
+    <span className="text-muted-foreground">
+      Pagamento e isenção são com {finance.contacts.length ? finance.contacts.join(", ") : "a tesouraria"} (Financeiro).
+    </span>
+  );
+
+  if (step.id === "orientacao" || step.id === "pagamento")
+    return (
+      <div className="grid gap-2 text-sm">
+        {step.id === "pagamento" && validity && (
+          <p className="m-0">
+            Validade do registro no Controle de dados:{" "}
+            <strong className="num">
+              {validity.validUntil ? dateBR(validity.validUntil) : "sem data"}
+              {validity.provisional ? " (prazo do provisório)" : ""}
+            </strong>
+            .
+          </p>
+        )}
+        {financeLinks}
+      </div>
+    );
+
+  if (step.id === "continuidade")
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Não vai continuar?</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: "Registrar a desistência?",
+              description:
+                "A efetivação fica encerrada como desistência e o assistente de desligamento abre em seguida.",
+              confirmLabel: "Registrar desistência",
+              destructive: true,
+            });
+            if (ok) run(() => finishEnrollment({}, toData({ enrollmentId: enrollment.id, outcome: "desistencia" })));
+          }}
+        >
+          Registrar desistência e desligar
+        </Button>
+      </div>
+    );
+
+  if (step.id === "admissao" && enrollment.flow === "efetivacao")
+    return person.registration === "provisorio" ? (
+      <div className="grid gap-2 text-sm">
+        {validity?.provisional !== false && (
+          <Alert>
+            <IconAlertTriangle aria-hidden />
+            <AlertDescription>
+              A renovação ainda não foi lançada no Financeiro: ao tornar definitivo, a validade do registro fica vazia
+              até o lançamento (passo Pagamento).
+            </AlertDescription>
+          </Alert>
+        )}
+        <span>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Tornar definitivo o registro de ${upperCaseName(person.name)}?`,
+                description: "O prazo do provisório sai do Controle de dados e o cadastro passa a definitivo.",
+                confirmLabel: "Tornar definitivo",
+              });
+              if (ok) run(() => makeDefinitive({}, toData({ enrollmentId: enrollment.id })));
+            }}
+          >
+            Tornar o registro definitivo
+          </Button>
+        </span>
+      </div>
+    ) : (
+      <p className="m-0 text-sm text-success">Registro definitivo no cadastro.</p>
+    );
+
+  if (step.id === "comunicacao" && enrollment.flow === "inscricao" && person.provisional_due_on)
+    return (
+      <p className="m-0 text-sm">
+        Informar à chefia: provisório até <strong className="num">{dateBR(person.provisional_due_on)}</strong>
+        {person.section ? `, ${person.section}` : ""}. A efetivação abre quando esta inscrição for concluída.
+      </p>
+    );
+  void today;
+  return null;
+}
+
+function Finish({
+  enrollment,
+  pending,
+  steps,
+  onGo,
+  today,
+}: {
+  enrollment: Enrollment;
+  pending: ReturnType<typeof enrollmentPending>;
+  steps: EnrollmentStep[];
+  onGo: (step: EnrollmentStepId) => void;
+  today: string;
+}) {
+  const [busy, startTransition] = useTransition();
+  const follow = enrollment.flow === "inscricao" && enrollment.modality === "provisorio";
+  const stepLabel = (id: EnrollmentStepId) => steps.find((s) => s.id === id)?.label ?? id;
+  const others = pending.filter((p) => steps.at(-1)?.id !== p.step);
+  return (
+    <section aria-labelledby="enrollment-pending" className="grid gap-3 border-t pt-3">
+      <h3 id="enrollment-pending" className="m-0 text-sm font-semibold">
+        {others.length ? `Ainda sem marcar (${others.length})` : "Tudo assinalado nos passos anteriores"}
+      </h3>
+      {others.length > 0 && (
+        <ul className="m-0 grid list-none gap-1 p-0 text-sm">
+          {others.map((p) => (
+            <li key={p.key} className="flex flex-wrap items-baseline gap-x-2">
+              <button
+                type="button"
+                className="text-left underline-offset-2 hover:underline"
+                onClick={() => onGo(p.step)}
+              >
+                {p.label}
+              </button>
+              <span className="text-xs text-muted-foreground">
+                {stepLabel(p.step)} · {p.role}
+                {p.due && (
+                  <span className={cn("num", p.overdue && "font-semibold text-destructive")}>
+                    {" "}
+                    · até {dateBR(p.due)}
+                    {p.overdue ? " (vencido)" : ""}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Alert>
+        <IconInfoCircle aria-hidden />
+        <AlertDescription>
+          {follow
+            ? "Concluir esta inscrição abre a efetivação do registro, que acompanha a ficha médica e o prazo do provisório até o definitivo."
+            : others.length
+              ? "Pode concluir com itens sem marcar: eles ficam registrados como não feitos. Ou deixe em andamento e volte depois (Início › Inscrições em andamento)."
+              : "Tudo certo para concluir."}
+        </AlertDescription>
+      </Alert>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            startTransition(async () => {
+              const result = await finishEnrollment({}, toData({ enrollmentId: enrollment.id, outcome: "concluida" }));
+              if (result?.error) toast.error(result.error);
+            })
+          }
+        >
+          {busy ? "Concluindo…" : follow ? "Concluir e abrir a efetivação" : "Concluir"}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => window.print()}>
+          <IconPrinter aria-hidden /> Imprimir
+        </Button>
+      </div>
+      <p className="m-0 hidden text-xs print:block">Impresso em {dateBR(today)}.</p>
+    </section>
+  );
+}

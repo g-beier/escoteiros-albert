@@ -72,6 +72,24 @@ vínculos familiares. Consequência: o app não emite recibo nem cobrança com d
 4. **Responsável financeiro** *(Fase 7)*: mostrar em mensalidades e devedores, agrupar irmãos, sugerir rateio.
 5. **Desligamento** *(Fase 7)*: avisar de mensalidade em aberto, dívida ou registro pendente.
 
+## Inscrição de jovens (POP 01)
+
+Assistente em `/associados/inscricao` ao lado do "Novo associado" (que segue para adultos e correções). Dois fluxos:
+**inscrição** (provisório, definitivo direto, transferência, retorno; visitante só orienta e não grava nada) e
+**efetivação** (provisório → definitivo). Os passos antes do cadastro ficam na tela; "Gravar a inscrição" cria (ou
+reingressa) o associado com familiares e abre `associate_enrollments` (uma aberta por associado e fluxo; `checks`
+= `{item: {at, by, note}}`, prazos da ficha médica, acolhida, aprovação da Diretoria). Cada item assinalado grava na
+hora (`enrollment_check`, auditado); itens ligados ao Controle de dados (Paxtu, ficha de associação, termo, ficha
+médica, integração) gravam a situação só quando quem conduz é Editor do Associados (o Controle é do Editor; o
+Colaborador vê quem pode). Concluir uma inscrição provisória abre a efetivação, que segue as pendências até o
+definitivo (`enrollment_make_definitive`; renovar o registro no Financeiro antes, senão a validade fica vazia).
+Catálogo de passos, falas e itens puro em `lib/associates/enrollment.ts`. Sem "para revisar" na inscrição: o
+associado criado por Colaborador já entra para revisar, e cada item fica com quem e quando.
+
+Vagas por seção (`SECTION_CAPACITY`): filhote 10, lobinho 24, escoteiro e sênior 32, pioneiro sem limite; jovens
+ativos contam (provisórios inclusive). Seção lotada pede autorização da Diretoria, anotada na inscrição;
+Configurações › Seções mostra "18/24".
+
 ## Fora do escopo por enquanto
 
 - Importação do Paxtu; dados pessoais; recibos e cobrança com dados do responsável; progressão e especialidades;

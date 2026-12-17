@@ -49,6 +49,8 @@ import { countToReview as entriesToReview } from "@/lib/server/finance/entries";
 import * as financeHome from "@/lib/server/finance/home";
 import { overview as inventoryOverview } from "@/lib/server/inventory/overview";
 import { pageSession } from "@/lib/server/session";
+import { open as openEnrollmentList } from "@/lib/server/associates/enrollment";
+import { enrollmentFlowLabels, pendingOf } from "@/lib/associates/enrollment";
 import { overview as tasksOverview } from "@/lib/server/tasks/home";
 import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
 import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
@@ -144,6 +146,8 @@ export default async function Home({
     associatesFull &&
     (wholeGroup || associates.controlDirectorates.includes("administrativa") || associates.expiries.length > 0);
   const showDates = associatesFull || associates.dates.length > 0;
+  // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
+  const openEnrollments = associatesFull ? await openEnrollmentList(db, groupId) : [];
   const lateTransitions = showEducationalAlerts
     ? associates.transitions.filter((t) => t.level === "critico").length
     : 0;
@@ -596,6 +600,7 @@ export default async function Home({
                     canEditControl={member.associates.canWrite}
                     canLaunch={member.finance.canWrite}
                     canCreateDebt={member.finance.canReview}
+                    canEffectuate={member.associates.canWrite}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{upperCaseName(e.name)}</span>
@@ -608,6 +613,43 @@ export default async function Home({
                     </Badge>
                   </RegistrationExpiryRow>
                 ))}
+              </ul>
+            </ListCard>
+          )}
+
+          {openEnrollments.length > 0 && (
+            <ListCard title="Inscrições em andamento" titleId="enrollments-title">
+              <ul className="m-0 list-none p-0">
+                {openEnrollments.map((e) => {
+                  const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
+                  const due = [
+                    ...pending.filter((p) => p.due).map((p) => p.due!),
+                    ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
+                  ].sort()[0];
+                  return (
+                    <li key={e.id} className="border-t first:border-t-0">
+                      <Link
+                        href={`/associados/inscricao/${e.id}`}
+                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{upperCaseName(e.name)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {enrollmentFlowLabels[e.flow]} ·{" "}
+                            {pending.length
+                              ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
+                              : "pronta para concluir"}
+                          </span>
+                        </span>
+                        {due && (
+                          <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
+                            até {dateBR(due).slice(0, 5)}
+                          </Badge>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </ListCard>
           )}
