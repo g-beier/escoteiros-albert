@@ -56,9 +56,16 @@ export function StepBody({
       </div>
     );
   return (
-    <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-      <div className="grid min-w-0 gap-4">{children}</div>
-      <aside aria-label="Roteiro do passo" className="contents lg:sticky lg:top-4 lg:row-span-2 lg:grid lg:gap-4">
+    // `children` pode não desenhar nada (ex.: StepExtras de um passo sem extras): a coluna vazia some e conversa e
+    // itens ocupam a largura toda, lado a lado, como num passo sem conteúdo principal.
+    <div className="group/step grid items-start gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:has-[>[data-step-main]:empty]:grid-cols-2">
+      <div data-step-main className="grid min-w-0 gap-4 empty:hidden">
+        {children}
+      </div>
+      <aside
+        aria-label="Roteiro do passo"
+        className="contents lg:sticky lg:top-4 lg:row-span-2 lg:grid lg:gap-4 lg:group-has-[>[data-step-main]:empty]/step:contents"
+      >
         <div className="order-first lg:order-none">{speech}</div>
         {checks}
       </aside>
