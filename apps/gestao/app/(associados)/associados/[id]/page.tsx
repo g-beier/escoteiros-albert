@@ -43,7 +43,7 @@ import * as functionsData from "@/lib/server/associates/functions";
 import * as relativesData from "@/lib/server/associates/relatives";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { leaveContext } from "@/lib/server/associates/leaving";
-import { removalProgress } from "@/lib/associates/leaving";
+import { pendingOwners, removalProgress } from "@/lib/associates/leaving";
 import { pageSession } from "@/lib/server/session";
 
 /**
@@ -89,11 +89,15 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       .filter(Boolean)
       .join(" › ");
   const canEdit = member.associates.canWrite;
-  // desligado com acesso ainda "a remover" (dele ou de responsável que saiu junto): retomar o assistente
-  const removal = canEdit && !associate.active ? removalProgress((await leaveContext(db, groupId, [id])).groups) : null;
+  // desligado com acesso ainda "a remover" (dele ou de responsável que saiu junto): o Editor retoma o assistente
+  const leaveGroups =
+    member.associates.canReview && !associate.active ? (await leaveContext(db, groupId, [id])).groups : null;
+  const removal = leaveGroups ? removalProgress(leaveGroups) : null;
+  const owners = leaveGroups ? pendingOwners(leaveGroups) : null;
   const transition = transitionOf(associate, today);
   const provisional = provisionalState(associate, today);
-  const span = youth ? transitionWindow(associate) : null;
+  // quem saiu não tem transição pela frente
+  const span = youth && associate.active ? transitionWindow(associate) : null;
   const scouterOf = youth ? [] : (scouterSections(functions, today).get(id) ?? []);
   const lifeNow = lifeSummary({
     periods: life.periods,
@@ -120,7 +124,10 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
                 title="Retomar o assistente de desligamento"
               >
                 {removal.pending} {removal.pending === 1 ? "acesso a remover" : "acessos a remover"}
-                {removal.done > 0 && ` (${removal.done} de ${removal.total} removidos)`}
+                {/* o Controle de dados do perfil não mostra o acesso do responsável: diz de quem é */}
+                {owners &&
+                  owners.relatives.length > 0 &&
+                  ` (${owners.self ? "inclui " : ""}${owners.relatives.join(", ")})`}
               </AttentionLink>
             ) : undefined
           }

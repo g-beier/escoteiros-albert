@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL, E2E_PREFIX } from "./support/env";
+import { confirmLeave } from "./support/leave";
 
 // Assistente de desligamento (/associados/desligamento), como o administrador E2E: um jovem com a mãe (que sai junto)
 // num item "remover no desligamento" com instrução e link; remove um acesso, deixa o outro para depois, retoma pelo
@@ -62,27 +63,18 @@ test.afterAll(() => {
     delete from public.sections where name = ${literal(sectionName)};`);
 });
 
-const accessRow = (page: Page, person: string) =>
-  page
-    .getByRole("region", { name: new RegExp(`^${person}$`, "i") })
-    .getByRole("listitem")
-    .filter({ hasText: item });
+/** O botão "Removido" de um acesso (o nome traz o item e a pessoa). */
+const toggleOf = (page: Page, person: string) =>
+  page.getByRole("button", { name: new RegExp(`: ${item} de ${person}$`, "i") });
 
-/** Passa pelos três primeiros passos: data, Financeiro ("Ciente" quando pede) e confirmação. */
-async function throughConfirm(page: Page, button: RegExp) {
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("heading", { name: "Pendências no Financeiro" })).toBeVisible();
-  const aware = page.getByRole("checkbox", { name: /^Ciente/ });
-  if (await aware.isVisible()) {
-    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
-    await aware.check();
-  }
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByRole("heading", { name: "Confirmar o desligamento" })).toBeVisible();
-  await page.getByRole("button", { name: button }).click();
-}
+const statusDateOf = (who: string, relative = false) =>
+  psql(
+    `select s.status || ' ' || coalesce(s.status_date::text, 'sem data') from public.control_statuses s
+      join public.control_items i on i.id = s.item_id
+      where i.name = ${literal(item)} and s.${relative ? "relative_id" : "associate_id"} = ${literal(ids[who]!)};`,
+  );
 
-test("um jovem e a mãe: remove um acesso, retoma pelo perfil e conclui", async ({ page }) => {
+test("um jovem e a mãe: remove por acesso, desmarca, retoma pelo perfil e conclui", async ({ page }) => {
   await page.goto(`/associados/${ids.ana}`);
   await page.getByRole("link", { name: "Desligar" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/desligamento\\?id=${ids.ana}`));
@@ -91,52 +83,87 @@ test("um jovem e a mãe: remove um acesso, retoma pelo perfil e conclui", async 
   await expect(
     page.getByRole("listitem").filter({ hasText: new RegExp(`${mother} \\(mãe de ${ana}\\)`, "i") }),
   ).toContainText(item);
-  await page.getByLabel("Motivo (opcional)").fill("Mudou de cidade");
+  await expect(page.getByText("O responsável sai junto: não acompanham outro jovem do grupo.")).toBeVisible();
+  // motivo comum preenche o campo
+  await page.getByRole("button", { name: "Mudou de cidade" }).click();
+  await expect(page.getByLabel("Motivo (opcional)")).toHaveValue("Mudou de cidade");
+  await expect(page.getByLabel("Data do desligamento")).toHaveAttribute("min", /^\d{4}-\d{2}-\d{2}$/);
 
-  await throughConfirm(page, /^Desligar$/);
-  await expect(page.getByText("Associado desligado.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Remover acessos" })).toBeVisible();
+  // confirmação: quem sai junto e o que vai ficar para remover
+  await page.getByRole("button", { name: "Continuar" }).click();
+  const finance = page.getByRole("heading", { name: "Pendências no Financeiro" });
+  const confirmHeading = page.getByRole("heading", { name: "Confirmar o desligamento" });
+  await expect(finance.or(confirmHeading)).toBeVisible();
+  if (await finance.isVisible()) {
+    await page.getByRole("checkbox", { name: /^Ciente/ }).check();
+    await page.getByRole("button", { name: "Continuar" }).click();
+  }
+  await expect(confirmHeading).toBeFocused();
+  await expect(page.getByText("Saem junto")).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${mother} \\(mãe de ${ana}\\)$`, "i"))).toBeVisible();
+  await page.getByRole("button", { name: /^Desligar$/ }).click();
+  await expect(page.getByText(/^Desligamento registrado em/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Remover acessos" })).toBeFocused();
   expect(statusOf("ana")).toBe("a_remover");
   expect(statusOf("mae", true)).toBe("a_remover");
 
-  // instrução e link do item; marca o do jovem e deixa o da mãe para depois
-  const own = accessRow(page, ana);
-  await expect(own).toContainText(hint);
-  await expect(own.getByRole("link", { name: /Abrir/ })).toHaveAttribute("href", url);
-  await own.getByRole("button", { name: /removido$/ }).click();
-  await expect(own.getByRole("button", { name: /removido$/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/1 de \d+ acessos removidos/)).toBeVisible();
+  // por acesso (padrão com mais de uma pessoa): instrução e link do item, uma linha por pessoa
+  const section = page.getByRole("region", { name: item });
+  await expect(section).toContainText(hint);
+  await expect(section.getByRole("link", { name: /Abrir/ })).toHaveAttribute("href", url);
+  await expect(section.getByRole("button", { name: "Marcar todos removidos" })).toBeVisible();
+  await toggleOf(page, ana).click();
+  await expect(toggleOf(page, ana)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/1 de 2\s+acessos removidos/)).toBeVisible();
   await expect.poll(() => statusOf("ana")).toBe("removido");
-  await page.getByRole("button", { name: "Deixar o resto para depois" }).click();
-  await expect(page.getByRole("heading", { name: "Desligamento com acessos a remover" })).toBeVisible();
+  // desmarcar volta a "a remover" com a data do desligamento, não sem data
+  await toggleOf(page, ana).click();
+  await expect.poll(() => statusDateOf("ana")).toMatch(/^a_remover \d{4}-\d{2}-\d{2}$/);
+  await toggleOf(page, ana).click();
+  await expect.poll(() => statusOf("ana")).toBe("removido");
 
-  // retoma pelo aviso do perfil: abre direto na remoção
+  // por pessoa: a mesma coisa agrupada por quem sai
+  await page.getByRole("button", { name: "Por pessoa" }).click();
+  await expect(page.getByRole("region", { name: new RegExp(`^${mother} \\(mãe de ${ana}\\)$`, "i") })).toBeVisible();
+
+  // retoma pelo aviso do perfil, que diz de quem é o acesso que falta
   await page.getByRole("link", { name: "Voltar ao perfil" }).click();
-  await page.getByRole("link", { name: /acessos? a remover/ }).click();
+  await page.getByRole("link", { name: "1 acesso a remover (mãe)" }).click();
   await expect(page.getByRole("heading", { name: "Remover acessos" })).toBeVisible();
-  const pending = page.getByRole("button", { name: /: removido$/, pressed: false });
-  while (await pending.count()) await pending.first().click();
-  await expect(page.getByRole("button", { name: "Concluir" })).toBeVisible();
+  await toggleOf(page, mother).click();
+  await expect(page.getByText("Todos os acessos removidos.")).toBeVisible();
   await expect.poll(() => statusOf("mae", true)).toBe("removido");
   // a observação da célula continua
   expect(
     psql(`select note from public.control_statuses where relative_id = ${literal(ids.mae!)} and status = 'removido'
       and item_id = (select id from public.control_items where name = ${literal(item)});`),
   ).toBe("grupo dos pais");
-  await page.getByRole("button", { name: "Concluir" }).click();
-  await expect(page.getByRole("heading", { name: "Desligamento concluído" })).toBeVisible();
 });
 
-test("vários de uma vez: o mesmo assistente para os selecionados", async ({ page }) => {
+test("vários de uma vez, e a retomada de todos os pendentes não some ao marcar", async ({ page }) => {
   await page.goto(`/associados/desligamento?id=${ids.bia}&id=${ids.caio}`);
   await expect(page.getByRole("heading", { name: "Desligar 2 associados" })).toBeVisible();
-  await throughConfirm(page, /^Desligar 2$/);
-  await expect(page.getByText("2 associados desligados.")).toBeVisible();
-  await expect(accessRow(page, bia)).toBeVisible();
-  await expect(accessRow(page, caio)).toBeVisible();
+  await confirmLeave(page, /^Desligar 2$/);
+  await expect(page.getByText(/\(2 pessoas\)/)).toBeVisible();
+  await expect(toggleOf(page, bia)).toBeVisible();
+  await expect(toggleOf(page, caio)).toBeVisible();
   expect(
     psql(
       `select count(*) from public.associates where id in (${literal(ids.bia!)}, ${literal(ids.caio!)}) and not active;`,
     ),
   ).toBe("2");
+
+  // ?pendentes=1 fixa quem aparece (pode haver outros desligados no banco): marcar todos não tira ninguém da tela
+  await page.goto("/associados/desligamento?pendentes=1");
+  await expect(page).toHaveURL(/\/associados\/desligamento\?id=/);
+  const section = page.getByRole("region", { name: item });
+  await section.getByRole("button", { name: "Marcar todos removidos" }).click();
+  await expect(toggleOf(page, bia)).toHaveAttribute("aria-pressed", "true");
+  await expect(toggleOf(page, caio)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => statusOf("caio")).toBe("removido");
+  await expect(toggleOf(page, bia)).toBeVisible();
+  // na próxima retomada, eles já não aparecem
+  await page.goto("/associados/desligamento?pendentes=1");
+  await expect(page.getByRole("heading", { name: "Desligamento", exact: true })).toBeVisible();
+  await expect(toggleOf(page, bia)).toHaveCount(0);
 });

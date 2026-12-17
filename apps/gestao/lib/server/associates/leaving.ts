@@ -27,7 +27,9 @@ export async function leaveContext(db: Db, groupId: string, ids: readonly string
       const [people, links] = await Promise.all([
         sql`select a.id, a.name, a.active,
               (select max(m.movement_date) from public.associate_movements m
-                where m.associate_id = a.id and m.kind = 'saida')::text as "leftOn"
+                where m.associate_id = a.id and m.kind = 'saida')::text as "leftOn",
+              (select max(m.movement_date) from public.associate_movements m
+                where m.associate_id = a.id and m.kind = 'entrada')::text as "enteredOn"
             from public.associates a where a.group_id = ${groupId} and a.id = any(${list}::uuid[])`,
         sql`select l.associate_id as "associateId", l.relative_id as "relativeId", l.kinship::text as kinship,
               l.kinship_note as "kinshipNote", r.name
@@ -121,4 +123,16 @@ export async function pendingRemovalIds(db: Db, groupId: string): Promise<string
     order by a.name, a.id`,
   );
   return list.map((row) => row.id);
+}
+
+/** Última entrada entre as pessoas: o desligamento não pode ser antes dela (a função do banco também recusa). */
+export async function latestEntry(db: Db, groupId: string, ids: readonly string[]): Promise<string | null> {
+  if (!ids.length) return null;
+  const [row] = await rows<{ day: string | null }>(
+    db,
+    (sql) => sql`
+    select max(m.movement_date)::text as day from public.associate_movements m
+    where m.group_id = ${groupId} and m.kind = 'entrada' and m.associate_id = any(${[...ids]}::uuid[])`,
+  );
+  return row?.day ?? null;
 }

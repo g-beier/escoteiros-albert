@@ -48,9 +48,11 @@ export function AssociateControls({
   const shown = orderedItems(
     items.filter((item) => byItem.has(item.id) || (item.active && itemApplies(item, audiences))),
   );
+  // de quem saiu, as pendências de cadastro não importam mais: conta só o que falta remover
   const pending = shown.filter((item) => {
     const row = byItem.get(item.id);
-    return (row || associate.active) && item.active && isPending(cellStatus(row));
+    if (!associate.active) return item.active && cellStatus(row) === "a_remover";
+    return item.active && isPending(cellStatus(row));
   }).length;
 
   return (
@@ -60,9 +62,11 @@ export function AssociateControls({
         titleId="controls-title"
         description="Onde estão os dados e documentos desta pessoa (as colunas da planilha Doc 22). Os itens dependem do público: jovens ou adultos."
       >
-        <SectionCount>
-          {pending} {pending === 1 ? "pendência" : "pendências"}
-        </SectionCount>
+        {(associate.active || pending > 0) && (
+          <SectionCount>
+            {associate.active ? `${pending} ${pending === 1 ? "pendência" : "pendências"}` : `${pending} a remover`}
+          </SectionCount>
+        )}
       </SectionHeader>
       {shown.length === 0 ? (
         <EmptyState title="Nenhum item de controle se aplica." />

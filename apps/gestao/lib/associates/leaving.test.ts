@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   pendencyView,
+  pendingOwners,
+  removalByItem,
   removalGroups,
   removalProgress,
   type LeavePerson,
@@ -34,8 +36,8 @@ const status = (
 });
 
 describe("acessos no desligamento", () => {
-  const ana: LeavePerson = { id: "ana", name: "Ana Souza", active: true, leftOn: null };
-  const bia: LeavePerson = { id: "bia", name: "Bia Souza", active: true, leftOn: null };
+  const ana: LeavePerson = { id: "ana", name: "Ana Souza", active: true, leftOn: null, enteredOn: "2020-01-01" };
+  const bia: LeavePerson = { id: "bia", name: "Bia Souza", active: true, leftOn: null, enteredOn: "2020-01-01" };
   const mae: LeaveRelative = {
     id: "mae",
     name: "Carla Souza",
@@ -78,6 +80,23 @@ describe("acessos no desligamento", () => {
       ["r:mae", ["w:a_remover"]],
     ]);
     expect(removalProgress(groups)).toEqual({ done: 1, total: 2, pending: 1 });
+    // desmarcar volta à data do desligamento (o responsável herda a do jovem)
+    expect(groups.map((g) => g.leftOn)).toEqual(["2026-12-10", "2026-12-10"]);
+    // o aviso do perfil diz de quem é o que falta
+    expect(pendingOwners(groups)).toEqual({ self: 0, relatives: ["mãe"] });
+  });
+
+  it("por acesso: cada item com as pessoas, na ordem dos itens", () => {
+    const groups = removalGroups([ana, bia], [mae], items, [
+      status({ a: "ana" }, "w", "ok"),
+      status({ a: "ana" }, "p", "ok"),
+      status({ a: "bia" }, "w", "ok"),
+      status({ r: "mae" }, "w", "ok"),
+    ]);
+    expect(removalByItem(groups).map((e) => [e.item.id, e.rows.map((r) => r.group.key)])).toEqual([
+      ["w", ["a:ana", "r:mae", "a:bia"]],
+      ["p", ["a:ana"]],
+    ]);
   });
 
   it("parentesco 'outro' usa a descrição", () => {

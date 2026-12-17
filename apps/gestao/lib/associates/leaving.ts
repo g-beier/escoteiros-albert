@@ -17,6 +17,8 @@ export type LeavePerson = {
   active: boolean;
   /** Data da última saída (desligado), para saber o que foi removido neste desligamento. */
   leftOn: string | null;
+  /** Data da última entrada: o desligamento não pode ser antes dela. */
+  enteredOn: string | null;
 };
 
 export type LeaveRelative = {
@@ -52,6 +54,8 @@ export type RemovalGroup = {
   name: string;
   /** Para responsáveis: "Mãe de ANA" (nomes como vieram; a tela aplica a caixa). */
   relation: { kinship: string; of: string[] } | null;
+  /** Data do desligamento que abriu os "a remover" (do associado; do responsável, a do jovem): desmarcar volta a ela. */
+  leftOn: string | null;
   tasks: RemovalTask[];
 };
 
@@ -102,6 +106,7 @@ export function removalGroups(
         person: { id: person.id, relative: false },
         name: person.name,
         relation: null,
+        leftOn: person.leftOn,
         tasks,
       });
     for (const relative of relatives) {
@@ -126,6 +131,7 @@ export function removalGroups(
         person: { id: relative.id, relative: true },
         name: relative.name,
         relation: { kinship: kinshipName(youth[0]!.link), of: youth.map((y) => y.person.name) },
+        leftOn: since,
         tasks: relativeTasks,
       });
     }
@@ -144,6 +150,40 @@ export function removalProgress(groups: readonly RemovalGroup[]) {
       if (task.state === "removido") done += 1;
     }
   return { done, total, pending: total - done };
+}
+
+/** Um acesso de uma pessoa: a linha da remoção. */
+export type RemovalRow = { group: RemovalGroup; task: RemovalTask };
+
+/**
+ * As mesmas linhas por acesso (item → pessoas), na ordem dos itens: tirar várias pessoas do mesmo grupo de WhatsApp
+ * numa vez só. Itens sem ninguém ficam de fora.
+ */
+export function removalByItem(groups: readonly RemovalGroup[]): { item: RemovalItem; rows: RemovalRow[] }[] {
+  const byItem = new Map<string, { item: RemovalItem; rows: RemovalRow[] }>();
+  for (const group of groups)
+    for (const task of group.tasks) {
+      const entry = byItem.get(task.item.id) ?? { item: task.item, rows: [] };
+      entry.rows.push({ group, task });
+      byItem.set(task.item.id, entry);
+    }
+  return [...byItem.values()];
+}
+
+/**
+ * Quem ainda tem acesso a remover, para o aviso do perfil: `self` = a própria pessoa; os demais pelo parentesco
+ * ("mãe"), para o aviso dizer de quem é o acesso que não aparece no Controle de dados do perfil.
+ */
+export function pendingOwners(groups: readonly RemovalGroup[]): { self: number; relatives: string[] } {
+  let self = 0;
+  const relatives: string[] = [];
+  for (const group of groups) {
+    const pending = group.tasks.filter((t) => t.state === "a_remover").length;
+    if (!pending) continue;
+    if (group.relation) relatives.push(group.relation.kinship.toLowerCase());
+    else self += pending;
+  }
+  return { self, relatives: [...new Set(relatives)] };
 }
 
 /** Pendência no Financeiro de quem sai: mensalidades atrasadas no ano e saldo em aberto em Devedores. */

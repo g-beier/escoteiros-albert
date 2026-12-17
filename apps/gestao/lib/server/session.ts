@@ -1,9 +1,10 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { MODULE_ROLE_LABELS, isModuleRole, roleAtLeast, type ModuleRole, type RoleModule } from "@geas/ui/lib/roles";
+import { shortPersonName } from "@geas/ui/lib/text";
 import { currentUser, type SessionUser } from "@/lib/server/auth";
 import type { Db } from "@/lib/server/db";
-import { one, userDb } from "@/lib/server/pg/db";
+import { one, rows, userDb } from "@/lib/server/pg/db";
 
 /** O que o papel (`module_role`, migration 003) permite num módulo. Mesmas regras nas funções SQL `can_*`. */
 export type ModulePermissions = {
@@ -194,3 +195,26 @@ export const requireFinanceWriter = (denied?: string) => required(financeWriterO
 export const requireAssociatesEditor = (denied?: string) => required(associatesEditorOrError(denied));
 export const requireAssociatesWriter = (denied?: string) => required(associatesWriterOrError(denied));
 export const requireUsersAdmin = () => required(usersAdminOrError());
+
+/**
+ * Nomes (apelido, senão o nome) de quem é Editor ou Administrador de um módulo e tem o acesso ligado a um associado:
+ * a quem pedir, por exemplo, para conferir a tesouraria ou marcar os acessos removidos. Só os associados que quem
+ * pergunta pode ler (RLS do Associados); quem não tem associado ligado fica de fora.
+ */
+export async function moduleEditorNames(db: Db, groupId: string, module: RoleModule): Promise<string[]> {
+  const column = {
+    finance: "finance_role",
+    inventory: "inventory_role",
+    associates: "associates_role",
+    tasks: "tasks_role",
+  }[module];
+  const list = await rows<{ name: string; nickname: string | null }>(
+    db,
+    (sql) => sql`
+    select a.name, a.nickname
+    from public.memberships m join public.associates a on a.id = m.associate_id
+    where m.group_id = ${groupId} and m.${sql(column)}::text in ('editor', 'admin') and a.active
+    order by a.name`,
+  );
+  return [...new Set(list.map((row) => shortPersonName(row.name, row.nickname)))];
+}

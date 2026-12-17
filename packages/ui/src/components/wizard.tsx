@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 
@@ -77,22 +79,36 @@ export function WizardSteps({
   );
 }
 
-/** Corpo de um passo: título, explicação e o conteúdo, num cartão. */
+/**
+ * Corpo de um passo: título, explicação e o conteúdo, num cartão. `focusTitle`: ao aparecer, o foco vai para o título
+ * (o botão que levou até aqui sumiu com o passo anterior; leitor de tela anuncia o passo novo). Ligue a partir da
+ * primeira troca de passo, não na abertura da página.
+ */
 export function WizardPanel({
   title,
   description,
   children,
   className,
+  focusTitle = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
   className?: string;
+  focusTitle?: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusTitle) heading.current?.focus({ preventScroll: false });
+    // só ao montar: cada passo é um painel novo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <section className={cn("grid gap-4 surface p-4 sm:p-5", className)}>
       <header className="grid gap-1">
-        <h2 className="m-0 text-lg font-semibold">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold text-balance outline-none">
+          {title}
+        </h2>
         {description && <div className="m-0 text-sm text-muted-foreground">{description}</div>}
       </header>
       {children}
@@ -102,11 +118,11 @@ export function WizardPanel({
 
 /**
  * Botões do passo: o principal (`children`) à direita e primeiro no DOM (Enter e Ctrl+Enter acionam o primeiro
- * submit); "Voltar" à esquerda.
+ * submit); "Voltar" (ou "Cancelar") à esquerda. No toque, 44 px de altura.
  */
 export function WizardFooter({ back, children }: { back?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-row-reverse flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-row-reverse flex-wrap items-center justify-between gap-2 pointer-coarse:[&_[data-slot=button]]:h-11 pointer-coarse:[&_a]:h-11">
       <div className="flex flex-row-reverse flex-wrap items-center gap-2">{children}</div>
       {back}
     </div>

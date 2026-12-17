@@ -91,7 +91,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
     associatesData.list(db, groupId),
     functionsData.list(db, groupId),
     member.associates.canReview ? sectionsData.catalog(db, groupId) : null,
-    member.associates.canWrite ? pendingRemovalIds(db, groupId) : [],
+    member.associates.canReview ? pendingRemovalIds(db, groupId) : [],
   ]);
   const branch = params.ramo && isScoutBranch(params.ramo) ? params.ramo : "";
   const status = statusFilter(params.situacao);

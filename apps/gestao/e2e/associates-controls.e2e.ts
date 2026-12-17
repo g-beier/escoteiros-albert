@@ -131,7 +131,7 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   // desligar: o item vira "a remover", visível com "Incluir desligados"
   await leaveFromProfile(page);
   // o assistente mostra a instrução do item ao lado do acesso a remover
-  await expect(page.getByRole("listitem").filter({ hasText: item })).toContainText("Sair pelo app do canal");
+  await expect(page.getByRole("region", { name: item })).toContainText("Sair pelo app do canal");
   await page.goto(matrixUrl("jovens", youth));
   await expect(matrixCell(page, youth)).toHaveCount(0);
   await page.getByRole("button", { name: "Incluir desligados" }).click();
