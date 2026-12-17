@@ -70,7 +70,7 @@ export function ModuleSwitcher({ label, options }: { label: string; options: Mod
         aria-label={`${label}: trocar de módulo`}
         onClick={() => setOpen((value) => !value)}
       >
-        {label}
+        <span className="geas-brand__label">{label}</span>
         <IconChevronDown size={14} stroke={2.5} aria-hidden />
       </button>
       {open && (

@@ -21,7 +21,9 @@ for (const [browserName, device] of [
 
       await button.tap();
       await expect(menu).toBeVisible();
-      await page.getByRole("heading", { name: "Registro rápido" }).tap();
+      // toque fora do menu, na margem esquerda da página (nada clicável ali; o menu cobre o título no celular estreito)
+      const { height } = page.viewportSize()!;
+      await page.touchscreen.tap(6, Math.round(height / 2));
       await expect(menu).toBeHidden();
 
       await button.tap();
