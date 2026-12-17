@@ -275,8 +275,8 @@ export function NewEnrollmentWizard({
                 )
               }
             >
-              <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <div className="grid gap-1.5">
+              <div className="grid items-start gap-x-2 gap-y-3 sm:grid-cols-3">
+                <div className="grid gap-1.5 sm:col-span-2">
                   <Label htmlFor="enroll-name">Nome completo</Label>
                   <Input
                     id="enroll-name"
@@ -404,7 +404,7 @@ export function NewEnrollmentWizard({
               />
 
               {modality !== "visitante" && (
-                <div className="grid items-start gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                <div className="grid items-start gap-x-2 gap-y-3 sm:grid-cols-3">
                   <div className="grid gap-1.5">
                     <Label htmlFor="enroll-branch">Ramo</Label>
                     <OptionSelect
@@ -423,8 +423,10 @@ export function NewEnrollmentWizard({
                     />
                   </div>
                   {chosenBranch && (
-                    <fieldset className="m-0 grid gap-1.5 border-0 p-0">
-                      <legend className="mb-1.5 text-xs font-medium">Seção (vagas)</legend>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                      <span id="enroll-section-label" className={GROUP_LABEL}>
+                        Seção (vagas)
+                      </span>
                       {sectionList.length ? (
                         <RadioGroup
                           value={sectionId}
@@ -432,8 +434,8 @@ export function NewEnrollmentWizard({
                             setSectionId(String(value));
                             setOverCapacity(false);
                           }}
-                          className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
-                          aria-label="Seção"
+                          className="grid gap-2 sm:grid-cols-2"
+                          aria-labelledby="enroll-section-label"
                         >
                           {sectionList.map((section) => {
                             const v = vacancy(section.id);
@@ -461,10 +463,10 @@ export function NewEnrollmentWizard({
                           Nenhuma seção ativa do {branchLabels[chosenBranch]}. Cadastre em Configurações › Seções.
                         </p>
                       )}
-                    </fieldset>
+                    </div>
                   )}
                   {full && chosenSection && (
-                    <Alert variant="destructive" className="sm:col-span-2">
+                    <Alert variant="destructive" className="sm:col-span-2 sm:col-start-2">
                       <IconAlertTriangle aria-hidden />
                       <AlertDescription className="grid gap-2">
                         <span>
@@ -750,6 +752,9 @@ export function NewEnrollmentWizard({
   );
 }
 
+/** Rótulo de um grupo de escolhas: o mesmo corpo e espaço do `Label` de um campo, para as linhas alinharem. */
+const GROUP_LABEL = "text-xs leading-none font-medium";
+
 function ChoiceGroup({
   legend,
   value,
@@ -765,13 +770,15 @@ function ChoiceGroup({
 }) {
   const slug = legend.toLowerCase().replace(/\W+/g, "-");
   return (
-    <fieldset className="m-0 grid gap-1.5 border-0 p-0">
-      <legend className="mb-1.5 text-xs font-medium">{legend}</legend>
+    <div className="grid gap-1.5">
+      <span id={`${slug}-label`} className={GROUP_LABEL}>
+        {legend}
+      </span>
       <RadioGroup
         value={value}
         onValueChange={(next) => onChange(String(next))}
         className={cn("grid gap-2", columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}
-        aria-label={legend}
+        aria-labelledby={`${slug}-label`}
       >
         {options.map((option) => (
           <FieldLabel
@@ -789,7 +796,7 @@ function ChoiceGroup({
           </FieldLabel>
         ))}
       </RadioGroup>
-    </fieldset>
+    </div>
   );
 }
 
