@@ -193,7 +193,7 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
     return "Ação excluída.";
   });
   const back = text(formData, "voltar");
-  if (!result.error && back.startsWith("/acoes")) redirect(back);
+  if (!result.error && back === "/acoes/lista") redirect(back, "replace");
   return result;
 }
 

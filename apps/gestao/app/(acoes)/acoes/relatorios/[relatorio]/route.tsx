@@ -72,8 +72,9 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
             groupRowColor: ctx.groupRowColor,
             scouterBranchOf: ctx.scouterBranchOf,
             service: ctx.service,
+            areaRank: ctx.areaRank,
             onlyMine: params.get("minhas") === "1",
-            byResponsible: params.get("agrupar") === "responsavel",
+            byResponsible: params.get("agrupar") !== "tipo",
           })}
         />
       ) as ReactElement<DocumentProps>,

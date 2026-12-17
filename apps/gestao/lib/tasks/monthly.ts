@@ -2,7 +2,7 @@
 // com a grade do acompanhamento (colunas = períodos até o mês, linhas = grupo, seções ou pessoas). Usada pela tela /acoes/mes/[mes] e pelo PDF do mês.
 
 import { compareSections } from "@/lib/associates/model";
-import { addMonths, dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
+import { dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
 import {
   originsLabel,
   resolveService,
@@ -75,6 +75,10 @@ export type MonthCard = {
   task: TaskRow;
   fill: string;
   responsible: string;
+  /** Quem responde, na ordem gravada (o primeiro é o principal): chave do grupo de responsável. */
+  responsibleKey: string;
+  /** Posição de cada responsável na mesma ordem (área pela ordem das áreas; adulto depois, pelo nome): ordena os grupos. */
+  responsibleSort: ResponsibleSortKey[];
   date: string;
   origin: string;
   columns: GridColumn[];
@@ -107,8 +111,58 @@ export function cardNotes(card: Pick<MonthCard, "rows" | "columns" | "cells">) {
   );
 }
 
-/** Linha de baixo do cabeçalho da coluna, sem repetir a de cima (etapa "FEV" de fevereiro só: "FEV", não "FEV FEV"). */
-const subLabel = (label: string, sub: string | undefined) => (sub && sub !== label ? sub : undefined);
+/** Linha de baixo do cabeçalho da coluna, sem repetir a de cima (etapa "FEV" ou "FEV-MAR" com os mesmos meses: uma linha só, hífen ou travessão tanto faz). */
+const sameLabel = (a: string, b: string) => a.replace(/[-‐-―]/g, "-") === b.replace(/[-‐-―]/g, "-");
+const subLabel = (label: string, sub: string | undefined) => (sub && !sameLabel(sub, label) ? sub : undefined);
+
+/** Grupo de ações com a mesma lista de responsáveis (na mesma ordem), como no Doc 04. */
+export type ResponsibleGroup<C extends MonthCard = MonthCard> = {
+  key: string;
+  responsible: string;
+  fill: string;
+  cards: C[];
+};
+
+/** Um responsável para ordenar: `rank` = posição da área em Configurações › Áreas; adulto (sem posição) = Infinity. */
+export type ResponsibleSortKey = { rank: number; name: string };
+
+const compareSortKey = (a: ResponsibleSortKey, b: ResponsibleSortKey) =>
+  (a.rank === b.rank ? 0 : a.rank < b.rank ? -1 : 1) || a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+
+/**
+ * Ordem dos grupos, como o organograma (a mesma ordem das áreas da Frequência): pelo responsável principal, depois
+ * pelos demais, na ordem gravada, cada um pela ordem das áreas ("DF" < "DF e Etiane" < "DF e Zanini"). Adultos depois
+ * de todas as áreas, por nome. Sem responsável (a definir) por último.
+ */
+export function compareResponsibles(a: ResponsibleSortKey[], b: ResponsibleSortKey[]): number {
+  if (!a.length || !b.length) return Number(!a.length) - Number(!b.length);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const order = compareSortKey(a[i], b[i]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
+/** Junta os cartões em grupos de responsável, mantendo a ordem dos cartões dentro de cada grupo. */
+export function responsibleGroups<C extends MonthCard>(cards: C[]): ResponsibleGroup<C>[] {
+  const groups = new Map<string, { group: ResponsibleGroup<C>; sort: ResponsibleSortKey[] }>();
+  for (const card of cards) {
+    const found = groups.get(card.responsibleKey);
+    if (found) found.group.cards.push(card);
+    else
+      groups.set(card.responsibleKey, {
+        group: { key: card.responsibleKey, responsible: card.responsible, fill: card.fill, cards: [card] },
+        sort: card.responsibleSort,
+      });
+  }
+  return [...groups.values()].sort((a, b) => compareResponsibles(a.sort, b.sort)).map(({ group }) => group);
+}
+
+/** Ordem das ações dentro de um grupo: pelo tipo (Datas, contínuas, sem data fixa) e, nas Datas, pela data. */
+const blockOf = (kind: TaskRow["kind"]) => MONTH_BLOCKS.findIndex((block) => block.kinds.includes(kind));
+const cardWhen = (c: MonthCard) => c.task.eventStartsOn ?? c.task.dueOn ?? "9999-12-31";
+export const compareCardsByKind = (a: MonthCard, b: MonthCard) =>
+  blockOf(a.task.kind) - blockOf(b.task.kind) || cardWhen(a).localeCompare(cardWhen(b));
 
 export type MonthBlock = { label: string; byResponsible?: boolean; cards: MonthCard[] };
 
@@ -131,6 +185,8 @@ export function monthCard(input: {
   service?: ServiceResolver;
   /** Falso na visão do ano (página da ação, lista anual, Calendário): o cabeçalho fica "Seção de serviço". */
   serviceLabel?: boolean;
+  /** Posição da área em Configurações › Áreas, para ordenar os grupos de responsável; sem ela, só pelo nome. */
+  areaRank?: (areaId: string) => number | undefined;
 }): MonthCard {
   const { task, month, checks, plan, today } = input;
   const byService = task.responsibles.some((r) => r.service);
@@ -150,16 +206,6 @@ export function monthCard(input: {
       .sort(compareSections);
     const grid = taskGrid({ ...task, sectionIds: sections.map((section) => section.id) }, month, checks, plan, today);
     const selected = selectedSingleMonths(task, plan);
-    // meses marcados no cabeçalho: "ANO TODO" com todos (ou nenhum = todos), "FEV–DEZ" quando seguidos, senão as siglas
-    const contiguous = selected.every((m, i) => i === 0 || addMonths(selected[i - 1], 1) === m);
-    const selectedLabel =
-      selected.length >= 12
-        ? "ANO TODO"
-        : selected.length > 2 && contiguous
-          ? stageWindow(selected[0], selected[selected.length - 1])
-          : selected.length > 1
-            ? selected.map((m) => monthHeading(m).slice(0, 3)).join(" · ")
-            : "";
     const person = new Map(task.people.map((p) => [p.associateId, personShortName(p.name, p.nickname)]));
     return {
       columns: grid.columns.map((c) => {
@@ -176,7 +222,8 @@ export function monthCard(input: {
                 : "",
           sub: subLabel(
             c.kind === "etapa" ? (c.label ?? "").toUpperCase() : "",
-            c.kind === "etapa" ? stageWindow(c.start, c.end) : selectedLabel || service?.label,
+            // acompanhamento único: sem rótulo de meses (a Data já diz quando); só a seção de serviço, se houver
+            c.kind === "etapa" ? stageWindow(c.start, c.end) : service?.label,
           ),
           current: selected.length
             ? selected.includes(input.currentMonth ?? month)
@@ -216,6 +263,14 @@ export function monthCard(input: {
     task,
     fill: taskFill(responsibles, input.branchOf),
     responsible: responsiblesLabel(responsibles),
+    responsibleKey: responsibles
+      .map((r) => (r.associateId ? `a:${r.associateId}` : r.areaId ? `r:${r.areaId}` : "s"))
+      .join("|"),
+    // a seção de serviço já resolvida entra na posição da área da seção do mês; adulto (sem posição) depois das áreas
+    responsibleSort: responsibles.map((r) => ({
+      rank: (r.areaId ? input.areaRank?.(r.areaId) : undefined) ?? Number.POSITIVE_INFINITY,
+      name: r.label,
+    })),
     date: taskDateLabel(task, plan.year),
     origin: originsLabel(task.origins),
     ...gridView(),
@@ -254,6 +309,7 @@ export function monthBlocks(input: {
   service?: ServiceResolver;
   onlyMine?: boolean;
   byResponsible?: boolean;
+  areaRank?: (areaId: string) => number | undefined;
 }): MonthBlock[] {
   const index = indexChecks(input.checks);
   const byPlan = new Map(input.plans.map((plan) => [plan.id, plan]));
@@ -263,19 +319,18 @@ export function monthBlocks(input: {
     return [monthCard({ ...input, task, plan, checks: index })];
   });
   if (input.byResponsible) {
-    return [...new Set(cards.map((c) => c.responsible))]
-      .sort((a, b) => a.localeCompare(b, "pt-BR"))
-      .map((label) => ({ label, byResponsible: true, cards: cards.filter((c) => c.responsible === label) }));
+    return responsibleGroups([...cards].sort(compareCardsByKind)).map((group) => ({
+      label: group.responsible,
+      byResponsible: true,
+      cards: group.cards,
+    }));
   }
   return MONTH_BLOCKS.filter(
     (block) => block.kinds.includes("evento") || cards.some((c) => block.kinds.includes(c.task.kind)),
   ).map((block) => {
     const inBlock = cards.filter((c) => block.kinds.includes(c.task.kind));
     // Datas: eventos e ações do mês por data (a ação do mês, com prazo no último dia, fica depois dos eventos do mês)
-    if (block.kinds.includes("evento")) {
-      const when = (c: MonthCard) => c.task.eventStartsOn ?? c.task.dueOn ?? "9999-12-31";
-      inBlock.sort((a, b) => when(a).localeCompare(when(b)));
-    }
+    if (block.kinds.includes("evento")) inBlock.sort((a, b) => cardWhen(a).localeCompare(cardWhen(b)));
     return { label: block.label, cards: inBlock };
   });
 }

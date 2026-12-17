@@ -72,7 +72,8 @@ export default async function MonthPage({
   ]);
   const months = monthsWithActions(allTasks, checks, plans);
   const onlyMine = search.minhas === "1";
-  const byResponsible = search.agrupar === "responsavel";
+  // por responsável é o padrão (como o Doc 04); `?agrupar=tipo` mostra os blocos por tipo
+  const byResponsible = search.agrupar !== "tipo";
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const canMark = (task: TaskRow) => member.tasks.canReview || (member.tasks.canWrite && task.mine);
   const canEdit = (task: TaskRow) =>
@@ -88,10 +89,12 @@ export default async function MonthPage({
     groupRowColor: ctx.groupRowColor,
     scouterBranchOf: ctx.scouterBranchOf,
     service: ctx.service,
+    areaRank: ctx.areaRank,
     onlyMine,
     byResponsible,
   }).map((block) => ({
     label: block.label,
+    byResponsible: block.byResponsible,
     cards: block.cards.map((card) => ({ ...card, canMark: canMark(card.task), canEdit: canEdit(card.task) })),
   }));
 
@@ -146,12 +149,12 @@ export default async function MonthPage({
             <SectionTabs
               label="Agrupar"
               tabs={[
-                { href: `${path}${query({ agrupar: null })}`, label: "Por tipo", active: !byResponsible },
                 {
-                  href: `${path}${query({ agrupar: "responsavel" })}`,
+                  href: `${path}${query({ agrupar: null })}`,
                   label: "Por responsável",
                   active: byResponsible,
                 },
+                { href: `${path}${query({ agrupar: "tipo" })}`, label: "Por tipo", active: !byResponsible },
               ]}
             />
           }

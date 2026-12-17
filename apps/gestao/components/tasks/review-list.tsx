@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { IconCheck } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Link } from "@geas/ui/components/link";
 import type { ReviewArea } from "@/lib/server/review-undo";
@@ -121,16 +121,13 @@ export function EventOutcomeButtons({ eventId, title }: { eventId: string; title
   };
   return (
     <div role="group" className="flex flex-wrap gap-1" aria-label={`Realização de ${title}`}>
-      <Button size="sm" disabled={pending} onClick={() => send("realizado")}>
+      <Button type="button" variant="outline" disabled={pending} onClick={() => send("realizado")}>
         Realizado
       </Button>
-      <Button size="sm" variant="outline" disabled={pending} onClick={() => send("cancelado")}>
+      <Button type="button" variant="outline" disabled={pending} onClick={() => send("cancelado")}>
         Cancelado
       </Button>
-      <Link
-        href={`/acoes/eventos#evento-${eventId}`}
-        className="inline-flex h-7 items-center px-2 text-xs font-medium text-primary hover:underline"
-      >
+      <Link href={`/acoes/eventos#evento-${eventId}`} className={buttonVariants({ variant: "outline" })}>
         Mudou a data
       </Link>
     </div>

@@ -21,6 +21,8 @@ export async function tasksContext(member: Member, year?: string | null) {
   const plan = catalog.choosePlan(plans, today, wanted);
   const planEvents = plan ? await events.list(db, groupId, { planId: plan.id }) : [];
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
+  // áreas já vêm na ordem de Configurações › Áreas (position, name)
+  const areaRank = new Map(areas.map((area, index) => [area.id, index]));
   const activeSections = sections.filter((section) => section.active);
   const scouterBranches = new Map(
     adults.map((adult) => [
@@ -40,6 +42,8 @@ export async function tasksContext(member: Member, year?: string | null) {
     events: planEvents,
     branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
     scouterBranchOf: (associateId: string) => scouterBranches.get(associateId) ?? null,
+    /** Posição da área em Configurações › Áreas (ordem dos grupos de responsável no Acompanhamento). */
+    areaRank: (areaId: string) => areaRank.get(areaId),
     /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
     service: serviceResolver(serviceMonths, areas),
   };

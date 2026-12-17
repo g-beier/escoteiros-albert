@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { cn } from "@geas/ui/lib/utils";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { TaskCardView, TaskEditDialog, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
+import { TaskEditDialog, TaskGroups, TaskRowView, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
 import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 export type { TaskCard };
@@ -22,6 +21,7 @@ export function MonthBoard({
   blocks,
   context,
   canCreate,
+  deleteRedirect,
   defaultKind,
   plans,
   events = context.events,
@@ -34,6 +34,7 @@ export function MonthBoard({
   blocks: BoardBlock[];
   context: TaskFormContext;
   canCreate: boolean;
+  deleteRedirect?: string;
   defaultKind?: TaskKind;
   plans?: TaskFormContext["plan"][];
   events?: TaskFormContext["events"];
@@ -43,48 +44,50 @@ export function MonthBoard({
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
-  const { onDelete, removing } = useDeleteTask();
+  const { onDelete, removing } = useDeleteTask(undefined, deleteRedirect);
   return (
     <div className="grid gap-6">
       {blocks.map((block) => (
         <section key={block.label} aria-label={block.label} className="grid gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2
-              className={cn("m-0 text-base font-bold tracking-wide", block.byResponsible ? "normal-case" : "uppercase")}
-            >
-              {block.label}
-            </h2>
-            {canCreate && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  setCreating(
-                    MONTH_BLOCKS.find((b) => b.label === block.label)?.kinds[0] ??
-                      block.cards[0]?.task.kind ??
-                      defaultKind ??
-                      "evento",
-                  )
-                }
-              >
-                <IconPlus aria-hidden /> Novo
-              </Button>
-            )}
-          </div>
+          {/* por responsável, cada bloco já é um grupo: o nome vai na faixa do grupo, sem título de bloco */}
+          {!block.byResponsible && (
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="m-0 text-base font-bold tracking-wide uppercase">{block.label}</h2>
+              {canCreate && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setCreating(
+                      MONTH_BLOCKS.find((b) => b.label === block.label)?.kinds[0] ??
+                        block.cards[0]?.task.kind ??
+                        defaultKind ??
+                        "evento",
+                    )
+                  }
+                >
+                  <IconPlus aria-hidden /> Novo
+                </Button>
+              )}
+            </div>
+          )}
           {block.cards.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">{emptyMessage}</p>
+            <p className="m-0 text-sm text-muted-foreground">{emptyMessage}</p>
           ) : (
-            block.cards.map((card) => (
-              <TaskCardView
-                key={card.task.id}
-                card={card}
-                userId={userId}
-                canReview={canReview}
-                showPlan={Boolean(plans && plans.length > 1)}
-                onEdit={() => setEditing(card.task)}
-                onDelete={removing ? undefined : () => onDelete(card.task)}
-              />
-            ))
+            <TaskGroups
+              cards={block.cards}
+              renderRow={(card) => (
+                <TaskRowView
+                  key={card.task.id}
+                  card={card}
+                  userId={userId}
+                  canReview={canReview}
+                  showPlan={Boolean(plans && plans.length > 1)}
+                  onEdit={() => setEditing(card.task)}
+                  onDelete={removing ? undefined : () => onDelete(card.task)}
+                />
+              )}
+            />
           )}
         </section>
       ))}

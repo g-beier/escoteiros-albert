@@ -90,9 +90,11 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
 
   // a ação do evento aparece na página do mês, com a data do evento e a origem
   await page.goto(`/acoes/mes/${month}`);
-  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  // por responsável (padrão): a ação é uma linha no grupo do DME, que leva o nome na faixa de cima
+  const card = page
+    .getByRole("region", { name: "Responsável: DME" })
+    .getByRole("article", { name: "E2E Acampamento de teste" });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("DME");
   await expect(card).toContainText("(059) · (calendário)");
   // a célula do mês abre o editor: marca, data e observação gravam sozinhas (espera curta; sem toast, só erro avisa) e
   // o editor não fecha ao escolher a marca; Enter ou "Fechar" fecham gravando o que faltar. Confere recarregando
@@ -328,8 +330,8 @@ test("sem data fixa uma vez: aparece nos meses marcados e segue enquanto não é
   await expect(card).toBeVisible();
   await page.goto(`/acoes/mes/${year}-03?ano=${year}`);
   await expect(card).toBeVisible();
-  const tracking = card.getByRole("table", { name: "Acompanhamento: E2E Síntese do Fórum de Jovens" });
-  await expect(tracking.getByRole("columnheader", { name: "JAN · MAR" })).toBeVisible();
+  // caixa única de acompanhamento único: na linha do título, sem rótulo de meses (a Data diz quando)
+  const tracking = card.getByRole("group", { name: "Acompanhamento: E2E Síntese do Fórum de Jovens" });
   const mark = tracking.getByRole("button", { name: /sem marca/ });
   await expect(mark).toHaveCount(1);
   await mark.click();
@@ -385,13 +387,15 @@ test("ação por seção com a linha do grupo e ação por pessoa", async ({ pag
   await dialog.getByRole("combobox", { name: "Responsáveis" }).fill("DME");
   await page.getByRole("option", { name: /^DME/ }).click();
   await chooseOption(page, "Acompanhar por", "Por pessoa", dialog);
+  // a busca acha pelo apelido; a lista mostra só o nome completo (o apelido fica no chip)
   await dialog.getByLabel("Pessoas acompanhadas").fill(NICK);
-  await page.getByRole("option", { name: new RegExp(`^${NICK}`) }).click();
+  await page.getByRole("option", { name: VOLUNTEER.toLocaleUpperCase("pt-BR"), exact: true }).click();
+  await expect(dialog.getByText(NICK, { exact: true })).toBeVisible();
   await dialog.getByLabel("Mês", { exact: true }).fill(month);
   await dialog.getByRole("button", { name: "Cadastrar ação do mês" }).click();
   await expect(page.getByText("Ação cadastrada.").last()).toBeVisible();
 
-  const dates = page.getByRole("region", { name: /^Datas/ });
+  const dates = page.getByRole("region", { name: "Responsável: DME" });
   const byPerson = dates.getByRole("article", { name: "E2E Inscrição no curso" });
   await expect(byPerson.getByRole("button", { name: `${NICK}: sem marca`, exact: true })).toBeVisible();
   await expect(byPerson.getByRole("rowheader", { name: NICK, exact: true })).toHaveCSS("text-transform", "none");
@@ -460,6 +464,11 @@ test("excluir evento permite desvincular uma ação e excluir outra", async ({ p
   await edit.getByLabel("Descrição da ação").fill("E2E Preparação preservada");
   await edit.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "E2E Preparação preservada", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Mais ações de E2E Preparação preservada" }).click();
+  await page.getByRole("menuitem", { name: "Excluir ação…" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir ação", exact: true }).click();
+  await expect(page).toHaveURL(/\/acoes\/lista$/);
 });
 
 test("excluir acompanhamento conserva o evento", async ({ page }) => {
