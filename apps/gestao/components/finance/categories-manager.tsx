@@ -388,7 +388,7 @@ function CategoryTableRow({
               {row.code ?? "—"}
             </span>
             {row.moved && (
-              <span className="num text-[11px] text-muted-foreground line-through" title="Código gravado">
+              <span className="num text-xs text-muted-foreground line-through" title="Código gravado">
                 {node.savedCode ?? "—"}
               </span>
             )}
@@ -419,7 +419,7 @@ function CategoryTableRow({
             <span className={cn(row.subtree.length > 1 && "font-semibold")}>{node.name}</span>
           )}
           {!node.id && (
-            <span className="shrink-0 rounded-full bg-attention-soft px-2 py-0.5 text-[11px] font-semibold text-attention-soft-foreground">
+            <span className="shrink-0 rounded-full bg-attention-soft px-2 py-0.5 text-xs font-semibold text-attention-soft-foreground">
               Nova
             </span>
           )}
@@ -500,7 +500,7 @@ function CategoryTableRow({
             </ToggleGroup>
           )}
           {!node.active && (
-            <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+            <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
               Inativa
             </span>
           )}

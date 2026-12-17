@@ -98,6 +98,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           context={context}
           canCreate={false}
           deleteRedirect={TASK_LIST}
+          showOpen={false}
         />
       </PageBody>
     </div>

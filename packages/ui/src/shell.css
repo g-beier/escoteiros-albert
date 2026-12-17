@@ -132,7 +132,7 @@ button.geas-brand__static:hover,
   }
   .geas-brand__static {
     padding: 0 6px;
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.12em;
   }
 }
@@ -181,7 +181,7 @@ button.geas-brand__static:hover,
 .geas-login__eyebrow,
 .geas-login__card-eyebrow {
   color: var(--gray);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -274,7 +274,7 @@ button.geas-brand__static:hover,
   border-radius: 8px;
   background: var(--green-50);
   color: var(--green-700);
-  font-size: 13px;
+  font-size: 15px;
 }
 .geas-login__message--error {
   background: var(--red-soft);
@@ -284,7 +284,7 @@ button.geas-brand__static:hover,
   margin: 0;
   color: color-mix(in srgb, var(--paper) 78%, var(--ink));
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 760px) {
   .geas-login {
@@ -417,7 +417,7 @@ button.geas-brand__static:hover,
   border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
 }
 .geas-user-menu[data-active] summary,
@@ -444,12 +444,12 @@ button.geas-brand__static:hover,
 }
 .geas-user-menu__identity strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
 }
 .geas-user-menu__identity small {
   color: var(--gray);
-  font-size: 11px;
+  font-size: 12px;
 }
 .geas-user-menu__group {
   display: grid;
@@ -458,7 +458,7 @@ button.geas-brand__static:hover,
 .geas-user-menu__heading {
   padding: 8px 12px 2px;
   color: var(--gray);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -509,7 +509,7 @@ button.geas-brand__static:hover,
 }
 .geas-breadcrumbs {
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .geas-breadcrumbs ol {
   display: flex;
@@ -552,7 +552,7 @@ button.geas-brand__static:hover,
 }
 .geas-breadcrumbs strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -587,7 +587,7 @@ button.geas-brand__static:hover,
 .geas-page-header > p {
   margin: 0;
   color: var(--gray);
-  font-size: 12px;
+  font-size: 15px;
 }
 .geas-sr-only {
   position: absolute !important;

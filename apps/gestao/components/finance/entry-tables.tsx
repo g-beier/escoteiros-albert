@@ -45,7 +45,7 @@ function Clip({ text }: { text: string | null | undefined }) {
     <span className="text-muted-foreground">—</span>
   );
 }
-const headCell = "h-8 px-2.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+const headCell = "h-8 px-2.5 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase";
 const amountCell = (cents: number) =>
   cn(cell, "text-right num font-semibold whitespace-nowrap", cents < 0 && "text-destructive");
 

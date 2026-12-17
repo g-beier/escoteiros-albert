@@ -28,7 +28,10 @@ export function MonthBoard({
   emptyMessage = "Nenhuma ação neste mês.",
   userId,
   canReview = false,
+  showOpen = true,
 }: {
+  /** Falso na própria página da ação: o menu do cartão não oferece "Abrir a ação". */
+  showOpen?: boolean;
   /** Editor das Ações: revisa marcas para revisar direto na caixa. */
   canReview?: boolean;
   blocks: BoardBlock[];
@@ -83,6 +86,7 @@ export function MonthBoard({
                   userId={userId}
                   canReview={canReview}
                   showPlan={Boolean(plans && plans.length > 1)}
+                  showOpen={showOpen}
                   onEdit={() => setEditing(card.task)}
                   onDelete={removing ? undefined : () => onDelete(card.task)}
                 />

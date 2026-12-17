@@ -59,7 +59,7 @@ function IdentityFields({
           pattern="[Gg][Ee][Aa][Ss]-\d{3}-\d{4}"
           className="num uppercase"
         />
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {familyCode ? (
             <>
               Opcional até a etiqueta física ser colocada.

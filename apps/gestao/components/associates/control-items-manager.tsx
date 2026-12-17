@@ -343,9 +343,7 @@ function ItemRow({
       <TableCell>
         {itemKindLabels[item.kind]}
         {valueKind !== "situacao" && (
-          <span className="block text-[11px] text-muted-foreground">
-            mostra {valueKindLabels[valueKind].toLowerCase()}
-          </span>
+          <span className="block text-xs text-muted-foreground">mostra {valueKindLabels[valueKind].toLowerCase()}</span>
         )}
       </TableCell>
       <TableCell className="whitespace-normal">{audiencesSummary(item.audiences)}</TableCell>
@@ -448,7 +446,7 @@ function ItemForm({
           </Field>
           <fieldset className="m-0 grid gap-1.5 border-0 p-0 sm:col-span-2" data-field="applies">
             <legend className="mb-1.5 text-sm font-medium">Se aplica a</legend>
-            <p className="m-0 text-[11px] text-muted-foreground">
+            <p className="m-0 text-xs text-muted-foreground">
               O valor inicial fica preenchido quando a pessoa é cadastrada. Mudar o valor inicial não altera as
               situações já gravadas; marcar um público preenche o valor inicial de quem já está ativo nele.
             </p>

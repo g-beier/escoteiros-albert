@@ -197,7 +197,7 @@ export function VariantField({
         placeholder="Ex.: modelo antigo"
         aria-describedby={`${id}-help`}
       />
-      <span id={`${id}-help`} className="text-[11px] text-muted-foreground">
+      <span id={`${id}-help`} className="text-xs text-muted-foreground">
         Só quando é diferente dos outros deste material. Entrada igual (mesma divisão, condição, validade e variação)
         soma no lote que já existe.
       </span>
@@ -297,7 +297,7 @@ export function SaleFields({
           />
         </Field>
       )}
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         Aparece nos itens vendidos do Financeiro; a venda dá baixa neste lote.
       </span>
     </div>

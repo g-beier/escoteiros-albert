@@ -102,7 +102,7 @@ function LineCell({ line }: { line: OpenLine }) {
           {who}
         </span>
         {line.externalId && (
-          <span className="ml-1.5 num text-[11px] text-muted-foreground" title={`ID OFX ${line.externalId}`}>
+          <span className="ml-1.5 num text-xs text-muted-foreground" title={`ID OFX ${line.externalId}`}>
             #{shortOfxId(line.externalId)}
           </span>
         )}
