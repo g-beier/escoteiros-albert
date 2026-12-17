@@ -304,3 +304,53 @@ export async function quarantinedNames(db: Db, groupId: string): Promise<string[
   );
   return list.map((row) => row.name);
 }
+
+/** Pagamento do registro anotado no passo Pagamento: receita e/ou dívida na rubrica do registro, para revisar. */
+export async function registrationPayment(
+  db: Db,
+  input: { id: string; date: string; paymentMethodId: string | null; paidCents: number; owedCents: number },
+): Promise<string | null> {
+  return (await rpc(db, "enrollment_registration_payment", {
+    p_id: input.id,
+    p_entry_date: input.date,
+    p_payment_method_id: input.paymentMethodId as string,
+    p_paid_cents: input.paidCents,
+    p_owed_cents: input.owedCents,
+  })) as string | null;
+}
+
+/** O que já foi lançado do registro do associado desde que a inscrição abriu (só para leitores do Financeiro). */
+export type RegistrationLaunch = {
+  kind: "pago" | "divida";
+  id: string;
+  date: string;
+  amountCents: number;
+  /** Dívida: quanto falta. */
+  openCents: number | null;
+  toReview: boolean;
+};
+
+export async function registrationLaunches(
+  db: Db,
+  groupId: string,
+  associateId: string,
+  since: string,
+): Promise<RegistrationLaunch[]> {
+  return rows<RegistrationLaunch>(
+    db,
+    (sql) => sql`
+    with income as (select income_category_id as id from public.registration_settings where group_id = ${groupId})
+    select 'pago' as kind, e.id, e.entry_date::text as date, s.amount_cents::int as "amountCents",
+      null::int as "openCents", e.review_status = 'para_revisar' as "toReview", e.created_at as at
+    from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
+    where e.group_id = ${groupId} and s.associate_id = ${associateId} and s.category_id = (select id from income)
+      and e.created_at >= ${since}::timestamptz
+    union all
+    select 'divida', d.id, d.debt_date::text, d.amount_cents::int, (d.amount_cents - d.paid_cents)::int, false,
+      d.updated_at
+    from public.debt_rows(${groupId}) d
+    where d.associate_id = ${associateId} and d.category_id = (select id from income)
+      and d.updated_at >= ${since}::timestamptz
+    order by at`,
+  );
+}

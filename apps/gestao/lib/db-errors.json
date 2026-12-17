@@ -760,5 +760,8 @@
   "voce_nao_pode_remover_seu_proprio_acesso": "Você não pode remover seu próprio acesso",
   "voce_nao_pode_tirar_sua_propria_funcao_de_administrador": "Você não pode tirar sua própria função de administrador",
   "voce_so_pode_dar_acesso_aos_modulos_que_administra": "Você só pode dar acesso aos módulos que administra",
-  "voce_so_responde_a_sua_propria_presenca": "Você só responde a sua própria presença"
+  "voce_so_responde_a_sua_propria_presenca": "Você só responde a sua própria presença",
+  "valores_do_registro_nao_podem_ser_negativos": "Os valores do registro não podem ser negativos.",
+  "informe_o_valor_pago_ou_a_divida_do_registro": "Informe quanto foi pago ou quanto ficou devendo.",
+  "configure_a_rubrica_de_receita_do_registro": "Escolha a rubrica de receita do registro em Financeiro › Configurações › Mensalidades."
 }

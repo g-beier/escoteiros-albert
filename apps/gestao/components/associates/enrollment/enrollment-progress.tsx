@@ -37,6 +37,7 @@ import type { Registration, ScoutBranch } from "@/lib/associates/model";
 import { dateBR } from "@/lib/format";
 import type { Enrollment } from "@/lib/server/associates/enrollment";
 import { CheckList, CheckRow, SpeechNotes, StepBody, StepMeta } from "./parts";
+import { RegistrationPayment, type EnrollmentFinance } from "./registration-payment";
 
 export type EnrollmentPerson = {
   id: string;
@@ -81,7 +82,7 @@ export function EnrollmentProgress({
   initialStep: StepKey | null;
   canEditControl: boolean;
   editors: string[];
-  finance: { canWrite: boolean; contacts: string[] };
+  finance: EnrollmentFinance;
   /** "Validade do registro" no Controle de dados (nota "provisório" = ainda o prazo do provisório). */
   validity: { validUntil: string | null; provisional: boolean } | null;
 }) {
@@ -92,6 +93,16 @@ export function EnrollmentProgress({
   const [notes, setNotes] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(enrollment.marks).map(([key, mark]) => [key, mark.note ?? ""])),
   );
+  // itens assinalados pelo servidor (ex.: o lançamento do pagamento do registro) entram na tela quando ela volta
+  const [serverMarks, setServerMarks] = useState(enrollment.marks);
+  if (serverMarks !== enrollment.marks) {
+    setServerMarks(enrollment.marks);
+    const added = Object.entries(enrollment.marks).filter(([key]) => !marks[key]);
+    if (added.length) {
+      setMarks((m) => ({ ...m, ...Object.fromEntries(added) }));
+      setNotes((n) => ({ ...n, ...Object.fromEntries(added.map(([key, mark]) => [key, mark.note ?? ""])) }));
+    }
+  }
   const [fields, setFields] = useState<Record<EnrollmentField, string>>({
     medical_due_on: enrollment.medicalDueOn ?? "",
     welcome_on: enrollment.welcomeOn ?? "",
@@ -344,52 +355,43 @@ function StepExtras({
   enrollment: Enrollment;
   person: EnrollmentPerson;
   today: string;
-  finance: { canWrite: boolean; contacts: string[] };
+  finance: EnrollmentFinance;
   validity: { validUntil: string | null; provisional: boolean } | null;
   busy: boolean;
   run: (work: () => Promise<ActionResult>) => void;
 }): ReactNode {
-  // o Financeiro volta para este passo depois de salvar ou cancelar o lançamento
+  // a renovação na UEB (despesa) grava a validade de 12 meses: continua no Financeiro, que volta para este passo
   const back = `/associados/inscricao/${enrollment.id}?passo=${step.id}`;
-  const query = `registro=${encodeURIComponent(person.id)}&voltar=${encodeURIComponent(back)}`;
-  const financeLinks = finance.canWrite ? (
-    <span className="flex flex-wrap gap-2">
-      <Link
-        href={`/financeiro/lancamentos/novo?${query}&direcao=entrada`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Receber pagamento do registro
-      </Link>
-      <Link
-        href={`/financeiro/lancamentos/novo?${query}&direcao=saida`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Registrar renovação na UEB
-      </Link>
-      <span className="basis-full text-xs text-muted-foreground">
-        Depois de salvar o lançamento, o Financeiro volta para este passo. Assinale o item aqui.
-      </span>
-    </span>
-  ) : (
-    <span className="text-muted-foreground">
-      Pagamento e isenção são com {finance.contacts.length ? finance.contacts.join(", ") : "a tesouraria"} (Financeiro).
-    </span>
-  );
+  const renewal = `/financeiro/lancamentos/novo?registro=${encodeURIComponent(person.id)}&voltar=${encodeURIComponent(back)}&direcao=saida`;
 
   if (step.id === "orientacao" || step.id === "pagamento")
     return (
-      <div className="grid gap-2 text-sm">
-        {step.id === "pagamento" && validity && (
-          <p className="m-0">
+      <div className="grid gap-3 text-sm">
+        <RegistrationPayment
+          enrollmentId={enrollment.id}
+          checkKey={step.checks.find((c) => c.key === "pagamento" || c.key === "pagamento_orientado")?.key ?? null}
+          finance={finance}
+          today={today}
+        />
+        {step.id === "pagamento" && (
+          <p className="m-0 text-muted-foreground">
             Validade do registro no Controle de dados:{" "}
-            <strong className="num">
-              {validity.validUntil ? dateBR(validity.validUntil) : "sem data"}
-              {validity.provisional ? " (prazo do provisório)" : ""}
+            <strong className="num text-foreground">
+              {validity?.validUntil ? dateBR(validity.validUntil) : "sem data"}
+              {validity?.validUntil && validity.provisional ? " (prazo do provisório)" : ""}
             </strong>
-            .
+            .{" "}
+            {finance.canWrite && (
+              <>
+                A renovação na UEB, que grava 12 meses de validade, é lançada no Financeiro:{" "}
+                <Link href={renewal} className="font-semibold text-primary underline-offset-2 hover:underline">
+                  Registrar renovação na UEB
+                </Link>
+                .
+              </>
+            )}
           </p>
         )}
-        {financeLinks}
       </div>
     );
 

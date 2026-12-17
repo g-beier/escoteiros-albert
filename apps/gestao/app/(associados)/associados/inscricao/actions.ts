@@ -15,7 +15,8 @@ import {
   type EnrollmentField,
 } from "@/lib/associates/enrollment";
 import { isScoutBranch, NICKNAME_MAX, todayISO, type ScoutBranch } from "@/lib/associates/model";
-import { dateBR } from "@/lib/format";
+import { dateBR, formatCents } from "@/lib/format";
+import { parseMoneyToCents } from "@/lib/money";
 import * as associates from "@/lib/server/associates/associates";
 import * as enrollments from "@/lib/server/associates/enrollment";
 import type { ControlWrite } from "@/lib/server/associates/enrollment";
@@ -175,6 +176,59 @@ export async function checkEnrollment(_previous: ActionResult, formData: FormDat
     });
     revalidate();
     return {};
+  });
+}
+
+/**
+ * Passo Pagamento: anota o que a família pagou (receita, para revisar) e o que ficou devendo (dívida), na rubrica do
+ * registro, e assinala o item de pagamento com o resumo como acordo, se ainda não estava assinalado.
+ */
+export async function registrationPayment(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(associatesWriterOrError, async (member) => {
+    if (!member.finance.canWrite) throw new InputError("Só quem lança no Financeiro anota o pagamento.");
+    const enrollment = await load(member, id(formData, "enrollmentId"));
+    const entryDate = date(formData, "date", "a data", true);
+    if (entryDate > todayISO()) throw new InputError("A data do pagamento não pode ser futura.", "date");
+    const money = (key: string) => {
+      const raw = text(formData, key);
+      if (!raw) return 0;
+      const cents = parseMoneyToCents(raw);
+      if (cents === null || cents < 0) throw new InputError("Valor inválido.", key);
+      return cents;
+    };
+    const paidCents = money("paid");
+    const owedCents = money("owed");
+    if (!paidCents && !owedCents) throw new InputError("Informe quanto foi pago ou quanto ficou devendo.", "paid");
+    const paymentMethodId = paidCents ? optionalId(formData, "paymentMethodId") : null;
+    if (paidCents && !paymentMethodId) throw new InputError("Escolha a forma de pagamento.", "paymentMethodId");
+    await enrollments.registrationPayment(member.db, {
+      id: enrollment.id,
+      date: entryDate,
+      paymentMethodId,
+      paidCents,
+      owedCents,
+    });
+    const key = text(formData, "checkKey");
+    if (key && !enrollment.marks[key]) {
+      const summary = [
+        paidCents ? `${formatCents(paidCents)} pagos em ${dateBR(entryDate)}` : null,
+        owedCents ? `${formatCents(owedCents)} em dívida` : null,
+      ]
+        .filter(Boolean)
+        .join("; ");
+      await enrollments.check(member.db, {
+        groupId: member.groupId,
+        associateId: enrollment.associateId,
+        id: enrollment.id,
+        key,
+        done: true,
+        note: summary.slice(0, 200),
+        controls: [],
+      });
+    }
+    revalidate();
+    revalidatePath("/financeiro", "layout");
+    return { success: owedCents && !paidCents ? "Dívida anotada." : "Pagamento lançado para revisar." };
   });
 }
 

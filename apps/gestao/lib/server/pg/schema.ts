@@ -1486,6 +1486,7 @@ export type Functions = {
   enrollment_check_key: { Args: { p_key: string }; Returns: undefined };
   enrollment_finish: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
   enrollment_make_definitive: { Args: { p_id: string }; Returns: undefined };
+  enrollment_registration_payment: { Args: { p_id: string; p_entry_date: string; p_payment_method_id: string; p_paid_cents: number; p_owed_cents: number }; Returns: string };
   enrollment_set: { Args: { p_id: string; p_fields: Json }; Returns: undefined };
   enrollment_snapshot: { Args: { p_id: string }; Returns: Json };
   enrollment_start: { Args: { p_associate_id: string; p_flow: string; p_modality: string; p_origin: string; p_checks: string[]; p_fields: Json }; Returns: string };

@@ -17,6 +17,7 @@ import { todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as enrollments from "@/lib/server/associates/enrollment";
+import { activePaymentMethods, fetchRegistrationSettings } from "@/lib/server/finance/registration";
 import { moduleEditorNames, pageSession } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,6 +47,14 @@ export default async function EnrollmentPage({
     member.finance.canWrite ? Promise.resolve([]) : moduleEditorNames(db, groupId, "finance"),
   ]);
   if (!profile) notFound();
+  // passo Pagamento: quem lança no Financeiro anota ali mesmo o pagamento e a dívida do registro
+  const [settings, methods, launches] = member.finance.canWrite
+    ? await Promise.all([
+        fetchRegistrationSettings(db, groupId),
+        activePaymentMethods(db, groupId),
+        enrollments.registrationLaunches(db, groupId, enrollment.associateId, enrollment.startedAt),
+      ])
+    : [null, [], []];
   const person = {
     ...profile,
     registration: profile.registration ?? "definitivo",
@@ -94,7 +103,14 @@ export default async function EnrollmentPage({
             initialStep={passo === FINISH_STEP ? FINISH_STEP : passo && isEnrollmentStepId(passo) ? passo : null}
             canEditControl={member.associates.canReview}
             editors={editors}
-            finance={{ canWrite: member.finance.canWrite, contacts: financeContacts }}
+            finance={{
+              canWrite: member.finance.canWrite,
+              contacts: financeContacts,
+              methods,
+              priceCents: settings?.amountCents ?? null,
+              configured: !!settings?.incomeCategoryId,
+              launches,
+            }}
             validity={validity}
           />
         ) : (

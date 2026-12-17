@@ -125,12 +125,8 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await expect(page.getByRole("checkbox", { name: /Carta de boas-vindas/ })).toBeChecked();
   await expect(page.getByText(/^por .* em \d{2}\/\d{2}\/\d{4}/).first()).toBeVisible();
 
-  // o Financeiro volta para o mesmo passo (não para o Início)
-  await page.getByRole("link", { name: "Receber pagamento do registro" }).click();
-  await expect(page).toHaveURL(/\/financeiro\/lancamentos\/novo\?.*voltar=/);
-  await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Inscrição" }).click();
-  await expect(page).toHaveURL(/\/associados\/inscricao\/[0-9a-f-]{36}\?passo=orientacao$/);
-  await expect(page.getByRole("heading", { name: "Orientação inicial e finanças" })).toBeVisible();
+  // pagamento do registro anotado no passo; sem a rubrica do registro configurada, diz onde configurar
+  await expect(page.getByText("Falta escolher a rubrica de receita do registro em")).toBeVisible();
 
   // Início lista a inscrição em andamento
   await page.goto("/");
@@ -169,6 +165,51 @@ test("efetivação: tornar definitivo tira o prazo do provisório", async ({ pag
   await page.getByRole("link", { name: "Continuar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Continuidade após o provisório" })).toBeVisible();
   await page.getByRole("checkbox", { name: /Continuidade confirmada/ }).check();
+
+  // pagamento do registro anotado no passo: receita para revisar + dívida, sem ir ao Financeiro
+  const group = psql(`select group_id from public.associates where id = ${literal(id)};`);
+  const previous = psql(`select to_jsonb(s) from public.registration_settings s where group_id = ${literal(group)};`);
+  const income = psql(
+    `select id from public.categories where group_id = ${literal(group)} and kind = 'receita' and active and parent_id is not null order by code limit 1;`,
+  );
+  const method = psql(
+    `select name from public.payment_methods where group_id = ${literal(group)} and active order by name limit 1;`,
+  );
+  psql(`insert into public.registration_settings(group_id, amount_cents, income_category_id)
+    values (${literal(group)}, 5000, ${literal(income)})
+    on conflict (group_id) do update set amount_cents = 5000, income_category_id = excluded.income_category_id;`);
+  try {
+    await page.goto(`${page.url().split("?")[0]}?passo=pagamento`);
+    const box = page.getByRole("region", { name: "Pagamento do registro" });
+    await expect(box.getByLabel("Valor pago")).toHaveValue("50,00");
+    await box.getByLabel("Valor pago").fill("30,00");
+    await expect(box.getByLabel("Fica devendo")).toHaveValue("20,00");
+    await box.getByRole("combobox", { name: "Forma de pagamento" }).click();
+    await page.getByRole("option", { name: method, exact: true }).click();
+    await box.getByRole("button", { name: "Lançar para revisar" }).click();
+    await expect(page.getByText("Pagamento lançado para revisar.")).toBeVisible();
+    await expect(box.getByText("R$ 30,00 pagos")).toBeVisible();
+    await expect(box.getByText("R$ 20,00 em dívida")).toBeVisible();
+    expect(
+      psql(`select string_agg(e.review_status::text, ',') from public.ledger_entries e
+        join public.entry_splits s on s.entry_id = e.id where s.associate_id = ${literal(id)};`),
+    ).toBe("para_revisar");
+    // o item do passo fica assinalado, com o resumo como acordo
+    await expect(page.getByRole("checkbox", { name: /Pagamento do registro feito/ })).toBeChecked();
+    await expect(page.getByLabel(/Acordos/)).toHaveValue(/R\$\s30,00 pagos em .*; R\$\s20,00 em dívida/);
+    // a renovação na UEB continua no Financeiro, que volta para este passo (não para o Início)
+    await page.getByRole("link", { name: "Registrar renovação na UEB" }).click();
+    await expect(page).toHaveURL(/\/financeiro\/lancamentos\/novo\?.*voltar=/);
+    await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Inscrição" }).click();
+    await expect(page).toHaveURL(/\/associados\/inscricao\/[0-9a-f-]{36}\?passo=pagamento$/);
+  } finally {
+    psql(`
+      delete from public.debts where associate_id = ${literal(id)};
+      delete from public.ledger_entries where id in (select entry_id from public.entry_splits where associate_id = ${literal(id)});
+      delete from public.registration_settings where group_id = ${literal(group)};
+      ${previous ? `insert into public.registration_settings select * from jsonb_populate_record(null::public.registration_settings, ${literal(previous)}::jsonb);` : ""}`);
+  }
+
   await page.goto(`${page.url().split("?")[0]}?passo=admissao`);
   await page.getByRole("button", { name: "Tornar o registro definitivo" }).click();
   await page.getByRole("button", { name: "Tornar definitivo" }).click();

@@ -150,6 +150,7 @@ const ACTION_TITLES: Record<string, string> = {
   "enrollment.unchecked": "Desmarcou item da inscrição",
   "enrollment.updated": "Alterou datas da inscrição",
   "enrollment.finished": "Concluiu inscrição",
+  "enrollment.payment": "Anotou pagamento do registro (inscrição)",
   "control_status.set": "Registrou situação",
   "control_status.cleared": "Limpou situação",
   "attendance.youth_set": "Lançou frequência dos jovens",
