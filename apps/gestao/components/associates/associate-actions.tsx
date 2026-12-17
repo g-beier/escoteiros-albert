@@ -3,9 +3,10 @@
 import { upperCaseName } from "@geas/ui/lib/text";
 import { useState } from "react";
 import { IconArrowsExchange, IconLogin2, IconLogout2, IconTrash } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
-import { moveAssociate, leaveAssociate, rejoinAssociate, requestDeletion } from "@/app/(associados)/associados/actions";
+import { Link } from "@geas/ui/components/link";
+import { moveAssociate, rejoinAssociate, requestDeletion } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import {
   branchLabels,
@@ -19,11 +20,11 @@ import {
 import { Field } from "./associate-form";
 import { PlacementFields, PlacementSelect, type Catalog } from "./placement-select";
 
-type Dialog = "passagem" | "desligar" | "reingressar" | "excluir" | null;
+type Dialog = "passagem" | "reingressar" | "excluir" | null;
 
 /**
- * Ações do detalhe: Passagem (só jovens, para o ramo seguinte) e Desligar (ativo) ou Reingressar (desligado), cada uma
- * num diálogo com data. Corrigir ramo, seção ou equipe é na edição do cadastro, sem passagem no histórico. Excluir (só
+ * Ações do detalhe: Passagem (só jovens, para o ramo seguinte) e Reingressar (desligado), cada uma num diálogo com
+ * data; Desligar (ativo) abre o assistente de desligamento (/associados/desligamento). Corrigir ramo, seção ou equipe é na edição do cadastro, sem passagem no histórico. Excluir (só
  * Editor, `canDelete`): cadastro errado ou em duplicidade, com motivo; fica em quarentena antes de sumir de vez (018).
  */
 export function AssociateActions({
@@ -53,9 +54,12 @@ export function AssociateActions({
               <IconArrowsExchange data-icon="inline-start" /> Passagem
             </Button>
           )}
-          <Button variant="outline" size="lg" onClick={() => setOpen("desligar")}>
+          <Link
+            href={`/associados/desligamento?id=${associate.id}`}
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
             <IconLogout2 data-icon="inline-start" /> Desligar
-          </Button>
+          </Link>
         </>
       ) : (
         <Button variant="outline" size="lg" onClick={() => setOpen("reingressar")}>
@@ -79,20 +83,6 @@ export function AssociateActions({
           onClose={() => setOpen(null)}
         />
       )}
-
-      <ActionDialog
-        open={open === "desligar"}
-        onOpenChange={onOpenChange}
-        title={`Desligar ${upperCaseName(associate.name)}`}
-        action={leaveAssociate}
-        submitLabel="Desligar"
-        hidden={hidden}
-        destructive
-        description="Sai do efetivo a partir da data. O histórico fica; reingressar abre um novo período."
-      >
-        <DateField id="leave-date" label="Data do desligamento" today={today} />
-        <ReasonField id="leave-reason" />
-      </ActionDialog>
 
       <ActionDialog
         open={open === "excluir"}

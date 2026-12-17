@@ -4,7 +4,8 @@ import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { notFound } from "next/navigation";
-import { IconPencil } from "@tabler/icons-react";
+import { IconPencil, IconPlugConnectedX } from "@tabler/icons-react";
+import { AttentionLink } from "@geas/ui/components/attention-link";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -41,6 +42,8 @@ import * as controls from "@/lib/server/associates/controls";
 import * as functionsData from "@/lib/server/associates/functions";
 import * as relativesData from "@/lib/server/associates/relatives";
 import * as sectionsData from "@/lib/server/associates/sections";
+import { leaveContext } from "@/lib/server/associates/leaving";
+import { removalProgress } from "@/lib/associates/leaving";
 import { pageSession } from "@/lib/server/session";
 
 /**
@@ -86,6 +89,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
       .filter(Boolean)
       .join(" › ");
   const canEdit = member.associates.canWrite;
+  // desligado com acesso ainda "a remover" (dele ou de responsável que saiu junto): retomar o assistente
+  const removal = canEdit && !associate.active ? removalProgress((await leaveContext(db, groupId, [id])).groups) : null;
   const transition = transitionOf(associate, today);
   const provisional = provisionalState(associate, today);
   const span = youth ? transitionWindow(associate) : null;
@@ -107,6 +112,18 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           title={upperCaseName(associate.name)}
           crumbs={[{ label: "Associados", href: "/associados" }, { label: titleCasePt(associate.name) }]}
           description={associate.notes ?? undefined}
+          notices={
+            removal && removal.pending > 0 ? (
+              <AttentionLink
+                href={`/associados/desligamento?id=${id}`}
+                icon={<IconPlugConnectedX />}
+                title="Retomar o assistente de desligamento"
+              >
+                {removal.pending} {removal.pending === 1 ? "acesso a remover" : "acessos a remover"}
+                {removal.done > 0 && ` (${removal.done} de ${removal.total} removidos)`}
+              </AttentionLink>
+            ) : undefined
+          }
           actions={
             canEdit && (
               <>

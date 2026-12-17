@@ -42,8 +42,7 @@ Testes: pgTAP `associates*.test.sql`, `roles_modules.test.sql`; vitest em `lib/a
 
 - Responsável financeiro em Devedores (agrupar as contas da família) e sugestão de rateio por família no lançamento.
   (Feito: responsável financeiro, irmãos agrupados e desconto de irmãos em Mensalidades, 069/070.)
-- Desligamento avisa de mensalidades em aberto, dívidas e registro pendente (conferido em 2026-12-17: não existe;
-  o diálogo pede só data e motivo e `associates_leave` não consulta o Financeiro).
+- (Feito 2026-12-17: assistente de desligamento com pendências do Financeiro, "Ciente" e remoção dos acessos.)
 
 ## Pendências técnicas
 

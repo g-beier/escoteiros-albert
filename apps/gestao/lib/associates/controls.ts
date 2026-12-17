@@ -253,9 +253,15 @@ export type ControlItem = {
   audiences: ItemAudience[];
   validity_months: number | null;
   remove_on_leave: boolean;
+  /** Como remover o acesso no desligamento (frase curta) e link opcional, mostrados no assistente. */
+  removal_hint: string | null;
+  removal_url: string | null;
   active: boolean;
   position: number;
 };
+
+/** Link de remoção aceito (o banco confere o mesmo: `control_item_check_removal`). */
+export const isRemovalUrl = (value: string) => value.length <= 500 && /^https?:\/\/\S+$/.test(value);
 
 /** O item vale para alguém com estes públicos. */
 export const itemApplies = (item: Pick<ControlItem, "audiences">, audiences: readonly ControlAudience[]) =>

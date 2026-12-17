@@ -766,6 +766,8 @@ async function main() {
     valueKind: item.valueKind,
     validityMonths: item.name === "Curso de brigadista" ? 24 : null,
     removeOnLeave: false,
+    removalHint: null,
+    removalUrl: null,
     active: true,
     audiences: Object.fromEntries(item.audiences.map((a) => [a, null])),
   }));

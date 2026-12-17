@@ -179,6 +179,8 @@ export function itemsCsv(state: ImportState): string {
       showChoice(VALUE_KIND_CHOICES, item.valueKind),
       item.validityMonths,
       yesNo(item.removeOnLeave),
+      item.removalHint ?? "",
+      item.removalUrl ?? "",
       initial(item.audiences, "jovem"),
       initial(item.audiences, "adulto"),
       initial(item.audiences, "responsavel"),

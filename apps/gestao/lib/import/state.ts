@@ -60,6 +60,8 @@ export type StateItem = {
   valueKind: string;
   validityMonths: number | null;
   removeOnLeave: boolean;
+  removalHint: string | null;
+  removalUrl: string | null;
   active: boolean;
   /** Posição na diretoria (1 = primeiro). */
   position?: number;

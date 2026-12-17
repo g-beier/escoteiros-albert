@@ -189,6 +189,8 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 | `valor` |  | `situação`, `ano`, `data`, `data registrada`, `data até OK` | O que a célula mostra. Padrão: situação. | data registrada |
 | `validade meses` (ou `validade`) |  | inteiro 1–120 | Depois disso, ok vira desatualizado. | 12 |
 | `remover no desligamento` |  | sim/não | Abre "a remover" quando a pessoa sai. Padrão: não. | não |
+| `como remover` |  | texto (até 200) | Itens removidos no desligamento: como tirar o acesso, mostrado no assistente de desligamento. | Tirar do grupo pelo celular da secretaria |
+| `link para remover` |  | texto (até 500) | Link opcional ao lado de “como remover” (o grupo, o painel do sistema), começando com https://. | https://chat.whatsapp.com/… |
 | `jovem` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Se vale para jovens: `não`, `sim` (sem valor inicial) ou a situação gravada ao cadastrar (ex.: `pendente`). Na criação, vazio = não. | pendente |
 | `adulto` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para adultos. | pendente |
 | `familiar` (ou `responsavel`) |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para familiares. | não |
@@ -198,10 +200,10 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 Exemplo:
 
 ```csv
-item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;familiar;ordem;ativo
-Ficha de saúde;métodos educativos;documento;situação;12;não;pendente;pendente;não;;sim
-Grupo de WhatsApp;comunicação;canal;situação;;sim;não;convidado;convidado;;sim
-Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não;;sim
+item;diretoria;tipo;valor;validade meses;remover no desligamento;como remover;link para remover;jovem;adulto;familiar;ordem;ativo
+Ficha de saúde;métodos educativos;documento;situação;12;não;;;pendente;pendente;não;;sim
+Grupo de WhatsApp;comunicação;canal;situação;;sim;Tirar do grupo pelo celular da secretaria;;não;convidado;convidado;;sim
+Ano-base do registro;administrativa;etapa;ano;;não;;;sim;sim;não;;sim
 ```
 
 ### `pessoas.csv`: Pessoas (associados)

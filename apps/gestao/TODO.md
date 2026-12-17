@@ -1,5 +1,11 @@
 # TO DO
 
+## POPs com assistente
+
+Os procedimentos (`/pops`) ganham um modo assistente: cada passo (h3) vira uma etapa a confirmar, com o
+componente `@geas/ui/components/wizard` (o mesmo do desligamento). Decidir antes: se o andamento fica salvo (quem,
+quando) e se algum POP dispara ações do app.
+
 ## Doc 02 – Plano de Grupo (módulo Ações)
 
 Caminho do Indaba: indicadores → avaliações → diagnóstico coletivo → metas (trienais) → ações

@@ -24,6 +24,7 @@ import {
   type ResponsibleChoice,
   type ResponsibleForm,
 } from "@/lib/import/task-responsibles";
+import { isRemovalUrl } from "@/lib/associates/controls";
 import { compareSections } from "@/lib/associates/model";
 import {
   AUDIENCE_INITIAL_CHOICES,
@@ -871,6 +872,9 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
       else audiences[audience] = value === "sim" ? null : value;
     }
     if (!Object.keys(audiences).length) errors.push("o item precisa valer para jovem, adulto ou familiar");
+    const removalUrl = str(v, "removalUrl");
+    if (removalUrl && !isRemovalUrl(removalUrl))
+      errors.push("link para remover: use um endereço começando com https://");
     if (errors.length) {
       plan.rows.push(errorRow(row, name, errors));
       continue;
@@ -890,6 +894,8 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
         valueKind: str(v, "valueKind") ?? "situacao",
         validityMonths: (v.validityMonths as number | undefined) ?? null,
         removeOnLeave: (v.removeOnLeave as boolean | undefined) ?? false,
+        removalHint: str(v, "removalHint") ?? null,
+        removalUrl: removalUrl ?? null,
         active: (v.active as boolean | undefined) ?? true,
         audiences,
       };
@@ -939,6 +945,8 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
       yesNo(existing.removeOnLeave),
       typeof v.removeOnLeave === "boolean" ? yesNo(v.removeOnLeave) : undefined,
     );
+    compare("como remover", existing.removalHint ?? "", str(v, "removalHint"));
+    compare("link para remover", existing.removalUrl ?? "", removalUrl);
     for (const audience of AUDIENCES)
       compare(
         AUDIENCE_LABEL[audience]!,

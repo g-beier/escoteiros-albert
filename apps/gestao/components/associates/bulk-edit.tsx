@@ -3,12 +3,11 @@
 import { upperCaseName } from "@geas/ui/lib/text";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { IconArrowsExchange, IconChecks, IconLogout2, IconX } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
-import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
-import { Textarea } from "@geas/ui/components/textarea";
 import { useFieldError } from "@geas/ui/components/action-form";
 import { editAssociatesBulk } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
@@ -16,7 +15,7 @@ import { branchLabels, hasSections, patrolChoices, sectionChoices, type ScoutBra
 import type { Catalog } from "@/lib/server/associates/sections";
 
 type Person = { id: string; name: string; branch: ScoutBranch; pendingReview: boolean };
-type Operation = "placement" | "leave" | "review";
+type Operation = "placement" | "review";
 
 const Selection = createContext<{
   ids: ReadonlySet<string>;
@@ -29,12 +28,10 @@ const Selection = createContext<{
 export function AssociateBulkEdit({
   people,
   catalog,
-  today,
   children,
 }: {
   people: Person[];
   catalog: Catalog;
-  today: string;
   children: ReactNode;
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -101,9 +98,13 @@ export function AssociateBulkEdit({
                   <IconChecks data-icon="inline-start" aria-hidden /> Marcar revisados
                 </Button>
               )}
-              <Button size="lg" variant="outline" onClick={() => setOperation("leave")}>
+              {/* desligar abre o assistente (data, Financeiro, confirmação e remoção dos acessos) */}
+              <Link
+                href={`/associados/desligamento?${new URLSearchParams(selected.map((person) => ["id", person.id]))}`}
+                className={buttonVariants({ size: "lg", variant: "outline" })}
+              >
                 <IconLogout2 data-icon="inline-start" aria-hidden /> Desligar
-              </Button>
+              </Link>
             </div>
             {!canPlace && (
               <p className="m-0 basis-full text-xs text-muted-foreground">
@@ -120,34 +121,19 @@ export function AssociateBulkEdit({
           onOpenChange={(open) => {
             if (!open) setOperation(null);
           }}
-          title={
-            operation === "placement"
-              ? "Alterar seção ou equipe"
-              : operation === "leave"
-                ? "Desligar associados"
-                : "Marcar cadastros como revisados"
-          }
+          title={operation === "placement" ? "Alterar seção ou equipe" : "Marcar cadastros como revisados"}
           description={
             operation === "placement"
               ? "A seção e a equipe escolhidas serão aplicadas aos cadastros selecionados."
-              : operation === "leave"
-                ? "O desligamento será registrado no histórico de cada associado, na data informada."
-                : "Os cadastros pendentes selecionados sairão da fila de revisão."
+              : "Os cadastros pendentes selecionados sairão da fila de revisão."
           }
           action={async (previous, data) => {
             const result = await editAssociatesBulk(previous, data);
             if (result.success) setChecked(new Set());
             return result;
           }}
-          submitLabel={
-            operation === "placement"
-              ? "Salvar alterações"
-              : operation === "leave"
-                ? "Confirmar desligamento"
-                : "Marcar como revisados"
-          }
+          submitLabel={operation === "placement" ? "Salvar alterações" : "Marcar como revisados"}
           hidden={{ operation }}
-          destructive={operation === "leave"}
         >
           {targets.map((person) => (
             <input key={person.id} type="hidden" name="associateId" value={person.id} />
@@ -163,18 +149,6 @@ export function AssociateBulkEdit({
             </ul>
           </details>
           {operation === "placement" && branch && <BulkPlacement branch={branch} catalog={catalog} />}
-          {operation === "leave" && (
-            <>
-              <div className="grid gap-1.5">
-                <Label htmlFor="bulk-leave-date">Data do desligamento</Label>
-                <Input id="bulk-leave-date" name="date" type="date" defaultValue={today} max={today} required />
-              </div>
-              <div className="grid gap-1.5 sm:col-span-2">
-                <Label htmlFor="bulk-leave-reason">Motivo (opcional)</Label>
-                <Textarea id="bulk-leave-reason" name="reason" maxLength={120} rows={2} />
-              </div>
-            </>
-          )}
         </ActionDialog>
       )}
     </Selection.Provider>

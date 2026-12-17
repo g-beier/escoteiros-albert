@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
+import { leaveFromProfile } from "./support/leave";
 
 // Associados (040) no Gestão, como o administrador E2E (secretaria): seções e equipe, cadastro, passagem,
 // desligamento e reingresso (a importação por CSV está em import.e2e.ts). Nomes únicos; tudo apagado no fim direto no banco.
@@ -104,11 +105,9 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await expect(moves).toContainText(`Sênior › ${senior}`);
 
   // desligar: sai dos ativos e aparece em desligados
-  await page.getByRole("button", { name: "Desligar" }).click();
-  const leave = page.getByRole("dialog");
-  await leave.getByLabel("Motivo (opcional)").fill("Mudou de cidade");
-  await leave.getByRole("button", { name: "Desligar" }).click();
-  await expect(page.getByText("Associado desligado.")).toBeVisible();
+  const profile = page.url();
+  await leaveFromProfile(page, "Mudou de cidade");
+  await page.goto(profile);
   await expect(page.getByText(/^Desligado em \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
   await expect(periods).toContainText("Mudou de cidade");
   await page.goto(`/associados?q=${encodeURIComponent(person)}`);
@@ -122,5 +121,5 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await rejoin.getByRole("button", { name: "Reingressar" }).click();
   await expect(page.getByText("Reingresso registrado.")).toBeVisible();
   await expect(periods.getByRole("row")).toHaveCount(3); // cabeçalho + 2 períodos
-  await expect(page.getByRole("button", { name: "Desligar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Desligar" })).toBeVisible();
 });

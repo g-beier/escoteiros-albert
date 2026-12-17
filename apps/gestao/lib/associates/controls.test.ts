@@ -45,6 +45,8 @@ const item = (id: string, audiences: ControlAudience[], extra: Partial<ControlIt
   audiences: audiences.map((audience) => ({ audience, initial_status: "pendente" })),
   validity_months: null,
   remove_on_leave: false,
+  removal_hint: null,
+  removal_url: null,
   active: true,
   position: 0,
   ...extra,

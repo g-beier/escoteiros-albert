@@ -2455,10 +2455,28 @@ $$;
 
 
 --
--- Name: control_item_create(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, public.control_value_kind, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: control_item_check_removal(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind DEFAULT 'situacao'::public.control_value_kind, p_allow_no boolean DEFAULT false) RETURNS uuid
+CREATE FUNCTION public.control_item_check_removal(p_hint text, p_url text) RETURNS void
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+BEGIN
+  -- "Como remover" do item (assistente de desligamento): frase curta e link opcional
+  IF char_length(btrim(p_hint)) > 200 THEN raise exception 'como_remover_no_maximo_200_caracteres'; END IF;
+  IF NULLIF(btrim(p_url), '') IS NOT NULL AND (char_length(btrim(p_url)) > 500 OR btrim(p_url) !~ '^https?://\S+$') THEN
+    raise exception 'link_de_remocao_invalido';
+  END IF;
+END;
+$$;
+
+
+--
+-- Name: control_item_create(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, public.control_value_kind, boolean, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind DEFAULT 'situacao'::public.control_value_kind, p_allow_no boolean DEFAULT false, p_removal_hint text DEFAULT NULL::text, p_removal_url text DEFAULT NULL::text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -2470,10 +2488,11 @@ BEGIN
     raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo';
   END IF;
   clean_name := public.control_item_check(p_group_id, NULL, p_name, p_kind, p_directorate, p_audiences, p_validity_months);
-  INSERT INTO public.control_items(group_id, name, kind, value_kind, allow_no, directorate, validity_months, remove_on_leave, position)
+  PERFORM public.control_item_check_removal(p_removal_hint, p_removal_url);
+  INSERT INTO public.control_items(group_id, name, kind, value_kind, allow_no, directorate, validity_months, remove_on_leave, removal_hint, removal_url, position)
   VALUES (
     p_group_id, clean_name, p_kind, COALESCE(p_value_kind, 'situacao'), COALESCE(p_allow_no, false), p_directorate,
-    p_validity_months, COALESCE(p_remove_on_leave, false),
+    p_validity_months, COALESCE(p_remove_on_leave, false), NULLIF(btrim(p_removal_hint), ''), NULLIF(btrim(p_removal_url), ''),
     (SELECT COALESCE(max(position), 0) + 1 FROM public.control_items WHERE group_id = p_group_id AND directorate = p_directorate)
   )
   RETURNING id INTO new_id;
@@ -2592,6 +2611,8 @@ CREATE FUNCTION public.control_item_snapshot(p_item_id uuid) RETURNS jsonb
     ),
     'validity_months', i.validity_months,
     'remove_on_leave', i.remove_on_leave,
+    'removal_hint', i.removal_hint,
+    'removal_url', i.removal_url,
     'active', i.active,
     'position', i.position
   )
@@ -2601,10 +2622,10 @@ $$;
 
 
 --
--- Name: control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind DEFAULT NULL::public.control_value_kind, p_allow_no boolean DEFAULT NULL::boolean) RETURNS void
+CREATE FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind DEFAULT NULL::public.control_value_kind, p_allow_no boolean DEFAULT NULL::boolean, p_removal_hint text DEFAULT NULL::text, p_removal_url text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -2625,6 +2646,7 @@ BEGIN
   clean_name := public.control_item_check(
     item.group_id, item.id, p_name, p_kind, p_directorate, p_audiences, p_validity_months
   );
+  PERFORM public.control_item_check_removal(p_removal_hint, p_removal_url);
   before_state := public.control_item_snapshot(item.id);
   old_audiences := array(SELECT audience FROM public.control_item_audiences WHERE item_id = item.id);
   UPDATE public.control_items
@@ -2635,6 +2657,9 @@ BEGIN
       directorate = p_directorate,
       validity_months = p_validity_months,
       remove_on_leave = COALESCE(p_remove_on_leave, remove_on_leave),
+      -- como remover: nulo mantém, vazio apaga
+      removal_hint = CASE WHEN p_removal_hint IS NULL THEN removal_hint ELSE NULLIF(btrim(p_removal_hint), '') END,
+      removal_url = CASE WHEN p_removal_url IS NULL THEN removal_url ELSE NULLIF(btrim(p_removal_url), '') END,
       active = COALESCE(p_active, active),
       position = CASE
         WHEN p_directorate = item.directorate THEN position
@@ -4739,7 +4764,8 @@ BEGIN
           (r->>'directorate')::public.directorate, r->'audiences', (r->>'validityMonths')::int,
           COALESCE((r->>'removeOnLeave')::boolean, false),
           COALESCE((r->>'valueKind')::public.control_value_kind, 'situacao'),
-          COALESCE((r->>'allowNo')::boolean, false)
+          COALESCE((r->>'allowNo')::boolean, false),
+          r->>'removalHint', r->>'removalUrl'
         );
         IF (r->>'active')::boolean IS FALSE THEN
           SELECT * INTO item FROM public.control_items WHERE id = item_id;
@@ -4754,7 +4780,8 @@ BEGIN
           COALESCE((r->>'validityMonths')::int, item.validity_months),
           COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), COALESCE((r->>'active')::boolean, item.active),
           COALESCE((r->>'valueKind')::public.control_value_kind, item.value_kind),
-          COALESCE((r->>'allowNo')::boolean, item.allow_no)
+          COALESCE((r->>'allowNo')::boolean, item.allow_no),
+          r->>'removalHint', r->>'removalUrl'
         );
         updated := updated + 1;
         item_id := item.id;
@@ -14047,7 +14074,11 @@ CREATE TABLE public.control_items (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     allow_no boolean DEFAULT false NOT NULL,
+    removal_hint text,
+    removal_url text,
     CONSTRAINT control_items_name_check CHECK (((char_length(name) >= 2) AND (char_length(name) <= 80))),
+    CONSTRAINT control_items_removal_hint_check CHECK ((char_length(removal_hint) <= 200)),
+    CONSTRAINT control_items_removal_url_check CHECK (((char_length(removal_url) <= 500) AND (removal_url ~ '^https?://\S+$'::text))),
     CONSTRAINT control_items_validity_months_check CHECK (((validity_months >= 1) AND (validity_months <= 120)))
 );
 
@@ -21632,10 +21663,10 @@ REVOKE ALL ON FUNCTION public.control_item_check(p_group_id uuid, p_item_id uuid
 
 
 --
--- Name: FUNCTION control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text); Type: ACL; Schema: public; Owner: -
 --
 
-GRANT ALL ON FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text) TO authenticated;
 
 
 --
@@ -21661,10 +21692,10 @@ REVOKE ALL ON FUNCTION public.control_item_snapshot(p_item_id uuid) FROM PUBLIC;
 
 
 --
--- Name: FUNCTION control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text); Type: ACL; Schema: public; Owner: -
 --
 
-GRANT ALL ON FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text) TO authenticated;
 
 
 --

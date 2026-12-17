@@ -238,6 +238,8 @@ const FIELD_LABELS: Record<string, string> = {
   value_kind: "Mostra na célula",
   validity_months: "Validade (meses)",
   remove_on_leave: "Remover no desligamento",
+  removal_hint: "Como remover",
+  removal_url: "Link de remoção",
   audiences: "Se aplica a",
   branch: "Ramo",
   registration: "Registro",

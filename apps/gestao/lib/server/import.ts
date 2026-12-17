@@ -113,7 +113,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select id, associate_id as "associateId", relative_id as "relativeId", kinship::text as kinship, kinship_note as "kinshipNote", legal, financial
           from public.relative_links where group_id = ${groupId} limit 40000`,
       sql`select i.id, i.name, i.kind::text as kind, i.directorate::text as directorate, i.value_kind::text as "valueKind",
-            i.validity_months as "validityMonths", i.remove_on_leave as "removeOnLeave", i.active,
+            i.validity_months as "validityMonths", i.remove_on_leave as "removeOnLeave",
+            i.removal_hint as "removalHint", i.removal_url as "removalUrl", i.active,
             (row_number() over (partition by i.directorate order by i.position, i.name))::int as position,
             coalesce((select jsonb_object_agg(a.audience::text, a.initial_status::text) from public.control_item_audiences a where a.item_id = i.id), '{}') as audiences
           from public.control_items i where i.group_id = ${groupId} order by i.directorate, i.position`,

@@ -122,13 +122,6 @@ export async function editAssociatesBulk(_previous: ActionResult, formData: Form
       if (patrolId && !sectionId) throw new InputError("Escolha uma seção para atribuir a equipe.", "patrolId");
       count = await associates.bulkEdit(db, groupId, selectedIds, { operation, sectionId, patrolId });
       label = count === 1 ? "cadastro atualizado" : "cadastros atualizados";
-    } else if (operation === "leave") {
-      count = await associates.bulkEdit(db, groupId, selectedIds, {
-        operation,
-        date: date(formData, "date", "a data do desligamento", true),
-        reason: notes(formData, "reason", 120, "Motivo"),
-      });
-      label = count === 1 ? "associado desligado" : "associados desligados";
     } else if (operation === "review") {
       count = await associates.review(db, groupId, selectedIds);
       label = count === 1 ? "cadastro marcado como revisado" : "cadastros marcados como revisados";
@@ -168,20 +161,6 @@ export async function moveAssociate(_previous: ActionResult, formData: FormData)
     revalidate();
     revalidatePath("/");
     return "Passagem registrada.";
-  });
-}
-
-export async function leaveAssociate(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesWriterOrError, async ({ db }) => {
-    const associateId = id(formData, "associateId");
-    await associates.leave(
-      db,
-      associateId,
-      date(formData, "date", "a data do desligamento", true),
-      notes(formData, "reason", 120, "Motivo"),
-    );
-    revalidate();
-    return { success: "Associado desligado.", tone: "neutral" };
   });
 }
 

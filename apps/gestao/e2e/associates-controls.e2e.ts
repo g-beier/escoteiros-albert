@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
+import { leaveFromProfile } from "./support/leave";
 
 // Controle de dados (041) no Associados, como o administrador E2E: item de controle novo, situação na matriz única
 // (abas Jovens | Adultos, diretorias ocultáveis), desligamento abrindo "a remover", função de escotista separando o
@@ -75,6 +76,7 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await form.getByRole("checkbox", { name: "Adulto" }).click();
   await chooseOption(page, "Valor inicial: Adulto", "Sem registro", form);
   await form.getByRole("checkbox", { name: /^Remover no desligamento/ }).click();
+  await form.getByLabel("Como remover (opcional)").fill("Sair pelo app do canal");
   await form.getByRole("button", { name: "Criar item" }).click();
   await expect(page.getByText(`Item “${item}” criado.`)).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: item })).toContainText("Jovem: Pend. · Adulto: —");
@@ -127,9 +129,9 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   ).toContainText("grupo da seção");
 
   // desligar: o item vira "a remover", visível com "Incluir desligados"
-  await page.getByRole("button", { name: "Desligar" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Desligar" }).click();
-  await expect(page.getByText("Associado desligado.")).toBeVisible();
+  await leaveFromProfile(page);
+  // o assistente mostra a instrução do item ao lado do acesso a remover
+  await expect(page.getByRole("listitem").filter({ hasText: item })).toContainText("Sair pelo app do canal");
   await page.goto(matrixUrl("jovens", youth));
   await expect(matrixCell(page, youth)).toHaveCount(0);
   await page.getByRole("button", { name: "Incluir desligados" }).click();

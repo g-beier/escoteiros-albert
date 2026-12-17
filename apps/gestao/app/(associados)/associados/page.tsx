@@ -9,6 +9,7 @@ import {
   IconClockQuestion,
   IconClipboardCheck,
   IconHourglassLow,
+  IconPlugConnectedX,
   IconPlus,
 } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -59,6 +60,7 @@ import { dateBR } from "@/lib/format";
 import * as associatesData from "@/lib/server/associates/associates";
 import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
+import { pendingRemovalIds } from "@/lib/server/associates/leaving";
 import { pageSession } from "@/lib/server/session";
 
 type Search = {
@@ -85,10 +87,11 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
 
-  const [all, functions, catalog] = await Promise.all([
+  const [all, functions, catalog, toRemove] = await Promise.all([
     associatesData.list(db, groupId),
     functionsData.list(db, groupId),
     member.associates.canReview ? sectionsData.catalog(db, groupId) : null,
+    member.associates.canWrite ? pendingRemovalIds(db, groupId) : [],
   ]);
   const branch = params.ramo && isScoutBranch(params.ramo) ? params.ramo : "";
   const status = statusFilter(params.situacao);
@@ -234,7 +237,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   );
   const withBulk = (content: React.ReactNode) =>
     canBulk && catalog ? (
-      <AssociateBulkEdit key={hrefFor(branch)} catalog={catalog} today={today} people={[...selectable.values()]}>
+      <AssociateBulkEdit key={hrefFor(branch)} catalog={catalog} people={[...selectable.values()]}>
         {content}
       </AssociateBulkEdit>
     ) : (
@@ -298,6 +301,15 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           }
           notices={
             <>
+              {toRemove.length > 0 && (
+                <AttentionLink
+                  href="/associados/desligamento?pendentes=1"
+                  icon={<IconPlugConnectedX />}
+                  title="Desligados com grupos, sistemas ou e-mails ainda por remover: abre o assistente"
+                >
+                  {toRemove.length} {toRemove.length === 1 ? "desligado" : "desligados"} com acessos a remover
+                </AttentionLink>
+              )}
               {onlyProvisional ? (
                 <AttentionLink
                   href={filterToggle(params, "registro", null)}

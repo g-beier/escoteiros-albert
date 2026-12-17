@@ -316,6 +316,8 @@ export type Tables = {
     created_at: string;
     updated_at: string;
     allow_no: boolean;
+    removal_hint: string | null;
+    removal_url: string | null;
   };
   control_status_rows: {
     id: string | null;
@@ -1407,12 +1409,13 @@ export type Functions = {
   confirm_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
   control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };
-  control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean }; Returns: string };
+  control_item_check_removal: { Args: { p_hint: string; p_url: string }; Returns: undefined };
+  control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean; p_removal_hint?: string; p_removal_url?: string }; Returns: string };
   control_item_delete: { Args: { p_item_id: string }; Returns: number };
   control_item_place: { Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] }; Returns: undefined };
   control_item_save_audiences: { Args: { p_item_id: string; p_group_id: string; p_audiences: Json }; Returns: undefined };
   control_item_snapshot: { Args: { p_item_id: string }; Returns: Json };
-  control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean }; Returns: undefined };
+  control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean; p_removal_hint?: string; p_removal_url?: string }; Returns: undefined };
   control_items_renumber: { Args: { p_group_id: string; p_directorate: Enums["directorate"] }; Returns: undefined };
   control_items_seed: { Args: { p_group_id: string }; Returns: number };
   control_status_check: { Args: { p_group_id: string; p_item_id: string; p_audience: Enums["control_audience"]; p_who: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year: number }; Returns: { o_status: Enums["control_status"]; o_valid_until: string } | null };

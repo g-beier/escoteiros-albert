@@ -8,6 +8,7 @@ import {
   isControlStatus,
   isDirectorate,
   isItemKind,
+  isRemovalUrl,
   isValueKind,
   type ItemAudience,
 } from "@/lib/associates/controls";
@@ -43,6 +44,13 @@ function itemInput(data: FormData): controls.ItemInput {
   if (validityMonths !== null && (!Number.isInteger(validityMonths) || validityMonths < 1 || validityMonths > 120)) {
     throw new InputError("Validade: de 1 a 120 meses, ou em branco se não vence.", "validityMonths");
   }
+  // como remover: só vem quando o item é removido no desligamento (campo fora do formulário = mantém)
+  const removalHint = data.has("removalHint") ? text(data, "removalHint") : undefined;
+  if (removalHint && removalHint.length > 200)
+    throw new InputError("Como remover: no máximo 200 caracteres.", "removalHint");
+  const removalUrl = data.has("removalUrl") ? text(data, "removalUrl") : undefined;
+  if (removalUrl && !isRemovalUrl(removalUrl))
+    throw new InputError("Link: use um endereço começando com https://", "removalUrl");
   return {
     name,
     kind,
@@ -51,6 +59,8 @@ function itemInput(data: FormData): controls.ItemInput {
     audiences,
     validityMonths,
     removeOnLeave: data.get("removeOnLeave") === "on",
+    removalHint,
+    removalUrl,
   };
 }
 

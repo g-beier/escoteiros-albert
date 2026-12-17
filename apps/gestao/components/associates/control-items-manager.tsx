@@ -522,6 +522,33 @@ function ItemForm({
             />
             <Label htmlFor="item-remove">Remover no desligamento (canais e acessos)</Label>
           </div>
+          {removeOnLeave && (
+            <>
+              <Field
+                id="item-removal-hint"
+                label="Como remover (opcional)"
+                hint="Aparece no assistente de desligamento, ao lado do item."
+              >
+                <Input
+                  id="item-removal-hint"
+                  name="removalHint"
+                  maxLength={200}
+                  defaultValue={item?.removal_hint ?? ""}
+                  placeholder="Ex.: tirar do grupo pelo celular da secretaria"
+                />
+              </Field>
+              <Field id="item-removal-url" label="Link (opcional)" hint="O grupo, o painel do sistema…">
+                <Input
+                  id="item-removal-url"
+                  name="removalUrl"
+                  type="url"
+                  maxLength={500}
+                  defaultValue={item?.removal_url ?? ""}
+                  placeholder="https://"
+                />
+              </Field>
+            </>
+          )}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onDone}>
