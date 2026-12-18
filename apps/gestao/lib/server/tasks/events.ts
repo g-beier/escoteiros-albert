@@ -1,3 +1,4 @@
+import { isFillColor, type FillColor } from "@/lib/fill-colors";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, where } from "@/lib/server/pg/db";
 import {
@@ -43,6 +44,7 @@ type Raw = {
   parts: PartRow[];
   review_status: string;
   outcome: EventOutcome | null;
+  color: string | null;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -80,6 +82,7 @@ const toEvent = (e: Raw): EventRow => ({
   parts: toParts(e.parts),
   toReview: e.review_status === "para_revisar",
   outcome: e.outcome,
+  color: isFillColor(e.color) ? e.color : null,
 });
 
 export async function list(
@@ -165,6 +168,10 @@ export const setParts = (db: Db, id: string, parts: EventPart[]) =>
     p_event_id: id,
     p_parts: parts.map((p) => ({ mode: p.mode, starts_on: p.startsOn, ends_on: p.endsOn, location: p.location })),
   });
+
+/** Cor do evento no Calendário (null = a do responsável). */
+export const setColor = (db: Db, id: string, color: FillColor | null) =>
+  rpc(db, "task_event_color_set", { p_id: id, p_color: color ?? "" });
 
 /** Campos a definir de um evento (vazio = tudo definido). */
 export const setPending = (db: Db, id: string, fields: EventPendingField[]) =>

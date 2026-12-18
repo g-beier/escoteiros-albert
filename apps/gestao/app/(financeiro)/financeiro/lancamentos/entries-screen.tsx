@@ -147,7 +147,22 @@ export async function EntriesScreen({
                     }}
                   />
                 }
-                notices={
+                actions={
+                  <>
+                    <ExportMenu
+                      view={view}
+                      from={filters.from}
+                      to={filters.to}
+                      years={years}
+                      accounts={toOptions(accounts)}
+                    />
+                    {canWrite && <NewEntryButton returnHref={returnHref} />}
+                  </>
+                }
+              />
+              <EntryFilters
+                view={view}
+                specials={
                   <>
                     {filters.toReview ? (
                       <AttentionLink
@@ -156,7 +171,7 @@ export async function EntriesScreen({
                         active
                         title="Mostrar todos os lançamentos"
                       >
-                        Só os para revisar
+                        {toReview} para revisar
                       </AttentionLink>
                     ) : (
                       toReview > 0 && (
@@ -195,20 +210,7 @@ export async function EntriesScreen({
                     )}
                   </>
                 }
-                actions={
-                  <>
-                    <ExportMenu
-                      view={view}
-                      from={filters.from}
-                      to={filters.to}
-                      years={years}
-                      accounts={toOptions(accounts)}
-                    />
-                    {canWrite && <NewEntryButton returnHref={returnHref} />}
-                  </>
-                }
               />
-              <EntryFilters view={view} />
               {canBulk && !byCategory && (
                 <BulkAccountBar
                   accounts={(accounts ?? [])

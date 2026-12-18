@@ -64,13 +64,16 @@ export function Field({
       data-field={name}
       data-field-managed={name ? "" : undefined}
     >
+      {/* linha do rótulo com altura fixa (a do "a definir"): campos lado a lado ficam alinhados com ou sem `aside` */}
       {aside ? (
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={id}>{label}</Label>
-          {aside}
+        <div className={cn("flex min-h-5 items-center justify-between gap-2", inline && "sm:min-h-7")}>
+          <Label htmlFor={id} className="min-w-0">
+            {label}
+          </Label>
+          <span className="shrink-0">{aside}</span>
         </div>
       ) : (
-        <Label htmlFor={id} className={cn(inline && "sm:min-h-7")}>
+        <Label htmlFor={id} className={cn("min-h-5", inline && "sm:min-h-7")}>
           {label}
         </Label>
       )}
@@ -118,7 +121,7 @@ export function PendingToggle({
     onCheckedChange?.(value);
   }
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-1 whitespace-nowrap">
       {forced && <input type="hidden" name={name} value={field} />}
       <Checkbox
         id={id}
@@ -132,7 +135,8 @@ export function PendingToggle({
       <Label
         htmlFor={id}
         aria-hidden
-        className={cn("text-xs font-normal", checked ? "font-semibold text-destructive" : "text-muted-foreground")}
+        // peso fixo: marcar só muda a cor, o rótulo não muda de largura
+        className={cn("text-xs font-medium", checked ? "text-destructive" : "text-muted-foreground")}
       >
         a definir
       </Label>

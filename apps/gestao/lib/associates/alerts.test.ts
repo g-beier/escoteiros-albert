@@ -222,7 +222,7 @@ describe("registrationExpiries e relativeDay", () => {
     ]);
   });
 
-  it("situação do provisório: em dia, vencendo nos últimos 7 dias, vencido depois do prazo", () => {
+  it("situação do provisório: em dia, vencendo nos últimos 10 dias, vencido depois do prazo", () => {
     const person = {
       id: "a",
       name: "Ana",
@@ -233,7 +233,8 @@ describe("registrationExpiries e relativeDay", () => {
     const at = (today: string) => provisionalState(person, today);
     expect(at("2027-01-01")).toEqual({ dueOn: "2027-01-19", days: 18, level: "em_dia" });
     expect(provisionalText(at("2027-01-01")!)).toBe("Até 19/01");
-    expect(at("2027-01-12")?.level).toBe("vencendo");
+    expect(at("2027-01-08")?.level).toBe("em_dia");
+    expect(at("2027-01-09")?.level).toBe("vencendo");
     expect(provisionalText(at("2027-01-16")!)).toBe("Vence em 3 dias");
     expect(provisionalText(at("2027-01-18")!)).toBe("Vence amanhã");
     expect(provisionalText(at("2027-01-19")!)).toBe("Vence hoje");

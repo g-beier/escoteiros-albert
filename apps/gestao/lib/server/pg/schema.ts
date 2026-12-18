@@ -4,23 +4,13 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Enums = {
   account_kind: "corrente" | "poupanca" | "caixa" | "outro";
-  associate_function_kind:
-    "escotista" | "dirigente" | "honorifico" | "comissao_fiscal" | "colaborador" | "contribuinte";
+  associate_function_kind: "escotista" | "dirigente" | "honorifico" | "comissao_fiscal" | "colaborador" | "contribuinte";
   associate_movement_kind: "entrada" | "saida";
   associate_registration: "provisorio" | "definitivo";
   category_kind: "receita" | "despesa";
   control_audience: "jovem" | "adulto" | "responsavel";
   control_item_kind: "documento" | "sistema" | "canal" | "etapa";
-  control_status:
-    | "ok"
-    | "pendente"
-    | "desatualizado"
-    | "a_verificar"
-    | "convidado"
-    | "nao_se_aplica"
-    | "a_remover"
-    | "removido"
-    | "nao";
+  control_status: "ok" | "pendente" | "desatualizado" | "a_verificar" | "convidado" | "nao_se_aplica" | "a_remover" | "removido" | "nao";
   control_value_kind: "situacao" | "ano" | "data" | "data_registro" | "data_etapa";
   debt_origin: "manual" | "lancamento" | "venda" | "mensalidade";
   directorate: "metodos_educativos" | "administrativa" | "financeira" | "comunicacao";
@@ -1146,6 +1136,7 @@ export type Tables = {
     parts: Json | null;
     review_status: string | null;
     outcome: string | null;
+    color: string | null;
   };
   task_event_sections: {
     event_id: string;
@@ -1180,6 +1171,7 @@ export type Tables = {
     outcome_by: string | null;
     outcome_at: string | null;
     import_code: string | null;
+    color: string | null;
   };
   task_organizers: {
     id: string;
@@ -1353,41 +1345,13 @@ export type Tables = {
 export type Functions = {
   account_balance_before: { Args: { p_account_id: string; p_date: string }; Returns: Json };
   account_snapshot: { Args: { p_account_id: string }; Returns: Json };
-  add_associate_movement: {
-    Args: { p_associate_id: string; p_date: string; p_kind: Enums["associate_movement_kind"]; p_reason: string };
-    Returns: string;
-  };
-  add_entry_attachment: {
-    Args: {
-      p_entry_id: string;
-      p_storage_path: string;
-      p_file_name: string;
-      p_content_type: string;
-      p_size_bytes: number;
-    };
-    Returns: string;
-  };
-  admin_add_member: {
-    Args: {
-      p_group_id: string;
-      p_email: string;
-      p_finance_role?: Enums["module_role"];
-      p_inventory_role?: Enums["module_role"];
-      p_associates_role?: Enums["module_role"];
-      p_tasks_role?: Enums["module_role"];
-    };
-    Returns: string;
-  };
+  add_associate_movement: { Args: { p_associate_id: string; p_date: string; p_kind: Enums["associate_movement_kind"]; p_reason: string }; Returns: string };
+  add_entry_attachment: { Args: { p_entry_id: string; p_storage_path: string; p_file_name: string; p_content_type: string; p_size_bytes: number }; Returns: string };
+  admin_add_member: { Args: { p_group_id: string; p_email: string; p_finance_role?: Enums["module_role"]; p_inventory_role?: Enums["module_role"]; p_associates_role?: Enums["module_role"]; p_tasks_role?: Enums["module_role"] }; Returns: string };
   admin_bootstrap_group: { Args: { p_admin_email: string; p_group_name: string }; Returns: string };
-  admin_link_member_associate: {
-    Args: { p_group_id: string; p_user_id: string; p_associate_id: string };
-    Returns: undefined;
-  };
+  admin_link_member_associate: { Args: { p_group_id: string; p_user_id: string; p_associate_id: string }; Returns: undefined };
   admin_remove_member: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
-  admin_set_module_role: {
-    Args: { p_group_id: string; p_user_id: string; p_module: string; p_role: Enums["module_role"] };
-    Returns: undefined;
-  };
+  admin_set_module_role: { Args: { p_group_id: string; p_user_id: string; p_module: string; p_role: Enums["module_role"] }; Returns: undefined };
   append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
   associate_function_snapshot: { Args: { p_function_id: string }; Returns: Json };
@@ -1395,232 +1359,52 @@ export type Functions = {
   associate_quarantined: { Args: { p_associate_id: string }; Returns: boolean };
   associate_snapshot: { Args: { p_associate_id: string }; Returns: Json };
   associate_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
-  associates_add_function: {
-    Args: {
-      p_associate_id: string;
-      p_kind: Enums["associate_function_kind"];
-      p_title: string;
-      p_started_on: string;
-      p_section_id?: string;
-      p_elected?: boolean;
-    };
-    Returns: string;
-  };
-  associates_bulk_edit: {
-    Args: {
-      p_group_id: string;
-      p_ids: string[];
-      p_operation: string;
-      p_section_id?: string;
-      p_patrol_id?: string;
-      p_date?: string;
-      p_reason?: string;
-    };
-    Returns: number;
-  };
+  associates_add_function: { Args: { p_associate_id: string; p_kind: Enums["associate_function_kind"]; p_title: string; p_started_on: string; p_section_id?: string; p_elected?: boolean }; Returns: string };
+  associates_bulk_edit: { Args: { p_group_id: string; p_ids: string[]; p_operation: string; p_section_id?: string; p_patrol_id?: string; p_date?: string; p_reason?: string }; Returns: number };
   associates_cancel_deletion: { Args: { p_associate_id: string }; Returns: undefined };
-  associates_check_details: {
-    Args: { p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string };
-    Returns: string;
-  };
-  associates_check_function_section: {
-    Args: { p_group_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_current: string };
-    Returns: undefined;
-  };
-  associates_check_placement: {
-    Args: { p_group_id: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string };
-    Returns: undefined;
-  };
+  associates_check_details: { Args: { p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
+  associates_check_function_section: { Args: { p_group_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_current: string }; Returns: undefined };
+  associates_check_placement: { Args: { p_group_id: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string }; Returns: undefined };
   associates_correct_entry: { Args: { p_associate_id: string; p_date: string }; Returns: undefined };
-  associates_create: {
-    Args: {
-      p_group_id: string;
-      p_name: string;
-      p_branch: Enums["scout_branch"];
-      p_section_id: string;
-      p_patrol_id: string;
-      p_birth_date: string;
-      p_promise_date: string;
-      p_joined_on: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
-  associates_create_quick: {
-    Args: {
-      p_group_id: string;
-      p_name: string;
-      p_branch: Enums["scout_branch"];
-      p_section_id: string;
-      p_patrol_id: string;
-      p_birth_date: string;
-      p_promise_date: string;
-      p_joined_on: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
+  associates_create: { Args: { p_group_id: string; p_name: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
+  associates_create_quick: { Args: { p_group_id: string; p_name: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string }; Returns: string };
   associates_delete_function: { Args: { p_function_id: string }; Returns: undefined };
   associates_deletion_days: { Args: Record<string, never>; Returns: number };
   associates_end_function: { Args: { p_function_id: string; p_ended_on: string }; Returns: undefined };
-  associates_function_taken: {
-    Args: {
-      p_associate_id: string;
-      p_kind: Enums["associate_function_kind"];
-      p_section_id: string;
-      p_title: string;
-      p_except: string;
-    };
-    Returns: boolean;
-  };
+  associates_function_taken: { Args: { p_associate_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_except: string }; Returns: boolean };
   associates_leave: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
-  associates_move: {
-    Args: {
-      p_associate_id: string;
-      p_date: string;
-      p_branch: Enums["scout_branch"];
-      p_section_id: string;
-      p_patrol_id: string;
-    };
-    Returns: string;
-  };
+  associates_move: { Args: { p_associate_id: string; p_date: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string }; Returns: string };
   associates_my_control_directorates: { Args: { p_group_id: string }; Returns: Enums["directorate"][] };
   associates_next_branch: { Args: { p_branch: Enums["scout_branch"] }; Returns: Enums["scout_branch"] };
   associates_purge_due: { Args: Record<string, never>; Returns: number };
-  associates_quarantine: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      name: string;
-      branch: Enums["scout_branch"];
-      active: boolean;
-      deletion_due_on: string;
-      deletion_requested_at: string;
-      requested_by: string;
-      deletion_reason: string;
-    }[];
-  };
+  associates_quarantine: { Args: { p_group_id: string }; Returns: { id: string; name: string; branch: Enums["scout_branch"]; active: boolean; deletion_due_on: string; deletion_requested_at: string; requested_by: string; deletion_reason: string }[] };
   associates_quarantined_names: { Args: { p_group_id: string }; Returns: string[] };
   associates_rejoin: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
   associates_request_deletion: { Args: { p_associate_id: string; p_reason: string }; Returns: string };
   associates_review: { Args: { p_group_id: string; p_associate_ids: string[] }; Returns: number };
   associates_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
-  associates_section_alert_rows: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      name: string;
-      active: boolean;
-      branch: Enums["scout_branch"];
-      birth_date: string;
-      promise_date: string;
-      transition_started_on: string;
-    }[];
-  };
-  associates_section_star_rows: {
-    Args: { p_group_id: string };
-    Returns: { associate_id: string; periods: Json; stars: Json; exclusions: Json }[];
-  };
+  associates_section_alert_rows: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean; branch: Enums["scout_branch"]; birth_date: string; promise_date: string; transition_started_on: string }[] };
+  associates_section_star_rows: { Args: { p_group_id: string }; Returns: { associate_id: string; periods: Json; stars: Json; exclusions: Json }[] };
   associates_seed_control_items: { Args: { p_group_id: string }; Returns: number };
   associates_set_transition: { Args: { p_associate_id: string; p_date: string }; Returns: undefined };
-  associates_update: {
-    Args: {
-      p_associate_id: string;
-      p_name: string;
-      p_birth_date: string;
-      p_promise_date: string;
-      p_joined_on: string;
-      p_notes: string;
-      p_registration: Enums["associate_registration"];
-      p_nickname: string;
-      p_branch?: Enums["scout_branch"];
-      p_section_id?: string;
-      p_patrol_id?: string;
-    };
-    Returns: undefined;
-  };
-  associates_update_function: {
-    Args: {
-      p_function_id: string;
-      p_kind: Enums["associate_function_kind"];
-      p_section_id: string;
-      p_title: string;
-      p_started_on: string;
-      p_ended_on: string;
-      p_elected?: boolean;
-    };
-    Returns: undefined;
-  };
+  associates_update: { Args: { p_associate_id: string; p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string; p_registration: Enums["associate_registration"]; p_nickname: string; p_branch?: Enums["scout_branch"]; p_section_id?: string; p_patrol_id?: string }; Returns: undefined };
+  associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
-  attendance_absence_ack: {
-    Args: { p_group_id: string; p_associate_id: string; p_through_day: string };
-    Returns: undefined;
-  };
-  attendance_adult_areas: {
-    Args: { p_group_id: string };
-    Returns: {
-      area_id: string;
-      name: string;
-      short: string;
-      position: number;
-      color: string;
-      associate_id: string;
-      members_from: string;
-    }[];
-  };
+  attendance_absence_ack: { Args: { p_group_id: string; p_associate_id: string; p_through_day: string }; Returns: undefined };
+  attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string; members_from: string }[] };
   attendance_adult_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
-  attendance_period_set: {
-    Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string };
-    Returns: undefined;
-  };
-  attendance_review_set: {
-    Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string };
-    Returns: number;
-  };
+  attendance_period_set: { Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string }; Returns: undefined };
+  attendance_review_set: { Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string }; Returns: number };
   attendance_section_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   attendance_section_off_set: { Args: { p_section_id: string; p_day: string; p_off: boolean }; Returns: undefined };
   attendance_session_delete: { Args: { p_id: string }; Returns: undefined };
-  attendance_session_move: {
-    Args: { p_group_id: string; p_id: string; p_target: string; p_place: string };
-    Returns: undefined;
-  };
-  attendance_session_save: {
-    Args: { p_group_id: string; p_id: string; p_day: string; p_label: string };
-    Returns: string;
-  };
+  attendance_session_move: { Args: { p_group_id: string; p_id: string; p_target: string; p_place: string }; Returns: undefined };
+  attendance_session_save: { Args: { p_group_id: string; p_id: string; p_day: string; p_label: string }; Returns: string };
   attendance_settings_set: { Args: { p_group_id: string; p_adult_highlight_pct: number }; Returns: undefined };
   attendance_youth_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
   audit_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
-  audit_actors: {
-    Args: { p_group_id: string; p_module: string };
-    Returns: { actor_id: string; actor_label: string }[];
-  };
-  audit_log: {
-    Args: {
-      p_group_id: string;
-      p_module: string;
-      p_entity_type?: string;
-      p_entity_id?: string;
-      p_actor?: string;
-      p_from?: string;
-      p_to?: string;
-      p_before?: number;
-      p_limit?: number;
-    };
-    Returns: {
-      id: number;
-      created_at: string;
-      action: string;
-      entity_type: string;
-      entity_id: string;
-      actor_id: string;
-      actor_label: string;
-      entity_label: string;
-      entity_live: boolean;
-      item_label: string;
-      details: Json;
-    }[];
-  };
+  audit_actors: { Args: { p_group_id: string; p_module: string }; Returns: { actor_id: string; actor_label: string }[] };
+  audit_log: { Args: { p_group_id: string; p_module: string; p_entity_type?: string; p_entity_id?: string; p_actor?: string; p_from?: string; p_to?: string; p_before?: number; p_limit?: number }; Returns: { id: number; created_at: string; action: string; entity_type: string; entity_id: string; actor_id: string; actor_label: string; entity_label: string; entity_live: boolean; item_label: string; details: Json }[] };
   audit_module: { Args: { p_action: string }; Returns: string };
   brl: { Args: { p_cents: number }; Returns: string };
   bulk_audit_entries: { Args: { p_group_id: string; p_before: Json }; Returns: number };
@@ -1649,232 +1433,48 @@ export type Functions = {
   category_snapshot: { Args: { p_category_id: string }; Returns: Json };
   category_subtree: { Args: { p_category_id: string }; Returns: { id: string; depth: number }[] };
   check_category_kind_fits: { Args: { p_ids: string[]; p_kind: Enums["category_kind"] }; Returns: undefined };
-  check_category_parent: {
-    Args: { p_group_id: string; p_parent_id: string; p_height: number };
-    Returns: Tables["categories"];
-  };
+  check_category_parent: { Args: { p_group_id: string; p_parent_id: string; p_height: number }; Returns: Tables["categories"] };
   client_submission_allowed: { Args: { p_group_id: string; p_kind: string }; Returns: boolean };
-  client_submission_record: {
-    Args: { p_group_id: string; p_client_key: string; p_kind: string; p_result_id: string };
-    Returns: undefined;
-  };
+  client_submission_record: { Args: { p_group_id: string; p_client_key: string; p_kind: string; p_result_id: string }; Returns: undefined };
   client_submission_result: { Args: { p_group_id: string; p_client_key: string; p_kind: string }; Returns: string };
   cnpj_valid: { Args: { p: string }; Returns: boolean };
   confirm_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   control_item_applies: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: boolean };
-  control_item_check: {
-    Args: {
-      p_group_id: string;
-      p_item_id: string;
-      p_name: string;
-      p_kind: Enums["control_item_kind"];
-      p_directorate: Enums["directorate"];
-      p_audiences: Json;
-      p_validity_months: number;
-    };
-    Returns: string;
-  };
+  control_item_check: { Args: { p_group_id: string; p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number }; Returns: string };
   control_item_check_removal: { Args: { p_hint: string; p_url: string }; Returns: undefined };
-  control_item_create: {
-    Args: {
-      p_group_id: string;
-      p_name: string;
-      p_kind: Enums["control_item_kind"];
-      p_directorate: Enums["directorate"];
-      p_audiences: Json;
-      p_validity_months: number;
-      p_remove_on_leave: boolean;
-      p_value_kind?: Enums["control_value_kind"];
-      p_allow_no?: boolean;
-      p_removal_hint?: string;
-      p_removal_url?: string;
-    };
-    Returns: string;
-  };
+  control_item_create: { Args: { p_group_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean; p_removal_hint?: string; p_removal_url?: string }; Returns: string };
   control_item_delete: { Args: { p_item_id: string }; Returns: number };
-  control_item_place: {
-    Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] };
-    Returns: undefined;
-  };
-  control_item_save_audiences: {
-    Args: { p_item_id: string; p_group_id: string; p_audiences: Json };
-    Returns: undefined;
-  };
+  control_item_place: { Args: { p_item_id: string; p_position: number; p_directorate?: Enums["directorate"] }; Returns: undefined };
+  control_item_save_audiences: { Args: { p_item_id: string; p_group_id: string; p_audiences: Json }; Returns: undefined };
   control_item_snapshot: { Args: { p_item_id: string }; Returns: Json };
-  control_item_update: {
-    Args: {
-      p_item_id: string;
-      p_name: string;
-      p_kind: Enums["control_item_kind"];
-      p_directorate: Enums["directorate"];
-      p_audiences: Json;
-      p_validity_months: number;
-      p_remove_on_leave: boolean;
-      p_active: boolean;
-      p_value_kind?: Enums["control_value_kind"];
-      p_allow_no?: boolean;
-      p_removal_hint?: string;
-      p_removal_url?: string;
-    };
-    Returns: undefined;
-  };
+  control_item_update: { Args: { p_item_id: string; p_name: string; p_kind: Enums["control_item_kind"]; p_directorate: Enums["directorate"]; p_audiences: Json; p_validity_months: number; p_remove_on_leave: boolean; p_active: boolean; p_value_kind?: Enums["control_value_kind"]; p_allow_no?: boolean; p_removal_hint?: string; p_removal_url?: string }; Returns: undefined };
   control_items_renumber: { Args: { p_group_id: string; p_directorate: Enums["directorate"] }; Returns: undefined };
   control_items_seed: { Args: { p_group_id: string }; Returns: number };
-  control_status_check: {
-    Args: {
-      p_group_id: string;
-      p_item_id: string;
-      p_audience: Enums["control_audience"];
-      p_who: string;
-      p_status: Enums["control_status"];
-      p_status_date: string;
-      p_valid_until: string;
-      p_note: string;
-      p_value_year: number;
-    };
-    Returns: { o_status: Enums["control_status"]; o_valid_until: string } | null;
-  };
+  control_status_check: { Args: { p_group_id: string; p_item_id: string; p_audience: Enums["control_audience"]; p_who: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year: number }; Returns: { o_status: Enums["control_status"]; o_valid_until: string } | null };
   control_status_clear: { Args: { p_associate_id: string; p_item_id: string }; Returns: undefined };
   control_status_clear_relative: { Args: { p_relative_id: string; p_item_id: string }; Returns: undefined };
-  control_status_set: {
-    Args: {
-      p_associate_id: string;
-      p_item_id: string;
-      p_status: Enums["control_status"];
-      p_status_date: string;
-      p_valid_until: string;
-      p_note: string;
-      p_value_year?: number;
-    };
-    Returns: undefined;
-  };
-  control_status_set_relative: {
-    Args: {
-      p_relative_id: string;
-      p_item_id: string;
-      p_status: Enums["control_status"];
-      p_status_date: string;
-      p_valid_until: string;
-      p_note: string;
-      p_value_year?: number;
-    };
-    Returns: undefined;
-  };
+  control_status_set: { Args: { p_associate_id: string; p_item_id: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year?: number }; Returns: undefined };
+  control_status_set_relative: { Args: { p_relative_id: string; p_item_id: string; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_note: string; p_value_year?: number }; Returns: undefined };
   control_status_snapshot: { Args: { p_associate_id: string; p_item_id: string }; Returns: Json };
   control_status_snapshot_relative: { Args: { p_relative_id: string; p_item_id: string }; Returns: Json };
-  control_status_standardize: {
-    Args: {
-      p_item_id: string;
-      p_people: Json;
-      p_status: Enums["control_status"];
-      p_status_date: string;
-      p_valid_until: string;
-      p_value_year: number;
-    };
-    Returns: number;
-  };
-  control_statuses_drop_audience: {
-    Args: { p_item_id: string; p_audience: Enums["control_audience"] };
-    Returns: number;
-  };
-  control_statuses_init: {
-    Args: { p_group_id: string; p_associate_id: string; p_relative_id: string; p_audience: Enums["control_audience"] };
-    Returns: number;
-  };
-  control_statuses_init_audience: {
-    Args: { p_item_id: string; p_audience: Enums["control_audience"] };
-    Returns: number;
-  };
+  control_status_standardize: { Args: { p_item_id: string; p_people: Json; p_status: Enums["control_status"]; p_status_date: string; p_valid_until: string; p_value_year: number }; Returns: number };
+  control_statuses_drop_audience: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: number };
+  control_statuses_init: { Args: { p_group_id: string; p_associate_id: string; p_relative_id: string; p_audience: Enums["control_audience"] }; Returns: number };
+  control_statuses_init_audience: { Args: { p_item_id: string; p_audience: Enums["control_audience"] }; Returns: number };
   cpf_valid: { Args: { p: string }; Returns: boolean };
-  create_account: {
-    Args: {
-      p_group_id: string;
-      p_name: string;
-      p_kind: Enums["account_kind"];
-      p_bank: string;
-      p_branch: string;
-      p_number: string;
-      p_opening_balance_cents: number;
-      p_opening_date: string;
-      p_ledger_code: string;
-    };
-    Returns: string;
-  };
-  create_category: {
-    Args: { p_group_id: string; p_parent_id: string; p_name: string; p_ledger_code: string };
-    Returns: string;
-  };
+  create_account: { Args: { p_group_id: string; p_name: string; p_kind: Enums["account_kind"]; p_bank: string; p_branch: string; p_number: string; p_opening_balance_cents: number; p_opening_date: string; p_ledger_code: string }; Returns: string };
+  create_category: { Args: { p_group_id: string; p_parent_id: string; p_name: string; p_ledger_code: string }; Returns: string };
   create_debt_lines: { Args: { p_group_id: string; p_debt_date: string; p_lines: Json }; Returns: string[] };
   create_entries_from_statement_lines: { Args: { p_items: Json }; Returns: number };
-  create_entry_from_statement_line: {
-    Args: {
-      p_statement_line_id: string;
-      p_entry_date: string;
-      p_name: string;
-      p_payment_method_id: string;
-      p_document: string;
-      p_document_filed: boolean;
-      p_total_cents: number;
-      p_splits: Json;
-      p_notes?: string;
-    };
-    Returns: string;
-  };
-  create_ledger_entry: {
-    Args: {
-      p_group_id: string;
-      p_entry_date: string;
-      p_name: string;
-      p_payment_method_id: string;
-      p_document: string;
-      p_document_filed: boolean;
-      p_total_cents: number;
-      p_splits: Json;
-      p_account_id?: string;
-      p_notes?: string;
-    };
-    Returns: string;
-  };
+  create_entry_from_statement_line: { Args: { p_statement_line_id: string; p_entry_date: string; p_name: string; p_payment_method_id: string; p_document: string; p_document_filed: boolean; p_total_cents: number; p_splits: Json; p_notes?: string }; Returns: string };
+  create_ledger_entry: { Args: { p_group_id: string; p_entry_date: string; p_name: string; p_payment_method_id: string; p_document: string; p_document_filed: boolean; p_total_cents: number; p_splits: Json; p_account_id?: string; p_notes?: string }; Returns: string };
   create_patrol: { Args: { p_section_id: string; p_name: string }; Returns: string };
   create_payment_method: { Args: { p_group_id: string; p_name: string }; Returns: string };
-  create_quick_ledger_entry: {
-    Args: {
-      p_group_id: string;
-      p_entry_date: string;
-      p_name: string;
-      p_payment_method_id: string;
-      p_total_cents: number;
-      p_category_id: string;
-      p_description?: string;
-      p_notes?: string;
-    };
-    Returns: string;
-  };
+  create_quick_ledger_entry: { Args: { p_group_id: string; p_entry_date: string; p_name: string; p_payment_method_id: string; p_total_cents: number; p_category_id: string; p_description?: string; p_notes?: string }; Returns: string };
   create_section: { Args: { p_group_id: string; p_branch: Enums["scout_branch"]; p_name: string }; Returns: string };
   debt_money: { Args: { p_cents: number }; Returns: string };
   debt_paid_cents: { Args: { p_debt_id: string }; Returns: number };
-  debt_rows: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      debt_date: string;
-      amount_cents: number;
-      paid_cents: number;
-      description: string;
-      agreement: string;
-      associate_id: string;
-      associate_name: string;
-      debtor_number: number;
-      payments: Json;
-      category_id: string;
-      category_label: string;
-      origin: Enums["debt_origin"];
-      origin_entry_id: string;
-      fee_year: number;
-      fee_month: number;
-      updated_at: string;
-    }[];
-  };
+  debt_rows: { Args: { p_group_id: string }; Returns: { id: string; debt_date: string; amount_cents: number; paid_cents: number; description: string; agreement: string; associate_id: string; associate_name: string; debtor_number: number; payments: Json; category_id: string; category_label: string; origin: Enums["debt_origin"]; origin_entry_id: string; fee_year: number; fee_month: number; updated_at: string }[] };
   debt_settle_fee: { Args: { p_debt_id: string }; Returns: undefined };
   debt_snapshot: { Args: { p_id: string }; Returns: Json };
   delete_account: { Args: { p_account_id: string }; Returns: undefined };
@@ -1889,22 +1489,8 @@ export type Functions = {
   delete_statement_import: { Args: { p_import_id: string }; Returns: Json };
   dissolve_reconciliation_sets: { Args: { p_set_ids: string[]; p_reason: string }; Returns: number };
   donation_receipt_cancel: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
-  donation_receipt_issue: {
-    Args: {
-      p_entry_id: string;
-      p_donor_name: string;
-      p_donor_document: string;
-      p_amount_cents: number;
-      p_received_on: string;
-      p_payment_kind: string;
-      p_payment_other?: string;
-    };
-    Returns: string;
-  };
-  donation_signature_set: {
-    Args: { p_group_id: string; p_president_name: string; p_president_cpf: string; p_png?: Uint8Array };
-    Returns: string;
-  };
+  donation_receipt_issue: { Args: { p_entry_id: string; p_donor_name: string; p_donor_document: string; p_amount_cents: number; p_received_on: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
+  donation_signature_set: { Args: { p_group_id: string; p_president_name: string; p_president_cpf: string; p_png?: Uint8Array }; Returns: string };
   donation_waiver_remove: { Args: { p_entry_id: string }; Returns: undefined };
   donation_waiver_set: { Args: { p_entry_id: string; p_donor_name: string; p_donor_cnpj: string }; Returns: undefined };
   enrollment_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
@@ -1913,41 +1499,12 @@ export type Functions = {
   enrollment_check_key: { Args: { p_key: string }; Returns: undefined };
   enrollment_finish: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
   enrollment_make_definitive: { Args: { p_id: string }; Returns: undefined };
-  enrollment_registration_payment: {
-    Args: {
-      p_id: string;
-      p_entry_date: string;
-      p_payment_method_id: string;
-      p_paid_cents: number;
-      p_owed_cents: number;
-    };
-    Returns: string;
-  };
+  enrollment_registration_payment: { Args: { p_id: string; p_entry_date: string; p_payment_method_id: string; p_paid_cents: number; p_owed_cents: number }; Returns: string };
   enrollment_set: { Args: { p_id: string; p_fields: Json }; Returns: undefined };
   enrollment_snapshot: { Args: { p_id: string }; Returns: Json };
-  enrollment_start: {
-    Args: {
-      p_associate_id: string;
-      p_flow: string;
-      p_modality: string;
-      p_origin: string;
-      p_checks: string[];
-      p_fields: Json;
-    };
-    Returns: string;
-  };
+  enrollment_start: { Args: { p_associate_id: string; p_flow: string; p_modality: string; p_origin: string; p_checks: string[]; p_fields: Json }; Returns: string };
   entry_bank_moment: { Args: { p_entry_id: string }; Returns: { bank_time: string; bank_seq: number }[] };
-  entry_debt_lines: {
-    Args: { p_entry_id: string };
-    Returns: {
-      id: string;
-      category_id: string;
-      description: string;
-      associate_id: string;
-      amount_cents: number;
-      paid_cents: number;
-    }[];
-  };
+  entry_debt_lines: { Args: { p_entry_id: string }; Returns: { id: string; category_id: string; description: string; associate_id: string; amount_cents: number; paid_cents: number }[] };
   entry_external_ids: { Args: { p_entry_id: string }; Returns: string[] };
   err: { Args: { p_key: string; p_args?: Json }; Returns: string };
   fallback_account: { Args: { p_group_id: string }; Returns: string };
@@ -1956,38 +1513,9 @@ export type Functions = {
   fee_record_snapshot: { Args: { p_record_id: string }; Returns: Json };
   fee_sibling_rank: { Args: { p_associate_id: string; p_year: number }; Returns: number };
   finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
-  finance_sale_lots: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      material_id: string;
-      material_name: string;
-      variant: string;
-      location_path: string;
-      condition: Enums["inventory_condition"];
-      expires_on: string;
-      for_sale: boolean;
-      sale_price_cents: number;
-      quantity: number;
-    }[];
-  };
-  flag_ledger_entries_for_review: {
-    Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string };
-    Returns: number;
-  };
-  group_users: {
-    Args: { p_group_id: string };
-    Returns: {
-      user_id: string;
-      email: string;
-      last_sign_in_at: string;
-      finance_role: Enums["module_role"];
-      inventory_role: Enums["module_role"];
-      associates_role: Enums["module_role"];
-      tasks_role: Enums["module_role"];
-      associate_id: string;
-    }[];
-  };
+  finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
+  flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
+  group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; finance_role: Enums["module_role"]; inventory_role: Enums["module_role"]; associates_role: Enums["module_role"]; tasks_role: Enums["module_role"]; associate_id: string }[] };
   ignore_statement_line: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
   import_accounts: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2007,10 +1535,7 @@ export type Functions = {
   import_fee_config: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_fee_people: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_fee_records: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
-  import_find_associate: {
-    Args: { p_group_id: string; p_id: string; p_name: string; p_birth: string };
-    Returns: string;
-  };
+  import_find_associate: { Args: { p_group_id: string; p_id: string; p_name: string; p_birth: string }; Returns: string };
   import_finish_inactive: { Args: { p_group_id: string }; Returns: undefined };
   import_functions: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_inventory_divisions: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2018,14 +1543,8 @@ export type Functions = {
   import_inventory_family: { Args: { p_group_id: string; p_code: string; p_name: string }; Returns: string };
   import_inventory_location: { Args: { p_group_id: string; p_path: string }; Returns: string };
   import_inventory_lots: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
-  import_inventory_material: {
-    Args: { p_group_id: string; p_row: Json; p_tracking: Enums["inventory_tracking"] };
-    Returns: string;
-  };
-  import_inventory_position: {
-    Args: { p_group_id: string; p_material_id: string; p_location_id: string; p_position: number };
-    Returns: undefined;
-  };
+  import_inventory_material: { Args: { p_group_id: string; p_row: Json; p_tracking: Enums["inventory_tracking"] }; Returns: string };
+  import_inventory_position: { Args: { p_group_id: string; p_material_id: string; p_location_id: string; p_position: number }; Returns: undefined };
   import_inventory_units: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_inventory_wipe: { Args: { p_group_id: string }; Returns: undefined };
   import_ledger_entries: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2041,20 +1560,7 @@ export type Functions = {
   import_section_by_name: { Args: { p_group_id: string; p_name: string }; Returns: string };
   import_sections: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_set_id: { Args: { p_table: string; p_id: string }; Returns: undefined };
-  import_statement_lines: {
-    Args: {
-      p_account_id: string;
-      p_profile_id: string;
-      p_profile_settings: Json;
-      p_file_name: string;
-      p_period_from: string;
-      p_period_to: string;
-      p_opening_balance_cents: number;
-      p_closing_balance_cents: number;
-      p_lines: Json;
-    };
-    Returns: Json;
-  };
+  import_statement_lines: { Args: { p_account_id: string; p_profile_id: string; p_profile_settings: Json; p_file_name: string; p_period_from: string; p_period_to: string; p_opening_balance_cents: number; p_closing_balance_cents: number; p_lines: Json }; Returns: Json };
   import_task_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_attendance: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_bookings: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2070,52 +1576,12 @@ export type Functions = {
   import_task_spaces: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_tasks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_text: { Args: { p_row: Json; p_key: string }; Returns: string };
-  inventory_add_lot: {
-    Args: {
-      p_material_id: string;
-      p_location_id: string;
-      p_quantity: number;
-      p_condition: Enums["inventory_condition"];
-      p_unit_value_cents: number;
-      p_expires_on: string;
-      p_acquired_on: string;
-      p_origin: Enums["inventory_origin"];
-      p_supplier: string;
-      p_invoice: string;
-      p_notes: string;
-      p_variant?: string;
-      p_for_sale?: boolean;
-      p_sale_price_cents?: number;
-    };
-    Returns: string;
-  };
-  inventory_add_unit: {
-    Args: {
-      p_material_id: string;
-      p_location_id: string;
-      p_tag: string;
-      p_legacy_code: string;
-      p_description: string;
-      p_condition: Enums["inventory_condition"];
-      p_unit_value_cents: number;
-      p_acquired_on: string;
-      p_origin: Enums["inventory_origin"];
-      p_supplier: string;
-      p_invoice: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
+  inventory_add_lot: { Args: { p_material_id: string; p_location_id: string; p_quantity: number; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string; p_for_sale?: boolean; p_sale_price_cents?: number }; Returns: string };
+  inventory_add_unit: { Args: { p_material_id: string; p_location_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: string };
   inventory_adjust_lot: { Args: { p_lot_id: string; p_quantity: number; p_notes: string }; Returns: undefined };
-  inventory_bulk: {
-    Args: { p_group_id: string; p_action: string; p_targets: Json; p_args: Json; p_notes?: string };
-    Returns: number;
-  };
+  inventory_bulk: { Args: { p_group_id: string; p_action: string; p_targets: Json; p_args: Json; p_notes?: string }; Returns: number };
   inventory_check_location: { Args: { p_group_id: string; p_location_id: string }; Returns: undefined };
-  inventory_check_tag: {
-    Args: { p_group_id: string; p_material_id: string; p_unit_id: string; p_tag: string };
-    Returns: string;
-  };
+  inventory_check_tag: { Args: { p_group_id: string; p_material_id: string; p_unit_id: string; p_tag: string }; Returns: string };
   inventory_clean: { Args: { p_text: string }; Returns: string };
   inventory_condition_rank: { Args: { c: Enums["inventory_condition"] }; Returns: number };
   inventory_convert_to_units: { Args: { p_material_id: string; p_expected: Json }; Returns: number };
@@ -2123,230 +1589,56 @@ export type Functions = {
   inventory_delete_location: { Args: { p_location_id: string }; Returns: undefined };
   inventory_lock_lot: { Args: { p_lot_id: string }; Returns: Tables["inventory_lots"] };
   inventory_lock_unit: { Args: { p_unit_id: string }; Returns: Tables["inventory_units"] };
-  inventory_log: {
-    Args: {
-      p_group_id: string;
-      p_kind: Enums["inventory_movement_kind"];
-      p_material_id: string;
-      p_lot_id: string;
-      p_unit_id: string;
-      p_quantity: number;
-      p_from_location: string;
-      p_to_location: string;
-      p_from_condition: Enums["inventory_condition"];
-      p_to_condition: Enums["inventory_condition"];
-      p_reason: Enums["inventory_write_off_reason"];
-      p_notes: string;
-      p_details: Json;
-    };
-    Returns: number;
-  };
-  inventory_matching_lot: {
-    Args: {
-      p_material_id: string;
-      p_location_id: string;
-      p_condition: Enums["inventory_condition"];
-      p_expires_on: string;
-      p_variant: string;
-      p_except: string;
-      p_for_sale: boolean;
-      p_sale_price_cents: number;
-    };
-    Returns: Tables["inventory_lots"];
-  };
+  inventory_log: { Args: { p_group_id: string; p_kind: Enums["inventory_movement_kind"]; p_material_id: string; p_lot_id: string; p_unit_id: string; p_quantity: number; p_from_location: string; p_to_location: string; p_from_condition: Enums["inventory_condition"]; p_to_condition: Enums["inventory_condition"]; p_reason: Enums["inventory_write_off_reason"]; p_notes: string; p_details: Json }; Returns: number };
+  inventory_matching_lot: { Args: { p_material_id: string; p_location_id: string; p_condition: Enums["inventory_condition"]; p_expires_on: string; p_variant: string; p_except: string; p_for_sale: boolean; p_sale_price_cents: number }; Returns: Tables["inventory_lots"] };
   inventory_merge_materials: { Args: { p_keep: string; p_drop: string }; Returns: string };
   inventory_merge_materials_many: { Args: { p_keep: string; p_drops: string[] }; Returns: number };
-  inventory_merged_value: {
-    Args: { p_value: number; p_quantity: number; p_added_value: number; p_added: number };
-    Returns: number;
-  };
+  inventory_merged_value: { Args: { p_value: number; p_quantity: number; p_added_value: number; p_added: number }; Returns: number };
   inventory_next_location_position: { Args: { p_group_id: string; p_parent_id: string }; Returns: number };
   inventory_next_tag: { Args: { p_family_id: string }; Returns: string };
   inventory_order_materials: { Args: { p_location_id: string; p_material_ids: string[] }; Returns: number };
   inventory_place_location: { Args: { p_id: string; p_target: string; p_place: string }; Returns: undefined };
   inventory_quick: { Args: { p_action: string; p_args: Json }; Returns: Json };
-  inventory_record_count: {
-    Args: { p_material_id: string; p_location_id: string; p_year: number; p_quantity: number; p_notes: string };
-    Returns: string;
-  };
+  inventory_record_count: { Args: { p_material_id: string; p_location_id: string; p_year: number; p_quantity: number; p_notes: string }; Returns: string };
   inventory_review_movements: { Args: { p_group_id: string; p_ids: number[]; p_notes: string }; Returns: number };
   inventory_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
-  inventory_save_family: {
-    Args: { p_group_id: string; p_id: string; p_name: string; p_code: string; p_active?: boolean };
-    Returns: string;
-  };
-  inventory_save_location: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_parent_id: string;
-      p_name: string;
-      p_description: string;
-      p_active?: boolean;
-    };
-    Returns: string;
-  };
-  inventory_save_material: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_family_id: string;
-      p_name: string;
-      p_tracking: Enums["inventory_tracking"];
-      p_consumable: boolean;
-      p_minimum_quantity: number;
-      p_description: string;
-      p_active?: boolean;
-    };
-    Returns: string;
-  };
+  inventory_save_family: { Args: { p_group_id: string; p_id: string; p_name: string; p_code: string; p_active?: boolean }; Returns: string };
+  inventory_save_location: { Args: { p_group_id: string; p_id: string; p_parent_id: string; p_name: string; p_description: string; p_active?: boolean }; Returns: string };
+  inventory_save_material: { Args: { p_group_id: string; p_id: string; p_family_id: string; p_name: string; p_tracking: Enums["inventory_tracking"]; p_consumable: boolean; p_minimum_quantity: number; p_description: string; p_active?: boolean }; Returns: string };
   inventory_search_normalize: { Args: { p_text: string }; Returns: string };
   inventory_set_location_color: { Args: { p_id: string; p_color: string }; Returns: undefined };
-  inventory_set_lot_condition: {
-    Args: { p_lot_id: string; p_condition: Enums["inventory_condition"]; p_quantity: number; p_notes: string };
-    Returns: string;
-  };
-  inventory_set_lot_sale: {
-    Args: { p_lot_id: string; p_for_sale: boolean; p_sale_price_cents: number; p_quantity?: number };
-    Returns: string;
-  };
-  inventory_set_unit_condition: {
-    Args: { p_unit_id: string; p_condition: Enums["inventory_condition"]; p_notes: string };
-    Returns: undefined;
-  };
-  inventory_split_lot: {
-    Args:
-      | {
-          p_lot: Tables["inventory_lots"];
-          p_quantity: number;
-          p_location_id: string;
-          p_condition: Enums["inventory_condition"];
-        }
-      | {
-          p_lot: Tables["inventory_lots"];
-          p_quantity: number;
-          p_location_id: string;
-          p_condition: Enums["inventory_condition"];
-          p_for_sale: boolean;
-          p_sale_price_cents: number;
-        };
-    Returns: string;
-  };
-  inventory_transfer_lot: {
-    Args: { p_lot_id: string; p_to_location_id: string; p_quantity: number; p_notes: string };
-    Returns: string;
-  };
-  inventory_transfer_unit: {
-    Args: { p_unit_id: string; p_to_location_id: string; p_notes: string };
-    Returns: undefined;
-  };
+  inventory_set_lot_condition: { Args: { p_lot_id: string; p_condition: Enums["inventory_condition"]; p_quantity: number; p_notes: string }; Returns: string };
+  inventory_set_lot_sale: { Args: { p_lot_id: string; p_for_sale: boolean; p_sale_price_cents: number; p_quantity?: number }; Returns: string };
+  inventory_set_unit_condition: { Args: { p_unit_id: string; p_condition: Enums["inventory_condition"]; p_notes: string }; Returns: undefined };
+  inventory_split_lot: { Args: { p_lot: Tables["inventory_lots"]; p_quantity: number; p_location_id: string; p_condition: Enums["inventory_condition"] } | { p_lot: Tables["inventory_lots"]; p_quantity: number; p_location_id: string; p_condition: Enums["inventory_condition"]; p_for_sale: boolean; p_sale_price_cents: number }; Returns: string };
+  inventory_transfer_lot: { Args: { p_lot_id: string; p_to_location_id: string; p_quantity: number; p_notes: string }; Returns: string };
+  inventory_transfer_unit: { Args: { p_unit_id: string; p_to_location_id: string; p_notes: string }; Returns: undefined };
   inventory_undo_review: { Args: { p_id: number; p_reason: string }; Returns: undefined };
-  inventory_update_lot: {
-    Args: {
-      p_lot_id: string;
-      p_unit_value_cents: number;
-      p_expires_on: string;
-      p_acquired_on: string;
-      p_origin: Enums["inventory_origin"];
-      p_supplier: string;
-      p_invoice: string;
-      p_notes: string;
-      p_variant?: string;
-    };
-    Returns: undefined;
-  };
-  inventory_update_unit: {
-    Args: {
-      p_unit_id: string;
-      p_tag: string;
-      p_legacy_code: string;
-      p_description: string;
-      p_unit_value_cents: number;
-      p_acquired_on: string;
-      p_origin: Enums["inventory_origin"];
-      p_supplier: string;
-      p_invoice: string;
-      p_notes: string;
-    };
-    Returns: undefined;
-  };
-  inventory_write_off_lot: {
-    Args: { p_lot_id: string; p_quantity: number; p_reason: Enums["inventory_write_off_reason"]; p_notes: string };
-    Returns: undefined;
-  };
-  inventory_write_off_unit: {
-    Args: { p_unit_id: string; p_reason: Enums["inventory_write_off_reason"]; p_notes: string };
-    Returns: undefined;
-  };
+  inventory_update_lot: { Args: { p_lot_id: string; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string }; Returns: undefined };
+  inventory_update_unit: { Args: { p_unit_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: undefined };
+  inventory_write_off_lot: { Args: { p_lot_id: string; p_quantity: number; p_reason: Enums["inventory_write_off_reason"]; p_notes: string }; Returns: undefined };
+  inventory_write_off_unit: { Args: { p_unit_id: string; p_reason: Enums["inventory_write_off_reason"]; p_notes: string }; Returns: undefined };
   is_any_module_admin: { Args: { p_group_id: string }; Returns: boolean };
   is_group_member: { Args: { requested_group_id: string }; Returns: boolean };
-  ledger_entry_history: {
-    Args: { p_entry_id: string };
-    Returns: { id: number; created_at: string; action: string; actor_email: string; details: Json }[];
-  };
+  ledger_entry_history: { Args: { p_entry_id: string }; Returns: { id: number; created_at: string; action: string; actor_email: string; details: Json }[] };
   ledger_entry_snapshot: { Args: { p_entry_id: string }; Returns: Json };
   ledger_entry_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   life_associate_for_edit: { Args: { p_associate_id: string }; Returns: Tables["associates"] };
   life_event_delete: { Args: { p_event_id: string }; Returns: undefined };
-  life_event_save: {
-    Args: { p_associate_id: string; p_event_id: string; p_date: string; p_title: string; p_description: string };
-    Returns: string;
-  };
+  life_event_save: { Args: { p_associate_id: string; p_event_id: string; p_date: string; p_title: string; p_description: string }; Returns: string };
   life_exclusion_delete: { Args: { p_exclusion_id: string }; Returns: undefined };
-  life_exclusion_save: {
-    Args: {
-      p_associate_id: string;
-      p_exclusion_id: string;
-      p_started_on: string;
-      p_ended_on: string;
-      p_reason: string;
-      p_note: string;
-    };
-    Returns: string;
-  };
-  life_expected_branch: {
-    Args: { p_associate_id: string; p_branch: Enums["scout_branch"]; p_active: boolean; p_on: string };
-    Returns: Enums["scout_branch"];
-  };
-  life_follow: {
-    Args: { p_associate_id: string; p_on: string; p_expected: Enums["scout_branch"] };
-    Returns: undefined;
-  };
+  life_exclusion_save: { Args: { p_associate_id: string; p_exclusion_id: string; p_started_on: string; p_ended_on: string; p_reason: string; p_note: string }; Returns: string };
+  life_expected_branch: { Args: { p_associate_id: string; p_branch: Enums["scout_branch"]; p_active: boolean; p_on: string }; Returns: Enums["scout_branch"] };
+  life_follow: { Args: { p_associate_id: string; p_on: string; p_expected: Enums["scout_branch"] }; Returns: undefined };
   life_notes_set: { Args: { p_associate_id: string; p_notes: string }; Returns: undefined };
-  life_period_check: {
-    Args: {
-      p_associate_id: string;
-      p_branch: Enums["scout_branch"];
-      p_started_on: string;
-      p_ended_on: string;
-      p_place: string;
-      p_except: string;
-    };
-    Returns: undefined;
-  };
+  life_period_check: { Args: { p_associate_id: string; p_branch: Enums["scout_branch"]; p_started_on: string; p_ended_on: string; p_place: string; p_except: string }; Returns: undefined };
   life_period_delete: { Args: { p_period_id: string }; Returns: undefined };
-  life_period_save: {
-    Args: {
-      p_associate_id: string;
-      p_period_id: string;
-      p_branch: Enums["scout_branch"];
-      p_started_on: string;
-      p_ended_on: string;
-      p_place: string;
-    };
-    Returns: string;
-  };
+  life_period_save: { Args: { p_associate_id: string; p_period_id: string; p_branch: Enums["scout_branch"]; p_started_on: string; p_ended_on: string; p_place: string }; Returns: string };
   life_period_snapshot: { Args: { p_period_id: string }; Returns: Json };
-  life_period_switch: {
-    Args: { p_associate_id: string; p_date: string; p_branch: Enums["scout_branch"] };
-    Returns: undefined;
-  };
+  life_period_switch: { Args: { p_associate_id: string; p_date: string; p_branch: Enums["scout_branch"] }; Returns: undefined };
   life_periods_add: { Args: { p_associate_id: string; p_periods: Json; p_source: string }; Returns: number };
   life_star_deliver: { Args: { p_associate_id: string; p_star: number; p_date: string }; Returns: undefined };
-  life_star_set_branch: {
-    Args: { p_associate_id: string; p_star: number; p_branch: Enums["scout_branch"] };
-    Returns: undefined;
-  };
+  life_star_set_branch: { Args: { p_associate_id: string; p_star: number; p_branch: Enums["scout_branch"] }; Returns: undefined };
   life_today: { Args: Record<string, never>; Returns: string };
   link_reconciliation: { Args: { p_statement_line_ids: string[]; p_ledger_entry_ids: string[] }; Returns: string };
   members_drop_if_empty: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
@@ -2355,180 +1647,42 @@ export type Functions = {
   move_ledger_entries_account: { Args: { p_entry_ids: string[]; p_account_id: string }; Returns: Json };
   my_group_ids: { Args: { p_check: string }; Returns: string[] };
   next_category_position: { Args: { p_parent_id: string }; Returns: number };
-  open_debts: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      associate_id: string;
-      category_id: string;
-      description: string;
-      debt_date: string;
-      amount_cents: number;
-      open_cents: number;
-    }[];
-  };
+  open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
-  payment_receipt_issue: {
-    Args: {
-      p_entry_id: string;
-      p_payee_name: string;
-      p_payee_document: string;
-      p_amount_cents: number;
-      p_received_on: string;
-      p_description: string;
-      p_payment_kind: string;
-      p_payment_other?: string;
-    };
-    Returns: string;
-  };
+  payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
   pioneer_init_controls: { Args: { p_associate_id: string; p_group_id: string }; Returns: undefined };
-  preview_statement_lines: {
-    Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json };
-    Returns: Json;
-  };
+  preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
   quarantined_associate_ids: { Args: Record<string, never>; Returns: string[] };
-  realized_by_month: {
-    Args: { p_group_id: string; p_year: number };
-    Returns: { category_id: string; month: number; amount_cents: number }[];
-  };
+  realized_by_month: { Args: { p_group_id: string; p_year: number }; Returns: { category_id: string; month: number; amount_cents: number }[] };
   receipt_notes_line: { Args: { p_number: number; p_year: number }; Returns: string };
   receipt_number: { Args: { p_number: number; p_year: number }; Returns: string };
-  registration_renew: {
-    Args: {
-      p_request_id: string;
-      p_group_id: string;
-      p_associate_id: string;
-      p_date: string;
-      p_name: string;
-      p_payment_method_id: string;
-      p_document: string;
-      p_document_filed: boolean;
-      p_total_cents: number;
-      p_splits: Json;
-      p_account_id: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
-  registration_renewal_review: {
-    Args: { p_id: string; p_decision: string; p_validity: string; p_year: number; p_reason: string };
-    Returns: undefined;
-  };
-  reject_reconciliation_suggestion: {
-    Args: { p_statement_line_id: string; p_ledger_entry_id: string };
-    Returns: undefined;
-  };
+  registration_renew: { Args: { p_request_id: string; p_group_id: string; p_associate_id: string; p_date: string; p_name: string; p_payment_method_id: string; p_document: string; p_document_filed: boolean; p_total_cents: number; p_splits: Json; p_account_id: string; p_notes: string }; Returns: string };
+  registration_renewal_review: { Args: { p_id: string; p_decision: string; p_validity: string; p_year: number; p_reason: string }; Returns: undefined };
+  reject_reconciliation_suggestion: { Args: { p_statement_line_id: string; p_ledger_entry_id: string }; Returns: undefined };
   relative_financial_candidate: { Args: { p_associate_id: string; p_except: string }; Returns: string };
   relative_link_snapshot: { Args: { p_link_id: string }; Returns: Json };
   relatives_check_associate: { Args: { p_associate_id: string }; Returns: string };
-  relatives_check_details: {
-    Args: { p_group_id: string; p_name: string; p_relative_associate_id: string; p_notes: string };
-    Returns: string;
-  };
+  relatives_check_details: { Args: { p_group_id: string; p_name: string; p_relative_associate_id: string; p_notes: string }; Returns: string };
   relatives_check_kinship: { Args: { p_kinship: Enums["relative_kinship"]; p_kinship_note: string }; Returns: string };
-  relatives_create: {
-    Args: {
-      p_associate_id: string;
-      p_name: string;
-      p_kinship: Enums["relative_kinship"];
-      p_kinship_note: string;
-      p_legal: boolean;
-      p_financial: boolean;
-      p_relative_associate_id: string;
-    };
-    Returns: string;
-  };
-  relatives_insert_link: {
-    Args: {
-      p_group_id: string;
-      p_associate_id: string;
-      p_relative_id: string;
-      p_kinship: Enums["relative_kinship"];
-      p_kinship_note: string;
-      p_legal: boolean;
-      p_financial: boolean;
-    };
-    Returns: string;
-  };
-  relatives_link: {
-    Args: {
-      p_associate_id: string;
-      p_relative_id: string;
-      p_kinship: Enums["relative_kinship"];
-      p_kinship_note: string;
-      p_legal: boolean;
-      p_financial: boolean;
-    };
-    Returns: string;
-  };
-  relatives_rename: {
-    Args: { p_relative_id: string; p_name: string; p_relative_associate_id: string; p_notes: string };
-    Returns: undefined;
-  };
+  relatives_create: { Args: { p_associate_id: string; p_name: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean; p_relative_associate_id: string }; Returns: string };
+  relatives_insert_link: { Args: { p_group_id: string; p_associate_id: string; p_relative_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: string };
+  relatives_link: { Args: { p_associate_id: string; p_relative_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: string };
+  relatives_rename: { Args: { p_relative_id: string; p_name: string; p_relative_associate_id: string; p_notes: string }; Returns: undefined };
   relatives_set_financial: { Args: { p_link_id: string }; Returns: undefined };
   relatives_unlink: { Args: { p_link_id: string }; Returns: undefined };
-  relatives_update_link: {
-    Args: {
-      p_link_id: string;
-      p_kinship: Enums["relative_kinship"];
-      p_kinship_note: string;
-      p_legal: boolean;
-      p_financial: boolean;
-    };
-    Returns: undefined;
-  };
+  relatives_update_link: { Args: { p_link_id: string; p_kinship: Enums["relative_kinship"]; p_kinship_note: string; p_legal: boolean; p_financial: boolean }; Returns: undefined };
   rename_import_profile: { Args: { p_profile_id: string; p_name: string }; Returns: undefined };
   renumber_categories: { Args: { p_group_id: string }; Returns: undefined };
   reopen_statement_line: { Args: { p_id: string }; Returns: undefined };
-  resolve_entry_account: {
-    Args: { p_group_id: string; p_payment_method_id: string; p_account_id: string };
-    Returns: string;
-  };
-  restore_split_documents: {
-    Args: { p_entry_id: string; p_previous: Json; p_preserve_manual: boolean; p_preserve_invoice: boolean };
-    Returns: undefined;
-  };
+  resolve_entry_account: { Args: { p_group_id: string; p_payment_method_id: string; p_account_id: string }; Returns: string };
+  restore_split_documents: { Args: { p_entry_id: string; p_previous: Json; p_preserve_manual: boolean; p_preserve_invoice: boolean }; Returns: undefined };
   revenue_invoice_file_splits: { Args: { p_invoice_id: string }; Returns: undefined };
-  revenue_invoice_group_save: {
-    Args: { p_group_id: string; p_id: string; p_name: string; p_categories: string[] };
-    Returns: undefined;
-  };
-  revenue_invoice_register: {
-    Args: {
-      p_group_id: string;
-      p_category_id: string;
-      p_month: string;
-      p_number: string;
-      p_issued_on: string;
-      p_amount_cents: number;
-    };
-    Returns: undefined;
-  };
-  revenue_invoice_register_for_scope: {
-    Args: {
-      p_group_id: string;
-      p_invoice_group_id: string;
-      p_category_id: string;
-      p_month: string;
-      p_number: string;
-      p_issued_on: string;
-      p_amount_cents: number;
-    };
-    Returns: undefined;
-  };
+  revenue_invoice_group_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_categories: string[] }; Returns: undefined };
+  revenue_invoice_register: { Args: { p_group_id: string; p_category_id: string; p_month: string; p_number: string; p_issued_on: string; p_amount_cents: number }; Returns: undefined };
+  revenue_invoice_register_for_scope: { Args: { p_group_id: string; p_invoice_group_id: string; p_category_id: string; p_month: string; p_number: string; p_issued_on: string; p_amount_cents: number }; Returns: undefined };
   review_ledger_entries: { Args: { p_group_id: string; p_entry_ids: string[] }; Returns: number };
   save_category_tree: { Args: { p_group_id: string; p_nodes: Json; p_deleted: Json }; Returns: Json };
-  save_import_profile: {
-    Args: {
-      p_group_id: string;
-      p_profile_id: string;
-      p_name: string;
-      p_format: string;
-      p_header_signature: string;
-      p_settings: Json;
-    };
-    Returns: string;
-  };
+  save_import_profile: { Args: { p_group_id: string; p_profile_id: string; p_name: string; p_format: string; p_header_signature: string; p_settings: Json }; Returns: string };
   section_check_conflicts: { Args: { p_section_id: string; p_target_id: string }; Returns: number };
   section_delete: { Args: { p_section_id: string; p_target_id?: string; p_functions?: string }; Returns: Json };
   section_delete_preview: { Args: { p_group_id: string }; Returns: Json };
@@ -2541,286 +1695,74 @@ export type Functions = {
   set_account_active: { Args: { p_account_id: string; p_active: boolean }; Returns: undefined };
   set_category_active: { Args: { p_category_id: string; p_active: boolean }; Returns: undefined };
   set_debt_agreement: { Args: { p_group_id: string; p_associate_id: string; p_agreement: string }; Returns: undefined };
-  set_entries_document_filed: {
-    Args: { p_group_id: string; p_entry_ids: string[]; p_filed: boolean };
-    Returns: number;
-  };
-  set_entries_payment_method: {
-    Args: { p_group_id: string; p_entry_ids: string[]; p_payment_method_id: string };
-    Returns: number;
-  };
+  set_entries_document_filed: { Args: { p_group_id: string; p_entry_ids: string[]; p_filed: boolean }; Returns: number };
+  set_entries_payment_method: { Args: { p_group_id: string; p_entry_ids: string[]; p_payment_method_id: string }; Returns: number };
   set_entry_document_filed: { Args: { p_entry_id: string; p_filed: boolean }; Returns: undefined };
   set_entry_manual_documents: { Args: { p_entry_id: string }; Returns: undefined };
   set_fee_adult_pays: { Args: { p_associate_id: string; p_year: number; p_pays: boolean }; Returns: undefined };
-  set_fee_associate_price: {
-    Args: { p_associate_id: string; p_year: number; p_monthly_cents: number; p_reason: string };
-    Returns: undefined;
-  };
+  set_fee_associate_price: { Args: { p_associate_id: string; p_year: number; p_monthly_cents: number; p_reason: string }; Returns: undefined };
   set_fee_exemption: { Args: { p_associate_id: string; p_year: number; p_reason: string }; Returns: undefined };
-  set_fee_record: {
-    Args: {
-      p_associate_id: string;
-      p_year: number;
-      p_month: number;
-      p_status: Enums["fee_status"];
-      p_note: string;
-      p_split_ids: string[];
-    };
-    Returns: undefined;
-  };
-  set_fee_settings: {
-    Args: { p_group_id: string; p_due_rule: Enums["fee_due_rule"]; p_due_day: number; p_category_id: string };
-    Returns: undefined;
-  };
-  set_fee_year_settings: {
-    Args: {
-      p_group_id: string;
-      p_year: number;
-      p_monthly_cents: number;
-      p_discount_pct: number;
-      p_deadline: string;
-      p_sibling_pct?: number;
-      p_sibling_from?: number;
-    };
-    Returns: undefined;
-  };
+  set_fee_record: { Args: { p_associate_id: string; p_year: number; p_month: number; p_status: Enums["fee_status"]; p_note: string; p_split_ids: string[] }; Returns: undefined };
+  set_fee_settings: { Args: { p_group_id: string; p_due_rule: Enums["fee_due_rule"]; p_due_day: number; p_category_id: string }; Returns: undefined };
+  set_fee_year_settings: { Args: { p_group_id: string; p_year: number; p_monthly_cents: number; p_discount_pct: number; p_deadline: string; p_sibling_pct?: number; p_sibling_from?: number }; Returns: undefined };
   set_ledger_entry_account: { Args: { p_entry_id: string; p_account_id: string }; Returns: undefined };
   set_ledger_entry_outside_statement: { Args: { p_entry_id: string; p_outside: boolean }; Returns: undefined };
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
-  set_payment_method_default_account: {
-    Args: { p_payment_method_id: string; p_account_id: string };
-    Returns: undefined;
-  };
-  set_registration_settings: {
-    Args:
-      | { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string }
-      | {
-          p_group_id: string;
-          p_amount_cents: number;
-          p_expense_category_id: string;
-          p_income_category_id: string;
-          p_provisional_amount_cents: number;
-        };
-    Returns: undefined;
-  };
-  set_split_document: {
-    Args: { p_group_id: string; p_split_ids: string[]; p_document: string; p_file: boolean };
-    Returns: number;
-  };
+  set_payment_method_default_account: { Args: { p_payment_method_id: string; p_account_id: string }; Returns: undefined };
+  set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string } | { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string; p_provisional_amount_cents: number }; Returns: undefined };
+  set_split_document: { Args: { p_group_id: string; p_split_ids: string[]; p_document: string; p_file: boolean }; Returns: number };
   set_split_documents_filed: { Args: { p_group_id: string; p_split_ids: string[]; p_filed: boolean }; Returns: number };
-  set_splits_associate: {
-    Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string };
-    Returns: number;
-  };
+  set_splits_associate: { Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string }; Returns: number };
   set_splits_category: { Args: { p_group_id: string; p_split_ids: string[]; p_category_id: string }; Returns: number };
   split_ledger_entry_splits: { Args: { p_group_id: string; p_split_ids: string[] }; Returns: number };
   statement_description_key: { Args: { p_description: string }; Returns: string };
-  statement_line_fingerprint: {
-    Args: { p_account_id: string; p_date: string; p_amount_cents: number; p_description: string; p_occurrence: number };
-    Returns: string;
-  };
+  statement_line_fingerprint: { Args: { p_account_id: string; p_date: string; p_amount_cents: number; p_description: string; p_occurrence: number }; Returns: string };
   statement_line_snapshot: { Args: { p_line_id: string }; Returns: Json };
   sync_entry_sales: { Args: { p_entry_id: string }; Returns: undefined };
   sync_sales: { Args: { p_entry_id: string; p_debt_id: string }; Returns: undefined };
   task_alert_prefs_save: { Args: { p_group_id: string; p_scope: string; p_window_days: number }; Returns: undefined };
   task_area_default_control_directorate: { Args: { p_short: string; p_name: string }; Returns: Enums["directorate"] };
-  task_area_default_home_alert_modules: {
-    Args: { p_short: string; p_name: string; p_section_id: string };
-    Returns: string[];
-  };
+  task_area_default_home_alert_modules: { Args: { p_short: string; p_name: string; p_section_id: string }; Returns: string[] };
   task_area_delete: { Args: { p_id: string }; Returns: undefined };
   task_area_people: { Args: { p_group_id: string }; Returns: { area_id: string; associate_id: string }[] };
-  task_area_save: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_name: string;
-      p_short: string;
-      p_color: string;
-      p_member_ids: string[];
-    };
-    Returns: string;
-  };
-  task_area_save_home_settings: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_name: string;
-      p_short: string;
-      p_color: string;
-      p_member_ids: string[];
-      p_directorates: Enums["directorate"][];
-      p_modules: string[];
-    };
-    Returns: string;
-  };
+  task_area_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[] }; Returns: string };
+  task_area_save_home_settings: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][]; p_modules: string[] }; Returns: string };
   task_area_save_member_order: { Args: { p_group_id: string; p_id: string; p_ids: string[] }; Returns: undefined };
-  task_area_save_with_control: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_name: string;
-      p_short: string;
-      p_color: string;
-      p_member_ids: string[];
-      p_directorates: Enums["directorate"][];
-    };
-    Returns: string;
-  };
-  task_attendance_set: {
-    Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string };
-    Returns: undefined;
-  };
+  task_area_save_with_control: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_color: string; p_member_ids: string[]; p_directorates: Enums["directorate"][] }; Returns: string };
+  task_attendance_set: { Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string }; Returns: undefined };
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
-  task_booking_save: {
-    Args: {
-      p_group_id: string;
-      p_booking_id: string;
-      p_space_id: string;
-      p_booked_on: string;
-      p_starts_at: string;
-      p_ends_at: string;
-      p_event_id: string;
-      p_section_id: string;
-      p_area_id: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
+  task_booking_save: { Args: { p_group_id: string; p_booking_id: string; p_space_id: string; p_booked_on: string; p_starts_at: string; p_ends_at: string; p_event_id: string; p_section_id: string; p_area_id: string; p_notes: string }; Returns: string };
   task_booking_set_status: { Args: { p_booking_id: string; p_status: string }; Returns: undefined };
-  task_check_set: {
-    Args: {
-      p_task_id: string;
-      p_period: string;
-      p_section_id: string;
-      p_value: string;
-      p_done_on: string;
-      p_note: string;
-      p_associate_id?: string;
-      p_stage_id?: string;
-      p_quick?: boolean;
-    };
-    Returns: undefined;
-  };
+  task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
   task_check_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_edit_undo_review: { Args: { p_id: string; p_event: boolean; p_reason: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };
-  task_event_delete: {
-    Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] };
-    Returns: undefined;
-  };
+  task_event_color_set: { Args: { p_id: string; p_color: string }; Returns: undefined };
+  task_event_delete: { Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
   task_event_is_mine: { Args: { p_event_id: string }; Returns: boolean };
   task_event_outcome_set: { Args: { p_event_id: string; p_outcome: string }; Returns: undefined };
   task_event_parts_set: { Args: { p_event_id: string; p_parts: Json }; Returns: undefined };
-  task_event_save: {
-    Args: {
-      p_group_id: string;
-      p_event_id: string;
-      p_plan_id: string;
-      p_organizer_id: string;
-      p_title: string;
-      p_short: string;
-      p_starts_on: string;
-      p_ends_on: string;
-      p_time_text: string;
-      p_location: string;
-      p_theme: string;
-      p_highlight: boolean;
-      p_registration_until: string;
-      p_link: string;
-      p_attendance: boolean;
-      p_notes: string;
-      p_section_ids: string[];
-    };
-    Returns: string;
-  };
+  task_event_save: { Args: { p_group_id: string; p_event_id: string; p_plan_id: string; p_organizer_id: string; p_title: string; p_short: string; p_starts_on: string; p_ends_on: string; p_time_text: string; p_location: string; p_theme: string; p_highlight: boolean; p_registration_until: string; p_link: string; p_attendance: boolean; p_notes: string; p_section_ids: string[] }; Returns: string };
   task_event_snapshot: { Args: { p_event_id: string }; Returns: Json };
   task_for_edit: { Args: { p_task_id: string }; Returns: Tables["tasks"] };
   task_group_row_color_save: { Args: { p_group_id: string; p_color: string }; Returns: undefined };
   task_is_mine: { Args: { p_task_id: string }; Returns: boolean };
   task_organizer_delete: { Args: { p_id: string }; Returns: undefined };
-  task_organizer_save: {
-    Args: {
-      p_group_id: string;
-      p_id: string;
-      p_name: string;
-      p_short: string;
-      p_external: boolean;
-      p_commemorative: boolean;
-    };
-    Returns: string;
-  };
+  task_organizer_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_external: boolean; p_commemorative: boolean }; Returns: string };
   task_pending_set: { Args: { p_kind: string; p_id: string; p_fields: string[] }; Returns: undefined };
   task_people_json: { Args: { p_task_id: string }; Returns: Json };
-  task_plan_month_save: {
-    Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string };
-    Returns: undefined;
-  };
+  task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string }; Returns: undefined };
   task_plan_months_save: { Args: { p_plan_id: string; p_months: Json }; Returns: number };
-  task_plan_save: {
-    Args: {
-      p_group_id: string;
-      p_plan_id: string;
-      p_year: number;
-      p_title: string;
-      p_starts_on: string;
-      p_status: string;
-      p_notes: string;
-    };
-    Returns: string;
-  };
+  task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };
   task_responsibles_rows: { Args: Record<string, never>; Returns: { task_id: string; responsibles: Json }[] };
-  task_save: {
-    Args: {
-      p_group_id: string;
-      p_task_id: string;
-      p_plan_id: string;
-      p_kind: Enums["task_kind"];
-      p_cadence: Enums["task_cadence"];
-      p_title: string;
-      p_short: string;
-      p_event_id: string;
-      p_starts_on: string;
-      p_due_on: string;
-      p_date_text: string;
-      p_months: number[];
-      p_section_ids: string[];
-      p_remind_days: number;
-      p_notes: string;
-      p_responsibles: Json;
-      p_origins: Json;
-      p_unit?: string;
-      p_group_line?: boolean;
-      p_people?: string[];
-      p_due_kind?: string;
-      p_stages?: Json;
-      p_pending_fields?: string[];
-    };
-    Returns: string;
-  };
+  task_save: { Args: { p_group_id: string; p_task_id: string; p_plan_id: string; p_kind: Enums["task_kind"]; p_cadence: Enums["task_cadence"]; p_title: string; p_short: string; p_event_id: string; p_starts_on: string; p_due_on: string; p_date_text: string; p_months: number[]; p_section_ids: string[]; p_remind_days: number; p_notes: string; p_responsibles: Json; p_origins: Json; p_unit?: string; p_group_line?: boolean; p_people?: string[]; p_due_kind?: string; p_stages?: Json; p_pending_fields?: string[] }; Returns: string };
   task_snapshot: { Args: { p_task_id: string }; Returns: Json };
   task_space_delete: { Args: { p_id: string }; Returns: undefined };
-  task_space_save: {
-    Args: { p_group_id: string; p_id: string; p_name: string; p_needs_request: boolean };
-    Returns: string;
-  };
-  tasks_adults: {
-    Args: { p_group_id: string };
-    Returns: {
-      id: string;
-      name: string;
-      nickname: string;
-      active: boolean;
-      scouter_section_ids: string[];
-      dirigente: boolean;
-    }[];
-  };
-  tasks_audit: {
-    Args: { p_group_id: string; p_action: string; p_type: string; p_id: string; p_details?: Json };
-    Returns: undefined;
-  };
+  task_space_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_needs_request: boolean }; Returns: string };
+  tasks_adults: { Args: { p_group_id: string }; Returns: { id: string; name: string; nickname: string; active: boolean; scouter_section_ids: string[]; dirigente: boolean }[] };
+  tasks_audit: { Args: { p_group_id: string; p_action: string; p_type: string; p_id: string; p_details?: Json }; Returns: undefined };
   tasks_clean: { Args: { p_text: string }; Returns: string };
   tasks_me: { Args: Record<string, never>; Returns: { group_id: string; associate_id: string; areas: string[] }[] };
   tasks_my_areas: { Args: { p_group_id: string }; Returns: string[] };
@@ -2828,59 +1770,20 @@ export type Functions = {
   tasks_my_home_alert_modules: { Args: { p_group_id: string }; Returns: string[] };
   tasks_order: { Args: { p_group_id: string; p_kind: string; p_ids: string[] }; Returns: undefined };
   tasks_require_manage: { Args: { p_group_id: string }; Returns: undefined };
-  tasks_review: {
-    Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] };
-    Returns: number;
-  };
+  tasks_review: { Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] }; Returns: number };
   tasks_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };
   tasks_today: { Args: Record<string, never>; Returns: string };
   undo_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   unlink_reconciliation: { Args: { p_statement_line_id: string }; Returns: undefined };
-  update_account: {
-    Args: {
-      p_account_id: string;
-      p_name: string;
-      p_kind: Enums["account_kind"];
-      p_bank: string;
-      p_branch: string;
-      p_number: string;
-      p_opening_balance_cents: number;
-      p_opening_date: string;
-      p_ledger_code: string;
-    };
-    Returns: undefined;
-  };
-  update_category: {
-    Args: { p_category_id: string; p_parent_id: string; p_name: string; p_ledger_code: string };
-    Returns: undefined;
-  };
-  update_debt_line: {
-    Args: { p_id: string; p_debt_date: string; p_amount_cents: number; p_category_id: string; p_description: string };
-    Returns: undefined;
-  };
-  update_ledger_entry: {
-    Args: {
-      p_entry_id: string;
-      p_entry_date: string;
-      p_name: string;
-      p_payment_method_id: string;
-      p_document: string;
-      p_document_filed: boolean;
-      p_total_cents: number;
-      p_splits: Json;
-      p_account_id?: string;
-      p_notes?: string;
-    };
-    Returns: undefined;
-  };
+  update_account: { Args: { p_account_id: string; p_name: string; p_kind: Enums["account_kind"]; p_bank: string; p_branch: string; p_number: string; p_opening_balance_cents: number; p_opening_date: string; p_ledger_code: string }; Returns: undefined };
+  update_category: { Args: { p_category_id: string; p_parent_id: string; p_name: string; p_ledger_code: string }; Returns: undefined };
+  update_debt_line: { Args: { p_id: string; p_debt_date: string; p_amount_cents: number; p_category_id: string; p_description: string }; Returns: undefined };
+  update_ledger_entry: { Args: { p_entry_id: string; p_entry_date: string; p_name: string; p_payment_method_id: string; p_document: string; p_document_filed: boolean; p_total_cents: number; p_splits: Json; p_account_id?: string; p_notes?: string }; Returns: undefined };
   update_patrol: { Args: { p_patrol_id: string; p_name: string; p_active: boolean }; Returns: undefined };
   update_payment_method: { Args: { p_payment_method_id: string; p_name: string }; Returns: undefined };
   update_section: { Args: { p_section_id: string; p_name: string; p_active: boolean }; Returns: undefined };
   validate_entry_totals: { Args: { p_total_cents: number; p_splits: Json }; Returns: undefined };
-  write_entry_splits: {
-    Args: { p_entry_id: string; p_group_id: string; p_splits: Json; p_previous_splits?: Json };
-    Returns: undefined;
-  };
+  write_entry_splits: { Args: { p_entry_id: string; p_group_id: string; p_splits: Json; p_previous_splits?: Json }; Returns: undefined };
 };

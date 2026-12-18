@@ -264,7 +264,7 @@ export function provisionalRegistrationDueOn(person: ProvisionalRegistration): s
 }
 
 /** O registro provisório "vence em breve" nestes dias antes do vencimento (antes disso fica só a data). */
-export const PROVISIONAL_WARNING_DAYS = 7;
+export const PROVISIONAL_WARNING_DAYS = 10;
 
 export type ProvisionalState = {
   dueOn: string;

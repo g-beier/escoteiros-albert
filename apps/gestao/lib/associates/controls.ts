@@ -15,6 +15,13 @@ export const directorateLabels: Record<Directorate, string> = {
   financeira: "Financeira",
   comunicacao: "Comunicação",
 };
+/** Sigla da diretoria (diretoria recolhida na matriz do Controle). */
+export const directorateAbbr: Record<Directorate, string> = {
+  metodos_educativos: "DME",
+  administrativa: "DA",
+  financeira: "DF",
+  comunicacao: "DC",
+};
 
 /** Diretoria na URL (`?ocultar=financeira,comunicacao`): o valor do banco com hífen. */
 export const directorateSlug = (directorate: Directorate) => directorate.replaceAll("_", "-");
@@ -452,6 +459,8 @@ export type MatrixPerson = {
   active: boolean;
   audiences: ControlAudience[];
   detail?: string | null;
+  /** Texto da busca além do nome (apelido, ramo, seção, equipe, funções); sem ele, só o nome. */
+  search?: string;
   relative?: boolean;
   relativeRole?: string;
 };
@@ -532,7 +541,10 @@ export function filterBlocks(
 ): MatrixBlock[] {
   return blocks.filter((block) => {
     const people = [block.person, ...block.relatives];
-    return people.some((p) => matches(p.name)) && (!pendingOnly || people.some((p) => rowHasPending(p, items, rows)));
+    return (
+      people.some((p) => matches(p.search ?? p.name)) &&
+      (!pendingOnly || people.some((p) => rowHasPending(p, items, rows)))
+    );
   });
 }
 
@@ -541,12 +553,14 @@ export function pendingCount(
   people: MatrixPerson[],
   items: ControlItem[],
   rows: Map<string, ControlStatusRow>,
+  /** Conta também os desligados (o "a remover" deles), quando a tela os mostra. */
+  { includeInactive = false }: { includeInactive?: boolean } = {},
 ): number {
   const seen = new Set<string>();
   let count = 0;
   for (const person of people) {
     const key = personKey(person);
-    if (!person.active || seen.has(key)) continue;
+    if ((!person.active && !includeInactive) || seen.has(key)) continue;
     seen.add(key);
     for (const item of items) {
       const cell = matrixCell(person, item, rows);

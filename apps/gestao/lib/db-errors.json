@@ -166,6 +166,7 @@
   "controle_csv_linha": "controle.csv, linha {1}: {2}",
   "conversao_material_com_venda_vigente": "Este material tem uma venda vinculada a um lote que ainda pode receber devolução.",
   "cor_de_divisao_invalida": "Cor inválida. Escolha uma das cores da lista.",
+  "cor_de_evento_invalida": "Escolha uma cor da lista.",
   "cpf_do_presidente_invalido": "CPF do presidente inválido",
   "cpf_ou_cnpj_de_quem_recebeu_invalido": "CPF ou CNPJ de quem recebeu inválido",
   "cpf_ou_cnpj_do_doador_invalido": "CPF ou CNPJ do doador inválido",

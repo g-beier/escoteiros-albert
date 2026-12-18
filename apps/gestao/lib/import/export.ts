@@ -835,6 +835,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       (e.alternatives ?? []).map(rangeText).join("; "),
       pendingText(e.pendingFields ?? []),
       e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
+      e.color ?? "",
     ]),
   );
 }

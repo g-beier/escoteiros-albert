@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconColumns3, IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -19,6 +19,7 @@ import { COLUMNS_COOKIE, type ColumnId } from "@/lib/inventory/material-list";
 
 const FILTER_KEYS = [
   "q",
+  "divisao",
   "familia",
   "alerta",
   "venda",
@@ -31,16 +32,22 @@ const FILTER_KEYS = [
 ];
 
 /**
- * Filtros gerais da lista de materiais, na query string: q, familia, alerta (mínimo/validade), venda (Lojinha), inativos. Estado, valor
- * unitário e quantidade se filtram no menu da própria coluna (ColumnMenu); o local (divisao) vem das abas. "Limpar
- * filtros" limpa todos. As colunas visíveis ficam num cookie.
+ * Filtros gerais da lista de materiais, na query string: q, divisao (uma divisão raiz, ou a subdivisão aberta por um
+ * subtítulo da lista), familia, alerta (mínimo/validade), venda (Lojinha), inativos; depois os avisos (`specials`).
+ * Estado, valor unitário e quantidade se filtram no menu da própria coluna (ColumnMenu). "Limpar filtros" limpa
+ * todos. As colunas visíveis ficam num cookie.
  */
 export function MaterialFilters({
+  divisions,
   families,
   columns,
   hidden,
+  specials,
 }: {
+  divisions: Option[];
   families: Option[];
+  /** Avisos (`AttentionLink`), depois dos filtros e antes de "Limpar filtros". */
+  specials?: ReactNode;
   /** Colunas que o usuário pode mostrar ou ocultar (Material é fixa). */
   columns: { id: ColumnId; label: string }[];
   hidden: ColumnId[];
@@ -112,6 +119,16 @@ export function MaterialFilters({
         value={q}
         onChange={(event) => onSearch(event.target.value)}
       />
+      <FilterField label="Divisão" htmlFor="filter-division">
+        <OptionSelect
+          id="filter-division"
+          value={params.get("divisao") ?? ""}
+          onValueChange={(value) => apply({ divisao: value || null })}
+          options={divisions}
+          emptyLabel="Todas"
+          className="w-48"
+        />
+      </FilterField>
       <FilterField label="Família" htmlFor="filter-family">
         <OptionSelect
           id="filter-family"
@@ -143,6 +160,7 @@ export function MaterialFilters({
       >
         Mostrar inativos
       </Toggle>
+      {specials}
       {active && (
         <Button variant="ghost" onClick={clear}>
           <IconFilterOff data-icon="inline-start" /> Limpar filtros

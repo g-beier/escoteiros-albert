@@ -15,7 +15,7 @@ import { useDeleteTask } from "@/components/tasks/task-card";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
-import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
+import { eventDatesLabel, eventThemeLabel, responsiblesLabel } from "@/lib/tasks/labels";
 import {
   PART_MODE_LABELS,
   PART_MODE_SHORT,
@@ -88,11 +88,13 @@ export function EventsTable({
         </div>
       ) : (
         <div className="overflow-x-auto surface">
-          <Table>
+          <Table className="min-w-4xl">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-32">Data</TableHead>
                 <TableHead>Evento</TableHead>
+                <TableHead className="w-44">Local</TableHead>
+                <TableHead className="w-44">Responsável</TableHead>
                 <TableHead className="w-36">Órgão</TableHead>
                 {showRegistration && <TableHead className="w-40">Inscrições até</TableHead>}
                 <TableHead className="w-10">
@@ -104,11 +106,10 @@ export function EventsTable({
               {events.map((e) => {
                 const days = e.registrationUntil ? daysBetween(today, e.registrationUntil) : null;
                 const toDefine = new Set(e.pendingFields);
-                // horário, local e tema: o que está a definir fica em vermelho (vazio: "local a definir")
+                // a definir = só texto vermelho: o valor provisório em vermelho, ou "horário a definir" quando vazio
                 const details = (
                   [
                     ["horario", e.timeText],
-                    ["local", e.location],
                     ["tema", e.theme],
                   ] as const
                 )
@@ -118,6 +119,15 @@ export function EventsTable({
                     text: value || (toDefine.has(field) ? `${PENDING_FIELD_LABELS[field]} a definir` : ""),
                   }))
                   .filter((d) => d.text);
+                const locations = e.parts.length
+                  ? e.parts
+                      .filter((part) => part.location)
+                      .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`)
+                  : e.location
+                    ? [e.location]
+                    : [];
+                // o responsável a definir é da ação que acompanha o evento (não há coluna Responsável aqui)
+                const responsiblePending = Boolean(e.task?.pendingFields.includes("responsavel"));
                 const groups: RowActionGroups = [
                   [
                     { label: "Ver ações", onSelect: () => setViewingId(e.id) },
@@ -173,7 +183,7 @@ export function EventsTable({
                             </span>
                           ))
                         : eventDatesLabel(e, plan.year)}
-                      {toDefine.has("data") && <span className="sr-only"> (data a definir)</span>}
+                      {toDefine.has("data") && <ToDefine />}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
@@ -203,29 +213,55 @@ export function EventsTable({
                           </a>
                         )}
                       </div>
-                      {e.parts.some((part) => part.location) && (
-                        <div className="text-xs text-muted-foreground">
-                          {e.parts
-                            .filter((part) => part.location)
-                            .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`)
-                            .join(" · ")}
-                        </div>
-                      )}
                       {details.length > 0 && (
-                        <div className="text-xs text-muted-foreground">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
                           {details.map((d, i) => (
                             <Fragment key={d.field}>
-                              {i > 0 && " · "}
+                              {i > 0 && <span aria-hidden>·</span>}
                               <span
-                                className={cn(d.pending && "font-semibold text-destructive")}
+                                className={cn(d.pending && "font-medium text-destructive")}
                                 title={d.pending ? `${PENDING_FIELD_LABELS[d.field]} a definir` : undefined}
                               >
                                 {d.text}
+                                {d.pending && d.text !== `${PENDING_FIELD_LABELS[d.field]} a definir` && <ToDefine />}
                               </span>
                             </Fragment>
                           ))}
                         </div>
                       )}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-normal">
+                      {locations.map((text) => (
+                        <span
+                          key={text}
+                          className={cn("block", toDefine.has("local") && "font-medium text-destructive")}
+                          title={toDefine.has("local") ? "Local a definir" : undefined}
+                        >
+                          {text}
+                        </span>
+                      ))}
+                      {toDefine.has("local") ? (
+                        <ToDefine visible={!locations.length} />
+                      ) : (
+                        !locations.length && <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-normal">
+                      {e.task?.responsibles.length ? (
+                        <span
+                          className={cn("block", responsiblePending && "font-medium text-destructive")}
+                          title={responsiblePending ? "Responsável a definir" : undefined}
+                        >
+                          {responsiblesLabel(e.task.responsibles)}
+                        </span>
+                      ) : (
+                        !responsiblePending && (
+                          <span className="text-muted-foreground" title="Evento sem ação de acompanhamento">
+                            —
+                          </span>
+                        )
+                      )}
+                      {responsiblePending && <ToDefine visible={!e.task?.responsibles.length} />}
                     </TableCell>
                     <TableCell>{e.organizerName}</TableCell>
                     {showRegistration && (
@@ -329,5 +365,18 @@ export function EventsTable({
         />
       )}
     </>
+  );
+}
+
+/** Selo "a definir" do campo pendente (como o texto vermelho do Doc 04), dentro da própria célula. */
+/**
+ * "A definir" compacto: só texto vermelho. Com valor provisório (já em vermelho), fica só para o leitor de tela;
+ * sem valor, `visible` mostra "a definir" no lugar.
+ */
+function ToDefine({ visible = false }: { visible?: boolean }) {
+  return visible ? (
+    <span className="font-medium text-destructive">a definir</span>
+  ) : (
+    <span className="sr-only"> (a definir)</span>
   );
 }

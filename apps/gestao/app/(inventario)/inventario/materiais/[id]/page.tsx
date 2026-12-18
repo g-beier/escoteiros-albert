@@ -7,6 +7,7 @@ import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
+import { When } from "@/components/inventory/location-path";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
@@ -30,6 +31,7 @@ import {
   REVIEW_LABELS,
   TRACKING_LABELS,
   WRITE_OFF_LABELS,
+  timeBR,
   timestampBR,
   type Condition,
   type ReviewStatus,
@@ -195,7 +197,7 @@ export default async function MaterialDetail({
                 <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={cn("w-24")}>Data</TableHead>
+                    <TableHead className={cn("w-36")}>Data</TableHead>
                     <TableHead className={cn("w-28")}>Tipo</TableHead>
                     <TableHead className={cn("w-20 text-right")}>Qtd.</TableHead>
                     <TableHead>Detalhe</TableHead>
@@ -205,7 +207,9 @@ export default async function MaterialDetail({
                 <TableBody>
                   {movements.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className={cn("num text-muted-foreground")}>{timestampBR(row.created_at)}</TableCell>
+                      <TableCell>
+                        <When date={timestampBR(row.created_at)} time={timeBR(row.created_at)} />
+                      </TableCell>
                       <TableCell className={cn("font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
                       <TableCell className={cn("text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
                       <TableCell className={cn("whitespace-normal")}>

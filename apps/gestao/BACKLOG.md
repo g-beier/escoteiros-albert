@@ -173,6 +173,18 @@ Decidido (2026-11-12):
 
 ## Próximos
 
+### Ações — lista agrupada por origem (pedido em 2026-12-18)
+
+- `/acoes/lista`: agrupar por **origem** (`task_origins`: indicador, calendário, documento como o Doc 01…), ao lado de
+  Mês, Tipo e Responsável. Como uma ação pode ter várias origens (igual aos responsáveis), ela aparece em cada grupo, e a
+  origem vira etiquetas na linha (como os responsáveis), com os indicadores pelo código. Pensar junto com o Doc 02
+  (indicadores do Plano de Grupo, `TODO.md`).
+
+### Lojinha — preços e ordem dos lotes (pedido em 2026-12-18)
+
+- Lançar preços está difícil em itens com muitas variações, como camisetas (um lote por tamanho, preço lote a lote).
+- Os lotes precisam de ordem escolhida, como os materiais dentro da divisão (hoje não há como ordenar, por exemplo, tamanhos P, M, G, GG).
+
 ### D — Contabilidade (aguarda o contador)
 
 - Exportação contábil: código reduzido e histórico padrão, lançamento múltiplo agrupado pelo ID OFX.

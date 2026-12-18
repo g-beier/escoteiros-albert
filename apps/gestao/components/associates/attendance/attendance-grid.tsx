@@ -16,8 +16,15 @@ import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { DragHandle, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
-import { IconAlertTriangle, IconCalendarPlus, IconEraser, IconPencil, IconTrash } from "@tabler/icons-react";
-import { countAbsences, type AbsenceCount } from "@/lib/associates/attendance-alerts";
+import {
+  IconAlertTriangle,
+  IconCalendarPlus,
+  IconChevronDown,
+  IconEraser,
+  IconPencil,
+  IconTrash,
+} from "@tabler/icons-react";
+import type { AbsenceCount } from "@/lib/associates/attendance-alerts";
 import { AbsenceFlag } from "./absence-flag";
 import { useFitHeight } from "@/components/shell/use-fit-height";
 import { ColumnResizer } from "@/components/shell/column-resizer";
@@ -51,7 +58,14 @@ import {
   type AnyMark,
   type YouthMark,
 } from "@/lib/associates/attendance";
-import type { GridColumn, GridGroup, GridKind, GridRow } from "@/lib/associates/attendance-grid";
+import {
+  absenceCounts,
+  COLLAPSED_SECTIONS_COOKIE,
+  type GridColumn,
+  type GridGroup,
+  type GridKind,
+  type GridRow,
+} from "@/lib/associates/attendance-grid";
 
 // Grade de frequência: como uma planilha. Clique, arraste ou Shift+setas seleciona; uma letra marca a seleção
 // (jovens: O/P presente, F falta, J falta justificada, ? averiguar, - não estava; adultos: S, N, -), Delete limpa.
@@ -113,6 +127,8 @@ export function AttendanceGrid({
   caption,
   highlightBelow = null,
   nameWidth = NAME_WIDTH.default,
+  collapsedInit = [],
+  specials,
 }: {
   kind: GridKind;
   columns: GridColumn[];
@@ -123,6 +139,10 @@ export function AttendanceGrid({
   highlightBelow?: number | null;
   /** Jovens: largura da coluna de nomes (cookie, ajustável pela alça do cabeçalho). */
   nameWidth?: number;
+  /** Jovens: seções recolhidas (cookie do aparelho, `COLLAPSED_SECTIONS_COOKIE`). */
+  collapsedInit?: string[];
+  /** Avisos que filtram (para revisar, com alerta de faltas), na barra de cima da grade. */
+  specials?: React.ReactNode;
 }) {
   const flat = useMemo<FlatRow[]>(
     () =>
@@ -131,6 +151,17 @@ export function AttendanceGrid({
       ),
     [groups],
   );
+  // Jovens: a faixa da seção abre e recolhe as linhas dela (accordion), lembrado no aparelho.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(collapsedInit));
+  const toggleGroup = useCallback((key: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      document.cookie = `${COLLAPSED_SECTIONS_COOKIE}=${[...next].join(",")}; path=/associados; max-age=31536000; samesite=lax`;
+      return next;
+    });
+  }, []);
+  const hiddenRow = (r: number) => kind === "jovens" && collapsed.has(flat[r]?.group.key ?? "");
   const [activeState, setActive] = useState<Pos | null>(flat.length ? { r: 0, c: todayColumn(columns) } : null);
   const [anchorState, setAnchor] = useState<Pos | null>(activeState);
   // a seleção sempre dentro da grade (lançamento excluído, período menor, seção oculta)
@@ -152,23 +183,12 @@ export function AttendanceGrid({
   const absences = useMemo(() => {
     const map = new Map<string, string>();
     if (kind !== "jovens") return map;
-    const today = columns.filter((col) => col.past).at(-1)?.day ?? "";
-    const days = columns.map((col) => col.day);
-    const byPerson = new Map<string, { through: string; byDay: Map<number, "ok" | "f"> }>();
-    flat.forEach((f, r) => {
-      if (f.row.ackThrough === undefined) return;
-      let person = byPerson.get(f.row.associateId);
-      if (!person) byPerson.set(f.row.associateId, (person = { through: f.row.ackThrough, byDay: new Map() }));
-      state[r].forEach((value, c) => {
-        const mark = value.mark;
-        if (f.row.cells[c].off || (mark !== "ok" && mark !== "f")) return;
-        if (mark === "ok" || !person.byDay.has(c)) person.byDay.set(c, mark);
-      });
-    });
-    for (const [id, person] of byPerson) {
-      const count = countAbsences(days, person.byDay, person.through, today);
-      if (count) map.set(id, encodeAbsence(count));
-    }
+    const counts = absenceCounts(
+      columns,
+      flat.map((f) => f.row),
+      (r, c) => state[r][c].mark,
+    );
+    for (const [id, count] of counts) map.set(id, encodeAbsence(count));
     return map;
   }, [kind, columns, flat, state]);
   const stateRef = useRef(state);
@@ -233,10 +253,12 @@ export function AttendanceGrid({
   const selectedCells = useCallback(() => {
     if (!rect) return [];
     const list: { r: number; c: number }[] = [];
-    for (let r = rect.r0; r <= rect.r1; r++)
+    for (let r = rect.r0; r <= rect.r1; r++) {
+      if (kind === "jovens" && collapsed.has(flat[r]?.group.key ?? "")) continue; // seção recolhida: fica de fora
       for (let c = rect.c0; c <= rect.c1; c++) if (!flat[r]?.row.cells[c]?.off) list.push({ r, c });
+    }
     return list;
-  }, [rect, flat]);
+  }, [rect, flat, kind, collapsed]);
 
   const refsOf = useCallback(
     (cells: Pos[]) =>
@@ -318,9 +340,17 @@ export function AttendanceGrid({
     [refsOf, track],
   );
 
+  /** A linha visível mais perto de `r` na direção `dir` (pula seções recolhidas); sem nenhuma, `null`. */
+  const visibleFrom = (r: number, dir: 1 | -1) => {
+    let x = r;
+    while (x >= 0 && x < flat.length && hiddenRow(x)) x += dir;
+    return x >= 0 && x < flat.length ? x : null;
+  };
   const move = (to: Pos, extend: boolean) => {
+    const r = Math.max(0, Math.min(flat.length - 1, to.r));
+    const dir = to.r < (active?.r ?? 0) ? -1 : 1;
     const next = {
-      r: Math.max(0, Math.min(flat.length - 1, to.r)),
+      r: visibleFrom(r, dir) ?? visibleFrom(r, dir === 1 ? -1 : 1) ?? active?.r ?? 0,
       c: Math.max(0, Math.min(columns.length - 1, to.c)),
     };
     setActive(next);
@@ -407,6 +437,7 @@ export function AttendanceGrid({
   const selectBlockColumn = (groupIndex: number, c: number) => {
     const r0 = flat.findIndex((f) => f.groupIndex === groupIndex);
     if (r0 < 0) return;
+    if (collapsed.has(groups[groupIndex].key)) toggleGroup(groups[groupIndex].key);
     const r1 = r0 + groups[groupIndex].rows.length - 1;
     gridRef.current?.focus({ preventScroll: true });
     setAnchor({ r: r1, c });
@@ -616,6 +647,7 @@ export function AttendanceGrid({
         status={status}
         canEdit={canEdit}
         columnSelected={Boolean(singleColumn)}
+        specials={specials}
         actions={
           canEdit && rect ? (
             <SessionTools column={singleColumn} track={track}>
@@ -688,6 +720,8 @@ export function AttendanceGrid({
                   columns={columns}
                   onBand={selectBlockColumn}
                   totals={groupTotals[f.groupIndex]}
+                  collapsed={collapsed.has(f.group.key)}
+                  onToggle={toggleGroup}
                 >
                   <Row
                     r={r}
@@ -1021,6 +1055,8 @@ function RowGroup({
   columns,
   onBand,
   totals,
+  collapsed,
+  onToggle,
   children,
 }: {
   f: FlatRow;
@@ -1028,9 +1064,12 @@ function RowGroup({
   columns: GridColumn[];
   onBand: (groupIndex: number, c: number) => void;
   totals: AttendanceTotals;
+  collapsed: boolean;
+  onToggle: (key: string) => void;
   children: React.ReactNode;
 }) {
-  if (!f.firstOfGroup) return children;
+  // Seção recolhida: só a faixa (com o % dela); as linhas somem e a navegação pelas setas as pula.
+  if (!f.firstOfGroup) return collapsed ? null : children;
   return (
     <>
       <tr>
@@ -1039,10 +1078,25 @@ function RowGroup({
           className="sticky left-0 z-10 h-6 border-0 px-2 py-0 text-left text-[11px] font-semibold tracking-wide text-foreground uppercase shadow-[inset_-2px_0_0_var(--grid-strong)]"
           style={{ backgroundColor: f.group.fill }}
         >
-          <span className="block truncate">{f.group.title}</span>
-          <span className="sr-only">
-            , {f.group.rows.length} pessoas, começa na linha {r + 1}
-          </span>
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onToggle(f.group.key)}
+            title={collapsed ? "Mostrar as linhas desta seção" : "Recolher esta seção"}
+            className="-mx-2 flex h-6 w-[calc(100%+1rem)] min-w-0 items-center gap-1 px-2 text-left uppercase outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <IconChevronDown
+              aria-hidden
+              className={cn("size-3.5 shrink-0 transition-transform duration-150", collapsed && "-rotate-90")}
+            />
+            <span className="truncate">{f.group.title}</span>
+            <span className="ml-auto shrink-0 num font-normal tracking-normal normal-case">{f.group.rows.length}</span>
+            <span className="sr-only">
+              , {f.group.rows.length} pessoas, começa na linha {r + 1}
+              {collapsed ? ", recolhida" : ""}
+            </span>
+          </button>
         </th>
         {columns.map((col, c) => (
           <td
@@ -1067,7 +1121,7 @@ function RowGroup({
           <YouthTotals totals={totals} label={`${f.group.title}: `} percentOnly />
         </td>
       </tr>
-      {children}
+      {!collapsed && children}
     </>
   );
 }
@@ -1532,6 +1586,7 @@ function CellBar({
   canEdit,
   columnSelected,
   actions,
+  specials,
 }: {
   kind: GridKind;
   flat: FlatRow[];
@@ -1544,6 +1599,7 @@ function CellBar({
   /** Adultos: a coluna inteira de um lançamento (clique na data). */
   columnSelected: boolean;
   actions: React.ReactNode;
+  specials?: React.ReactNode;
 }) {
   let text: React.ReactNode = canEdit ? "Clique numa célula e digite a marca" : "Seu acesso é de Consulta: só vê.";
   let hint: React.ReactNode = canEdit ? (
@@ -1552,12 +1608,10 @@ function CellBar({
       {kind === "jovens" ? "· clique no sábado para selecionar a coluna" : "· clique na data para editar a atividade"}
     </>
   ) : null;
-  let datesShortcut = canEdit && kind === "adultos";
   if (active && rect && flat[active.r]) {
     const many = rect.r0 !== rect.r1 || rect.c0 !== rect.c1;
     const people = rect.r1 - rect.r0 + 1;
     const dates = rect.c1 - rect.c0 + 1;
-    if (many) datesShortcut = false;
     if (columnSelected) {
       text = (
         <>
@@ -1614,20 +1668,9 @@ function CellBar({
         {hint && <span className="text-muted-foreground"> · {hint}</span>}
       </p>
       {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
-      {datesShortcut && (
-        // abre o mesmo calendário do botão "Datas" do cabeçalho, logo acima, do mesmo lado
-        <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
-          Novas datas:
-          <Button
-            variant="outline"
-            onClick={() => document.querySelector<HTMLElement>("[data-session-dates]")?.click()}
-          >
-            <IconCalendarPlus data-icon="inline-start" aria-hidden />
-            Datas
-          </Button>
-        </span>
-      )}
-      <span className="ml-auto w-16 shrink-0 text-right text-muted-foreground" role="status">
+      {/* avisos que filtram a grade: sempre à direita, no mesmo lugar */}
+      {specials && <div className="ml-auto flex flex-wrap items-center gap-1.5">{specials}</div>}
+      <span className={cn("w-16 shrink-0 text-right text-muted-foreground", !specials && "ml-auto")} role="status">
         {status}
       </span>
     </div>

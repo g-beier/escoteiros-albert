@@ -12,12 +12,15 @@ export function AttentionLink({
   href,
   icon,
   active = false,
+  tone = "caution",
   title,
   children,
 }: {
   href: string;
   icon: ReactNode;
   active?: boolean;
+  /** `urgent`: vermelho suave (como o selo "Vencido"), para o que já venceu ou vence nos próximos dias. */
+  tone?: "caution" | "urgent";
   title?: string;
   children: ReactNode;
 }) {
@@ -29,6 +32,9 @@ export function AttentionLink({
       className={cn(
         "inline-flex h-7 items-center gap-1.5 rounded-full border border-caution-line bg-caution-soft pr-2 pl-2.5 text-xs font-semibold text-caution no-underline transition-colors hover:bg-[color-mix(in_oklch,var(--color-caution-soft),var(--color-caution)_10%)] pointer-coarse:h-9 [&_svg]:size-4 [&_svg]:shrink-0",
         active && "border-caution",
+        // o mesmo vermelho suave do selo "Vencido" (Badge destructive), não um bloco cheio
+        tone === "urgent" && "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20",
+        tone === "urgent" && active && "border-destructive",
       )}
     >
       {icon}

@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { IconAdjustmentsHorizontal, IconFilterOff, IconSearch, IconX } from "@tabler/icons-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { IconAdjustmentsHorizontal, IconFilterOff, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@geas/ui/components/dialog";
-import { Input } from "@geas/ui/components/input";
-import { cn } from "@geas/ui/lib/utils";
+import { FilterBar, SearchField } from "@geas/ui/components/filter-bar";
 import { COLUMN_RANGES, COLUMN_SORTS } from "@/components/finance/entry-tables";
 import type { EntryView } from "@/lib/finance/entry-rows";
 import { useDimension, useListParams, type FilterKey } from "./filter-options";
@@ -29,6 +28,7 @@ const FILTER_KEYS = [
   "ofx",
   "valor_de",
   "valor_ate",
+  "revisao",
 ] as const;
 
 type ChipItem = { key: string; label: React.ReactNode; title: string; clear: Record<string, null> };
@@ -152,11 +152,12 @@ function FiltersDialog({ view, count }: { view: EntryView; count: number }) {
 }
 
 /**
- * Barra acima da lista: busca, chips removíveis dos filtros ativos e "Limpar filtros". Os filtros ficam nos menus
+ * Barra acima da lista: busca, chips removíveis dos filtros ativos, os avisos que filtram (`specials`: para revisar,
+ * documentos pendentes, sem conta definida) e "Limpar filtros"; "Colunas" à direita. Os filtros ficam nos menus
  * dos cabeçalhos das colunas; abaixo de `lg`, também no botão "Filtros". Em Movimentações (sem colunas Associado e
  * Rubrica) esses filtros só chegam por link, e aparecem como chip.
  */
-export function EntryFilters({ view }: { view: EntryView }) {
+export function EntryFilters({ view, specials }: { view: EntryView; specials?: ReactNode }) {
   const { params, apply, pending } = useListParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,33 +183,30 @@ export function EntryFilters({ view }: { view: EntryView }) {
   }
 
   return (
-    <section aria-label="Filtros" aria-busy={pending} className="flex flex-wrap items-center gap-1.5">
-      <div className="relative min-w-48 flex-1 lg:max-w-sm">
-        <IconSearch
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          aria-label="Buscar por nome do lançamento, descrição, associado ou ID OFX"
-          className={cn("h-7 pl-7", q.trim() && "border-primary")}
-          placeholder="Buscar nome, descrição, associado ou ID OFX"
-          value={q}
-          onChange={(e) => onSearch(e.target.value)}
-        />
-      </div>
+    <FilterBar
+      aria-busy={pending}
+      end={
+        <div className="max-md:hidden">
+          <ColumnsMenu />
+        </div>
+      }
+    >
+      <SearchField
+        label="Buscar por nome do lançamento, descrição, associado ou ID OFX"
+        placeholder="Buscar nome, descrição, associado ou ID OFX"
+        value={q}
+        onChange={(e) => onSearch(e.target.value)}
+      />
       <FiltersDialog view={view} count={chips.length} />
       {chips.map((chip) => (
         <Chip key={chip.key} label={chip.label} title={chip.title} onRemove={() => apply(chip.clear)} />
       ))}
+      {specials}
       {active && (
         <Button variant="ghost" onClick={clear}>
           <IconFilterOff data-icon="inline-start" /> Limpar filtros
         </Button>
       )}
-      <div className="ml-auto max-md:hidden">
-        <ColumnsMenu />
-      </div>
-    </section>
+    </FilterBar>
   );
 }

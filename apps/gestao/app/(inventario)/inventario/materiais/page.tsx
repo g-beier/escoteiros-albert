@@ -9,7 +9,7 @@ import {
   IconPrinter,
   IconShoppingBag,
 } from "@tabler/icons-react";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -192,9 +192,10 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     return materialsHref({ ...params, ordem: key, dir: dir === "asc" ? undefined : dir });
   };
   const sortProps = (key: SortKey) => ({ active: state.sort === key, dir: state.dir, href: sortHref(key) });
-  const tabs = [
-    { href: hrefFor(), label: "Todos", active: showAll },
-    ...roots.map((row) => ({ href: hrefFor(row.id), label: row.name, active: root?.id === row.id })),
+  // Filtro de divisão: as raízes; a subdivisão aberta por um subtítulo entra como opção, com o caminho.
+  const divisionOptions = [
+    ...roots.map((row) => ({ value: row.id, label: row.name })),
+    ...(selected && selected.depth > 0 ? [{ value: selected.id, label: selected.path }] : []),
   ];
   const heading = showAll
     ? "Todas as divisões"
@@ -262,17 +263,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
           title="Materiais"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Materiais" }]}
           description="Tudo o que o grupo tem, por divisão: um material em várias divisões aparece em cada uma, com a quantidade de lá."
-          notices={
-            toReview > 0 && (
-              <AttentionLink
-                href="/inventario/movimentacoes?revisao=para_revisar"
-                icon={<IconClipboardCheck />}
-                title="Movimentações ainda não revisadas"
-              >
-                {toReview} para revisar
-              </AttentionLink>
-            )
-          }
           actions={
             <>
               {/* PDF de conferência da aba atual (Todos ou a divisão), com a ordem escolhida e colunas para contar à mão. */}
@@ -293,8 +283,23 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             </>
           }
         >
-          <SectionTabs label="Divisões" tabs={tabs} />
-          <MaterialFilters families={familyOptions} columns={available} hidden={[...hidden]} />
+          <MaterialFilters
+            divisions={divisionOptions}
+            families={familyOptions}
+            columns={available}
+            hidden={[...hidden]}
+            specials={
+              toReview > 0 && (
+                <AttentionLink
+                  href="/inventario/movimentacoes?revisao=para_revisar"
+                  icon={<IconClipboardCheck />}
+                  title="Movimentações ainda não revisadas: abre Movimentações"
+                >
+                  {toReview} para revisar
+                </AttentionLink>
+              )
+            }
+          />
         </PageHeader>
         <SectionCard>
           <SectionHeader

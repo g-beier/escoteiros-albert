@@ -1,6 +1,8 @@
 import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { IconCalendarOff, IconStar, IconTimeline } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
 import { Link } from "@geas/ui/components/link";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
@@ -30,12 +32,38 @@ import { pageSession } from "@/lib/server/session";
 
 type Search = { situacao?: string; q?: string; ver?: string };
 
-const VIEWS = [
-  { value: "", label: "Todos" },
-  { value: "entregar", label: "Estrelas a entregar" },
-  { value: "lacunas", label: "Com lacunas" },
-  { value: "sem-periodo", label: "Sem período" },
-] as const;
+type Counted = { summary: LifeSummary; periods: readonly unknown[] };
+
+/** Recortes especiais (`?ver=`), um por vez: avisos que filtram na barra, com a contagem. */
+const VIEWS: {
+  value: string;
+  icon: React.ReactNode;
+  label: (n: number) => string;
+  title: string;
+  matches: (p: Counted) => boolean;
+}[] = [
+  {
+    value: "entregar",
+    icon: <IconStar />,
+    label: (n: number) => `${n} ${n === 1 ? "estrela a entregar" : "estrelas a entregar"}`,
+    title: "Só quem tem estrela a entregar",
+    matches: (p) => p.summary.pending !== null,
+  },
+  {
+    value: "lacunas",
+    icon: <IconTimeline />,
+    label: (n: number) => `${n} com lacunas`,
+    title: "Só quem tem tempo fora do grupo entre os períodos",
+    matches: (p) => p.summary.hasGaps,
+  },
+  {
+    value: "sem-periodo",
+    icon: <IconCalendarOff />,
+    label: (n: number) => `${n} sem período`,
+    title: "Só quem conta na vida escoteira e ainda não tem período registrado",
+    matches: (p) => p.periods.length === 0,
+  },
+];
 
 /**
  * Vida escoteira do grupo (substitui a planilha de linha do tempo): uma faixa por pessoa num eixo de anos comum, com
@@ -55,10 +83,10 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
   ]);
   const today = todayISO();
   const status = statusFilter(params.situacao);
-  const view = VIEWS.find((v) => v.value === params.ver)?.value ?? "";
+  const view = VIEWS.find((v) => v.value === params.ver);
 
   const functionsOf = Map.groupBy(functions, (fn) => fn.associate_id);
-  const people = all
+  const counted = all
     .filter((a) => (status === "todos" || (status === "ativos") === a.active) && matchesQuery(a.name, params.q))
     .map((a) => {
       const periods = data.periods.get(a.id) ?? [];
@@ -77,16 +105,8 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
         counts: periods.length > 0 || expectedBranch(a, functionsOf.get(a.id) ?? [], today) !== null,
       };
     })
-    .filter((p) => p.counts)
-    .filter(
-      (p) =>
-        view === "" ||
-        (view === "entregar"
-          ? p.summary.pending !== null
-          : view === "lacunas"
-            ? p.summary.hasGaps
-            : p.periods.length === 0),
-    );
+    .filter((p) => p.counts);
+  const people = view ? counted.filter((p) => view.matches(p)) : counted;
 
   const starts = people.flatMap((p) => p.periods.map((period) => period.started_on)).sort();
   const firstYear = Number((starts[0] ?? today).slice(0, 4));
@@ -98,7 +118,6 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
     (y) => (y - firstYear) % step === 0 || y === lastYear,
   );
   const pct = (year: number) => ((year - firstYear) / Math.max(1, lastYear - firstYear)) * 100;
-  const toDeliver = people.filter((p) => p.summary.pending).length;
 
   const hrefFor = (ver: string) => {
     const next = new URLSearchParams();
@@ -107,6 +126,21 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
     if (params.q) next.set("q", params.q);
     return next.size ? `/associados/vida-escoteira?${next}` : "/associados/vida-escoteira";
   };
+  const specials = VIEWS.map((v) => {
+    const count = counted.filter((p) => v.matches(p)).length;
+    const on = view?.value === v.value;
+    return on || count > 0 ? (
+      <AttentionLink
+        key={v.value}
+        href={hrefFor(on ? "" : v.value)}
+        icon={v.icon}
+        active={on}
+        title={on ? "Mostrar todos" : v.title}
+      >
+        {v.label(count)}
+      </AttentionLink>
+    ) : null;
+  });
 
   return (
     <div className="shell">
@@ -118,15 +152,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
           description="Tempo de atividade desde a promessa: jovens e voluntários. Clique no nome para a linha do tempo."
           actions={<ReportsDialog />}
         >
-          <SectionTabs
-            label="Filtro"
-            tabs={VIEWS.map((v) => ({
-              href: hrefFor(v.value),
-              label: v.value === "entregar" && toDeliver ? `${v.label} (${toDeliver})` : v.label,
-              active: v.value === view,
-            }))}
-          />
-          <AssociateFilters />
+          <AssociateFilters specials={specials} />
         </PageHeader>
 
         <SectionCard aria-labelledby="group-life-title" className="overflow-visible">

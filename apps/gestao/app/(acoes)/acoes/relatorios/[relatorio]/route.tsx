@@ -107,7 +107,15 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
         label: `${half}º semestre`,
         columns,
         notes,
-        rows: timelineRows({ columns, organizers: ctx.organizers, events: ctx.events, tasks, today: ctx.today, marks }),
+        rows: timelineRows({
+          columns,
+          organizers: ctx.organizers,
+          events: ctx.events,
+          tasks,
+          today: ctx.today,
+          marks,
+          branchOf: ctx.branchOf,
+        }),
       };
     });
     const legend = ctx.sections

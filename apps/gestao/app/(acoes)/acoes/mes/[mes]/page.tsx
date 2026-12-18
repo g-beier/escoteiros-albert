@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { AppHeader } from "@/components/tasks/app-header";
 import { ReviewNotices } from "@/components/tasks/review-notices";
 import { reviewQueue } from "@/lib/tasks/review";
-import { MonthPicker } from "@/components/tasks/month-picker";
+import { AcoesMonthPicker } from "@/components/tasks/month-picker";
 import { MonthBoard, type BoardBlock } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
@@ -136,31 +137,9 @@ export default async function MonthPage({
         <PageHeader
           title={title}
           crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Acompanhamento" }, { label: monthTitle(month) }]}
-          notices={
-            queue.toReview.length + queue.confirmEvents.length + queue.confirmChecks.length > 0 && (
-              <ReviewNotices
-                year={plan.year}
-                toConfirm={queue.confirmEvents.length + queue.confirmChecks.length}
-                toReview={queue.toReview.length}
-              />
-            )
-          }
-          tabs={
-            <SectionTabs
-              label="Agrupar"
-              tabs={[
-                {
-                  href: `${path}${query({ agrupar: null })}`,
-                  label: "Por responsável",
-                  active: byResponsible,
-                },
-                { href: `${path}${query({ agrupar: "tipo" })}`, label: "Por tipo", active: !byResponsible },
-              ]}
-            />
-          }
           actions={
             <>
-              <MonthPicker month={month} months={months} query={query({})} />
+              <AcoesMonthPicker month={month} months={months} query={query({})} />
               <ReportsMenu
                 query={{
                   mes: query({ mes: monthSlug(month) }).slice(1),
@@ -182,12 +161,28 @@ export default async function MonthPage({
               : "Você pode consultar o acompanhamento."
           }
         >
-          <TaskFilters />
+          <TaskFilters
+            groupParam="agrupar"
+            groupings={[
+              { value: "responsavel", label: "Responsável" },
+              { value: "tipo", label: "Tipo" },
+            ]}
+            specials={
+              <ReviewNotices
+                year={plan.year}
+                toConfirm={queue.confirmEvents.length + queue.confirmChecks.length}
+                toReview={queue.toReview.length}
+              />
+            }
+          />
         </PageHeader>
         {(onlyMine || search.q?.trim()) && blocks.every((block) => block.cards.length === 0) ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            Nenhuma ação encontrada neste mês. Ajuste ou limpe os filtros para ampliar a busca.
-          </p>
+          <div className="surface">
+            <EmptyState
+              title="Nenhuma ação com esses filtros neste mês."
+              description="Ajuste ou limpe os filtros para ampliar a busca."
+            />
+          </div>
         ) : (
           <MonthBoard
             canReview={member.tasks.canReview}

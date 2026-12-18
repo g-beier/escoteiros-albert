@@ -159,7 +159,7 @@ function Page({
             <View style={[styles.lanes, { width: colW * page.columns.length, height: lanes * LANE_H }]}>
               {row.lanes.flatMap((lane, li) =>
                 lane.flatMap((item) => {
-                  const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
+                  const fill = item.fill;
                   const top = li * LANE_H + 0.6 * MM;
                   const parts = [];
                   // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim (só as semanas do

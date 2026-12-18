@@ -6716,6 +6716,7 @@ begin
         perform public.task_pending_set('evento', v_saved, array(select jsonb_array_elements_text(r->'pending_fields')));
       end if;
       if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
+      if r ? 'color' then perform public.task_event_color_set(v_saved, nullif(r->>'color', '')); end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
       raise exception '%', public.err('acoes_eventos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -12591,6 +12592,8 @@ CREATE TABLE public.task_events (
     outcome_by uuid,
     outcome_at timestamp with time zone,
     import_code text,
+    color text,
+    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
     CONSTRAINT task_events_link CHECK ((char_length(link) <= 500)),
@@ -12928,6 +12931,30 @@ begin
     jsonb_build_object('name', p_name, 'commemorative', p_commemorative));
   return saved;
 exception when unique_violation then raise exception 'ja_existe_um_orgao_com_esse_nome';
+end;
+$$;
+
+
+--
+-- Name: task_event_color_set(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_event_color_set(p_id uuid, p_color text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Cor do evento no Calendário; vazia = a do responsável pela ação do evento. Função própria (não task_event_save):
+-- salvar o evento ou reimportar o CSV sem a coluna não apaga a cor escolhida.
+declare clean text := nullif(trim(coalesce(p_color, '')), ''); e public.task_events%rowtype;
+begin
+  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+    raise exception 'cor_de_evento_invalida';
+  end if;
+  e := public.task_event_for_edit(p_id);
+  if e.color is not distinct from clean then return; end if;
+  update public.task_events set color = clean, updated_at = now() where id = e.id;
+  perform public.tasks_audit(e.group_id, 'task_event.updated', 'task_event', e.id,
+    jsonb_build_object('before', jsonb_build_object('color', e.color), 'after', jsonb_build_object('color', clean)));
 end;
 $$;
 
@@ -16154,7 +16181,8 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
            FROM public.task_event_parts p_1
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS parts,
     e.review_status,
-    e.outcome
+    e.outcome,
+    e.color
    FROM ((public.task_events e
      JOIN public.task_plans p ON ((p.id = e.plan_id)))
      JOIN public.task_organizers o ON ((o.id = e.organizer_id)));
@@ -24560,6 +24588,8 @@ GRANT ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_n
 
 REVOKE ALL ON FUNCTION public.task_pending_set(p_kind text, p_id uuid, p_fields text[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_pending_set(p_kind text, p_id uuid, p_fields text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_event_color_set(p_id uuid, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_color_set(p_id uuid, p_color text) TO authenticated;
 
 
 --

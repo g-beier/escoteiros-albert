@@ -365,6 +365,8 @@ export type EventRow = {
   toReview: boolean;
   /** Realização confirmada depois da data (050); null = previsto. */
   outcome: EventOutcome | null;
+  /** Cor no Calendário escolhida no evento; null = a do responsável pela ação do evento. */
+  color: AreaColor | null;
 };
 
 export type EventOutcome = "realizado" | "cancelado";

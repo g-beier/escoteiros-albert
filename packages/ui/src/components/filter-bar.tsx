@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Toggle } from "@geas/ui/components/toggle";
 import { cn } from "@geas/ui/lib/utils";
 
 /**
@@ -83,5 +84,42 @@ export function FilterField({
       </Label>
       {children}
     </div>
+  );
+}
+
+/**
+ * Filtro rápido de alternar na barra ("Para revisar 3", "Provisório 1"): um `Toggle` contorno com a contagem ao
+ * lado, sempre no mesmo lugar da barra. Sem nada a mostrar (0) e desligado, fica desabilitado em vez de sumir, para a
+ * barra não mudar de forma. `tone="caution"`: a contagem em âmbar, quando há algo vencido ou vencendo.
+ */
+export function FilterToggle({
+  count,
+  tone,
+  children,
+  pressed,
+  disabled,
+  className,
+  ...props
+}: ComponentProps<typeof Toggle> & { count?: number; tone?: "caution" }) {
+  return (
+    <Toggle
+      variant="outline"
+      pressed={pressed}
+      disabled={disabled ?? (!pressed && count === 0)}
+      className={cn("gap-1.5 pointer-coarse:h-9", className)}
+      {...props}
+    >
+      {children}
+      {count !== undefined && (
+        <span
+          className={cn(
+            "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 num text-[11px] leading-none font-semibold text-foreground group-aria-pressed/toggle:bg-primary-foreground/20 group-aria-pressed/toggle:text-primary-foreground",
+            tone === "caution" && "bg-caution-soft text-caution",
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </Toggle>
   );
 }

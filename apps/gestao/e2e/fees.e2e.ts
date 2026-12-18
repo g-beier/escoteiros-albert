@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { cleanupE2eGroup, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
-import { uniqueName } from "./support/entries";
+import { chooseOption, uniqueName } from "./support/entries";
 import { FEE_SUGGESTIONS_ENABLED } from "../lib/features";
 
 // Mensalidades › Controle (018–022): rubrica de mensalidade em Configurações, pagamento lançado com o associado
@@ -65,9 +65,9 @@ test("mensalidades: sugestão do lançamento, confirmar, marcar, limpar e isenta
   await searchAssociate(page, "abril", "pagamento a confirmar");
 
   // agrupar por responsável financeiro: jovem sem responsável cadastrado fica no grupo próprio, no fim
-  await page.getByRole("button", { name: "Agrupar por responsável" }).click();
+  await chooseOption(page, "Agrupar por", "Responsável");
   await expect(page.getByRole("button", { name: /^Sem responsável financeiro/ })).toBeVisible();
-  await page.getByRole("button", { name: "Agrupar por responsável" }).click();
+  await chooseOption(page, "Agrupar por", "Nada");
   await expect(page.getByRole("button", { name: /^Sem responsável financeiro/ })).toHaveCount(0);
 
   if (FEE_SUGGESTIONS_ENABLED) {

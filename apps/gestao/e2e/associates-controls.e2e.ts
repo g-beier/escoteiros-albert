@@ -104,21 +104,17 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
   await dialog.getByRole("button", { name: "Salvar situação" }).click();
   await expect(page.getByText("Situação salva: OK.")).toBeVisible();
   await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: OK$`, "i"));
-  await expect(page.getByRole("button", { name: "Só pendências" })).toBeVisible();
 
-  // ocultar a Comunicação esconde as colunas dela e fica na URL, mantendo a busca
-  const hide = page.getByRole("group", { name: "Ocultar diretoria" });
-  await hide.getByRole("button", { name: "Comunicação" }).click();
+  // a faixa da Comunicação recolhe a diretoria: os itens saem e fica a sigla no fim, e fica na URL com a busca
+  const communication = page.getByRole("link", { name: "Comunicação", exact: true });
+  await expect(communication).toHaveAttribute("aria-expanded", "true");
+  await communication.click();
   await expect(page).toHaveURL(/ocultar=comunicacao/);
   await expect(page).toHaveURL(/q=/);
   await expect(matrixCell(page, youth)).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Comunicação", exact: true })).toHaveCount(0);
-  await expect(hide.getByRole("button", { name: "Comunicação" })).toHaveAttribute("aria-pressed", "true");
-  // a aba Adultos mantém o ocultar
-  await expect(
-    page.getByRole("navigation", { name: "Público" }).getByRole("link", { name: "Adultos" }),
-  ).toHaveAttribute("href", /ocultar=comunicacao/);
-  await hide.getByRole("button", { name: "Comunicação" }).click();
+  await expect(page.getByRole("columnheader", { name: "Diretorias recolhidas" })).toContainText("DC");
+  await expect(communication).toHaveAttribute("aria-expanded", "false");
+  await communication.click();
   await expect(page).not.toHaveURL(/ocultar=/);
   await expect(matrixCell(page, youth)).toBeVisible();
 
@@ -128,15 +124,16 @@ test("item de controle, situação na matriz e desligamento com a remover", asyn
     page.getByRole("table", { name: "Controle de dados do associado" }).getByRole("row").filter({ hasText: item }),
   ).toContainText("grupo da seção");
 
-  // desligar: o item vira "a remover", visível com "Incluir desligados"
+  // desligar: o item vira "a remover", visível na situação "Desligados"
   await leaveFromProfile(page);
   // o assistente mostra a instrução do item ao lado do acesso a remover
   await expect(page.getByRole("region", { name: item })).toContainText("Sair pelo app do canal");
   await page.goto(matrixUrl("jovens", youth));
   await expect(matrixCell(page, youth)).toHaveCount(0);
-  await page.getByRole("button", { name: "Incluir desligados" }).click();
+  await chooseOption(page, "Situação", "Desligados");
   await expect(matrixCell(page, youth)).toHaveAccessibleName(new RegExp(`${youth}: A remover$`, "i"));
-  await page.getByRole("button", { name: "Só pendências" }).click();
+  await page.getByRole("link", { name: /pendência/ }).click();
+  await expect(page).toHaveURL(/pendencias=1/);
   await expect(matrixCell(page, youth)).toBeVisible();
 });
 
@@ -153,14 +150,16 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   await expect(matrixCell(page, adult)).toHaveAccessibleName(new RegExp(`${adult}: Sem registro$`, "i"));
   await expect(page.getByRole("rowheader").filter({ hasText: adult })).toContainText("Sem função");
 
-  const groupOf = async () => {
+  // lista: uma tabela só; ramo, seção e função em colunas próprias
+  const rowOf = async () => {
     await page.goto(`/associados?ramo=adulto&q=${encodeURIComponent(adult)}`);
-    // na aba Adultos, um cartão por função: o nome da tabela (legenda) é a função
-    const table = page.getByRole("table").filter({ has: page.getByRole("link", { name: adult }) });
-    await expect(table).toHaveCount(1);
-    return table;
+    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: adult }) });
+    await expect(row).toHaveCount(1);
+    return row;
   };
-  await expect(await groupOf()).toHaveAccessibleName("Sem função");
+  const before = await rowOf();
+  await expect(before).toContainText("Adulto");
+  await expect(before).not.toContainText("Escotista");
 
   await page.goto(detail);
   await page.getByRole("button", { name: "Adicionar função" }).click();
@@ -184,9 +183,10 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   await expect(page.getByText("Função salva.")).toBeVisible();
   await expect(functionsTable).toContainText("Escotista: Assistente de seção");
 
-  // na lista, entre os escotistas, com a seção; e contado na seção
-  await expect(await groupOf()).toHaveAccessibleName("Escotistas");
-  await expect(page.getByRole("row").filter({ has: page.getByRole("link", { name: adult }) })).toContainText(troop);
+  // na lista, com a função e a seção em que atua; e contado na seção
+  const after = await rowOf();
+  await expect(after).toContainText("Escotista");
+  await expect(after).toContainText(troop);
   await page.goto("/associados/configuracoes/secoes");
   const troopRow = page.getByRole("row").filter({ has: page.getByRole("button", { name: `Editar ${troop}` }) });
   await expect(troopRow.getByRole("cell").nth(1)).toHaveText(/^0(\/\d+)?$/); // jovens (com o limite da seção: "0/32")

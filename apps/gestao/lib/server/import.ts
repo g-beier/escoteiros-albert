@@ -280,7 +280,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           order by starts_on, position) from public.task_event_parts where event_id = e.id), '[]'),
         'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', starts_on, 'endsOn', ends_on) order by starts_on)
           from public.task_event_alternatives where event_id = e.id), '[]'),
-        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome))
+        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color))
         from public.task_events e where e.group_id = ${groupId}), '{}') as events,
       coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending`,
     ),

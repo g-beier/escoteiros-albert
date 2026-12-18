@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -12,15 +12,24 @@ import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
 const situations = Object.entries(TASK_STATE_LABELS).map(([value, label]) => ({ value, label }));
 
 /**
- * Busca, situação e "Só as minhas" (filtros, que "Limpar filtros" desfaz) e, à direita, o agrupamento da lista
- * (`groupings`, parâmetro `ver`; o primeiro é o padrão e não vai na URL). Agrupar não é filtro: muda só a arrumação.
+ * Busca, situação e "Só as minhas" (filtros, que "Limpar filtros" desfaz), depois os avisos que filtram ou levam à
+ * revisão (`specials`, `AttentionLink`) e, à direita, o agrupamento da lista (`groupings`, parâmetro `groupParam`,
+ * padrão `ver`; o primeiro é o padrão e não vai na URL). Agrupar não é filtro: muda só a arrumação.
  */
 export function TaskFilters({
   showSituation = false,
   groupings,
+  groupParam = "ver",
+  specials,
+  kinds,
 }: {
   showSituation?: boolean;
+  /** Opções do filtro Tipo (`tipo`); sem elas o filtro não aparece. */
+  kinds?: { value: string; label: string }[];
   groupings?: { value: string; label: string }[];
+  groupParam?: string;
+  /** Avisos (`AttentionLink`: a definir, a confirmar, para revisar), depois dos filtros e antes de "Limpar filtros". */
+  specials?: ReactNode;
 }) {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
@@ -35,8 +44,10 @@ export function TaskFilters({
   const situation = showSituation
     ? (situations.find((option) => option.value === params.get("situacao"))?.value ?? "")
     : "";
-  const active = Boolean(text.trim() || query || mine || situation);
-  const grouping = groupings?.find((g) => g.value === params.get("ver"))?.value ?? groupings?.[0]?.value ?? "";
+  const toDefine = params.get("definir") === "1";
+  const kind = kinds?.find((option) => option.value === params.get("tipo"))?.value ?? "";
+  const active = Boolean(text.trim() || query || mine || situation || toDefine || kind);
+  const grouping = groupings?.find((g) => g.value === params.get(groupParam))?.value ?? groupings?.[0]?.value ?? "";
 
   if (query !== currentQuery) {
     setCurrentQuery(query);
@@ -75,7 +86,9 @@ export function TaskFilters({
               value={grouping}
               options={groupings}
               className="w-36"
-              onValueChange={(value) => apply({ q: text.trim(), ver: value === groupings[0].value ? "" : value })}
+              onValueChange={(value) =>
+                apply({ q: text.trim(), [groupParam]: value === groupings[0].value ? "" : value })
+              }
             />
           </FilterField>
         )
@@ -87,6 +100,18 @@ export function TaskFilters({
         value={text}
         onChange={(event) => search(event.target.value)}
       />
+      {kinds && (
+        <FilterField label="Tipo" htmlFor="task-filter-kind">
+          <OptionSelect
+            id="task-filter-kind"
+            value={kind}
+            options={kinds}
+            emptyLabel="Todos"
+            className="w-40"
+            onValueChange={(value) => apply({ q: text.trim(), tipo: value })}
+          />
+        </FilterField>
+      )}
       {showSituation && (
         <FilterField label="Situação" htmlFor="task-filter-situation">
           <OptionSelect
@@ -106,12 +131,19 @@ export function TaskFilters({
       >
         Só as minhas
       </Toggle>
+      {specials}
       {active && (
         <Button
           variant="ghost"
           onClick={() => {
             setText("");
-            apply({ q: "", minhas: "", ...(showSituation ? { situacao: "" } : {}) });
+            apply({
+              q: "",
+              minhas: "",
+              definir: "",
+              ...(kinds ? { tipo: "" } : {}),
+              ...(showSituation ? { situacao: "" } : {}),
+            });
           }}
         >
           <IconFilterOff data-icon="inline-start" /> Limpar filtros

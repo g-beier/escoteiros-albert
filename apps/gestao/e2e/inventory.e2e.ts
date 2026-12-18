@@ -142,21 +142,21 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await expect(history).toContainText("Consumo");
   await expect(page.getByLabel("Abaixo do mínimo")).toBeVisible();
 
-  // lista por local: sem divisão escolhida, a aba é "Todos" (a primeira); a divisão filtra
+  // lista por local: sem divisão escolhida, todas as divisões; o filtro "Divisão" da barra escolhe uma
   await page.goto("/inventario/materiais");
-  const tabs = page.getByRole("navigation", { name: "Divisões" });
-  await expect(tabs.getByRole("link").first()).toHaveText("Todos");
-  await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+  const filters = page.getByRole("region", { name: "Filtros" });
+  await expect(filters.getByLabel("Divisão", { exact: true })).toHaveText(/Todas/);
   await expect(page.getByRole("heading", { name: "Todas as divisões" })).toBeVisible();
-  await tabs.getByRole("link", { name: root }).click();
+  await chooseOption(page, "Divisão", root, filters);
   await expect(page).toHaveURL(/divisao=[0-9a-f-]{36}/);
   await expect(page.getByRole("link", { name: lotMaterial })).toBeVisible();
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   const line = page.getByRole("row").filter({ has: page.getByRole("link", { name: lotMaterial }) });
   await expect(line).toContainText("6");
   await page.goto("/inventario/movimentacoes?tipo=transferencia");
+  // transferência: origem em cima, "→ destino" embaixo (sem espaço no texto)
   await expect(page.getByRole("table", { name: "Movimentações do inventário" })).toContainText(
-    `${root} → ${root} › ${sub}`,
+    new RegExp(`${root}\\s*→\\s*${root} › ${sub}`),
   );
   await page.goto("/inventario/movimentacoes?tipo=baixa");
   await expect(page.getByRole("table", { name: "Movimentações do inventário" })).toContainText(lotMaterial);

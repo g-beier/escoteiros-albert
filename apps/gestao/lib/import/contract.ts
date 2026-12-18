@@ -301,6 +301,18 @@ export const BOOKING_STATUS_CHOICES: readonly Choice[] = [
   { value: "confirmado", label: "confirmado", aliases: ["confirmada"] },
 ];
 
+/** Cores da paleta (`lib/fill-colors.ts`), pelo nome sem acento; o acento também vale. */
+export const FILL_COLOR_CHOICES: readonly Choice[] = [
+  { value: "amarelo", label: "amarelo" },
+  { value: "verde", label: "verde" },
+  { value: "grena", label: "grena", aliases: ["grená"] },
+  { value: "vermelho", label: "vermelho" },
+  { value: "azul", label: "azul" },
+  { value: "lilas", label: "lilas", aliases: ["lilás"] },
+  { value: "laranja", label: "laranja" },
+  { value: "cinza", label: "cinza" },
+];
+
 export const EVENT_OUTCOME_CHOICES: readonly Choice[] = [
   { value: "realizado", label: "realizado", aliases: ["realizada", "aconteceu"] },
   { value: "cancelado", label: "cancelado", aliases: ["cancelada"] },
@@ -3066,6 +3078,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Evento do grupo que já passou: realizado ou cancelado.",
         example: "",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: list(FILL_COLOR_CHOICES),
+        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3090,6 +3109,7 @@ export const FILES: readonly FileSpec[] = [
         "datas alternativas",
         "a definir",
         "resultado",
+        "cor",
       ],
       rows: [
         [
@@ -3114,6 +3134,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3131,6 +3152,7 @@ export const FILES: readonly FileSpec[] = [
           "08/02/2027",
           "",
           "não",
+          "",
           "",
           "",
           "",

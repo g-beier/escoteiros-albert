@@ -221,6 +221,8 @@ export type StateTaskEvent = {
   alternatives?: { startsOn: string; endsOn: string | null }[];
   pendingFields?: string[];
   outcome?: string | null;
+  /** Cor no Calendário escolhida no evento (null = a do responsável). */
+  color?: string | null;
 };
 export type StateTask = {
   id: string;

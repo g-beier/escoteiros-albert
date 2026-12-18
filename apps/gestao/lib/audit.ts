@@ -1,3 +1,4 @@
+import { FILL_COLOR_LABELS } from "@/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
@@ -345,6 +346,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   value_kind: { situacao: "Situação", ano: "Ano", data: "Data" },
   movement: MOVEMENT_LABELS,
   outcome: { realizado: "Realizado", cancelado: "Cancelado", concluida: "Concluída", desistencia: "Desistência" },
+  // cor de área, de divisão e de evento (vazia: a automática)
+  color: FILL_COLOR_LABELS,
   flow: enrollmentFlowLabels,
   modality: { provisorio: "Provisório", definitivo: "Definitivo" },
   key: ENROLLMENT_CHECK_LABELS,

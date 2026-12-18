@@ -176,6 +176,19 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
   await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
+  // cor do bloco: sem escolha, a do responsável (DME, azul); escolhida no evento, a escolhida (lilás)
+  const blockColors = () =>
+    page
+      .getByRole("button", { name: /^E2E Acampamento de teste, / })
+      .locator("..")
+      .locator("[style*=background]")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+  await expect.poll(blockColors).toContain("rgb(164, 200, 248)");
+  psql(`update public.task_events set color = 'lilas' where title = 'E2E Acampamento de teste';`);
+  await page.reload();
+  await expect.poll(blockColors).toContain("rgb(217, 194, 247)");
+  psql(`update public.task_events set color = null where title = 'E2E Acampamento de teste';`);
+  await page.reload();
   // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, "Acompanhar ação", e "Ver evento" leva à linha dele
   await expect(page.getByLabel("Ano", { exact: true })).toContainText(String(year));
   await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
@@ -196,6 +209,12 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
+  // vista Acompanhamento: o mesmo recorte em cartões com a grade do ano; o Tipo é filtro da barra
+  await page.getByRole("navigation", { name: "Vista" }).getByRole("link", { name: "Acompanhamento" }).click();
+  await expect(page.getByRole("table", { name: "Acompanhamento: E2E Acampamento de teste" })).toBeVisible();
+  await chooseOption(page, "Tipo", "Contínua", page.getByRole("region", { name: "Filtros" }));
+  await expect(page).toHaveURL(/aba=acompanhamento.*tipo=continua|tipo=continua.*aba=acompanhamento/);
+  await expect(page.getByRole("table", { name: "Acompanhamento: E2E Acampamento de teste" })).toHaveCount(0);
   await page.goto(`/acoes/lista?ano=${year}&q=florestas+em+acao`);
   const action = page.getByRole("link", { name: "E2E Acampamento de teste" });
   await expect(action).toBeVisible();
@@ -256,8 +275,8 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
 test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await page.goto(`/acoes/eventos?ano=${year}`);
   const event = page.getByRole("row", { name: /E2E Acampamento de teste/ });
-  const organizer = (await event.getByRole("cell").nth(2).innerText()).trim();
-  const filters = page.getByRole("search", { name: "Filtros de eventos" });
+  const organizer = (await event.getByRole("cell").nth(4).innerText()).trim(); // Data, Evento, Local, Responsável, Órgão
+  const filters = page.getByRole("region", { name: "Filtros" });
   // "Novo" fica nas ações do cabeçalho, como nas outras telas; a linha de filtros cabe no celular
   const newButton = page.locator(".geas-page-header__actions").getByRole("button", { name: "Novo", exact: true });
   await expect(newButton).toBeVisible();
@@ -277,8 +296,8 @@ test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await expect(organizerFilter).toContainText("2 órgãos");
   await filters.getByLabel("De", { exact: true }).fill(eventDate);
   await filters.getByLabel("Até", { exact: true }).fill(eventDate);
-  await filters.getByRole("button", { name: "Filtrar" }).click();
-  await expect(page).toHaveURL(/de=\d{4}-\d{2}-\d{2}/);
+  // aplica na hora, sem botão "Filtrar"
+  await expect(page).toHaveURL(/ate=\d{4}-\d{2}-\d{2}/);
   expect(new URL(page.url()).searchParams.getAll("orgao")).toHaveLength(2);
   await expect(event).toBeVisible();
   await page.reload();
@@ -286,12 +305,29 @@ test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await expect(organizerFilter).toContainText("2 órgãos");
   await filters.getByLabel("De", { exact: true }).fill(`${eventMonth}-21`);
   await filters.getByLabel("Até", { exact: true }).fill("");
-  await filters.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page).not.toHaveURL(/ate=/);
   await expect(page.getByText("Nenhum evento com esses filtros.")).toBeVisible();
-  await filters.getByRole("link", { name: "Limpar filtros" }).click();
+  await filters.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(event).toBeVisible();
   await expect(filters.getByLabel("Buscar evento")).toHaveValue("");
   await expect(organizerFilter).toContainText("Todos os órgãos");
+
+  // "a definir": o local do evento e o responsável da ação que o acompanha aparecem na lista, cada um na sua célula
+  psql(`
+    update public.task_events set pending_fields = array['local'] where title = 'E2E Acampamento de teste';
+    update public.tasks set pending_fields = array['responsavel'] where title = 'E2E Acampamento de teste';
+  `);
+  await page.reload();
+  await expect(event.getByRole("cell").nth(2)).toContainText("a definir");
+  await expect(event.getByRole("cell").nth(3)).toContainText("a definir");
+  await filters.getByRole("link", { name: /a definir/ }).click();
+  await expect(page).toHaveURL(/definir=1/);
+  await expect(event).toBeVisible();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/160463375482/eventos-definir.png" });
+  psql(`
+    update public.task_events set pending_fields = '{}' where title = 'E2E Acampamento de teste';
+    update public.tasks set pending_fields = '{}' where title = 'E2E Acampamento de teste';
+  `);
 });
 
 test("quem só consulta as Ações não cadastra nem marca", async ({ browser }) => {

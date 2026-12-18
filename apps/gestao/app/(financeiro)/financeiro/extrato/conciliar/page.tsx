@@ -5,7 +5,10 @@ import {
   type BoardData,
   type LinkSet,
 } from "@/components/finance/reconciliation/reconciliation-board";
-import { ReconciliationFilters } from "@/components/finance/reconciliation/reconciliation-filters";
+import {
+  ReconciliationFilters,
+  ReconciliationPeriod,
+} from "@/components/finance/reconciliation/reconciliation-filters";
 import {
   byDateThenAmount,
   closingCheck,
@@ -212,7 +215,12 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           title="Extrato"
           crumbs={extratoCrumbs("conciliar")}
           tabs={<ExtratoTabs current="conciliar" accountId={account.id} />}
-          actions={<HowItWorks />}
+          actions={
+            <>
+              <ReconciliationPeriod accountId={account.id} from={period.from} to={period.to} />
+              <HowItWorks />
+            </>
+          }
           description="Ligue cada linha do extrato do banco ao lançamento correspondente, até o período fechar."
         >
           <ReconciliationFilters

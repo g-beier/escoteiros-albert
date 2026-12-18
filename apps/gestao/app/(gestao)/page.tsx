@@ -357,7 +357,7 @@ export default async function Home({
               module: "acoes" as const,
               count: tasks.overview.late.length,
               label: plural(tasks.overview.late.length, "ação atrasada", "ações atrasadas"),
-              href: "/acoes/lista",
+              href: "/acoes/lista?situacao=atrasada",
             },
             {
               module: "acoes" as const,

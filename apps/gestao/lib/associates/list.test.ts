@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionKind } from "./controls";
-import { byRegistration, cardSorts, listGroups, matchesQuery, nextCardSort, sortRows, withCardSort } from "./list";
+import {
+  listRows,
+  listSortParam,
+  matchesQuery,
+  nextListSort,
+  parseListSort,
+  rowSearchText,
+  searchText,
+  sortListRows,
+} from "./list";
 import type { AssociateProfile, ScoutBranch } from "./model";
 
 const person = (name: string, branch: ScoutBranch, section_id: string | null = null): AssociateProfile => ({
@@ -32,114 +41,103 @@ const kinds = new Map<string, Set<FunctionKind>>([
   ["Fábio", new Set(["dirigente"])],
   ["Gil", new Set(["honorifico", "comissao_fiscal"])],
 ]);
-const shape = (groups: ReturnType<typeof listGroups>) =>
-  groups.map((g) => `${g.level}:${g.label}(${g.count}):${g.rows.map((r) => r.name).join(",")}`);
+const scouterOf = new Map([["Eva", ["Tropa B"]]]);
+const names = (list: ReturnType<typeof listRows>) => list.map((row) => row.associate.name);
 
 describe("lista de associados", () => {
-  it("aba Todos: só por ramo, sem seções; adultos por função", () => {
-    expect(shape(listGroups(rows, "", kinds))).toEqual([
-      "root:Lobinho(1):Duda",
-      "root:Escoteiro(3):Ana,Bia,Caio",
-      "root:Adultos(3):",
-      "sub:Escotistas(1):Eva",
-      "sub:Diretores(2):Eva,Fábio",
-      "sub:Honoríficos(1):Gil",
-      "sub:Comissão Fiscal(1):Gil",
-    ]);
+  it("a busca acha pela seção, equipe, ramo e função, além do nome", () => {
+    const youth = { ...person("Ana", "lobinho", "a1"), section: "Alcateia", patrol: "Matilha Cinza" };
+    const list = listRows([youth, rows[4], rows[5]], kinds, new Map([["Eva", ["Alcateia"]]]));
+    const found = (q: string) => list.filter((row) => matchesQuery(rowSearchText(row), q)).map((r) => r.associate.name);
+    expect(found("alcateia")).toEqual(["Ana", "Eva"]);
+    expect(found("cinza")).toEqual(["Ana"]);
+    expect(found("lobinho")).toEqual(["Ana"]);
+    expect(found("diretor")).toEqual(["Eva", "Fábio"]);
+    expect(found("alcateia escotista")).toEqual(["Eva"]);
   });
-  it("aba de um ramo: um grupo só; Adultos só os subgrupos", () => {
-    expect(shape(listGroups(rows, "escoteiro", kinds))).toEqual(["root:Escoteiro(3):Ana,Bia,Caio"]);
-    expect(listGroups(rows, "adulto", kinds).map((g) => g.label)).toEqual([
-      "Escotistas",
-      "Diretores",
-      "Honoríficos",
-      "Comissão Fiscal",
-    ]);
-    expect(listGroups(rows, "adulto").map((g) => [g.label, g.count])).toEqual([["Sem função", 3]]);
-    expect(listGroups(rows, "senior")).toEqual([]);
+
+  it("separa os vínculos: ramo, seções, equipe e funções em campos próprios", () => {
+    const youth = { ...person("Ana", "escoteiro", "t1"), section: "Tropa A", patrol: "Lobo" };
+    const [ana, eva, gil] = listRows([youth, rows[4], rows[6]], kinds, scouterOf);
+    expect(ana).toMatchObject({ branch: "escoteiro", sections: ["Tropa A"], patrol: "Lobo", functions: [] });
+    expect(eva).toMatchObject({ branch: "adulto", sections: ["Tropa B"], patrol: null });
+    expect(eva.functions).toEqual(["escotista", "dirigente"]);
+    expect(gil.functions).toEqual(["honorifico", "comissao_fiscal"]);
   });
-  it("busca sem acento e sem maiúsculas", () => {
+  it("busca sem acento e sem maiúsculas, no nome e no apelido, todas as palavras", () => {
     expect(matchesQuery("José Antônio", "jose ANTO")).toBe(true);
+    expect(matchesQuery("José Antônio", "antonio jose")).toBe(true);
     expect(matchesQuery("Ana", "bia")).toBe(false);
     expect(matchesQuery("Ana", " ")).toBe(true);
-  });
-  it("divide os jovens em registro definitivo e provisório só quando há provisório", () => {
-    const youth = [person("Ana", "lobinho"), { ...person("Bia", "lobinho"), registration: "provisorio" as const }];
-    expect(shape(byRegistration("a1", [youth[0]]))).toEqual(["root:(1):Ana"]);
-    expect(shape(byRegistration("a1", youth))).toEqual([
-      "sub:Registro definitivo(1):Ana",
-      "sub:Registro provisório(1):Bia",
-    ]);
-    expect(shape(byRegistration("a1", [youth[1]]))).toEqual(["sub:Registro provisório(1):Bia"]);
+    expect(matchesQuery(searchText({ ...person("Mariana Souza", "lobinho"), nickname: "Manu" }), "manu")).toBe(true);
   });
 });
 
-describe("ordem dos cartões", () => {
-  const at = (name: string, birth: string | null, section: string | null, patrol: string | null) => ({
-    ...person(name, "escoteiro"),
-    birth_date: birth,
-    section,
-    patrol,
+describe("ordem da lista", () => {
+  const list = listRows(
+    [
+      { ...rows[0], section: "Tropa B", birth_date: "2012-01-01" },
+      { ...rows[1], section: "Tropa A", birth_date: "2013-01-01" },
+      rows[2],
+      { ...rows[3], section: "Alcateia", birth_date: "2016-01-01" },
+      rows[4],
+      rows[5],
+      rows[6],
+    ],
+    kinds,
+    scouterOf,
+  );
+  it("lê e escreve ?ordem=; a padrão (nome A→Z) não vai para a URL", () => {
+    expect(parseListSort(undefined)).toEqual({ field: "nome", dir: "asc" });
+    expect(parseListSort("secao-desc")).toEqual({ field: "secao", dir: "desc" });
+    expect(parseListSort("idade")).toEqual({ field: "nome", dir: "asc" });
+    expect(listSortParam({ field: "nome", dir: "asc" })).toBeNull();
+    expect(listSortParam({ field: "ramo", dir: "desc" })).toBe("ramo-desc");
+    expect(nextListSort({ field: "ramo", dir: "asc" }, "ramo")).toEqual({ field: "ramo", dir: "desc" });
+    expect(nextListSort({ field: "ramo", dir: "desc" }, "nome")).toEqual({ field: "nome", dir: "asc" });
   });
-  const card = [
-    at("Caio", "2013-05-01", "Tropa", "Águia"),
-    at("Ana", null, "Tropa", "Lobo"),
-    at("Bia", "2012-01-10", "Tropa", null),
-    at("Duda", "2012-01-10", "Tropa", "Águia"),
-  ];
-  const names = (rows: AssociateProfile[]) => rows.map((row) => row.name);
-
-  it("lê só valores conhecidos e deixa a padrão (nome crescente) fora da URL", () => {
-    const sorts = cardSorts([
-      "lobinho:nascimento-desc",
-      "Tropa Sênior:equipe",
-      "x:idade",
-      "y:nome",
-      "z:nome-desc",
-      ":nascimento",
+  it("ordena por nome, ramo (ordem dos ramos), seção e nascimento; vazios no fim nas duas direções", () => {
+    expect(names(sortListRows(list, { field: "nome", dir: "asc" }))).toEqual([
+      "Ana",
+      "Bia",
+      "Caio",
+      "Duda",
+      "Eva",
+      "Fábio",
+      "Gil",
     ]);
-    expect([...sorts]).toEqual([
-      ["lobinho", { field: "nascimento", dir: "desc" }],
-      ["Tropa Sênior", { field: "equipe", dir: "asc" }],
-      ["z", { field: "nome", dir: "desc" }],
+    expect(names(sortListRows(list, { field: "ramo", dir: "asc" }))).toEqual([
+      "Duda",
+      "Ana",
+      "Bia",
+      "Caio",
+      "Eva",
+      "Fábio",
+      "Gil",
     ]);
-    expect(withCardSort(sorts, "lobinho", { field: "nome", dir: "asc" })).toEqual([
-      "Tropa Sênior:equipe",
-      "z:nome-desc",
+    expect(names(sortListRows(list, { field: "secao", dir: "asc" }))).toEqual([
+      "Duda",
+      "Ana",
+      "Bia",
+      "Eva",
+      "Caio",
+      "Fábio",
+      "Gil",
     ]);
-    expect(withCardSort(sorts, "escoteiro", { field: "nascimento", dir: "desc" })).toContain(
-      "escoteiro:nascimento-desc",
-    );
-  });
-
-  it("o mesmo cabeçalho inverte a direção; outro começa crescente", () => {
-    expect(nextCardSort({ field: "nascimento", dir: "asc" }, "nascimento")).toEqual({
-      field: "nascimento",
-      dir: "desc",
-    });
-    expect(nextCardSort({ field: "nascimento", dir: "desc" }, "nascimento")).toEqual({
-      field: "nascimento",
-      dir: "asc",
-    });
-    expect(nextCardSort({ field: "nascimento", dir: "desc" }, "nome")).toEqual({ field: "nome", dir: "asc" });
-  });
-
-  it("ordena por nome, nascimento e seção › equipe nas duas direções, vazios sempre no fim", () => {
-    const asc = (field: "nome" | "nascimento" | "equipe") => ({ field, dir: "asc" as const });
-    const desc = (field: "nome" | "nascimento" | "equipe") => ({ field, dir: "desc" as const });
-    expect(names(sortRows(card, asc("nome")))).toEqual(["Ana", "Bia", "Caio", "Duda"]);
-    expect(names(sortRows(card, desc("nome")))).toEqual(["Duda", "Caio", "Bia", "Ana"]);
-    expect(names(sortRows(card, asc("nascimento")))).toEqual(["Bia", "Duda", "Caio", "Ana"]);
-    expect(names(sortRows(card, desc("nascimento")))).toEqual(["Caio", "Bia", "Duda", "Ana"]);
-    expect(names(sortRows(card, asc("equipe")))).toEqual(["Caio", "Duda", "Ana", "Bia"]);
-    expect(names(sortRows(card, desc("equipe")))).toEqual(["Ana", "Caio", "Duda", "Bia"]);
-    const scouter = { ...person("Eva", "adulto"), section: null };
-    expect(
-      names(
-        sortRows([at("Zé", null, null, null), scouter], asc("equipe"), (row) =>
-          row.id === "Eva" ? ["Alcateia"] : undefined,
-        ),
-      ),
-    ).toEqual(["Eva", "Zé"]);
+    expect(names(sortListRows(list, { field: "nascimento", dir: "desc" })).slice(0, 4)).toEqual([
+      "Duda",
+      "Ana",
+      "Bia",
+      "Caio",
+    ]);
+    expect(names(sortListRows(list, { field: "funcao", dir: "asc" }))).toEqual([
+      "Eva",
+      "Fábio",
+      "Gil",
+      "Ana",
+      "Bia",
+      "Caio",
+      "Duda",
+    ]);
   });
 });
