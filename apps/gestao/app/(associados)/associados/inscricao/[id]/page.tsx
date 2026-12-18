@@ -107,7 +107,10 @@ export default async function EnrollmentPage({
               canWrite: member.finance.canWrite,
               contacts: financeContacts,
               methods,
-              priceCents: settings?.amountCents ?? null,
+              priceCents:
+                (enrollment.flow === "inscricao" && enrollment.modality === "provisorio"
+                  ? settings?.provisionalAmountCents
+                  : settings?.amountCents) ?? null,
               configured: !!settings?.incomeCategoryId,
               launches,
             }}

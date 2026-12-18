@@ -136,7 +136,7 @@ export async function enrollAssociate(_previous: ActionResult, formData: FormDat
       controls,
     });
     revalidate();
-    target = `/associados/inscricao/${saved.enrollmentId}`;
+    target = `/associados/inscricao/${saved.enrollmentId}?passo=orientacao`;
   });
   if (result.error || !target) return result;
   redirect(target);
@@ -257,17 +257,13 @@ export async function makeDefinitive(_previous: ActionResult, formData: FormData
   });
 }
 
-/**
- * Conclui a inscrição ou registra a desistência. Inscrição provisória concluída abre a efetivação (o andamento
- * continua até o definitivo); a desistência leva ao assistente de desligamento.
- */
+/** Conclui a etapa atual ou registra a desistência, que leva ao assistente de desligamento. */
 export async function finishEnrollment(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   let target = "";
   const result = await runAction(associatesWriterOrError, async (member) => {
     const enrollment = await load(member, id(formData, "enrollmentId"));
     const outcome = text(formData, "outcome") === "desistencia" ? "desistencia" : "concluida";
-    const follow = outcome === "concluida" && enrollment.flow === "inscricao" && enrollment.modality === "provisorio";
-    await enrollments.finish(member.db, enrollment, outcome, follow);
+    await enrollments.finish(member.db, enrollment.id, outcome);
     revalidate();
     target =
       outcome === "desistencia"
@@ -283,10 +279,17 @@ export async function startEffectuation(_previous: ActionResult, formData: FormD
   let target = "";
   const result = await runAction(associatesWriterOrError, async (member) => {
     const associateId = id(formData, "associateId");
-    const existing = (await enrollments.ofAssociate(member.db, member.groupId, associateId)).find(
-      (e) => !e.finishedAt && e.flow === "efetivacao",
-    );
-    const enrollmentId = existing?.id ?? (await enrollments.startEffectuation(member.db, associateId, {}));
+    const history = await enrollments.ofAssociate(member.db, member.groupId, associateId);
+    const existing = history.find((e) => !e.finishedAt && e.flow === "efetivacao");
+    const inscription = history.find((e) => e.flow === "inscricao");
+    const enrollmentId =
+      existing?.id ??
+      (await enrollments.startEffectuation(
+        member.db,
+        associateId,
+        { medical_due_on: inscription?.medicalDueOn ?? null },
+        inscription?.origin,
+      ));
     revalidate();
     target = `/associados/inscricao/${enrollmentId}`;
   });

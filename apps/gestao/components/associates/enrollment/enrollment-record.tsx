@@ -1,5 +1,4 @@
 import { IconCheck, IconMinus } from "@tabler/icons-react";
-import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { cn } from "@geas/ui/lib/utils";
 import {
@@ -64,19 +63,28 @@ export function EnrollmentRecord({
         </dl>
       )}
       {steps.map((step) => (
-        <SectionCard key={step.id} aria-labelledby={`record-${step.id}`}>
-          <SectionHeader titleId={`record-${step.id}`} title={step.title} />
-          <ul className="m-0 grid list-none divide-y p-0">
+        <section key={step.id} aria-labelledby={`record-${step.id}`} className="grid gap-2">
+          <h2 id={`record-${step.id}`} className="m-0 text-sm font-semibold">
+            {step.title}
+          </h2>
+          <ul
+            role="list"
+            className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,var(--container-2xs)),1fr))] gap-2 p-0"
+          >
             {step.checks.map((check) => {
               const mark = enrollment.marks[check.key];
               return (
-                <li key={check.key} className="flex items-start gap-2 px-4 py-2 text-sm">
+                <li
+                  key={check.key}
+                  className="flex min-w-0 items-start gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+                >
                   {mark ? (
-                    <IconCheck className="mt-0.5 size-4 shrink-0 text-success" aria-label="feito" />
+                    <IconCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
                   ) : (
-                    <IconMinus className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="não marcado" />
+                    <IconMinus className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                   )}
-                  <span className="grid gap-0.5">
+                  <span className="grid min-w-0 gap-0.5 wrap-anywhere">
+                    <span className="sr-only">{mark ? "Feito" : "Não marcado"}</span>
                     <span className={cn(!mark && "text-muted-foreground")}>{check.label}</span>
                     {mark && (
                       <span className="text-xs text-muted-foreground">
@@ -89,7 +97,7 @@ export function EnrollmentRecord({
               );
             })}
           </ul>
-        </SectionCard>
+        </section>
       ))}
     </div>
   );

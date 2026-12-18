@@ -3,7 +3,7 @@ import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL, E2E_PREFIX } from "./support/env";
 
 // Assistente do POP 01 (/associados/inscricao), como o administrador E2E: inscrição provisória de um menor com a mãe
-// (cadastro, familiar e Controle de dados gravados juntos), andamento retomável, conclusão que abre a efetivação, e a
+// (cadastro, familiar e Controle de dados gravados juntos), andamento retomável, conclusão independente, e a
 // efetivação até o definitivo. Também: visitante não grava nada, seção lotada pede autorização, desligado vira retorno.
 // Seções e pessoas próprias, apagadas no fim.
 test.describe.configure({ mode: "serial" });
@@ -68,7 +68,7 @@ async function triage(page: Page, name: string, section: string, modality = "Pro
   if (modality !== "Visitante") await page.getByRole("radio", { name: new RegExp(section) }).check();
 }
 
-test("inscrição provisória de um menor: grava cadastro, mãe e Controle, retoma e abre a efetivação", async ({
+test("inscrição provisória de um menor: grava cadastro, mãe e Controle, retoma e conclui só o provisório", async ({
   page,
 }) => {
   await triage(page, youth, openSection);
@@ -99,7 +99,7 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
 
   await expect(page.getByRole("heading", { name: "Seção e cadastro" })).toBeVisible();
   await page.getByRole("button", { name: "Gravar a inscrição" }).click();
-  await expect(page).toHaveURL(/\/associados\/inscricao\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/associados\/inscricao\/[0-9a-f-]{36}\?passo=orientacao$/);
   await expect(page.getByRole("heading", { name: "Orientação inicial e finanças" })).toBeVisible();
 
   const id = associateId(youth);
@@ -128,7 +128,26 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   // pagamento do registro anotado no passo; sem a rubrica do registro configurada, diz onde configurar
   await expect(page.getByText("Falta escolher a rubrica de receita do registro em")).toBeVisible();
 
-  // Início lista a inscrição em andamento
+  const group = psql(`select group_id from public.associates where id = ${literal(id)};`);
+  const previous = psql(`select to_jsonb(s) from public.registration_settings s where group_id = ${literal(group)};`);
+  const income = psql(
+    `select id from public.categories where group_id = ${literal(group)} and kind = 'receita' and active and parent_id is not null order by code limit 1;`,
+  );
+  psql(`insert into public.registration_settings(group_id, amount_cents, provisional_amount_cents, income_category_id)
+    values (${literal(group)}, 5000, 2500, ${literal(income)})
+    on conflict (group_id) do update set amount_cents = 5000, provisional_amount_cents = 2500,
+      income_category_id = excluded.income_category_id;`);
+  try {
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Pagamento do registro" }).getByLabel("Valor pago")).toHaveValue(
+      "25,00",
+    );
+  } finally {
+    psql(`delete from public.registration_settings where group_id = ${literal(group)};
+      ${previous ? `insert into public.registration_settings select * from jsonb_populate_record(null::public.registration_settings, ${literal(previous)}::jsonb);` : ""}`);
+  }
+
+  // A primeira pendência é da Triagem, que pode ser assinalada na conclusão depois de gravar o cadastro.
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inscrições em andamento" })).toBeVisible();
   await page
@@ -136,10 +155,16 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
     .first()
     .click();
   await expect(page).toHaveURL(/\/associados\/inscricao\//);
+  await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Vaga na seção conferida" })).not.toBeChecked();
 
   await page.goto(`${page.url().split("?")[0]}?passo=comunicacao`);
   // concluir é um passo próprio, depois dos itens do último passo, com o botão no rodapé
   await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
+  const keyWarnings: string[] = [];
+  page.on("console", (message) => {
+    if (/unique "key"|same key/.test(message.text())) keyWarnings.push(message.text());
+  });
   await page.getByRole("button", { name: "Revisar e concluir" }).click();
   await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();
   // itens de qualquer passo, inclusive de antes do cadastro, se marcam aqui mesmo
@@ -147,22 +172,47 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await paxtu.check();
   await expect(paxtu).toBeChecked();
   await expect(page.getByRole("button", { name: "Imprimir" })).toBeVisible();
-  await page.getByRole("button", { name: "Concluir e abrir o registro definitivo" }).click();
+  await page.getByRole("button", { name: "Concluir", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
-  // a ficha mostra as duas etapas do POP 01: inscrição concluída, registro definitivo em andamento
-  const stages = page.getByRole("region", { name: "Inscrição pelo POP 01" }).getByRole("listitem");
-  await expect(stages.filter({ hasText: "Etapa 1: Inscrição" })).toContainText(/Concluída em/);
-  await expect(stages.filter({ hasText: "Etapa 2: Registro definitivo" })).toContainText(/Em andamento desde/);
+  expect(keyWarnings).toEqual([]);
+  // A ficha destaca a decisão sobre a continuidade e guarda a etapa concluída no histórico.
+  const registration = page.getByRole("region", { name: "Inscrição e registro" });
+  await expect(registration).toContainText("Aguardando confirmação da continuidade.");
+  const history = page.locator("#historico-inscricoes");
+  await expect(history).not.toHaveAttribute("open");
+  expect(
+    psql(
+      `select count(*) from public.associate_enrollments where associate_id = ${literal(id)} and flow = 'efetivacao';`,
+    ),
+  ).toBe("0");
   // quem lê o Financeiro vê as mensalidades na ficha; provisório não paga
   const fees = page.getByRole("region", { name: /^Mensalidades \d{4}$/ });
   await expect(fees.getByText("Registro provisório: não paga mensalidade até o registro definitivo.")).toBeVisible();
   await expect(fees.getByRole("link", { name: "Abrir em Mensalidades" })).toBeVisible();
+
+  await history.getByText("Histórico de inscrições").click();
+  await history.getByRole("link", { name: "Detalhes de inscrição provisória" }).click();
+  const checks = page.getByRole("region", { name: "Recepção e verificação prévia" }).getByRole("listitem");
+  await expect(checks).toHaveCount(2);
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [first, second] = await Promise.all([checks.first().boundingBox(), checks.last().boundingBox()]);
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    if (width === 320) {
+      expect(second!.y).toBeGreaterThan(first!.y);
+      expect(first!.x + first!.width).toBeLessThanOrEqual(width);
+    } else {
+      expect(second!.y).toBe(first!.y);
+      expect(second!.x).toBeGreaterThan(first!.x);
+    }
+  }
 });
 
 test("efetivação: tornar definitivo tira o prazo do provisório", async ({ page }) => {
   const id = associateId(youth);
   await page.goto(`/associados/${id}`);
-  await page.getByRole("link", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Iniciar registro definitivo" }).click();
   await expect(page.getByRole("heading", { name: "Continuidade após o provisório" })).toBeVisible();
   await page.getByRole("checkbox", { name: /Continuidade confirmada/ }).check();
 
@@ -223,6 +273,24 @@ test("efetivação: tornar definitivo tira o prazo do provisório", async ({ pag
       `select definitive_on = (now() at time zone 'America/Sao_Paulo')::date from public.associates where id = ${literal(id)};`,
     ),
   ).toBe("t");
+
+  const wizard = page.url().split("?")[0];
+  await page.goto(`/associados/${id}`);
+  await expect(page.getByRole("region", { name: "Inscrição e registro" })).toContainText(
+    "Registro definitivo em andamento",
+  );
+  await page.getByRole("link", { name: "Retomar", exact: true }).click();
+  await expect(page).toHaveURL(wizard);
+  await page.goto(`${wizard}?passo=conclusao`);
+  await page.getByRole("button", { name: "Concluir", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
+  await expect(page.getByRole("region", { name: "Inscrição e registro" })).toHaveCount(0);
+  const history = page.locator("#historico-inscricoes");
+  await expect(history).not.toHaveAttribute("open");
+  await expect(page.locator("main").locator("> :last-child")).toHaveAttribute("id", "historico-inscricoes");
+  await history.getByText("Histórico de inscrições").click();
+  await expect(history.getByRole("link", { name: "Detalhes de registro definitivo" })).toBeVisible();
+  await expect(history.getByRole("link", { name: "Detalhes de inscrição provisória" })).toBeVisible();
 });
 
 test("familiar já no grupo: escolher da lista fica escolhido e deixa avançar", async ({ page }) => {

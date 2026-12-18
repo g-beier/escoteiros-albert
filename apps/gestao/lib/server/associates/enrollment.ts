@@ -220,7 +220,7 @@ export async function enroll(
   });
 }
 
-/** Abre a efetivação de um provisório (perfil, Início ou ao concluir a inscrição provisória). */
+/** Abre a efetivação de um provisório (pelo perfil). */
 export async function startEffectuation(
   db: Db,
   associateId: string,
@@ -264,24 +264,9 @@ export async function makeDefinitive(db: Db, id: string) {
   await rpc(db, "enrollment_make_definitive", { p_id: id });
 }
 
-/**
- * Conclui (ou registra a desistência). `follow`: inscrição provisória concluída abre a efetivação, levando o prazo da
- * ficha médica, para o andamento continuar até o definitivo.
- */
-export async function finish(
-  db: Db,
-  enrollment: Pick<Enrollment, "id" | "associateId" | "medicalDueOn" | "origin">,
-  outcome: EnrollmentOutcome,
-  follow: boolean,
-): Promise<string | null> {
-  return run(db, async (sql) => {
-    await sql`select public.enrollment_finish(${enrollment.id}::uuid, ${outcome})`;
-    if (!follow) return null;
-    const [started] = await sql`select public.enrollment_start(${enrollment.associateId}::uuid, 'efetivacao',
-      'provisorio', ${enrollment.origin}, ${[]}::text[],
-      ${sql.json({ medical_due_on: enrollment.medicalDueOn })}) as id`;
-    return (started?.id as string) ?? null;
-  });
+/** Conclui a etapa atual ou registra a desistência. */
+export async function finish(db: Db, id: string, outcome: EnrollmentOutcome): Promise<void> {
+  await rpc(db, "enrollment_finish", { p_id: id, p_outcome: outcome });
 }
 
 /** Cadastros do grupo para conferir duplicidade (nome e nascimento), ativos e desligados. */

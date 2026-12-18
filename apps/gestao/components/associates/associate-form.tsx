@@ -144,7 +144,7 @@ export function AssociateForm({
           hint={
             creating
               ? "Adulto é só o ramo. Seção e equipe são opcionais: dá para completar depois, editando."
-              : "Corrige o cadastro, sem histórico. A passagem para o ramo seguinte é no detalhe."
+              : "Correções não entram no histórico. Para registrar uma passagem, use Mais ações na ficha."
           }
         >
           <PlacementSelect

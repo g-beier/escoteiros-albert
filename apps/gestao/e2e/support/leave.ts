@@ -24,7 +24,8 @@ export async function confirmLeave(page: Page, confirm: RegExp = /^Desligar$/) {
  * Para no passo "Remover acessos".
  */
 export async function leaveFromProfile(page: Page, reason?: string) {
-  await page.getByRole("link", { name: "Desligar" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Desligar" }).click();
   await expect(page).toHaveURL(/\/associados\/desligamento\?id=/);
   if (reason) await page.getByLabel("Motivo (opcional)").fill(reason);
   await confirmLeave(page);

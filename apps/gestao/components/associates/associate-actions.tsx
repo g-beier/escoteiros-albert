@@ -2,8 +2,15 @@
 
 import { upperCaseName } from "@geas/ui/lib/text";
 import { useState } from "react";
-import { IconArrowsExchange, IconLogin2, IconLogout2, IconTrash } from "@tabler/icons-react";
-import { Button, buttonVariants } from "@geas/ui/components/button";
+import { IconArrowsExchange, IconChevronDown, IconLogin2, IconLogout2, IconTrash } from "@tabler/icons-react";
+import { Button } from "@geas/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@geas/ui/components/dropdown-menu";
 import { Input } from "@geas/ui/components/input";
 import { Link } from "@geas/ui/components/link";
 import { moveAssociate, rejoinAssociate, requestDeletion } from "@/app/(associados)/associados/actions";
@@ -47,30 +54,37 @@ export function AssociateActions({
 
   return (
     <>
-      {associate.active ? (
-        <>
-          {next && (
-            <Button variant="outline" size="lg" onClick={() => setOpen("passagem")}>
-              <IconArrowsExchange data-icon="inline-start" /> Passagem
-            </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" size="lg" />}>
+          Mais ações <IconChevronDown data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {associate.active ? (
+            <>
+              {next && (
+                <DropdownMenuItem onClick={() => setOpen("passagem")}>
+                  <IconArrowsExchange aria-hidden /> Passagem
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem render={<Link href={`/associados/desligamento?id=${associate.id}`} />}>
+                <IconLogout2 aria-hidden /> Desligar
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <DropdownMenuItem onClick={() => setOpen("reingressar")}>
+              <IconLogin2 aria-hidden /> Reingressar
+            </DropdownMenuItem>
           )}
-          <Link
-            href={`/associados/desligamento?id=${associate.id}`}
-            className={buttonVariants({ variant: "outline", size: "lg" })}
-          >
-            <IconLogout2 data-icon="inline-start" /> Desligar
-          </Link>
-        </>
-      ) : (
-        <Button variant="outline" size="lg" onClick={() => setOpen("reingressar")}>
-          <IconLogin2 data-icon="inline-start" /> Reingressar
-        </Button>
-      )}
-      {canDelete && (
-        <Button variant="destructive" size="lg" onClick={() => setOpen("excluir")}>
-          <IconTrash data-icon="inline-start" /> Excluir
-        </Button>
-      )}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setOpen("excluir")}>
+                <IconTrash aria-hidden /> Excluir
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {open === "passagem" && next && (
         <PassageDialog

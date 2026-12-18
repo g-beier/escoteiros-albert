@@ -21,7 +21,7 @@ export type EnrollmentFinance = {
   /** Quem lança no Financeiro, para quem não lança. */
   contacts: string[];
   methods: { id: string; name: string }[];
-  /** Preço do registro do ano (Configurações › Mensalidades). */
+  /** Valor do registro desta etapa (Configurações › Mensalidades). */
   priceCents: number | null;
   /** Rubrica de receita do registro escolhida. */
   configured: boolean;
@@ -121,7 +121,7 @@ export function RegistrationPayment({
           Pagamento do registro
         </h3>
         <p className="m-0 text-xs text-muted-foreground">
-          {finance.priceCents ? <>Registro do ano: {formatCents(finance.priceCents)}. </> : null}O pago vai ao
+          {finance.priceCents ? <>Valor configurado: {formatCents(finance.priceCents)}. </> : null}O pago vai ao
           Financeiro para revisar; o que faltar fica em Devedores.
         </p>
       </header>

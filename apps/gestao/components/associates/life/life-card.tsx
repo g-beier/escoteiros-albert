@@ -24,6 +24,25 @@ export function barRange(periods: LifePeriod[], summary: LifeSummary, today: str
   return { from, to: to > from ? to : today };
 }
 
+export function MissingPromise({ associateId, canWrite }: { associateId: string; canWrite: boolean }) {
+  return (
+    <div
+      role="note"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-caution/40 bg-caution-soft px-4 py-3 text-sm"
+    >
+      <p className="m-0">A data da promessa é necessária para calcular o tempo de atividade e as estrelas.</p>
+      {canWrite && (
+        <Link
+          href={`/associados/${associateId}/editar#associate-promise`}
+          className="font-semibold underline underline-offset-4"
+        >
+          Informar data da promessa
+        </Link>
+      )}
+    </div>
+  );
+}
+
 /** Estrelas por ramo em pílulas coloridas ("Lobinho 3"). */
 export function StarsByBranch({ byBranch }: { byBranch: LifeSummary["byBranch"] }) {
   const entries = Object.entries(byBranch) as [ScoutBranch, number][];
@@ -54,6 +73,7 @@ export function LifeCard({
   summary,
   mismatch,
   canEdit,
+  canWrite,
   today,
 }: {
   associateId: string;
@@ -62,6 +82,7 @@ export function LifeCard({
   summary: LifeSummary;
   mismatch: LifeMismatch | null;
   canEdit: boolean;
+  canWrite: boolean;
   today: string;
 }) {
   const { from, to } = barRange(periods, summary, today);
@@ -78,7 +99,7 @@ export function LifeCard({
           href={`/associados/${associateId}/vida-escoteira`}
           className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
         >
-          Linha do tempo <IconArrowRight className="size-3.5" aria-hidden />
+          Abrir vida escoteira <IconArrowRight className="size-3.5" aria-hidden />
         </Link>
       </SectionHeader>
       <div className="grid gap-3 px-4 py-4">
@@ -88,7 +109,7 @@ export function LifeCard({
           </p>
         ) : (
           <>
-            <div className="flex items-center gap-3 num text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-3 num text-xs text-muted-foreground">
               <span>{from.slice(0, 4)}</span>
               <LifeBar
                 today={today}
@@ -135,11 +156,7 @@ export function LifeCard({
             </dl>
           </>
         )}
-        {!summary.promiseDate && (
-          <p className="m-0 text-xs text-muted-foreground">
-            Sem data de promessa: a contagem começa na promessa. Informe-a em Editar.
-          </p>
-        )}
+        {!summary.promiseDate && <MissingPromise associateId={associateId} canWrite={canWrite} />}
         {summary.pending && (
           <StarNotice
             associateId={associateId}

@@ -76,7 +76,8 @@ const statusDateOf = (who: string, relative = false) =>
 
 test("um jovem e a mãe: remove por acesso, desmarca, retoma pelo perfil e conclui", async ({ page }) => {
   await page.goto(`/associados/${ids.ana}`);
-  await page.getByRole("link", { name: "Desligar" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Desligar" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/desligamento\\?id=${ids.ana}`));
   await expect(page.getByRole("heading", { name: new RegExp(`Desligar ${ana}`, "i") })).toBeVisible();
   // antes de desligar: o que vai ficar "a remover", no jovem e na mãe (que não acompanha outro jovem)

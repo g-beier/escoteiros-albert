@@ -203,8 +203,8 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
                 "Ordenar por seção e equipe",
               )}
             </TableHead>
-            <TableHead className="w-20 text-right">Idade</TableHead>
-            <TableHead className="w-24 max-sm:hidden" aria-sort={ariaSort("nascimento")}>
+            <TableHead className="w-20 text-right max-sm:pr-4">Idade</TableHead>
+            <TableHead className="w-28 pr-4 max-sm:hidden" aria-sort={ariaSort("nascimento")}>
               {head("nascimento", "Nasc.", "Ordenar por data de nascimento")}
             </TableHead>
           </TableRow>
@@ -543,13 +543,15 @@ function AssociateLine({
           <span className="block truncate">{place || "—"}</span>
         )}
       </TableCell>
-      <TableCell className="py-0 text-right num">
+      <TableCell className="py-0 text-right num max-sm:pr-4">
         <span className="flex min-h-7 items-center justify-end gap-1.5">
           <TransitionIndicator associate={associate} today={today} />
           {ageLabel(ageInYears(associate.birth_date, today))}
         </span>
       </TableCell>
-      <TableCell className="num max-sm:hidden">{associate.birth_date ? dateBR(associate.birth_date) : "—"}</TableCell>
+      <TableCell className="pr-4 num max-sm:hidden">
+        {associate.birth_date ? dateBR(associate.birth_date) : "—"}
+      </TableCell>
     </TableRow>
   );
 }

@@ -39,14 +39,21 @@ test.afterAll(() => {
 test("perfil: barra, anos e estrela a entregar", async ({ page }) => {
   const years = yearsSince(PROMISE);
   await page.goto(`/associados/${id}`);
+  const nav = page.getByRole("navigation", { name: "Páginas do associado" });
+  await expect(nav.getByRole("link", { name: "Ficha" })).toHaveAttribute("aria-current", "page");
   const card = page.getByRole("region", { name: "Vida escoteira" });
   await expect(card.getByText(`${years} anos`).first()).toBeVisible();
   await expect(card.getByRole("img", { name: /Vida escoteira de 2022/ })).toBeVisible();
   await expect(card.getByRole("note", { name: "Estrela de atividade a entregar" })).toContainText(
     `${years}ª estrela de atividade`,
   );
-  await card.getByRole("link", { name: "Linha do tempo" }).click();
+  await card.getByRole("link", { name: "Abrir vida escoteira" }).click();
   await expect(page).toHaveURL(new RegExp(`/associados/${id}/vida-escoteira$`));
+  await expect(nav.getByRole("link", { name: "Vida escoteira" })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Páginas do associado: Vida escoteira" }).click();
+  await page.getByRole("menuitem", { name: "Ficha" }).click();
+  await expect(page).toHaveURL(new RegExp(`/associados/${id}$`));
 });
 
 test("linha do tempo: período antigo, evento e entrega do certificado", async ({ page }) => {

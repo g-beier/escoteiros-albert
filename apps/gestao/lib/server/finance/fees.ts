@@ -371,9 +371,9 @@ export async function saveBillingSettings(
         ${siblingDiscountPct ?? 0}::numeric, ${siblingDiscountFrom ?? 2}::integer)`;
     }
     if (changes.registration) {
-      const { amountCents, expenseCategoryId, incomeCategoryId } = changes.registration;
+      const { amountCents, provisionalAmountCents, expenseCategoryId, incomeCategoryId } = changes.registration;
       await sql`select public.set_registration_settings(${groupId}::uuid, ${amountCents}::integer,
-        ${expenseCategoryId}::uuid, ${incomeCategoryId}::uuid)`;
+        ${expenseCategoryId}::uuid, ${incomeCategoryId}::uuid, ${provisionalAmountCents}::integer)`;
     }
   });
 }

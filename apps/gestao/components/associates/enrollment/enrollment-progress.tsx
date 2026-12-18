@@ -108,10 +108,13 @@ export function EnrollmentProgress({
     welcome_on: enrollment.welcomeOn ?? "",
     board_approved_on: enrollment.boardApprovedOn ?? "",
   });
-  const firstOpen: StepKey = live.find((s) => s.checks.some((c) => !enrollment.marks[c.key]))?.id ?? FINISH_STEP;
-  const [step, setStep] = useState<StepKey>(
-    initialStep && (initialStep === FINISH_STEP || live.some((s) => s.id === initialStep)) ? initialStep : firstOpen,
-  );
+  const pending = enrollmentPending(ctx, marks, fields, today);
+  const [step, setStep] = useState<StepKey>(() => {
+    if (initialStep && (initialStep === FINISH_STEP || live.some((s) => s.id === initialStep))) return initialStep;
+    const firstPending = pending[0]?.step;
+    // As pendências dos passos anteriores ao cadastro são editáveis na conclusão.
+    return live.find((s) => s.id === firstPending)?.id ?? FINISH_STEP;
+  });
   const [moved, setMoved] = useState(false);
   const [busy, startTransition] = useTransition();
   const finishing = step === FINISH_STEP;
@@ -194,12 +197,10 @@ export function EnrollmentProgress({
       </div>
     ) : null;
 
-  const pending = enrollmentPending(ctx, marks, fields, today);
   const barSteps = [
     ...steps.map((s) => ({ id: s.id as string, label: s.label })),
     { id: FINISH_STEP, label: "Conclusão" },
   ];
-  const follow = enrollment.flow === "inscricao" && enrollment.modality === "provisorio";
   const finish = () => run(() => finishEnrollment({}, toData({ enrollmentId: enrollment.id, outcome: "concluida" })));
   const provisional = person.registration === "provisorio";
 
@@ -234,10 +235,9 @@ export function EnrollmentProgress({
             key={FINISH_STEP}
             focusTitle={moved}
             title="Conclusão"
-            description="Confira o que ficou sem marcar antes de concluir."
+            description="Revise as marcações e conclua para voltar à ficha do associado."
           >
             <Finish
-              follow={follow}
               pending={pending}
               steps={steps}
               live={live.map((s) => s.id)}
@@ -245,6 +245,7 @@ export function EnrollmentProgress({
               today={today}
               row={(check) => (
                 <CheckRow
+                  key={check.key}
                   idPrefix="conclusao"
                   check={check}
                   checked={!!marks[check.key]}
@@ -323,7 +324,7 @@ export function EnrollmentProgress({
           {finishing ? (
             <>
               <Button type="submit" size="lg" disabled={busy}>
-                {busy ? "Concluindo…" : follow ? "Concluir e abrir o registro definitivo" : "Concluir"}
+                {busy ? "Concluindo…" : "Concluir"}
               </Button>
               <Button type="button" variant="outline" size="lg" className="print:hidden" onClick={() => window.print()}>
                 <IconPrinter aria-hidden /> Imprimir
@@ -457,8 +458,7 @@ function StepExtras({
     return (
       <p className="m-0 text-sm">
         Informar à chefia: provisório até <strong className="num">{dateBR(person.provisional_due_on)}</strong>
-        {person.section ? `, ${person.section}` : ""}. A etapa 2, o registro definitivo, abre quando esta inscrição for
-        concluída.
+        {person.section ? `, ${person.section}` : ""}.
       </p>
     );
   void today;
@@ -466,7 +466,6 @@ function StepExtras({
 }
 
 function Finish({
-  follow,
   pending,
   steps,
   live,
@@ -474,7 +473,6 @@ function Finish({
   today,
   row,
 }: {
-  follow: boolean;
   pending: ReturnType<typeof enrollmentPending>;
   /** Todos os passos, inclusive os de antes do cadastro (para o nome do grupo). */
   steps: EnrollmentStep[];
@@ -500,14 +498,8 @@ function Finish({
             Ao concluir
           </p>
           <ul className="m-0 grid list-disc gap-1 pl-5 marker:text-muted-foreground">
-            <li>Itens sem marcar ficam registrados como não feitos.</li>
-            {follow && (
-              <li>
-                Abre a etapa 2, o <strong>registro definitivo</strong>: ficha médica, pagamento, aprovação e acolhida,
-                antes de vencer o provisório.
-              </li>
-            )}
-            <li>Para terminar depois, é só sair: a inscrição fica em Início › Inscrições em andamento.</li>
+            <li>O histórico guarda quais itens foram marcados e quais ficaram em aberto.</li>
+            <li>Para concluir depois, retome pelo cartão Inscrições em andamento no Início.</li>
           </ul>
         </section>
       }

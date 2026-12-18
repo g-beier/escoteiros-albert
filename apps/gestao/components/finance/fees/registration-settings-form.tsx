@@ -6,7 +6,7 @@ import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/sec
 import { CategoryPicker } from "@/components/finance/entries/category-picker";
 import type { CategoryItem } from "@/lib/finance/categories";
 
-export type RegistrationSettingsDraft = { amount: string; expense: string; income: string };
+export type RegistrationSettingsDraft = { amount: string; provisionalAmount: string; expense: string; income: string };
 
 export function RegistrationSettingsFields({
   draft,
@@ -22,17 +22,26 @@ export function RegistrationSettingsFields({
       <SectionHeader
         title="Registro escoteiro"
         titleId="registration-settings-title"
-        description="O Gestão preenche estes dados ao registrar uma renovação, receber um pagamento ou criar uma dívida pelo Início."
+        description="O Gestão sugere os valores no assistente de inscrição e nos lançamentos de registro."
       />
       <SectionBody>
-        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(8rem,0.55fr)_repeat(2,minmax(0,1fr))]">
-          <div className="grid min-w-0 gap-1.5 sm:col-span-2 lg:col-span-1">
-            <Label htmlFor="registration-amount">Valor do registro</Label>
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor="registration-amount">Valor do registro definitivo e da renovação</Label>
             <MoneyInput
               id="registration-amount"
               name="amount"
               value={draft.amount}
               onValueChange={(amount) => onChange({ ...draft, amount })}
+            />
+          </div>
+          <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor="registration-provisional-amount">Valor do registro provisório</Label>
+            <MoneyInput
+              id="registration-provisional-amount"
+              name="provisionalAmount"
+              value={draft.provisionalAmount}
+              onValueChange={(provisionalAmount) => onChange({ ...draft, provisionalAmount })}
             />
           </div>
           <div className="grid min-w-0 gap-1.5">

@@ -66,6 +66,27 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   const registro = page.locator("dt").getByText("Registro", { exact: true }).locator("xpath=following-sibling::dd[1]");
   await expect(registro).toHaveText("Provisório");
   const detail = page.url();
+  await page.goto(`/associados?q=${encodeURIComponent(person)}`);
+  const row = page.getByRole("row").filter({ hasText: new RegExp(person, "i") });
+  const birthCell = row.getByRole("cell", { name: "20/05/2012" });
+  const rightInset = (cell: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    const table = cell.closest('[data-slot="table-container"]')!;
+    return table.getBoundingClientRect().right - range.getBoundingClientRect().right;
+  };
+  await expect(birthCell).toBeVisible();
+  expect(await birthCell.evaluate(rightInset)).toBeGreaterThanOrEqual(16);
+
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(birthCell).toBeHidden();
+  const ageCell = row.getByRole("cell").last();
+  await expect(ageCell).toBeVisible();
+  expect(await ageCell.evaluate(rightInset)).toBeGreaterThanOrEqual(16);
+  await page.setViewportSize(desktop);
+  await page.goto(detail);
+
   await page.getByRole("link", { name: "Editar" }).click();
   await chooseOption(page, "Ramo, seção e equipe", patrol);
   await page.getByRole("radio", { name: /Definitivo/ }).click();
@@ -93,7 +114,8 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await page.getByRole("link", { name: person }).click();
 
   // passagem (cerimônia) só para o ramo seguinte: o Sênior, com a seção dele
-  await page.getByRole("button", { name: "Passagem" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Passagem" }).click();
   const move = page.getByRole("dialog");
   await move.getByLabel("Para", { exact: true }).click();
   await expect(page.getByRole("option", { name: troop, exact: true })).toHaveCount(0);
@@ -116,10 +138,12 @@ test("secretaria: cadastrar, passagem, desligar e reingressar", async ({ page })
   await page.getByRole("link", { name: person }).click();
 
   // reingressar: novo período, ativo de novo
-  await page.getByRole("button", { name: "Reingressar" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Reingressar" }).click();
   const rejoin = page.getByRole("dialog");
   await rejoin.getByRole("button", { name: "Reingressar" }).click();
   await expect(page.getByText("Reingresso registrado.")).toBeVisible();
   await expect(periods.getByRole("row")).toHaveCount(3); // cabeçalho + 2 períodos
-  await expect(page.getByRole("link", { name: "Desligar" })).toBeVisible();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await expect(page.getByRole("menuitem", { name: "Desligar" })).toBeVisible();
 });

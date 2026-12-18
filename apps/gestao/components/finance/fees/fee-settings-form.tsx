@@ -49,6 +49,7 @@ const SIBLING_FROM_OPTIONS = [2, 3, 4, 5].map((n) => ({ value: String(n), label:
 function registrationDraft(settings: RegistrationSettings): RegistrationSettingsDraft {
   return {
     amount: settings.amountCents === null ? "" : centsToInput(settings.amountCents),
+    provisionalAmount: settings.provisionalAmountCents === null ? "" : centsToInput(settings.provisionalAmountCents),
     expense: settings.expenseCategoryId ?? "",
     income: settings.incomeCategoryId ?? "",
   };
@@ -105,7 +106,10 @@ export function BillingSettingsForm({
     rule !== settings.dueRule || dayNumber !== settings.dueDay || categoryId !== (settings.categoryId ?? "");
   const originalReg = registrationDraft(registration);
   const registrationChanged =
-    reg.amount !== originalReg.amount || reg.expense !== originalReg.expense || reg.income !== originalReg.income;
+    reg.amount !== originalReg.amount ||
+    reg.provisionalAmount !== originalReg.provisionalAmount ||
+    reg.expense !== originalReg.expense ||
+    reg.income !== originalReg.income;
   const dirty = feesChanged || registrationChanged || editedYears.length > 0;
 
   const monthlyCents = parseMoneyToCents(annual.monthly);

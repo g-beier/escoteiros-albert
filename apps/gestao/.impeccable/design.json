@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T16:01:18.645Z",
+  "generatedAt": "2026-12-17T22:05:29.225Z",
   "title": "Design System: Gestão — Grupo Escoteiro Albert Schweitzer",
   "extensions": {
     "colorMeta": {
@@ -182,7 +182,7 @@
       },
       "label": {
         "displayName": "Rótulo",
-        "purpose": "Cabeçalho de coluna (caixa alta) e pílulas de situação."
+        "purpose": "Cabeçalho de coluna em caixa alta."
       },
       "module-mark": {
         "displayName": "Marca do módulo",
@@ -259,7 +259,7 @@
       "refersTo": "button-primary",
       "description": "A ação principal; no máximo um por cabeçalho, por último.",
       "html": "<button class=\"ds-btn-primary\">Novo lançamento</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:#654bce;color:#fff;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgb(101 75 206/.8)}.ds-btn-primary:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-primary:active{transform:translateY(1px)}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:#654bce;color:#fff;font:500 13px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-primary:hover{background:rgb(101 75 206/.8)}.ds-btn-primary:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-primary:active{transform:translateY(1px)}"
     },
     {
       "name": "Botão de contorno",
@@ -267,7 +267,7 @@
       "refersTo": "button-outline",
       "description": "Ação secundária padrão (Exportar, Imprimir, Colunas).",
       "html": "<button class=\"ds-btn-outline\">Exportar</button>",
-      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid #949196;border-radius:9999px;background:#fff;color:#2a2a2d;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:#f7f7f8}.ds-btn-outline:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-outline:active{transform:translateY(1px)}"
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid #949196;border-radius:9999px;background:#fff;color:#2a2a2d;font:500 13px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-outline:hover{background:#f7f7f8}.ds-btn-outline:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}.ds-btn-outline:active{transform:translateY(1px)}"
     },
     {
       "name": "Botão destrutivo",
@@ -275,14 +275,14 @@
       "refersTo": "button-destructive",
       "description": "Excluir/remover: tom suave (vermelho a 10%), nunca vermelho cheio.",
       "html": "<button class=\"ds-btn-destructive\">Excluir</button>",
-      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:rgb(157 47 47/.1);color:#9d2f2f;font:500 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-destructive:hover{background:rgb(157 47 47/.2)}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 1px #fff,0 0 0 3px #9d2f2f}.ds-btn-destructive:active{transform:translateY(1px)}"
+      "css": ".ds-btn-destructive{display:inline-flex;align-items:center;height:28px;padding:0 8px;border:1px solid transparent;border-radius:9999px;background:rgb(157 47 47/.1);color:#9d2f2f;font:500 13px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-btn-destructive:hover{background:rgb(157 47 47/.2)}.ds-btn-destructive:focus-visible{outline:none;box-shadow:0 0 0 1px #fff,0 0 0 3px #9d2f2f}.ds-btn-destructive:active{transform:translateY(1px)}"
     },
     {
       "name": "Filtro ligado/desligado",
       "kind": "button",
       "description": "Toggle de contorno para filtros de barra (\"Só as minhas\"): ligado = preenchido no Violeta de Ação, como um botão primário.",
       "html": "<button class=\"ds-toggle\" aria-pressed=\"true\">Só as minhas</button> <button class=\"ds-toggle\" aria-pressed=\"false\">Mostrar quitadas</button>",
-      "css": ".ds-toggle{display:inline-flex;align-items:center;height:28px;min-width:28px;padding:0 8px;border:1px solid #949196;border-radius:8px;background:transparent;color:#2a2a2d;font:500 12px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-toggle:hover{background:#f7f7f8}.ds-toggle[aria-pressed=true]{border-color:#654bce;background:#654bce;color:#fff}.ds-toggle[aria-pressed=true]:hover{background:rgb(101 75 206/.9)}.ds-toggle:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}"
+      "css": ".ds-toggle{display:inline-flex;align-items:center;height:28px;min-width:28px;padding:0 8px;border:1px solid #949196;border-radius:8px;background:transparent;color:#2a2a2d;font:500 13px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;cursor:pointer;transition:all .15s}.ds-toggle:hover{background:#f7f7f8}.ds-toggle[aria-pressed=true]{border-color:#654bce;background:#654bce;color:#fff}.ds-toggle[aria-pressed=true]:hover{background:rgb(101 75 206/.9)}.ds-toggle:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #fff,0 0 0 3px #836ed8}"
     },
     {
       "name": "Campo de texto",
@@ -290,7 +290,7 @@
       "refersTo": "input",
       "description": "Campo com rótulo visível; 28px no mouse, 36px no toque, texto de 16px abaixo de md.",
       "html": "<label class=\"ds-field\"><span>Nome do lançamento</span><input class=\"ds-input\" placeholder=\"Ex.: Mensalidade de março\"></label>",
-      "css": ".ds-field{display:grid;gap:4px;font:500 12px/1.4 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-input{height:28px;padding:2px 8px;border:1px solid #949196;border-radius:8px;background:#fff;color:#2a2a2d;font:400 12px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;transition:color .15s,border-color .15s}.ds-input::placeholder{color:#4e4d51}.ds-input:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #836ed8}.ds-input[aria-invalid=true]{border-color:#9d2f2f;box-shadow:0 0 0 2px rgb(157 47 47/.2)}"
+      "css": ".ds-field{display:grid;gap:4px;font:500 13px/1.4 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-input{height:28px;padding:2px 8px;border:1px solid #949196;border-radius:8px;background:#fff;color:#2a2a2d;font:400 13px/1.625 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;transition:color .15s,border-color .15s}.ds-input::placeholder{color:#4e4d51}.ds-input:focus-visible{outline:none;border-color:#836ed8;box-shadow:0 0 0 1px #836ed8}.ds-input[aria-invalid=true]{border-color:#9d2f2f;box-shadow:0 0 0 2px rgb(157 47 47/.2)}"
     },
     {
       "name": "Pílula de situação",
@@ -298,7 +298,7 @@
       "refersTo": "badge-status",
       "description": "Status em tabelas: par suave + escuro do status.",
       "html": "<span class=\"ds-pill ds-pill--ok\">Ativa</span> <span class=\"ds-pill ds-pill--warn\">Para revisar</span> <span class=\"ds-pill ds-pill--info\">Convidado</span> <span class=\"ds-pill ds-pill--muted\">Inativa</span>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;font:600 11px/1 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-pill--ok{background:#e0ffef;color:#086d3e}.ds-pill--warn{background:#fff3db;color:#764805}.ds-pill--info{background:#e1ebf7;color:#1f4a7a}.ds-pill--muted{background:#f7f7f8;color:#4e4d51}"
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;font:500 13px/1.384615 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-pill--ok{background:#e0ffef;color:#086d3e}.ds-pill--warn{background:#fff3db;color:#764805}.ds-pill--info{background:#e1ebf7;color:#1f4a7a}.ds-pill--muted{background:#f7f7f8;color:#4e4d51}"
     },
     {
       "name": "Cartão de seção",
@@ -306,7 +306,7 @@
       "refersTo": "card",
       "description": "SectionCard: borda de pauta, sem sombra, cabeçalho com título e ações.",
       "html": "<section class=\"ds-card\"><header><div><h2>Contas</h2><p>Onde o dinheiro está.</p></div><span>4 ativas de 4</span></header><div class=\"ds-card__body\">…</div></section>",
-      "css": ".ds-card{border:1px solid #e6e6e7;border-radius:14px;background:#fff;overflow:clip;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #e6e6e7}.ds-card h2{margin:0;font-size:16px;font-weight:600}.ds-card p,.ds-card header span{margin:0;font-size:12px;color:#4e4d51}.ds-card__body{padding:12px;font-size:14px}"
+      "css": ".ds-card{border:1px solid #e6e6e7;border-radius:14px;background:#fff;overflow:clip;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #e6e6e7}.ds-card h2{margin:0;font-size:16px;font-weight:600}.ds-card p,.ds-card header span{margin:0;font-size:13px;color:#4e4d51}.ds-card__body{padding:12px;font-size:15px}"
     },
     {
       "name": "Tabela de registros",
@@ -314,19 +314,19 @@
       "refersTo": "table-header",
       "description": "Assinatura do sistema: igual em todos os módulos.",
       "html": "<table class=\"ds-table\"><thead><tr><th>Data</th><th>Lançamento</th><th class=\"r\">Valor</th></tr></thead><tbody><tr><td>03/03/2026</td><td>Mensalidade março</td><td class=\"r pos\">R$ 120,00</td></tr><tr><td>05/03/2026</td><td>Gás do acampamento</td><td class=\"r neg\">−R$ 85,40</td></tr></tbody></table>",
-      "css": ".ds-table{width:100%;border-collapse:collapse;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-table thead{background:#f7f7f8}.ds-table th{height:32px;padding:0 12px;text-align:left;font-size:11px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:#4e4d51;border-bottom:1px solid #e6e6e7}.ds-table td{padding:6px 12px;font-size:14px;border-bottom:1px solid #e6e6e7;font-variant-numeric:tabular-nums}.ds-table tbody tr:hover{background:rgb(247 247 248/.5)}.ds-table .r{text-align:right}.ds-table .pos{color:#086d3e}.ds-table .neg{color:#9d2f2f}"
+      "css": ".ds-table{width:100%;border-collapse:collapse;font-family:Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif;color:#2a2a2d}.ds-table thead{background:#f7f7f8}.ds-table th{height:32px;padding:0 12px;text-align:left;font-size:12px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:#4e4d51;border-bottom:1px solid #e6e6e7}.ds-table td{padding:6px 12px;font-size:15px;border-bottom:1px solid #e6e6e7;font-variant-numeric:tabular-nums}.ds-table tbody tr:hover{background:rgb(247 247 248/.5)}.ds-table .r{text-align:right}.ds-table .pos{color:#086d3e}.ds-table .neg{color:#9d2f2f}"
     },
     {
       "name": "Abas em pílula",
       "kind": "nav",
       "description": "SectionTabs: abas internas ao lado do título; a ativa é preenchida na Tinta. Abaixo de sm viram um menu.",
       "html": "<nav class=\"ds-tabs\"><a aria-current=\"page\">Movimentações</a><a>Detalhamento</a><a>Realizado</a></nav>",
-      "css": ".ds-tabs{display:inline-flex;flex-wrap:wrap;padding:2px;border-radius:9999px;background:#f1f1f2;font:600 12px/1.333 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-tabs a{padding:4px 12px;border-radius:9999px;color:#4e4d51;cursor:pointer;text-decoration:none;transition:color .15s,background-color .15s}.ds-tabs a:hover{color:#2a2a2d}.ds-tabs a[aria-current=page]{background:#2a2a2d;color:#fff}"
+      "css": ".ds-tabs{display:inline-flex;flex-wrap:wrap;padding:2px;border-radius:9999px;background:#f1f1f2;font:600 13px/1.384615 Outfit, 'Avenir Next', Avenir, Inter, ui-sans-serif, system-ui, sans-serif}.ds-tabs a{padding:4px 12px;border-radius:9999px;color:#4e4d51;cursor:pointer;text-decoration:none;transition:color .15s,background-color .15s}.ds-tabs a:hover{color:#2a2a2d}.ds-tabs a[aria-current=page]{background:#2a2a2d;color:#fff}"
     }
   ],
   "narrative": {
     "northStar": "Livro de registros do grupo",
-    "overview": "O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de associados e o inventário, e de onde saem os documentos que a diretoria imprime. O visual precisa transmitir confiança de registro. O fundo é branco, as linhas são cinza-claras e neutras, os números ficam alinhados em colunas tabulares e as tabelas são sóbrias e iguais em todos os módulos. Um lançamento do Financeiro, um material do Inventário e um jovem do Associados ocupam a mesma página do mesmo livro.\n\nA marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as formas geométricas nas laterais da moldura, as faixas das diretorias e o fundo das pílulas. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.\n\nOs componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 12px, corpo de 14px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.",
+    "overview": "O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de associados e o inventário, e de onde saem os documentos que a diretoria imprime. O visual precisa transmitir confiança de registro. O fundo é branco, as linhas são cinza-claras e neutras, os números ficam alinhados em colunas tabulares e as tabelas são sóbrias e iguais em todos os módulos. Um lançamento do Financeiro, um material do Inventário e um jovem do Associados ocupam a mesma página do mesmo livro.\n\nA marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as formas geométricas nas laterais da moldura, as faixas das diretorias e o fundo das pílulas. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.\n\nOs componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 13px, corpo de 15px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.",
     "keyCharacteristics": [
       "Fundo branco e linhas neutras; a cor fica nas ações e nos status.",
       "Tabelas com a mesma estrutura em todos os módulos: faixa de cabeçalho clara, rótulos em caixa alta e números tabulares.",

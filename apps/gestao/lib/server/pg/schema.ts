@@ -898,6 +898,7 @@ export type Tables = {
     income_category_id: string | null;
   };
   relative_link_rows: {
+    provisional_amount_cents: number | null;
     id: string | null;
     group_id: string | null;
     associate_id: string | null;
@@ -1692,7 +1693,7 @@ export type Functions = {
   set_ledger_entry_outside_statement: { Args: { p_entry_id: string; p_outside: boolean }; Returns: undefined };
   set_payment_method_active: { Args: { p_payment_method_id: string; p_active: boolean }; Returns: undefined };
   set_payment_method_default_account: { Args: { p_payment_method_id: string; p_account_id: string }; Returns: undefined };
-  set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string }; Returns: undefined };
+  set_registration_settings: { Args: { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string } | { p_group_id: string; p_amount_cents: number; p_expense_category_id: string; p_income_category_id: string; p_provisional_amount_cents: number }; Returns: undefined };
   set_split_document: { Args: { p_group_id: string; p_split_ids: string[]; p_document: string; p_file: boolean }; Returns: number };
   set_split_documents_filed: { Args: { p_group_id: string; p_split_ids: string[]; p_filed: boolean }; Returns: number };
   set_splits_associate: { Args: { p_group_id: string; p_split_ids: string[]; p_associate_id: string }; Returns: number };

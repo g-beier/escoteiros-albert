@@ -6,10 +6,11 @@ export async function fetchRegistrationSettings(db: Db, groupId: string): Promis
   return (
     (await one<RegistrationSettings>(
       db,
-      (sql) => sql`select amount_cents as "amountCents", expense_category_id as "expenseCategoryId",
+      (sql) => sql`select amount_cents as "amountCents", provisional_amount_cents as "provisionalAmountCents",
+        expense_category_id as "expenseCategoryId",
         income_category_id as "incomeCategoryId"
       from public.registration_settings where group_id = ${groupId}`,
-    )) ?? { amountCents: null, expenseCategoryId: null, incomeCategoryId: null }
+    )) ?? { amountCents: null, provisionalAmountCents: null, expenseCategoryId: null, incomeCategoryId: null }
   );
 }
 
