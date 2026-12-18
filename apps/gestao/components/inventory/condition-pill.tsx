@@ -1,9 +1,12 @@
 import { cn } from "@geas/ui/lib/utils";
 import { CONDITION_LABELS, type Condition } from "@/lib/inventory/vocabulary";
 
-/** Escala do melhor (verde cheio) ao pior (vermelho cheio); manutenção é situação, não qualidade (azul). */
+/**
+ * Escala do melhor ao pior, em pílulas suaves (o estado é informação comum da linha, não alerta); só "inservível",
+ * que pede ação, fica em vermelho cheio. Manutenção é situação, não qualidade (azul).
+ */
 const TONES: Record<Condition, string> = {
-  novo: "bg-success text-white",
+  novo: "bg-success-soft text-success ring-1 ring-inset ring-success/30",
   bom: "bg-success-soft text-success",
   regular: "bg-warning-soft text-warning",
   manutencao: "bg-info-soft text-info",

@@ -123,6 +123,6 @@ export const PAGE_BODY = "geas-page geas-page--full";
  * `narrow` (centralizada, até 72rem + margens) para cadastros e telas que não ganham com mais largura.
  * O cabeçalho acompanha o corpo, então todas as abas de uma área usam a mesma largura (sem saltos).
  * Numa área larga com uma aba estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
- * estreita, com `NARROW_CONTENT`.
+ * estreita, com `NARROW_CONTENT`, alinhado à esquerda com o título (não centralizado).
  */
-export const NARROW_CONTENT = "mx-auto w-full max-w-6xl";
+export const NARROW_CONTENT = "w-full max-w-6xl";

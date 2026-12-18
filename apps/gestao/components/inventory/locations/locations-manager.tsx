@@ -219,13 +219,11 @@ function LocationRow({
       }
     >
       <TableCell>
-        <div className="flex items-center gap-1.5">
+        {/* mesma árvore das Rubricas: a alça acompanha o recuo do nível, sem linhas-guia */}
+        <div className="flex items-center gap-1.5" style={{ paddingLeft: `${location.depth * 1.25}rem` }}>
           {canManage && <DragHandle id={location.id} disabled={placing} {...handleProps} />}
-          <div
-            style={{ marginLeft: `${location.depth * 1.25}rem` }}
-            className={cn("min-w-0 flex-1", location.depth > 0 && "border-l border-dashed")}
-          >
-            <div className={cn(location.depth > 0 && "pl-2")}>
+          <div className="min-w-0 flex-1">
+            <div>
               <span className="inline-flex items-center gap-1.5">
                 <ColorDot location={location} />
                 <Link

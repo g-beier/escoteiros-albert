@@ -29,11 +29,6 @@ const LIMIT = 200;
 const STATUSES = Object.keys(REVIEW_LABELS) as ReviewStatus[];
 const KINDS = Object.keys(MOVEMENT_LABELS) as MovementKind[];
 
-const REVIEW_BADGE: Record<ReviewStatus, string> = {
-  para_revisar: "bg-caution-soft text-caution",
-  revisado: "bg-success-soft text-success",
-};
-
 type Filters = { revisao?: ReviewStatus; tipo?: MovementKind };
 
 /** Lista com os filtros atuais trocando um deles (sem o parâmetro = todos). */
@@ -203,7 +198,12 @@ export default async function Movements({
                           </TableCell>
                           <TableCell>
                             <span className="inline-flex items-center gap-1">
-                              <Badge className={REVIEW_BADGE[m.review_status]}>{REVIEW_LABELS[m.review_status]}</Badge>
+                              {/* só o que pede atenção vira pílula; revisado é o estado comum, em texto discreto */}
+                              {m.review_status === "para_revisar" ? (
+                                <Badge variant="caution">{REVIEW_LABELS[m.review_status]}</Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">{REVIEW_LABELS[m.review_status]}</span>
+                              )}
                               <ReviewDetails
                                 status={m.review_status}
                                 channel={m.channel}

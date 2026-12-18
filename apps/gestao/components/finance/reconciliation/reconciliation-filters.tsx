@@ -6,7 +6,7 @@ import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { FilterField } from "@geas/ui/components/filter-bar";
 import { Toggle } from "@geas/ui/components/toggle";
 import { isWholeMonth, monthLabel, reconciliationHref, shiftMonth } from "@/lib/finance/reconciliation";
 
@@ -53,30 +53,26 @@ export function ReconciliationFilters({
 
   return (
     <form
-      className="grid w-full gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-end"
+      aria-label="Filtros"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         go(accountId, period.from, period.to);
       }}
     >
-      <div className="grid gap-1 sm:min-w-44">
-        <Label htmlFor="rec-account" className="text-xs">
-          Conta
-        </Label>
+      <FilterField label="Conta" htmlFor="rec-account">
         <OptionSelect
           id="rec-account"
           value={accountId}
           options={accounts}
+          className="w-44"
           onValueChange={(conta) => conta && go(conta, from, to)}
         />
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
+      </FilterField>
+      <div className="flex flex-wrap items-center gap-2">
         {custom ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="grid gap-1">
-              <Label htmlFor="rec-from" className="text-xs">
-                De
-              </Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterField label="De" htmlFor="rec-from">
               <Input
                 id="rec-from"
                 type="date"
@@ -85,11 +81,8 @@ export function ReconciliationFilters({
                 className="w-38 num"
                 required
               />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="rec-to" className="text-xs">
-                Até
-              </Label>
+            </FilterField>
+            <FilterField label="Até" htmlFor="rec-to">
               <Input
                 id="rec-to"
                 type="date"
@@ -98,13 +91,10 @@ export function ReconciliationFilters({
                 className="w-38 num"
                 required
               />
-            </div>
+            </FilterField>
           </div>
         ) : (
-          <div className="grid gap-1">
-            <span id="rec-month-label" className="text-xs font-medium">
-              Mês
-            </span>
+          <FilterField label="Mês" id="rec-month-label">
             <div role="group" aria-labelledby="rec-month-label" className="flex items-center gap-1">
               <Button
                 type="button"
@@ -128,7 +118,7 @@ export function ReconciliationFilters({
                 <IconChevronRight aria-hidden />
               </Button>
             </div>
-          </div>
+          </FilterField>
         )}
         <Toggle
           variant="outline"
