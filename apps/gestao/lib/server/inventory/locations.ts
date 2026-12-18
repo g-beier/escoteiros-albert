@@ -1,5 +1,6 @@
 import type { DropPlace } from "@/lib/inventory/locations";
-import { treeOrder, type LocationPath } from "@/lib/inventory/locations";
+import { locationColor, treeOrder, type LocationPath } from "@/lib/inventory/locations";
+import type { FillColor } from "@/lib/fill-colors";
 import type { LocationItem } from "@/lib/inventory/model";
 import { DataError, type Db } from "@/lib/server/db";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";
@@ -11,7 +12,7 @@ export async function listPaths(db: Db, groupId: string): Promise<LocationPath[]
   const list = await rows<LocationPath>(
     db,
     (sql) => sql`
-    select id, parent_id, name, path, depth, active, ancestors, sort_key from public.inventory_location_paths where group_id = ${groupId}`,
+    select id, parent_id, name, path, depth, active, ancestors, sort_key, color from public.inventory_location_paths where group_id = ${groupId}`,
   );
   return list.sort(treeOrder);
 }
@@ -63,14 +64,16 @@ export async function listForSettings(db: Db, groupId: string): Promise<Location
     own: own.get(row.id) ?? 0,
     total: total.get(row.id) ?? 0,
     history: used.has(row.id),
+    color: row.color,
+    effectiveColor: locationColor(paths, row.id),
   }));
 }
 
 export type LocationInput = { id: string | null; parentId: string | null; name: string; description: string | null };
 
-/** Cria (sem `id`) ou edita uma divisão. */
-export async function save(db: Db, groupId: string, input: LocationInput): Promise<void> {
-  await rpc(db, "inventory_save_location", {
+/** Cria (sem `id`) ou edita uma divisão; devolve o id. */
+export async function save(db: Db, groupId: string, input: LocationInput): Promise<string> {
+  return rpc(db, "inventory_save_location", {
     p_group_id: groupId,
     p_id: input.id,
     p_parent_id: input.parentId,
@@ -100,6 +103,11 @@ export async function setActive(db: Db, groupId: string, id: string, active: boo
 }
 
 /** Exclui uma divisão sem subdivisões que nunca guardou material (o banco recusa as outras). */
+/** Cor da divisão (vazia = herda a de cima). */
+export async function setColor(db: Db, id: string, color: FillColor | null): Promise<void> {
+  await rpc(db, "inventory_set_location_color", { p_id: id, p_color: color });
+}
+
 export async function remove(db: Db, id: string): Promise<void> {
   await rpc(db, "inventory_delete_location", { p_location_id: id });
 }

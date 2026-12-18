@@ -1,11 +1,10 @@
 import { Link } from "@geas/ui/components/link";
 import { cookies } from "next/headers";
-import { Fragment } from "react";
+import { cloneElement, isValidElement } from "react";
 import {
   IconAlertTriangle,
   IconArrowsSort,
   IconClipboardCheck,
-  IconFolderOpen,
   IconPlus,
   IconPrinter,
   IconShoppingBag,
@@ -208,7 +207,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     member.inventory.canReview && state.sort === "posicao" && byLocation.has(locationId)
       ? withBack(`/inventario/materiais/ordenar?divisao=${locationId}`, here)
       : undefined;
-  const span = columns.length + 2 + (canEdit ? 1 : 0);
+  const span = columns.length + 1 + (canEdit ? 1 : 0);
   // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
   const clearHref = materialsHref({ divisao: params.divisao });
   const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
@@ -321,11 +320,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
               </Link>
             )}
           </SectionHeader>
-          {canEdit && distinct > 0 && (
-            <p className="m-0 px-4 py-2 text-xs text-muted-foreground">
-              Marque linhas para alterar vários materiais de uma vez.
-            </p>
-          )}
           {/* A tabela fica mesmo vazia: o cabeçalho tem os menus das colunas, para desfazer o filtro. Corpo em blocos
             (`cv-table`/`cv-rows` do tema): o navegador pula os que estão fora da tela. */}
           <IconSprite icons={SPRITE} />
@@ -343,7 +337,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                   ...(canEdit ? ["2.25rem"] : []),
                   "minmax(12rem, 1fr)",
                   ...columns.map((id) => HEADS[id].track),
-                  "2.75rem",
                 ])}
               >
                 <TableCaption className="sr-only">
@@ -388,9 +381,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                         />
                       ),
                     )}
-                    <TableHead>
-                      <span className="sr-only">Ficha do material</span>
-                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 {chunk(rows).map((block, index) => (
@@ -588,9 +578,9 @@ function GroupRow({
   );
 }
 
-const empty = <span className="text-muted-foreground">—</span>;
+const empty = <span data-e="">—</span>;
 
-/** A ficha está disponível também para consulta; seleção em massa exige escrita. */
+/** A ficha e o menu de contexto valem também para consulta; seleção em massa exige escrita. */
 const EditorFrame = ({
   canEdit,
   canSell,
@@ -606,9 +596,9 @@ const EditorFrame = ({
   families: Option[];
   children: React.ReactNode;
 }) => (
-  <StockEditor key={listKey} back={listKey}>
+  <StockEditor key={listKey} back={listKey} canEdit={canEdit}>
     {canEdit ? (
-      <BulkSelection locations={locations} families={families} canSell={canSell}>
+      <BulkSelection locations={locations} families={families} canSell={canSell} canMerge={canSell}>
         {children}
       </BulkSelection>
     ) : (
@@ -617,18 +607,19 @@ const EditorFrame = ({
   </StockEditor>
 );
 
-const SPRITE = { sheet: IconFolderOpen, alert: IconAlertTriangle, sale: IconShoppingBag };
+const SPRITE = { alert: IconAlertTriangle, sale: IconShoppingBag };
 
 /**
  * Estilo das linhas de material, uma vez só no `<table>` (variantes do Tailwind), e não repetido em cada linha: no App
- * Router cada classe vai duas vezes na página (HTML + payload RSC). As células levam só `data-a` (alinhamento:
- * `c` centro, `r` direita, `q` quantidade, `m` contagem esmaecida) e `data-n` (nome, com quebra); o estado é
- * `data-cond` (as cores de ConditionPill), as etiquetas `data-tag` (Badge outline) e o botão da ficha.
+ * Router cada classe vai duas vezes na página (HTML + payload RSC). As células levam só `data-a` (números tabulares e
+ * alinhamento: `c` centro, `r` direita, `q` quantidade, `m` contagem esmaecida) e `data-n` (nome, com quebra); o estado é
+ * `data-cond` (as cores de ConditionPill) e as etiquetas `data-tag` (Badge outline); o nome, enquanto a ficha carrega,
+ * pulsa (`aria-busy`).
  */
 const MAT_BODY = [
   "[&_tr[data-m]]:border-b [&_tr[data-m]]:transition-colors [&_tr[data-m]:hover]:bg-muted/50 [&_tr[data-off]]:opacity-60",
   "[&_tr[data-m]>td]:px-3 [&_tr[data-m]>td]:py-1.5 [&_tr[data-m]>td]:align-middle [&_tr[data-m]>td]:whitespace-nowrap [&_td[data-n]]:whitespace-normal!",
-  "[&_td[data-a=c]]:text-center [&_td[data-a=r]]:text-right [&_td[data-a=q]]:text-center [&_td[data-a=q]]:font-semibold [&_td[data-a=m]]:text-center [&_td[data-a=m]]:text-muted-foreground",
+  "[&_td[data-a]]:num [&_td[data-a=c]]:text-center [&_td[data-a=r]]:text-right [&_td[data-a=q]]:text-center [&_td[data-a=q]]:font-semibold [&_td[data-a=m]]:text-center [&_td[data-a=m]]:text-muted-foreground",
   "[&_td[data-a=b]]:px-1! [&_td[data-a=b]]:text-center [&_input[data-sel]]:size-4 [&_input[data-sel]]:cursor-pointer [&_input[data-sel]]:accent-primary [&_input[data-sel]]:align-middle [&_tr[data-m]:has(input[data-sel]:checked)]:bg-primary/5",
   "[&_[data-cond]]:inline-flex [&_[data-cond]]:items-center [&_[data-cond]]:gap-1.5 [&_[data-cond]]:rounded-full [&_[data-cond]]:px-2 [&_[data-cond]]:py-0.5 [&_[data-cond]]:text-xs [&_[data-cond]]:font-medium [&_[data-cond]]:whitespace-nowrap",
   "[&_[data-cond]]:before:size-1.5 [&_[data-cond]]:before:shrink-0 [&_[data-cond]]:before:rounded-full [&_[data-cond]]:before:bg-current [&_[data-cond]]:before:opacity-80 [&_[data-cond]]:before:content-['']",
@@ -636,8 +627,7 @@ const MAT_BODY = [
   "[&_[data-cond=regular]]:bg-warning-soft [&_[data-cond=regular]]:text-warning [&_[data-cond=manutencao]]:bg-info-soft [&_[data-cond=manutencao]]:text-info",
   "[&_[data-cond=ruim]]:bg-destructive-soft [&_[data-cond=ruim]]:text-destructive [&_[data-cond=inservivel]]:bg-destructive [&_[data-cond=inservivel]]:text-white",
   "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
-  "[&_td[data-a=actions]]:px-1! [&_td[data-a=actions]]:text-right [&_button[data-row-action]]:inline-flex [&_button[data-row-action]]:size-8 [&_button[data-row-action]]:align-middle [&_button[data-row-action]]:pointer-coarse:size-9 [&_button[data-row-action]]:items-center [&_button[data-row-action]]:justify-center [&_button[data-row-action]]:rounded-full [&_button[data-row-action]]:border [&_button[data-row-action]]:border-transparent [&_button[data-row-action]]:outline-none",
-  "[&_button[data-row-action]:hover]:bg-muted [&_button[data-row-action]:hover]:text-foreground [&_button[data-row-action]:focus-visible]:border-ring [&_button[data-row-action]:focus-visible]:ring-2 [&_button[data-row-action]:focus-visible]:ring-ring [&_[data-material-sheet][aria-busy=true]]:animate-pulse",
+  "[&_[data-material-sheet][aria-busy=true]]:animate-pulse [&_a[data-material-sheet]:hover]:underline [&_[data-e]]:text-muted-foreground [&_[data-qty]]:block [&_[data-qty]]:text-[11px] [&_[data-qty]]:font-normal [&_[data-qty]]:text-muted-foreground",
 ].join(" ");
 
 /** Faixa do valor unitário: um valor quando todos os lotes/peças têm o mesmo. */
@@ -675,7 +665,7 @@ function expiry(date: string) {
 function condition(value: Condition | null, detail?: string) {
   if (!value) return empty;
   return (
-    <span data-cond={value} title={detail}>
+    <span data-cond={value} {...(detail && { title: detail })}>
       {CONDITION_LABELS[value]}
       {detail && (
         <>
@@ -701,7 +691,7 @@ function saleLabel(line: Line) {
 }
 
 /**
- * Material numa divisão: os valores daquela divisão e o acesso à ficha na última coluna.
+ * Material numa divisão: os valores daquela divisão; o nome abre a ficha e o clique direito, o menu da linha.
  * `<tr>`/`<td>` simples (sem as classes de TableRow/TableCell em cada célula); o material e a divisão vão no `<tr>`
  * para o StockEditor.
  */
@@ -725,75 +715,63 @@ function MaterialLine({
       <td>{condition(line.worst_condition, kinds > 1 ? conditionBreakdown(line.conditions) : undefined)}</td>
     ),
     quantidade: () => (
-      <td data-a="q" className="num">
-        <span
-          className={cn("inline-flex items-center gap-1", material.below_minimum && "text-destructive")}
-          title={
-            material.below_minimum
-              ? `Abaixo do mínimo: ${material.quantity} de ${material.minimum_quantity} no total`
-              : undefined
-          }
-        >
-          {material.below_minimum && (
-            <>
-              <SpriteIcon id="alert" className="size-3.5" />
-              <span className="sr-only">Abaixo do mínimo</span>
-            </>
-          )}
-          {line.quantity}
-        </span>
+      <td data-a="q">
+        {material.below_minimum ? (
+          <span
+            className="inline-flex items-center gap-1 text-destructive"
+            title={`Abaixo do mínimo: ${material.quantity} de ${material.minimum_quantity} no total`}
+          >
+            <SpriteIcon id="alert" className="size-3.5" />
+            <span className="sr-only">Abaixo do mínimo</span>
+            {line.quantity}
+          </span>
+        ) : (
+          line.quantity
+        )}
         {material.minimum_quantity != null && (
-          <span className="block text-[11px] font-normal text-muted-foreground">
+          <span data-qty="">
             total {material.quantity} · mín. {material.minimum_quantity}
           </span>
         )}
       </td>
     ),
-    anterior1: () => (
-      <td data-a="m" className="num">
-        {line.previous[0] ?? "—"}
-      </td>
-    ),
-    anterior2: () => (
-      <td data-a="m" className="num">
-        {line.previous[1] ?? "—"}
-      </td>
-    ),
+    anterior1: () => <td data-a="m">{line.previous[0] ?? "—"}</td>,
+    anterior2: () => <td data-a="m">{line.previous[1] ?? "—"}</td>,
     validade: () => <td>{line.next_expiry ? expiry(line.next_expiry) : empty}</td>,
-    unitario: () => (
-      <td data-a="r" className="num">
-        {unitValue(line)}
-      </td>
-    ),
-    total: () => (
-      <td data-a="r" className="num">
-        {Number(line.value_cents) > 0 ? formatCents(Number(line.value_cents)) : empty}
-      </td>
-    ),
+    unitario: () => <td data-a="r">{unitValue(line)}</td>,
+    total: () => <td data-a="r">{Number(line.value_cents) > 0 ? formatCents(Number(line.value_cents)) : empty}</td>,
+  };
+  // Só os atributos presentes: um `undefined` também vai no payload RSC ("$undefined"), em cada uma das ~1000 linhas.
+  const flags = {
+    ...(line.location_id && { "data-location": line.location_id }),
+    ...(material.tracking === "lot" && { "data-lot": "" }),
+    ...(material.consumable && { "data-cons": "" }),
+    ...(!material.active && { "data-off": "" }),
   };
   return (
-    <tr data-m={material.id} data-location={line.location_id || undefined} data-off={material.active ? undefined : ""}>
+    <tr data-m={material.id} {...flags}>
       {actions && (
         <td data-a="b">
+          {/* o valor ("material|divisão") sai do `<tr>` (BulkSelection), sem repetir os ids aqui */}
           <input
             type="checkbox"
             data-sel=""
-            value={`${material.id}|${line.location_id}`}
             aria-label={`Selecionar ${material.name}${line.location_id ? ` em ${actions.pathOf.get(line.location_id) ?? ""}` : " (sem estoque)"}`}
           />
         </td>
       )}
       <td data-n="" style={indent(depth)}>
-        <Link
+        {/* `<a>` e não `Link` (componente cliente): o StockEditor intercepta o clique e abre a ficha; com Ctrl/⌘ ou o
+            botão do meio, o navegador segue o link. Mil `Link`s pesavam no payload e na hidratação. */}
+        <a
           href={withBack(`/inventario/materiais/${material.id}`, back)}
-          data-copy
+          data-copy=""
           data-material-sheet=""
           aria-haspopup="dialog"
           draggable={false}
-          className="hover:underline"
         >
           {material.name}
-        </Link>
+        </a>
         {line.sale_quantity ? (
           <span className="ml-1.5 inline-flex align-middle text-primary" title={saleLabel(line)}>
             <SpriteIcon id="sale" className="size-3.5" />
@@ -807,21 +785,11 @@ function MaterialLine({
           </span>
         )}
       </td>
-      {columns.map((id) => (
-        <Fragment key={id}>{cells[id]()}</Fragment>
-      ))}
-      <td data-a="actions">
-        <button
-          type="button"
-          data-row-action=""
-          data-material-sheet=""
-          aria-haspopup="dialog"
-          aria-label={`Abrir ficha: ${material.name}`}
-          title="Abrir ficha"
-        >
-          <SpriteIcon id="sheet" className="size-4" />
-        </button>
-      </td>
+      {columns.map((id) => {
+        // chave direto no `<td>`, sem um Fragment por célula (cada um vai no payload)
+        const cell = cells[id]();
+        return isValidElement(cell) ? cloneElement(cell, { key: id }) : null;
+      })}
     </tr>
   );
 }

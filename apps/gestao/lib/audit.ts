@@ -197,6 +197,8 @@ const ACTION_TITLES: Record<string, string> = {
   "inventory.family_updated": "Alterou família",
   "inventory.location_created": "Criou divisão",
   "inventory.location_updated": "Alterou divisão",
+  "inventory.location_color": "Mudou a cor da divisão",
+  "inventory.material_merged": "Unificou materiais",
   "inventory.location_moved": "Mudou divisão de lugar",
   "inventory.location_deleted": "Excluiu divisão",
   "inventory.family_deleted": "Excluiu família",

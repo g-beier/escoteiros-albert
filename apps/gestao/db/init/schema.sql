@@ -5546,6 +5546,9 @@ begin
         perform public.inventory_save_location(p_group_id, loc.id, loc.parent_id, loc.name, public.import_text(r, 'description'),
           coalesce((r->>'active')::boolean, true));
       end if;
+      if public.import_text(r, 'color') is not null then
+        perform public.inventory_set_location_color(loc_id, public.import_text(r, 'color'));
+      end if;
       created := created + 1;
     exception when others then
       raise exception '%', public.err('inventario_divisoes_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -7437,6 +7440,81 @@ $$;
 
 
 --
+-- Name: inventory_merge_materials(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  keep public.inventory_materials;
+  dropped public.inventory_materials;
+  lots int;
+  units int;
+begin
+  if p_keep is null or p_drop is null or p_keep = p_drop then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  -- trava os dois na mesma ordem (sem deadlock com outra unificação ao contrário)
+  perform 1 from public.inventory_materials where id in (p_keep, p_drop) order by id for update;
+  select * into keep from public.inventory_materials where id = p_keep;
+  select * into dropped from public.inventory_materials where id = p_drop;
+  if keep.id is null or dropped.id is null or keep.group_id <> dropped.group_id then raise exception 'material_nao_encontrado'; end if;
+  if not public.can_manage_inventory(keep.group_id) then raise exception 'sem_permissao_para_unificar_materiais'; end if;
+  if keep.tracking <> dropped.tracking then raise exception 'unifique_materiais_com_o_mesmo_controle'; end if;
+
+  update public.inventory_counts k set quantity = k.quantity + d.quantity,
+    notes = nullif(left(concat_ws(' · ', k.notes, d.notes), 500), '')
+  from public.inventory_counts d
+  where k.material_id = p_keep and d.material_id = p_drop and k.group_id = d.group_id and k.year = d.year and k.location_id = d.location_id;
+  delete from public.inventory_counts d where d.material_id = p_drop and exists (
+    select 1 from public.inventory_counts k where k.material_id = p_keep and k.group_id = d.group_id and k.year = d.year and k.location_id = d.location_id);
+  update public.inventory_counts set material_id = p_keep where material_id = p_drop;
+
+  delete from public.inventory_material_positions d where d.material_id = p_drop and exists (
+    select 1 from public.inventory_material_positions k where k.material_id = p_keep and k.location_id = d.location_id);
+  update public.inventory_material_positions set material_id = p_keep where material_id = p_drop;
+
+  update public.inventory_lots set material_id = p_keep where material_id = p_drop;
+  get diagnostics lots = row_count;
+  update public.inventory_units set material_id = p_keep where material_id = p_drop;
+  get diagnostics units = row_count;
+  update public.inventory_movements set material_id = p_keep where material_id = p_drop;
+  update public.entry_sale_items set material_id = p_keep where material_id = p_drop;
+  update public.entry_sale_draws set material_id = p_keep where material_id = p_drop;
+
+  perform public.inventory_log(keep.group_id, 'edicao', p_keep, null, null, null, null, null, null, null, null, null,
+    jsonb_build_object('action', 'material_merged', 'merged_name', dropped.name, 'merged_id', p_drop, 'lots', lots, 'units', units));
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (keep.group_id, auth.uid(), 'inventory.material_merged', 'inventory_material', p_keep::text,
+    jsonb_build_object('name', keep.name, 'merged_name', dropped.name, 'merged_id', p_drop, 'lots', lots, 'units', units));
+  delete from public.inventory_materials where id = p_drop;
+  return dropped.name;
+end;
+$$;
+
+
+--
+-- Name: inventory_merge_materials_many(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare drop_id uuid; merged int := 0;
+begin
+  if coalesce(cardinality(p_drops), 0) = 0 then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  foreach drop_id in array (select array_agg(distinct d) from unnest(p_drops) d where d is distinct from p_keep) loop
+    perform public.inventory_merge_materials(p_keep, drop_id);
+    merged := merged + 1;
+  end loop;
+  if merged = 0 then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  return merged;
+end;
+$$;
+
+
+--
 -- Name: inventory_matching_lot(uuid, uuid, public.inventory_condition, date, text, uuid, boolean, bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7916,6 +7994,31 @@ begin
   if p_condition is not distinct from unit.condition then raise exception 'a_peca_ja_esta_nesta_condicao'; end if;
   update public.inventory_units set condition = p_condition, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'condicao', unit.material_id, null, unit.id, 1, null, null, unit.condition, p_condition, null, p_notes, '{}'::jsonb);
+end;
+$$;
+
+
+--
+-- Name: inventory_set_location_color(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare loc public.inventory_locations; clean text := nullif(trim(coalesce(p_color, '')), '');
+begin
+  select * into loc from public.inventory_locations where id = p_id for update;
+  if loc.id is null then raise exception 'divisao_nao_encontrada'; end if;
+  if not public.can_manage_inventory(loc.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+    raise exception 'cor_de_divisao_invalida';
+  end if;
+  if loc.color is not distinct from clean then return; end if;
+  update public.inventory_locations set color = clean where id = p_id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (loc.group_id, auth.uid(), 'inventory.location_color', 'inventory_location', p_id::text,
+    jsonb_build_object('name', loc.name, 'from_color', loc.color, 'to_color', clean));
 end;
 $$;
 
@@ -11285,6 +11388,28 @@ CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
+declare provisional_amount integer;
+begin
+  if not public.can_edit_group(p_group_id) then
+    raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
+  select provisional_amount_cents into provisional_amount
+    from public.registration_settings where group_id = p_group_id;
+  perform public.set_registration_settings(
+    p_group_id, p_amount_cents, p_expense_category_id, p_income_category_id, provisional_amount);
+end;
+$$;
+
+
+--
+-- Name: set_registration_settings(uuid, integer, uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
 declare before_state jsonb;
 begin
   if not public.can_edit_group(p_group_id) then
@@ -11389,28 +11514,6 @@ begin
   perform 1 from public.ledger_entries e
     where e.group_id = p_group_id and exists (select 1 from public.entry_splits s where s.entry_id = e.id and s.id = any(ids))
     order by e.id for update;
-declare provisional_amount integer;
-begin
-  if not public.can_edit_group(p_group_id) then
-    raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
-  end if;
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
-  select provisional_amount_cents into provisional_amount
-    from public.registration_settings where group_id = p_group_id;
-  perform public.set_registration_settings(
-    p_group_id, p_amount_cents, p_expense_category_id, p_income_category_id, provisional_amount);
-end;
-$$;
-
-
---
--- Name: set_registration_settings(uuid, integer, uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
   if (select count(*) from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id
       where e.group_id = p_group_id and s.id = any(ids)) <> cardinality(ids) then
     raise exception 'um_dos_rateios_selecionados_mudou_ou_nao_esta_acessivel';
@@ -15107,7 +15210,9 @@ CREATE TABLE public.inventory_locations (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
+    color text,
     CONSTRAINT inventory_locations_check CHECK (((parent_id IS NULL) OR (parent_id <> id))),
+    CONSTRAINT inventory_locations_color_check CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT inventory_locations_description_check CHECK ((char_length(description) <= 300)),
     CONSTRAINT inventory_locations_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))
 );
@@ -15127,7 +15232,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
             inventory_locations.name AS path,
             0 AS depth,
             ARRAY[inventory_locations.id] AS ancestors,
-            ARRAY[inventory_locations."position"] AS sort_key
+            ARRAY[inventory_locations."position"] AS sort_key,
+            inventory_locations.color
            FROM public.inventory_locations
           WHERE (inventory_locations.parent_id IS NULL)
         UNION ALL
@@ -15139,7 +15245,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
             ((tree_1.path || ' › '::text) || l.name),
             (tree_1.depth + 1),
             (tree_1.ancestors || l.id),
-            (tree_1.sort_key || l."position")
+            (tree_1.sort_key || l."position"),
+            l.color
            FROM (public.inventory_locations l
              JOIN tree tree_1 ON ((l.parent_id = tree_1.id)))
         )
@@ -15151,7 +15258,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
     path,
     depth,
     ancestors,
-    sort_key
+    sort_key,
+    color
    FROM tree;
 
 
@@ -23109,6 +23217,14 @@ REVOKE ALL ON FUNCTION public.inventory_log(p_group_id uuid, p_kind public.inven
 -- Name: FUNCTION inventory_matching_lot(p_material_id uuid, p_location_id uuid, p_condition public.inventory_condition, p_expires_on date, p_variant text, p_except uuid, p_for_sale boolean, p_sale_price_cents bigint); Type: ACL; Schema: public; Owner: -
 --
 
+REVOKE ALL ON FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) TO authenticated;
+
+
+REVOKE ALL ON FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) TO authenticated;
+
+
 REVOKE ALL ON FUNCTION public.inventory_matching_lot(p_material_id uuid, p_location_id uuid, p_condition public.inventory_condition, p_expires_on date, p_variant text, p_except uuid, p_for_sale boolean, p_sale_price_cents bigint) FROM PUBLIC;
 
 
@@ -23196,6 +23312,9 @@ GRANT ALL ON FUNCTION public.inventory_save_family(p_group_id uuid, p_id uuid, p
 
 REVOKE ALL ON FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_parent_id uuid, p_name text, p_description text, p_active boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_parent_id uuid, p_name text, p_description text, p_active boolean) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) TO authenticated;
 
 
 --

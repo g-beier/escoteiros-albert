@@ -8,6 +8,7 @@ export const EDIT_ACTIONS: Record<string, string> = {
   material_created: "Material cadastrado",
   material_updated: "Material editado",
   material_converted_to_units: "Controle convertido para peça",
+  material_merged: "Material unificado",
   lot_updated: "Dados do lote editados",
   unit_updated: "Dados da peça editados",
   lot_sale: "Lojinha",
@@ -103,6 +104,8 @@ export function movementDetail(row: Detailed): string {
     case "edicao": {
       const action = EDIT_ACTIONS[String(row.details.action)] ?? "Edição";
       if (row.details.action === "lot_sale") return `${action}: ${lotSale(row.details)}`;
+      if (row.details.action === "material_merged")
+        return `${action}: “${text(row.details.merged_name)}” passou para este`;
       const changes =
         row.details.action === "material_updated" || row.details.action === "material_converted_to_units"
           ? materialChanges(row.details)

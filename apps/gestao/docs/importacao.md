@@ -494,14 +494,15 @@ código;família;ativa
 | `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > `. | Almoxarifado › Estante 1 |
 | `descrição` (ou `descricao`) |  | texto (até 500) | Descrição da divisão. |  |
 | `ativa` |  | sim/não | Padrão: sim. | sim |
+| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima. | azul |
 
 Exemplo:
 
 ```csv
-divisão;descrição;ativa
-Almoxarifado;;sim
-Almoxarifado › Estante 1;Perto da porta;sim
-Almoxarifado › Barracas;;sim
+divisão;descrição;ativa;cor
+Almoxarifado;;sim;azul
+Almoxarifado › Estante 1;Perto da porta;sim;
+Almoxarifado › Barracas;;sim;verde
 ```
 
 ### `inventario-lotes.csv`: Inventário: materiais por quantidade (lotes)

@@ -1,4 +1,5 @@
 import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
+import { FILL_COLORS, isFillColor } from "@/lib/fill-colors";
 import {
   planTaskAreas,
   planTaskAttendance,
@@ -1466,6 +1467,9 @@ function planInventoryDivisions(file: ReadFile): PlannedFile {
     if (path.some((part) => part.length > 80)) errors.push("parte da divisão com mais de 80 caracteres");
     const key = path.map(nameKey).join("›");
     if (seen.has(key)) errors.push(`mesma divisão da linha ${seen.get(key)}`);
+    const color = str(v, "color")?.toLowerCase();
+    if (color && !isFillColor(color))
+      errors.push(`cor "${str(v, "color")}" não existe (use ${FILL_COLORS.join(", ")})`);
     const label = path.join(" › ");
     if (errors.length) {
       plan.rows.push(errorRow(row, label, errors));
@@ -1475,9 +1479,10 @@ function planInventoryDivisions(file: ReadFile): PlannedFile {
     const changes: Change[] = [
       ...(str(v, "description") ? [{ field: "descrição", before: "", after: str(v, "description")! }] : []),
       ...(v.active === false ? [{ field: "ativa", before: "", after: "não" }] : []),
+      ...(color ? [{ field: "cor", before: "", after: color }] : []),
     ];
     plan.rows.push({ line: row.line, action: "nova", label, changes, errors: [], warnings: [] });
-    plan.payload.push({ line: row.line, ...v, location: label });
+    plan.payload.push({ line: row.line, ...v, location: label, color: color ?? null });
   }
   return plan;
 }

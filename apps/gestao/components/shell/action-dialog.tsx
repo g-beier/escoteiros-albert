@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, type ReactNode } from "react";
 import { Button } from "@geas/ui/components/button";
 import {
   Dialog,
@@ -13,6 +13,12 @@ import {
 import { toast } from "sonner";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { ActionForm } from "@geas/ui/components/action-form";
+
+/**
+ * Chamado depois de cada gravação bem-sucedida de um ActionDialog abaixo dele (não ao cancelar). Usado por quem mostra
+ * dados carregados no cliente e precisa recarregá-los (a ficha do material na lista).
+ */
+export const ActionSuccessContext = createContext<(() => void) | null>(null);
 
 export type FormAction = (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
 
@@ -48,6 +54,7 @@ export function ActionDialog({
   /** Desabilita o envio (ex.: falta escolher algo obrigatório que não é campo do formulário). */
   submitDisabled?: boolean;
 }) {
+  const succeeded = useContext(ActionSuccessContext);
   const [state, formAction, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
     const result = await action(previous, formData);
     // Erro de um campo aparece nele (ActionForm); os demais, em toast.
@@ -55,6 +62,7 @@ export function ActionDialog({
     else if (result.success) {
       toast.success(result.success);
       onOpenChange(false);
+      succeeded?.();
     }
     return result;
   }, {});

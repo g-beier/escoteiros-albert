@@ -481,7 +481,7 @@ const acquisitionCells = (row: AcquisitionExport) => [
 ];
 
 export type FamilyExport = { code: string | null; name: string; active: boolean };
-export type DivisionExport = { path: string; description: string | null; active: boolean };
+export type DivisionExport = { path: string; description: string | null; active: boolean; color: string | null };
 
 export function familiesCsv(families: FamilyExport[]): string {
   return writeImportCsv(
@@ -493,7 +493,7 @@ export function familiesCsv(families: FamilyExport[]): string {
 export function divisionsCsv(divisions: DivisionExport[]): string {
   return writeImportCsv(
     header("inventario-divisoes"),
-    divisions.map((division) => [division.path, division.description, yesNo(division.active)]),
+    divisions.map((division) => [division.path, division.description, yesNo(division.active), division.color]),
   );
 }
 

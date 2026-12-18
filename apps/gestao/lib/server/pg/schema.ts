@@ -631,6 +631,7 @@ export type Tables = {
     depth: number | null;
     ancestors: string[] | null;
     sort_key: number[] | null;
+    color: string | null;
   };
   inventory_locations: {
     id: string;
@@ -641,6 +642,7 @@ export type Tables = {
     active: boolean;
     created_at: string;
     position: number;
+    color: string | null;
   };
   inventory_lots: {
     id: string;
@@ -896,9 +898,9 @@ export type Tables = {
     amount_cents: number | null;
     expense_category_id: string | null;
     income_category_id: string | null;
+    provisional_amount_cents: number | null;
   };
   relative_link_rows: {
-    provisional_amount_cents: number | null;
     id: string | null;
     group_id: string | null;
     associate_id: string | null;
@@ -1565,19 +1567,21 @@ export type Functions = {
   import_text: { Args: { p_row: Json; p_key: string }; Returns: string };
   inventory_add_lot: { Args: { p_material_id: string; p_location_id: string; p_quantity: number; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_expires_on: string; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string; p_variant?: string; p_for_sale?: boolean; p_sale_price_cents?: number }; Returns: string };
   inventory_add_unit: { Args: { p_material_id: string; p_location_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_condition: Enums["inventory_condition"]; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: string };
-  inventory_convert_to_units: { Args: { p_material_id: string; p_expected: Json }; Returns: number };
   inventory_adjust_lot: { Args: { p_lot_id: string; p_quantity: number; p_notes: string }; Returns: undefined };
   inventory_bulk: { Args: { p_group_id: string; p_action: string; p_targets: Json; p_args: Json; p_notes?: string }; Returns: number };
   inventory_check_location: { Args: { p_group_id: string; p_location_id: string }; Returns: undefined };
   inventory_check_tag: { Args: { p_group_id: string; p_material_id: string; p_unit_id: string; p_tag: string }; Returns: string };
   inventory_clean: { Args: { p_text: string }; Returns: string };
   inventory_condition_rank: { Args: { c: Enums["inventory_condition"] }; Returns: number };
+  inventory_convert_to_units: { Args: { p_material_id: string; p_expected: Json }; Returns: number };
   inventory_delete_family: { Args: { p_family_id: string }; Returns: undefined };
   inventory_delete_location: { Args: { p_location_id: string }; Returns: undefined };
   inventory_lock_lot: { Args: { p_lot_id: string }; Returns: Tables["inventory_lots"] };
   inventory_lock_unit: { Args: { p_unit_id: string }; Returns: Tables["inventory_units"] };
   inventory_log: { Args: { p_group_id: string; p_kind: Enums["inventory_movement_kind"]; p_material_id: string; p_lot_id: string; p_unit_id: string; p_quantity: number; p_from_location: string; p_to_location: string; p_from_condition: Enums["inventory_condition"]; p_to_condition: Enums["inventory_condition"]; p_reason: Enums["inventory_write_off_reason"]; p_notes: string; p_details: Json }; Returns: number };
   inventory_matching_lot: { Args: { p_material_id: string; p_location_id: string; p_condition: Enums["inventory_condition"]; p_expires_on: string; p_variant: string; p_except: string; p_for_sale: boolean; p_sale_price_cents: number }; Returns: Tables["inventory_lots"] };
+  inventory_merge_materials: { Args: { p_keep: string; p_drop: string }; Returns: string };
+  inventory_merge_materials_many: { Args: { p_keep: string; p_drops: string[] }; Returns: number };
   inventory_merged_value: { Args: { p_value: number; p_quantity: number; p_added_value: number; p_added: number }; Returns: number };
   inventory_next_location_position: { Args: { p_group_id: string; p_parent_id: string }; Returns: number };
   inventory_next_tag: { Args: { p_family_id: string }; Returns: string };
@@ -1591,6 +1595,7 @@ export type Functions = {
   inventory_save_location: { Args: { p_group_id: string; p_id: string; p_parent_id: string; p_name: string; p_description: string; p_active?: boolean }; Returns: string };
   inventory_save_material: { Args: { p_group_id: string; p_id: string; p_family_id: string; p_name: string; p_tracking: Enums["inventory_tracking"]; p_consumable: boolean; p_minimum_quantity: number; p_description: string; p_active?: boolean }; Returns: string };
   inventory_search_normalize: { Args: { p_text: string }; Returns: string };
+  inventory_set_location_color: { Args: { p_id: string; p_color: string }; Returns: undefined };
   inventory_set_lot_condition: { Args: { p_lot_id: string; p_condition: Enums["inventory_condition"]; p_quantity: number; p_notes: string }; Returns: string };
   inventory_set_lot_sale: { Args: { p_lot_id: string; p_for_sale: boolean; p_sale_price_cents: number; p_quantity?: number }; Returns: string };
   inventory_set_unit_condition: { Args: { p_unit_id: string; p_condition: Enums["inventory_condition"]; p_notes: string }; Returns: undefined };

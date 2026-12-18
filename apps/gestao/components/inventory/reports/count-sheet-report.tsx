@@ -1,6 +1,7 @@
 import { Text, View } from "@react-pdf/renderer";
 import { Band, Cell, COMPACT_FONT, LINE, Row, ROW_HEIGHT } from "@/components/reports/blocks";
 import { CONTENT_HEIGHT, MM, ReportDocument } from "@/components/reports/report-document";
+import { FILL_COLOR_HEX } from "@/lib/fill-colors";
 import { BLANK_COUNT_ROWS, type CountSheet, type CountSheetBlock, type CountSheetLine } from "@/lib/inventory/report";
 
 // PDF de conferência do inventário (conteúdo em lib/inventory/report.ts): cada divisão raiz em página nova; por
@@ -69,7 +70,9 @@ function Block({ block }: { block: CountSheetBlock }) {
   const fits = (block.lines.length + BLANK_COUNT_ROWS + 2) * ROW_HEIGHT * 1.15 < CONTENT_HEIGHT;
   return (
     <View wrap={!fits} style={FRAME}>
-      <Band uppercase={false}>{block.title}</Band>
+      <Band uppercase={false} fill={block.color ? FILL_COLOR_HEX[block.color] : undefined}>
+        {block.title}
+      </Band>
       <Header />
       {block.lines.map((line) => (
         <Line key={line.materialId} line={line} />

@@ -266,7 +266,7 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await expect(page).toHaveURL(listUrl);
   await expect(page.getByRole("columnheader", { name: /^Valor unitário.*filtrada/ })).toBeVisible();
 
-  const open = line.getByRole("button", { name: /^Abrir ficha:/ });
+  const open = line.getByRole("link", { name: lotMaterial });
   const editor = page.getByRole("dialog", { name: `Editar ${lotMaterial}` });
   await open.click();
   await sheet.getByRole("button", { name: "Editar cadastro" }).click();
@@ -297,9 +297,16 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await expect(open).toBeInViewport({ ratio: 1 });
   await open.click();
   await expect(sheet).toBeVisible();
-  await expect(sheet).toHaveCSS("border-radius", "0px");
+  // No celular a ficha é uma folha que sobe de baixo: largura toda, presa à borda de baixo (depois da animação), com a
+  // altura do conteúdo até 92% da tela.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box ? Math.round(box.y + box.height) : 0;
+    })
+    .toBe(844);
   await expect.poll(async () => (await sheet.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(375);
-  await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(840);
+  await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeLessThanOrEqual(Math.ceil(844 * 0.92));
   await expect(sheet.getByRole("button", { name: "Editar cadastro" })).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole("link", { name: "Ver histórico" })).toBeInViewport({ ratio: 1 });
   await sheet.getByRole("button", { name: "Fechar" }).click();
@@ -388,10 +395,7 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
 test("ficha: inclui e retira na divisão da linha sem navegar", async ({ page }) => {
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   const listUrl = page.url();
-  await page
-    .getByRole("button", { name: `Abrir ficha: ${lotMaterial}` })
-    .first()
-    .click();
+  await page.getByRole("link", { name: lotMaterial, exact: true }).first().click();
   const sheet = page.getByRole("dialog", { name: lotMaterial, exact: true });
   await expect(sheet.getByRole("combobox", { name: "Divisão" })).toContainText(root);
   await sheet.getByRole("button", { name: "Adicionar lote" }).click();
@@ -414,6 +418,34 @@ test("ficha: inclui e retira na divisão da linha sem navegar", async ({ page })
   await expect(page).toHaveURL(listUrl);
 });
 
+test("menu de contexto da linha: baixa e entrada na divisão, sem abrir a ficha", async ({ page }) => {
+  await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
+  const listUrl = page.url();
+  const line = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: lotMaterial, exact: true }) })
+    .first();
+  // Fora do link (que guarda o menu do navegador): a célula de quantidade.
+  const cell = line.getByRole("cell").last();
+  await cell.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Abrir ficha" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Abrir página do material" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^(Dar baixa|Consumir)…$/ }).click();
+  const out = page.getByRole("dialog", { name: /^(Dar baixa|Consumir):/ });
+  await expect(out).toBeVisible();
+  await expect(page.getByRole("dialog", { name: lotMaterial, exact: true })).toHaveCount(0);
+  await out.getByRole("button", { name: "Cancelar" }).click();
+  await expect(out).toHaveCount(0);
+
+  await cell.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Adicionar lote nesta divisão…" }).click();
+  const add = page.getByRole("dialog", { name: "Adicionar lote" });
+  await expect(add.getByRole("combobox", { name: "Divisão" })).toContainText(root);
+  await add.getByRole("button", { name: "Cancelar" }).click();
+  await expect(line.getByRole("link", { name: lotMaterial, exact: true })).toBeFocused();
+  await expect(page).toHaveURL(listUrl);
+});
+
 test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   const viewer = await pageAs(browser, VIEWER);
   await viewer.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
@@ -426,6 +458,18 @@ test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   await expect(viewer.getByRole("button", { name: /^Editar lote/ })).toHaveCount(0);
   await expect(viewer.getByRole("button", { name: /ações do lote/i })).toHaveCount(0);
   await expect(viewer.getByRole("button", { name: /^Incluir ou remover/ })).toHaveCount(0);
+  await viewer.keyboard.press("Escape");
+  await viewer
+    .getByRole("row")
+    .filter({ hasText: lotMaterial })
+    .first()
+    .getByRole("cell")
+    .last()
+    .click({ button: "right" });
+  await expect(viewer.getByRole("menuitem", { name: "Abrir ficha" })).toBeVisible();
+  await expect(viewer.getByRole("menuitem", { name: /^(Dar baixa|Consumir)…$/ })).toHaveCount(0);
+  await expect(viewer.getByRole("menuitem", { name: "Editar cadastro…" })).toHaveCount(0);
+  await viewer.keyboard.press("Escape");
   await viewer.goto("/inventario/materiais/novo");
   await expect(viewer).toHaveURL(/\/inventario\/materiais$/);
   await viewer.goto("/rapido/inventario/novo");
@@ -451,7 +495,7 @@ test("converte saldo de lotes em peças na ficha, mantendo material, divisões, 
 
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(incorrectMaterial)}`);
   const listUrl = page.url();
-  await page.getByRole("button", { name: `Abrir ficha: ${incorrectMaterial}` }).click();
+  await page.getByRole("link", { name: incorrectMaterial, exact: true }).click();
   const sheet = page.getByRole("dialog", { name: incorrectMaterial, exact: true });
   await sheet.getByRole("button", { name: "Adicionar lote" }).click();
   const add = page.getByRole("dialog", { name: "Adicionar lote" });

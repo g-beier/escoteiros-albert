@@ -9,11 +9,12 @@ import type {
   MaterialInput,
   MaterialRow,
   MaterialSummary,
+  MergeCandidate,
   StockRow,
   Unit,
 } from "@/lib/inventory/model";
 import { searchTerms } from "@/lib/inventory/search";
-import type { Condition, WriteOffReason } from "@/lib/inventory/vocabulary";
+import type { Condition, Tracking, WriteOffReason } from "@/lib/inventory/vocabulary";
 import type { Db } from "@/lib/server/db";
 import { one, rows, rpc, value } from "@/lib/server/pg/db";
 
@@ -108,6 +109,39 @@ export async function getForEdit(
 
 export function convertToUnits(db: Db, materialId: string, expected: Record<string, [string, number]>) {
   return rpc(db, "inventory_convert_to_units", { p_material_id: materialId, p_expected: expected });
+}
+
+/** Outro material do grupo com o mesmo nome (sem diferenciar maiúsculas nem espaços repetidos), para unificar. */
+export function findByName(db: Db, groupId: string, name: string, exceptId: string | null) {
+  return one<MergeCandidate>(
+    db,
+    (sql) => sql`
+    select id, name, tracking, quantity, family_name, active from public.inventory_material_rows
+    where group_id = ${groupId} and lower(name) = lower(regexp_replace(trim(${name}), '\s+', ' ', 'g'))
+      and id is distinct from ${exceptId}::uuid
+    limit 1`,
+  );
+}
+
+/** Materiais que podem ser unificados com este: mesmo controle, inativos também. */
+export function mergeCandidates(db: Db, groupId: string, materialId: string, tracking: Tracking) {
+  return rows<MergeCandidate>(
+    db,
+    (sql) => sql`
+    select id, name, tracking, quantity, family_name, active from public.inventory_material_rows
+    where group_id = ${groupId} and tracking = ${tracking} and id <> ${materialId}
+    order by lower(name)`,
+  );
+}
+
+/** Une `dropId` em `keepId` (Editor); devolve o nome do material excluído. */
+export function merge(db: Db, keepId: string, dropId: string) {
+  return rpc(db, "inventory_merge_materials", { p_keep: keepId, p_drop: dropId });
+}
+
+/** Une vários em `keepId` numa transação só (ações em lote); devolve quantos foram unificados. */
+export function mergeMany(db: Db, keepId: string, dropIds: string[]) {
+  return rpc(db, "inventory_merge_materials_many", { p_keep: keepId, p_drops: dropIds });
 }
 
 /** Lotes com saldo, na ordem de entrada. */

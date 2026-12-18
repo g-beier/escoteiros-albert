@@ -1435,13 +1435,20 @@ export const FILES: readonly FileSpec[] = [
         help: "Padrão: sim.",
         example: "sim",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: text(20),
+        help: "Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima.",
+        example: "azul",
+      },
     ],
     example: {
-      header: ["divisão", "descrição", "ativa"],
+      header: ["divisão", "descrição", "ativa", "cor"],
       rows: [
-        ["Almoxarifado", "", "sim"],
-        ["Almoxarifado › Estante 1", "Perto da porta", "sim"],
-        ["Almoxarifado › Barracas", "", "sim"],
+        ["Almoxarifado", "", "sim", "azul"],
+        ["Almoxarifado › Estante 1", "Perto da porta", "sim", ""],
+        ["Almoxarifado › Barracas", "", "sim", "verde"],
       ],
     },
     notes: [

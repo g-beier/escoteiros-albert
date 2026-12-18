@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import {
+  IconArrowMerge,
   IconArrowsTransferUp,
   IconCategory,
   IconCircleHalf2,
@@ -12,7 +13,7 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import type { Option } from "@geas/ui/components/option-controls";
-import { bulkEdit } from "@/app/(inventario)/inventario/materiais/actions";
+import { bulkEdit, bulkMergeMaterials } from "@/app/(inventario)/inventario/materiais/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import type { BulkAction } from "@/lib/inventory/model";
 import { conditionOptions, writeOffOptions } from "@/lib/inventory/vocabulary";
@@ -20,7 +21,7 @@ import { NotesField, SelectField } from "./fields";
 
 /**
  * Seleção em massa da lista de Materiais, com um só ouvinte (delegado), como o StockEditor: as caixas são
- * `input[data-sel]` renderizadas no servidor, com o valor `"material|divisão"`; a do cabeçalho é `input[data-sel-all]`.
+ * `input[data-sel]` renderizadas no servidor, dentro do `<tr data-m data-location>` que dá o alvo `"material|divisão"`; a do cabeçalho é `input[data-sel-all]`.
  * Shift + clique marca o intervalo desde a última caixa clicada. Com algo marcado, aparece a barra de ações no rodapé.
  * A página monta este componente com `key` = endereço da lista: trocar filtro ou aba começa uma seleção nova.
  */
@@ -28,23 +29,34 @@ export function BulkSelection({
   locations,
   families,
   canSell = false,
+  canMerge = false,
   children,
 }: {
   locations: Option[];
   families: Option[];
   /** Editor do Inventário: marca ou tira materiais da Lojinha (à venda no Financeiro). */
   canSell?: boolean;
+  /** Editor do Inventário: unifica os materiais marcados em um. */
+  canMerge?: boolean;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const last = useRef<number | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [dialog, setDialog] = useState<BulkAction | null>(null);
+  const [dialog, setDialog] = useState<BulkAction | "unificar" | null>(null);
+  // Materiais distintos das linhas marcadas (nome e controle lidos da linha), para escolher qual fica ao unificar.
+  const [merging, setMerging] = useState<MergePick[]>([]);
+  const [keepId, setKeepId] = useState("");
 
+  // "material|divisão", dos atributos do `<tr>` da linha (a caixa não repete os ids)
+  const targetOf = (box: HTMLInputElement) => {
+    const row = box.closest<HTMLElement>("tr[data-m]");
+    return `${row?.dataset.m ?? ""}|${row?.dataset.location ?? ""}`;
+  };
   const boxes = () => [...(frame.current?.querySelectorAll<HTMLInputElement>("input[data-sel]") ?? [])];
   const sync = () => {
     const all = boxes();
-    const checked = all.filter((box) => box.checked).map((box) => box.value);
+    const checked = all.filter((box) => box.checked).map(targetOf);
     setSelected(checked);
     const head = frame.current?.querySelector<HTMLInputElement>("input[data-sel-all]");
     if (head) {
@@ -69,6 +81,21 @@ export function BulkSelection({
       last.current = index;
     }
     sync();
+  }
+
+  function openMerge() {
+    const seen = new Map<string, MergePick>();
+    for (const box of boxes()) {
+      const row = box.closest<HTMLElement>("tr[data-m]");
+      const id = row?.dataset.m;
+      if (!box.checked || !row || !id || seen.has(id)) continue;
+      const name = row.querySelector("a[data-material-sheet]")?.textContent?.trim() ?? "";
+      seen.set(id, { id, name, lot: row.hasAttribute("data-lot") });
+    }
+    const list = [...seen.values()];
+    setMerging(list);
+    setKeepId(list[0]?.id ?? "");
+    setDialog("unificar");
   }
 
   function clear() {
@@ -100,50 +127,96 @@ export function BulkSelection({
       <div ref={frame} onClick={onClick} className="contents">
         {children}
       </div>
-      {/* Contagem e "limpar" ficam juntos (não quebram); só o grupo de ações quebra linha quando falta espaço. */}
+      {/* Uma linha só, da largura do conteúdo (centrada); contagem e "limpar" nunca quebram. Abaixo de `md` as ações
+          descem para uma segunda linha e quebram entre si. Rótulos curtos com "…": cada um abre um diálogo. */}
       {selected.length > 0 && (
         <div
           role="region"
           aria-label="Ações com os materiais selecionados"
-          className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 surface px-3 py-2 shadow-lg"
+          className="fixed inset-x-3 bottom-3 z-40 mx-auto flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 surface py-2 pr-2 pl-1 shadow-lg md:flex-nowrap"
         >
           <div className="flex shrink-0 items-center gap-1">
             <Button size="icon-lg" variant="ghost" onClick={clear} aria-label="Limpar seleção" title="Limpar seleção">
               <IconX />
             </Button>
-            <span className="text-sm font-semibold whitespace-nowrap" aria-live="polite">
-              {count} selecionada{selected.length === 1 ? "" : "s"}
+            <span className="text-sm font-semibold whitespace-nowrap tabular-nums" aria-live="polite">
+              {selected.length} selecionada{selected.length === 1 ? "" : "s"}
             </span>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button size="lg" variant="outline" disabled={!withStock} onClick={() => setDialog("transferir")}>
-              <IconArrowsTransferUp data-icon="inline-start" /> Alterar divisão
+          <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={!withStock}
+              onClick={() => setDialog("transferir")}
+            >
+              <IconArrowsTransferUp data-icon="inline-start" /> Transferir…
             </Button>
-            <Button size="lg" variant="outline" onClick={() => setDialog("familia")}>
-              <IconCategory data-icon="inline-start" /> Alterar família
+            <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("familia")}>
+              <IconCategory data-icon="inline-start" /> Família…
             </Button>
-            <Button size="lg" variant="outline" disabled={!withStock} onClick={() => setDialog("condicao")}>
-              <IconCircleHalf2 data-icon="inline-start" /> Condição
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={!withStock}
+              onClick={() => setDialog("condicao")}
+            >
+              <IconCircleHalf2 data-icon="inline-start" /> Condição…
             </Button>
-            <Button size="lg" variant="outline" onClick={() => setDialog("consumivel")}>
-              <IconToolsKitchen2 data-icon="inline-start" /> Consumível
+            <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("consumivel")}>
+              <IconToolsKitchen2 data-icon="inline-start" /> Consumível…
             </Button>
             {canSell && (
-              <Button size="lg" variant="outline" disabled={!withStock} onClick={() => setDialog("venda")}>
-                <IconShoppingBag data-icon="inline-start" /> À venda
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={!withStock}
+                onClick={() => setDialog("venda")}
+              >
+                <IconShoppingBag data-icon="inline-start" /> Lojinha…
               </Button>
             )}
-            <Button size="lg" variant="outline" disabled={!withStock} onClick={() => setDialog("baixa")}>
-              <IconPackageExport data-icon="inline-start" /> Dar baixa
+            {canMerge && (
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={materials < 2}
+                title={materials < 2 ? "Marque linhas de pelo menos dois materiais" : undefined}
+                onClick={openMerge}
+              >
+                <IconArrowMerge data-icon="inline-start" /> Unificar…
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={!withStock}
+              onClick={() => setDialog("baixa")}
+            >
+              <IconPackageExport data-icon="inline-start" /> Dar baixa…
             </Button>
           </div>
         </div>
       )}
 
+      {dialog === "unificar" && (
+        <MergeDialog
+          picks={merging}
+          keepId={keepId}
+          onKeep={setKeepId}
+          onOpenChange={common.onOpenChange}
+          action={async (...args: Parameters<typeof bulkMergeMaterials>) => {
+            const result = await bulkMergeMaterials(...args);
+            if (!result.error) clear();
+            return result;
+          }}
+        />
+      )}
+
       {dialog === "transferir" && (
         <ActionDialog
           {...common}
-          title={`Alterar divisão: ${count}`}
+          title={`Transferir ${count}`}
           submitLabel="Transferir"
           hidden={hidden("transferir")}
           description={`Tudo o que cada material tem na divisão da linha (lotes e peças) vai para a divisão escolhida; lotes iguais se juntam.${stockNote}`}
@@ -161,7 +234,7 @@ export function BulkSelection({
       {dialog === "condicao" && (
         <ActionDialog
           {...common}
-          title={`Condição: ${count}`}
+          title={`Condição de ${count}`}
           submitLabel="Registrar condição"
           hidden={hidden("condicao")}
           description={`Todos os lotes e peças de cada linha passam para a condição escolhida.${stockNote}`}
@@ -180,7 +253,7 @@ export function BulkSelection({
         <ActionDialog
           {...common}
           destructive
-          title={`Dar baixa: ${count}`}
+          title={`Dar baixa em ${count}`}
           submitLabel="Dar baixa em tudo"
           hidden={hidden("baixa")}
           description={`Baixa de toda a quantidade de cada linha (lotes e peças daquela divisão). Para baixar só parte, abra a ficha do material.${stockNote}`}
@@ -198,7 +271,7 @@ export function BulkSelection({
       {dialog === "familia" && (
         <ActionDialog
           {...common}
-          title={`Alterar família: ${count}`}
+          title={`Família de ${count}`}
           submitLabel="Alterar família"
           hidden={hidden("familia")}
           description={wholeMaterial}
@@ -256,5 +329,68 @@ export function BulkSelection({
         </ActionDialog>
       )}
     </>
+  );
+}
+
+type MergePick = { id: string; name: string; lot: boolean };
+
+/**
+ * Unificar os materiais marcados: escolhe o que fica; os outros passam para ele com lotes e peças como estão (lotes não
+ * se juntam) e são excluídos. Só materiais com o mesmo controle (por peça ou por quantidade).
+ */
+function MergeDialog({
+  picks,
+  keepId,
+  onKeep,
+  onOpenChange,
+  action,
+}: {
+  picks: MergePick[];
+  keepId: string;
+  onKeep: (id: string) => void;
+  onOpenChange: (open: boolean) => void;
+  action: typeof bulkMergeMaterials;
+}) {
+  const mixed = new Set(picks.map((pick) => pick.lot)).size > 1;
+  const keep = picks.find((pick) => pick.id === keepId);
+  const others = picks.length - 1;
+  return (
+    <ActionDialog
+      open
+      onOpenChange={onOpenChange}
+      action={action}
+      title={`Unificar ${picks.length} materiais`}
+      submitLabel={keep ? `Unificar em “${keep.name}”` : "Unificar"}
+      destructive
+      submitDisabled={mixed || !keep}
+      hidden={{ materials: JSON.stringify(picks.map((pick) => pick.id)), keepId }}
+      description={
+        mixed
+          ? "As linhas marcadas misturam materiais por peça e por quantidade. Só se unificam materiais com o mesmo controle: desmarque um tipo ou converta antes."
+          : `Escolha o material que fica. ${others === 1 ? "O outro passa" : `Os outros ${others} passam`} para ele com lotes ou peças, contagens e histórico como estão, e ${others === 1 ? "é excluído" : "são excluídos"}. O cadastro do que fica não muda. Não dá para desfazer.`
+      }
+    >
+      <fieldset className="m-0 grid min-w-0 gap-1.5 border-0 p-0 sm:col-span-2" disabled={mixed}>
+        <legend className="mb-1.5 p-0 text-xs font-medium">Fica</legend>
+        <div className="grid max-h-72 gap-1 overflow-y-auto">
+          {picks.map((pick) => (
+            <label
+              key={pick.id}
+              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-checked:bg-primary/5"
+            >
+              <input
+                type="radio"
+                name="keep-choice"
+                checked={pick.id === keepId}
+                onChange={() => onKeep(pick.id)}
+                className="size-4 accent-primary"
+              />
+              <span className="min-w-0 flex-1">{pick.name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{pick.lot ? "por quantidade" : "por peça"}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </ActionDialog>
   );
 }

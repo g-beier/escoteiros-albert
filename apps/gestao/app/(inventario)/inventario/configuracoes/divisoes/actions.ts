@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
-import { runAction } from "@/lib/action";
+import { InputError, runAction } from "@/lib/action";
+import { isFillColor } from "@/lib/fill-colors";
 import type { DropPlace } from "@/lib/inventory/locations";
 import * as locations from "@/lib/server/inventory/locations";
 import { inventoryEditorOrError } from "@/lib/server/session";
@@ -14,12 +15,15 @@ const managerOnly = () => inventoryEditorOrError("Só Editores do Inventário al
 export async function saveLocation(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(managerOnly, async ({ db, groupId }) => {
     const id = text(formData, "id") || null;
-    await locations.save(db, groupId, {
+    const color = text(formData, "color");
+    if (color && !isFillColor(color)) throw new InputError("Escolha uma das cores da lista.");
+    const saved = await locations.save(db, groupId, {
       id,
       parentId: text(formData, "parentId") || null,
       name: text(formData, "name"),
       description: text(formData, "description") || null,
     });
+    await locations.setColor(db, saved, isFillColor(color) ? color : null);
     revalidatePath("/inventario/configuracoes/divisoes");
     return id ? "Divisão salva." : "Divisão cadastrada.";
   });

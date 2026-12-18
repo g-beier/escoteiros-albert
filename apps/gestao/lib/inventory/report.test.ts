@@ -12,6 +12,7 @@ const path = (id: string, name: string, parent: LocationPath | null, position: n
   active: true,
   ancestors: [...(parent?.ancestors ?? []), id],
   sort_key: [...(parent?.sort_key ?? []), position],
+  color: null,
 });
 const stock = (material: string, location: string, over: Partial<StockRow> = {}): StockRow => ({
   material_id: material,
@@ -102,5 +103,17 @@ describe("countSheet", () => {
     expect(sheet.parts[0].blocks.map((block) => [block.title, block.depth])).toEqual([
       ["Almoxarifado › Prateleira", 0],
     ]);
+  });
+
+  it("cor da faixa: a da divisão, senão a herdada da superior; sem nenhuma, null (cinza)", () => {
+    const colored = paths.map((row) => (row.id === "alm" ? { ...row, color: "azul" as const } : row));
+    const sheet = countSheet({ ...input, paths: colored });
+    expect(sheet.parts.flatMap((part) => part.blocks.map((block) => [block.locationId, block.color]))).toEqual([
+      ["alm", "azul"],
+      ["prat", "azul"],
+      ["coz", null],
+    ]);
+    const own = colored.map((row) => (row.id === "prat" ? { ...row, color: "verde" as const } : row));
+    expect(countSheet({ ...input, paths: own }).parts[0].blocks.map((block) => block.color)).toEqual(["azul", "verde"]);
   });
 });

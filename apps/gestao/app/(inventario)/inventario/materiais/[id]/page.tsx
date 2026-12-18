@@ -12,13 +12,14 @@ import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
 import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/movements";
 import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
-import type { Lot, Movement, Unit } from "@/lib/inventory/model";
+import type { Lot, MergeCandidate, Movement, Unit } from "@/lib/inventory/model";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
 import { Expiry } from "@/components/inventory/materials/lots-table";
 import { ReviewNotice } from "@/components/inventory/materials/review-notice";
 import { ReviewButton } from "@/components/inventory/review";
+import { MergeMaterialButton } from "@/components/inventory/materials/merge-material";
 import { ReviewDetails } from "@/components/inventory/review-details";
 import { reviewMovements } from "../../movimentacoes/actions";
 import { MaterialStock } from "@/components/inventory/materials/material-stock";
@@ -59,7 +60,7 @@ export default async function MaterialDetail({
   if (!material) notFound();
   const isLot = material.tracking === "lot";
 
-  const [paths, lotData, unitData, movements, nextTag] = await Promise.all([
+  const [paths, lotData, unitData, movements, nextTag, mergeCandidates] = await Promise.all([
     locationsData.listPaths(db, groupId),
     isLot ? materials.lots(db, id) : Promise.resolve([] as Lot[]),
     isLot ? Promise.resolve([] as Unit[]) : materials.units(db, id),
@@ -67,6 +68,9 @@ export default async function MaterialDetail({
     !isLot && material.family_id && member.inventory.canWrite
       ? materials.nextTag(db, material.family_id)
       : Promise.resolve(null),
+    member.inventory.canReview
+      ? materials.mergeCandidates(db, groupId, id, material.tracking)
+      : Promise.resolve([] as MergeCandidate[]),
   ]);
   const pathOf = new Map(paths.map((row) => [row.id, row.path]));
   const withPath = <T extends { location_id: string }>(rows: T[]) =>
@@ -94,12 +98,21 @@ export default async function MaterialDetail({
           description={material.description ?? undefined}
           actions={
             member.inventory.canWrite && (
-              <Link
-                href={withBack(`/inventario/materiais/${id}/editar`, back)}
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-              >
-                <IconPencil data-icon="inline-start" /> Editar material
-              </Link>
+              <>
+                {member.inventory.canReview && (
+                  <MergeMaterialButton
+                    material={{ id, name: material.name }}
+                    candidates={mergeCandidates}
+                    back={back}
+                  />
+                )}
+                <Link
+                  href={withBack(`/inventario/materiais/${id}/editar`, back)}
+                  className={buttonVariants({ variant: "outline", size: "lg" })}
+                >
+                  <IconPencil data-icon="inline-start" /> Editar material
+                </Link>
+              </>
             )
           }
         >

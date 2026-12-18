@@ -499,7 +499,7 @@ export async function exportDivisions(db: Db, groupId: string) {
   return rows<DivisionExport>(
     db,
     (sql) => sql`
-    select p.path, l.description, l.active from public.inventory_location_paths p join public.inventory_locations l on l.id = p.id
+    select p.path, l.description, l.active, l.color from public.inventory_location_paths p join public.inventory_locations l on l.id = p.id
     where p.group_id = ${groupId} order by p.sort_key`,
   );
 }

@@ -57,6 +57,9 @@ export function NavigationProgress() {
       const link = (event.target as Element | null)?.closest?.("a[href]");
       if (!(link instanceof HTMLAnchorElement)) return;
       if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      // link que abre um diálogo na própria tela (ex.: nome do material → ficha) não troca de página; sem isso a barra
+      // ficaria esperando uma URL nova que nunca vem e, aos 4 s, diria "conexão lenta"
+      if (link.hasAttribute("aria-haspopup")) return;
       const url = new URL(link.href, location.href);
       if (url.origin !== location.origin || sameDocument(url)) return;
       // downloads e PDFs abertos pelo navegador não trocam de tela

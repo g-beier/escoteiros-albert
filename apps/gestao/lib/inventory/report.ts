@@ -3,7 +3,8 @@
 // branco para a contagem à mão. Cada divisão raiz é uma parte (página nova); dados em lib/server/inventory/report.ts.
 
 import { compareLines, conditionBreakdown } from "./material-list";
-import type { LocationPath } from "./locations";
+import type { FillColor } from "@/lib/fill-colors";
+import { locationColor, type LocationPath } from "./locations";
 import type { MaterialRow, StockRow } from "./model";
 import { CONDITION_LABELS } from "./vocabulary";
 
@@ -22,7 +23,14 @@ export type CountSheetLine = {
   /** Etiquetas das peças, resumidas ("GEAS-001: 0001–0005, 0007"). */
   tags: string | null;
 };
-export type CountSheetBlock = { locationId: string; title: string; depth: number; lines: CountSheetLine[] };
+export type CountSheetBlock = {
+  locationId: string;
+  title: string;
+  depth: number;
+  /** Cor da faixa do título: a da divisão ou a herdada da superior; null = cinza. */
+  color: FillColor | null;
+  lines: CountSheetLine[];
+};
 export type CountSheetPart = { locationId: string; title: string; blocks: CountSheetBlock[] };
 export type CountSheet = { parts: CountSheetPart[] };
 
@@ -131,6 +139,7 @@ export function countSheet(input: {
           locationId: row.id,
           title: row.path,
           depth: row.depth - root.depth,
+          color: locationColor(paths, row.id),
           lines: byLocation.get(row.id) ?? [],
         })),
     }));

@@ -120,7 +120,7 @@ test("venda com itens dá baixa no inventário e a exclusão devolve", async ({ 
   await test.step("detalhe do material: Lojinha e link para o lançamento no histórico", async () => {
     await page.goto(`/inventario/materiais/${psql(`select ${material};`)}`);
     await expect(page.getByText("1 lote à venda")).toBeVisible();
-    await expect(page.getByText("À venda · R$ 25,00")).toBeVisible();
+    await expect(page.getByText("À venda · R$ 25,00").filter({ visible: true })).toBeVisible();
     await page.getByRole("link", { name: "ver lançamento" }).first().click();
     await expect(page).toHaveURL(/\/financeiro\/lancamentos\/[0-9a-f-]{36}/);
     await expect(page.getByRole("heading", { name: entry })).toBeVisible();
@@ -262,7 +262,7 @@ test("lotes à venda em lote, ícone na linha e filtro Só à venda", async ({ p
   await test.step("as duas linhas em lote: só o lote do distintivo muda, sem preço", async () => {
     await page.getByRole("checkbox", { name: new RegExp(`^Selecionar ${scarf} em `) }).check();
     await page.getByRole("checkbox", { name: new RegExp(`^Selecionar ${badge} em `) }).check();
-    await bar.getByRole("button", { name: "À venda" }).click();
+    await bar.getByRole("button", { name: "Lojinha…" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Lojinha atualizada: 1 lote.")).toBeVisible();
     await expect(page.getByTitle(/^À venda na Lojinha/)).toHaveCount(2);
@@ -276,7 +276,7 @@ test("lotes à venda em lote, ícone na linha e filtro Só à venda", async ({ p
     await expect(page).toHaveURL(/venda=1/);
     await expect(page.getByRole("link", { name: badge, exact: true })).toBeVisible();
     await page.getByRole("checkbox", { name: "Selecionar todas as linhas da lista" }).check();
-    await bar.getByRole("button", { name: "À venda" }).click();
+    await bar.getByRole("button", { name: "Lojinha…" }).click();
     await page.getByRole("dialog").getByLabel("À venda na Lojinha").click();
     await page.getByRole("option", { name: /^Não/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
@@ -300,5 +300,5 @@ test("separa parte de um lote para a Lojinha, com preço", async ({ page }) => {
       `select string_agg((quantity, for_sale, sale_price_cents)::text, ' ' order by quantity) from public.inventory_lots where material_id = ${badgeId} and quantity > 0;`,
     ),
   ).toBe("(1,t,1000) (2,f,)");
-  await expect(page.getByText("À venda · R$ 10,00")).toBeVisible();
+  await expect(page.getByText("À venda · R$ 10,00").filter({ visible: true })).toBeVisible();
 });
