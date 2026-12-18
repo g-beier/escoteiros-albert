@@ -256,14 +256,11 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
 test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await page.goto(`/acoes/eventos?ano=${year}`);
   const event = page.getByRole("row", { name: /E2E Acampamento de teste/ });
-  const organizer = (await event.getByRole("cell").nth(3).innerText()).trim();
+  const organizer = (await event.getByRole("cell").nth(2).innerText()).trim();
   const filters = page.getByRole("search", { name: "Filtros de eventos" });
-  const filterButton = filters.getByRole("button", { name: "Filtrar", exact: true });
-  const newButton = filters.getByRole("button", { name: "Novo", exact: true });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const [applyBox, newBox] = await Promise.all([filterButton.boundingBox(), newButton.boundingBox()]);
-  expect(newBox!.y).toBeCloseTo(applyBox!.y);
-  expect(newBox!.height).toBeCloseTo(applyBox!.height);
+  // "Novo" fica nas ações do cabeçalho, como nas outras telas; a linha de filtros cabe no celular
+  const newButton = page.locator(".geas-page-header__actions").getByRole("button", { name: "Novo", exact: true });
+  await expect(newButton).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await filters.evaluate((form) => form.scrollWidth)).toBeLessThanOrEqual(
     await filters.evaluate((form) => form.clientWidth),
@@ -290,7 +287,7 @@ test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await filters.getByLabel("De", { exact: true }).fill(`${eventMonth}-21`);
   await filters.getByLabel("Até", { exact: true }).fill("");
   await filters.getByRole("button", { name: "Filtrar" }).click();
-  await expect(page.getByText("Nenhum evento encontrado com esses filtros.")).toBeVisible();
+  await expect(page.getByText("Nenhum evento com esses filtros.")).toBeVisible();
   await filters.getByRole("link", { name: "Limpar filtros" }).click();
   await expect(event).toBeVisible();
   await expect(filters.getByLabel("Buscar evento")).toHaveValue("");

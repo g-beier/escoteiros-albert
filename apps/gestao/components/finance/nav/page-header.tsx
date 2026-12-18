@@ -1,5 +1,8 @@
 import type { ComponentProps } from "react";
+import { IconHelpCircle } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
+import { buttonVariants } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
 
 export { PageBody, SectionTabs } from "@geas/ui";
 
@@ -25,6 +28,15 @@ export function EntryViewTabs({ current, hrefs }: { current: EntryView; hrefs?: 
         { href: href("realizado"), label: "Realizado", active: current === "realizado" },
       ]}
     />
+  );
+}
+
+/** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/pops/conciliar-o-mes.md`). */
+export function HowItWorks() {
+  return (
+    <Link href="/pops/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+      <IconHelpCircle data-icon="inline-start" aria-hidden /> Como funciona?
+    </Link>
   );
 }
 

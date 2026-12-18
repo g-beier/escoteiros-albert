@@ -84,7 +84,8 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
     await page.getByRole("menuitem", { name: "Ver recibos" }).click();
     await expect(page).toHaveURL(/#recibos$/);
     const section = page.getByRole("region", { name: "Recibos de doação" });
-    await expect(section.getByRole("row").filter({ hasText: "Doadora Fictícia" })).toContainText("Válido");
+    // válido não leva selo; só o cancelado
+    await expect(section.getByRole("row").filter({ hasText: "Doadora Fictícia" })).not.toContainText("Cancelado");
     await expect(section.getByRole("status")).toHaveCount(0);
     // coberto o total, não há mais o que emitir
     await expect(section.getByRole("button", { name: "Emitir recibo" })).toHaveCount(0);
@@ -100,7 +101,8 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
 
   await test.step("cancela com motivo", async () => {
     const section = page.getByRole("region", { name: "Recibos de doação" });
-    await section.getByRole("button", { name: /^Cancelar o recibo/ }).click();
+    await section.getByRole("button", { name: /^Mais ações do recibo/ }).click();
+    await page.getByRole("menuitem", { name: "Cancelar recibo…" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Motivo").fill("teste automatizado");
     await dialog.getByRole("button", { name: "Cancelar recibo" }).click();
@@ -158,7 +160,7 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
     await dialog.getByRole("button", { name: "Emitir recibo" }).click();
     await expect(page.getByText("Recibo emitido.")).toBeVisible();
     const row = section.getByRole("row").filter({ hasText: "Pessoa Fictícia" });
-    await expect(row).toContainText("Válido");
+    await expect(row).not.toContainText("Cancelado");
     await expect(row).toContainText("oficina de nós do acampamento");
     number = (await row.getByRole("cell").first().textContent())!.trim();
     await expect(notes).toHaveValue(`Pago na hora\nRecibo de pagamento nº ${number}`);
@@ -174,7 +176,8 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
   });
 
   await test.step("cancela: a linha da observação fica marcada", async () => {
-    await section.getByRole("button", { name: /^Cancelar o recibo/ }).click();
+    await section.getByRole("button", { name: /^Mais ações do recibo/ }).click();
+    await page.getByRole("menuitem", { name: "Cancelar recibo…" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Motivo").fill("teste automatizado");
     await dialog.getByRole("button", { name: "Cancelar recibo" }).click();
@@ -189,7 +192,7 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
     await expect(page).not.toHaveURL(new RegExp(`/financeiro/lancamentos/${expenseId}$`));
     await page.goto(`/financeiro/lancamentos/${expenseId}`);
     await expect(page.getByRole("status").filter({ hasText: "foi excluído" })).toBeVisible();
-    await expect(page.getByText("oficina de nós do acampamento")).toBeVisible();
+    await expect(page.getByRole("row").getByText("oficina de nós do acampamento")).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Pessoa Fictícia" })).toContainText("Cancelado");
   });
 
@@ -197,7 +200,7 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
     await page.goto(`/financeiro/recibos?ano=${number.split("/")[1]}`);
     await expect(
       page
-        .getByRole("region", { name: "Recibos de pagamento" })
+        .getByRole("region", { name: /^Recibos emitidos em / })
         .getByRole("row")
         .filter({ hasText: "Pessoa Fictícia" }),
     ).toContainText(expenseName);

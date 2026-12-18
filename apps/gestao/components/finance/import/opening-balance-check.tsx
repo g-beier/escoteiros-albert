@@ -1,29 +1,112 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
-import { IconAlertTriangle, IconCircleCheck, IconInfoCircle } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCircleCheck, IconLoader2, IconMinus } from "@tabler/icons-react";
 import { accountBalanceBefore } from "@/app/(financeiro)/financeiro/extrato/importar/actions";
 import { dateBR, money } from "@/lib/format";
 import { fileOpeningBalance, openingDifference } from "@/lib/finance/import-flow";
 import type { AccountBalance } from "@/lib/finance/import-schema";
 import type { ParsedStatement } from "@/lib/finance/statement-import";
+import { cn } from "@geas/ui/lib/utils";
 
 const brl = (cents: number) => money(cents / 100);
+const ACCOUNTS_HREF = "/financeiro/configuracoes/contas";
+
+type Tone = "ok" | "none" | "differs" | "loading";
+
+const TONE_ICON = {
+  ok: <IconCircleCheck className="size-4 text-success" aria-hidden />,
+  none: <IconMinus className="size-4 text-muted-foreground" aria-hidden />,
+  differs: <IconAlertTriangle className="size-4 text-warning" aria-hidden />,
+  loading: <IconLoader2 className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />,
+} satisfies Record<Tone, ReactNode>;
+
+const TONE_TEXT = { ok: "confere", none: "sem dados para conferir", differs: "diferente", loading: "calculando" };
+
+function Check({ label, tone, children }: { label: string; tone: Tone; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 sm:grid-cols-[1rem_11rem_minmax(0,1fr)]">
+      <span className="pt-0.5">{TONE_ICON[tone]}</span>
+      <dt className="font-medium">
+        {label}
+        <span className="sr-only">: {TONE_TEXT[tone]}</span>
+      </dt>
+      <dd
+        className={cn(
+          "m-0 text-pretty text-muted-foreground max-sm:col-start-2",
+          tone === "differs" && "text-foreground",
+        )}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
 
 /**
- * Conferência do saldo inicial do OFX com o saldo da conta calculado no sistema na primeira data do
- * arquivo (saldo inicial da conta + lançamentos da conta antes dessa data). Só informa: não bloqueia.
+ * Os dois testes de saldo da conferência, num bloco só e com nome: a sequência do próprio arquivo (saldo inicial +
+ * movimentos = saldo final) e o encaixe com o sistema (saldo inicial do arquivo × saldo da conta na primeira data do
+ * arquivo). Nenhum dos dois impede a importação: diferença é aviso (âmbar), nunca erro.
  */
-export function OpeningBalanceCheck({
+export function BalanceChecks({
   accountId,
   date,
   statement,
 }: {
-  accountId: string;
-  date: string;
+  accountId?: string;
+  date?: string;
   statement: ParsedStatement;
 }) {
+  return (
+    <section aria-labelledby="balance-checks-title" className="grid gap-2 text-xs">
+      <h3 id="balance-checks-title" className="m-0 text-sm font-semibold">
+        Saldos
+      </h3>
+      <dl className="m-0 grid gap-2">
+        <FileSequence statement={statement} />
+        {accountId && date ? (
+          <SystemFit accountId={accountId} date={date} statement={statement} />
+        ) : (
+          <Check label="Encaixe com a conta" tone="none">
+            Escolha a conta para comparar com o saldo dela no sistema.
+          </Check>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+function FileSequence({ statement }: { statement: ParsedStatement }) {
+  const { balanceCheck, openingBalanceCents, closingBalanceCents } = statement;
+  const balances = [
+    openingBalanceCents !== undefined && `inicial ${brl(openingBalanceCents)}`,
+    closingBalanceCents !== undefined && `final ${brl(closingBalanceCents)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  if (!balanceCheck)
+    return (
+      <Check label="Sequência do arquivo" tone="none">
+        O arquivo não traz saldo inicial e final para conferir com os movimentos
+        {balances ? <span className="num"> (saldo {balances})</span> : null}.
+      </Check>
+    );
+  if (balanceCheck.ok)
+    return (
+      <Check label="Sequência do arquivo" tone="ok">
+        Saldo inicial + movimentos = saldo final <span className="num">({balances})</span>.
+      </Check>
+    );
+  return (
+    <Check label="Sequência do arquivo" tone="differs">
+      Os movimentos não levam do saldo inicial ao final <span className="num">({balances})</span>. Pode haver linha de
+      saldo misturada aos movimentos: confira “Ignorar linhas com” nos ajustes de leitura.
+    </Check>
+  );
+}
+
+function SystemFit({ accountId, date, statement }: { accountId: string; date: string; statement: ParsedStatement }) {
   const key = `${accountId}|${date}`;
   const [result, setResult] = useState<{ key: string; data?: AccountBalance; error?: string } | null>(null);
   useEffect(() => {
@@ -36,90 +119,79 @@ export function OpeningBalanceCheck({
     };
   }, [accountId, date]);
 
+  const label = "Encaixe com a conta";
   const file = fileOpeningBalance(statement);
   const loaded = result?.key === key ? result : null;
   const system = loaded?.data;
-  const fileText = file ? (
-    <>
-      Saldo inicial do arquivo em {dateBR(date)}: <strong className="num">{brl(file.cents)}</strong>{" "}
-      {file.source === "saldo-anterior" ? "(linha SALDO ANTERIOR)" : "(saldo final menos os movimentos do arquivo)"}
-    </>
-  ) : null;
 
   if (!loaded)
     return (
-      <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
-        <IconInfoCircle className="size-4 shrink-0" />
+      <Check label={label} tone="loading">
         Calculando o saldo da conta no sistema…
-      </p>
+      </Check>
     );
   if (loaded.error || !system)
     return (
-      <p role="alert" className="m-0 text-xs text-destructive">
-        Não foi possível calcular o saldo da conta: {loaded.error ?? "resposta inválida"}.
-      </p>
+      <Check label={label} tone="none">
+        Não deu para calcular o saldo da conta ({loaded.error ?? "resposta inválida"}). A importação não depende disso.
+      </Check>
     );
-
-  if (!file) {
+  if (!file)
     return (
-      <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
-        <IconInfoCircle className="size-4 shrink-0" />O arquivo não traz saldo para conferir com o saldo da conta
-        {system.balanceCents !== null ? ` (${brl(system.balanceCents)} no sistema em ${dateBR(date)})` : ""}.
-      </p>
+      <Check label={label} tone="none">
+        O arquivo não traz saldo para comparar
+        {system.balanceCents !== null && (
+          <>
+            {" "}
+            (a conta tem <span className="num">{brl(system.balanceCents)}</span> em{" "}
+            <span className="num">{dateBR(date)}</span>)
+          </>
+        )}
+        .
+      </Check>
     );
-  }
-  if (system.beforeOpening || system.balanceCents === null) {
+  if (system.beforeOpening || system.balanceCents === null)
     return (
-      <p className="m-0 flex items-start gap-2 text-xs text-muted-foreground">
-        <IconInfoCircle className="mt-0.5 size-4 shrink-0" />
-        <span>
-          {fileText}. O arquivo começa antes da data do saldo inicial da conta (
-          {system.openingDate ? dateBR(system.openingDate) : "—"}), então não há saldo no sistema para comparar.{" "}
-          <Link href="/financeiro/configuracoes/contas" className="underline">
-            Ajustar a conta
-          </Link>
-        </span>
-      </p>
+      <Check label={label} tone="none">
+        O arquivo começa antes do saldo inicial cadastrado na conta (
+        <span className="num">{system.openingDate ? dateBR(system.openingDate) : "sem data"}</span>), então não há saldo
+        para comparar.{" "}
+        <Link href={ACCOUNTS_HREF} className="text-primary underline underline-offset-4">
+          Ajustar a conta
+        </Link>
+      </Check>
     );
-  }
 
   const difference = openingDifference(file.cents, system.balanceCents)!;
-  const systemText = (
-    <>
-      saldo no sistema <strong className="num">{brl(system.balanceCents)}</strong> (saldo inicial da conta{" "}
-      {brl(system.openingBalanceCents)}
-      {system.openingDate ? ` em ${dateBR(system.openingDate)}` : ""} + {system.entryCount}{" "}
-      {system.entryCount === 1 ? "lançamento" : "lançamentos"} antes de {dateBR(date)}:{" "}
-      {brl(system.movementsCents ?? 0)})
-    </>
-  );
-  if (difference === 0) {
+  if (difference === 0)
     return (
-      <p className="m-0 flex items-start gap-2 text-xs text-success">
-        <IconCircleCheck className="mt-0.5 size-4 shrink-0" />
-        <span>
-          {fileText} confere com o {systemText}.
-        </span>
-      </p>
+      <Check label={label} tone="ok">
+        O arquivo começa com <span className="num">{brl(file.cents)}</span> em{" "}
+        <span className="num">{dateBR(date)}</span>, o mesmo saldo da conta no sistema.
+      </Check>
     );
-  }
+
+  // Conta sem saldo inicial nem lançamentos antes: é a primeira importação, não um erro.
+  const blankAccount = system.openingBalanceCents === 0 && !system.entryCount && !system.openingDate;
+  if (blankAccount)
+    return (
+      <Check label={label} tone="differs">
+        O arquivo começa com <span className="num">{brl(file.cents)}</span> em{" "}
+        <span className="num">{dateBR(date)}</span>, mas a conta não tem saldo inicial cadastrado (o sistema conta{" "}
+        <span className="num">R$ 0,00</span>). É o normal na primeira importação de uma conta.{" "}
+        <Link href={ACCOUNTS_HREF} className="text-primary underline underline-offset-4">
+          Cadastrar o saldo inicial da conta
+        </Link>
+      </Check>
+    );
   return (
-    <div
-      role="alert"
-      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-    >
-      <IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
-      <span>
-        {fileText}; {systemText}.{" "}
-        <strong>
-          Divergência de <span className="num">{brl(difference)}</span>
-        </strong>{" "}
-        (arquivo − sistema).{" "}
-        <span className="text-foreground">
-          Pode faltar importar um extrato anterior, conciliar ou lançar movimentos antes desta data, ou o saldo inicial
-          da conta estar errado. A importação continua possível.
-        </span>
-      </span>
-    </div>
+    <Check label={label} tone="differs">
+      O arquivo começa com <span className="num">{brl(file.cents)}</span> em <span className="num">{dateBR(date)}</span>
+      ; no sistema a conta tem <span className="num">{brl(system.balanceCents)}</span> (saldo inicial{" "}
+      <span className="num">{brl(system.openingBalanceCents)}</span> +{" "}
+      <span className="num">{system.entryCount ?? 0}</span> {system.entryCount === 1 ? "lançamento" : "lançamentos"}{" "}
+      antes). Diferença de <strong className="num">{brl(difference)}</strong>: pode faltar importar o extrato anterior,
+      conciliar ou lançar algo antes desta data. A importação continua possível.
+    </Check>
   );
 }

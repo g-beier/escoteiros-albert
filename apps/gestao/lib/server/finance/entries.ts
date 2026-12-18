@@ -68,6 +68,8 @@ export async function fetchEntryPage(
   // coluna escolhida primeiro; desempate estável por data (e id) no sentido padrão (mais recentes primeiro),
   // salvo quando a própria ordem é por data. A ordem é total, então o deslocamento não repete nem pula linhas.
   const tieDir = (sql: Tx) => (sort.key === "data" && sort.dir === "asc" ? sql`asc` : sql`desc`);
+  // no mesmo dia, como no extrato: hora do banco e ordem da linha vinculada; lançamentos sem extrato depois
+  const bankOrder = (sql: Tx) => sql`bank_time ${tieDir(sql)} nulls last, bank_seq ${tieDir(sql)} nulls last,`;
   const sortColumn = (columns: Record<Exclude<EntrySortKey, "data">, string>) =>
     sort.key === "data" ? null : columns[sort.key];
   try {
@@ -116,8 +118,8 @@ export async function fetchEntryPage(
     const { data, total } = await run(db, async (sql) => {
       const first = column ? sql`${sql(column)} ${sort.dir === "asc" ? sql`asc` : sql`desc`} nulls last,` : sql``;
       const order = detail
-        ? sql`order by ${first} entry_date ${tieDir(sql)}, entry_id ${tieDir(sql)}, split_id ${tieDir(sql)}`
-        : sql`order by ${first} entry_date ${tieDir(sql)}, created_at ${tieDir(sql)}, entry_id ${tieDir(sql)}`;
+        ? sql`order by ${first} entry_date ${tieDir(sql)}, ${bankOrder(sql)} entry_id ${tieDir(sql)}, split_id ${tieDir(sql)}`
+        : sql`order by ${first} entry_date ${tieDir(sql)}, ${bankOrder(sql)} created_at ${tieDir(sql)}, entry_id ${tieDir(sql)}`;
       const source = detail ? sql`public.entry_split_rows` : sql`public.ledger_entry_rows`;
       const columns = sql.unsafe(detail ? SPLIT_COLUMNS : LEDGER_COLUMNS);
       const page =
@@ -289,6 +291,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
 export type LinkedLine = {
   statement_line_id: string;
   line_date: string;
+  line_time: string | null;
   line_description: string;
   line_kind: string | null;
   line_counterparty: string | null;
@@ -302,8 +305,8 @@ export async function linkedStatementLines(db: Db, entryId: string): Promise<Lin
   return rows<LinkedLine>(
     db,
     (sql) => sql`
-    select statement_line_id, line_date, line_description, line_kind, line_counterparty, line_amount_cents, line_external_id, line_trn_type
-    from public.reconciliation_link_rows where ledger_entry_id = ${entryId} order by line_date`,
+    select statement_line_id, line_date, line_time, line_description, line_kind, line_counterparty, line_amount_cents, line_external_id, line_trn_type
+    from public.reconciliation_link_rows where ledger_entry_id = ${entryId} order by line_date, line_time nulls last, line_seq`,
   );
 }
 

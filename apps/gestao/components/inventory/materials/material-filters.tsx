@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconColumns3, IconSearch, IconX } from "@tabler/icons-react";
+import { IconColumns3, IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import {
   DropdownMenu,
@@ -12,11 +12,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@geas/ui/components/dropdown-menu";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { Toggle } from "@geas/ui/components/toggle";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
-import { cn } from "@geas/ui/lib/utils";
 import { COLUMNS_COOKIE, type ColumnId } from "@/lib/inventory/material-list";
 
 const FILTER_KEYS = [
@@ -85,32 +83,45 @@ export function MaterialFilters({
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="relative min-w-48 flex-1">
-        <IconSearch
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          aria-label="Buscar material por nome, descrição, família, observação ou etiqueta"
-          placeholder="Buscar por nome, descrição, família, observação, etiqueta…"
-          className={cn("pl-7", q.trim() && "border-primary")}
-          value={q}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filter-family">Família</Label>
+    <FilterBar
+      end={
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <IconColumns3 data-icon="inline-start" /> Colunas
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Colunas visíveis</DropdownMenuLabel>
+              {columns.map((column) => (
+                <DropdownMenuCheckboxItem
+                  key={column.id}
+                  checked={!hiddenNow.has(column.id)}
+                  onCheckedChange={(checked) => toggleColumn(column.id, checked)}
+                >
+                  {column.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    >
+      <SearchField
+        label="Buscar material por nome, descrição, família, observação ou etiqueta"
+        placeholder="Buscar nome, família, etiqueta…"
+        value={q}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      <FilterField label="Família" htmlFor="filter-family">
         <OptionSelect
           id="filter-family"
           value={params.get("familia") ?? ""}
           onValueChange={(value) => apply({ familia: value || null })}
           options={families}
           emptyLabel="Todas"
-          className="w-52"
+          className="w-44"
         />
-      </div>
+      </FilterField>
       <Toggle
         variant="outline"
         pressed={params.get("alerta") === "1"}
@@ -132,33 +143,12 @@ export function MaterialFilters({
       >
         Mostrar inativos
       </Toggle>
-      <div className="ml-auto flex items-center gap-2">
-        {active && (
-          <Button variant="ghost" onClick={clear}>
-            <IconX data-icon="inline-start" /> Limpar filtros
-          </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <IconColumns3 data-icon="inline-start" /> Colunas
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Colunas visíveis</DropdownMenuLabel>
-              {columns.map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={!hiddenNow.has(column.id)}
-                  onCheckedChange={(checked) => toggleColumn(column.id, checked)}
-                >
-                  {column.label}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
+      {active && (
+        <Button variant="ghost" onClick={clear}>
+          <IconFilterOff data-icon="inline-start" /> Limpar filtros
+        </Button>
+      )}
+    </FilterBar>
   );
 }
 

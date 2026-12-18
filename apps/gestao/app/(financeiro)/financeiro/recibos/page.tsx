@@ -1,3 +1,5 @@
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { IconFileInvoice, IconReceiptOff } from "@tabler/icons-react";
 import { RevenueInvoices } from "@/components/finance/receipts/revenue-invoices";
 import { invoicesForYear, invoiceTotals, invoiceYears } from "@/lib/server/finance/revenue-invoices";
 import { AppHeader } from "@/components/finance/app-header";
@@ -19,12 +21,17 @@ export const metadata = { title: "Comprovantes · GEAS Financeiro" };
  * Recibos do ano (`?ano=`): de doação (emitidos em lançamentos de receita) e de pagamento (em despesas), cada tipo com a
  * própria numeração.
  */
-export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
+export default async function ReceiptsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ano?: string; notas?: string }>;
+}) {
   const member = await pageMember();
   if (!member.finance.canRead) notFound();
   const { db, groupId } = member;
   const thisYear = currentYear();
-  const requested = Number((await searchParams).ano);
+  const params = await searchParams;
+  const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
   const [list, withReceipts, pending, signature, totals, invoices, invoiceReferenceYears] = await Promise.all([
     receipts.listForYear(db, groupId, year),
@@ -36,11 +43,17 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
     invoiceYears(db, groupId),
   ]);
   const years = [...new Set([thisYear, year, ...withReceipts, ...invoiceReferenceYears])].sort((a, b) => b - a);
-  const kinds = (["doacao", "pagamento"] as const).map((kind) => {
-    const ofKind = list.filter((r) => r.kind === kind);
-    const valid = ofKind.filter((r) => !r.canceledAt);
-    return { kind, list: ofKind, valid: valid.length, total: valid.reduce((sum, r) => sum + r.amountCents, 0) };
-  });
+  const kinds = (["doacao", "pagamento"] as const)
+    .map((kind) => {
+      const valid = list.filter((r) => r.kind === kind && !r.canceledAt);
+      return { kind, count: valid.length, total: valid.reduce((sum, r) => sum + r.amountCents, 0) };
+    })
+    .filter((k) => k.count > 0);
+  const issued = [...list].sort(
+    (a, b) => b.receivedOn.localeCompare(a.receivedOn) || a.kind.localeCompare(b.kind) || b.number - a.number,
+  );
+  const openInvoices = totals.filter((row) => row.pendingCents !== 0).length;
+  const baseHref = year === thisYear ? "/financeiro/recibos" : `/financeiro/recibos?ano=${year}`;
 
   return (
     <div className="shell">
@@ -58,9 +71,24 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
               }))}
             />
           }
-          description="Confira as notas fiscais das receitas e consulte os recibos de doação e de pagamento."
+          description="Notas fiscais das receitas e recibos de doação e de pagamento emitidos pelo grupo."
+          notices={
+            pending.length > 0 || openInvoices > 0 ? (
+              <>
+                {pending.length > 0 && (
+                  <AttentionLink href="#sem-recibo" icon={<IconReceiptOff aria-hidden />}>
+                    {pending.length} {pending.length === 1 ? "doação sem recibo" : "doações sem recibo"}
+                  </AttentionLink>
+                )}
+                {openInvoices > 0 && (
+                  <AttentionLink href="#notas" icon={<IconFileInvoice aria-hidden />}>
+                    {openInvoices} {openInvoices === 1 ? "nota fiscal a conferir" : "notas fiscais a conferir"}
+                  </AttentionLink>
+                )}
+              </>
+            ) : undefined
+          }
         />
-        <RevenueInvoices totals={totals} invoices={invoices} />
         {pending.length > 0 && (
           <PendingDonations
             items={pending}
@@ -69,36 +97,42 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
             signatureReady={signature !== null}
           />
         )}
-        {kinds.map(({ kind, list: ofKind, valid, total }) => {
-          const title = kind === "pagamento" ? "Recibos de pagamento" : "Recibos de doação";
-          return (
-            <SectionCard key={kind} aria-labelledby={`recibos-${kind}`}>
-              <SectionHeader
-                title={title}
-                titleId={`recibos-${kind}`}
-                description={
-                  ofKind.length > 0 ? (
-                    <>
-                      {valid} {valid === 1 ? "válido" : "válidos"} em {year}, total{" "}
-                      <span className="num font-semibold text-foreground">{formatCents(total)}</span>.
-                    </>
-                  ) : undefined
-                }
-              />
-              {ofKind.length > 0 ? (
-                <ReceiptsTable
-                  kind={kind}
-                  receipts={ofKind}
-                  canEdit={member.finance.canReview}
-                  showEntry
-                  caption={`${title} de ${year}`}
-                />
+        <RevenueInvoices
+          year={year}
+          totals={totals}
+          invoices={invoices}
+          showAll={params.notas === "todas"}
+          baseHref={baseHref}
+        />
+        <SectionCard aria-labelledby="recibos-emitidos">
+          <SectionHeader
+            title={`Recibos emitidos em ${year}`}
+            titleId="recibos-emitidos"
+            description={
+              kinds.length ? (
+                kinds.map(({ kind, count, total }, index) => (
+                  <span key={kind}>
+                    {index > 0 && " · "}
+                    {count} de {kind === "doacao" ? "doação" : "pagamento"},{" "}
+                    <span className="num font-semibold text-foreground">{formatCents(total)}</span>
+                  </span>
+                ))
               ) : (
-                <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum recibo emitido em {year}.</p>
-              )}
-            </SectionCard>
-          );
-        })}
+                <>Emita no lançamento: recibo de doação nas receitas, de pagamento nas despesas.</>
+              )
+            }
+          />
+          {issued.length > 0 ? (
+            <ReceiptsTable
+              receipts={issued}
+              canEdit={member.finance.canReview}
+              showEntry
+              caption={`Recibos emitidos em ${year}`}
+            />
+          ) : (
+            <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nenhum recibo emitido em {year}.</p>
+          )}
+        </SectionCard>
       </PageBody>
     </div>
   );

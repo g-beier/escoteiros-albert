@@ -197,6 +197,8 @@
     }
     & table {
       width: 100%;
+      /* a regra antiga das tabelas (min-width 720px) passava da medida do texto e invadia o índice */
+      min-width: 0;
       border-collapse: collapse;
       font-size: 0.9em;
     }
@@ -223,6 +225,15 @@
       letter-spacing: -0.02em;
     }
     /* o cabeçalho do app continua rolando com a página, como nas outras telas (lá o hidden o impede de grudar) */
+    & .geas-header {
+      position: relative;
+    }
+  }
+
+  /* Rodapé que gruda na base da tela dentro da página (confirmação da importação do extrato): o overflow hidden do
+     `.shell` vira contêiner de rolagem e impede o sticky; clip corta igual sem isso. */
+  .shell:has([data-sticky-footer]) {
+    overflow: clip;
     & .geas-header {
       position: relative;
     }

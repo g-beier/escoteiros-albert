@@ -54,7 +54,12 @@ export function AttendanceHeader({
         />
       }
       actions={
+        // período primeiro, depois as secundárias: a mesma ordem das outras telas com ano
         <>
+          <YearSelect
+            year={year}
+            links={years.map((y) => ({ year: y, href: `${base}${query(search, { ano: String(y) })}` }))}
+          />
           {actions}
           <ReportsDialog
             context={{
@@ -70,10 +75,6 @@ export function AttendanceHeader({
               },
               "frequencia-adultos": { query: `ano=${year}`, note: `Nesta tela: ${year}.` },
             }}
-          />
-          <YearSelect
-            year={year}
-            links={years.map((y) => ({ year: y, href: `${base}${query(search, { ano: String(y) })}` }))}
           />
         </>
       }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { IconFileTypePdf, IconLayoutList, IconLayoutRows } from "@tabler/icons-react";
+import { IconPrinter, IconLayoutList, IconLayoutRows } from "@tabler/icons-react";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
@@ -60,8 +61,9 @@ export default async function TimelinePage({
               href={`/acoes/relatorios/programa?ano=${ctx.plan.year}${period === "ano" ? "" : `&periodo=${period}`}`}
               className={buttonVariants({ variant: "outline", size: "lg" })}
               target="_blank"
+              title="Calendário em PDF (A3 deitado, um semestre por página)"
             >
-              <IconFileTypePdf data-icon="inline-start" aria-hidden /> PDF
+              <IconPrinter data-icon="inline-start" aria-hidden /> Imprimir
             </Link>
           </>
         ) : undefined
@@ -155,7 +157,9 @@ export default async function TimelinePage({
             )}
           </div>
           {rows.length === 0 && notes.size === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento ou ação no período.</p>
+            <div className="surface">
+              <EmptyState title="Nenhum evento ou ação no período." />
+            </div>
           ) : (
             <TimelineTracking context={context} userId={member.user.id}>
               <Timeline

@@ -334,18 +334,24 @@ export default async function FinanceSummary() {
                   linkLabel="Controle"
                   className="xl:min-h-0"
                 >
-                  <ul className="relative m-0 max-h-40 list-none overflow-auto overscroll-contain p-0">
+                  {/* colunas comuns a todas as linhas (subgrid): o mês ocupa a largura do mais longo, sem encostar no rótulo */}
+                  <ul className="relative m-0 grid max-h-40 list-none grid-cols-[max-content_minmax(0,1fr)_max-content] gap-x-3 overflow-auto overscroll-contain p-0">
                     {pendingInvoiceGroups.map((row) => (
-                      <li key={`${row.month}:${row.scopeId}`} className="border-t first:border-t-0">
+                      <li
+                        key={`${row.month}:${row.scopeId}`}
+                        className="col-span-3 grid grid-cols-subgrid border-t first:border-t-0"
+                      >
                         <Link
                           href={`/financeiro/recibos?ano=${year}#nota-${row.month}-${row.scopeId}`}
-                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                          className="col-span-3 grid grid-cols-subgrid items-baseline px-4 py-2 text-sm hover:bg-muted"
                         >
-                          <span className="w-14 shrink-0 text-muted-foreground">
+                          <span className="whitespace-nowrap text-muted-foreground">
                             {MONTHS[Number(row.month.slice(5, 7)) - 1]}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                          <span className="shrink-0 num font-semibold text-caution">
+                          <span className="min-w-0 truncate" title={row.label}>
+                            {row.label}
+                          </span>
+                          <span className="text-right num font-semibold whitespace-nowrap text-caution">
                             {formatCents(row.pendingCents)}
                           </span>
                         </Link>

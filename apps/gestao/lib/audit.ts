@@ -322,6 +322,11 @@ const FIELD_LABELS: Record<string, string> = {
   medical_due_on: "Ficha médica até",
   welcome_on: "Acolhida",
   board_approved_on: "Aprovação da Diretoria",
+  members: "Membros",
+  unit_value: "Valor unitário",
+  sale_price: "Preço de venda",
+  opening_balance: "Saldo inicial",
+  default_account: "Conta padrão",
 };
 
 /** Valores de enumerações, por campo. */
@@ -353,7 +358,7 @@ const MODULE_VALUE_LABELS: Partial<Record<AuditModule, Record<string, Record<str
 };
 
 /** Campos que não dizem nada para quem lê (ids, canal, carimbo de hora). */
-const HIDDEN = new Set(["id", "channel", "movement_id", "created_at", "updated_at", "quick", "bulk"]);
+const HIDDEN = new Set(["id", "action", "channel", "movement_id", "created_at", "updated_at", "quick", "bulk"]);
 const hidden = (key: string) => HIDDEN.has(key) || key === "id" || key.endsWith("_id") || key.endsWith("_ids");
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -363,12 +368,15 @@ function show(key: string, value: unknown, module: AuditModule): string {
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "number") return key.endsWith("_cents") ? money(value / 100) : String(value);
   if (typeof value === "string") {
+    if (UUID.test(value)) return "(registro)";
     const labels = MODULE_VALUE_LABELS[module]?.[key] ?? VALUE_LABELS[key];
     if (labels?.[value]) return labels[value];
     if (ISO_DATE.test(value)) return dateBR(value);
     return value;
   }
   if (Array.isArray(value)) {
+    if (value.length && value.every((v) => typeof v === "string" && UUID.test(v)))
+      return `${value.length} ${value.length === 1 ? "registro" : "registros"}`;
     if (value.every((v) => typeof v === "string" || typeof v === "number"))
       return value.length ? value.map((v) => show(key, v, module)).join(", ") : "—";
     if (key === "audiences")

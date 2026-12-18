@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
@@ -72,14 +73,14 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
         />
         <SectionCard className="min-w-0">
           {columns.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              Nenhum lançamento em {year}.{" "}
-              {canEdit ? "Use “Datas” para incluir os dias (sábados, CDE, reuniões…)." : ""}
-            </p>
+            <EmptyState
+              title={`Nenhum lançamento em ${year}.`}
+              description={canEdit ? "Use “Datas” para incluir os dias (sábados, CDE, reuniões…)." : undefined}
+            />
           ) : groups.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              {search.revisar === "1" ? "Nenhuma marca para revisar." : "Nenhum adulto com função em " + year + "."}
-            </p>
+            <EmptyState
+              title={search.revisar === "1" ? "Nenhuma marca para revisar." : `Nenhum adulto com função em ${year}.`}
+            />
           ) : (
             <AttendanceGrid
               kind="adultos"

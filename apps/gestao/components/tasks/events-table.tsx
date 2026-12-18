@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { IconExternalLink } from "@tabler/icons-react";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Badge } from "@geas/ui/components/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
 import { Link } from "@geas/ui/components/link";
@@ -73,21 +74,30 @@ export function EventsTable({
   return (
     <>
       {events.length === 0 ? (
-        <p className="py-8 text-center text-xs text-muted-foreground">
-          {filtered ? "Nenhum evento encontrado com esses filtros." : "Nenhum evento cadastrado neste plano."}
-        </p>
+        <div className="surface">
+          <EmptyState
+            title={filtered ? "Nenhum evento com esses filtros." : "Nenhum evento cadastrado neste plano."}
+            description={
+              filtered
+                ? "Tente outro nome, órgão ou período, ou limpe os filtros."
+                : canCreate
+                  ? "Use “Novo” no alto da página para cadastrar o primeiro."
+                  : undefined
+            }
+          />
+        </div>
       ) : (
         <div className="overflow-x-auto surface">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-32">Data</TableHead>
-                <TableHead className="w-10">
-                  <span className="sr-only">Opções</span>
-                </TableHead>
                 <TableHead>Evento</TableHead>
                 <TableHead className="w-36">Órgão</TableHead>
                 {showRegistration && <TableHead className="w-40">Inscrições até</TableHead>}
+                <TableHead className="w-10">
+                  <span className="sr-only">Opções</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -165,9 +175,6 @@ export function EventsTable({
                         : eventDatesLabel(e, plan.year)}
                       {toDefine.has("data") && <span className="sr-only"> (data a definir)</span>}
                     </TableCell>
-                    <TableCell className="px-1">
-                      <RowActionsButton groups={groups} label={`Mais ações de ${e.title}`} />
-                    </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium" data-copy>
@@ -238,6 +245,9 @@ export function EventsTable({
                         )}
                       </TableCell>
                     )}
+                    <TableCell className="px-1 text-right">
+                      <RowActionsButton groups={groups} label={`Mais ações de ${e.title}`} />
+                    </TableCell>
                   </RowContextMenu>
                 );
               })}

@@ -1,4 +1,5 @@
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
@@ -70,9 +71,9 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
           </nav>
         </PageHeader>
         {spaces.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            Nenhum espaço cadastrado (Configurações › Espaços).
-          </p>
+          <div className="surface">
+            <EmptyState title="Nenhum espaço cadastrado." description="Os espaços ficam em Configurações › Espaços." />
+          </div>
         ) : (
           <BookingsGrid
             days={bookingDays(month, ownEvents, bookings)}

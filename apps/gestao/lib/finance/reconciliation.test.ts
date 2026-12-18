@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   closingCheck,
+  defaultPeriod,
   guessPaymentMethod,
+  isWholeMonth,
+  monthLabel,
+  monthOf,
+  shiftMonth,
   ignoreReasonText,
   parsePeriod,
   safeReconciliationHref,
@@ -113,6 +118,23 @@ describe("selectionSummary", () => {
     expect(selectionSummary([-60000], [-40000])).toMatchObject({ canLink: false, difference: -20000 });
     expect(selectionSummary([1000, 1000], [1000, 1000])).toMatchObject({ canLink: false, manyToMany: true });
     expect(selectionSummary([], [])).toMatchObject({ canLink: false });
+  });
+});
+
+describe("períodos por mês", () => {
+  it("mês da data, mês inteiro, deslocamento e rótulo", () => {
+    expect(monthOf("2028-02-15")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(isWholeMonth({ from: "2026-10-01", to: "2026-10-31" })).toBe(true);
+    expect(isWholeMonth({ from: "2026-10-01", to: "2026-10-30" })).toBe(false);
+    expect(shiftMonth({ from: "2026-01-01" }, -1)).toEqual({ from: "2025-12-01", to: "2025-12-31" });
+    expect(shiftMonth({ from: "2026-12-10" }, 1)).toEqual({ from: "2027-01-01", to: "2027-01-31" });
+    expect(monthLabel({ from: "2026-10-01" })).toBe("out. 2026");
+  });
+  it("abre no mês da linha aberta mais antiga, senão no da última importação, senão no atual", () => {
+    const now = new Date("2026-12-18T15:00:00Z");
+    expect(defaultPeriod({ firstOpenLine: "2026-10-05", lastImportTo: "2026-11-30" }, now).from).toBe("2026-10-01");
+    expect(defaultPeriod({ firstOpenLine: null, lastImportTo: "2026-11-30" }, now).from).toBe("2026-11-01");
+    expect(defaultPeriod({ firstOpenLine: null, lastImportTo: null }, now).from).toBe("2026-12-01");
   });
 });
 

@@ -475,6 +475,8 @@
   "linha_do_extrato_nao_encontrada_ou_sem_permissao": "Linha do extrato não encontrada ou sem permissão",
   "linha_formato_invalido": "Linha {1}: formato inválido",
   "linha_historico_obrigatorio_ate_500_caracteres": "Linha {1}: histórico obrigatório (até 500 caracteres)",
+  "linha_hora_invalida": "Linha {1}: hora inválida (hh:mm:ss)",
+  "linha_posicao_invalida": "Linha {1}: posição no extrato inválida",
   "linha_saldo_invalido_centavos_inteiros": "Linha {1}: saldo inválido (centavos inteiros)",
   "linha_skip_invalido": "Linha {1}: skip inválido",
   "linha_tipo_favorecido_ou_identificador_invalido_texto_de_ate": "Linha {1}: tipo, favorecido ou identificador inválido (texto de até 200 caracteres)",

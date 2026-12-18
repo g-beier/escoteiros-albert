@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconEye, IconEyeOff, IconSearch } from "@tabler/icons-react";
-import { Input } from "@geas/ui/components/input";
+import { IconEye, IconEyeOff } from "@tabler/icons-react";
+import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { Toggle } from "@geas/ui/components/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { cn } from "@geas/ui/lib/utils";
@@ -36,22 +36,14 @@ export function ControlFilters({ hidden }: { hidden: Directorate[] }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="relative min-w-48 flex-1">
-          <IconSearch
-            className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            aria-label="Buscar associado pelo nome"
-            placeholder="Buscar associado"
-            className={cn("pl-7", q.trim() && "border-primary")}
-            value={q}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </div>
+    <div className="grid gap-2">
+      <FilterBar>
+        <SearchField
+          label="Buscar associado pelo nome"
+          placeholder="Buscar associado"
+          value={q}
+          onChange={(event) => onSearch(event.target.value)}
+        />
         <Toggle
           variant="outline"
           pressed={params.get("pendencias") === "1"}
@@ -66,11 +58,8 @@ export function ControlFilters({ hidden }: { hidden: Directorate[] }) {
         >
           Incluir desligados
         </Toggle>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span id="filter-hide-label" className="mr-1 text-xs font-medium text-muted-foreground">
-          Ocultar diretoria
-        </span>
+      </FilterBar>
+      <FilterField label="Ocultar diretoria" id="filter-hide-label" className="flex-wrap">
         <ToggleGroup
           multiple
           variant="outline"
@@ -97,7 +86,7 @@ export function ControlFilters({ hidden }: { hidden: Directorate[] }) {
             );
           })}
         </ToggleGroup>
-      </div>
+      </FilterField>
     </div>
   );
 }

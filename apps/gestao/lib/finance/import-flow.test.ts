@@ -10,10 +10,13 @@ import {
   newOfxSettings,
   ofxSettingsFromProfile,
   parseTextList,
+  otherBankThanAccount,
   profileForAccount,
   reconciliationHref,
+  signatureBank,
   sameSettings,
   toImportLines,
+  chronologicalPositions,
 } from "@/lib/finance/import-flow";
 import { importLinesSchema, parseStatementLines } from "@/lib/finance/import-schema";
 import { applyOfxProfile, decodeBytes, readOfx, type ParsedStatement } from "@/lib/finance/statement-import";
@@ -95,6 +98,30 @@ describe("envio", () => {
       "/financeiro/extrato/conciliar?conta=abc&de=2026-10-01&ate=2026-10-31",
     );
     expect(reconciliationHref("abc")).toBe("/financeiro/extrato/conciliar?conta=abc");
+  });
+});
+
+describe("ordem do extrato", () => {
+  const line = (date: string, time?: string) => ({ date, time, amountCents: -1, description: "x", sourceRow: 1 });
+
+  it("arquivo do mais antigo ao mais novo: mantém a ordem do arquivo no mesmo dia", () => {
+    expect(chronologicalPositions([line("2026-01-01"), line("2026-01-02"), line("2026-01-02")])).toEqual([0, 1, 2]);
+  });
+
+  it("arquivo do mais novo ao mais antigo: lê de trás para frente", () => {
+    expect(chronologicalPositions([line("2026-01-02"), line("2026-01-02"), line("2026-01-01")])).toEqual([2, 1, 0]);
+  });
+
+  it("a hora do banco vence a ordem do arquivo no mesmo dia", () => {
+    expect(chronologicalPositions([line("2026-01-01", "15:00:00"), line("2026-01-01", "09:00:00")])).toEqual([1, 0]);
+  });
+
+  it("envia hora e posição sem mudar a ordem das linhas (a prévia responde por índice)", () => {
+    const sent = toImportLines([line("2026-01-02", "10:00:00"), line("2026-01-01")]);
+    expect(sent.map((item) => [item.date, item.time, item.position])).toEqual([
+      ["2026-01-02", "10:00:00", 1],
+      ["2026-01-01", undefined, 0],
+    ]);
   });
 });
 
@@ -201,5 +228,29 @@ describe("profileForAccount", () => {
     expect(profileForAccount(profiles, null, "ofx:conversor")?.id).toBe("nu");
     // perfis CSV antigos, que ficaram no banco, nunca são usados
     expect(profileForAccount(profiles, "csv", "ofx:outro")).toBeUndefined();
+  });
+  it("arquivo de outro banco não usa o perfil da conta", () => {
+    const withBanks = [
+      { id: "mp", format: "ofx" as const, header_signature: "ofx:mercado pago" },
+      { id: "nu", format: "ofx" as const, header_signature: "ofx:nu pagamentos" },
+    ];
+    expect(profileForAccount(withBanks, "mp", "ofx:nu pagamentos")?.id).toBe("nu");
+    expect(profileForAccount(withBanks, "mp", "ofx:itau")).toBeUndefined();
+    // arquivo sem banco (convertido) continua com o perfil da conta
+    expect(profileForAccount(withBanks, "mp", "ofx:")?.id).toBe("mp");
+  });
+});
+
+describe("otherBankThanAccount", () => {
+  it("acusa só assinaturas conhecidas e diferentes", () => {
+    expect(otherBankThanAccount({ header_signature: "ofx:mercado pago" }, "ofx:nu pagamentos")).toBe(true);
+    expect(otherBankThanAccount({ header_signature: "ofx:mercado pago" }, "ofx:mercado pago")).toBe(false);
+    expect(otherBankThanAccount({ header_signature: "ofx:mercado pago" }, "ofx:")).toBe(false);
+    expect(otherBankThanAccount({ header_signature: null }, "ofx:itau")).toBe(false);
+    expect(otherBankThanAccount(undefined, "ofx:itau")).toBe(false);
+    expect(signatureBank("ofx:nu pagamentos")).toBe("NU PAGAMENTOS");
+    expect(signatureBank("ofx:")).toBe("");
+    expect(signatureBank("ofx:nu pagamentos s.a.")).toBe("NU PAGAMENTOS S.A");
+    expect(signatureBank("ofx:000")).toBe("banco de código 000");
   });
 });

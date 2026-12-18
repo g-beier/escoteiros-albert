@@ -80,6 +80,16 @@ export async function unlinkReconciliation(lineId: unknown): Promise<Reconciliat
   });
 }
 
+/** Desfaz vários vínculos de uma vez (o "Desfazer" depois de "Aceitar todas"). */
+export async function unlinkReconciliations(lineIds: unknown): Promise<ReconciliationResult> {
+  const parsed = z.array(z.uuid()).min(1).max(500).safeParse(lineIds);
+  if (!parsed.success) return { error: "Nada para desfazer." };
+  return reconcile(async (db) => {
+    for (const id of parsed.data) await reconciliation.unlink(db, id);
+    return { success: parsed.data.length === 1 ? "Vínculo desfeito." : `${parsed.data.length} vínculos desfeitos.` };
+  });
+}
+
 export async function rejectSuggestion(lineId: unknown, entryId: unknown): Promise<ReconciliationResult> {
   return reconcile(async (db) => {
     const line = valid(z.uuid().safeParse(lineId), "Sugestão inválida.");

@@ -2,11 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconSearch } from "@tabler/icons-react";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { OptionSelect } from "@geas/ui/components/option-controls";
-import { cn } from "@geas/ui/lib/utils";
 import { STATUS_FILTERS, STATUS_LABELS, statusFilter } from "@/lib/associates/model";
 
 const statusOptions = STATUS_FILTERS.map((value) => ({ value, label: STATUS_LABELS[value] }));
@@ -35,23 +32,14 @@ export function AssociateFilters() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="relative min-w-48 flex-1">
-        <IconSearch
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          aria-label="Buscar associado pelo nome"
-          placeholder="Buscar associado"
-          className={cn("pl-7", q.trim() && "border-primary")}
-          value={q}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="filter-status">Situação</Label>
+    <FilterBar>
+      <SearchField
+        label="Buscar associado pelo nome"
+        placeholder="Buscar associado"
+        value={q}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      <FilterField label="Situação" htmlFor="filter-status">
         <OptionSelect
           id="filter-status"
           value={statusFilter(params.get("situacao") ?? undefined)}
@@ -59,7 +47,7 @@ export function AssociateFilters() {
           className="w-40"
           onValueChange={(value) => apply({ situacao: value === "ativos" ? null : value })}
         />
-      </div>
-    </div>
+      </FilterField>
+    </FilterBar>
   );
 }

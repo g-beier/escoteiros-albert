@@ -1,6 +1,6 @@
 "use client";
 
-import { Field, FieldLabel } from "@geas/ui/components/field";
+import { FilterField } from "@geas/ui/components/filter-bar";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@geas/ui/components/select";
 import type { Organizer } from "@/lib/tasks/model";
 
@@ -12,10 +12,9 @@ export function EventOrganizerFilter({
   selected: string[];
 }) {
   return (
-    <Field className="w-48 gap-1.5">
-      <FieldLabel htmlFor="event-filter-organizer">Órgãos</FieldLabel>
+    <FilterField label="Órgãos" htmlFor="event-filter-organizer">
       <Select multiple name="orgao" defaultValue={selected}>
-        <SelectTrigger id="event-filter-organizer" className="w-full">
+        <SelectTrigger id="event-filter-organizer" className="w-44">
           <SelectValue>
             {(values: string[]) => {
               const label =
@@ -36,6 +35,6 @@ export function EventOrganizerFilter({
           </SelectGroup>
         </SelectContent>
       </Select>
-    </Field>
+    </FilterField>
   );
 }

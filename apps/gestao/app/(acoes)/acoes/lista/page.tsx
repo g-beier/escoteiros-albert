@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
@@ -228,13 +229,19 @@ export default async function TasksListPage({
           notices,
         )}
         {filtered.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            {search.q?.trim() || mine || situation || toDefine
-              ? "Nenhuma ação encontrada. Ajuste ou limpe os filtros para ampliar a busca."
-              : annualKind
-                ? "Nenhuma ação deste tipo neste plano."
-                : "Nenhuma ação cadastrada neste plano."}
-          </p>
+          <div className="surface">
+            {search.q?.trim() || mine || situation || toDefine ? (
+              <EmptyState
+                title="Nenhuma ação com esses filtros."
+                description="Ajuste ou limpe os filtros para ampliar a busca."
+              />
+            ) : (
+              <EmptyState
+                title={annualKind ? "Nenhuma ação deste tipo neste plano." : "Nenhuma ação cadastrada neste plano."}
+                description={member.tasks.canWrite ? "Use “Novo” no alto da página para cadastrar." : undefined}
+              />
+            )}
+          </div>
         ) : annualKind ? (
           <MonthBoard
             canReview={member.tasks.canReview}
@@ -250,15 +257,16 @@ export default async function TasksListPage({
             {ordered.map(([key, rows]) => (
               <SectionCard key={key}>
                 <SectionHeader title={title(key)} />
+                {/* larguras fixas: as colunas ficam no mesmo lugar em todos os cartões (um por mês, tipo ou responsável) */}
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table className="min-w-4xl table-fixed">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-28">Tipo</TableHead>
                         <TableHead>Ação</TableHead>
-                        <TableHead className="w-56">Responsáveis</TableHead>
-                        <TableHead className="w-28">Data</TableHead>
-                        <TableHead className="w-36">Origem</TableHead>
+                        <TableHead className="w-52">Responsáveis</TableHead>
+                        <TableHead className="w-36">Data</TableHead>
+                        <TableHead className="w-32">Origem</TableHead>
                         <TableHead className="w-28">Situação</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -270,16 +278,16 @@ export default async function TasksListPage({
                         return (
                           <TableRow key={t.id}>
                             <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
-                            <TableCell>
+                            <TableCell className="whitespace-normal">
                               <Link href={`/acoes/${t.id}`} className="font-medium hover:underline">
                                 {t.title}
                               </Link>
                               {eventContext && <div className="text-xs text-muted-foreground">{eventContext}</div>}
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="whitespace-normal">
                               <span
                                 className={cn(
-                                  "rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+                                  "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
                                   pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
                                 )}
                                 style={{ background: taskFill(t.responsibles, ctx.branchOf) }}
@@ -290,13 +298,16 @@ export default async function TasksListPage({
                               </span>
                             </TableCell>
                             <TableCell
-                              className={cn("num", pending.has("data") && "font-semibold text-destructive")}
+                              className={cn(
+                                "num whitespace-normal",
+                                pending.has("data") && "font-semibold text-destructive",
+                              )}
                               title={pending.has("data") ? "Data a definir" : undefined}
                             >
                               {taskDateLabel(t, plan.year)}
                               {pending.has("data") && <span className="sr-only"> (a definir)</span>}
                             </TableCell>
-                            <TableCell className="text-xs">{originsLabel(t.origins)}</TableCell>
+                            <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
                             <TableCell>
                               <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
                             </TableCell>

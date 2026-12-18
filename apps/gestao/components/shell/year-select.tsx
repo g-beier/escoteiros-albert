@@ -2,16 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { OptionSelect } from "@geas/ui/components/option-controls";
-import { Label } from "@geas/ui/components/label";
+import { FilterField } from "@geas/ui/components/filter-bar";
 
 /** Seletor de ano compacto do cabeçalho: cada ano leva ao seu link (o servidor monta os links, com os demais filtros). */
 export function YearSelect({ year, links }: { year: number; links: { year: number; href: string }[] }) {
   const router = useRouter();
   return (
-    <div className="flex items-center gap-1.5">
-      <Label htmlFor="year-select" className="text-xs text-muted-foreground">
-        Ano
-      </Label>
+    <FilterField label="Ano" htmlFor="year-select">
       <OptionSelect
         id="year-select"
         value={String(year)}
@@ -23,6 +20,6 @@ export function YearSelect({ year, links }: { year: number; links: { year: numbe
           if (link) router.push(link.href);
         }}
       />
-    </div>
+    </FilterField>
   );
 }

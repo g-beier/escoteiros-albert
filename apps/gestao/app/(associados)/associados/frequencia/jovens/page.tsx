@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
@@ -65,11 +66,11 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
         </AttendanceHeader>
         <SectionCard className="min-w-0">
           {groups.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              {search.revisar === "1"
-                ? "Nenhuma marca para revisar."
-                : "Nenhum jovem nas seções mostradas em " + year + "."}
-            </p>
+            <EmptyState
+              title={
+                search.revisar === "1" ? "Nenhuma marca para revisar." : `Nenhum jovem nas seções mostradas em ${year}.`
+              }
+            />
           ) : (
             <AttendanceGrid
               kind="jovens"

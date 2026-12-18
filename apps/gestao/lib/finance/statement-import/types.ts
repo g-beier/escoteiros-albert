@@ -2,6 +2,8 @@
 export type StatementLine = {
   /** YYYY-MM-DD */
   date: string;
+  /** hh:mm:ss em São Paulo, quando o banco informa a hora de verdade (`parseOfxTime`). */
+  time?: string;
   amountCents: number;
   description: string;
   kind?: string;

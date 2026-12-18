@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
@@ -108,11 +109,16 @@ export default async function Movements({
               </SectionCount>
             </SectionHeader>
             {rows.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-                {filters.revisao || filters.tipo
-                  ? "Nenhuma movimentação com estes filtros."
-                  : "Nenhuma movimentação registrada ainda."}
-              </p>
+              <EmptyState
+                title={
+                  filters.revisao || filters.tipo
+                    ? "Nenhuma movimentação com estes filtros."
+                    : "Nenhuma movimentação registrada ainda."
+                }
+                description={
+                  filters.revisao || filters.tipo ? "Escolha “Todas” e “Todos os tipos” para ver tudo." : undefined
+                }
+              />
             ) : (
               <div className="overflow-x-auto">
                 <Table className="min-w-[1080px]">

@@ -1,14 +1,13 @@
 import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import { IconFileTypePdf } from "@tabler/icons-react";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
-import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
 import { cn } from "@geas/ui/lib/utils";
 import { AssociateFilters } from "@/components/associates/associate-filters";
+import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { AppHeader } from "@/components/associates/app-header";
 import { GroupLifeRow } from "@/components/associates/life/group-life-row";
 import { LifeBar, LifeLegend } from "@/components/associates/life/life-bar";
@@ -117,16 +116,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
           title="Vida escoteira"
           crumbs={[{ label: "Associados", href: "/associados" }, { label: "Vida escoteira" }]}
           description="Tempo de atividade desde a promessa: jovens e voluntários. Clique no nome para a linha do tempo."
-          actions={
-            <a
-              href="/associados/relatorios/doc-14b"
-              target="_blank"
-              rel="noopener"
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              <IconFileTypePdf data-icon="inline-start" /> Relatório (PDF)
-            </a>
-          }
+          actions={<ReportsDialog />}
         >
           <SectionTabs
             label="Filtro"

@@ -21,6 +21,7 @@ import {
   waiveReceipt,
 } from "@/app/(financeiro)/financeiro/recibos/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { DocumentInput } from "./document-input";
 import { centsToInput, dateBR, formatCents } from "@/lib/format";
 import {
@@ -73,7 +74,13 @@ function Field({
 
 const pdfHref = (id: string, download = false) => `/financeiro/recibos/${id}${download ? "?baixar=1" : ""}`;
 
-/** Recibos numa tabela: número, doador (ou quem recebeu), valor, situação, PDF e cancelar. */
+const KIND_SHORT: Record<ReceiptKind, string> = { doacao: "Doação", pagamento: "Pagamento" };
+
+/**
+ * Recibos numa tabela: número, data, quem doou (ou recebeu), documento, valor e lançamento; o PDF fica à vista e o
+ * resto (baixar, cancelar) no ⋯ e no clique direito. Só o cancelado leva selo: válido é o normal. Sem `kind`, a lista
+ * mistura doação e pagamento e cada número diz o tipo.
+ */
 export function ReceiptsTable({
   kind,
   receipts,
@@ -81,7 +88,8 @@ export function ReceiptsTable({
   showEntry = false,
   caption,
 }: {
-  kind: ReceiptKind;
+  /** Tipo de todos os recibos da lista; sem ele, a lista é mista. */
+  kind?: ReceiptKind;
   receipts: DonationReceipt[];
   canEdit: boolean;
   /** Coluna com o link do lançamento (lista de recibos). */
@@ -89,21 +97,94 @@ export function ReceiptsTable({
   caption: string;
 }) {
   const [canceling, setCanceling] = useState<DonationReceipt | null>(null);
+  const actions = (receipt: DonationReceipt): RowActionGroups => [
+    [
+      { label: "Abrir PDF", onSelect: () => window.open(pdfHref(receipt.id), "_blank", "noopener") },
+      { label: "Baixar PDF", onSelect: () => window.location.assign(pdfHref(receipt.id, true)) },
+    ],
+    [
+      canEdit &&
+        !receipt.canceledAt && { label: "Cancelar recibo…", destructive: true, onSelect: () => setCanceling(receipt) },
+    ],
+  ];
+  const nameOf = (receipt: DonationReceipt) =>
+    `${RECEIPT_KIND_TITLES[receipt.kind].toLowerCase()} ${receiptNumber(receipt.number, receipt.year)}`;
+  const pdfLink = (receipt: DonationReceipt) => (
+    <a
+      href={pdfHref(receipt.id)}
+      target="_blank"
+      rel="noopener"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-primary hover:bg-muted pointer-coarse:py-2"
+      aria-label={`Abrir o ${nameOf(receipt)} em PDF`}
+    >
+      <IconFileTypePdf className="size-4" aria-hidden />
+      PDF
+    </a>
+  );
   return (
     <>
-      <div className="overflow-x-auto">
+      {/* celular: um bloco por recibo; a tabela só a partir de sm */}
+      <ul className="m-0 list-none p-0 sm:hidden">
+        {receipts.map((receipt) => {
+          const canceled = Boolean(receipt.canceledAt);
+          return (
+            <li
+              key={receipt.id}
+              className={cn("grid gap-0.5 border-t px-4 py-3 first:border-t-0", canceled && "text-muted-foreground")}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm">
+                  <span className="num font-semibold" data-copy>
+                    {receiptNumber(receipt.number, receipt.year)}
+                  </span>
+                  {!kind && <span className="text-muted-foreground"> · {KIND_SHORT[receipt.kind]}</span>}
+                </span>
+                <span className={cn("num font-semibold", canceled && "line-through")}>
+                  {formatCents(receipt.amountCents)}
+                </span>
+              </div>
+              <span className="text-sm break-words" data-copy>
+                {upperCaseName(receipt.donorName)}
+              </span>
+              {receipt.description && <span className="text-xs text-muted-foreground">{receipt.description}</span>}
+              <span className="text-xs text-muted-foreground">
+                <span className="num">{dateBR(receipt.receivedOn)}</span>
+                {receipt.donorDocument && (
+                  <>
+                    {" · "}
+                    <span className="num" data-copy>
+                      {formatDocument(receipt.donorDocument)}
+                    </span>
+                  </>
+                )}
+              </span>
+              <div className="-ml-2 flex items-center gap-1">
+                {pdfLink(receipt)}
+                {canceled && (
+                  <Badge variant="outline" title={receipt.cancelReason ?? undefined}>
+                    Cancelado
+                  </Badge>
+                )}
+                <span className="ml-auto">
+                  <RowActionsButton groups={actions(receipt)} label={`Mais ações do ${nameOf(receipt)}`} />
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
         <Table>
           <TableCaption className="sr-only">{caption}</TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-20">Nº</TableHead>
-              <TableHead className="w-24">Recebido</TableHead>
-              <TableHead>{kind === "pagamento" ? "Recebido por" : "Doador"}</TableHead>
+              <TableHead className={kind ? "w-24" : "w-32"}>Nº</TableHead>
+              <TableHead className="w-24">Data</TableHead>
+              <TableHead>{kind === "pagamento" ? "Recebido por" : kind === "doacao" ? "Doador" : "Nome"}</TableHead>
               <TableHead className="w-40">CPF/CNPJ</TableHead>
               <TableHead className="w-28 text-right">Valor</TableHead>
               {showEntry && <TableHead>Lançamento</TableHead>}
-              <TableHead className="w-24">Situação</TableHead>
-              <TableHead className="w-40 text-right">
+              <TableHead className="w-24 text-right">
                 <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
@@ -111,17 +192,35 @@ export function ReceiptsTable({
           <TableBody>
             {receipts.map((receipt) => {
               const canceled = Boolean(receipt.canceledAt);
+              const number = receiptNumber(receipt.number, receipt.year);
+              const groups = actions(receipt);
               return (
-                <TableRow key={receipt.id} className={canceled ? "text-muted-foreground" : undefined}>
-                  <TableCell className="num font-semibold">{receiptNumber(receipt.number, receipt.year)}</TableCell>
-                  <TableCell className="num">{dateBR(receipt.receivedOn)}</TableCell>
+                <RowContextMenu
+                  key={receipt.id}
+                  groups={groups}
+                  render={<TableRow className={canceled ? "text-muted-foreground" : undefined} />}
+                >
                   <TableCell className="whitespace-normal">
+                    <span className="num font-semibold" data-copy>
+                      {number}
+                    </span>
+                    {!kind && <span className="block text-xs text-muted-foreground">{KIND_SHORT[receipt.kind]}</span>}
+                    {canceled && (
+                      <Badge variant="outline" className="mt-0.5" title={receipt.cancelReason ?? undefined}>
+                        Cancelado
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="num">{dateBR(receipt.receivedOn)}</TableCell>
+                  <TableCell className="whitespace-normal" data-copy>
                     {upperCaseName(receipt.donorName)}
                     {receipt.description && (
                       <span className="block text-xs text-muted-foreground">{receipt.description}</span>
                     )}
                   </TableCell>
-                  <TableCell className="num">{formatDocument(receipt.donorDocument)}</TableCell>
+                  <TableCell className="num" data-copy>
+                    {formatDocument(receipt.donorDocument)}
+                  </TableCell>
                   <TableCell className={cn("text-right num font-semibold", canceled && "line-through")}>
                     {formatCents(receipt.amountCents)}
                   </TableCell>
@@ -139,41 +238,13 @@ export function ReceiptsTable({
                       )}
                     </TableCell>
                   )}
-                  <TableCell>
-                    {canceled ? (
-                      <Badge variant="outline" title={receipt.cancelReason ?? undefined}>
-                        Cancelado
-                      </Badge>
-                    ) : (
-                      <Badge variant="success">Válido</Badge>
-                    )}
-                  </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <a
-                        href={pdfHref(receipt.id)}
-                        target="_blank"
-                        rel="noopener"
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-primary hover:bg-muted"
-                        aria-label={`Abrir o recibo ${receiptNumber(receipt.number, receipt.year)} em PDF`}
-                      >
-                        <IconFileTypePdf className="size-4" aria-hidden />
-                        PDF
-                      </a>
-                      {canEdit && !canceled && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setCanceling(receipt)}
-                          aria-label={`Cancelar o recibo ${receiptNumber(receipt.number, receipt.year)}`}
-                        >
-                          Cancelar…
-                        </Button>
-                      )}
+                    <div className="flex items-center justify-end gap-0.5">
+                      {pdfLink(receipt)}
+                      <RowActionsButton groups={groups} label={`Mais ações do ${nameOf(receipt)}`} />
                     </div>
                   </TableCell>
-                </TableRow>
+                </RowContextMenu>
               );
             })}
           </TableBody>
@@ -209,16 +280,23 @@ const kindOptions = PAYMENT_KINDS.map((kind) => ({ value: kind, label: PAYMENT_K
  * Diálogo "Emitir recibo de doação" ou "de pagamento" (dados do lançamento sugeridos; nome e CPF/CNPJ digitados).
  * O de pagamento pede também a que se refere ("referente a …").
  */
+/** Quem está do outro lado no extrato (nome e CPF/CNPJ completos), para preencher recibo e dispensa. */
+export type ReceiptParty = { name?: string; document?: string; documentKind?: "cpf" | "cnpj" };
+
+const FROM_STATEMENT = "Preenchido com os dados do extrato; confira.";
+
 export function IssueDialog({
   entryId,
   defaults,
   entryName,
+  party,
   onClose,
   onIssued,
 }: {
   entryId: string;
   defaults: ReceiptDefaults;
   entryName?: string;
+  party?: ReceiptParty;
   onClose: () => void;
   onIssued?: () => void;
 }) {
@@ -256,16 +334,32 @@ export function IssueDialog({
         id="receipt-donor"
         name="donorName"
         label={payment ? "Nome completo de quem recebeu" : "Nome completo do doador"}
+        hint={party?.name ? FROM_STATEMENT : undefined}
         className="sm:col-span-2"
       >
-        <Input id="receipt-donor" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
+        <Input
+          id="receipt-donor"
+          name="donorName"
+          defaultValue={party?.name}
+          required
+          minLength={3}
+          maxLength={160}
+          autoComplete="off"
+        />
       </Field>
       <Field
         id="receipt-document"
         name="donorDocument"
         label={payment ? "CPF ou CNPJ de quem recebeu" : "CPF ou CNPJ do doador"}
       >
-        <DocumentInput accept="cpf-cnpj" id="receipt-document" name="donorDocument" required className="num" />
+        <DocumentInput
+          accept="cpf-cnpj"
+          id="receipt-document"
+          name="donorDocument"
+          defaultValue={party?.document}
+          required
+          className="num"
+        />
       </Field>
       <Field id="receipt-amount" name="amount" label="Valor">
         <MoneyInput
@@ -340,7 +434,16 @@ export function IssueDialog({
 }
 
 /** Diálogo "Doação de empresa": dispensa o recibo com nome e CNPJ. */
-export function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: () => void }) {
+export function WaiveDialog({
+  entryId,
+  party,
+  onClose,
+}: {
+  entryId: string;
+  party?: ReceiptParty;
+  onClose: () => void;
+}) {
+  const company = party?.documentKind === "cnpj" ? party : undefined;
   return (
     <ActionDialog
       open
@@ -351,11 +454,32 @@ export function WaiveDialog({ entryId, onClose }: { entryId: string; onClose: ()
       submitLabel="Dispensar recibo"
       hidden={{ entryId }}
     >
-      <Field id="waiver-name" name="donorName" label="Nome da empresa" className="sm:col-span-2">
-        <Input id="waiver-name" name="donorName" required minLength={3} maxLength={160} autoComplete="off" />
+      <Field
+        id="waiver-name"
+        name="donorName"
+        label="Nome da empresa"
+        hint={company ? FROM_STATEMENT : undefined}
+        className="sm:col-span-2"
+      >
+        <Input
+          id="waiver-name"
+          name="donorName"
+          defaultValue={company?.name}
+          required
+          minLength={3}
+          maxLength={160}
+          autoComplete="off"
+        />
       </Field>
       <Field id="waiver-cnpj" name="donorCnpj" label="CNPJ">
-        <DocumentInput accept="cnpj" id="waiver-cnpj" name="donorCnpj" required className="num" />
+        <DocumentInput
+          accept="cnpj"
+          id="waiver-cnpj"
+          name="donorCnpj"
+          defaultValue={company?.document}
+          required
+          className="num"
+        />
       </Field>
     </ActionDialog>
   );
@@ -375,6 +499,7 @@ export function EntryReceipts({
   canSetSignature,
   waiver,
   pending,
+  party,
 }: {
   entryId: string;
   kind: ReceiptKind;
@@ -388,6 +513,8 @@ export function EntryReceipts({
   waiver: ReceiptWaiver | null;
   /** Doação (rubrica marcada) ainda sem recibo nem dispensa. */
   pending: PendingDonation | null;
+  /** Nome e CPF/CNPJ do extrato conciliado, para preencher os diálogos. */
+  party?: ReceiptParty;
 }) {
   const [dialog, setDialog] = useState<"emitir" | "empresa" | "desfazer" | null>(null);
   const payment = kind === "pagamento";
@@ -437,11 +564,12 @@ export function EntryReceipts({
           Doação sem recibo: {hasValid ? "faltam " : ""}
           <span className="num font-semibold">{formatCents(missing)}</span> em rubrica de doação
           {hasValid ? " sem recibo." : "."} Toda doação precisa de recibo, exceto a de empresa (CNPJ).
+          {!hasValid && party?.documentKind === "cnpj" && " O extrato mostra um CNPJ: pode ser doação de empresa."}
         </p>
       )}
       {waiver && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2.5 text-sm">
-          <span>
+          <span data-copy>
             Recibo dispensado: doação de empresa, <strong>{upperCaseName(waiver.donorName)}</strong> (CNPJ{" "}
             <span className="num">{formatCnpj(waiver.donorCnpj)}</span>).
           </span>
@@ -463,9 +591,9 @@ export function EntryReceipts({
         !waiver && <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum recibo emitido.</p>
       )}
       {dialog === "emitir" && defaults && (
-        <IssueDialog entryId={entryId} defaults={defaults} onClose={() => setDialog(null)} />
+        <IssueDialog entryId={entryId} defaults={defaults} party={party} onClose={() => setDialog(null)} />
       )}
-      {dialog === "empresa" && <WaiveDialog entryId={entryId} onClose={() => setDialog(null)} />}
+      {dialog === "empresa" && <WaiveDialog entryId={entryId} party={party} onClose={() => setDialog(null)} />}
       {dialog === "desfazer" && (
         <ActionDialog
           open

@@ -2,13 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconFilterOff, IconSearch } from "@tabler/icons-react";
+import { IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { Toggle } from "@geas/ui/components/toggle";
 import { OptionSelect } from "@geas/ui/components/option-controls";
-import { cn } from "@geas/ui/lib/utils";
 import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
 
 const situations = Object.entries(TASK_STATE_LABELS).map(([value, label]) => ({ value, label }));
@@ -66,24 +64,31 @@ export function TaskFilters({
   }
 
   return (
-    <section aria-label="Filtros" aria-busy={pending} className="flex flex-wrap items-end gap-3">
-      <div className="relative min-w-48 flex-1 lg:max-w-sm">
-        <IconSearch
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          aria-label="Buscar ação, evento ou responsável"
-          placeholder="Buscar ação, evento ou responsável"
-          className={cn("pl-7", text.trim() && "border-primary")}
-          value={text}
-          onChange={(event) => search(event.target.value)}
-        />
-      </div>
+    <FilterBar
+      aria-busy={pending}
+      end={
+        groupings &&
+        groupings.length > 1 && (
+          <FilterField label="Agrupar por" htmlFor="task-filter-grouping">
+            <OptionSelect
+              id="task-filter-grouping"
+              value={grouping}
+              options={groupings}
+              className="w-36"
+              onValueChange={(value) => apply({ q: text.trim(), ver: value === groupings[0].value ? "" : value })}
+            />
+          </FilterField>
+        )
+      }
+    >
+      <SearchField
+        label="Buscar ação, evento ou responsável"
+        placeholder="Buscar ação, evento ou responsável"
+        value={text}
+        onChange={(event) => search(event.target.value)}
+      />
       {showSituation && (
-        <div className="grid gap-1.5">
-          <Label htmlFor="task-filter-situation">Situação</Label>
+        <FilterField label="Situação" htmlFor="task-filter-situation">
           <OptionSelect
             id="task-filter-situation"
             value={situation}
@@ -92,7 +97,7 @@ export function TaskFilters({
             className="w-40"
             onValueChange={(value) => apply({ q: text.trim(), situacao: value })}
           />
-        </div>
+        </FilterField>
       )}
       <Toggle
         variant="outline"
@@ -112,18 +117,6 @@ export function TaskFilters({
           <IconFilterOff data-icon="inline-start" /> Limpar filtros
         </Button>
       )}
-      {groupings && groupings.length > 1 && (
-        <div className="grid gap-1.5 sm:ml-auto">
-          <Label htmlFor="task-filter-grouping">Agrupar por</Label>
-          <OptionSelect
-            id="task-filter-grouping"
-            value={grouping}
-            options={groupings}
-            className="w-40"
-            onValueChange={(value) => apply({ q: text.trim(), ver: value === groupings[0].value ? "" : value })}
-          />
-        </div>
-      )}
-    </section>
+    </FilterBar>
   );
 }

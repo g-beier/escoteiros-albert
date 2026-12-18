@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
+import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 
 /**
@@ -30,47 +30,45 @@ export function AuditFilters({ types, actors }: { types: Option[]; actors: Optio
   }
 
   return (
-    <section aria-label="Filtros" aria-busy={pending} className="flex flex-wrap items-end gap-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor="audit-type">Registro</Label>
+    <FilterBar aria-busy={pending}>
+      <FilterField label="Registro" htmlFor="audit-type">
         <OptionSelect
           id="audit-type"
           value={params.get("tipo") ?? ""}
           options={types}
           emptyLabel="Todos"
+          className="w-48"
           onValueChange={(value) => apply({ tipo: value, registro: "" })}
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="audit-actor">Quem</Label>
+      </FilterField>
+      <FilterField label="Quem" htmlFor="audit-actor">
         <OptionSelect
           id="audit-actor"
           value={params.get("quem") ?? ""}
           options={actors}
           emptyLabel="Todos"
+          className="w-48"
           onValueChange={(value) => apply({ quem: value })}
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="audit-from">De</Label>
+      </FilterField>
+      <FilterField label="De" htmlFor="audit-from">
         <Input
           id="audit-from"
           type="date"
-          className="w-40 num"
+          className="w-36 num"
           defaultValue={params.get("de") ?? ""}
           onChange={(event) => apply({ de: event.target.value })}
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="audit-to">Até</Label>
+      </FilterField>
+      <FilterField label="Até" htmlFor="audit-to">
         <Input
           id="audit-to"
           type="date"
-          className="w-40 num"
+          className="w-36 num"
           defaultValue={params.get("ate") ?? ""}
           onChange={(event) => apply({ ate: event.target.value })}
         />
-      </div>
+      </FilterField>
       {active && (
         <Button
           variant="ghost"
@@ -80,6 +78,6 @@ export function AuditFilters({ types, actors }: { types: Option[]; actors: Optio
           <IconFilterOff data-icon="inline-start" /> Limpar filtros
         </Button>
       )}
-    </section>
+    </FilterBar>
   );
 }

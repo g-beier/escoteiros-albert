@@ -1,3 +1,5 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
+import { buttonVariants } from "@geas/ui/components/button";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { cookies } from "next/headers";
 import { Link } from "@geas/ui/components/link";
@@ -217,17 +219,19 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
         )}
         <SectionCard className="min-w-0">
           {items.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              Nenhum item ativo para {audienceText}
-              {hidden.length ? " nas diretorias mostradas" : ""}.{" "}
-              <Link href="/associados/configuracoes/itens" className="font-medium text-primary hover:underline">
-                Ver os itens de controle
-              </Link>
-            </p>
+            <EmptyState
+              title={`Nenhum item ativo para ${audienceText}${hidden.length ? " nas diretorias mostradas" : ""}.`}
+              action={
+                <Link href="/associados/configuracoes/itens" className={buttonVariants({ variant: "outline" })}>
+                  Ver os itens de controle
+                </Link>
+              }
+            />
           ) : shown.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              {search.pendencias === "1" ? "Nenhuma pendência." : "Nenhum associado neste público."}
-            </p>
+            <EmptyState
+              title={search.pendencias === "1" ? "Nenhuma pendência." : "Nenhum associado neste público."}
+              description={search.q ? "Tente outro nome ou limpe a busca." : undefined}
+            />
           ) : (
             <ControlMatrix
               groups={groups}

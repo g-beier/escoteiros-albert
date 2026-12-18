@@ -11,6 +11,11 @@ export function dateBR(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
 }
 
+/** Hora do extrato ("14:32:05" → "14:32"); vazio sem hora. */
+export function timeBR(value: string | null | undefined) {
+  return value ? value.slice(0, 5) : "";
+}
+
 export const MONTHS_SHORT = [
   "jan.",
   "fev.",

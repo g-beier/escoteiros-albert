@@ -22,6 +22,8 @@ export type LedgerRow = {
   attachment_count?: number;
   /** `para_revisar`: veio do registro rápido e ninguém conferiu ainda (049). */
   review_status?: string;
+  /** Hora no extrato da linha vinculada (São Paulo), quando o banco informou. */
+  bank_time?: string | null;
 };
 
 export type SplitReceiptActions = {
@@ -53,6 +55,7 @@ export type SplitRow = {
   attachment_count?: number;
   reconciled?: boolean;
   review_status?: string;
+  bank_time?: string | null;
 };
 
 export type EntryPage =
@@ -60,6 +63,6 @@ export type EntryPage =
   | { view: "detalhamento"; rows: SplitRow[]; total: number | null; error?: string };
 
 export const LEDGER_COLUMNS =
-  "entry_id, entry_date, name, account_name, payment_method_name, document, document_filed, total_cents, reconciled, external_ids, review_status";
+  "entry_id, entry_date, name, account_name, payment_method_name, document, document_filed, total_cents, reconciled, external_ids, review_status, bank_time";
 export const SPLIT_COLUMNS =
-  "split_id, revenue_invoice_id, entry_id, entry_date, entry_name, account_name, payment_method_name, document, document_filed, amount_cents, description, category_name, category_code, category_kind, associate_name, category_ledger_code, account_ledger_code, external_ids, reconciled, review_status";
+  "split_id, revenue_invoice_id, entry_id, entry_date, entry_name, account_name, payment_method_name, document, document_filed, amount_cents, description, category_name, category_code, category_kind, associate_name, category_ledger_code, account_ledger_code, external_ids, reconciled, review_status, bank_time";

@@ -3,6 +3,8 @@
 export type OpenLine = {
   id: string;
   date: string;
+  /** Hora do banco, "hh:mm:ss" (São Paulo), quando o extrato informa. */
+  time?: string | null;
   amountCents: number;
   description: string;
   kind: string | null;
@@ -264,6 +266,44 @@ export function parsePeriod(de: string | undefined, ate: string | undefined, now
   return from <= to ? { from, to } : { from: to, to: from };
 }
 
+/** O mês inteiro (primeiro e último dia) que contém a data `aaaa-mm-dd`. */
+export function monthOf(date: string) {
+  const [year, month] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, "0");
+  return { from: `${year}-${mm}-01`, to: `${year}-${mm}-${String(last).padStart(2, "0")}` };
+}
+
+/** O período é exatamente um mês do calendário. */
+export function isWholeMonth(period: { from: string; to: string }) {
+  const month = monthOf(period.from);
+  return month.from === period.from && month.to === period.to;
+}
+
+/** Mês anterior (-1) ou seguinte (+1) ao do início do período. */
+export function shiftMonth(period: { from: string }, delta: number) {
+  const [year, month] = period.from.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return monthOf(date.toISOString().slice(0, 10));
+}
+
+const MONTH_LABEL = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/** "out. de 2026" → "out. 2026": rótulo do seletor de mês. */
+export function monthLabel(period: { from: string }) {
+  return MONTH_LABEL.format(new Date(`${period.from}T12:00:00Z`)).replace(" de ", " ");
+}
+
+/**
+ * Período em que a conciliação abre sem `de`/`ate` na URL: o mês da linha aberta mais antiga (é por ele que se
+ * concilia), senão o mês do fim da última importação, senão o mês atual.
+ */
+export function defaultPeriod(state: { firstOpenLine: string | null; lastImportTo: string | null }, now = new Date()) {
+  if (state.firstOpenLine) return monthOf(state.firstOpenLine);
+  if (state.lastImportTo) return monthOf(state.lastImportTo);
+  return currentMonth(now);
+}
+
 export function reconciliationHref(params: { conta?: string; de?: string; ate?: string }) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
@@ -358,7 +398,7 @@ export type ResolvedLine = {
 export type AccountOpening = { openingBalanceCents: number; openingDate: string | null };
 
 export type Closing =
-  | { ok: false; reason: string }
+  | { ok: false; missing: "inicial" | "final"; reason: string }
   | {
       ok: true;
       openingDate: string;
@@ -393,6 +433,7 @@ export function closingCheck(
   if (!start)
     return {
       ok: false,
+      missing: "inicial",
       reason:
         "Falta o saldo inicial. Importe um extrato que informe o saldo anterior do período ou cadastre a data e o saldo inicial da conta.",
     };
@@ -402,6 +443,7 @@ export function closingCheck(
   if (!closing)
     return {
       ok: false,
+      missing: "final",
       reason: "Falta o saldo final, porque nenhuma importação do período informa o saldo final do extrato.",
     };
   const window = lines.filter((l) => l.date >= start.date && l.date <= closing.periodTo);

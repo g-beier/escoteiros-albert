@@ -4494,6 +4494,24 @@ $$;
 
 
 --
+-- Name: entry_bank_moment(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.entry_bank_moment(p_entry_id uuid) RETURNS TABLE(bank_time time without time zone, bank_seq bigint)
+    LANGUAGE sql STABLE ROWS 1
+    SET search_path TO ''
+    AS $$
+  -- hora e ordem no extrato da linha mais antiga vinculada ao lançamento (nada quando não está conciliado)
+  select l.line_time, l.seq
+  from public.reconciliation_links rl
+  join public.statement_lines l on l.id = rl.statement_line_id
+  where rl.ledger_entry_id = p_entry_id
+  order by l.line_date, l.line_time nulls last, l.seq
+  limit 1;
+$$;
+
+
+--
 -- Name: entry_sale_delete_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6419,6 +6437,14 @@ begin
       where line ? k and jsonb_typeof(line->k) <> 'null' and (jsonb_typeof(line->k) <> 'string' or char_length(line->>k) > case k when 'trnType' then 20 else 60 end)) then
       raise exception '%', public.err('linha_trntype_checknum_ou_refnum_invalido', jsonb_build_array(idx));
     end if;
+    if line ? 'time' and jsonb_typeof(line->'time') <> 'null'
+      and (jsonb_typeof(line->'time') <> 'string' or (line->>'time') !~ '^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$') then
+      raise exception '%', public.err('linha_hora_invalida', jsonb_build_array(idx));
+    end if;
+    if line ? 'position' and jsonb_typeof(line->'position') <> 'null'
+      and (jsonb_typeof(line->'position') <> 'number' or not pg_input_is_valid(line->>'position', 'integer') or (line->>'position')::int < 0) then
+      raise exception '%', public.err('linha_posicao_invalida', jsonb_build_array(idx));
+    end if;
     if line ? 'skip' and jsonb_typeof(line->'skip') not in ('boolean', 'null') then raise exception '%', public.err('linha_skip_invalido', jsonb_build_array(idx)); end if;
     if line ? 'balanceCents' and jsonb_typeof(line->'balanceCents') <> 'null'
       and (jsonb_typeof(line->'balanceCents') <> 'number' or not pg_input_is_valid(line->>'balanceCents', 'bigint')) then
@@ -6438,6 +6464,8 @@ begin
   with input as (
     select t.ord,
       (t.v->>'date')::date as line_date,
+      (t.v->>'time')::time as line_time,
+      (t.v->>'position')::int as position,
       (t.v->>'amountCents')::bigint as amount_cents,
       trim(t.v->>'description') as description,
       nullif(trim(t.v->>'kind'), '') as kind,
@@ -6456,12 +6484,13 @@ begin
     from input
   )
   insert into public.statement_lines(group_id, account_id, import_id, line_date, description, kind, counterparty,
-    external_id, amount_cents, balance_cents, fingerprint, trn_type, check_number, reference, payee)
+    external_id, amount_cents, balance_cents, fingerprint, trn_type, check_number, reference, payee, line_time)
   select account_group, p_account_id, new_import_id, line_date, description, kind, counterparty,
     external_id, amount_cents, balance_cents,
     public.statement_line_fingerprint(p_account_id, line_date, amount_cents, description, occurrence::int),
-    trn_type, check_number, reference, payee
-  from numbered where not skip order by ord
+    trn_type, check_number, reference, payee, line_time
+  -- na ordem do extrato (`position`, do mais antigo ao mais novo), que `seq` guarda
+  from numbered where not skip order by position nulls last, ord
   on conflict do nothing;
   get diagnostics inserted = row_count;
   select count(*) into skipped from jsonb_array_elements(p_lines) v where coalesce((v->>'skip')::boolean, false);
@@ -14978,14 +15007,17 @@ CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
     e.outside_statement,
     concat_ws(' '::text, e.name, s.description, array_to_string(x.external_ids, ' '::text), e.notes, a.name) AS search_text,
     e.review_status,
-    s.revenue_invoice_id
-   FROM ((((((public.entry_splits s
+    s.revenue_invoice_id,
+    b.bank_time,
+    b.bank_seq
+   FROM (((((((public.entry_splits s
      JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
      JOIN public.categories c ON ((c.id = s.category_id)))
      LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
-     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x);
+     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
 
 
 --
@@ -15485,7 +15517,9 @@ SELECT
     NULL::boolean AS reconciled,
     NULL::boolean AS outside_statement,
     NULL::text COLLATE public.pt_br AS search_text,
-    NULL::text AS review_status;
+    NULL::text AS review_status,
+    NULL::time without time zone AS bank_time,
+    NULL::bigint AS bank_seq;
 
 
 --
@@ -15541,6 +15575,8 @@ CREATE TABLE public.statement_lines (
     check_number text,
     reference text,
     payee text,
+    line_time time without time zone,
+    seq bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
     CONSTRAINT statement_lines_amount_cents_check CHECK ((amount_cents <> 0)),
     CONSTRAINT statement_lines_check CHECK (((status <> 'ignorada'::public.statement_line_status) OR (ignored_reason IS NOT NULL))),
     CONSTRAINT statement_lines_check_number_check CHECK ((char_length(check_number) <= 60)),
@@ -15577,7 +15613,9 @@ CREATE VIEW public.reconciliation_link_rows WITH (security_invoker='true') AS
     e.name AS entry_name,
     e.total_cents AS entry_total_cents,
     rl.amount_cents,
-    rl.created_at
+    rl.created_at,
+    l.line_time,
+    l.seq AS line_seq
    FROM ((public.reconciliation_links rl
      JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
      JOIN public.ledger_entries e ON ((e.id = rl.ledger_entry_id)));
@@ -18224,14 +18262,17 @@ CREATE OR REPLACE VIEW public.ledger_entry_rows WITH (security_invoker='true') A
           WHERE (rl.ledger_entry_id = e.id))) AS reconciled,
     e.outside_statement,
     concat_ws(' '::text, e.name, string_agg(s.description, ' '::text), array_to_string(x.external_ids, ' '::text), e.notes, string_agg(DISTINCT a.name, ' '::text)) AS search_text,
-    e.review_status
-   FROM (((((public.ledger_entries e
+    e.review_status,
+    b.bank_time,
+    b.bank_seq
+   FROM ((((((public.ledger_entries e
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
      LEFT JOIN public.entry_splits s ON ((s.entry_id = e.id)))
      LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
      CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
-  GROUP BY e.id, pm.name, acc.name, acc.ledger_code, x.external_ids;
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true))
+  GROUP BY e.id, pm.name, acc.name, acc.ledger_code, x.external_ids, b.bank_time, b.bank_seq;
 
 
 --
@@ -22650,6 +22691,14 @@ GRANT ALL ON FUNCTION public.entry_debt_lines(p_entry_id uuid) TO authenticated;
 --
 
 GRANT ALL ON FUNCTION public.entry_external_ids(p_entry_id uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION entry_bank_moment(p_entry_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.entry_bank_moment(p_entry_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.entry_bank_moment(p_entry_id uuid) TO authenticated;
 
 
 --

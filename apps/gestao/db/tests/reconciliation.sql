@@ -182,6 +182,34 @@ do $$ begin
   raise exception 'FALHOU: insert direto aceito';
 exception when others then if sqlerrm like 'FALHOU%' then raise; end if; raise notice 'ok (sem insert direto): %', sqlerrm; end $$;
 
+\echo '--- horário e ordem do extrato: o arquivo vem do mais novo ao mais antigo, `position` diz a ordem real'
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select (public.import_statement_lines(:'acc2', null, null, 'novo-primeiro.ofx', '2026-06-01', '2026-06-30', null, null,
+  '[{"date":"2026-06-02","time":"09:15:00","position":2,"amountCents":-300,"description":"Terceira"},
+    {"date":"2026-06-02","time":"08:00:00","position":1,"amountCents":-200,"description":"Segunda"},
+    {"date":"2026-06-01","position":0,"amountCents":-100,"description":"Primeira"}]'::jsonb))->>'inserted' as horario_inseridas;
+do $$ begin
+  if (select string_agg(description, ',' order by seq) from public.statement_lines where description in ('Primeira', 'Segunda', 'Terceira'))
+     is distinct from 'Primeira,Segunda,Terceira' then raise exception 'FALHOU: linhas fora da ordem do extrato'; end if;
+  if (select line_time from public.statement_lines where description = 'Segunda') is distinct from '08:00'::time
+     or (select line_time from public.statement_lines where description = 'Primeira') is not null then
+    raise exception 'FALHOU: hora do banco não gravada'; end if;
+end $$;
+do $$ begin
+  perform public.import_statement_lines((select id from public.accounts where name = 'Outra'), null, null, 'x.ofx', null, null, null, null,
+    '[{"date":"2026-06-03","time":"25:00:00","amountCents":-1,"description":"Hora ruim"}]'::jsonb);
+  raise exception 'FALHOU: hora inválida aceita';
+exception when others then if sqlerrm like 'FALHOU%' then raise; end if; raise notice 'ok (hora inválida): %', sqlerrm; end $$;
+select public.create_entry_from_statement_line((select id from public.statement_lines where description = 'Segunda'), null, 'Lançamento da Segunda',
+  :'pix', null, false, -200, jsonb_build_array(jsonb_build_object('category_id', :'cat_d', 'amount_cents', -200, 'description', 'Segunda'))) is not null as criado_da_linha;
+do $$ begin
+  if (select bank_time from public.ledger_entry_rows where name = 'Lançamento da Segunda') is distinct from '08:00'::time
+     or (select bank_time from public.entry_split_rows where entry_name = 'Lançamento da Segunda') is distinct from '08:00'::time
+     or (select bank_seq from public.ledger_entry_rows where name = 'Lançamento da Segunda')
+        is distinct from (select seq from public.statement_lines where description = 'Segunda') then
+    raise exception 'FALHOU: lançamento sem a hora e a ordem da linha vinculada'; end if;
+end $$;
+
 \echo '--- outro usuário de fora do grupo não vê nada'
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ff","role":"authenticated"}', true);
 select count(*) as linhas_de_fora from statement_lines;

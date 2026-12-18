@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import Form from "next/form";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Button, buttonVariants } from "@geas/ui/components/button";
+import { FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
@@ -31,16 +32,21 @@ export default async function EventsPage({
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
-  const header = (
+  // ano à esquerda, "Novo" (principal) por último: a mesma ordem das outras telas das Ações
+  const headerWith = (primary?: ReactNode) => (
     <PageHeader
       title="Eventos"
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Eventos" }]}
       description="Eventos do grupo e de outros órgãos, em ordem de data."
       actions={
-        <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(y) => `/acoes/eventos?ano=${y}`} />
+        <>
+          <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(y) => `/acoes/eventos?ano=${y}`} />
+          {primary}
+        </>
       }
     />
   );
+  const header = headerWith();
   if (!ctx.plan) {
     return (
       <div className="shell">
@@ -116,35 +122,43 @@ export default async function EventsPage({
     <div className="shell">
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
-        {header}
+        {headerWith(member.tasks.canWrite && <NewTaskButton context={context} defaultKind="evento" />)}
         <Form
           key={JSON.stringify([ctx.plan.year, query, organizerIds, from, to])}
           action="/acoes/eventos"
           scroll={false}
           role="search"
           aria-label="Filtros de eventos"
-          className="flex flex-wrap items-end gap-3"
+          className="flex flex-wrap items-center gap-2"
         >
           <input type="hidden" name="ano" value={ctx.plan.year} />
-          <div className="grid w-full gap-1.5 sm:w-auto sm:min-w-56 sm:flex-1 lg:max-w-sm">
-            <Label htmlFor="event-filter-query">Buscar evento</Label>
-            <Input
-              id="event-filter-query"
-              name="q"
-              type="search"
-              placeholder="Nome, tema ou local"
-              defaultValue={query}
-            />
-          </div>
+          <SearchField
+            label="Buscar evento por nome, tema ou local"
+            name="q"
+            placeholder="Buscar evento, tema ou local"
+            defaultValue={query}
+          />
           <EventOrganizerFilter organizers={ctx.organizers} selected={organizerIds} />
-          <div className="grid gap-1.5">
-            <Label htmlFor="event-filter-from">De</Label>
-            <Input id="event-filter-from" type="date" name="de" defaultValue={from} aria-invalid={invalidRange} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="event-filter-to">Até</Label>
-            <Input id="event-filter-to" type="date" name="ate" defaultValue={to} aria-invalid={invalidRange} />
-          </div>
+          <FilterField label="De" htmlFor="event-filter-from">
+            <Input
+              id="event-filter-from"
+              type="date"
+              name="de"
+              className="w-36 num"
+              defaultValue={from}
+              aria-invalid={invalidRange}
+            />
+          </FilterField>
+          <FilterField label="Até" htmlFor="event-filter-to">
+            <Input
+              id="event-filter-to"
+              type="date"
+              name="ate"
+              className="w-36 num"
+              defaultValue={to}
+              aria-invalid={invalidRange}
+            />
+          </FilterField>
           <Button type="submit" variant="outline">
             Filtrar
           </Button>
@@ -152,11 +166,6 @@ export default async function EventsPage({
             <Link href={planHref} scroll={false} className={buttonVariants({ variant: "ghost" })}>
               Limpar filtros
             </Link>
-          )}
-          {member.tasks.canWrite && (
-            <div className="ml-auto shrink-0">
-              <NewTaskButton context={context} defaultKind="evento" size="default" />
-            </div>
           )}
           {invalidRange && (
             <p role="alert" className="w-full text-sm text-destructive">
