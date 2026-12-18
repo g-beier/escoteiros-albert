@@ -189,7 +189,7 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   await expect(page.getByRole("row").filter({ has: page.getByRole("link", { name: adult }) })).toContainText(troop);
   await page.goto("/associados/configuracoes/secoes");
   const troopRow = page.getByRole("row").filter({ has: page.getByRole("button", { name: `Editar ${troop}` }) });
-  await expect(troopRow.getByRole("cell").nth(1)).toHaveText("0"); // jovens
+  await expect(troopRow.getByRole("cell").nth(1)).toHaveText(/^0(\/\d+)?$/); // jovens (com o limite da seção: "0/32")
   await expect(troopRow.getByRole("cell").nth(2)).toHaveText("1"); // escotistas
 
   // a função aparece abaixo do nome na matriz; o item continua se aplicando
