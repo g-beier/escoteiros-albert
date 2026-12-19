@@ -273,6 +273,8 @@ CREATE INDEX IF NOT EXISTS associate_enrollments_group_idx ON public.associate_e
 ALTER TABLE public.associate_enrollments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "associates readers read enrollments" ON public.associate_enrollments;
 CREATE POLICY "associates readers read enrollments" ON public.associate_enrollments FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+-- só leitura: as escritas passam pelas funções enrollment_* (os privilégios padrão dariam também insert/update/delete)
+REVOKE ALL ON TABLE public.associate_enrollments FROM authenticated;
 GRANT SELECT ON TABLE public.associate_enrollments TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.audit_module(p_action text) RETURNS text

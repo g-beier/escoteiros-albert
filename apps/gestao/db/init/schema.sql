@@ -24242,6 +24242,14 @@ GRANT ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount
 
 
 --
+-- Name: FUNCTION set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) TO authenticated;
+
+
+--
 -- Name: FUNCTION set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -25294,6 +25302,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.planning_indicators TO authent
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.statement_lines TO authenticated;
+
+
+--
+-- Name: SEQUENCE statement_lines_seq_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.statement_lines_seq_seq TO authenticated;
 
 
 --
