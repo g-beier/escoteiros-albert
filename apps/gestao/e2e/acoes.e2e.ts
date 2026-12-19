@@ -323,7 +323,6 @@ test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await filters.getByRole("link", { name: /a definir/ }).click();
   await expect(page).toHaveURL(/definir=1/);
   await expect(event).toBeVisible();
-  await page.screenshot({ path: "/private/tmp/claude-501/s/160463375482/eventos-definir.png" });
   psql(`
     update public.task_events set pending_fields = '{}' where title = 'E2E Acampamento de teste';
     update public.tasks set pending_fields = '{}' where title = 'E2E Acampamento de teste';
