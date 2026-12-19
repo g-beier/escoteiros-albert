@@ -694,6 +694,12 @@ export type Tables = {
     for_sale: boolean | null;
     sale_price_cents: number | null;
   };
+  inventory_material_variants: {
+    group_id: string;
+    material_id: string;
+    variant: string;
+    position: number;
+  };
   inventory_materials: {
     id: string;
     group_id: string;
@@ -1605,6 +1611,7 @@ export type Functions = {
   inventory_save_family: { Args: { p_group_id: string; p_id: string; p_name: string; p_code: string; p_active?: boolean }; Returns: string };
   inventory_save_location: { Args: { p_group_id: string; p_id: string; p_parent_id: string; p_name: string; p_description: string; p_active?: boolean }; Returns: string };
   inventory_save_material: { Args: { p_group_id: string; p_id: string; p_family_id: string; p_name: string; p_tracking: Enums["inventory_tracking"]; p_consumable: boolean; p_minimum_quantity: number; p_description: string; p_active?: boolean }; Returns: string };
+  inventory_save_variants: { Args: { p_material_id: string; p_variants: Json }; Returns: Json };
   inventory_search_normalize: { Args: { p_text: string }; Returns: string };
   inventory_set_location_color: { Args: { p_id: string; p_color: string }; Returns: undefined };
   inventory_set_lot_condition: { Args: { p_lot_id: string; p_condition: Enums["inventory_condition"]; p_quantity: number; p_notes: string }; Returns: string };

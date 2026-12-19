@@ -4707,9 +4707,10 @@ CREATE FUNCTION public.finance_sale_lots(p_group_id uuid) RETURNS TABLE(id uuid,
   from public.inventory_lots l
   join public.inventory_materials m on m.id = l.material_id
   left join public.inventory_location_paths p on p.id = l.location_id
+  left join public.inventory_material_variants w on w.material_id = l.material_id and w.variant = l.variant
   where l.group_id = p_group_id and public.can_read_finance(p_group_id)
     and ((l.for_sale and l.quantity > 0) or exists (select 1 from public.entry_sale_items i where i.lot_id = l.id))
-  order by m.name, l.variant nulls first, p.path, l.sale_price_cents;
+  order by m.name, l.variant is not null, w.position nulls last, l.variant, p.path, l.sale_price_cents;
 $$;
 
 
@@ -7504,6 +7505,12 @@ begin
     select 1 from public.inventory_material_positions k where k.material_id = p_keep and k.location_id = d.location_id);
   update public.inventory_material_positions set material_id = p_keep where material_id = p_drop;
 
+  insert into public.inventory_material_variants(group_id, material_id, variant, position)
+  select d.group_id, p_keep, d.variant,
+    coalesce((select max(k.position) + 1 from public.inventory_material_variants k where k.material_id = p_keep), 0) + d.position
+  from public.inventory_material_variants d where d.material_id = p_drop
+  on conflict (material_id, variant) do nothing;
+
   update public.inventory_lots set material_id = p_keep where material_id = p_drop;
   get diagnostics lots = row_count;
   update public.inventory_units set material_id = p_keep where material_id = p_drop;
@@ -7944,6 +7951,91 @@ begin
           'minimum_quantity', p_minimum_quantity, 'active', coalesce(p_active, true))));
   end if;
   return result;
+end;
+$$;
+
+
+--
+-- Name: inventory_save_variants(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- p_variants: [{variant, for_sale, price_cents}] na ordem escolhida (variant nulo = sem variação, sempre primeiro).
+-- for_sale nulo ou ausente = não mexe na venda daquela variação; com valor, vale para todos os lotes com saldo dela.
+declare
+  mat public.inventory_materials;
+  names text[];
+  before_names text[];
+  item jsonb;
+  v text;
+  sale boolean;
+  price bigint;
+  lot_id uuid;
+  lot public.inventory_lots;
+  changed integer := 0;
+  ordered boolean := false;
+begin
+  select * into mat from public.inventory_materials where id = p_material_id;
+  if mat.id is null or not public.can_manage_inventory(mat.group_id) then
+    raise exception 'material_nao_encontrado_ou_sem_permissao';
+  end if;
+  if jsonb_typeof(p_variants) is distinct from 'array' then raise exception 'variacoes_invalidas'; end if;
+  if jsonb_array_length(p_variants) > 200 then raise exception 'no_maximo_200_variacoes'; end if;
+  perform 1 from public.inventory_materials where id = mat.id for update;
+
+  select coalesce(array_agg(n order by o), '{}') into names
+  from (select public.inventory_clean(e->>'variant') as n, o from jsonb_array_elements(p_variants) with ordinality as x(e, o)) s
+  where n is not null;
+  if (select count(distinct n) from unnest(names) n) <> cardinality(names) then raise exception 'variacao_repetida'; end if;
+  if exists (
+    select 1 from unnest(names) n
+    where not exists (select 1 from public.inventory_lots l where l.material_id = mat.id and l.variant = n)
+      and not exists (select 1 from public.inventory_material_variants w where w.material_id = mat.id and w.variant = n)
+  ) then
+    raise exception 'variacao_nao_encontrada';
+  end if;
+
+  select coalesce(array_agg(variant order by position, variant), '{}') into before_names
+  from public.inventory_material_variants where material_id = mat.id;
+  if before_names <> names then
+    delete from public.inventory_material_variants where material_id = mat.id and not (variant = any(names));
+    insert into public.inventory_material_variants(group_id, material_id, variant, position)
+    select mat.group_id, mat.id, o.n, o.ord - 1 from unnest(names) with ordinality as o(n, ord)
+    on conflict (material_id, variant) do update set position = excluded.position;
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (mat.group_id, auth.uid(), 'inventory.variants_ordered', 'inventory_material', mat.id::text,
+      jsonb_build_object('name', mat.name, 'before', to_jsonb(before_names), 'after', to_jsonb(names)));
+    ordered := true;
+  end if;
+
+  for item in select e from jsonb_array_elements(p_variants) e loop
+    if jsonb_typeof(item->'for_sale') is distinct from 'boolean' then continue; end if;
+    v := public.inventory_clean(item->>'variant');
+    sale := (item->>'for_sale')::boolean;
+    price := case when sale then (item->>'price_cents')::bigint end;
+    if sale and price is null then
+      raise exception '%', public.err('informe_o_preco_da_variacao', jsonb_build_array(coalesce(v, 'sem variação')));
+    end if;
+    if price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
+    -- cada lote com saldo da variação; pôr à venda pode juntar um lote a outro igual, então relê antes de cada um
+    for lot_id in
+      select l.id from public.inventory_lots l
+      where l.material_id = mat.id and l.quantity > 0 and l.variant is not distinct from v
+      order by l.created_at
+    loop
+      select * into lot from public.inventory_lots where id = lot_id;
+      if lot.id is null or lot.quantity <= 0 or (lot.for_sale = sale and lot.sale_price_cents is not distinct from price) then
+        continue;
+      end if;
+      perform public.inventory_set_lot_sale(lot.id, sale, price, null);
+      changed := changed + 1;
+    end loop;
+  end loop;
+
+  return jsonb_build_object('lots', changed, 'ordered', ordered);
 end;
 $$;
 
@@ -15336,6 +15428,20 @@ CREATE TABLE public.inventory_material_positions (
 
 
 --
+-- Name: inventory_material_variants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inventory_material_variants (
+    group_id uuid NOT NULL,
+    material_id uuid NOT NULL,
+    variant text NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT inventory_material_variants_position_check CHECK (("position" >= 0)),
+    CONSTRAINT inventory_material_variants_variant_check CHECK ((char_length(variant) <= 80))
+);
+
+
+--
 -- Name: inventory_materials; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16875,6 +16981,14 @@ ALTER TABLE ONLY public.inventory_material_positions
 
 
 --
+-- Name: inventory_material_variants inventory_material_variants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_pkey PRIMARY KEY (material_id, variant);
+
+
+--
 -- Name: inventory_materials inventory_materials_group_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17804,6 +17918,13 @@ CREATE INDEX inventory_lots_material_idx ON public.inventory_lots USING btree (g
 --
 
 CREATE INDEX inventory_material_positions_group_idx ON public.inventory_material_positions USING btree (group_id);
+
+
+--
+-- Name: inventory_material_variants_group_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_material_variants_group_idx ON public.inventory_material_variants USING btree (group_id);
 
 
 --
@@ -19555,6 +19676,22 @@ ALTER TABLE ONLY public.inventory_material_positions
 
 
 --
+-- Name: inventory_material_variants inventory_material_variants_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inventory_material_variants inventory_material_variants_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.inventory_materials(id) ON DELETE CASCADE;
+
+
+--
 -- Name: inventory_materials inventory_materials_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20848,6 +20985,12 @@ ALTER TABLE public.inventory_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inventory_material_positions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: inventory_material_variants; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.inventory_material_variants ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: inventory_materials; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -21046,6 +21189,13 @@ CREATE POLICY "members read inventory lots" ON public.inventory_lots FOR SELECT 
 --
 
 CREATE POLICY "members read inventory material positions" ON public.inventory_material_positions FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
+
+
+--
+-- Name: inventory_material_variants members read inventory material variants; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "members read inventory material variants" ON public.inventory_material_variants FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -23403,6 +23553,14 @@ GRANT ALL ON FUNCTION public.inventory_save_material(p_group_id uuid, p_id uuid,
 
 
 --
+-- Name: FUNCTION inventory_save_variants(p_material_id uuid, p_variants jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) TO authenticated;
+
+
+--
 -- Name: FUNCTION inventory_set_lot_condition(p_lot_id uuid, p_condition public.inventory_condition, p_quantity integer, p_notes text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -25239,6 +25397,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.inventory_location_paths TO au
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.inventory_material_positions TO authenticated;
+
+
+--
+-- Name: TABLE inventory_material_variants; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.inventory_material_variants TO authenticated;
 
 
 --

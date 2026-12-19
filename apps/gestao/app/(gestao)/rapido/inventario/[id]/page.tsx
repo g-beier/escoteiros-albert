@@ -42,7 +42,8 @@ export default async function QuickMaterial({
     ...lots.map((lot) => ({
       value: `lot:${lot.id}`,
       kind: "lot" as const,
-      title: `${lot.quantity} un.`,
+      // variação primeiro (P, M, G…): os lotes já vêm na ordem escolhida na Lojinha do material
+      title: lot.variant ? `${lot.variant} · ${lot.quantity} un.` : `${lot.quantity} un.`,
       path: pathOf.get(lot.location_id) ?? "—",
       quantity: lot.quantity,
       condition: lot.condition,

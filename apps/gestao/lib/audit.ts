@@ -204,6 +204,7 @@ const ACTION_TITLES: Record<string, string> = {
   "inventory.location_deleted": "Excluiu divisão",
   "inventory.family_deleted": "Excluiu família",
   "inventory.materials_ordered": "Ordenou materiais",
+  "inventory.variants_ordered": "Ordenou as variações",
   "inventory.reviewed": "Marcou revisado",
   "task.checked": "Marcou acompanhamento",
   "tasks.reordered": "Reordenou",

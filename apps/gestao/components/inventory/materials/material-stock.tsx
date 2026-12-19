@@ -6,6 +6,7 @@ import { ActionSuccessContext } from "@/components/shell/action-dialog";
 import type { Lot, Material, Unit } from "@/lib/inventory/model";
 import { AddLotButton, LotsTable } from "./lots-table";
 import { AddUnitButton, UnitsTable } from "./units-table";
+import { VariantsButton } from "./variants-dialog";
 
 /**
  * Lotes ou peças do material, na página do material e na ficha da lista. `onChanged` roda depois de cada gravação de
@@ -45,6 +46,10 @@ export function MaterialStock({
             {count} {countLabel}
             {filtered && " nesta divisão"}
           </SectionCount>
+          {/* Lojinha: ordem das variações e preço por variação (Editor) */}
+          {isLot && canReview && material.active && lots.length > 0 && (
+            <VariantsButton materialId={material.id} materialName={material.name} />
+          )}
           {canWrite &&
             material.active &&
             (isLot ? (

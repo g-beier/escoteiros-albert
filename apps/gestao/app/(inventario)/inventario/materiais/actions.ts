@@ -14,6 +14,7 @@ import {
   type MergeCandidate,
 } from "@/lib/inventory/model";
 import type { Condition, Origin, Tracking, WriteOffReason } from "@/lib/inventory/vocabulary";
+import { variantRows, type VariantRow, type VariantSave } from "@/lib/inventory/variants";
 import { parseMoneyToCents } from "@/lib/money";
 import { locationOptions } from "@/lib/inventory/locations";
 import * as locations from "@/lib/server/inventory/locations";
@@ -562,6 +563,43 @@ export async function orderMaterials(locationId: string, materialIds: string[]):
       await materials.orderMaterials(db, locationId, materialIds);
       revalidatePath("/inventario/materiais");
       return "Ordem salva.";
+    },
+  );
+}
+
+/** Linhas do diálogo Lojinha do material: variações com saldo ou com posição gravada, na ordem atual. */
+export async function loadVariants(materialId: string): Promise<{ rows: VariantRow[] } | { error: string }> {
+  const member = await inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha.");
+  if ("error" in member) return { error: member.error };
+  if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId))
+    return { error: "Registro inválido. Recarregue a página." };
+  const [lots, positions] = await Promise.all([
+    materials.lots(member.db, materialId),
+    materials.variantPositions(member.db, materialId),
+  ]);
+  return { rows: variantRows(lots, positions) };
+}
+
+/** Ordem das variações e venda das mexidas, de uma vez (diálogo Lojinha). */
+export async function saveVariants(materialId: string, items: VariantSave[]): Promise<ActionResult> {
+  return runAction(
+    () => inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha."),
+    async ({ db }) => {
+      if (!/^[0-9a-f-]{36}$/i.test(materialId) || !Array.isArray(items) || items.length > 200)
+        throw new InputError("Registro inválido. Recarregue a página.");
+      const clean = items.map((item) => {
+        const variant = typeof item?.variant === "string" ? item.variant.trim() || null : null;
+        const forSale = typeof item?.forSale === "boolean" ? item.forSale : null;
+        const priceCents =
+          forSale && Number.isSafeInteger(item.priceCents) && (item.priceCents as number) >= 0 ? item.priceCents : null;
+        if (forSale && priceCents === null)
+          throw new InputError(`Informe o preço de venda de ${variant ?? "Sem variação"}.`);
+        return { variant, forSale, priceCents };
+      });
+      await materials.saveVariants(db, materialId, clean);
+      revalidatePath("/inventario/materiais");
+      revalidatePath(`/inventario/materiais/${materialId}`);
+      return "Lojinha salva.";
     },
   );
 }

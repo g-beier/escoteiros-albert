@@ -128,6 +128,11 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.inventory_locations": { status: "exportado" },
   "public.inventory_materials": { status: "exportado" },
   "public.inventory_material_positions": { status: "exportado" },
+  "public.inventory_material_variants": {
+    status: "fora",
+    reason:
+      "Ordem das variações da Lojinha (P, M, G…): guarda também variações esgotadas, que não estão nas linhas de lote do CSV; refeita no diálogo Lojinha do material (decisão de 2026-12-18).",
+  },
   "public.inventory_lots": { status: "exportado" },
   "public.inventory_units": { status: "exportado" },
   "public.inventory_counts": { status: "exportado" },
