@@ -32,6 +32,8 @@ import {
 import { RowContextMenu } from "@/components/shell/row-actions";
 import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { placeError, placeLocal } from "@/lib/inventory/locations";
+import { ColorSwatches } from "@/components/shell/color-swatches";
+import { FILL_COLOR_HEX, FILL_COLOR_LABELS } from "@/lib/fill-colors";
 
 import type { LocationItem } from "@/lib/inventory/model";
 import { ActionForm } from "@geas/ui/components/action-form";
@@ -217,21 +219,22 @@ function LocationRow({
       }
     >
       <TableCell>
-        <div className="flex items-center gap-1.5">
+        {/* mesma árvore das Rubricas: a alça acompanha o recuo do nível, sem linhas-guia */}
+        <div className="flex items-center gap-1.5" style={{ paddingLeft: `${location.depth * 1.25}rem` }}>
           {canManage && <DragHandle id={location.id} disabled={placing} {...handleProps} />}
-          <div
-            style={{ marginLeft: `${location.depth * 1.25}rem` }}
-            className={cn("min-w-0 flex-1", location.depth > 0 && "border-l border-dashed")}
-          >
-            <div className={cn(location.depth > 0 && "pl-2")}>
-              <Link
-                href={`/inventario/materiais?divisao=${location.id}`}
-                className={cn("hover:underline", location.depth === 0 ? "font-semibold" : "font-medium")}
-                data-copy
-                draggable={false}
-              >
-                {location.name}
-              </Link>
+          <div className="min-w-0 flex-1">
+            <div>
+              <span className="inline-flex items-center gap-1.5">
+                <ColorDot location={location} />
+                <Link
+                  href={`/inventario/materiais?divisao=${location.id}`}
+                  className={cn("hover:underline", location.depth === 0 ? "font-semibold" : "font-medium")}
+                  data-copy
+                  draggable={false}
+                >
+                  {location.name}
+                </Link>
+              </span>
               {location.description && (
                 <div className="text-xs whitespace-pre-line text-muted-foreground">{location.description}</div>
               )}
@@ -255,6 +258,25 @@ function LocationRow({
   );
 }
 
+/**
+ * Cor da divisão na folha de conferência: a escolhida, cheia; a herdada da divisão de cima, só o contorno (para se ver
+ * de onde vem). Sem cor nenhuma, nada.
+ */
+function ColorDot({ location }: { location: LocationItem }) {
+  const color = location.effectiveColor;
+  if (!color) return null;
+  const own = location.color === color;
+  return (
+    <span
+      className={cn("inline-block size-2.5 shrink-0 rounded-full", own ? "border border-foreground/20" : "border-2")}
+      style={own ? { background: FILL_COLOR_HEX[color] } : { borderColor: FILL_COLOR_HEX[color] }}
+      title={`Cor: ${FILL_COLOR_LABELS[color]}${own ? "" : " (da divisão de cima)"}`}
+      role="img"
+      aria-label={`Cor ${FILL_COLOR_LABELS[color]}${own ? "" : ", da divisão de cima"}`}
+    />
+  );
+}
+
 function LocationForm({
   editing,
   locations,
@@ -267,6 +289,9 @@ function LocationForm({
   const [state, action, pending] = useActionState(saveLocation, initial);
   const { location } = editing;
   const [parentId, setParentId] = useState(editing.parentId ?? "");
+  const [color, setColor] = useState<string>(location?.color ?? "");
+  // Sem cor própria, vale a da divisão de cima escolhida no formulário (o círculo "Da divisão de cima").
+  const inherited = locations.find((item) => item.id === parentId)?.effectiveColor ?? null;
   useActionToast(state);
   useEffect(() => {
     if (state.success) onDone();
@@ -287,6 +312,7 @@ function LocationForm({
       </DialogHeader>
       {location && <input type="hidden" name="id" value={location.id} />}
       <input type="hidden" name="parentId" value={parentId} />
+      <input type="hidden" name="color" value={color} />
       <div className="grid gap-1.5">
         <Label htmlFor={field("name")}>Nome</Label>
         <Input
@@ -319,6 +345,15 @@ function LocationForm({
           placeholder="Ex.: Sala da diretoria, ao lado da porta"
         />
       </div>
+      <ColorSwatches
+        legend="Cor na folha de conferência"
+        value={color}
+        onChange={setColor}
+        automatic={{
+          label: inherited ? `Da divisão de cima (${FILL_COLOR_LABELS[inherited]})` : "Sem cor (cinza)",
+          fill: inherited ? FILL_COLOR_HEX[inherited] : "transparent",
+        }}
+      />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancelar

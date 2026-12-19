@@ -6,11 +6,21 @@ import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import { DataError } from "@/lib/server/db";
-import { BULK_ACTIONS, type BulkAction, type BulkTarget, type EntryInput } from "@/lib/inventory/model";
+import {
+  BULK_ACTIONS,
+  type BulkAction,
+  type BulkTarget,
+  type EntryInput,
+  type MergeCandidate,
+} from "@/lib/inventory/model";
 import type { Condition, Origin, Tracking, WriteOffReason } from "@/lib/inventory/vocabulary";
+import { variantRows, type VariantRow, type VariantSave } from "@/lib/inventory/variants";
 import { parseMoneyToCents } from "@/lib/money";
+import { locationOptions } from "@/lib/inventory/locations";
+import * as locations from "@/lib/server/inventory/locations";
+import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
-import { inventoryEditorOrError, inventoryWriterOrError } from "@/lib/server/session";
+import { inventoryEditorOrError, inventoryReaderOrError, inventoryWriterOrError } from "@/lib/server/session";
 
 // Validação dos formulários aqui; as escritas são as funções inventory_* (lib/server/inventory/materials.ts),
 // auditadas, e as do chefe ficam para revisar.
@@ -105,16 +115,42 @@ function firstEntry(formData: FormData, tracking: Tracking) {
   };
 }
 
+/** Nome repetido: o material que já existe e se dá para unificar o que está sendo editado nele. */
+export type MaterialDuplicate = MergeCandidate & {
+  /** Editando (não cadastrando), mesmo controle e Editor do Inventário. */
+  canMerge: boolean;
+  /** Por que não dá para unificar, quando editando. */
+  blocked?: string;
+};
+export type MaterialSaveResult = ActionResult & { duplicate?: MaterialDuplicate };
+
 /**
- * Cadastro e edição do material; ao salvar, volta para o detalhe (onde se lançam lotes ou peças).
+ * Edição na lista confirma no diálogo; cadastro e edição em página própria voltam ao detalhe.
  * No cadastro, com "Registrar a primeira entrada", grava também um lote (por quantidade) ou as peças (por peça).
+ * Nome repetido não grava: devolve o material existente (`duplicate`) para o formulário oferecer unificar ou abri-lo.
  */
-export async function saveMaterial(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+export async function saveMaterial(_previous: MaterialSaveResult, formData: FormData): Promise<MaterialSaveResult> {
   let savedId = "";
-  const result = await runAction(inventoryWriterOrError, async ({ db, groupId }) => {
+  const result = await runAction(inventoryWriterOrError, async ({ db, groupId, inventory }) => {
     const tracking = oneOf<Tracking>(formData, "tracking", ["unit", "lot"]);
     if (!tracking) throw new InputError("Escolha se o material é controlado por peça ou por quantidade.", "tracking");
     const id = optionalId(formData, "id");
+    const twin = await materials.findByName(db, groupId, text(formData, "name"), id);
+    if (twin) {
+      const blocked = !id
+        ? undefined
+        : !inventory.canReview
+          ? "Só um Editor do Inventário unifica materiais."
+          : twin.tracking !== tracking
+            ? "Os dois têm controles diferentes (por peça e por quantidade): converta um deles antes."
+            : undefined;
+      const duplicate: MaterialSaveResult = {
+        error: `Já existe o material “${twin.name}”.`,
+        field: "name",
+        duplicate: { ...twin, canMerge: !!id && !blocked, blocked },
+      };
+      return duplicate;
+    }
     const stock = !id && formData.get("withStock") === "on" ? firstEntry(formData, tracking) : null;
     savedId = await materials.save(db, groupId, {
       id,
@@ -154,7 +190,10 @@ export async function saveMaterial(_previous: ActionResult, formData: FormData):
     }
   });
   if (result.error || !savedId) return result;
-  redirect(withBack(`/inventario/materiais/${savedId}`, materialsBackHref(formData.get("voltar")?.toString())));
+  if (text(formData, "id") && formData.get("inline") === "1") {
+    return { success: "Cadastro do material salvo." };
+  }
+  redirect(withBack(`/inventario/materiais/${savedId}`, materialsBackHref(text(formData, "voltar"))));
 }
 
 export async function addLot(_previous: ActionResult, formData: FormData) {
@@ -354,29 +393,118 @@ const BULK_DONE: Record<BulkAction, string> = {
   venda: "Lojinha atualizada",
 };
 
-/**
- * Lotes de um material numa divisão, para o diálogo ± da lista (a lista não leva os lotes de cada linha no HTML).
- * Leitura: devolve os lotes ou a mensagem de erro.
- */
-export async function loadRowLots(
-  materialId: unknown,
-  locationId: unknown,
-): Promise<{ lots: Awaited<ReturnType<typeof materials.openLotsAt>> } | { error: string }> {
-  const member = await inventoryWriterOrError();
-  if ("error" in member) return member;
-  const uuid = /^[0-9a-f-]{36}$/i;
-  if (
-    typeof materialId !== "string" ||
-    typeof locationId !== "string" ||
-    !uuid.test(materialId) ||
-    !uuid.test(locationId)
-  )
-    return { error: "Registro inválido. Recarregue a página." };
-  try {
-    return { lots: await materials.openLotsAt(member.db, materialId, locationId) };
-  } catch (error) {
-    return { error: error instanceof DataError ? error.message : "Não foi possível carregar os lotes." };
+/** Ficha operacional da lista. O histórico continua na rota do material. */
+export async function loadMaterialSheet(materialId: string) {
+  const member = await inventoryReaderOrError();
+  if ("error" in member) return { error: member.error } as const;
+  if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId)) {
+    return { error: "Registro inválido. Recarregue a página." } as const;
   }
+  const { db, groupId, inventory } = member;
+  const material = await materials.get(db, groupId, materialId);
+  if (!material) return { error: "Material não encontrado." } as const;
+  const isLot = material.tracking === "lot";
+  const [paths, lots, units, edit, nextTag] = await Promise.all([
+    locations.listPaths(db, groupId),
+    isLot ? materials.lots(db, materialId) : [],
+    isLot ? [] : materials.units(db, materialId),
+    inventory.canWrite ? materials.getForEdit(db, groupId, materialId) : null,
+    !isLot && material.family_id && inventory.canWrite ? materials.nextTag(db, material.family_id) : null,
+  ]);
+  const pathOf = new Map(paths.map((row) => [row.id, row.path]));
+  const withPath = <T extends { location_id: string }>(rows: T[]) =>
+    rows
+      .map((row) => ({ ...row, path: pathOf.get(row.location_id) ?? "—" }))
+      .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
+  return {
+    material,
+    lots: withPath(lots),
+    units: withPath(units),
+    locations: locationOptions(paths),
+    canWrite: inventory.canWrite,
+    canReview: inventory.canReview,
+    nextTag,
+    edit: edit && { ...edit, families: await families.listOptions(db, groupId, edit.material.family_id) },
+  };
+}
+
+/**
+ * Unifica `dropId` em `keepId`: lotes, peças, contagens e histórico passam como estão; `dropId` é excluído.
+ * Devolve o endereço do material que fica (com a lista de origem), para onde a tela vai.
+ */
+export async function mergeMaterials(
+  keepId: string,
+  dropId: string,
+  voltar?: string,
+): Promise<ActionResult & { href?: string }> {
+  const uuid = /^[0-9a-f-]{36}$/i;
+  // runAction devolve o objeto de `work` como está (com o `href`)
+  return runAction(
+    () => inventoryEditorOrError("Só Editores do Inventário unificam materiais."),
+    async ({ db }) => {
+      if (!uuid.test(keepId) || !uuid.test(dropId)) throw new InputError("Registro inválido. Recarregue a página.");
+      const name = await materials.merge(db, keepId, dropId);
+      revalidatePath("/inventario/materiais");
+      revalidatePath(`/inventario/materiais/${keepId}`);
+      revalidatePath("/inventario");
+      const href = withBack(`/inventario/materiais/${keepId}`, materialsBackHref(voltar));
+      return { success: `“${name}” unificado neste material.`, href };
+    },
+  ) as Promise<ActionResult & { href?: string }>;
+}
+
+/** Ações em lote: os materiais marcados (`materials`, JSON) passam para `keepId`, com lotes e peças como estão. */
+export async function bulkMergeMaterials(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  return runAction(
+    () => inventoryEditorOrError("Só Editores do Inventário unificam materiais."),
+    async ({ db }) => {
+      const uuid = /^[0-9a-f-]{36}$/i;
+      const keepId = text(formData, "keepId");
+      let ids: unknown;
+      try {
+        ids = JSON.parse(text(formData, "materials"));
+      } catch {
+        ids = null;
+      }
+      if (!uuid.test(keepId)) throw new InputError("Escolha o material que fica.", "keepId");
+      if (!Array.isArray(ids) || !ids.every((value) => typeof value === "string" && uuid.test(value)))
+        throw new InputError("Seleção inválida. Recarregue a página.");
+      const drops = [...new Set(ids as string[])].filter((value) => value !== keepId);
+      if (!drops.length) throw new InputError("Marque linhas de pelo menos dois materiais.");
+      const merged = await materials.mergeMany(db, keepId, drops);
+      revalidatePath("/inventario/materiais");
+      revalidatePath(`/inventario/materiais/${keepId}`);
+      revalidatePath("/inventario");
+      return merged === 1 ? "1 material unificado." : `${merged} materiais unificados.`;
+    },
+  );
+}
+
+export async function convertMaterialToUnits(_previous: ActionResult, formData: FormData) {
+  return record(formData, async (db) => {
+    const materialId = id(formData, "materialId");
+    const expected: Record<string, [string, number]> = Object.fromEntries(
+      formData.getAll("lot").map((value) => {
+        const [lotId, locationId, quantity, extra] = String(value).split("|");
+        const uuid = /^[0-9a-f-]{36}$/i;
+        const count = Number(quantity);
+        if (
+          extra !== undefined ||
+          !uuid.test(lotId) ||
+          !uuid.test(locationId) ||
+          !Number.isSafeInteger(count) ||
+          count <= 0
+        ) {
+          throw new InputError("Conferência inválida. Reabra a ficha e tente novamente.");
+        }
+        return [lotId, [locationId, count]];
+      }),
+    );
+    const converted = await materials.convertToUnits(db, materialId, expected);
+    return converted === 1
+      ? "Material convertido. 1 peça criada."
+      : `Material convertido. ${converted ?? 0} peças criadas.`;
+  });
 }
 
 export async function writeOffLot(_previous: ActionResult, formData: FormData) {
@@ -435,6 +563,43 @@ export async function orderMaterials(locationId: string, materialIds: string[]):
       await materials.orderMaterials(db, locationId, materialIds);
       revalidatePath("/inventario/materiais");
       return "Ordem salva.";
+    },
+  );
+}
+
+/** Linhas do diálogo Lojinha do material: variações com saldo ou com posição gravada, na ordem atual. */
+export async function loadVariants(materialId: string): Promise<{ rows: VariantRow[] } | { error: string }> {
+  const member = await inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha.");
+  if ("error" in member) return { error: member.error };
+  if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId))
+    return { error: "Registro inválido. Recarregue a página." };
+  const [lots, positions] = await Promise.all([
+    materials.lots(member.db, materialId),
+    materials.variantPositions(member.db, materialId),
+  ]);
+  return { rows: variantRows(lots, positions) };
+}
+
+/** Ordem das variações e venda das mexidas, de uma vez (diálogo Lojinha). */
+export async function saveVariants(materialId: string, items: VariantSave[]): Promise<ActionResult> {
+  return runAction(
+    () => inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha."),
+    async ({ db }) => {
+      if (!/^[0-9a-f-]{36}$/i.test(materialId) || !Array.isArray(items) || items.length > 200)
+        throw new InputError("Registro inválido. Recarregue a página.");
+      const clean = items.map((item) => {
+        const variant = typeof item?.variant === "string" ? item.variant.trim() || null : null;
+        const forSale = typeof item?.forSale === "boolean" ? item.forSale : null;
+        const priceCents =
+          forSale && Number.isSafeInteger(item.priceCents) && (item.priceCents as number) >= 0 ? item.priceCents : null;
+        if (forSale && priceCents === null)
+          throw new InputError(`Informe o preço de venda de ${variant ?? "Sem variação"}.`);
+        return { variant, forSale, priceCents };
+      });
+      await materials.saveVariants(db, materialId, clean);
+      revalidatePath("/inventario/materiais");
+      revalidatePath(`/inventario/materiais/${materialId}`);
+      return "Lojinha salva.";
     },
   );
 }

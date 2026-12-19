@@ -20,8 +20,9 @@ import {
   responsibleOptions,
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import { ColorSwatches } from "@/components/shell/color-swatches";
 import { addMonths, monthOf } from "@/lib/tasks/dates";
-import { originsInput } from "@/lib/tasks/labels";
+import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_LEAD_MONTHS,
   type EventPendingField,
@@ -139,8 +140,22 @@ export function EventFields({
   const shownEnd = hasParts ? (partsEnd > partsStart ? partsEnd : "") : endsOn;
   const suggestedStart = shownStart ? addMonths(monthOf(shownStart), -DEFAULT_LEAD_MONTHS) : "";
   // campo de "Mais opções" a definir (ou partes): já abre aberto, para aparecer
+  // cor no Calendário: vazia = a do responsável pela ação do evento (senão a da seção, senão azul)
+  const [color, setColor] = useState<string>(event?.color ?? "");
+  // responsáveis da ação do evento como estão no campo (a cor "Do responsável" segue o primeiro, ao vivo)
+  const [owners, setOwners] = useState<string[]>(task?.responsibles.map(responsibleRef) ?? []);
+  const branchOf = (sectionId: string) => sections.find((s) => s.id === sectionId)?.branch ?? null;
+  const ownerColors = (shownFollow ? owners : []).map((ref) => {
+    const area = areas.find((a) => `r:${a.id}` === ref);
+    return { color: area?.color ?? null, sectionId: area?.sectionId ?? null };
+  });
+  const automaticFill = ownerColors.length
+    ? taskFill(ownerColors, branchOf)
+    : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
   const [more, setMore] = useState(
-    (event?.pendingFields.some((f) => f !== "data") ?? false) || (event?.parts.length ?? 0) > 0,
+    (event?.pendingFields.some((f) => f !== "data") ?? false) ||
+      (event?.parts.length ?? 0) > 0 ||
+      Boolean(event?.color),
   );
   const [highlight, setHighlight] = useState(event?.highlight ?? false);
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
@@ -312,7 +327,8 @@ export function EventFields({
               id={id("responsible")}
               name="responsible"
               options={responsibleOptions(areas, adults)}
-              defaultValue={task?.responsibles.map(responsibleRef) ?? []}
+              defaultValue={owners}
+              onChange={setOwners}
               placeholder="Buscar área ou pessoa…"
             />
           </Field>
@@ -422,9 +438,16 @@ export function EventFields({
           >
             <Input id={id("location")} name="location" defaultValue={event?.location ?? ""} maxLength={120} />
           </Field>
+          <ColorSwatches
+            legend="Cor no Calendário"
+            className="sm:col-span-2"
+            value={color}
+            onChange={setColor}
+            automatic={{ label: "Do responsável", fill: automaticFill }}
+          />
           <CheckList
             name="section"
-            legend="Seções (cor no Calendário)"
+            legend="Seções"
             className="sm:col-span-2"
             options={sections.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))}
             defaultValue={event?.sectionIds ?? []}
@@ -443,6 +466,7 @@ export function EventFields({
           </Field>
         </>
       )}
+      <input type="hidden" name="color" value={color} />
       {!more && (
         <>
           {event?.sectionIds.map((s) => (

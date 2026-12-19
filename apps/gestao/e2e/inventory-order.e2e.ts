@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
-import { uniqueName } from "./support/entries";
+import { chooseOption, uniqueName } from "./support/entries";
 
 // Ordem dos materiais numa divisão (017): o gestor arrasta na tela Ordenar, salva e a lista segue a ordem escolhida.
 // Divisão e materiais criados direto no banco (nomes únicos) e apagados no fim.
@@ -39,7 +39,9 @@ const names = async (page: import("@playwright/test").Page, within: string) =>
 
 test("gestor ordena os materiais da divisão e a lista segue a ordem", async ({ page }) => {
   await page.goto("/inventario/materiais");
-  await page.getByRole("link", { name: place, exact: true }).first().click();
+  // a divisão raiz se escolhe no filtro "Divisão" da barra
+  await chooseOption(page, "Divisão", place, page.getByRole("region", { name: "Filtros" }));
+  await expect(page).toHaveURL(/divisao=[0-9a-f-]{36}/);
   await expect.poll(() => names(page, "table")).toEqual([first, second]);
 
   await page.getByRole("link", { name: `Ordenar ${place}` }).click();

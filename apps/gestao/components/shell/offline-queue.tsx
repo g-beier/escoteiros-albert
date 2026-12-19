@@ -173,7 +173,7 @@ export function OfflineQueue({ userId }: { userId: string }) {
           <button
             type="button"
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium",
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium max-[480px]:px-2",
               refused
                 ? "border-destructive/40 bg-destructive/10 text-destructive"
                 : "border-caution-line bg-caution-soft text-caution",
@@ -186,9 +186,13 @@ export function OfflineQueue({ userId }: { userId: string }) {
         ) : (
           <IconCloudUpload className={cn("size-4", sending && "animate-pulse")} aria-hidden />
         )}
-        <span className="num">{items.length} na fila</span>
+        {/* no celular estreito, só o número (o cabeçalho não tem espaço); o nome continua para leitor de tela */}
+        <span className="num">
+          {items.length}
+          <span className="max-[480px]:sr-only"> na fila</span>
+        </span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 gap-2 p-0">
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] gap-2 p-0">
         <div className="border-b px-3 py-2.5">
           <PopoverTitle className="text-sm font-semibold">Na fila para enviar</PopoverTitle>
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -102,14 +103,16 @@ export default async function AttendancePage({
       <PageBody>
         {header}
         {events.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            Nenhum evento pede previsão de presença {all ? "neste plano" : "daqui para frente"}. Marque “Pedir previsão
-            de presença” no evento.
-          </p>
+          <div className="surface">
+            <EmptyState
+              title={`Nenhum evento pede previsão de presença ${all ? "neste plano" : "daqui para frente"}.`}
+              description="Marque “Pedir previsão de presença” no evento."
+            />
+          </div>
         ) : groups.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            Nenhum escotista ou dirigente ativo no Associados.
-          </p>
+          <div className="surface">
+            <EmptyState title="Nenhum escotista ou dirigente ativo no Associados." />
+          </div>
         ) : (
           <AttendanceMatrix
             groups={groups}

@@ -4,10 +4,12 @@ import { ColumnResizer } from "@/components/shell/column-resizer";
 import { FitHeightBox } from "@/components/shell/fit-height-box";
 import { NAME_WIDTH } from "@/lib/column-width";
 import { Link } from "@geas/ui/components/link";
+import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
 import {
   cellStatusLabel,
   cellValue,
+  directorateAbbr,
   directorateLabels,
   itemKindLabels,
   matrixCell,
@@ -31,6 +33,8 @@ const HEAD =
 const STICKY = "sticky left-0 z-10 w-(--name-w) min-w-(--name-w) max-w-(--name-w) border-0";
 /** Largura fixa das colunas de item: a tabela não estica, as colunas se acumulam à esquerda. */
 const ITEM_COL = "w-24 min-w-24 max-w-24";
+/** Coluna do fim com as diretorias recolhidas (só as siglas, para abrir de novo). */
+const COLLAPSED_COL = "w-14 min-w-14 max-w-14";
 /** Faixa de cada diretoria, como as cores do Doc 22. */
 const BAND: Record<Directorate, string> = {
   metodos_educativos: "bg-brand-purple-soft",
@@ -77,7 +81,12 @@ const BODY = [
 ].join(" ");
 const EDGE_ATTR: Record<Edge, "s" | "S" | undefined> = { none: undefined, soft: "s", strong: "S" };
 
-type Group = { directorate: Directorate; items: ControlItem[] };
+/**
+ * Diretoria da matriz: recolhida (`collapsed`) sai da matriz e fica só a sigla numa coluna estreita no fim; `toggleHref`
+ * abre ou recolhe (URL `ocultar`).
+ */
+type Group = { directorate: Directorate; items: ControlItem[]; collapsed?: boolean; toggleHref?: string };
+type Column = { item: ControlItem; group: Group };
 
 /**
  * Linha da matriz: um associado ou, com `parent` (nome do jovem), um dos seus familiares, logo abaixo dele e
@@ -113,11 +122,12 @@ export function ControlMatrix({
   nameWidth?: number;
 }) {
   const map = statusMap(rows);
-  const items = groups.flatMap((group) => group.items);
-  const firstOfGroup = new Set(groups.map((group) => group.items[0]?.id));
-  const firstItem = items[0]?.id;
-  const edge = (item: ControlItem): Edge =>
-    item.id === firstItem ? "none" : firstOfGroup.has(item.id) ? "strong" : "soft";
+  const open = groups.filter((group) => !group.collapsed);
+  const collapsed = groups.filter((group) => group.collapsed);
+  const items = open.flatMap((group) => group.items);
+  const columns = open.flatMap<Column>((group) => group.items.map((item) => ({ item, group })));
+  const edgeAt = (index: number): Edge =>
+    index === 0 ? "none" : columns[index - 1].group !== columns[index].group ? "strong" : "soft";
 
   const matrix = (
     // Rola nos dois sentidos dentro de uma tela de altura: o cabeçalho (diretorias e itens) fica preso no topo e o nome
@@ -130,7 +140,12 @@ export function ControlMatrix({
         data-name-width
         style={
           {
-            ...cvCols(["var(--name-w)", `repeat(${items.length}, 6rem)`]),
+            ...cvCols([
+              "var(--name-w)",
+              // sem coluna aberta, `repeat(0, …)` invalidaria a grade inteira
+              ...(columns.length ? [`repeat(${columns.length}, 6rem)`] : []),
+              ...(collapsed.length ? ["3.5rem"] : []),
+            ]),
             "--name-w": `${nameWidth}px`,
           } as CSSProperties
         }
@@ -145,9 +160,10 @@ export function ControlMatrix({
           <col className="w-(--name-w)" />
         </colgroup>
         <colgroup>
-          {items.map((item) => (
+          {columns.map(({ item }) => (
             <col key={item.id} className={ITEM_COL} />
           ))}
+          {collapsed.length > 0 && <col className={COLLAPSED_COL} />}
         </colgroup>
         {/* Cabeçalho em duas linhas: as linhas viram `contents` na grade (`cv-table`) e as células ocupam as faixas. */}
         <thead className="sticky top-0 z-20">
@@ -156,25 +172,73 @@ export function ControlMatrix({
               Associado
               <ColumnResizer name="controle" width={nameWidth} />
             </th>
-            {groups.map((group, index) => (
+            {open.map((group, index) => {
+              const span = group.items.length;
+              const label = directorateLabels[group.directorate];
+              return (
+                <th
+                  key={group.directorate}
+                  scope="colgroup"
+                  colSpan={span}
+                  style={{ gridColumn: `span ${span}` }}
+                  className={cn(
+                    HEAD,
+                    index > 0 ? LINE_B_STRONG : LINE_B,
+                    BAND[group.directorate],
+                    "p-0 text-center text-xs font-semibold text-foreground uppercase",
+                  )}
+                >
+                  {/* A faixa abre e recolhe a diretoria (accordion), como a faixa da seção na Frequência. */}
+                  {group.toggleHref ? (
+                    <Link
+                      href={group.toggleHref}
+                      scroll={false}
+                      replace
+                      aria-expanded
+                      title={`Recolher ${label}`}
+                      className="flex min-h-7 w-full items-center justify-center gap-1 px-1.5 py-1 leading-tight hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                    >
+                      <IconChevronDown aria-hidden className="size-3.5 shrink-0" />
+                      <span>{label}</span>
+                    </Link>
+                  ) : (
+                    <span className="block px-1.5 py-1">{label}</span>
+                  )}
+                </th>
+              );
+            })}
+            {collapsed.length > 0 && (
+              // Recolhidas: acumuladas no fim (fora da ordem das faixas), só a sigla; clicar abre de volta.
               <th
-                key={group.directorate}
-                scope="colgroup"
-                colSpan={group.items.length}
-                style={{ gridColumn: `span ${group.items.length}` }}
-                className={cn(
-                  HEAD,
-                  index > 0 ? LINE_B_STRONG : LINE_B,
-                  BAND[group.directorate],
-                  "py-1 text-center text-xs font-semibold text-foreground uppercase",
-                )}
+                scope="col"
+                rowSpan={2}
+                className={cn(HEAD, COLLAPSED_COL, LINE_B_STRONG, "row-span-2 p-1 align-top")}
               >
-                {directorateLabels[group.directorate]}
+                <span className="sr-only">Diretorias recolhidas</span>
+                <span className="flex flex-col gap-1">
+                  {collapsed.map((group) => (
+                    <Link
+                      key={group.directorate}
+                      href={group.toggleHref ?? "#"}
+                      scroll={false}
+                      replace
+                      aria-expanded={false}
+                      aria-label={directorateLabels[group.directorate]}
+                      title={`Mostrar ${directorateLabels[group.directorate]}`}
+                      className={cn(
+                        BAND[group.directorate],
+                        "flex h-6 items-center justify-center rounded-md text-[11px] font-semibold text-foreground hover:ring-1 hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      )}
+                    >
+                      {directorateAbbr[group.directorate]}
+                    </Link>
+                  ))}
+                </span>
               </th>
-            ))}
+            )}
           </tr>
           <tr className="contents!">
-            {items.map((item) => (
+            {columns.map(({ item }, index) => (
               <th
                 key={item.id}
                 scope="col"
@@ -191,7 +255,7 @@ export function ControlMatrix({
                   HEAD,
                   ITEM_COL,
                   "px-2.5 py-1.5 text-center align-middle text-[11px] leading-tight font-semibold tracking-normal whitespace-normal text-foreground normal-case",
-                  LINE[edge(item) === "soft" ? "none" : edge(item)],
+                  LINE[edgeAt(index) === "soft" ? "none" : edgeAt(index)],
                 )}
                 title={`${item.name} · ${itemKindLabels[item.kind]} · ${validityLabel(item.validity_months)}`}
               >
@@ -255,12 +319,12 @@ export function ControlMatrix({
                       </span>
                     )}
                   </th>
-                  {items.map((item) => {
+                  {columns.map(({ item }, index) => {
                     const cell = matrixCell(person, item, map);
                     if (!cell.applies && !cell.row) {
                       // Fora do público do item: cinza preenchido, sem texto e sem edição.
                       return (
-                        <td key={item.id} data-na="" data-e={EDGE_ATTR[edge(item)]}>
+                        <td key={item.id} data-na="" data-e={EDGE_ATTR[edgeAt(index)]}>
                           <span className="sr-only">não se aplica a este tipo de pessoa</span>
                         </td>
                       );
@@ -281,7 +345,7 @@ export function ControlMatrix({
                     const text = value ?? (cell.status === "sem_registro" ? "—" : statusShortLabels[cell.status]);
                     const tone = statusTone[cell.status];
                     return (
-                      <td key={item.id} data-e={EDGE_ATTR[edge(item)]} title={detail || undefined}>
+                      <td key={item.id} data-e={EDGE_ATTR[edgeAt(index)]} title={detail || undefined}>
                         {canEdit ? (
                           // o nome acessível (aria-label) diz item, pessoa e situação: o selo dentro fica só visual
                           <button type="button" aria-label={`Editar ${label}`} data-cell="">
@@ -305,6 +369,7 @@ export function ControlMatrix({
                       </td>
                     );
                   })}
+                  {collapsed.length > 0 && <td data-e="S" aria-hidden />}
                 </tr>
               );
             })}

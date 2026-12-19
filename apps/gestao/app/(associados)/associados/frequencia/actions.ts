@@ -6,7 +6,9 @@ import { InputError, runAction } from "@/lib/action";
 import {
   isAdultMark,
   isSaturday,
+  isRollCallMark,
   isYouthMark,
+  ROLL_CALL_MARKS,
   type AdultMark,
   type RollCall,
   type YouthMark,
@@ -135,7 +137,7 @@ export async function saveAttendanceSettings(input: {
 }
 
 /**
- * Chamada do registro rápido (com sinal ou pela fila): grava OK/F de um sábado e uma seção. Como as marcas das Ações,
+ * Chamada do registro rápido (com sinal ou pela fila): grava OK/F/FJ/– de um sábado e uma seção. Como as marcas das Ações,
  * compara com a marca atual: igual à desejada = já feito; igual à `base` = grava; outra = alguém mudou desde então,
  * recusa tudo com `conflict` (a fila oferece "Enviar por cima", `force`).
  */
@@ -149,7 +151,7 @@ export async function saveRollCall(call: RollCall, force = false): Promise<Actio
     for (const cell of cells)
       if (
         !UUID.test(cell?.associateId ?? "") ||
-        (cell.want !== "ok" && cell.want !== "f") ||
+        !isRollCallMark(cell.want) ||
         (cell.base !== null && !isYouthMark(cell.base))
       )
         throw new InputError("Chamada inválida. Recarregue a página.");
@@ -168,7 +170,7 @@ export async function saveRollCall(call: RollCall, force = false): Promise<Actio
         `${changed.length === 1 ? "1 marca mudou" : `${changed.length} marcas mudaram`} na grade desde a chamada. Confira na Frequência ou envie por cima.`,
       );
     }
-    for (const mark of ["ok", "f"] as const) {
+    for (const mark of ROLL_CALL_MARKS) {
       const refs = todo
         .filter((cell) => cell.want === mark)
         .map((cell) => ({ associate_id: cell.associateId, section_id: call.sectionId, day: call.day }));

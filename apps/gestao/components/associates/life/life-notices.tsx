@@ -38,12 +38,12 @@ export function StarNotice({
       role="note"
       aria-label="Estrela de atividade a entregar"
       className={cn(
-        "flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm",
+        "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center",
         late ? "border-caution/40 bg-caution-soft" : "border-primary/30 bg-accent/40",
       )}
     >
       <IconAward className={cn("size-5 shrink-0", late ? "text-caution" : "text-primary")} aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <p className="m-0">
           <strong>{star.n}ª estrela de atividade</strong>
           {star.branch && ` (${lifeBranchShort(star.branch)})`}: {late ? "certificado a entregar" : "chega em breve"}.
@@ -54,7 +54,11 @@ export function StarNotice({
         </p>
       </div>
       {canEdit && (
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button
+          variant="outline"
+          className="col-start-2 justify-self-start sm:col-start-3"
+          onClick={() => setOpen(true)}
+        >
           Certificado entregue
         </Button>
       )}

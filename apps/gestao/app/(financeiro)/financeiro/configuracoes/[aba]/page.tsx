@@ -132,7 +132,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
           />
         )}
         {tab === "recibos" && invoiceGroups && (
-          <div className="grid max-w-3xl gap-4">
+          <div className="grid gap-4">
             <InvoiceGroupSettings {...invoiceGroups} />
             <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
           </div>

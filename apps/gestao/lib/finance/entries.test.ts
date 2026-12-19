@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listHref, listQuery } from "./entries";
+import { listHref, listQuery, registrationBackHref } from "./entries";
 
 describe("listHref", () => {
   it("volta para Movimentações sem filtros", () =>
@@ -25,5 +25,21 @@ describe("listHref", () => {
 describe("listQuery", () => {
   it("monta a query da lista a partir dos searchParams", () => {
     expect(listQuery({ visao: "detalhamento", q: ["a", "b"], foo: "x", de: "" })).toBe("q=a");
+  });
+});
+
+describe("registrationBackHref", () => {
+  const id = "0b9c2f3e-1d2a-4c5b-8e7f-6a5b4c3d2e1f";
+  it("volta para o passo da inscrição", () =>
+    expect(registrationBackHref(`/associados/inscricao/${id}?passo=pagamento`)).toBe(
+      `/associados/inscricao/${id}?passo=pagamento`,
+    ));
+  it("sem passo também", () =>
+    expect(registrationBackHref(`/associados/inscricao/${id}`)).toBe(`/associados/inscricao/${id}`));
+  it("qualquer outra coisa vai para o Início", () => {
+    expect(registrationBackHref(undefined)).toBe("/");
+    expect(registrationBackHref("https://exemplo.org/associados/inscricao/x")).toBe("/");
+    expect(registrationBackHref(`//exemplo.org/associados/inscricao/${id}`)).toBe("/");
+    expect(registrationBackHref(`/associados/${id}`)).toBe("/");
   });
 });

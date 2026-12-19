@@ -27,7 +27,6 @@ import {
   attendanceAlerts,
   sectionAttendanceAlerts,
 } from "@/lib/server/associates/attendance-alerts";
-import { NewEntryButton } from "@/components/finance/entries/entry-editor";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -50,6 +49,8 @@ import { countToReview as entriesToReview } from "@/lib/server/finance/entries";
 import * as financeHome from "@/lib/server/finance/home";
 import { overview as inventoryOverview } from "@/lib/server/inventory/overview";
 import { pageSession } from "@/lib/server/session";
+import { open as openEnrollmentList } from "@/lib/server/associates/enrollment";
+import { enrollmentFlowLabels, pendingOf } from "@/lib/associates/enrollment";
 import { overview as tasksOverview } from "@/lib/server/tasks/home";
 import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
 import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
@@ -145,6 +146,8 @@ export default async function Home({
     associatesFull &&
     (wholeGroup || associates.controlDirectorates.includes("administrativa") || associates.expiries.length > 0);
   const showDates = associatesFull || associates.dates.length > 0;
+  // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
+  const openEnrollments = associatesFull ? await openEnrollmentList(db, groupId) : [];
   const lateTransitions = showEducationalAlerts
     ? associates.transitions.filter((t) => t.level === "critico").length
     : 0;
@@ -354,7 +357,7 @@ export default async function Home({
               module: "acoes" as const,
               count: tasks.overview.late.length,
               label: plural(tasks.overview.late.length, "ação atrasada", "ações atrasadas"),
-              href: "/acoes/lista",
+              href: "/acoes/lista?situacao=atrasada",
             },
             {
               module: "acoes" as const,
@@ -436,12 +439,19 @@ export default async function Home({
           ? "Buscar associado"
           : null;
 
+  // atalhos de cadastro, conforme as permissões, todos secundários (o Registro rápido fica no cabeçalho)
+  const shortcuts = [
+    member.finance.canWrite && { href: "/financeiro/lancamentos/novo", label: "Novo lançamento", short: "Lançamento" },
+    member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", short: "Material" },
+    member.associates.canWrite && { href: "/associados/novo", label: "Novo associado", short: "Associado" },
+  ].filter((shortcut) => shortcut !== false);
+
   return (
     <div className="shell">
       <GestaoHeader current="/" member={member} />
       <PageBody>
-        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro, conforme as permissões,
-          à direita, todos secundários (o Registro rápido fica no cabeçalho). */}
+        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro (`shortcuts`) à direita ou,
+          em tela menor, numa linha própria. */}
         <PageHeader
           title="Início"
           hideTitle
@@ -449,20 +459,28 @@ export default async function Home({
             <>
               {scopeTabs}
               {searchLabel && <GlobalSearch label={searchLabel} className="min-w-60 flex-1 sm:max-w-xl" />}
-            </>
-          }
-          actions={
-            <>
-              {member.finance.canWrite && <NewEntryButton returnHref="" variant="outline" />}
-              {member.inventory.canWrite && (
-                <Link href="/inventario/materiais/novo" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                  <IconPlus data-icon="inline-start" /> Novo material
-                </Link>
-              )}
-              {member.associates.canWrite && (
-                <Link href="/associados/novo" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                  <IconPlus data-icon="inline-start" /> Novo associado
-                </Link>
+              {shortcuts.length > 0 && (
+                // Até 1024px, linha própria com colunas iguais (no celular, ícone em cima e nome curto); depois, à direita
+                <nav
+                  aria-label="Cadastrar"
+                  className="grid w-full auto-cols-fr grid-flow-col gap-2 lg:ml-auto lg:flex lg:w-auto"
+                >
+                  {shortcuts.map((shortcut) => (
+                    <Link
+                      key={shortcut.href}
+                      href={shortcut.href}
+                      aria-label={shortcut.label}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "lg" }),
+                        "max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1.5 max-sm:py-2.5 max-sm:pointer-coarse:h-auto",
+                      )}
+                    >
+                      <IconPlus data-icon="inline-start" className="max-sm:size-5" />
+                      <span className="sm:hidden">{shortcut.short}</span>
+                      <span className="max-sm:hidden">{shortcut.label}</span>
+                    </Link>
+                  ))}
+                </nav>
               )}
             </>
           }
@@ -582,6 +600,7 @@ export default async function Home({
                     canEditControl={member.associates.canWrite}
                     canLaunch={member.finance.canWrite}
                     canCreateDebt={member.finance.canReview}
+                    canEffectuate={member.associates.canWrite}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{upperCaseName(e.name)}</span>
@@ -594,6 +613,43 @@ export default async function Home({
                     </Badge>
                   </RegistrationExpiryRow>
                 ))}
+              </ul>
+            </ListCard>
+          )}
+
+          {openEnrollments.length > 0 && (
+            <ListCard title="Inscrições em andamento" titleId="enrollments-title">
+              <ul className="m-0 list-none p-0">
+                {openEnrollments.map((e) => {
+                  const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
+                  const due = [
+                    ...pending.filter((p) => p.due).map((p) => p.due!),
+                    ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
+                  ].sort()[0];
+                  return (
+                    <li key={e.id} className="border-t first:border-t-0">
+                      <Link
+                        href={`/associados/inscricao/${e.id}`}
+                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{upperCaseName(e.name)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {enrollmentFlowLabels[e.flow]} ·{" "}
+                            {pending.length
+                              ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
+                              : "pronta para concluir"}
+                          </span>
+                        </span>
+                        {due && (
+                          <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
+                            até {dateBR(due).slice(0, 5)}
+                          </Badge>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </ListCard>
           )}

@@ -12,6 +12,7 @@ glossary: "DA: Diretoria Administrativa; DF: Diretoria Financeira; DME: Diretori
 updated: 2026-11-09
 approved: 2026-11-20
 order: 1
+wizard: /associados/inscricao/nova
 # Fonte: Drive Documentos GEAS › Albert › Documentos › Procedimentos Operacionais Padrão (POPs) › POP 01 - Inscrição de jovens.docx
 ---
 

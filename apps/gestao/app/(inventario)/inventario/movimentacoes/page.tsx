@@ -1,5 +1,9 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
-import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
+import { PageBody, PageHeader } from "@geas/ui";
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { IconClipboardCheck } from "@tabler/icons-react";
+import { MovementFilters } from "@/components/inventory/movement-filters";
 import { Badge } from "@geas/ui/components/badge";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -7,6 +11,7 @@ import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ConditionPill } from "@/components/inventory/condition-pill";
+import { LocationPath, When } from "@/components/inventory/location-path";
 import { ReviewCheck, ReviewCheckAll, ReviewSelection } from "@/components/inventory/review";
 import { ReviewDetails } from "@/components/inventory/review-details";
 import type { MovementListRow } from "@/lib/inventory/model";
@@ -14,6 +19,7 @@ import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/moveme
 import {
   MOVEMENT_LABELS,
   REVIEW_LABELS,
+  timeBR,
   timestampBR,
   type MovementKind,
   type ReviewStatus,
@@ -27,11 +33,6 @@ import { reviewMovements } from "./actions";
 const LIMIT = 200;
 const STATUSES = Object.keys(REVIEW_LABELS) as ReviewStatus[];
 const KINDS = Object.keys(MOVEMENT_LABELS) as MovementKind[];
-
-const REVIEW_BADGE: Record<ReviewStatus, string> = {
-  para_revisar: "bg-caution-soft text-caution",
-  revisado: "bg-success-soft text-success",
-};
 
 type Filters = { revisao?: ReviewStatus; tipo?: MovementKind };
 
@@ -55,10 +56,12 @@ export default async function Movements({
     tipo: KINDS.includes(params.tipo as MovementKind) ? (params.tipo as MovementKind) : undefined,
   };
 
-  const [rows, paths] = await Promise.all([
+  const [rows, paths, pending] = await Promise.all([
     movements.list(member.db, member.groupId, { review: filters.revisao, kind: filters.tipo }, LIMIT),
     locations.listPaths(member.db, member.groupId),
+    movements.pendingCount(member.db, member.groupId),
   ]);
+  const onlyReview = filters.revisao === "para_revisar";
   const pathOf = new Map(paths.map((p) => [p.id, p.path]));
   const canReview = member.inventory.canReview;
   const toReview = canReview ? rows.filter((m) => m.review_status === "para_revisar").map((m) => m.id) : [];
@@ -73,30 +76,21 @@ export default async function Movements({
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Movimentações" }]}
           description="Toda mudança no inventário: entradas, transferências, condição, ajustes, baixas e edições. O que um Colaborador registra e tudo o que vem do registro rápido fica para revisar. Se algo estiver errado, corrija no material e marque como revisado com uma nota."
         >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <SectionTabs
-              label="Revisão"
-              tabs={[
-                { href: href(filters, { revisao: undefined }), label: "Todas", active: !filters.revisao },
-                ...STATUSES.map((status) => ({
-                  href: href(filters, { revisao: status }),
-                  label: REVIEW_LABELS[status],
-                  active: filters.revisao === status,
-                })),
-              ]}
-            />
-            <SectionTabs
-              label="Tipo"
-              tabs={[
-                { href: href(filters, { tipo: undefined }), label: "Todos os tipos", active: !filters.tipo },
-                ...KINDS.map((kind) => ({
-                  href: href(filters, { tipo: kind }),
-                  label: MOVEMENT_LABELS[kind],
-                  active: filters.tipo === kind,
-                })),
-              ]}
-            />
-          </div>
+          <MovementFilters
+            kinds={KINDS.map((kind) => ({ value: kind, label: MOVEMENT_LABELS[kind] }))}
+            specials={
+              (onlyReview || pending > 0) && (
+                <AttentionLink
+                  href={href(filters, { revisao: onlyReview ? undefined : "para_revisar" })}
+                  icon={<IconClipboardCheck />}
+                  active={onlyReview}
+                  title={onlyReview ? "Mostrar todas" : "Só as movimentações ainda não revisadas"}
+                >
+                  {pending} para revisar
+                </AttentionLink>
+              )
+            }
+          />
         </PageHeader>
         <ReviewSelection key={toReview.join(",")} ids={toReview} action={reviewMovements}>
           <SectionCard>
@@ -108,14 +102,18 @@ export default async function Movements({
               </SectionCount>
             </SectionHeader>
             {rows.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-                {filters.revisao || filters.tipo
-                  ? "Nenhuma movimentação com estes filtros."
-                  : "Nenhuma movimentação registrada ainda."}
-              </p>
+              <EmptyState
+                title={
+                  filters.revisao || filters.tipo
+                    ? "Nenhuma movimentação com estes filtros."
+                    : "Nenhuma movimentação registrada ainda."
+                }
+                description={filters.revisao || filters.tipo ? "Use “Limpar filtros” para ver todas." : undefined}
+              />
             ) : (
               <div className="overflow-x-auto">
-                <Table className="min-w-[1080px]">
+                {/* larguras fixas: texto longo (material, divisão, observação) corta com reticências, nunca invade a vizinha */}
+                <Table className="min-w-[1180px] table-fixed">
                   <TableCaption className="sr-only">Movimentações do inventário</TableCaption>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
@@ -124,14 +122,14 @@ export default async function Movements({
                           <ReviewCheckAll />
                         </TableHead>
                       )}
-                      <TableHead className={cn("w-24")}>Data</TableHead>
+                      <TableHead className="w-36">Data</TableHead>
                       <TableHead>Material</TableHead>
-                      <TableHead className={cn("w-32")}>Tipo</TableHead>
-                      <TableHead className={cn("w-24 text-right")}>Quantidade</TableHead>
+                      <TableHead className="w-28">Tipo</TableHead>
+                      <TableHead className="w-24 text-right">Quantidade</TableHead>
                       <TableHead>Divisão</TableHead>
                       <TableHead>Detalhe</TableHead>
-                      <TableHead>Observação</TableHead>
-                      <TableHead className={cn("w-40")}>Revisão</TableHead>
+                      <TableHead className="w-44">Observação</TableHead>
+                      <TableHead className="w-36">Revisão</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -153,9 +151,15 @@ export default async function Movements({
                               )}
                             </TableCell>
                           )}
-                          <TableCell className={cn("num text-muted-foreground")}>{timestampBR(m.created_at)}</TableCell>
-                          <TableCell className={cn("max-w-72 font-semibold whitespace-normal")}>
-                            <Link href={`/inventario/materiais/${m.material_id}`} className="hover:underline">
+                          <TableCell>
+                            <When date={timestampBR(m.created_at)} time={timeBR(m.created_at)} />
+                          </TableCell>
+                          <TableCell className="font-semibold">
+                            <Link
+                              href={`/inventario/materiais/${m.material_id}`}
+                              className="block truncate hover:underline"
+                              title={m.material_name}
+                            >
                               {m.material_name}
                             </Link>
                           </TableCell>
@@ -171,16 +175,25 @@ export default async function Movements({
                           >
                             {quantity ?? dash}
                           </TableCell>
-                          <TableCell className={cn("max-w-72")}>
+                          <TableCell>
+                            {/* transferência: origem em cima, destino embaixo */}
                             {from && to ? (
                               <>
-                                {from} <span className="text-muted-foreground">→</span> {to}
+                                <LocationPath path={from} />
+                                <span className="flex min-w-0 gap-1">
+                                  <span className="text-muted-foreground" aria-label="para">
+                                    →
+                                  </span>
+                                  <LocationPath path={to} />
+                                </span>
                               </>
+                            ) : from || to ? (
+                              <LocationPath path={(from ?? to)!} />
                             ) : (
-                              (from ?? to ?? dash)
+                              dash
                             )}
                           </TableCell>
-                          <TableCell className={cn("max-w-96 whitespace-normal")}>
+                          <TableCell className="whitespace-normal">
                             <Detail row={m} dash={dash} />
                             {member.finance.canRead && saleLink(m) && (
                               <>
@@ -192,12 +205,17 @@ export default async function Movements({
                               </>
                             )}
                           </TableCell>
-                          <TableCell className={cn("max-w-64 truncate")} title={m.notes ?? undefined}>
+                          <TableCell className="truncate" title={m.notes ?? undefined}>
                             {m.notes || dash}
                           </TableCell>
                           <TableCell>
                             <span className="inline-flex items-center gap-1">
-                              <Badge className={REVIEW_BADGE[m.review_status]}>{REVIEW_LABELS[m.review_status]}</Badge>
+                              {/* só o que pede atenção vira pílula; revisado é o estado comum, em texto discreto */}
+                              {m.review_status === "para_revisar" ? (
+                                <Badge variant="caution">{REVIEW_LABELS[m.review_status]}</Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">{REVIEW_LABELS[m.review_status]}</span>
+                              )}
                               <ReviewDetails
                                 status={m.review_status}
                                 channel={m.channel}

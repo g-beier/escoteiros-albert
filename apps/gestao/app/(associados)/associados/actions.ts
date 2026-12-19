@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { date, id, ids, notes, optionalId, text } from "./form-data";
+import { date, familyRows, id, ids, notes, optionalId, text } from "./form-data";
 import { isFunctionKind } from "@/lib/associates/controls";
 import { isRegistration, isScoutBranch, NICKNAME_MAX, type ScoutBranch } from "@/lib/associates/model";
 import { isKinship, kinshipNoteError } from "@/lib/associates/relatives";
@@ -58,28 +58,7 @@ export async function saveAssociate(_previous: ActionResult, formData: FormData)
       });
       savedId = editing;
     } else {
-      const family = [...new Set(formData.getAll("familyRow").map(String))].map((row) => {
-        if (!/^\d{1,6}$/.test(row)) throw new InputError("Confira os familiares informados.");
-        const kinship = text(formData, `familyKinship${row}`);
-        if (!isKinship(kinship)) throw new InputError("Escolha o parentesco.");
-        const kinshipNote = notes(formData, `familyOther${row}`, 60);
-        const error = kinshipNoteError(kinship, kinshipNote);
-        if (error) throw new InputError(error);
-        const relativeId = optionalId(formData, `familyExisting${row}`);
-        const relativeName = notes(formData, `familyName${row}`, 120);
-        if (!relativeId && (!relativeName || relativeName.length < 2))
-          throw new InputError("Informe o nome do familiar ou vincule um cadastro existente.");
-        if (relativeId && relativeName)
-          throw new InputError("Escolha um familiar existente ou preencha o nome de um novo familiar.");
-        return {
-          relativeId,
-          name: relativeName,
-          kinship,
-          kinshipNote,
-          legal: text(formData, `familyLegal${row}`) === "on",
-          financial: text(formData, "familyFinancial") === row,
-        };
-      });
+      const family = familyRows(formData);
       savedId = await associates.create(db, groupId, {
         family,
         registration,
@@ -122,13 +101,6 @@ export async function editAssociatesBulk(_previous: ActionResult, formData: Form
       if (patrolId && !sectionId) throw new InputError("Escolha uma seção para atribuir a equipe.", "patrolId");
       count = await associates.bulkEdit(db, groupId, selectedIds, { operation, sectionId, patrolId });
       label = count === 1 ? "cadastro atualizado" : "cadastros atualizados";
-    } else if (operation === "leave") {
-      count = await associates.bulkEdit(db, groupId, selectedIds, {
-        operation,
-        date: date(formData, "date", "a data do desligamento", true),
-        reason: notes(formData, "reason", 120, "Motivo"),
-      });
-      label = count === 1 ? "associado desligado" : "associados desligados";
     } else if (operation === "review") {
       count = await associates.review(db, groupId, selectedIds);
       label = count === 1 ? "cadastro marcado como revisado" : "cadastros marcados como revisados";
@@ -168,20 +140,6 @@ export async function moveAssociate(_previous: ActionResult, formData: FormData)
     revalidate();
     revalidatePath("/");
     return "Passagem registrada.";
-  });
-}
-
-export async function leaveAssociate(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesWriterOrError, async ({ db }) => {
-    const associateId = id(formData, "associateId");
-    await associates.leave(
-      db,
-      associateId,
-      date(formData, "date", "a data do desligamento", true),
-      notes(formData, "reason", 120, "Motivo"),
-    );
-    revalidate();
-    return { success: "Associado desligado.", tone: "neutral" };
   });
 }
 

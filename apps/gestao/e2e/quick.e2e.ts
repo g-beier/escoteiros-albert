@@ -85,7 +85,8 @@ test("associado rápido: cadastrado para um editor revisar", async ({ page }) =>
   await expect(row).toContainText("Revisar");
   await row.getByRole("link", { name: person }).click();
   await page.getByRole("button", { name: "Aceitar" }).click();
-  await expect(page.getByRole("note")).toHaveCount(0);
+  // só o aviso de revisão sai; outros avisos do perfil (vida escoteira sem promessa) continuam
+  await expect(page.getByRole("note").filter({ hasText: "Para revisar." })).toHaveCount(0);
   await page.goto("/associados?revisao=para_revisar");
   await expect(page.getByRole("row").filter({ hasText: person })).toHaveCount(0);
 });

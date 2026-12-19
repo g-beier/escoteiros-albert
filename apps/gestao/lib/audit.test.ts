@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { auditChanges, auditHref, auditQuery, describeAudit, readAuditFilters, type AuditLogRow } from "./audit";
+import {
+  auditChanges,
+  auditHref,
+  auditQuery,
+  describeAudit,
+  diffChanges,
+  flatChanges,
+  readAuditFilters,
+  type AuditLogRow,
+} from "./audit";
 
 const row = (over: Partial<AuditLogRow>): AuditLogRow => ({
   id: 1,
@@ -95,5 +104,14 @@ describe("histórico por módulo", () => {
     expect(auditQuery({ ...filters, entityType: "control_item" }, { antes: "10" })).toBe(
       "?tipo=control_item&de=2026-12-01&antes=10",
     );
+  });
+  it("não mostra ids nem o código interno da ação", () => {
+    const members = ["aed54423-6f69-4098-abb6-327dd38108ef", "0be52c40-3fa6-4e80-8d59-edb6e01cc0f2"];
+    expect(diffChanges({ members: [] }, { members }, "acoes")).toEqual([
+      { label: "Membros", before: "—", after: "2 registros" },
+    ]);
+    expect(flatChanges({ action: "unit_updated", unit_value_cents: 15990 }, "inventario")).toEqual([
+      { label: "Valor unitário", after: expect.stringMatching(/^R\$\s159,90$/) },
+    ]);
   });
 });

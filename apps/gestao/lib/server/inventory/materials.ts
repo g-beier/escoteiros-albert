@@ -9,11 +9,13 @@ import type {
   MaterialInput,
   MaterialRow,
   MaterialSummary,
+  MergeCandidate,
   StockRow,
   Unit,
 } from "@/lib/inventory/model";
 import { searchTerms } from "@/lib/inventory/search";
-import type { Condition, WriteOffReason } from "@/lib/inventory/vocabulary";
+import type { Condition, Tracking, WriteOffReason } from "@/lib/inventory/vocabulary";
+import type { VariantPosition, VariantSave } from "@/lib/inventory/variants";
 import type { Db } from "@/lib/server/db";
 import { one, rows, rpc, value } from "@/lib/server/pg/db";
 
@@ -106,15 +108,79 @@ export async function getForEdit(
   return { material: defaults as MaterialDefaults, hasStock };
 }
 
-/** Lotes com saldo, na ordem de entrada. */
+export function convertToUnits(db: Db, materialId: string, expected: Record<string, [string, number]>) {
+  return rpc(db, "inventory_convert_to_units", { p_material_id: materialId, p_expected: expected });
+}
+
+/** Outro material do grupo com o mesmo nome (sem diferenciar maiúsculas nem espaços repetidos), para unificar. */
+export function findByName(db: Db, groupId: string, name: string, exceptId: string | null) {
+  return one<MergeCandidate>(
+    db,
+    (sql) => sql`
+    select id, name, tracking, quantity, family_name, active from public.inventory_material_rows
+    where group_id = ${groupId} and lower(name) = lower(regexp_replace(trim(${name}), '\s+', ' ', 'g'))
+      and id is distinct from ${exceptId}::uuid
+    limit 1`,
+  );
+}
+
+/** Materiais que podem ser unificados com este: mesmo controle, inativos também. */
+export function mergeCandidates(db: Db, groupId: string, materialId: string, tracking: Tracking) {
+  return rows<MergeCandidate>(
+    db,
+    (sql) => sql`
+    select id, name, tracking, quantity, family_name, active from public.inventory_material_rows
+    where group_id = ${groupId} and tracking = ${tracking} and id <> ${materialId}
+    order by lower(name)`,
+  );
+}
+
+/** Une `dropId` em `keepId` (Editor); devolve o nome do material excluído. */
+export function merge(db: Db, keepId: string, dropId: string) {
+  return rpc(db, "inventory_merge_materials", { p_keep: keepId, p_drop: dropId });
+}
+
+/** Une vários em `keepId` numa transação só (ações em lote); devolve quantos foram unificados. */
+export function mergeMany(db: Db, keepId: string, dropIds: string[]) {
+  return rpc(db, "inventory_merge_materials_many", { p_keep: keepId, p_drops: dropIds });
+}
+
+/**
+ * Lotes com saldo: variações na ordem escolhida (sem variação primeiro, sem posição no fim, pelo nome), depois na
+ * ordem de entrada. As telas reordenam por divisão sem desfazer esta ordem dentro dela.
+ */
 export async function lots(db: Db, materialId: string): Promise<Lot[]> {
   return rows<Lot>(
     db,
     (sql) => sql`
-    select id, location_id, quantity, condition, unit_value_cents, expires_on, acquired_on, origin, supplier, invoice, notes, variant,
-      for_sale, sale_price_cents::int as sale_price_cents
-    from public.inventory_lots where material_id = ${materialId} and quantity > 0 order by created_at`,
+    select l.id, l.location_id, l.quantity, l.condition, l.unit_value_cents, l.expires_on, l.acquired_on, l.origin, l.supplier,
+      l.invoice, l.notes, l.variant, l.for_sale, l.sale_price_cents::int as sale_price_cents
+    from public.inventory_lots l
+    left join public.inventory_material_variants w on w.material_id = l.material_id and w.variant = l.variant
+    where l.material_id = ${materialId} and l.quantity > 0
+    order by l.variant is not null, w.position nulls last, l.variant, l.created_at`,
   );
+}
+
+/** Posições gravadas das variações do material (diálogo Lojinha). */
+export async function variantPositions(db: Db, materialId: string): Promise<VariantPosition[]> {
+  return rows<VariantPosition>(
+    db,
+    (sql) => sql`
+    select variant, position from public.inventory_material_variants where material_id = ${materialId} order by position`,
+  );
+}
+
+/** Ordem das variações e venda das mexidas, numa transação (inventory_save_variants). */
+export async function saveVariants(db: Db, materialId: string, items: VariantSave[]) {
+  return rpc(db, "inventory_save_variants", {
+    p_material_id: materialId,
+    p_variants: items.map((item) => ({
+      variant: item.variant,
+      for_sale: item.forSale,
+      price_cents: item.priceCents,
+    })),
+  });
 }
 
 /** Lotes com saldo do grupo (botões de saída e entrada da lista de Materiais). */
@@ -128,20 +194,6 @@ export async function openLots(
     db,
     (sql) => sql`
     select id, material_id, location_id, quantity, condition, expires_on, variant from public.inventory_lots where group_id = ${groupId} and quantity > 0`,
-  );
-}
-
-/** Lotes com saldo de um material numa divisão (diálogo ± da lista de Materiais, carregado ao abrir). */
-export async function openLotsAt(
-  db: Db,
-  materialId: string,
-  locationId: string,
-): Promise<Pick<Lot, "id" | "location_id" | "quantity" | "condition" | "expires_on" | "variant">[]> {
-  return rows(
-    db,
-    (sql) => sql`
-    select id, location_id, quantity, condition, expires_on, variant from public.inventory_lots
-    where material_id = ${materialId} and location_id = ${locationId} and quantity > 0`,
   );
 }
 

@@ -1,9 +1,11 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/associates/app-header";
 import { AttendanceGrid } from "@/components/associates/attendance/attendance-grid";
 import {
   AttendanceHeader,
+  AttendanceSpecials,
   attendanceYear,
   type AttendanceSearch,
 } from "@/components/associates/attendance/attendance-header";
@@ -35,7 +37,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
     attendance.adultYear(db, groupId, year),
     attendance.settings(db, groupId),
   ]);
-  const { columns, groups, review } = adultGrid({
+  const grid = adultGrid({
     year,
     today,
     sessions: data.sessions,
@@ -46,6 +48,22 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
     marks: data.marks,
     onlyReview: search.revisar === "1",
   });
+  const { review } = grid;
+  // "A confirmar": lançamentos passados em que alguém mostrado ainda está em branco (nem marca, nem fora do período).
+  const toConfirm = grid.columns.flatMap((col, c) =>
+    col.past &&
+    grid.groups.some((g) => g.rows.some((row) => !row.cells[c].mark && !row.cells[c].derived && !row.cells[c].off))
+      ? [c]
+      : [],
+  );
+  const keep = search.confirmar === "1" ? new Set(toConfirm) : null;
+  const columns = keep ? grid.columns.filter((_, c) => keep.has(c)) : grid.columns;
+  const groups = keep
+    ? grid.groups.map((g) => ({
+        ...g,
+        rows: g.rows.map((row) => ({ ...row, cells: row.cells.filter((_, c) => keep.has(c)) })),
+      }))
+    : grid.groups;
   const canEdit = member.associates.canReview;
   const marksBySession = new Map<string, number>();
   for (const m of data.marks) marksBySession.set(m.session_id, (marksBySession.get(m.session_id) ?? 0) + 1);
@@ -59,7 +77,6 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
           search={search}
           year={year}
           today={today}
-          review={review}
           actions={
             canEdit ? (
               <SessionDates
@@ -72,14 +89,14 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
         />
         <SectionCard className="min-w-0">
           {columns.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              Nenhum lançamento em {year}.{" "}
-              {canEdit ? "Use “Datas” para incluir os dias (sábados, CDE, reuniões…)." : ""}
-            </p>
+            <EmptyState
+              title={search.confirmar === "1" ? "Nenhum lançamento a confirmar." : `Nenhum lançamento em ${year}.`}
+              description={canEdit ? "Use “Datas” para incluir os dias (sábados, CDE, reuniões…)." : undefined}
+            />
           ) : groups.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-              {search.revisar === "1" ? "Nenhuma marca para revisar." : "Nenhum adulto com função em " + year + "."}
-            </p>
+            <EmptyState
+              title={search.revisar === "1" ? "Nenhuma marca para revisar." : `Nenhum adulto com função em ${year}.`}
+            />
           ) : (
             <AttendanceGrid
               kind="adultos"
@@ -88,6 +105,13 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
               canEdit={canEdit}
               caption={`Frequência dos adultos em ${year}`}
               highlightBelow={settings.adultHighlightPct}
+              specials={
+                <AttendanceSpecials
+                  current="adultos"
+                  search={search}
+                  counts={{ revisar: review, confirmar: toConfirm.length }}
+                />
+              }
             />
           )}
         </SectionCard>

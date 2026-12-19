@@ -18,7 +18,8 @@ import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows, type 
 
 export type ControlBlocksInput = {
   /** Na ordem da lista (por nome). */
-  associates: Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section" | "registration">[];
+  associates: (Pick<AssociateProfile, "id" | "name" | "branch" | "active" | "section" | "registration"> &
+    Partial<Pick<AssociateProfile, "nickname" | "patrol">>)[];
   functions: AssociateFunction[];
   /** Vínculos jovem × familiar (só usados na aba Jovens). */
   links: RelativeLink[];
@@ -63,7 +64,11 @@ export function controlBlocks({
                 .join(" · ")
             : "Sem função"
           : (a.section ?? branchLabels[a.branch]);
-      return { id: a.id, name: a.name, active: a.active, audiences: associateAudiences(a.branch), detail };
+      // a busca acha a pessoa também pela seção, equipe, ramo e função ("alcateia", "patrulha lobo", "escotista")
+      const search = [a.name, a.nickname, branchLabels[a.branch], a.section, a.patrol, detail]
+        .filter(Boolean)
+        .join(" ");
+      return { id: a.id, name: a.name, active: a.active, audiences: associateAudiences(a.branch), detail, search };
     })
     .filter((p) => p.audiences.includes(audience) && include(p))
     .map((person) => ({

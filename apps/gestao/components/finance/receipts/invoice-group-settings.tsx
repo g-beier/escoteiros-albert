@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
-import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
+import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
+import { EmptyState } from "@geas/ui/components/empty-state";
+import { IconPlus } from "@tabler/icons-react";
 import { saveRevenueInvoiceGroup } from "@/app/(financeiro)/financeiro/recibos/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import type { InvoiceCategory, InvoiceGroup } from "@/lib/server/finance/revenue-invoices";
@@ -27,12 +29,18 @@ export function InvoiceGroupSettings({
         title="Grupos de rubricas para notas fiscais"
         description="As receitas das rubricas de cada grupo são somadas por mês em Comprovantes. Cada rubrica pode pertencer a um grupo."
       >
+        <SectionCount>
+          {groups.length} {groups.length === 1 ? "grupo" : "grupos"}
+        </SectionCount>
         <Button type="button" onClick={() => setEditing("new")}>
-          Novo grupo
+          <IconPlus data-icon="inline-start" /> Novo grupo
         </Button>
       </SectionHeader>
       {groups.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum grupo cadastrado.</p>
+        <EmptyState
+          title="Nenhum grupo cadastrado."
+          description="Sem grupos, Comprovantes não confere as notas fiscais por mês."
+        />
       ) : (
         <ul className="divide-y">
           {groups.map((group) => {

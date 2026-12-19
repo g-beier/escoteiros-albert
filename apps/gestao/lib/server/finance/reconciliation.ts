@@ -17,6 +17,8 @@ export type ReconAccount = {
 export type LineRow = {
   id: string;
   line_date: string;
+  /** Hora informada pelo banco (São Paulo), quando o arquivo trouxe. */
+  line_time: string | null;
   description: string;
   kind: string | null;
   counterparty: string | null;
@@ -40,6 +42,7 @@ export type LinkRow = {
   link_set_id: string;
   statement_line_id: string;
   line_date: string;
+  line_time: string | null;
   line_description: string;
   line_kind: string | null;
   line_counterparty: string | null;
@@ -75,6 +78,64 @@ export async function accounts(db: Db, groupId: string): Promise<{ accounts: Rec
   }
 }
 
+/** Conta da importação mais recente do grupo (a conciliação abre nela), ou null. */
+export async function lastImportAccount(db: Db, groupId: string): Promise<string | null> {
+  const [row] = await rows<{ account_id: string }>(
+    db,
+    (sql) => sql`
+    select account_id from public.statement_imports where group_id = ${groupId} order by imported_at desc limit 1`,
+  );
+  return row?.account_id ?? null;
+}
+
+export type AccountState = {
+  /** Linha aberta mais antiga da conta (qualquer data). */
+  firstOpenLine: string | null;
+  /** Fim do período da última importação da conta. */
+  lastImportTo: string | null;
+  /** Linhas abertas fora do período pedido e a mais antiga delas. */
+  openOutside: number;
+  firstOpenOutside: string | null;
+  /** A conta já recebeu alguma importação. */
+  hasImports: boolean;
+};
+
+/** Onde estão as linhas abertas da conta e a última importação: para abrir no período certo e apontar o resto. */
+export async function accountState(
+  db: Db,
+  accountId: string,
+  period: { from: string; to: string } | null,
+): Promise<AccountState> {
+  const from = period?.from ?? "0001-01-01";
+  const to = period?.to ?? "9999-12-31";
+  const [row] = await rows<{
+    first_open: string | null;
+    open_outside: number;
+    first_open_outside: string | null;
+    last_import_to: string | null;
+    imports: number;
+  }>(
+    db,
+    (sql) => sql`
+    select
+      (select min(line_date) from public.statement_lines where account_id = ${accountId} and status = 'aberta') as first_open,
+      (select count(*)::int from public.statement_lines where account_id = ${accountId} and status = 'aberta'
+         and (line_date < ${from} or line_date > ${to})) as open_outside,
+      (select min(line_date) from public.statement_lines where account_id = ${accountId} and status = 'aberta'
+         and (line_date < ${from} or line_date > ${to})) as first_open_outside,
+      (select period_to from public.statement_imports where account_id = ${accountId}
+         order by imported_at desc limit 1) as last_import_to,
+      (select count(*)::int from public.statement_imports where account_id = ${accountId}) as imports`,
+  );
+  return {
+    firstOpenLine: row?.first_open ?? null,
+    lastImportTo: row?.last_import_to ?? null,
+    openOutside: Number(row?.open_outside ?? 0),
+    firstOpenOutside: row?.first_open_outside ?? null,
+    hasImports: Number(row?.imports ?? 0) > 0,
+  };
+}
+
 /**
  * Tudo o que a tela de conciliação mostra de uma conta no período: linhas do extrato, lançamentos não
  * conciliados (da conta e de `entryAccountIds`, como "A definir"), vínculos, recusas, importações e formas.
@@ -97,17 +158,18 @@ export async function board(
   try {
     return await run(db, async (sql) => {
       const [lines, entries, links, rejections, imports, methods] = await Promise.all([
-        sql`select id, line_date, description, kind, counterparty, amount_cents, status, ignored_reason, external_id, trn_type
+        // na ordem do extrato: data, hora do banco, ordem no arquivo (`seq`)
+        sql`select id, line_date, line_time, description, kind, counterparty, amount_cents, status, ignored_reason, external_id, trn_type
             from public.statement_lines where account_id = ${accountId} and line_date between ${period.from} and ${period.to}
-            order by line_date, amount_cents, id limit ${LIMIT}`,
+            order by line_date, line_time nulls last, seq limit ${LIMIT}`,
         sql`select entry_id, entry_date, name, payment_method_name, total_cents, reconciled, outside_statement, account_id
             from public.ledger_entry_rows where group_id = ${groupId} and account_id = any(${entryAccountIds}::uuid[]) and not reconciled
               and entry_date between ${period.from} and ${period.to}
             order by entry_date, total_cents, entry_id limit ${LIMIT}`,
-        sql`select link_set_id, statement_line_id, line_date, line_description, line_kind, line_counterparty, line_amount_cents, ledger_entry_id,
+        sql`select link_set_id, statement_line_id, line_date, line_time, line_description, line_kind, line_counterparty, line_amount_cents, ledger_entry_id,
               entry_date, entry_name, entry_total_cents, created_at
             from public.reconciliation_link_rows where account_id = ${accountId} and line_date between ${period.from} and ${period.to}
-            order by line_date, link_id limit ${LIMIT}`,
+            order by line_date, line_time nulls last, line_seq, link_id limit ${LIMIT}`,
         sql`select r.statement_line_id, r.ledger_entry_id from public.reconciliation_rejections r
             join public.statement_lines l on l.id = r.statement_line_id where l.account_id = ${accountId}
             order by r.statement_line_id, r.ledger_entry_id limit ${LIMIT * 5}`,

@@ -301,6 +301,18 @@ export const BOOKING_STATUS_CHOICES: readonly Choice[] = [
   { value: "confirmado", label: "confirmado", aliases: ["confirmada"] },
 ];
 
+/** Cores da paleta (`lib/fill-colors.ts`), pelo nome sem acento; o acento também vale. */
+export const FILL_COLOR_CHOICES: readonly Choice[] = [
+  { value: "amarelo", label: "amarelo" },
+  { value: "verde", label: "verde" },
+  { value: "grena", label: "grena", aliases: ["grená"] },
+  { value: "vermelho", label: "vermelho" },
+  { value: "azul", label: "azul" },
+  { value: "lilas", label: "lilas", aliases: ["lilás"] },
+  { value: "laranja", label: "laranja" },
+  { value: "cinza", label: "cinza" },
+];
+
 export const EVENT_OUTCOME_CHOICES: readonly Choice[] = [
   { value: "realizado", label: "realizado", aliases: ["realizada", "aconteceu"] },
   { value: "cancelado", label: "cancelado", aliases: ["cancelada"] },
@@ -447,6 +459,20 @@ export const FILES: readonly FileSpec[] = [
         example: "não",
       },
       {
+        key: "removalHint",
+        header: "como remover",
+        type: text(200),
+        help: "Itens removidos no desligamento: como tirar o acesso, mostrado no assistente de desligamento.",
+        example: "Tirar do grupo pelo celular da secretaria",
+      },
+      {
+        key: "removalUrl",
+        header: "link para remover",
+        type: text(500),
+        help: "Link opcional ao lado de “como remover” (o grupo, o painel do sistema), começando com https://.",
+        example: "https://chat.whatsapp.com/…",
+      },
+      {
         key: "jovem",
         header: "jovem",
         type: list(AUDIENCE_INITIAL_CHOICES),
@@ -492,6 +518,8 @@ export const FILES: readonly FileSpec[] = [
         "valor",
         "validade meses",
         "remover no desligamento",
+        "como remover",
+        "link para remover",
         "jovem",
         "adulto",
         "familiar",
@@ -506,6 +534,8 @@ export const FILES: readonly FileSpec[] = [
           "situação",
           "12",
           "não",
+          "",
+          "",
           "pendente",
           "pendente",
           "não",
@@ -519,13 +549,15 @@ export const FILES: readonly FileSpec[] = [
           "situação",
           "",
           "sim",
+          "Tirar do grupo pelo celular da secretaria",
+          "",
           "não",
           "convidado",
           "convidado",
           "",
           "sim",
         ],
-        ["Ano-base do registro", "administrativa", "etapa", "ano", "", "não", "sim", "sim", "não", "", "sim"],
+        ["Ano-base do registro", "administrativa", "etapa", "ano", "", "não", "", "", "sim", "sim", "não", "", "sim"],
       ],
     },
     notes: [
@@ -657,6 +689,14 @@ export const FILES: readonly FileSpec[] = [
         help: "Início da transição para o próximo ramo (Pioneiro: partida programada). Só jovens ativos.",
         example: "",
       },
+      {
+        key: "definitiveOn",
+        header: "definitivo em",
+        aliases: ["registro definitivo em", "data do definitivo"],
+        type: { kind: "data" },
+        help: "Dia em que o registro provisório passou a definitivo: as mensalidades contam a partir desse mês. Vazio = desde a entrada. Só com registro definitivo.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -675,6 +715,7 @@ export const FILES: readonly FileSpec[] = [
         "motivo",
         "observação",
         "transição iniciada",
+        "definitivo em",
       ],
       rows: [
         [
@@ -689,6 +730,7 @@ export const FILES: readonly FileSpec[] = [
           "10/03/2022",
           "18/06/2022",
           "ativo",
+          "",
           "",
           "",
           "",
@@ -710,6 +752,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -723,6 +766,7 @@ export const FILES: readonly FileSpec[] = [
           "01/03/2019",
           "12/05/2019",
           "ativo",
+          "",
           "",
           "",
           "",
@@ -742,6 +786,7 @@ export const FILES: readonly FileSpec[] = [
           "desligado",
           "20/12/2025",
           "Mudou de cidade",
+          "",
           "",
           "",
         ],
@@ -1402,13 +1447,20 @@ export const FILES: readonly FileSpec[] = [
         help: "Padrão: sim.",
         example: "sim",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: text(20),
+        help: "Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima.",
+        example: "azul",
+      },
     ],
     example: {
-      header: ["divisão", "descrição", "ativa"],
+      header: ["divisão", "descrição", "ativa", "cor"],
       rows: [
-        ["Almoxarifado", "", "sim"],
-        ["Almoxarifado › Estante 1", "Perto da porta", "sim"],
-        ["Almoxarifado › Barracas", "", "sim"],
+        ["Almoxarifado", "", "sim", "azul"],
+        ["Almoxarifado › Estante 1", "Perto da porta", "sim", ""],
+        ["Almoxarifado › Barracas", "", "sim", "verde"],
       ],
     },
     notes: [
@@ -3026,6 +3078,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Evento do grupo que já passou: realizado ou cancelado.",
         example: "",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: list(FILL_COLOR_CHOICES),
+        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3050,6 +3109,7 @@ export const FILES: readonly FileSpec[] = [
         "datas alternativas",
         "a definir",
         "resultado",
+        "cor",
       ],
       rows: [
         [
@@ -3074,6 +3134,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3091,6 +3152,7 @@ export const FILES: readonly FileSpec[] = [
           "08/02/2027",
           "",
           "não",
+          "",
           "",
           "",
           "",

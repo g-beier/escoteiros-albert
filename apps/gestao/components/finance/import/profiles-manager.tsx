@@ -139,7 +139,7 @@ function ProfileRow({ profile, onRename }: { profile: ProfileItem; onRename: () 
             {profile.accounts.map((use) => (
               <Badge
                 key={use.accountId}
-                variant={use.current ? "default" : "outline"}
+                variant={use.current ? "secondary" : "outline"}
                 title={
                   use.current
                     ? "Perfil da última importação desta conta: é aplicado na próxima"

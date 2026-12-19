@@ -4,7 +4,8 @@
 // O mesmo cálculo desenha a tela e o PDF.
 
 import { addDays, addMonths, calendarDays, monthOf, rangeDays, weekday } from "@/lib/tasks/dates";
-import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
+import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@/lib/fill-colors";
+import { responsiblesLabel, sectionFill, shortTitle, taskFill } from "@/lib/tasks/labels";
 import {
   taskPendingFields,
   type DateOption,
@@ -89,6 +90,11 @@ export type TimelineItem = {
    * órgãos sem ação (o grupo não terá inscritos), como na planilha.
    */
   painted: boolean;
+  /**
+   * Cor do bloco e da preparação (só vale onde `painted`): a escolhida no evento, senão a do responsável pela ação do
+   * evento, senão a da primeira seção, senão azul.
+   */
+  fill: string;
   title: string;
   /** Quem prepara (nome curto), na barra clara. */
   prepLabel: string | null;
@@ -191,7 +197,10 @@ export function timelineRows(input: {
   today?: string;
   /** Asteriscos por evento (`monthNotes`). */
   marks?: Map<string, string>;
+  /** Ramo de uma seção (cor de áreas de seção e de seções); sem ele, azul. */
+  branchOf?: (sectionId: string) => string | null;
 }): TimelineRow[] {
+  const branchOf = input.branchOf ?? (() => null);
   const { columns, organizers, events, tasks, today } = input;
   const commemorative = new Set(organizers.filter((o) => o.commemorative).map((o) => o.id));
   if (columns.length === 0) return [];
@@ -268,6 +277,13 @@ export function timelineRows(input: {
       label,
       days,
       painted,
+      fill: e.color
+        ? AREA_COLOR_FILL[e.color]
+        : prep?.responsibles.length
+          ? taskFill(prep.responsibles, branchOf)
+          : e.sectionIds.length
+            ? sectionFill(branchOf(e.sectionIds[0]))
+            : AREA_COLOR_FILL.azul,
       title: e.title,
       prepLabel: prep ? responsiblesLabel(prep.responsibles) : null,
       prepStartsOn: prepStart,

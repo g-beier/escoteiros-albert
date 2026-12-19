@@ -135,8 +135,8 @@ describe("exportar e reimportar o inventário inteiro", () => {
         { code: "950", name: "Vazia", active: false },
       ]),
       "inventario-divisoes.csv": divisionsCsv([
-        { path: "Sede", description: null, active: true },
-        { path: "Sede › Armário", description: "Perto da porta", active: true },
+        { path: "Sede", description: null, active: true, color: "azul" },
+        { path: "Sede › Armário", description: "Perto da porta", active: true, color: null },
       ]),
       "inventario-lotes.csv": lotsCsv([
         lot,

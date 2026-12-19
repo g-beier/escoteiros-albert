@@ -7,21 +7,23 @@ import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
+import { When } from "@/components/inventory/location-path";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
 import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/movements";
 import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
-import type { Lot, Movement, Unit } from "@/lib/inventory/model";
+import type { Lot, MergeCandidate, Movement, Unit } from "@/lib/inventory/model";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
-import { AddLotButton, Expiry, LotsTable } from "@/components/inventory/materials/lots-table";
+import { Expiry } from "@/components/inventory/materials/lots-table";
 import { ReviewNotice } from "@/components/inventory/materials/review-notice";
 import { ReviewButton } from "@/components/inventory/review";
+import { MergeMaterialButton } from "@/components/inventory/materials/merge-material";
 import { ReviewDetails } from "@/components/inventory/review-details";
 import { reviewMovements } from "../../movimentacoes/actions";
-import { AddUnitButton, UnitsTable } from "@/components/inventory/materials/units-table";
+import { MaterialStock } from "@/components/inventory/materials/material-stock";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   CONDITION_LABELS,
@@ -29,6 +31,7 @@ import {
   REVIEW_LABELS,
   TRACKING_LABELS,
   WRITE_OFF_LABELS,
+  timeBR,
   timestampBR,
   type Condition,
   type ReviewStatus,
@@ -59,7 +62,7 @@ export default async function MaterialDetail({
   if (!material) notFound();
   const isLot = material.tracking === "lot";
 
-  const [paths, lotData, unitData, movements, nextTag] = await Promise.all([
+  const [paths, lotData, unitData, movements, nextTag, mergeCandidates] = await Promise.all([
     locationsData.listPaths(db, groupId),
     isLot ? materials.lots(db, id) : Promise.resolve([] as Lot[]),
     isLot ? Promise.resolve([] as Unit[]) : materials.units(db, id),
@@ -67,6 +70,9 @@ export default async function MaterialDetail({
     !isLot && material.family_id && member.inventory.canWrite
       ? materials.nextTag(db, material.family_id)
       : Promise.resolve(null),
+    member.inventory.canReview
+      ? materials.mergeCandidates(db, groupId, id, material.tracking)
+      : Promise.resolve([] as MergeCandidate[]),
   ]);
   const pathOf = new Map(paths.map((row) => [row.id, row.path]));
   const withPath = <T extends { location_id: string }>(rows: T[]) =>
@@ -75,7 +81,6 @@ export default async function MaterialDetail({
       .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
   const lots = withPath(lotData);
   const units = withPath(unitData);
-  const activeUnits = units.filter((row) => !row.written_off_at).length;
   const unitLabel = new Map(units.map((row) => [row.id, row.tag ?? row.legacy_code ?? "peça"]));
   const locations = locationOptions(paths);
   const pending = movements.filter((row) => row.review_status === "para_revisar").length;
@@ -95,12 +100,21 @@ export default async function MaterialDetail({
           description={material.description ?? undefined}
           actions={
             member.inventory.canWrite && (
-              <Link
-                href={withBack(`/inventario/materiais/${id}/editar`, back)}
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-              >
-                <IconPencil data-icon="inline-start" /> Editar material
-              </Link>
+              <>
+                {member.inventory.canReview && (
+                  <MergeMaterialButton
+                    material={{ id, name: material.name }}
+                    candidates={mergeCandidates}
+                    back={back}
+                  />
+                )}
+                <Link
+                  href={withBack(`/inventario/materiais/${id}/editar`, back)}
+                  className={buttonVariants({ variant: "outline", size: "lg" })}
+                >
+                  <IconPencil data-icon="inline-start" /> Editar material
+                </Link>
+              </>
             )
           }
         >
@@ -156,56 +170,17 @@ export default async function MaterialDetail({
         </PageHeader>
         {member.inventory.canWrite && !member.inventory.canReview && <ReviewNotice />}
 
-        <SectionCard>
-          <SectionHeader
-            title={isLot ? "Lotes" : "Peças"}
-            description={
-              isLot
-                ? "Cada lote é uma quantidade numa divisão, com condição, valor e validade próprios."
-                : "Cada peça tem divisão, condição e etiqueta próprias."
-            }
-          >
-            <SectionCount>
-              {isLot
-                ? `${lots.length} ${lots.length === 1 ? "lote" : "lotes"}`
-                : `${activeUnits} ${activeUnits === 1 ? "peça" : "peças"}`}
-            </SectionCount>
-            {member.inventory.canWrite &&
-              material.active &&
-              (isLot ? (
-                <AddLotButton materialId={id} locations={locations} canSell={member.inventory.canReview} />
-              ) : (
-                <AddUnitButton
-                  materialId={id}
-                  locations={locations}
-                  nextTag={nextTag}
-                  familyCode={material.family_code}
-                />
-              ))}
-          </SectionHeader>
-          {isLot ? (
-            <LotsTable
-              materialId={id}
-              materialName={material.name}
-              consumable={material.consumable}
-              lots={lots}
-              locations={locations}
-              canEdit={member.inventory.canWrite}
-              canSell={member.inventory.canReview}
-            />
-          ) : (
-            <UnitsTable
-              materialId={id}
-              units={units}
-              locations={locations}
-              canEdit={member.inventory.canWrite}
-              nextTag={nextTag}
-              familyCode={material.family_code}
-            />
-          )}
-        </SectionCard>
+        <MaterialStock
+          material={material}
+          lots={lots}
+          units={units}
+          locations={locations}
+          nextTag={nextTag}
+          canWrite={member.inventory.canWrite}
+          canReview={member.inventory.canReview}
+        />
 
-        <SectionCard>
+        <SectionCard id="historico">
           <SectionHeader title="Histórico">
             <SectionCount>
               {movements.length === 100
@@ -222,7 +197,7 @@ export default async function MaterialDetail({
                 <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className={cn("w-24")}>Data</TableHead>
+                    <TableHead className={cn("w-36")}>Data</TableHead>
                     <TableHead className={cn("w-28")}>Tipo</TableHead>
                     <TableHead className={cn("w-20 text-right")}>Qtd.</TableHead>
                     <TableHead>Detalhe</TableHead>
@@ -232,7 +207,9 @@ export default async function MaterialDetail({
                 <TableBody>
                   {movements.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className={cn("num text-muted-foreground")}>{timestampBR(row.created_at)}</TableCell>
+                      <TableCell>
+                        <When date={timestampBR(row.created_at)} time={timeBR(row.created_at)} />
+                      </TableCell>
                       <TableCell className={cn("font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
                       <TableCell className={cn("text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
                       <TableCell className={cn("whitespace-normal")}>

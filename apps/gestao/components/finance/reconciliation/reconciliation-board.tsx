@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
 import { toast } from "sonner";
 import {
+  IconAlertTriangle,
   IconArrowBackUp,
+  IconArrowRight,
   IconCheck,
   IconChevronRight,
+  IconCircleCheck,
+  IconInfoCircle,
   IconLink,
   IconPlus,
-  IconSparkles,
+  IconUpload,
   IconX,
 } from "@tabler/icons-react";
 import {
@@ -22,6 +26,7 @@ import {
   setEntryAccount,
   setOutsideStatement,
   unlinkReconciliation,
+  unlinkReconciliations,
   type ReconciliationResult,
 } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
@@ -40,7 +45,10 @@ import {
 } from "@geas/ui/components/dialog";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
-import { dateBR, shortOfxId, money } from "@/lib/format";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
+import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
+import { dateBR, shortOfxId, money, timeBR } from "@/lib/format";
+import { ENTRY_NAME_LABEL } from "@/lib/finance/entry-name";
 import {
   IGNORE_REASONS,
   OTHER_REASON,
@@ -60,6 +68,11 @@ export type LinkSet = { id: string; lines: OpenLine[]; entries: OpenEntry[] };
 
 export type BoardData = {
   accountId: string;
+  accountName: string;
+  /** Linhas abertas da conta fora do período mostrado: quantas e o link para o mês da mais antiga. */
+  elsewhere: { count: number; label: string; href: string } | null;
+  /** A conta já recebeu alguma importação de extrato. */
+  hasImports: boolean;
   /** conta, de, ate: para voltar à mesma tela depois de criar um lançamento. */
   returnQuery: string;
   lines: OpenLine[];
@@ -76,6 +89,8 @@ export type BoardData = {
 };
 
 const brl = (cents: number) => money(cents / 100);
+const ACCOUNTS_HREF = "/financeiro/configuracoes/contas";
+const importHref = (accountId: string) => `/financeiro/extrato/importar?conta=${encodeURIComponent(accountId)}`;
 
 function Amount({ cents, className }: { cents: number; className?: string }) {
   return (
@@ -95,17 +110,19 @@ function LineCell({ line }: { line: OpenLine }) {
   const who = line.counterparty || line.description;
   return (
     <div className="flex min-w-0 flex-1 items-baseline gap-2">
-      <span className="shrink-0 num text-xs text-muted-foreground">{dateBR(line.date)}</span>
+      <span className="shrink-0 num text-xs text-muted-foreground">
+        {dateBR(line.date)}
+        {line.time && <span className="ml-1">{timeBR(line.time)}</span>}
+      </span>
       <span className="min-w-0 flex-1">
         {line.kind && <span className="mr-1.5 text-xs text-muted-foreground">{line.kind}</span>}
-        <span className="font-medium break-words" title={line.description}>
+        <span
+          data-copy
+          className="font-medium break-words"
+          title={line.externalId ? `${line.description} · ID ${shortOfxId(line.externalId)}` : line.description}
+        >
           {who}
         </span>
-        {line.externalId && (
-          <span className="ml-1.5 num text-xs text-muted-foreground" title={`ID OFX ${line.externalId}`}>
-            #{shortOfxId(line.externalId)}
-          </span>
-        )}
       </span>
       <Amount cents={line.amountCents} />
     </div>
@@ -117,7 +134,12 @@ function EntryCell({ entry }: { entry: OpenEntry }) {
     <div className="flex min-w-0 flex-1 items-baseline gap-2">
       <span className="shrink-0 num text-xs text-muted-foreground">{dateBR(entry.date)}</span>
       <span className="min-w-0 flex-1">
-        <Link href={`/financeiro/lancamentos/${entry.id}`} className="font-medium break-words hover:underline">
+        <Link
+          href={`/financeiro/lancamentos/${entry.id}`}
+          className="font-medium break-words hover:underline"
+          data-copy
+          draggable={false}
+        >
           {entry.name}
         </Link>
         {entry.paymentMethodName && (
@@ -125,7 +147,7 @@ function EntryCell({ entry }: { entry: OpenEntry }) {
         )}
         {entry.unassigned && (
           <Badge variant="outline" className="ml-1.5" title="Digitado sem conta; ao vincular, passa para esta conta">
-            A definir
+            Sem conta
           </Badge>
         )}
       </span>
@@ -134,31 +156,44 @@ function EntryCell({ entry }: { entry: OpenEntry }) {
   );
 }
 
+/**
+ * Linha de uma lista: caixa de seleção, conteúdo, no máximo uma ação visível e o resto no ⋯ (que também abre no
+ * clique direito da linha, como nas outras listas do app).
+ */
 function Row({
   checked,
   onToggle,
   label,
   children,
-  actions,
+  action,
+  menu,
   hint,
 }: {
   checked?: boolean;
   onToggle?: () => void;
   label: string;
-  children: React.ReactNode;
-  actions?: React.ReactNode;
-  hint?: React.ReactNode;
+  children: ReactNode;
+  action?: ReactNode;
+  menu?: RowActionGroups;
+  hint?: ReactNode;
 }) {
   return (
-    // As ações ficam na mesma linha, depois do valor (antes tomavam uma linha só delas); em coluna estreita descem.
-    <li className={cn("grid gap-1 border-b px-3 py-1.5 last:border-b-0", checked && "bg-primary/5")}>
+    <RowContextMenu
+      groups={menu ?? []}
+      render={<li className={cn("grid gap-1 border-b px-3 py-1.5 last:border-b-0", checked && "bg-primary/5")} />}
+    >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         {onToggle && <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={label} />}
-        <div className="flex min-w-60 flex-1 items-center">{children}</div>
-        {actions && <div className="ml-auto flex shrink-0 gap-1">{actions}</div>}
+        <div className="flex min-w-0 flex-1 basis-60 items-center">{children}</div>
+        {(action || menu) && (
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {action}
+            {menu && <RowActionsButton groups={menu} label={`Mais ações: ${label.replace(/^Selecionar /, "")}`} />}
+          </div>
+        )}
       </div>
       {hint && <span className={cn("text-xs text-muted-foreground", onToggle && "pl-6.5")}>{hint}</span>}
-    </li>
+    </RowContextMenu>
   );
 }
 
@@ -168,35 +203,55 @@ function Column({
   empty,
   action,
   children,
+  after,
 }: {
   title: string;
   count: number;
-  empty: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
+  empty: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  after?: ReactNode;
 }) {
   return (
     <section aria-label={title} className="min-w-0 overflow-hidden surface">
-      <h2 className="m-0 flex items-center gap-2 border-b bg-muted/60 px-3 py-2 text-sm font-semibold">
+      <h2 className="m-0 flex min-h-10 items-center gap-2 border-b bg-muted/60 px-3 py-1.5 text-sm font-semibold">
         {title} <span className="num text-xs font-medium text-muted-foreground">{count}</span>
         {action && <span className="ml-auto">{action}</span>}
       </h2>
       {count ? (
         <ul className="m-0 list-none p-0">{children}</ul>
       ) : (
-        <p className="m-0 px-3 py-4 text-muted-foreground">{empty}</p>
+        <div className="px-3 py-4 text-muted-foreground">{empty}</div>
       )}
+      {after}
     </section>
   );
 }
 
-function Collapsible({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+function Collapsible({
+  title,
+  count,
+  note,
+  children,
+  className,
+}: {
+  title: string;
+  count: number;
+  note?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   if (!count) return null;
   return (
-    <details className="group surface">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+    <details className={cn("group", className ?? "surface")}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         <IconChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> {title}{" "}
         <span className="num text-xs font-medium text-muted-foreground">({count})</span>
+        {note && (
+          <span className="basis-full pl-5.5 text-xs font-normal text-muted-foreground sm:basis-auto sm:pl-0 sm:before:mr-1 sm:before:content-['·']">
+            {note}
+          </span>
+        )}
       </summary>
       <ul className="m-0 list-none border-t p-0">{children}</ul>
     </details>
@@ -209,6 +264,124 @@ const toggle = (set: Set<string>, id: string) => {
   else next.add(id);
   return next;
 };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A resposta da tela, no topo: o período fecha com o extrato? Quanto falta, o que está pendente e o próximo passo
+ * (cadastrar o saldo inicial, importar, ir ao mês com linhas abertas).
+ */
+function StatusBand({
+  data,
+  pendingLines,
+  pendingEntries,
+}: {
+  data: BoardData;
+  pendingLines: number;
+  pendingEntries: number;
+}) {
+  const { closing, elsewhere } = data;
+  const closes = closing.ok && closing.differenceCents === 0;
+  const headline = !data.hasImports ? (
+    <>
+      <IconUpload className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      Nenhum extrato importado em {data.accountName}.
+    </>
+  ) : closes ? (
+    <>
+      <IconCircleCheck className="size-5 shrink-0 text-success" aria-hidden />O período fecha com o extrato.
+    </>
+  ) : closing.ok ? (
+    <>
+      <IconAlertTriangle className="size-5 shrink-0 text-warning" aria-hidden />
+      <span>
+        Faltam <span className="num">{brl(closing.differenceCents)}</span> para fechar com o extrato.
+      </span>
+    </>
+  ) : (
+    <>
+      <IconInfoCircle className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      Ainda não dá para conferir o saldo deste período.
+    </>
+  );
+
+  return (
+    <section
+      aria-label="Situação do período"
+      className="grid gap-x-8 gap-y-3 surface px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
+    >
+      <div className="grid min-w-0 gap-1.5">
+        <p className="m-0 flex items-start gap-2 text-base font-semibold text-pretty">{headline}</p>
+        <div className="grid gap-1 pl-7 text-sm text-pretty text-muted-foreground">
+          {data.hasImports && (
+            <p className="m-0">
+              {pendingLines || pendingEntries ? (
+                <>
+                  Para conciliar:{" "}
+                  <strong className="num text-foreground">{plural(pendingLines, "linha", "linhas")}</strong> do extrato
+                  e{" "}
+                  <strong className="num text-foreground">{plural(pendingEntries, "lançamento", "lançamentos")}</strong>
+                  {closing.ok && closing.pendingCents !== 0 && (
+                    <>
+                      {" "}
+                      (as linhas abertas somam <span className="num">{brl(closing.pendingCents)}</span>)
+                    </>
+                  )}
+                  .
+                </>
+              ) : (
+                "Nada pendente neste período."
+              )}
+            </p>
+          )}
+          {data.hasImports && !closing.ok && <p className="m-0">{closing.reason}</p>}
+          {elsewhere && (
+            <p className="m-0">
+              <Link
+                href={elsewhere.href}
+                className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+              >
+                {plural(elsewhere.count, "linha aberta", "linhas abertas")} em outros meses, a partir de{" "}
+                {elsewhere.label}
+                <IconArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            </p>
+          )}
+          {!data.hasImports && <p className="m-0">Importe o extrato OFX da conta para começar a conciliar.</p>}
+        </div>
+        {(!data.hasImports || (!closing.ok && closing.missing === "inicial")) && (
+          <div className="flex flex-wrap gap-2 pt-1 pl-7">
+            {!data.hasImports ? (
+              <Link href={importHref(data.accountId)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <IconUpload data-icon="inline-start" aria-hidden /> Importar extrato
+              </Link>
+            ) : (
+              <Link href={ACCOUNTS_HREF} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Cadastrar o saldo inicial da conta
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+      {closing.ok && (
+        <dl className="m-0 grid grid-cols-[auto_auto] gap-x-6 gap-y-0.5 text-xs md:justify-end">
+          <dt className="text-muted-foreground">
+            Saldo inicial em <span className="num">{dateBR(closing.openingDate)}</span>
+          </dt>
+          <dd className="m-0 text-right num">{brl(closing.openingCents)}</dd>
+          <dt className="text-muted-foreground">+ Movimentos conciliados ou ignorados</dt>
+          <dd className="m-0 text-right num">{brl(closing.movementsCents)}</dd>
+          <dt className="text-muted-foreground">= Saldo calculado</dt>
+          <dd className="m-0 text-right num font-semibold">{brl(closing.openingCents + closing.movementsCents)}</dd>
+          <dt className="text-muted-foreground">
+            Saldo do extrato em <span className="num">{dateBR(closing.closingDate)}</span>
+          </dt>
+          <dd className="m-0 text-right num font-semibold">{brl(closing.closingCents)}</dd>
+        </dl>
+      )}
+    </section>
+  );
+}
 
 export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdit: boolean }) {
   const [selectedLines, setSelectedLines] = useState<Set<string>>(new Set());
@@ -232,7 +405,10 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
     [exact, near, ambiguous],
   );
   const columnLines = data.lines.filter((l) => !suggested.has(l.id));
-  const columnEntries = data.entries.filter((e) => !suggested.has(e.id));
+  const columnEntries = data.entries.filter((e) => !suggested.has(e.id) && !e.unassigned);
+  // Lançamentos sem conta ("A definir") aparecem em todas as contas: ficam num grupo à parte, fora da contagem.
+  const unassignedEntries = data.entries.filter((e) => !suggested.has(e.id) && e.unassigned);
+  const ownEntries = data.entries.filter((e) => !e.unassigned).length;
 
   // seleção só com itens ainda abertos (a lista muda depois de cada ação)
   const chosenLines = [...selectedLines].map((id) => lineById.get(id)).filter((l): l is OpenLine => Boolean(l));
@@ -247,62 +423,110 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
     setSelectedEntries(new Set());
   };
 
-  function run(action: () => Promise<ReconciliationResult>, after?: () => void) {
+  /** Roda a ação; com `undo`, o aviso de sucesso traz "Desfazer". */
+  function run(
+    action: () => Promise<ReconciliationResult>,
+    after?: () => void,
+    undo?: () => Promise<ReconciliationResult>,
+  ) {
     startTransition(async () => {
       const result = await action();
       if (result.error) {
         toast.error(result.error);
         return;
       }
-      if (result.success) toast.success(result.success);
+      if (result.success)
+        toast.success(
+          result.success,
+          undo ? { duration: 10_000, action: { label: "Desfazer", onClick: () => run(undo) } } : undefined,
+        );
       after?.();
     });
   }
 
   const lineToggle = (id: string) => (canEdit ? () => setSelectedLines((s) => toggle(s, id)) : undefined);
   const entryToggle = (id: string) => (canEdit ? () => setSelectedEntries((s) => toggle(s, id)) : undefined);
+  const createHref = (line: OpenLine) =>
+    `/financeiro/lancamentos/novo?linha=${line.id}&voltar=${encodeURIComponent(data.returnQuery)}`;
 
-  const lineActions = (line: OpenLine) =>
+  const lineAction = (line: OpenLine) =>
     canEdit && (
-      <>
-        <Link
-          href={`/financeiro/lancamentos/novo?linha=${line.id}&voltar=${encodeURIComponent(data.returnQuery)}`}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
-        >
-          <IconPlus data-icon="inline-start" /> Criar lançamento
-        </Link>
-        <Button variant="ghost" size="sm" onClick={() => setIgnoring([line])} disabled={pending}>
-          Ignorar
-        </Button>
-      </>
+      <Link href={createHref(line)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+        <IconPlus data-icon="inline-start" aria-hidden /> Criar lançamento
+      </Link>
     );
-  const entryActions = (entry: OpenEntry) =>
-    canEdit && (
-      <>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={() => run(() => setOutsideStatement(entry.id, true))}
-        >
-          Fora do extrato
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending || !data.otherAccounts.length}
-          onClick={() => setMoving(entry)}
-        >
-          Trocar conta
-        </Button>
-      </>
-    );
+  const lineMenu = (line: OpenLine): RowActionGroups | undefined =>
+    canEdit
+      ? [
+          [{ label: "Criar lançamento a partir desta linha", href: createHref(line) }],
+          [{ label: "Ignorar…", onSelect: () => setIgnoring([line]) }],
+        ]
+      : undefined;
+  const entryMenu = (entry: OpenEntry): RowActionGroups | undefined =>
+    canEdit
+      ? [
+          [
+            {
+              label: "Não passa pelo banco (fora do extrato)",
+              disabled: pending,
+              onSelect: () =>
+                run(
+                  () => setOutsideStatement(entry.id, true),
+                  undefined,
+                  () => setOutsideStatement(entry.id, false),
+                ),
+            },
+            { label: "Trocar conta…", disabled: !data.otherAccounts.length, onSelect: () => setMoving(entry) },
+          ],
+          [{ label: "Abrir o lançamento", href: `/financeiro/lancamentos/${entry.id}` }],
+        ]
+      : undefined;
 
   const suggestionCount = exact.length + near.length + ambiguous.length;
   const allColumnLinesSelected = columnLines.length > 0 && columnLines.every((l) => selectedLines.has(l.id));
 
+  const suggestionActions = (line: OpenLine, entry: OpenEntry) =>
+    canEdit && (
+      <div className="flex gap-1 justify-self-end">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(() => linkReconciliation([line.id], [entry.id]))}
+        >
+          <IconCheck data-icon="inline-start" aria-hidden /> Aceitar
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => run(() => rejectSuggestion(line.id, entry.id))}
+        >
+          <IconX data-icon="inline-start" aria-hidden /> Recusar
+        </Button>
+      </div>
+    );
+
+  const selectionHint = summary.manyToMany ? (
+    <span className="text-warning">Vincule uma linha a vários lançamentos ou um lançamento a várias linhas.</span>
+  ) : !chosenEntries.length ? (
+    <span className="text-muted-foreground">Marque também o lançamento correspondente para vincular.</span>
+  ) : !chosenLines.length ? (
+    <span className="text-muted-foreground">Marque também a linha do extrato correspondente para vincular.</span>
+  ) : summary.difference === 0 ? (
+    <span className="inline-flex items-center gap-1 text-success">
+      <IconCheck className="size-4" aria-hidden /> Somas conferem
+    </span>
+  ) : (
+    <span className="text-destructive">
+      Diferença de <span className="num">{brl(summary.difference)}</span>: as somas precisam bater para vincular.
+    </span>
+  );
+
   return (
     <div className="grid gap-4 text-sm">
+      <StatusBand data={data} pendingLines={data.lines.length} pendingEntries={ownEntries} />
+
       {data.truncated && (
         <Alert className="border-0 bg-secondary px-3 py-2">
           <AlertDescription className="text-foreground">
@@ -312,11 +536,10 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
       )}
 
       {suggestionCount > 0 && (
-        <section aria-label="Sugestões" className="overflow-hidden surface border-primary/30!">
-          <div className="flex flex-wrap items-center gap-2 border-b bg-primary/5 px-3 py-2">
-            <h2 className="m-0 flex items-center gap-1.5 text-sm font-semibold">
-              <IconSparkles className="size-4 text-primary" aria-hidden /> Sugestões{" "}
-              <span className="num text-xs font-medium text-muted-foreground">({suggestionCount})</span>
+        <section aria-label="Sugestões" className="overflow-hidden surface">
+          <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-muted/60 px-3 py-1.5">
+            <h2 className="m-0 text-sm font-semibold">
+              Sugestões <span className="num text-xs font-medium text-muted-foreground">({suggestionCount})</span>
             </h2>
             <span className="text-xs text-muted-foreground">mesmo valor, no mesmo dia ou até 3 dias de diferença</span>
             {canEdit && exact.length > 0 && (
@@ -324,9 +547,15 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                 size="sm"
                 className="ml-auto"
                 disabled={pending}
-                onClick={() => run(() => acceptSuggestions(exact))}
+                onClick={() =>
+                  run(
+                    () => acceptSuggestions(exact),
+                    undefined,
+                    () => unlinkReconciliations(exact.map((s) => s.lineId)),
+                  )
+                }
               >
-                <IconCheck /> Aceitar todas ({exact.length})
+                <IconCheck data-icon="inline-start" aria-hidden /> Aceitar as do mesmo dia ({exact.length})
               </Button>
             )}
           </div>
@@ -341,30 +570,12 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                 >
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary" className="shrink-0">
-                      Sugestão
+                      Mesmo dia
                     </Badge>
                     <LineCell line={line} />
                   </div>
                   <EntryCell entry={entry} />
-                  {canEdit && (
-                    <div className="flex gap-1 justify-self-end">
-                      <Button
-                        size="sm"
-                        disabled={pending}
-                        onClick={() => run(() => linkReconciliation([line.id], [entry.id]))}
-                      >
-                        <IconCheck data-icon="inline-start" /> Aceitar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => run(() => rejectSuggestion(line.id, entry.id))}
-                      >
-                        <IconX data-icon="inline-start" /> Recusar
-                      </Button>
-                    </div>
-                  )}
+                  {suggestionActions(line, entry)}
                 </li>
               );
             })}
@@ -384,25 +595,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                     <LineCell line={line} />
                   </div>
                   <EntryCell entry={entry} />
-                  {canEdit && (
-                    <div className="flex gap-1 justify-self-end">
-                      <Button
-                        size="sm"
-                        disabled={pending}
-                        onClick={() => run(() => linkReconciliation([line.id], [entry.id]))}
-                      >
-                        <IconCheck data-icon="inline-start" /> Aceitar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => run(() => rejectSuggestion(line.id, entry.id))}
-                      >
-                        <IconX data-icon="inline-start" /> Recusar
-                      </Button>
-                    </div>
-                  )}
+                  {suggestionActions(line, entry)}
                 </li>
               );
             })}
@@ -427,7 +620,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                           checked={selectedLines.has(id)}
                           onToggle={lineToggle(id)}
                           hint={best && `Mais parecido: ${best.name}`}
-                          actions={lineActions(line)}
+                          menu={lineMenu(line)}
                         >
                           <LineCell line={line} />
                         </Row>
@@ -443,7 +636,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                           label={`Selecionar lançamento ${entry.name}`}
                           checked={selectedEntries.has(id)}
                           onToggle={entryToggle(id)}
-                          actions={entryActions(entry)}
+                          menu={entryMenu(entry)}
                         >
                           <EntryCell entry={entry} />
                         </Row>
@@ -462,9 +655,20 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
           title="Extrato"
           count={columnLines.length}
           empty={
-            data.lines.length
-              ? "As linhas abertas restantes estão nas sugestões."
-              : "Nenhuma linha aberta neste período."
+            data.lines.length ? (
+              "As linhas abertas restantes estão nas sugestões."
+            ) : !data.hasImports ? (
+              <span>
+                Nenhum extrato importado nesta conta.{" "}
+                {canEdit && (
+                  <Link href={importHref(data.accountId)} className="text-primary underline underline-offset-4">
+                    Importar extrato
+                  </Link>
+                )}
+              </span>
+            ) : (
+              "Nenhuma linha aberta neste período."
+            )
           }
           action={
             canEdit &&
@@ -494,7 +698,8 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
               label={`Selecionar linha do extrato ${lineText(line)}`}
               checked={selectedLines.has(line.id)}
               onToggle={lineToggle(line.id)}
-              actions={lineActions(line)}
+              action={lineAction(line)}
+              menu={lineMenu(line)}
             >
               <LineCell line={line} />
             </Row>
@@ -504,9 +709,29 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
           title="Lançamentos"
           count={columnEntries.length}
           empty={
-            data.entries.length
+            ownEntries
               ? "Os lançamentos restantes estão nas sugestões."
               : "Nenhum lançamento sem vínculo nesta conta e período."
+          }
+          after={
+            <Collapsible
+              className="border-t"
+              title="Sem conta (A definir)"
+              count={unassignedEntries.length}
+              note={`digitados sem conta; ao vincular, passam para ${data.accountName}`}
+            >
+              {unassignedEntries.map((entry) => (
+                <Row
+                  key={entry.id}
+                  label={`Selecionar lançamento ${entry.name}`}
+                  checked={selectedEntries.has(entry.id)}
+                  onToggle={entryToggle(entry.id)}
+                  menu={entryMenu(entry)}
+                >
+                  <EntryCell entry={entry} />
+                </Row>
+              ))}
+            </Collapsible>
           }
         >
           {columnEntries.map((entry) => (
@@ -515,7 +740,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
               label={`Selecionar lançamento ${entry.name}`}
               checked={selectedEntries.has(entry.id)}
               onToggle={entryToggle(entry.id)}
-              actions={entryActions(entry)}
+              menu={entryMenu(entry)}
             >
               <EntryCell entry={entry} />
             </Row>
@@ -548,7 +773,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                   disabled={pending}
                   onClick={() => run(() => unlinkReconciliation(set.lines[0].id))}
                 >
-                  <IconArrowBackUp data-icon="inline-start" /> Desfazer
+                  <IconArrowBackUp data-icon="inline-start" aria-hidden /> Desfazer
                 </Button>
               )}
             </li>
@@ -560,7 +785,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
               key={line.id}
               label={lineText(line)}
               hint={`Motivo: ${line.reason}`}
-              actions={
+              action={
                 canEdit && (
                   <Button
                     size="sm"
@@ -568,7 +793,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                     disabled={pending}
                     onClick={() => run(() => reopenStatementLine(line.id))}
                   >
-                    <IconArrowBackUp data-icon="inline-start" /> Reabrir
+                    <IconArrowBackUp data-icon="inline-start" aria-hidden /> Reabrir
                   </Button>
                 )
               }
@@ -577,12 +802,12 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
             </Row>
           ))}
         </Collapsible>
-        <Collapsible title="Fora do extrato" count={data.outside.length}>
+        <Collapsible title="Fora do extrato" note="não passam pelo banco (ex.: dinheiro)" count={data.outside.length}>
           {data.outside.map((entry) => (
             <Row
               key={entry.id}
               label={entry.name}
-              actions={
+              action={
                 canEdit && (
                   <Button
                     size="sm"
@@ -590,7 +815,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                     disabled={pending}
                     onClick={() => run(() => setOutsideStatement(entry.id, false))}
                   >
-                    <IconArrowBackUp data-icon="inline-start" /> Desfazer
+                    <IconArrowBackUp data-icon="inline-start" aria-hidden /> Desfazer
                   </Button>
                 )
               }
@@ -601,13 +826,11 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
         </Collapsible>
       </div>
 
-      <ClosingCard closing={data.closing} />
-
       {canEdit && hasSelection && (
         <div
           role="region"
           aria-label="Seleção"
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-4 py-3 shadow-lg"
         >
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <span>
@@ -616,19 +839,8 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
             <span>
               Lançamentos ({chosenEntries.length}): <strong className="num">{brl(summary.entries)}</strong>
             </span>
-            <span
-              role="status"
-              aria-live="polite"
-              className={cn(
-                "font-semibold",
-                summary.difference === 0 && !summary.manyToMany ? "text-success" : "text-destructive",
-              )}
-            >
-              {summary.manyToMany
-                ? "Escolha uma linha para vários lançamentos ou um lançamento para várias linhas"
-                : summary.difference === 0
-                  ? "✓ Somas conferem"
-                  : `Diferença: ${brl(summary.difference)}`}
+            <span role="status" aria-live="polite" className="font-medium">
+              {selectionHint}
             </span>
             <div className="ml-auto flex flex-wrap gap-2">
               <Button variant="outline" onClick={clearSelection} disabled={pending}>
@@ -640,7 +852,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                     Ignorar ({chosenLines.length})
                   </Button>
                   <Button variant="outline" disabled={pending} onClick={() => setCreating(chosenLines)}>
-                    <IconPlus data-icon="inline-start" /> Criar lançamentos ({chosenLines.length})
+                    <IconPlus data-icon="inline-start" aria-hidden /> Criar lançamentos ({chosenLines.length})
                   </Button>
                 </>
               )}
@@ -657,7 +869,7 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
                   )
                 }
               >
-                <IconLink data-icon="inline-start" /> Vincular
+                <IconLink data-icon="inline-start" aria-hidden /> Vincular
               </Button>
             </div>
           </div>
@@ -728,56 +940,6 @@ export function ReconciliationBoard({ data, canEdit }: { data: BoardData; canEdi
         }
       />
     </div>
-  );
-}
-
-function ClosingCard({ closing }: { closing: Closing }) {
-  return (
-    <section aria-label="Fechamento do período" className="surface px-3 py-2.5 text-sm">
-      <h2 className="m-0 mb-1.5 text-sm font-semibold">Fechamento</h2>
-      {!closing.ok ? (
-        <p className="m-0 text-muted-foreground">Não dá para conferir o saldo. {closing.reason}</p>
-      ) : (
-        <>
-          <dl className="m-0 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_auto] sm:justify-start">
-            <dt className="text-muted-foreground">
-              Saldo inicial em <span className="num">{dateBR(closing.openingDate)}</span>
-            </dt>
-            <dd className="m-0 num sm:text-right">{brl(closing.openingCents)}</dd>
-            <dt className="text-muted-foreground">+ Movimentos conciliados ou ignorados</dt>
-            <dd className="m-0 num sm:text-right">{brl(closing.movementsCents)}</dd>
-            <dt className="text-muted-foreground">= Saldo calculado</dt>
-            <dd className="m-0 num font-semibold sm:text-right">
-              {brl(closing.openingCents + closing.movementsCents)}
-            </dd>
-            <dt className="text-muted-foreground">
-              Saldo do extrato em <span className="num">{dateBR(closing.closingDate)}</span>
-            </dt>
-            <dd className="m-0 num font-semibold sm:text-right">{brl(closing.closingCents)}</dd>
-          </dl>
-          <p
-            className={cn(
-              "m-0 mt-1.5 font-semibold",
-              closing.differenceCents === 0 ? "text-success" : "text-destructive",
-            )}
-          >
-            {closing.differenceCents === 0 ? (
-              "✓ O período fecha com o extrato."
-            ) : (
-              <>
-                Diferença: <span className="num">{brl(closing.differenceCents)}</span>
-                {closing.pendingCents !== 0 && (
-                  <span className="font-normal text-muted-foreground">
-                    {" "}
-                    (linhas ainda abertas somam <span className="num">{brl(closing.pendingCents)}</span>)
-                  </span>
-                )}
-              </>
-            )}
-          </p>
-        </>
-      )}
-    </section>
   );
 }
 
@@ -859,7 +1021,7 @@ function IgnoreDialog({
           </div>
         </form>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
           <Button type="submit" form="ignore-form" disabled={pending || !reason}>
@@ -907,7 +1069,14 @@ function MoveDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">
+        <form
+          id="move-form"
+          className="grid gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (entry && accountId) onConfirm(entry, accountId);
+          }}
+        >
           <Label htmlFor="move-account">Nova conta</Label>
           <OptionSelect
             id="move-account"
@@ -916,12 +1085,12 @@ function MoveDialog({
             options={accounts}
             placeholder="Escolha a conta…"
           />
-        </div>
+        </form>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button disabled={pending || !accountId} onClick={() => entry && onConfirm(entry, accountId)}>
+          <Button type="submit" form="move-form" disabled={pending || !accountId}>
             {pending ? "Salvando…" : "Trocar conta"}
           </Button>
         </DialogFooter>
@@ -1020,7 +1189,7 @@ function BulkCreateForm({
           do extrato
         </DialogTitle>
         <DialogDescription>
-          Cada linha vira um lançamento com uma rubrica, já conciliado. A rubrica é automática:
+          Cada linha vira um lançamento já conciliado, com uma rubrica automática:
           {income > 0 && (
             <>
               {" "}
@@ -1039,13 +1208,13 @@ function BulkCreateForm({
         </DialogDescription>
       </DialogHeader>
       <p className="m-0 text-xs">
-        <strong className="num text-success">{ready.length.toLocaleString("pt-BR")}</strong>{" "}
+        <strong className="num">{ready.length.toLocaleString("pt-BR")}</strong>{" "}
         {ready.length === 1 ? "pronta" : "prontas"} (forma de pagamento sugerida)
         {missing > 0 && (
           <>
             {" "}
-            · <strong className="num text-destructive">{missing.toLocaleString("pt-BR")}</strong> sem forma de
-            pagamento: completam aqui ou ficam selecionadas para depois
+            · <strong className="num text-warning">{missing.toLocaleString("pt-BR")}</strong> sem forma de pagamento:
+            completam aqui ou ficam selecionadas para depois
           </>
         )}
       </p>
@@ -1087,30 +1256,30 @@ function BulkCreateForm({
       </div>
       {rows.length > 0 ? (
         <div className="max-h-[50vh] overflow-y-auto rounded-md border">
-          <table className="w-full min-w-0 text-xs">
-            <thead className="sticky top-0 z-10 bg-muted text-left">
-              <tr>
-                <th className="px-2 py-1.5 font-semibold">Data</th>
-                <th className="px-2 py-1.5 font-semibold">Histórico</th>
-                <th className="px-2 py-1.5 font-semibold">Forma</th>
-                <th className="px-2 py-1.5 text-right font-semibold">Valor</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="min-w-0 text-xs">
+            <TableHeader className="sticky top-0 z-10">
+              <TableRow>
+                <TableHead className="px-2">Data</TableHead>
+                <TableHead className="px-2">{ENTRY_NAME_LABEL}</TableHead>
+                <TableHead className="px-2">Forma</TableHead>
+                <TableHead className="px-2 text-right">Valor</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.slice(0, BULK_VISIBLE).map(({ line, index }) => (
-                <tr key={line.id} className="border-t">
-                  <td className="px-2 py-1 num whitespace-nowrap">{dateBR(line.date)}</td>
-                  <td className="px-2 py-1">
+                <TableRow key={line.id}>
+                  <TableCell className="px-2 py-1 num whitespace-nowrap">{dateBR(line.date)}</TableCell>
+                  <TableCell className="px-2 py-1">
                     <Input
-                      aria-label={`Histórico da linha de ${dateBR(line.date)}`}
+                      aria-label={`${ENTRY_NAME_LABEL} da linha de ${dateBR(line.date)}`}
                       value={items[index].name}
                       maxLength={200}
                       title={line.description}
                       onChange={(event) => update(index, { name: event.target.value })}
                       aria-invalid={items[index].name.trim().length < 2 || undefined}
                     />
-                  </td>
-                  <td className="px-2 py-1">
+                  </TableCell>
+                  <TableCell className="px-2 py-1">
                     <OptionSelect
                       aria-label={`Forma de pagamento da linha de ${dateBR(line.date)}`}
                       className="w-40"
@@ -1119,14 +1288,14 @@ function BulkCreateForm({
                       options={options}
                       invalid={!items[index].paymentMethodId}
                     />
-                  </td>
-                  <td className="px-2 py-1 text-right">
+                  </TableCell>
+                  <TableCell className="px-2 py-1 text-right">
                     <Amount cents={line.amountCents} />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {rows.length > BULK_VISIBLE && (
             <p className="m-0 border-t px-2 py-1.5 text-xs text-muted-foreground">
               Mostrando {BULK_VISIBLE} de {rows.length.toLocaleString("pt-BR")}. Use “Aplicar às que faltam” para o

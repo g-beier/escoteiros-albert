@@ -1,18 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
-import { reconciliationHref } from "@/lib/finance/reconciliation";
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
+import { MonthPicker } from "@/components/shell/month-picker";
+import { isWholeMonth, reconciliationHref, shiftMonth } from "@/lib/finance/reconciliation";
 
 /**
- * Conta e período da conciliação, guardados na URL (`conta`, `de`, `ate`). Valem na hora: a conta ao escolher, as
- * datas quando ficam completas e em ordem (com uma pausa curta, para não recarregar a cada dígito digitado).
+ * Período da conciliação no cabeçalho (`de`, `ate` na URL), o mesmo seletor de mês das outras telas: o ritual é
+ * mensal, então escolhe-se um mês; "Outro período" (De/Até) fica embaixo, no mesmo popover.
  */
+export function ReconciliationPeriod({ accountId, from, to }: { accountId: string; from: string; to: string }) {
+  const router = useRouter();
+  const whole = isWholeMonth({ from, to });
+  return (
+    <MonthPicker
+      month={whole ? from : null}
+      href={(month) => {
+        const period = shiftMonth({ from: month }, 0);
+        return reconciliationHref({ conta: accountId, de: period.from, ate: period.to });
+      }}
+      period={{ from, to, onApply: (de, ate) => router.push(reconciliationHref({ conta: accountId, de, ate })) }}
+      subject="Período da conciliação"
+    />
+  );
+}
+
+/** Conta conciliada (`conta` na URL), na barra de filtros; o período continua o mesmo. */
 export function ReconciliationFilters({
   accounts,
   accountId,
@@ -25,70 +39,17 @@ export function ReconciliationFilters({
   to: string;
 }) {
   const router = useRouter();
-  const [period, setPeriod] = useState({ from, to });
-  const go = (conta: string, de: string, ate: string) => router.push(reconciliationHref({ conta, de, ate }));
-
-  useEffect(() => {
-    if (period.from === from && period.to === to) return;
-    if (!DATE.test(period.from) || !DATE.test(period.to) || period.from > period.to) return;
-    const timer = setTimeout(
-      () => router.replace(reconciliationHref({ conta: accountId, de: period.from, ate: period.to })),
-      500,
-    );
-    return () => clearTimeout(timer);
-  }, [period, from, to, accountId, router]);
-  const reversed = DATE.test(period.from) && DATE.test(period.to) && period.from > period.to;
-
   return (
-    <form
-      className="flex flex-wrap items-end gap-2 sm:ml-auto"
-      onSubmit={(event) => {
-        event.preventDefault();
-        go(accountId, period.from, period.to);
-      }}
-    >
-      <div className="grid min-w-44 gap-1">
-        <Label htmlFor="rec-account" className="text-xs">
-          Conta
-        </Label>
+    <FilterBar>
+      <FilterField label="Conta" htmlFor="rec-account">
         <OptionSelect
           id="rec-account"
           value={accountId}
           options={accounts}
-          onValueChange={(conta) => conta && go(conta, from, to)}
+          className="w-52"
+          onValueChange={(conta) => conta && router.push(reconciliationHref({ conta, de: from, ate: to }))}
         />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor="rec-from" className="text-xs">
-          De
-        </Label>
-        <Input
-          id="rec-from"
-          type="date"
-          value={period.from}
-          onChange={(e) => setPeriod({ ...period, from: e.target.value })}
-          className="w-38 num"
-          required
-        />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor="rec-to" className="text-xs">
-          Até
-        </Label>
-        <Input
-          id="rec-to"
-          type="date"
-          value={period.to}
-          onChange={(e) => setPeriod({ ...period, to: e.target.value })}
-          className="w-38 num"
-          required
-        />
-      </div>
-      {reversed && (
-        <p role="alert" className="m-0 basis-full text-xs text-destructive">
-          A data inicial é depois da final.
-        </p>
-      )}
-    </form>
+      </FilterField>
+    </FilterBar>
   );
 }

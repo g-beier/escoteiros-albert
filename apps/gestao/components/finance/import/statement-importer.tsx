@@ -13,7 +13,8 @@ import { ignoreStatementLines } from "@/app/(financeiro)/financeiro/extrato/conc
 import type { ImportPreview } from "@/lib/finance/import-schema";
 import { dateBR, money } from "@/lib/format";
 import { ImportReview } from "@/components/finance/import/import-review";
-import { OpeningBalanceCheck } from "@/components/finance/import/opening-balance-check";
+import { BalanceChecks } from "@/components/finance/import/opening-balance-check";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { IgnoreList, KindPrefixes } from "@/components/finance/import/profile-options";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -26,6 +27,8 @@ import {
   isOfx,
   newOfxSettings,
   ofxSettingsFromProfile,
+  otherBankThanAccount,
+  signatureBank,
   parseTextList,
   profileForAccount,
   reconciliationHref,
@@ -138,12 +141,12 @@ export function StatementImporter({
   }, [file, settings, ignoreText]);
 
   const statement = view?.statement ?? null;
-  const periodFrom = statement ? importPeriod(statement).from : undefined;
 
   // Pré-conferência no banco: novas, já importadas, suspeitas (desmarcadas por padrão) e órfãs.
   const [preview, setPreview] = useState<{ key: string; data: ImportPreview | null; error?: string } | null>(null);
   const [includedSuspects, setIncludedSuspects] = useState<Set<number>>(new Set());
-  const [ignoreOrphans, setIgnoreOrphans] = useState(true);
+  // Ignorar as que não vieram no arquivo muda linhas já importadas: só quando a pessoa marca, nunca por padrão.
+  const [ignoreOrphans, setIgnoreOrphans] = useState(false);
   // muda quando a conta ou o que define a impressão digital muda (não ao separar tipo/contraparte)
   const linesHash = useMemo(
     () =>
@@ -189,10 +192,20 @@ export function StatementImporter({
     profile === null ||
     (view !== null &&
       (!sameSettings(profile.settings, view.settings) || profile.header_signature !== file?.statement.signature));
-  const canImport = !!account && !!statement && statement.lines.length > 0 && !!checked && willInsert > 0 && !pending;
+  // Arquivo de outro banco que as importações anteriores da conta: pede confirmação explícita.
+  const accountProfile = profiles.find((item) => item.id === lastProfiles[accountId]);
+  const otherBank = !!file && otherBankThanAccount(accountProfile, file.statement.signature);
+  const [bankConfirmed, setBankConfirmed] = useState<string | null>(null);
+  const bankKey = `${accountId}|${file?.name ?? ""}|${file?.statement.signature ?? ""}`;
+  const bankOk = !otherBank || bankConfirmed === bankKey;
+  const [saveReading, setSaveReading] = useState(true);
+  const canImport =
+    !!account && !!statement && statement.lines.length > 0 && !!checked && willInsert > 0 && bankOk && !pending;
 
   function profileName() {
-    const base = `${account?.name ?? "Banco"} OFX`;
+    // arquivo de outro banco: o perfil novo leva o nome do banco do arquivo, não o da conta
+    const bank = otherBank ? signatureBank(file?.statement.signature) : "";
+    const base = `${bank && !bank.startsWith("banco de código") ? bank : account?.name || "Banco"} OFX`;
     const taken = new Set(profiles.map((item) => item.name.toLowerCase()));
     if (!taken.has(base.toLowerCase())) return base;
     for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
@@ -202,8 +215,8 @@ export function StatementImporter({
     if (!canImport || !file || !view || !statement || !account) return;
     startTransition(async () => {
       let usedProfileId = profile?.id ?? null;
-      // O perfil do banco é salvo (ou atualizado) junto com a importação, para as próximas.
-      if (changed) {
+      // O perfil do banco é salvo (ou atualizado) junto com a importação, para as próximas, se a pessoa quiser.
+      if (changed && saveReading) {
         const saved = await saveImportProfile({
           id: profile?.id ?? null,
           name: profile?.name ?? profileName(),
@@ -242,11 +255,15 @@ export function StatementImporter({
           openOrphans.map((orphan) => orphan.id),
           "Não consta no extrato importado depois",
         );
-        if (ignored.error) toast.error(`Órfãs não ignoradas: ${ignored.error}`);
+        if (ignored.error) toast.error(`As linhas antigas não foram ignoradas: ${ignored.error}`);
       }
       router.push(reconciliationHref(account.id, period.from, period.to));
     });
   }
+
+  const period = statement ? importPeriod(statement) : null;
+  const totals = statement?.totals;
+  const lineWord = (n: number) => (n === 1 ? "linha" : "linhas");
 
   return (
     <>
@@ -271,7 +288,7 @@ export function StatementImporter({
               }))}
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 gap-1.5">
             <Label htmlFor="import-file">Arquivo do extrato</Label>
             <FilePicker
               id="import-file"
@@ -281,9 +298,29 @@ export function StatementImporter({
             />
           </div>
           {file && !account && (
-            <p role="alert" className="m-0 text-xs text-destructive sm:col-span-2">
-              Escolha a conta do banco deste extrato para importar.
+            <p className="m-0 text-xs font-medium text-destructive sm:col-span-2">
+              Escolha a conta do banco deste extrato para conferir e importar.
             </p>
+          )}
+          {otherBank && account && (
+            <div className="grid gap-2 rounded-md bg-warning-soft px-3 py-2.5 text-xs sm:col-span-2">
+              <p className="m-0 flex items-start gap-2 text-pretty">
+                <IconAlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                <span>
+                  <strong>Este arquivo parece ser de outro banco.</strong> Ele é de{" "}
+                  {signatureBank(file?.statement.signature)}, mas as importações anteriores de{" "}
+                  <strong>{account.name}</strong> eram de {signatureBank(accountProfile?.header_signature)}. Confira a
+                  conta escolhida.
+                </span>
+              </p>
+              <Label className="pl-6 font-normal">
+                <Checkbox
+                  checked={bankConfirmed === bankKey}
+                  onCheckedChange={(value) => setBankConfirmed(value === true ? bankKey : null)}
+                />
+                O arquivo é mesmo da conta {account.name}
+              </Label>
+            </div>
           )}
         </div>
       </SectionCard>
@@ -293,28 +330,114 @@ export function StatementImporter({
           <SectionHeader
             title="2. Conferência"
             titleId="import-review-title"
-            description={`As linhas entram abertas, para conciliar. Duplicatas de importações anteriores são puladas.${profile ? ` Leitura pelo perfil “${profile.name}”.` : ""}`}
-          >
-            <Button onClick={runImport} disabled={!canImport}>
-              {pending
-                ? "Importando…"
-                : previewLoading
-                  ? "Conferindo…"
-                  : `Importar ${willInsert} ${willInsert === 1 ? "linha" : "linhas"}`}
-            </Button>
-          </SectionHeader>
-          <div className="grid gap-4 p-5">
-            <details className="rounded-md border bg-muted/30 px-3 py-2 text-xs">
+            description="Confira o que vai entrar. As linhas entram abertas, para conciliar depois; as já importadas são puladas."
+          />
+          <div className="grid gap-5 p-5">
+            <div className="grid gap-1 text-sm">
+              <p className="m-0 text-pretty">
+                <strong className="num">{statement.lines.length}</strong> {lineWord(statement.lines.length)}
+                {period?.from && period.to && (
+                  <>
+                    {" "}
+                    de <span className="num">{dateBR(period.from)}</span> a{" "}
+                    <span className="num">{dateBR(period.to)}</span>
+                  </>
+                )}
+                {totals && (
+                  <>
+                    {" · "}entradas <span className="num font-medium text-success">{brl(totals.creditsCents)}</span>
+                    {" · "}saídas <span className="num font-medium text-destructive">{brl(totals.debitsCents)}</span>
+                  </>
+                )}
+              </p>
+              {checked ? (
+                <p className="m-0 text-pretty text-muted-foreground">
+                  <strong className="num text-foreground">{counts.nova}</strong> {counts.nova === 1 ? "nova" : "novas"}
+                  {" · "}
+                  <strong className="num text-foreground">{counts.importada}</strong> já{" "}
+                  {counts.importada === 1 ? "importada (pulada)" : "importadas (puladas)"}
+                  {counts.suspeita > 0 && (
+                    <>
+                      {" · "}
+                      <strong className="num text-warning">{counts.suspeita}</strong>{" "}
+                      {counts.suspeita === 1 ? "possível repetida" : "possíveis repetidas"}
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p className="m-0 text-muted-foreground">
+                  {account ? "Conferindo com o que já foi importado nesta conta…" : "Escolha a conta para conferir."}
+                </p>
+              )}
+              {statement.lines.length === 0 && (
+                <p className="m-0 font-medium text-destructive">Nenhuma linha para importar neste arquivo.</p>
+              )}
+              {preview?.key === previewKey && preview.error && (
+                <p className="m-0 font-medium text-destructive">
+                  Não foi possível conferir com o que já existe: {preview.error}
+                </p>
+              )}
+            </div>
+
+            <BalanceChecks accountId={account?.id} date={period?.from} statement={statement} />
+
+            {counts.suspeita > 0 && (
+              <p className="m-0 text-xs text-pretty text-muted-foreground">
+                <strong className="text-foreground">Possíveis repetidas</strong> têm a mesma data e valor de uma linha
+                já importada, mas outra identificação (comum em OFX convertido de novo). Ficam de fora; marque na tabela
+                as que forem movimentos diferentes de verdade.
+              </p>
+            )}
+
+            {checked && checked.orphans.length > 0 && (
+              <section aria-labelledby="orphans-title" className="grid gap-2 text-xs">
+                <h3 id="orphans-title" className="m-0 text-sm font-semibold">
+                  {checked.orphans.length}{" "}
+                  {checked.orphans.length === 1
+                    ? "linha já importada não veio neste arquivo"
+                    : "linhas já importadas não vieram neste arquivo"}
+                </h3>
+                <p className="m-0 text-pretty text-muted-foreground">
+                  Estão no período do arquivo, mas o banco não as mandou desta vez (por exemplo, um movimento que estava
+                  pendente num extrato parcial). Continuam como estão, a não ser que você escolha ignorá-las.
+                </p>
+                <ul className="m-0 grid gap-1 pl-4">
+                  {checked.orphans.map((orphan) => (
+                    <li key={orphan.id}>
+                      <span className="num">{dateBR(orphan.date)}</span> {orphan.description}{" "}
+                      <span className="num">{money(orphan.amountCents / 100)}</span>
+                      {orphan.status === "conciliada" && (
+                        <strong className="text-warning"> (já conciliada com um lançamento: confira)</strong>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {openOrphans.length > 0 && (
+                  <Label className="font-normal">
+                    <Checkbox checked={ignoreOrphans} onCheckedChange={(value) => setIgnoreOrphans(value === true)} />
+                    Ignorar{" "}
+                    {openOrphans.length === 1 ? "a que está aberta" : `as ${openOrphans.length} que estão abertas`} ao
+                    importar (dá para reabrir na conciliação)
+                  </Label>
+                )}
+              </section>
+            )}
+
+            <details className="group text-xs">
               <summary className="cursor-pointer font-semibold">
-                Ajustes de leitura{profile && changed ? " (alterados: o perfil será atualizado ao importar)" : ""}
+                Ajustes de leitura
+                <span className="font-normal text-muted-foreground">
+                  {profile ? ` · perfil “${profile.name}”` : " · arquivo novo, ajustes sugeridos"}
+                  {profile && changed ? " (alterados)" : ""}
+                </span>
               </summary>
-              <div className="mt-3 grid gap-5">
+              <div className="mt-3 grid gap-5 rounded-md bg-muted/40 p-3">
                 <Label className="font-normal">
                   <Checkbox
                     checked={!!view.settings.memoSplit}
                     onCheckedChange={(checked) => setSettings({ ...view.settings, memoSplit: checked === true })}
                   />
-                  Separar o MEMO em “Tipo - Contraparte - …” (Nubank)
+                  Separar a descrição em tipo e contraparte quando vier como “Tipo - Nome - …” (formato do Nubank)
                 </Label>
                 <KindPrefixes
                   selected={view.settings.kindPrefixes ?? []}
@@ -324,84 +447,7 @@ export function StatementImporter({
                 <IgnoreList id="import-ignore" value={ignoreText} onChange={setIgnoreText} />
               </div>
             </details>
-            {statement.lines.length === 0 && (
-              <p role="alert" className="m-0 text-xs text-destructive">
-                Nenhuma linha para importar.
-              </p>
-            )}
-            {!account && (
-              <p className="m-0 text-xs text-muted-foreground">
-                Escolha a conta para conferir o que já foi importado nela.
-              </p>
-            )}
-            {account && periodFrom && (
-              <OpeningBalanceCheck accountId={account.id} date={periodFrom} statement={statement} />
-            )}
-            {preview?.key === previewKey && preview.error && (
-              <p role="alert" className="m-0 text-xs text-destructive">
-                Não foi possível conferir com o que já existe: {preview.error}
-              </p>
-            )}
-            {checked && (
-              <div className="grid gap-2 rounded-md border px-3 py-2 text-xs">
-                <p className="m-0">
-                  <strong className="num">{counts.nova}</strong> {counts.nova === 1 ? "nova" : "novas"}
-                  {" · "}
-                  <strong className="num">{counts.importada}</strong> já{" "}
-                  {counts.importada === 1 ? "importada (será pulada)" : "importadas (serão puladas)"}
-                  {counts.suspeita > 0 && (
-                    <>
-                      {" · "}
-                      <strong className="num text-destructive">{counts.suspeita}</strong>{" "}
-                      {counts.suspeita === 1 ? "suspeita" : "suspeitas"}
-                    </>
-                  )}
-                  {checked.orphans.length > 0 && (
-                    <>
-                      {" · "}
-                      <strong className="num text-destructive">{checked.orphans.length}</strong>{" "}
-                      {checked.orphans.length === 1 ? "órfã" : "órfãs"}
-                    </>
-                  )}
-                </p>
-                {counts.suspeita > 0 && (
-                  <p className="m-0 text-muted-foreground">
-                    <strong className="text-foreground">Suspeitas</strong> têm a mesma data e valor de uma linha já
-                    importada, mas ID ou histórico diferentes — comum em OFX convertido de novo. Ficam de fora; marque
-                    na tabela as que são movimentos diferentes de verdade.
-                  </p>
-                )}
-                {checked.orphans.length > 0 && (
-                  <details>
-                    <summary className="cursor-pointer">
-                      <strong>Órfãs:</strong> linhas já importadas neste período que não aparecem no arquivo (ex.:
-                      lançamento pendente de um extrato parcial).
-                    </summary>
-                    <ul className="m-0 mt-2 grid gap-1 pl-4">
-                      {checked.orphans.map((orphan) => (
-                        <li key={orphan.id}>
-                          <span className="num">{dateBR(orphan.date)}</span> {orphan.description}{" "}
-                          <span className="num">{money(orphan.amountCents / 100)}</span>
-                          {orphan.status === "conciliada" && (
-                            <strong className="text-destructive"> — conciliada com um lançamento: confira</strong>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {openOrphans.length > 0 && (
-                      <Label className="mt-2 font-normal">
-                        <Checkbox
-                          checked={ignoreOrphans}
-                          onCheckedChange={(value) => setIgnoreOrphans(value === true)}
-                        />
-                        Ignorar as {openOrphans.length} órfãs abertas ao importar (motivo “Não consta no extrato
-                        importado depois”; dá para reabrir na conciliação)
-                      </Label>
-                    )}
-                  </details>
-                )}
-              </div>
-            )}
+
             <ImportReview
               statement={statement}
               statuses={checked?.lines}
@@ -416,8 +462,63 @@ export function StatementImporter({
               }
             />
           </div>
+
+          <div
+            data-sticky-footer
+            className="sticky bottom-0 z-20 grid gap-3 border-t bg-card px-5 py-3 sm:flex sm:items-center sm:justify-between"
+          >
+            <div className="grid min-w-0 gap-1 text-xs">
+              {account && checked ? (
+                <p className="m-0 text-sm text-pretty">
+                  Entram <strong className="num">{willInsert}</strong> {lineWord(willInsert)} em{" "}
+                  <strong>{account.name}</strong>
+                  {counts.importada + counts.suspeita - includedSuspects.size > 0 && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · <span className="num">{counts.importada + counts.suspeita - includedSuspects.size}</span> de
+                      fora
+                    </span>
+                  )}
+                  {openOrphans.length > 0 && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ·{" "}
+                      {ignoreOrphans
+                        ? `${openOrphans.length} ${openOrphans.length === 1 ? "antiga ignorada" : "antigas ignoradas"}`
+                        : `${openOrphans.length} ${openOrphans.length === 1 ? "antiga continua aberta" : "antigas continuam abertas"}`}
+                    </span>
+                  )}
+                </p>
+              ) : (
+                <p className="m-0 text-sm text-muted-foreground">
+                  {account ? "Conferindo…" : "Escolha a conta para importar."}
+                </p>
+              )}
+              {account && changed && (
+                <Label className="font-normal text-muted-foreground">
+                  <Checkbox checked={saveReading} onCheckedChange={(value) => setSaveReading(value === true)} />
+                  {profile
+                    ? `Guardar os ajustes de leitura no perfil “${profile.name}”`
+                    : `Guardar os ajustes de leitura como perfil “${profileName()}”`}
+                </Label>
+              )}
+            </div>
+            <Button onClick={runImport} disabled={!canImport} className="shrink-0">
+              {pending
+                ? "Importando…"
+                : !account
+                  ? "Escolha a conta"
+                  : previewLoading
+                    ? "Conferindo…"
+                    : !bankOk
+                      ? "Confirme a conta"
+                      : `Importar ${willInsert} ${lineWord(willInsert)}`}
+            </Button>
+          </div>
         </SectionCard>
       )}
     </>
   );
 }
+
+const brl = (cents: number) => money(cents / 100);

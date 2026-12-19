@@ -27,7 +27,41 @@ function aggregate(text: string, name: string): string | undefined {
   return match?.[1];
 }
 
-/** OFX dates: YYYYMMDD[hhmmss[.xxx]][[-3:BRT]]. Only the calendar date is kept. */
+/**
+ * Hora de um DTPOSTED (YYYYMMDDhhmmss[.xxx][[-3:BRT]]) no fuso de São Paulo, "hh:mm:ss"; sem hora no valor, null.
+ * 000000 conta como sem hora. Sem fuso, vale como hora local (os bancos brasileiros escrevem assim, apesar da norma
+ * dizer GMT). Uma hora que, convertida, cai em outro dia fica de fora: a data da linha é a do banco e não muda.
+ */
+export function parseOfxTime(raw: string | undefined): string | null {
+  const match = /^\d{8}(\d{2})(\d{2})(\d{2})?(?:\.\d+)?\s*(?:\[\s*([+-]?\d+(?:\.\d+)?)\s*(?::[^\]]*)?\])?/.exec(
+    raw?.trim() ?? "",
+  );
+  if (!match) return null;
+  const [hours, minutes, seconds] = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+  // 000000 é como os bancos escrevem "sem hora" (só a data importa)
+  if (hours === 0 && minutes === 0 && seconds === 0) return null;
+  const offsetHours = match[4] === undefined ? SAO_PAULO_OFFSET : Number(match[4]);
+  const local = hours * 3600 + minutes * 60 + seconds + Math.round((SAO_PAULO_OFFSET - offsetHours) * 3600);
+  if (local < 0 || local >= 86_400) return null;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(local / 3600))}:${pad(Math.floor(local / 60) % 60)}:${pad(local % 60)}`;
+}
+
+/** São Paulo não tem horário de verão desde 2019. */
+const SAO_PAULO_OFFSET = -3;
+
+/**
+ * Hora só conta quando diz algo: um arquivo em que todas as linhas têm a mesma hora (00:00:00 do Nubank,
+ * 10:00:00 de outros bancos) não traz horário de verdade, e as horas saem de todas.
+ */
+function keepRealTimes(lines: StatementLine[]) {
+  const times = new Set(lines.map((line) => line.time ?? null));
+  if (times.size > 1 || lines.length === 1) return;
+  for (const line of lines) delete line.time;
+}
+
+/** OFX dates: YYYYMMDD[hhmmss[.xxx]][[-3:BRT]]. Only the calendar date is kept (the time: `parseOfxTime`). */
 export function parseOfxDate(raw: string | undefined): string | null {
   const match = /^(\d{4})(\d{2})(\d{2})/.exec(raw?.trim() ?? "");
   return match ? isoDate(Number(match[1]), Number(match[2]), Number(match[3])) : null;
@@ -100,6 +134,8 @@ export function readOfx(text: string): OfxStatement {
     const memo = tag(block, "MEMO");
     const name = tag(block, "NAME");
     const line: StatementLine = { date, amountCents, description: memo ?? name ?? "", sourceRow };
+    const time = parseOfxTime(tag(block, "DTPOSTED"));
+    if (time) line.time = time;
     if (memo && name && memo !== name) line.counterparty = name;
     const fitId = tag(block, "FITID");
     if (fitId) line.externalId = fitId;
@@ -112,6 +148,7 @@ export function readOfx(text: string): OfxStatement {
     if (name) line.payee = name;
     lines.push(line);
   }
+  keepRealTimes(lines);
 
   const result: OfxStatement = {
     lines,

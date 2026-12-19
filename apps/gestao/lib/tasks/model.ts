@@ -160,29 +160,15 @@ export const personShortName = shortPersonName;
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
  * escoteiro, sênior, pioneiro), depois azul, lilás, laranja e cinza.
  */
-export const AREA_COLORS = ["amarelo", "verde", "grena", "vermelho", "azul", "lilas", "laranja", "cinza"] as const;
-export type AreaColor = (typeof AREA_COLORS)[number];
-export const AREA_COLOR_LABELS: Record<AreaColor, string> = {
-  azul: "Azul",
-  lilas: "Lilás",
-  laranja: "Laranja",
-  amarelo: "Amarelo",
-  verde: "Verde",
-  grena: "Grená",
-  vermelho: "Vermelho",
-  cinza: "Cinza",
-};
-/** Tom de fundo de cada cor (mesmos das planilhas e dos relatórios: `BRANCH_COLORS`, `ROLE_COLORS`). */
-export const AREA_COLOR_FILL: Record<AreaColor, string> = {
-  azul: "#A4C8F8",
-  lilas: "#D9C2F7",
-  laranja: "#FFCC99",
-  amarelo: "#FFFC9E",
-  verde: "#8EE08B",
-  grena: "#D9A0B7",
-  vermelho: "#F2A09B",
-  cinza: "#DCDCDC",
-};
+// A paleta é compartilhada (lib/fill-colors.ts); os nomes daqui ficam para o código das Ações.
+export {
+  FILL_COLORS as AREA_COLORS,
+  FILL_COLOR_LABELS as AREA_COLOR_LABELS,
+  FILL_COLOR_HEX as AREA_COLOR_FILL,
+  isFillColor as isAreaColor,
+  type FillColor as AreaColor,
+} from "@/lib/fill-colors";
+import type { FillColor as AreaColor } from "@/lib/fill-colors";
 
 export const ATTENDANCE_ANSWERS = ["sim", "nao", "parcial"] as const;
 export type AttendanceAnswer = (typeof ATTENDANCE_ANSWERS)[number];
@@ -379,6 +365,8 @@ export type EventRow = {
   toReview: boolean;
   /** Realização confirmada depois da data (050); null = previsto. */
   outcome: EventOutcome | null;
+  /** Cor no Calendário escolhida no evento; null = a do responsável pela ação do evento. */
+  color: AreaColor | null;
 };
 
 export type EventOutcome = "realizado" | "cancelado";
@@ -469,8 +457,6 @@ export const isTaskCadence = (value: unknown): value is TaskCadence =>
   typeof value === "string" && (TASK_CADENCES as readonly string[]).includes(value);
 export const isCheckValue = (value: unknown): value is CheckValue =>
   typeof value === "string" && (CHECK_VALUES as readonly string[]).includes(value);
-export const isAreaColor = (value: unknown): value is AreaColor =>
-  typeof value === "string" && (AREA_COLORS as readonly string[]).includes(value);
 
 export const isTaskUnit = (value: unknown): value is TaskUnit =>
   typeof value === "string" && (TASK_UNITS as readonly string[]).includes(value);

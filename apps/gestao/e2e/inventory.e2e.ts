@@ -16,6 +16,7 @@ const family = uniqueName("Barracas");
 const code = String(900 + Math.floor(Math.random() * 100));
 const lotMaterial = uniqueName("Caneca");
 const unitMaterial = uniqueName("Barraca iglu");
+const incorrectMaterial = uniqueName("Lanterna");
 const CHIEF = "e2e.chefe.inventario@example.org";
 const VIEWER = "e2e.consulta.inventario@example.org";
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -27,7 +28,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  const materials = `(select id from public.inventory_materials where group_id = ${group} and name in (${literal(lotMaterial)}, ${literal(unitMaterial)}))`;
+  const materials = `(select id from public.inventory_materials where group_id = ${group} and name in (${literal(lotMaterial)}, ${literal(unitMaterial)}, ${literal(incorrectMaterial)}))`;
   psql(`
     delete from public.inventory_movements where material_id in ${materials};
     delete from public.inventory_lots where material_id in ${materials};
@@ -79,6 +80,10 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await expect(page).toHaveURL(/\/inventario\/materiais\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: lotMaterial })).toBeVisible();
   await expect(lotRow(page, root)).toContainText("R$ 1.234,56");
+  await page.getByRole("button", { name: `Editar lote em ${root}` }).click();
+  await expect(page.getByRole("dialog", { name: "Editar dados de entrada" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // transferir 4 para a subdivisão: dois lotes (6 e 4)
   await page.getByRole("button", { name: `Mais ações do lote em ${root}` }).click();
@@ -137,21 +142,21 @@ test("gestor: divisões, família, material por quantidade com lote, transferên
   await expect(history).toContainText("Consumo");
   await expect(page.getByLabel("Abaixo do mínimo")).toBeVisible();
 
-  // lista por local: sem divisão escolhida, a aba é "Todos" (a primeira); a divisão filtra
+  // lista por local: sem divisão escolhida, todas as divisões; o filtro "Divisão" da barra escolhe uma
   await page.goto("/inventario/materiais");
-  const tabs = page.getByRole("navigation", { name: "Divisões" });
-  await expect(tabs.getByRole("link").first()).toHaveText("Todos");
-  await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+  const filters = page.getByRole("region", { name: "Filtros" });
+  await expect(filters.getByLabel("Divisão", { exact: true })).toHaveText(/Todas/);
   await expect(page.getByRole("heading", { name: "Todas as divisões" })).toBeVisible();
-  await tabs.getByRole("link", { name: root }).click();
+  await chooseOption(page, "Divisão", root, filters);
   await expect(page).toHaveURL(/divisao=[0-9a-f-]{36}/);
   await expect(page.getByRole("link", { name: lotMaterial })).toBeVisible();
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   const line = page.getByRole("row").filter({ has: page.getByRole("link", { name: lotMaterial }) });
   await expect(line).toContainText("6");
   await page.goto("/inventario/movimentacoes?tipo=transferencia");
+  // transferência: origem em cima, "→ destino" embaixo (sem espaço no texto)
   await expect(page.getByRole("table", { name: "Movimentações do inventário" })).toContainText(
-    `${root} → ${root} › ${sub}`,
+    new RegExp(`${root}\\s*→\\s*${root} › ${sub}`),
   );
   await page.goto("/inventario/movimentacoes?tipo=baixa");
   await expect(page.getByRole("table", { name: "Movimentações do inventário" })).toContainText(lotMaterial);
@@ -173,6 +178,10 @@ test("gestor: material por peça com etiqueta da família", async ({ page }) => 
   await add.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText("Peça adicionada.")).toBeVisible();
   await expect(page.getByRole("table", { name: "Peças do material" })).toContainText(`GEAS-${code}-0001`);
+  await page.getByRole("button", { name: `Editar peça: GEAS-${code}-0001` }).click();
+  await expect(page.getByRole("dialog", { name: `Editar GEAS-${code}-0001` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tudo", async ({ page }) => {
@@ -244,13 +253,36 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
 
   // detalhe e edição voltam para a lista com busca, filtros e ordem
   await line.getByRole("link", { name: lotMaterial }).click();
-  await expect(page.getByRole("heading", { name: lotMaterial })).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: lotMaterial, exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(listUrl);
+  await expect(sheet.getByText("Histórico de movimentações do material")).toHaveCount(0);
+  await sheet.getByRole("link", { name: "Ver histórico" }).click();
+  await expect(page.getByRole("table", { name: "Histórico de movimentações do material" })).toBeVisible();
   await page.getByRole("link", { name: "Editar material" }).click();
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("heading", { name: lotMaterial })).toBeVisible();
   await page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "Materiais" }).click();
   await expect(page).toHaveURL(listUrl);
   await expect(page.getByRole("columnheader", { name: /^Valor unitário.*filtrada/ })).toBeVisible();
+
+  const open = line.getByRole("link", { name: lotMaterial });
+  const editor = page.getByRole("dialog", { name: `Editar ${lotMaterial}` });
+  await open.click();
+  await sheet.getByRole("button", { name: "Editar cadastro" }).click();
+  await expect(editor).toBeVisible();
+  await expect(page).toHaveURL(listUrl);
+  await editor.getByLabel("Descrição").fill("Alteração descartada");
+  await editor.getByRole("button", { name: "Cancelar" }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Editar cadastro" }).click();
+  await expect(editor.getByLabel("Descrição")).toHaveValue("");
+  await editor.getByLabel("Descrição").fill("Conferido no inventário");
+  await editor.getByRole("button", { name: "Salvar material" }).click();
+  await expect(sheet).toContainText("Conferido no inventário");
+  await expect(page).toHaveURL(listUrl);
+  await sheet.getByRole("button", { name: "Fechar" }).click();
+  await expect(open).toBeFocused();
 
   // colunas: ocultar "Valor total" vale depois de recarregar
   await page.getByRole("button", { name: "Colunas" }).click();
@@ -260,6 +292,25 @@ test("lista: filtros por estado e valor, ordem e colunas; o detalhe volta com tu
   await page.reload();
   await expect(page.getByRole("columnheader", { name: /^Valor total/ })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: /^Valor unitário/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open.scrollIntoViewIfNeeded();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await open.click();
+  await expect(sheet).toBeVisible();
+  // No celular a ficha é uma folha que sobe de baixo: largura toda, presa à borda de baixo (depois da animação), com a
+  // altura do conteúdo até 92% da tela.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box ? Math.round(box.y + box.height) : 0;
+    })
+    .toBe(844);
+  await expect.poll(async () => (await sheet.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(375);
+  await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeLessThanOrEqual(Math.ceil(844 * 0.92));
+  await expect(sheet.getByRole("button", { name: "Editar cadastro" })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole("link", { name: "Ver histórico" })).toBeInViewport({ ratio: 1 });
+  await sheet.getByRole("button", { name: "Fechar" }).click();
+  await expect(open).toBeInViewport({ ratio: 1 });
 });
 
 test("busca ampliada: acha pela família e pela etiqueta, sem diferenciar caixa", async ({ page }) => {
@@ -276,11 +327,12 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await chief.getByRole("link", { name: lotMaterial }).click();
   await expect(chief.getByText("O que você registrar vale na hora e fica para revisar")).toBeVisible();
   await chief.getByRole("button", { name: "Adicionar lote" }).click();
-  const add = chief.getByRole("dialog");
+  const add = chief.getByRole("dialog", { name: "Adicionar lote" });
   await chooseOption(chief, "Divisão", root, add);
   await add.getByLabel("Quantidade").fill("2");
   await add.getByRole("button", { name: "Adicionar" }).click();
   await expect(chief.getByText(/^(Lote adicionado|Somado ao lote igual que já existia)\.$/)).toBeVisible();
+  await chief.getByRole("link", { name: "Ver histórico" }).click();
   const history = chief.getByRole("table", { name: "Histórico de movimentações do material" });
   const mine = history.getByRole("row").nth(1); // mais novo primeiro
   await expect(mine).toContainText("Para revisar");
@@ -340,41 +392,58 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
   await expect(page.getByRole("dialog")).toContainText("Registro rápido");
 });
 
-test("lista: um botão ± na linha inclui ou remove, sem abrir o material", async ({ page }) => {
+test("ficha: inclui e retira na divisão da linha sem navegar", async ({ page }) => {
   await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
-  const stock = page.getByRole("button", { name: `Incluir ou remover: ${lotMaterial}` }).first();
-
-  await stock.click();
-  const add = page.getByRole("dialog");
-  await expect(add.getByRole("radio", { name: /Retirar/ })).toBeChecked(); // com saldo, abre em retirar
-  await add.getByRole("radio", { name: "Incluir" }).click();
+  const listUrl = page.url();
+  await page.getByRole("link", { name: lotMaterial, exact: true }).first().click();
+  const sheet = page.getByRole("dialog", { name: lotMaterial, exact: true });
+  await expect(sheet.getByRole("combobox", { name: "Divisão" })).toContainText(root);
+  await sheet.getByRole("button", { name: "Adicionar lote" }).click();
+  const add = page.getByRole("dialog", { name: "Adicionar lote" });
+  await expect(add.getByRole("combobox", { name: "Divisão" })).toContainText(root);
   await add.getByLabel("Quantidade", { exact: true }).fill("3");
-  await add.getByRole("button", { name: "Incluir" }).last().click();
+  await add.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText(/^(Lote adicionado|Somado ao lote igual que já existia)\.$/)).toBeVisible();
+  await expect(add).toHaveCount(0);
 
-  // a mesma entrada de novo soma no lote que acabou de ganhar as 3 unidades
-  await stock.click();
-  await add.getByRole("radio", { name: "Incluir" }).click();
-  await add.getByLabel("Quantidade", { exact: true }).fill("1");
-  await add.getByRole("button", { name: "Incluir" }).last().click();
-  await expect(page.getByText("Somado ao lote igual que já existia.").first()).toBeVisible();
-
-  await stock.click();
-  const out = page.getByRole("dialog");
-  const lotChoice = out.getByRole("radio", { name: /un\./ }); // cartões só quando há mais de um lote na divisão
-  if (await lotChoice.count()) await lotChoice.first().click();
+  await sheet
+    .getByRole("button", { name: /^(Dar baixa|Consumir) do lote em/ })
+    .first()
+    .click();
+  const out = page.getByRole("dialog", { name: /^(Dar baixa|Consumir):/ });
   await expect(out.getByLabel(/^Quantidade/)).toHaveValue("1");
   await chooseOption(page, "Motivo", "Perda", out);
-  await out.getByRole("button", { name: "Dar baixa" }).click();
+  await out.getByRole("button", { name: /^(Dar baixa|Consumir)$/ }).click();
   await expect(page.getByText("Baixa registrada.")).toBeVisible();
-  await page.goto("/inventario/movimentacoes?tipo=baixa");
-  await expect(
-    page
-      .getByRole("table", { name: "Movimentações do inventário" })
-      .getByRole("row")
-      .filter({ hasText: lotMaterial })
-      .first(),
-  ).toContainText("Perda");
+  await expect(page).toHaveURL(listUrl);
+});
+
+test("menu de contexto da linha: baixa e entrada na divisão, sem abrir a ficha", async ({ page }) => {
+  await page.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
+  const listUrl = page.url();
+  const line = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: lotMaterial, exact: true }) })
+    .first();
+  // Fora do link (que guarda o menu do navegador): a célula de quantidade.
+  const cell = line.getByRole("cell").last();
+  await cell.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Abrir ficha" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Abrir página do material" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^(Dar baixa|Consumir)…$/ }).click();
+  const out = page.getByRole("dialog", { name: /^(Dar baixa|Consumir):/ });
+  await expect(out).toBeVisible();
+  await expect(page.getByRole("dialog", { name: lotMaterial, exact: true })).toHaveCount(0);
+  await out.getByRole("button", { name: "Cancelar" }).click();
+  await expect(out).toHaveCount(0);
+
+  await cell.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Adicionar lote nesta divisão…" }).click();
+  const add = page.getByRole("dialog", { name: "Adicionar lote" });
+  await expect(add.getByRole("combobox", { name: "Divisão" })).toContainText(root);
+  await add.getByRole("button", { name: "Cancelar" }).click();
+  await expect(line.getByRole("link", { name: lotMaterial, exact: true })).toBeFocused();
+  await expect(page).toHaveURL(listUrl);
 });
 
 test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
@@ -382,11 +451,25 @@ test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   await viewer.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   await expect(viewer.getByRole("link", { name: lotMaterial })).toBeVisible();
   await expect(viewer.getByRole("link", { name: "Novo material" })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "Editar cadastro" })).toHaveCount(0);
   await viewer.getByRole("link", { name: lotMaterial }).click();
   await expect(viewer.getByRole("heading", { name: lotMaterial })).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Adicionar lote" })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: /^Editar lote/ })).toHaveCount(0);
   await expect(viewer.getByRole("button", { name: /ações do lote/i })).toHaveCount(0);
   await expect(viewer.getByRole("button", { name: /^Incluir ou remover/ })).toHaveCount(0);
+  await viewer.keyboard.press("Escape");
+  await viewer
+    .getByRole("row")
+    .filter({ hasText: lotMaterial })
+    .first()
+    .getByRole("cell")
+    .last()
+    .click({ button: "right" });
+  await expect(viewer.getByRole("menuitem", { name: "Abrir ficha" })).toBeVisible();
+  await expect(viewer.getByRole("menuitem", { name: /^(Dar baixa|Consumir)…$/ })).toHaveCount(0);
+  await expect(viewer.getByRole("menuitem", { name: "Editar cadastro…" })).toHaveCount(0);
+  await viewer.keyboard.press("Escape");
   await viewer.goto("/inventario/materiais/novo");
   await expect(viewer).toHaveURL(/\/inventario\/materiais$/);
   await viewer.goto("/rapido/inventario/novo");
@@ -394,4 +477,55 @@ test("consulta: só vê, sem cadastrar nem movimentar", async ({ browser }) => {
   // volta ao Início, que tem a busca geral (para consultar), mas sem o Registro rápido
   await expect(viewer.getByRole("link", { name: "Registro rápido" })).toHaveCount(0);
   await viewer.context().close();
+});
+
+test("converte saldo de lotes em peças na ficha, mantendo material, divisões, valores e histórico", async ({
+  page,
+}) => {
+  await page.goto("/inventario/materiais/novo");
+  await page.getByLabel("Nome").fill(incorrectMaterial);
+  await page.getByRole("radio", { name: /^Por quantidade/ }).click();
+  await page.getByRole("checkbox", { name: "Registrar a primeira entrada agora" }).click();
+  await chooseOption(page, "Divisão", root);
+  await page.getByLabel("Quantidade", { exact: true }).fill("2");
+  await page.getByLabel("Valor estimado (unidade)").fill("42,00");
+  await page.getByRole("button", { name: "Cadastrar material" }).click();
+  await expect(page.getByRole("heading", { name: incorrectMaterial })).toBeVisible();
+  const materialId = new URL(page.url()).pathname.split("/").at(-1)!;
+
+  await page.goto(`/inventario/materiais?q=${encodeURIComponent(incorrectMaterial)}`);
+  const listUrl = page.url();
+  await page.getByRole("link", { name: incorrectMaterial, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: incorrectMaterial, exact: true });
+  await sheet.getByRole("button", { name: "Adicionar lote" }).click();
+  const add = page.getByRole("dialog", { name: "Adicionar lote" });
+  await chooseOption(page, "Divisão", `${root} › ${sub}`, add);
+  await chooseOption(page, "Condição", "Regular", add);
+  await add.getByLabel("Valor estimado (unidade)").fill("25,00");
+  await add.getByRole("button", { name: "Adicionar" }).click();
+  await expect(add).toHaveCount(0);
+
+  await sheet.getByRole("button", { name: "Editar cadastro" }).click();
+  const edit = page.getByRole("dialog", { name: `Editar ${incorrectMaterial}` });
+  await edit.getByRole("button", { name: "Converter para controle por peça" }).click();
+  const conversion = page.getByRole("dialog", { name: "Converter para controle por peça" });
+  // A ficha atualiza o saldo depois da segunda entrada.
+  await expect(conversion).toContainText("3 peças sem etiqueta");
+  await expect(conversion).toContainText(`${root} › ${sub}`);
+  await conversion.getByRole("button", { name: "Confirmar conversão" }).click();
+  await expect(page.getByText("Material convertido. 3 peças criadas.")).toBeVisible();
+  await expect(sheet).toContainText("Por peça");
+  await expect(page).toHaveURL(listUrl);
+  await chooseOption(page, "Divisão", "Todas as divisões", sheet);
+  const units = sheet.getByRole("table", { name: "Peças do material" });
+  await expect(units.getByRole("row")).toHaveCount(4);
+  await expect(units.getByText("R$ 42,00")).toHaveCount(2);
+  await expect(units.getByText("Regular", { exact: true })).toHaveCount(1);
+  expect(psql(`select sum(quantity) from public.inventory_lots where material_id = ${literal(materialId)}`)).toBe("0");
+
+  await sheet.getByRole("link", { name: "Ver histórico" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/inventario/materiais/${materialId}`);
+  const history = page.getByRole("table", { name: "Histórico de movimentações do material" });
+  await expect(history).toContainText("Controle convertido para peça");
+  await expect(history.getByText("Entrada", { exact: true })).toHaveCount(2);
 });

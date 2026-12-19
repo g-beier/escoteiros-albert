@@ -61,8 +61,14 @@ export type RollCall = {
   sectionId: string;
   day: string;
   /** Cada jovem: a marca que a chamada grava e a que a tela mostrava (`base`, null = sem marca). */
-  cells: { associateId: string; want: "ok" | "f"; base: YouthMark | null }[];
+  cells: { associateId: string; want: RollCallMark; base: YouthMark | null }[];
 };
+
+/** Marcas que a chamada grava: OK e F pelas caixas; FJ e – ("não estava") também pelo arrastar ou pelos botões. */
+export const ROLL_CALL_MARKS = ["ok", "f", "fj", "na"] as const satisfies readonly YouthMark[];
+export type RollCallMark = (typeof ROLL_CALL_MARKS)[number];
+export const isRollCallMark = (value: unknown): value is RollCallMark =>
+  typeof value === "string" && (ROLL_CALL_MARKS as readonly string[]).includes(value);
 
 /** Período de atividades dos jovens no ano: primeiro e último sábado mostrados na grade. */
 export type AttendancePeriod = { startsOn: string; endsOn: string };

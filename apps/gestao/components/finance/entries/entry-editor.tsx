@@ -311,10 +311,24 @@ export function EntryLink({
  * Marca do lançamento para revisar (registro rápido, Colaborador ou sinalizado): some ao marcar revisado na lista e
  * aparece ao sinalizar em lote, sem recarregar.
  */
-export function ReviewMark({ entryId, status }: { entryId: string; status?: string }) {
+/**
+ * Selo "Revisar" de um lançamento para revisar. `compact` = só um ponto, para colunas estreitas de largura fixa
+ * (a Data do Detalhamento quando a coluna Lançamento está escondida), onde o selo inteiro passaria por cima da
+ * coluna seguinte.
+ */
+export function ReviewMark({ entryId, status, compact }: { entryId: string; status?: string; compact?: boolean }) {
   const { overrides } = useList();
   const reviewed = overrides[entryId]?.reviewed ?? status !== "para_revisar";
   if (reviewed) return null;
+  if (compact)
+    return (
+      <span
+        className="ml-1.5 inline-block size-2 shrink-0 rounded-full bg-warning"
+        title="Para revisar: abra o lançamento para ver o motivo"
+      >
+        <span className="sr-only">Para revisar</span>
+      </span>
+    );
   return (
     <Badge variant="caution" className="ml-1.5 align-middle" title="Para revisar: abra o lançamento para ver o motivo">
       Revisar

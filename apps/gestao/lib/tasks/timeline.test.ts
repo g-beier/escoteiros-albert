@@ -11,7 +11,8 @@ import {
   superSaturdays,
 } from "@/lib/tasks/timeline";
 import { optionsLabel } from "@/lib/tasks/dates";
-import { eventDatesLabel } from "@/lib/tasks/labels";
+import { eventDatesLabel, sectionFill } from "@/lib/tasks/labels";
+import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@/lib/fill-colors";
 
 const organizer = (id: string, position: number, commemorative = false): Organizer => ({
   id,
@@ -49,6 +50,7 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   parts: [],
   toReview: false,
   outcome: null,
+  color: null,
 });
 
 const plan = { year: 2027, startsOn: "2026-11-01" };
@@ -130,6 +132,38 @@ describe("faixas", () => {
     // nome longo sem preparação: o bloco cresce para a esquerda e o item começa antes
     const fax = rows.find((r) => r.organizer.id === "dir")!.lanes[0][0];
     expect(fax.blockStart).toBe(fax.end);
+  });
+});
+
+describe("cor do evento", () => {
+  const columns = timelineColumns(plan);
+  const dme = { label: "DME", color: "azul", sectionId: null };
+  const cla = { label: "Clã", color: null, sectionId: "sec-cla" };
+  const fillOf = (responsibles: unknown[], color: EventRow["color"] = null) => {
+    const prep = {
+      id: "t",
+      kind: "evento",
+      eventId: "mut",
+      startsOn: "2027-01-01",
+      responsibles,
+    } as unknown as TaskRow;
+    const [row] = timelineRows({
+      columns,
+      organizers: [organizer("geas", 0)],
+      events: [{ ...event("mut", "2027-03-06"), color }],
+      tasks: [prep],
+      branchOf: (id) => (id === "sec-cla" ? "pioneiro" : null),
+    });
+    return row.lanes[0][0].fill;
+  };
+
+  it("vale o primeiro responsável, na ordem escolhida", () => {
+    expect(fillOf([dme, cla])).toBe(AREA_COLOR_FILL.azul);
+    expect(fillOf([cla, dme])).toBe(sectionFill("pioneiro"));
+  });
+
+  it("a cor escolhida no evento vence o responsável", () => {
+    expect(fillOf([cla, dme], "lilas")).toBe(AREA_COLOR_FILL.lilas);
   });
 });
 

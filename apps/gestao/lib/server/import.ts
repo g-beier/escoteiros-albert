@@ -104,7 +104,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
           join public.sections s on s.id = p.section_id where s.group_id = ${groupId} order by p.name`,
       sql`select id, name, nickname, birth_date as birth, branch::text as branch, section_id as "sectionId", patrol_id as "patrolId",
             registration::text as registration, joined_on as joined, promise_date as promise, active,
-            case when active then null else left_on end as left, notes, transition_started_on as "transitionStarted"
+            case when active then null else left_on end as left, notes, transition_started_on as "transitionStarted",
+            (select a.definitive_on from public.associates a where a.id = associate_profile_rows.id) as "definitiveOn"
           from public.associate_profile_rows where group_id = ${groupId} order by name limit 20000`,
       sql`select id, associate_id as "associateId", kind::text as kind, title, section_id as "sectionId", started_on as started,
             ended_on as ended, elected
@@ -113,7 +114,8 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select id, associate_id as "associateId", relative_id as "relativeId", kinship::text as kinship, kinship_note as "kinshipNote", legal, financial
           from public.relative_links where group_id = ${groupId} limit 40000`,
       sql`select i.id, i.name, i.kind::text as kind, i.directorate::text as directorate, i.value_kind::text as "valueKind",
-            i.validity_months as "validityMonths", i.remove_on_leave as "removeOnLeave", i.active,
+            i.validity_months as "validityMonths", i.remove_on_leave as "removeOnLeave",
+            i.removal_hint as "removalHint", i.removal_url as "removalUrl", i.active,
             (row_number() over (partition by i.directorate order by i.position, i.name))::int as position,
             coalesce((select jsonb_object_agg(a.audience::text, a.initial_status::text) from public.control_item_audiences a where a.item_id = i.id), '{}') as audiences
           from public.control_items i where i.group_id = ${groupId} order by i.directorate, i.position`,
@@ -278,7 +280,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           order by starts_on, position) from public.task_event_parts where event_id = e.id), '[]'),
         'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', starts_on, 'endsOn', ends_on) order by starts_on)
           from public.task_event_alternatives where event_id = e.id), '[]'),
-        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome))
+        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color))
         from public.task_events e where e.group_id = ${groupId}), '{}') as events,
       coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending`,
     ),
@@ -376,6 +378,7 @@ export async function exportPeople(db: Db, groupId: string) {
     (sql) => sql`
     select r.id, r.name, r.nickname, r.birth_date, r.branch::text as branch, r.section, r.patrol, r.registration::text as registration,
       r.joined_on, r.promise_date, r.active, r.left_on, r.notes, r.transition_started_on,
+      (select a.definitive_on from public.associates a where a.id = r.id) as definitive_on,
       case when not r.active then (select m.reason from public.associate_movements m where m.associate_id = r.id and m.kind = 'saida'
         order by m.movement_date desc, m.created_at desc limit 1) end as left_reason
     from public.associate_profile_rows r where r.group_id = ${groupId} order by r.name limit 20000`,
@@ -496,7 +499,7 @@ export async function exportDivisions(db: Db, groupId: string) {
   return rows<DivisionExport>(
     db,
     (sql) => sql`
-    select p.path, l.description, l.active from public.inventory_location_paths p join public.inventory_locations l on l.id = p.id
+    select p.path, l.description, l.active, l.color from public.inventory_location_paths p join public.inventory_locations l on l.id = p.id
     where p.group_id = ${groupId} order by p.sort_key`,
   );
 }

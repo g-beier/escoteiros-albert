@@ -80,6 +80,13 @@ export function timestampBR(value: string) {
   );
 }
 
+/** Hora (timestamptz) no fuso de São Paulo: "14:32". */
+export function timeBR(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", timeStyle: "short" }).format(
+    new Date(value),
+  );
+}
+
 /** Dias até a validade (negativo = vencido), a partir de hoje em São Paulo. */
 export function daysUntil(date: string) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });

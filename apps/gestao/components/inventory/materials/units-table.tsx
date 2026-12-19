@@ -2,7 +2,7 @@
 
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { useState } from "react";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
@@ -103,11 +103,13 @@ export function AddUnitButton({
   locations,
   nextTag,
   familyCode,
+  locationId,
 }: {
   materialId: string;
   locations: Option[];
   nextTag: string | null;
   familyCode: string | null;
+  locationId?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -125,7 +127,7 @@ export function AddUnitButton({
           submitLabel="Adicionar"
           hidden={{ materialId }}
         >
-          <LocationField id="unit-new-location" locations={locations} />
+          <LocationField id="unit-new-location" locations={locations} defaultValue={locationId} />
           <IdentityFields prefix="unit-new" nextTag={nextTag} familyCode={familyCode} />
           <ConditionField id="unit-new-condition" defaultValue="bom" />
           <EntryFields prefix="unit-new" valueLabel="Valor estimado" />
@@ -142,6 +144,7 @@ export function UnitsTable({
   canEdit,
   nextTag,
   familyCode,
+  showLocation = true,
 }: {
   materialId: string;
   units: UnitRow[];
@@ -149,6 +152,8 @@ export function UnitsTable({
   canEdit: boolean;
   nextTag: string | null;
   familyCode: string | null;
+  /** Sem a coluna Divisão quando a lista já é de uma divisão só (ficha filtrada). */
+  showLocation?: boolean;
 }) {
   const [active, setActive] = useState<{ mode: Mode; unit: UnitRow } | null>(null);
   const close = (open: boolean) => {
@@ -174,25 +179,64 @@ export function UnitsTable({
   const current = units.filter((row) => !row.written_off_at);
   const writtenOff = units.filter((row) => row.written_off_at);
   const label = (row: UnitRow) => row.tag ?? row.legacy_code ?? "peça sem etiqueta";
+  /** Descrição, notas, origem e data numa linha; a data não se separa da palavra anterior (espaço inquebrável). */
+  const descriptionOf = (row: UnitRow) =>
+    [
+      row.description,
+      row.notes,
+      row.origin !== "nao_informada" && ORIGIN_LABELS[row.origin],
+      row.acquired_on && dateBR(row.acquired_on),
+    ]
+      .filter(Boolean)
+      .join(" · ")
+      .replace(/ (\d{2}\/\d{2}\/\d{4})/g, "\u00a0$1");
+  // Colunas vazias em todas as peças saem: a descrição, que é como se reconhece a peça, ganha o espaço.
+  const show = {
+    legacy: current.some((row) => row.legacy_code),
+    condition: current.some((row) => row.condition),
+    value: current.some((row) => row.unit_value_cents != null),
+  };
 
   return (
     <>
       {current.length === 0 ? (
         <EmptyState title="Nenhuma peça cadastrada." />
       ) : (
-        <div className="overflow-x-auto">
-          <Table className="min-w-[860px]">
+        <>
+          {/* Celular: lista empilhada (etiqueta, condição, descrição); a tabela só a partir de `sm`. */}
+          <ul className="m-0 list-none divide-y p-0 sm:hidden" aria-label="Peças do material">
+            {current.map((row) => (
+              <li key={row.id} className="flex items-start gap-3 px-4 py-3">
+                <div className="grid min-w-0 flex-1 gap-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="num text-sm font-semibold">
+                      {row.tag ?? <span className="font-normal text-muted-foreground">sem etiqueta</span>}
+                    </span>
+                    {row.legacy_code && <span className="num text-xs text-muted-foreground">{row.legacy_code}</span>}
+                    {row.condition && <ConditionPill condition={row.condition} />}
+                  </div>
+                  {(descriptionOf(row) || showLocation) && (
+                    <p className="m-0 text-xs [text-wrap:pretty] text-muted-foreground">
+                      {[showLocation && row.path, descriptionOf(row)].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </div>
+                {canEdit && <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />}
+              </li>
+            ))}
+          </ul>
+          <Table containerClassName="max-sm:hidden sm:overflow-visible">
             <TableCaption className="sr-only">Peças do material</TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn("w-36")}>Etiqueta</TableHead>
-                <TableHead className={cn("w-24")}>Cód. antigo</TableHead>
-                <TableHead>Divisão</TableHead>
-                <TableHead className={cn("w-32")}>Condição</TableHead>
-                <TableHead className={cn("w-28 text-right")}>Valor</TableHead>
+                {show.legacy && <TableHead className={cn("w-24")}>Cód. antigo</TableHead>}
+                {showLocation && <TableHead className={cn("min-w-44")}>Divisão</TableHead>}
+                {show.condition && <TableHead className={cn("w-32")}>Condição</TableHead>}
+                {show.value && <TableHead className={cn("w-28 text-right")}>Valor</TableHead>}
                 <TableHead>Descrição</TableHead>
                 {canEdit && (
-                  <TableHead className={cn("w-12")}>
+                  <TableHead className={cn("w-20")}>
                     <span className="sr-only">Ações</span>
                   </TableHead>
                 )}
@@ -204,40 +248,50 @@ export function UnitsTable({
                   <TableCell className={cn("num font-semibold")}>
                     {row.tag ?? <span className="font-normal text-muted-foreground">sem etiqueta</span>}
                   </TableCell>
-                  <TableCell className={cn("num")}>
-                    {row.legacy_code ?? <span className="text-muted-foreground">—</span>}
-                  </TableCell>
-                  <TableCell className={cn("whitespace-normal")}>{row.path}</TableCell>
-                  <TableCell>
-                    <ConditionPill condition={row.condition} />
-                  </TableCell>
-                  <TableCell className={cn("text-right num")}>
-                    {row.unit_value_cents != null ? (
-                      formatCents(row.unit_value_cents)
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className={cn("max-w-80 whitespace-normal text-muted-foreground")}>
-                    {[
-                      row.description,
-                      row.notes,
-                      row.origin !== "nao_informada" && ORIGIN_LABELS[row.origin],
-                      row.acquired_on && dateBR(row.acquired_on),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "—"}
+                  {show.legacy && (
+                    <TableCell className={cn("num")}>
+                      {row.legacy_code ?? <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                  )}
+                  {showLocation && <TableCell className={cn("whitespace-normal")}>{row.path}</TableCell>}
+                  {show.condition && (
+                    <TableCell>
+                      <ConditionPill condition={row.condition} />
+                    </TableCell>
+                  )}
+                  {show.value && (
+                    <TableCell className={cn("text-right num")}>
+                      {row.unit_value_cents != null ? (
+                        formatCents(row.unit_value_cents)
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  )}
+                  <TableCell className={cn("[text-wrap:pretty] whitespace-normal text-muted-foreground")}>
+                    {descriptionOf(row) || "—"}
                   </TableCell>
                   {canEdit && (
                     <TableCell>
-                      <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />
+                      <span className="flex items-center justify-end gap-1">
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title="Editar peça"
+                          onClick={() => setActive({ mode: "edit", unit: row })}
+                          aria-label={`Editar peça: ${label(row)}`}
+                        >
+                          <IconPencil aria-hidden />
+                        </Button>
+                        <RowActionsButton groups={unitActions(row)} label={`Ações da ${label(row)}`} />
+                      </span>
                     </TableCell>
                   )}
                 </RowContextMenu>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </>
       )}
 
       {writtenOff.length > 0 && (

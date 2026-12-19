@@ -55,6 +55,25 @@
   }
 }
 
+/* Registro rápido da frequência: a marca "pula" ao mudar pelo arrastar (components/associates/attendance/quick-attendance.tsx). */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .geas-mark-pop {
+      animation: geas-mark-pop 260ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+    }
+  }
+  @keyframes geas-mark-pop {
+    0% {
+      scale: 0.6;
+      opacity: 0.4;
+    }
+    100% {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+}
+
 /* Procedimentos (POPs, /pops/<slug>): texto do Markdown (lib/pops.ts). Selecionável, ao contrário do resto do app.
    Página de registro: seções (h2) são faixas com régua, como os cabeçalhos de tabela; passos (h3) são o título forte. */
 @layer components {
@@ -178,6 +197,8 @@
     }
     & table {
       width: 100%;
+      /* a regra antiga das tabelas (min-width 720px) passava da medida do texto e invadia o índice */
+      min-width: 0;
       border-collapse: collapse;
       font-size: 0.9em;
     }
@@ -204,6 +225,15 @@
       letter-spacing: -0.02em;
     }
     /* o cabeçalho do app continua rolando com a página, como nas outras telas (lá o hidden o impede de grudar) */
+    & .geas-header {
+      position: relative;
+    }
+  }
+
+  /* Rodapé que gruda na base da tela dentro da página (confirmação da importação do extrato): o overflow hidden do
+     `.shell` vira contêiner de rolagem e impede o sticky; clip corta igual sem isso. */
+  .shell:has([data-sticky-footer]) {
+    overflow: clip;
     & .geas-header {
       position: relative;
     }

@@ -1,9 +1,9 @@
-import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import { notFound } from "next/navigation";
-import { PageBody, PageHeader } from "@geas/ui";
-import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
+import { PageBody } from "@geas/ui";
+import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/section-card";
+import { AssociateFact, AssociatePageHeader } from "@/components/associates/associate-page-header";
 import { AppHeader } from "@/components/associates/app-header";
-import { barRange, StarsByBranch } from "@/components/associates/life/life-card";
+import { barRange, MissingPromise, StarsByBranch } from "@/components/associates/life/life-card";
 import { LifeBar, LifeLegend } from "@/components/associates/life/life-bar";
 import {
   AddEventButton,
@@ -82,37 +82,25 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
     <div className="shell">
       <AppHeader current={`/associados/${id}/vida-escoteira`} member={member} />
       <PageBody width="narrow">
-        <PageHeader
-          title="Vida escoteira"
-          crumbs={[
-            { label: "Associados", href: "/associados" },
-            { label: titleCasePt(associate.name), href: `/associados/${id}` },
-            { label: "Vida escoteira" },
-          ]}
-          description={upperCaseName(associate.name)}
-        >
-          <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 text-xs">
-            <Fact label="Promessa">
+        <AssociatePageHeader associate={associate} view="vida-escoteira">
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4 lg:grid-cols-5">
+            <AssociateFact label="Promessa">
               <span className="num">{associate.promise_date ? dateBR(associate.promise_date) : "—"}</span>
-            </Fact>
-            <Fact label="Tempo de atividade">{yearsLabel(summary.years)}</Fact>
-            <Fact label="Estrelas">{starsLabel(summary.years)}</Fact>
+            </AssociateFact>
+            <AssociateFact label="Tempo de atividade">{yearsLabel(summary.years)}</AssociateFact>
+            <AssociateFact label="Estrelas conquistadas">{starsLabel(summary.years)}</AssociateFact>
             {summary.next && (
-              <Fact label="Próxima estrela">
+              <AssociateFact label="Próxima estrela">
                 <span className="num">
                   {summary.next.n}ª em {dateBR(summary.next.dueOn)}
                 </span>
-              </Fact>
+              </AssociateFact>
             )}
-            {summary.hasGaps && <Fact label="Lacunas">Sim</Fact>}
+            {summary.hasGaps && <AssociateFact label="Lacunas">Sim</AssociateFact>}
           </dl>
-        </PageHeader>
+        </AssociatePageHeader>
 
-        {!associate.promise_date && (
-          <p className="m-0 rounded-lg border border-caution/40 bg-caution-soft px-4 py-3 text-sm">
-            Sem data de promessa: a contagem começa na promessa. Informe-a na edição do cadastro.
-          </p>
-        )}
+        {!associate.promise_date && <MissingPromise associateId={id} canWrite={member.associates.canWrite} />}
         {summary.pending && (
           <StarNotice
             associateId={id}
@@ -125,9 +113,10 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
         {mismatch && <MismatchNotice associateId={id} mismatch={mismatch} canEdit={canEdit} today={today} />}
 
         {data.periods.length > 0 && (
-          <SectionCard>
-            <div className="grid gap-3 px-4 py-4">
-              <div className="flex items-center gap-3 num text-[11px] text-muted-foreground">
+          <SectionCard aria-labelledby="life-overview-title">
+            <SectionHeader title="Resumo da atividade" titleId="life-overview-title" />
+            <SectionBody>
+              <div className="flex items-center gap-3 num text-xs text-muted-foreground">
                 <span>{from.slice(0, 4)}</span>
                 <LifeBar
                   today={today}
@@ -145,7 +134,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                 <LifeLegend branches={data.periods.map((p) => p.branch)} />
                 <StarsByBranch byBranch={summary.byBranch} />
               </div>
-            </div>
+            </SectionBody>
           </SectionCard>
         )}
 
@@ -174,15 +163,6 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
         <StarsEditor associateId={id} stars={summary.stars} canEdit={canEdit} today={today} />
         <NotesEditor associateId={id} notes={data.notes} canEdit={canEdit} />
       </PageBody>
-    </div>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
-      <dd className="m-0">{children}</dd>
     </div>
   );
 }

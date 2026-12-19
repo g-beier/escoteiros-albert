@@ -1,3 +1,4 @@
+import type { FillColor } from "@/lib/fill-colors";
 import type { Option } from "@geas/ui/components/option-controls";
 
 // Divisões em árvore (inventory_location_paths), na ordem escolhida pelo gestor (034).
@@ -12,7 +13,20 @@ export type LocationPath = {
   ancestors: string[];
   /** Posições do caminho, da raiz até a divisão (ordem escolhida pelo gestor). */
   sort_key: number[];
+  /** Cor escolhida para esta divisão; vazia = herda a de cima (`locationColor`). */
+  color: FillColor | null;
 };
+
+/** Cor que vale para a divisão: a dela, senão a da superior mais próxima com cor; null = nenhuma (cinza no PDF). */
+export function locationColor(paths: Pick<LocationPath, "id" | "ancestors" | "color">[], id: string): FillColor | null {
+  const byId = new Map(paths.map((row) => [row.id, row]));
+  const ancestors = byId.get(id)?.ancestors ?? [];
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const color = byId.get(ancestors[i])?.color;
+    if (color) return color;
+  }
+  return null;
+}
 
 /** Ordem da árvore escolhida pelo gestor: compara as posições do caminho; pai sempre antes dos filhos. */
 export function treeOrder(a: Pick<LocationPath, "sort_key" | "path">, b: Pick<LocationPath, "sort_key" | "path">) {

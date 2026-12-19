@@ -1,0 +1,49 @@
+import { redirect } from "next/navigation";
+import { PageBody, PageHeader } from "@geas/ui";
+import { AppHeader } from "@/components/associates/app-header";
+import { NewEnrollmentWizard } from "@/components/associates/enrollment/new-enrollment";
+import { SetupNeeded } from "@/components/shell/setup-needed";
+import { todayISO } from "@/lib/associates/model";
+import { people, quarantinedNames } from "@/lib/server/associates/enrollment";
+import { list as listRelatives } from "@/lib/server/associates/relatives";
+import * as sections from "@/lib/server/associates/sections";
+import { moduleEditorNames, pageSession } from "@/lib/server/session";
+
+/** Assistente do POP 01 – nova inscrição de jovem (ao lado do "Novo associado", que segue para adultos e correções). */
+export default async function NewEnrollmentPage() {
+  const { user, member } = await pageSession();
+  if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.associates.canWrite) redirect("/associados");
+  const { db, groupId } = member;
+  const [catalog, counts, everyone, quarantined, relatives, editors] = await Promise.all([
+    sections.catalog(db, groupId),
+    sections.activeCounts(db, groupId),
+    people(db, groupId),
+    quarantinedNames(db, groupId),
+    listRelatives(db, groupId),
+    member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+  ]);
+  return (
+    <div className="shell">
+      <AppHeader current="/associados" member={member} />
+      <PageBody>
+        <PageHeader
+          title="Inscrição de jovem"
+          crumbs={[{ label: "Associados", href: "/associados" }, { label: "Inscrição de jovem" }]}
+          description="Passo a passo do POP 01: conversas, documentos e o que já vai para o sistema."
+        />
+        <NewEnrollmentWizard
+          today={todayISO()}
+          sections={catalog.sections}
+          patrols={catalog.patrols}
+          counts={counts.youth}
+          people={everyone}
+          quarantined={quarantined}
+          relatives={relatives}
+          canEditControl={member.associates.canReview}
+          editors={editors}
+        />
+      </PageBody>
+    </div>
+  );
+}

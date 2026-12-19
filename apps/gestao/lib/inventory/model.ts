@@ -1,3 +1,4 @@
+import type { FillColor } from "@/lib/fill-colors";
 import type {
   Condition,
   MovementChannel,
@@ -198,6 +199,16 @@ export type FamilyItem = {
 };
 
 /** Divisão na tela de Configurações: árvore, descrição e quanto material há nela. */
+/** Material com o mesmo controle (ou o mesmo nome), oferecido para unificar. */
+export type MergeCandidate = {
+  id: string;
+  name: string;
+  tracking: Tracking;
+  quantity: number;
+  family_name: string | null;
+  active: boolean;
+};
+
 export type LocationItem = {
   id: string;
   parentId: string | null;
@@ -213,6 +224,9 @@ export type LocationItem = {
   total: number;
   /** Já guardou material (lotes, peças, contagens ou movimentações): não se exclui, só se inativa. */
   history: boolean;
+  /** Cor escolhida (vazia = herda) e a que vale, herdada da superior (folha de conferência). */
+  color: FillColor | null;
+  effectiveColor: FillColor | null;
 };
 
 // Entradas das funções de escrita (já validadas pela action).

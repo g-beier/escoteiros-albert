@@ -27,6 +27,8 @@ export type StatePerson = {
   notes: string | null;
   /** Início da transição de ramo (050). */
   transitionStarted?: string | null;
+  /** Dia em que o registro passou a definitivo (mensalidades contam a partir do mês). */
+  definitiveOn?: string | null;
 };
 
 export type StateFunction = {
@@ -60,6 +62,8 @@ export type StateItem = {
   valueKind: string;
   validityMonths: number | null;
   removeOnLeave: boolean;
+  removalHint: string | null;
+  removalUrl: string | null;
   active: boolean;
   /** Posição na diretoria (1 = primeiro). */
   position?: number;
@@ -217,6 +221,8 @@ export type StateTaskEvent = {
   alternatives?: { startsOn: string; endsOn: string | null }[];
   pendingFields?: string[];
   outcome?: string | null;
+  /** Cor no Calendário escolhida no evento (null = a do responsável). */
+  color?: string | null;
 };
 export type StateTask = {
   id: string;

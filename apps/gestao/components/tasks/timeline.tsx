@@ -3,7 +3,7 @@ import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName } from "@/lib/tasks/dates";
-import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
+import type { PlanMonth } from "@/lib/tasks/model";
 import {
   monthBands,
   monthSpans,
@@ -195,7 +195,7 @@ export function Timeline({
             </div>
             {lanes.map((lane, laneIndex) =>
               lane.map((item) => {
-                const fill = item.sectionIds.length ? sectionFill(item.sectionIds[0]) : AREA_COLOR_FILL.azul;
+                const fill = item.fill;
                 const gridRow = first + laneIndex;
                 return (
                   <Fragment key={item.id}>

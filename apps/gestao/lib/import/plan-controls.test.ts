@@ -36,6 +36,8 @@ const item = (
   valueKind,
   validityMonths: null,
   removeOnLeave: false,
+  removalHint: null,
+  removalUrl: null,
   active,
   audiences,
 });

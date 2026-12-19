@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "@geas/ui/components/button";
+import { Button, buttonVariants } from "@geas/ui/components/button";
+import { cn } from "@geas/ui/lib/utils";
+import { Link } from "@geas/ui/components/link";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import {
   Field as ChoiceField,
@@ -16,8 +18,9 @@ import { Label } from "@geas/ui/components/label";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { Textarea } from "@geas/ui/components/textarea";
-import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
-import { saveMaterial } from "@/app/(inventario)/inventario/materiais/actions";
+import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { saveMaterial, type MaterialSaveResult } from "@/app/(inventario)/inventario/materiais/actions";
+import { DuplicateNotice } from "./merge-material";
 import type { MaterialDefaults } from "@/lib/inventory/model";
 import type { Tracking } from "@/lib/inventory/vocabulary";
 import { ConditionField, Field, LocationField, SelectField } from "./fields";
@@ -55,15 +58,35 @@ export function MaterialForm({
   material,
   hasStock = false,
   back,
+  cancelHref,
+  onCancel,
+  onSaved,
+  onConvert,
 }: {
   families: Option[];
   locations?: Option[];
   material?: MaterialDefaults;
   hasStock?: boolean;
-  /** Lista com filtros para onde o detalhe volta depois de salvar (`voltar`). */
+  /** Lista com os filtros de origem. */
   back?: string;
+  cancelHref?: string;
+  onCancel?: () => void;
+  onSaved?: (message: string) => void | Promise<void>;
+  onConvert?: () => void;
 }) {
-  const [state, action, pending] = useActionState(saveMaterial, {} as ActionResult);
+  async function saveInline(previous: MaterialSaveResult, data: FormData): Promise<MaterialSaveResult> {
+    data.set("inline", "1");
+    const result = await saveMaterial(previous, data);
+    if (onSaved && result.success) {
+      await onSaved(result.success);
+      return {};
+    }
+    return result;
+  }
+  const [state, action, pending] = useActionState<MaterialSaveResult, FormData>(
+    onSaved ? saveInline : saveMaterial,
+    {},
+  );
   useActionToast(state);
   const [familyId, setFamilyId] = useState(material?.family_id ?? "");
   const [tracking, setTracking] = useState<string>(material?.tracking ?? "");
@@ -85,9 +108,17 @@ export function MaterialForm({
           minLength={2}
           maxLength={120}
           defaultValue={material?.name}
+          data-autofocus=""
           placeholder="Ex.: Barraca iglu 4 pessoas"
         />
       </Field>
+      {state.duplicate && (
+        <DuplicateNotice
+          duplicate={state.duplicate}
+          material={material ? { id: material.id, name: material.name } : undefined}
+          back={back}
+        />
+      )}
 
       {/* Fora do fieldset: um fieldset desabilitado não envia os campos de dentro, nem os ocultos. */}
       <input type="hidden" name="tracking" value={tracking} />
@@ -103,7 +134,11 @@ export function MaterialForm({
             <FieldLabel
               key={choice.value}
               htmlFor={`material-tracking-${choice.value}`}
-              className="has-data-checked:border-primary"
+              className={cn(
+                "has-data-checked:border-primary",
+                // Com estoque o controle não muda: a outra opção aparece apagada, sem cara de clicável.
+                hasStock && choice.value !== tracking && "cursor-not-allowed opacity-50",
+              )}
             >
               <ChoiceField orientation="horizontal">
                 <FieldContent>
@@ -116,10 +151,21 @@ export function MaterialForm({
             </FieldLabel>
           ))}
         </RadioGroup>
-        {hasStock && (
-          <span className="text-xs text-muted-foreground">Não muda depois que o material tem lotes ou peças.</span>
+        {hasStock && !onConvert && (
+          <span className="text-xs text-muted-foreground">O controle está vinculado aos registros de estoque.</span>
         )}
       </fieldset>
+      {/* Fora do fieldset desabilitado (senão o botão também desabilita), mas colado nele. */}
+      {onConvert && (
+        <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-muted px-3 py-2">
+          <span className="text-xs text-muted-foreground">
+            Já tem saldo em lotes. Para controlar por peça, converta o saldo.
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={onConvert} disabled={pending}>
+            Converter para controle por peça
+          </Button>
+        </div>
+      )}
 
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <Field id="material-family" label="Família">
@@ -245,7 +291,17 @@ export function MaterialForm({
         </section>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+            Cancelar
+          </Button>
+        )}
+        {cancelHref && !pending && (
+          <Link href={cancelHref} replace className={buttonVariants({ variant: "outline" })}>
+            Cancelar
+          </Link>
+        )}
         <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : material ? "Salvar material" : "Cadastrar material"}
         </Button>

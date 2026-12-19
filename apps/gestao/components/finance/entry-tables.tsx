@@ -16,7 +16,7 @@ import { Checkbox } from "@geas/ui/components/checkbox";
 import { useHiddenColumns } from "@/components/finance/entries/columns";
 import type { EntryColumnId } from "@/lib/finance/entry-columns";
 import { Label } from "@geas/ui/components/label";
-import { dateBR, money } from "@/lib/format";
+import { dateBR, money, timeBR } from "@/lib/format";
 import { cn } from "@geas/ui/lib/utils";
 import { Link } from "@geas/ui/components/link";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +36,9 @@ export type { SplitRow, LedgerRow };
 const cell = "px-2.5 py-1 align-middle whitespace-nowrap";
 
 /** Texto da célula numa linha só: ocupa a largura da coluna e só é cortado (com reticências) quando não cabe. */
+/** Dica da Data: a hora do movimento no extrato, quando o banco informou. */
+const bankTimeTitle = (time: string | null | undefined) => (time ? `No extrato às ${timeBR(time)}` : undefined);
+
 function Clip({ text }: { text: string | null | undefined }) {
   return text ? (
     <span className="block truncate" title={text} data-copy>
@@ -164,7 +167,8 @@ const LEDGER_COLUMNS: Column[] = [
   { label: "Valor", width: 112, className: "text-right" },
 ];
 const SPLIT_COLUMNS: Column[] = [
-  { label: "Data", width: 96 },
+  // sem a coluna Lançamento (o padrão), a Data leva o ponto de "para revisar" (`ReviewMark compact`)
+  { label: "Data", width: 112 },
   { label: "Lançamento", id: "lancamento", text: (row) => ("entry_name" in row ? row.entry_name : null) },
   { label: "Conta", width: 144, id: "conta" },
   { label: "Forma pgto", width: 128, id: "forma" },
@@ -467,7 +471,9 @@ const LedgerLine = memo(function LedgerLine({
           <SelectRow row={row} />
         </TableCell>
       )}
-      <TableCell className={cn(cell, "num whitespace-nowrap")}>{dateBR(row.entry_date)}</TableCell>
+      <TableCell className={cn(cell, "num whitespace-nowrap")} title={bankTimeTitle(row.bank_time)}>
+        {dateBR(row.entry_date)}
+      </TableCell>
       <TableCell className={cell} title={row.name}>
         <span className="flex min-w-0 items-center">
           <EntryLink entryId={row.entry_id} className="min-w-0 truncate">
@@ -532,7 +538,7 @@ const SplitLine = memo(function SplitLine({
           <SelectRow row={row} />
         </TableCell>
       )}
-      <TableCell className={cn(cell, "num whitespace-nowrap")}>
+      <TableCell className={cn(cell, "num whitespace-nowrap")} title={bankTimeTitle(row.bank_time)}>
         {show("lancamento") ? (
           dateBR(row.entry_date)
         ) : (
@@ -540,7 +546,7 @@ const SplitLine = memo(function SplitLine({
             <EntryLink entryId={row.entry_id} aria-label={row.entry_name}>
               {dateBR(row.entry_date)}
             </EntryLink>
-            {!continued && <ReviewMark entryId={row.entry_id} status={row.review_status} />}
+            {!continued && <ReviewMark entryId={row.entry_id} status={row.review_status} compact />}
           </span>
         )}
       </TableCell>

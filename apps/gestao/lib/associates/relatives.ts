@@ -1,3 +1,4 @@
+import { upperCaseName } from "@geas/ui/lib/text";
 import type { MatrixPerson } from "./controls";
 
 // Familiares dos jovens (041): mãe, pai ou outro (irmã, avó…), com os papéis de responsável legal e financeiro.
@@ -145,4 +146,38 @@ export function relativeHomes(
 function compare(a: number[], b: number[]) {
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
+}
+
+/** Opção do seletor "Familiar já cadastrado" no cadastro de um jovem (novo associado e assistente do POP 01). */
+export type FamilyChoice = { value: string; label: string; kind: "familiar" | "associado" };
+
+/**
+ * Familiares já cadastrados e, depois, associados ativos que ainda não são familiar de ninguém (`a:<id>`: a mãe
+ * escotista cujo primeiro filho chega à idade). Quem já é familiar aparece uma vez só, como familiar.
+ */
+export function familyChoices(
+  relatives: Pick<Relative, "id" | "name" | "associate_id">[],
+  associates: { id: string; name: string; active: boolean; branch: string }[],
+  exclude: string | null = null,
+): FamilyChoice[] {
+  const asRelative = new Set(relatives.map((r) => r.associate_id).filter(Boolean));
+  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "pt-BR");
+  return [
+    ...relatives
+      .filter((r) => !exclude || r.associate_id !== exclude)
+      .map((r) => ({
+        value: r.id,
+        label: `${upperCaseName(r.name)}${r.associate_id ? " · associado" : ""}`,
+        kind: "familiar" as const,
+      }))
+      .sort(byName),
+    ...associates
+      .filter((a) => a.active && a.id !== exclude && !asRelative.has(a.id))
+      .map((a) => ({
+        value: `a:${a.id}`,
+        label: `${upperCaseName(a.name)} · associado${a.branch === "adulto" ? "" : " (jovem)"}`,
+        kind: "associado" as const,
+      }))
+      .sort(byName),
+  ];
 }

@@ -1,70 +1,160 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { loadRowLots } from "@/app/(inventario)/inventario/materiais/actions";
-import { RowStockDialog, type WithdrawLot } from "./withdraw";
+import { loadMaterialSheet } from "@/app/(inventario)/inventario/materiais/actions";
+import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
+import { withBack } from "@/lib/inventory/material-list";
+import { MaterialSheet, type SheetData, type SheetView } from "./material-sheet";
+import { AddLotDialog, WithdrawDialog, withdrawLabel } from "./withdraw";
+
+/** O que a linha abre: a ficha (numa vista) ou, direto do menu de contexto, a baixa ou a entrada de um lote. */
+type Intent = SheetView | "withdraw" | "addLot";
 
 type Target = {
   materialId: string;
-  materialName: string;
-  consumable: boolean;
   locationId: string;
-  locationPath: string;
-  lots: WithdrawLot[];
+  trigger: HTMLElement;
+  intent: Intent;
 };
 
 /**
- * Botões ± da lista de Materiais com um só ouvinte de clique (delegado). Os botões (`button[data-stock]`) são
- * renderizados no servidor, sem dados nem handler; a linha (`<tr>`) leva o material e a divisão em `data-*`
- * (`data-m`, `data-l`, `data-name`, `data-path`, `data-cons`). Os lotes da linha vêm do servidor ao clicar, e não no
- * HTML de cada linha (era a maior parte do peso da página, junto com as classes do botão).
+ * Linhas da lista de Materiais com um só ouvinte (delegado). O nome do material (`[data-material-sheet]`) abre a ficha;
+ * Ctrl/⌘/Shift ou o botão do meio seguem o link para a página do material. O clique direito na linha abre o menu com
+ * as mesmas saídas (ficha, página, editar) e, para quem escreve, a baixa e a entrada de lote naquela divisão. O `<tr>`
+ * leva os dados em `data-*`: `data-m` material, `data-location` divisão, `data-lot` por quantidade, `data-cons`
+ * consumível, `data-off` inativo. A ficha é buscada no servidor só ao abrir.
  */
-export function StockEditor({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<Target | null>(null);
+export function StockEditor({ back, canEdit, children }: { back: string; canEdit: boolean; children: ReactNode }) {
+  const [sheet, setSheet] = useState<{ target: Target; data: SheetData } | null>(null);
+  const active = useRef<Target | null>(null);
+  const request = useRef(0);
+  const menuRow = useRef<HTMLTableRowElement | null>(null);
 
-  async function onClick(event: React.MouseEvent<HTMLDivElement>) {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-stock]");
-    const row = button?.closest("tr");
-    if (!button || !row || button.getAttribute("aria-busy") === "true") return;
-    const { m: materialId, l: locationId, name, path, cons } = row.dataset;
-    if (!materialId || !locationId || !name) return;
-    button.setAttribute("aria-busy", "true");
+  async function load(target: Target) {
+    const sequence = ++request.current;
     try {
-      const result = await loadRowLots(materialId, locationId);
-      if ("error" in result) {
-        toast.error(result.error);
-        return;
+      const result = await loadMaterialSheet(target.materialId);
+      if (active.current !== target || sequence !== request.current) return false;
+      if ("error" in result) toast.error(result.error);
+      else if (target.intent === "withdraw" && !result.lots.some((lot) => lot.location_id === target.locationId)) {
+        // Outra pessoa deu baixa em tudo entre a lista e o clique.
+        toast.error("Não há mais estoque deste material nesta divisão.");
+      } else {
+        setSheet({ target, data: result });
+        return true;
       }
-      const locationPath = path ?? "";
-      setTarget({
-        materialId,
-        materialName: name,
-        consumable: cons !== undefined,
-        locationId,
-        locationPath,
-        lots: result.lots.map((lot) => ({ ...lot, path: locationPath || "—" })),
-      });
     } catch {
-      toast.error("Não foi possível carregar os lotes. Tente de novo.");
+      if (active.current === target) toast.error("Não foi possível carregar a ficha. Tente de novo.");
+    }
+    return false;
+  }
+
+  function close(target: Target) {
+    active.current = null;
+    setSheet(null);
+    requestAnimationFrame(() => target.trigger.focus({ preventScroll: true }));
+  }
+
+  async function open(row: HTMLTableRowElement, intent: Intent) {
+    const trigger = row.querySelector<HTMLElement>("[data-material-sheet]");
+    if (!trigger || !row.dataset.m || active.current) return;
+    const target = { materialId: row.dataset.m, locationId: row.dataset.location ?? "", trigger, intent };
+    active.current = target;
+    trigger.setAttribute("aria-busy", "true");
+    try {
+      if (!(await load(target))) active.current = null;
     } finally {
-      button.removeAttribute("aria-busy");
+      trigger.removeAttribute("aria-busy");
     }
   }
 
+  function onClick(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const trigger = (event.target as Element).closest<HTMLElement>("[data-material-sheet]");
+    const row = trigger?.closest("tr");
+    if (!row) return;
+    event.preventDefault();
+    void open(row, "stock");
+  }
+
+  function groupsFor(materialId: string): RowActionGroups {
+    const row = menuRow.current;
+    if (!row || row.dataset.m !== materialId) return [];
+    const writable = canEdit && row.dataset.off === undefined;
+    const lot = writable && row.dataset.lot !== undefined;
+    return [
+      [
+        { label: "Abrir ficha", onSelect: () => void open(row, "stock") },
+        { label: "Abrir página do material", href: withBack(`/inventario/materiais/${materialId}`, back) },
+      ],
+      [
+        lot &&
+          row.dataset.location && {
+            label: `${withdrawLabel(row.dataset.cons !== undefined)}…`,
+            onSelect: () => void open(row, "withdraw"),
+          },
+        lot && { label: "Adicionar lote nesta divisão…", onSelect: () => void open(row, "addLot") },
+        canEdit && { label: "Editar cadastro…", onSelect: () => void open(row, "edit") },
+      ],
+    ];
+  }
+
+  const target = sheet?.target;
+  const data = sheet?.data;
+  const divisionLots = target && data ? data.lots.filter((lot) => lot.location_id === target.locationId) : [];
+
   return (
     <>
-      {/* Delegação: o clique (ou Enter/Espaço, que o navegador converte em clique no botão) sobe até aqui. */}
-      <div onClick={onClick} className="contents">
+      <DelegatedContextMenu
+        attr="data-m"
+        groupsFor={groupsFor}
+        render={
+          <div
+            className="contents"
+            onClickCapture={onClick}
+            onContextMenuCapture={(event) => {
+              menuRow.current = (event.target as Element).closest<HTMLTableRowElement>("tr[data-m]");
+            }}
+          />
+        }
+      >
         {children}
-      </div>
-      {target && (
-        <RowStockDialog
-          key={`${target.materialId}|${target.locationId}`}
-          {...target}
-          onOpenChange={(open) => {
-            if (!open) setTarget(null);
-          }}
+      </DelegatedContextMenu>
+      {target && data && target.intent === "withdraw" && (
+        <WithdrawDialog
+          materialId={data.material.id}
+          materialName={data.material.name}
+          consumable={data.material.consumable}
+          lots={divisionLots}
+          onOpenChange={(next) => !next && close(target)}
+        />
+      )}
+      {target && data && target.intent === "addLot" && (
+        <AddLotDialog
+          materialId={data.material.id}
+          locations={data.locations}
+          canSell={data.canReview}
+          locationId={target.locationId || undefined}
+          onOpenChange={(next) => !next && close(target)}
+        />
+      )}
+      {target && data && target.intent !== "withdraw" && target.intent !== "addLot" && (
+        <MaterialSheet
+          data={data}
+          initialLocation={target.locationId}
+          initialView={target.intent}
+          back={back}
+          onClose={() => close(target)}
+          onChanged={() => load(target)}
         />
       )}
     </>

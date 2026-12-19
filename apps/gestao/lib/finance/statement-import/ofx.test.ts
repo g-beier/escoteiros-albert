@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyOfxProfile, parseOfxDate, readOfx } from "./ofx";
+import { applyOfxProfile, parseOfxDate, parseOfxTime, readOfx } from "./ofx";
 import { decodeBytes } from "./text";
 
 const fixture = (name: string) =>
@@ -26,6 +26,7 @@ describe("readOfx — Nubank (com tags de fechamento)", () => {
     expect(parsed.lines).toHaveLength(5);
     expect(parsed.lines[1]).toEqual({
       date: "2026-10-05",
+      time: "09:00:00",
       amountCents: -25000,
       description:
         "Transferência enviada pelo Pix - CICRANO DA SILVA FICTICIO - •••.123.456-•• - BANCO INVENTADO S.A. (0998) Agência: 10 Conta: 99999-0",
@@ -139,6 +140,7 @@ describe("readOfx — casos tolerados", () => {
       },
       {
         date: "2026-01-06",
+        time: "12:00:00",
         amountCents: 500,
         description: "Pix",
         counterparty: "Fulano",
@@ -171,5 +173,34 @@ describe("readOfx — casos tolerados", () => {
     [undefined, null],
   ])("parseOfxDate(%s)", (raw, expected) => {
     expect(parseOfxDate(raw)).toBe(expected);
+  });
+
+  it.each([
+    ["20261031143205[-3:BRT]", "14:32:05"],
+    ["20261031143205.123[-03:EST]", "14:32:05"],
+    ["202610311432", "14:32:00"],
+    ["20261031143205[0:GMT]", "11:32:05"],
+    ["20261031010000[0:GMT]", null],
+    ["20261031", null],
+    ["20261031000000[-3:BRT]", null],
+    ["20261031250000", null],
+    [undefined, null],
+  ])("parseOfxTime(%s)", (raw, expected) => {
+    expect(parseOfxTime(raw)).toBe(expected);
+  });
+
+  it("guarda a hora só quando ela varia no arquivo", () => {
+    const ofx = (times: string[]) =>
+      "<OFX><BANKTRANLIST>" +
+      times.map((time, i) => `<STMTTRN><DTPOSTED>2026010${i + 1}${time}<TRNAMT>-1<MEMO>Linha ${i}</STMTTRN>`).join("") +
+      "</BANKTRANLIST></OFX>";
+    expect(readOfx(ofx(["000000[-3:BRT]", "000000[-3:BRT]"])).lines.map((line) => line.time)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(readOfx(ofx(["091500[-3:BRT]", "140000[-3:BRT]"])).lines.map((line) => line.time)).toEqual([
+      "09:15:00",
+      "14:00:00",
+    ]);
   });
 });

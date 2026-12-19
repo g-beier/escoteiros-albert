@@ -2,6 +2,7 @@ import type { CategoryItem } from "./categories";
 
 export type RegistrationSettings = {
   amountCents: number | null;
+  provisionalAmountCents: number | null;
   expenseCategoryId: string | null;
   incomeCategoryId: string | null;
 };

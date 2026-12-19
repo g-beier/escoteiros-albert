@@ -1,12 +1,10 @@
-import Form from "next/form";
+import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@geas/ui";
-import { Button, buttonVariants } from "@geas/ui/components/button";
-import { Input } from "@geas/ui/components/input";
-import { Label } from "@geas/ui/components/label";
-import { Link } from "@geas/ui/components/link";
+import { AttentionLink } from "@geas/ui/components/attention-link";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
-import { EventOrganizerFilter } from "@/components/tasks/event-organizer-filter";
+import { EventFilters } from "@/components/tasks/event-filters";
 import { EventsTable, type EventLine } from "@/components/tasks/events-table";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
@@ -15,7 +13,7 @@ import { isIsoDate } from "@/lib/finance/export/period";
 import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
-import type { TaskRow } from "@/lib/tasks/model";
+import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
 import { normalizeText } from "@/lib/text";
 
 /**
@@ -25,22 +23,36 @@ import { normalizeText } from "@/lib/text";
 export default async function EventsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ano?: string; q?: string; orgao?: string | string[]; de?: string; ate?: string }>;
+  searchParams: Promise<{
+    ano?: string;
+    q?: string;
+    orgao?: string | string[];
+    de?: string;
+    ate?: string;
+    definir?: string;
+  }>;
 }) {
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
-  const header = (
+  // ano à esquerda, "Novo" (principal) por último: a mesma ordem das outras telas das Ações
+  const headerWith = (primary?: ReactNode, filters?: ReactNode) => (
     <PageHeader
       title="Eventos"
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Eventos" }]}
       description="Eventos do grupo e de outros órgãos, em ordem de data."
       actions={
-        <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(y) => `/acoes/eventos?ano=${y}`} />
+        <>
+          <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(y) => `/acoes/eventos?ano=${y}`} />
+          {primary}
+        </>
       }
-    />
+    >
+      {filters}
+    </PageHeader>
   );
+  const header = headerWith();
   if (!ctx.plan) {
     return (
       <div className="shell">
@@ -59,8 +71,8 @@ export default async function EventsPage({
   const from = isIsoDate(search.de) ? search.de : "";
   const to = isIsoDate(search.ate) ? search.ate : "";
   const invalidRange = Boolean(from && to && from > to);
-  const filtered = Boolean(query || organizerIds.length || from || to);
-  const planHref = `/acoes/eventos?ano=${ctx.plan.year}`;
+  const toDefine = search.definir === "1";
+  const filtered = Boolean(query || organizerIds.length || from || to || toDefine);
   const tasks = await tasksData.list(member.db, member.groupId, { eventIds: ctx.events.map(({ id }) => id) });
   const tasksByEvent = new Map<string, TaskRow[]>();
   for (const t of tasks)
@@ -72,8 +84,17 @@ export default async function EventsPage({
   const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
   const canDeleteAction = (task: TaskRow) =>
     member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
+  // "a definir" do evento soma o que está a definir no evento (data, horário, local, tema) e na ação que o acompanha
+  // (responsável, data): o mesmo critério da lista de Ações, que herda os campos do evento
+  const trackingOf = (event: EventRow) => (tasksByEvent.get(event.id) ?? []).find((t) => t.kind === "evento");
+  const isPending = (event: EventRow) => {
+    const task = trackingOf(event);
+    return task ? taskPendingFields(task).size > 0 : event.pendingFields.length > 0;
+  };
+  const pendingCount = ctx.events.filter(isPending).length;
   const rows: EventLine[] = [...ctx.events]
     .filter((event) => {
+      if (toDefine && !isPending(event)) return false;
       if (organizerIds.length && !organizerIds.includes(event.organizerId)) return false;
       if (!invalidRange && (from || to)) {
         const dates = event.parts.length ? event.parts : [event, ...event.alternatives];
@@ -116,54 +137,29 @@ export default async function EventsPage({
     <div className="shell">
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
-        {header}
-        <Form
-          key={JSON.stringify([ctx.plan.year, query, organizerIds, from, to])}
-          action="/acoes/eventos"
-          scroll={false}
-          role="search"
-          aria-label="Filtros de eventos"
-          className="flex flex-wrap items-end gap-3"
-        >
-          <input type="hidden" name="ano" value={ctx.plan.year} />
-          <div className="grid w-full gap-1.5 sm:w-auto sm:min-w-56 sm:flex-1 lg:max-w-sm">
-            <Label htmlFor="event-filter-query">Buscar evento</Label>
-            <Input
-              id="event-filter-query"
-              name="q"
-              type="search"
-              placeholder="Nome, tema ou local"
-              defaultValue={query}
-            />
-          </div>
-          <EventOrganizerFilter organizers={ctx.organizers} selected={organizerIds} />
-          <div className="grid gap-1.5">
-            <Label htmlFor="event-filter-from">De</Label>
-            <Input id="event-filter-from" type="date" name="de" defaultValue={from} aria-invalid={invalidRange} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="event-filter-to">Até</Label>
-            <Input id="event-filter-to" type="date" name="ate" defaultValue={to} aria-invalid={invalidRange} />
-          </div>
-          <Button type="submit" variant="outline">
-            Filtrar
-          </Button>
-          {filtered && (
-            <Link href={planHref} scroll={false} className={buttonVariants({ variant: "ghost" })}>
-              Limpar filtros
-            </Link>
-          )}
-          {member.tasks.canWrite && (
-            <div className="ml-auto shrink-0">
-              <NewTaskButton context={context} defaultKind="evento" size="default" />
-            </div>
-          )}
-          {invalidRange && (
-            <p role="alert" className="w-full text-sm text-destructive">
-              Informe uma data final igual ou posterior à inicial para filtrar por datas.
-            </p>
-          )}
-        </Form>
+        {headerWith(
+          member.tasks.canWrite && <NewTaskButton context={context} defaultKind="evento" />,
+          <EventFilters
+            key={ctx.plan.year}
+            organizers={ctx.organizers}
+            specials={
+              (toDefine || pendingCount > 0) && (
+                <AttentionLink
+                  href={`/acoes/eventos?${new URLSearchParams(
+                    Object.entries({ ...search, definir: toDefine ? undefined : "1" }).flatMap(([key, value]) =>
+                      (Array.isArray(value) ? value : value ? [value] : []).map((v) => [key, v]),
+                    ),
+                  )}`}
+                  icon={<IconAlertTriangle aria-hidden />}
+                  active={toDefine}
+                  title={toDefine ? "Mostrar todos" : "Eventos com data, local, tema ou responsável ainda a definir"}
+                >
+                  {pendingCount} a definir
+                </AttentionLink>
+              )
+            }
+          />,
+        )}
         <EventsTable
           events={rows}
           context={context}

@@ -48,6 +48,10 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.groups": { status: "fora", reason: "O grupo é criado no banco novo (bootstrap); os dados entram nele." },
   "public.planning_indicators": { status: "fora", reason: "Catálogo global, vem do schema." },
   "public.audit_events": { status: "fora", reason: "Histórico de alterações fica de fora." },
+  "public.associate_enrollments": {
+    status: "fora",
+    reason: "Andamento das inscrições (POP 01): registro do processo, como o histórico.",
+  },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },
@@ -124,6 +128,11 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.inventory_locations": { status: "exportado" },
   "public.inventory_materials": { status: "exportado" },
   "public.inventory_material_positions": { status: "exportado" },
+  "public.inventory_material_variants": {
+    status: "fora",
+    reason:
+      "Ordem das variações da Lojinha (P, M, G…): guarda também variações esgotadas, que não estão nas linhas de lote do CSV; refeita no diálogo Lojinha do material (decisão de 2026-12-18).",
+  },
   "public.inventory_lots": { status: "exportado" },
   "public.inventory_units": { status: "exportado" },
   "public.inventory_counts": { status: "exportado" },

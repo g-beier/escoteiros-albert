@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { IconPlus } from "@tabler/icons-react";
 import {
   Combobox,
   ComboboxContent,
@@ -133,6 +135,127 @@ export function OptionCombobox({
           {(item: Option) => (
             <ComboboxItem key={item.value} value={item}>
               {item.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+const CREATE = "\u0000novo";
+type CreatableItem = Option & { create?: boolean };
+const sameText = (a: string, b: string) => a.trim().localeCompare(b.trim(), "pt-BR", { sensitivity: "base" }) === 0;
+
+/**
+ * Combobox que escolhe da lista ou aceita um nome novo: digitar mostra as opções que batem e, no fim, "Cadastrar
+ * novo: «texto»"; sair do campo com um texto que não é de nenhuma opção também fica como novo (o mesmo nome de uma
+ * opção, sem diferença de maiúsculas e acentos, escolhe a opção). `value` = opção escolhida, `text` = nome novo; um
+ * zera o outro; os dois chegam juntos em `onChange` (uma só atualização de estado).
+ */
+export function CreatableCombobox({
+  id,
+  value,
+  text,
+  onChange,
+  options,
+  createLabel = "Cadastrar novo",
+  placeholder = "Buscar ou digitar um nome novo…",
+  className,
+  inputClassName,
+  disabled,
+  ...aria
+}: {
+  id?: string;
+  value: string;
+  text: string;
+  onChange: (next: { value: string; text: string }) => void;
+  options: Option[];
+  createLabel?: string;
+  placeholder?: string;
+  className?: string;
+  /** Ex.: "uppercase" para nomes de pessoas. */
+  inputClassName?: string;
+  disabled?: boolean;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
+}) {
+  const selected = options.find((option) => option.value === value) ?? null;
+  const [query, setQuery] = useState(selected?.label ?? text);
+  const typed = query.trim();
+  const exact = typed ? options.find((option) => sameText(option.label, typed)) : undefined;
+  const createItem: CreatableItem | null = typed && !exact ? { value: CREATE, label: typed, create: true } : null;
+  const items: CreatableItem[] = createItem ? [...options, createItem] : options;
+  const current: CreatableItem | null = selected ?? (text ? { value: CREATE, label: text, create: true } : null);
+
+  const choose = (item: CreatableItem | null) => {
+    if (!item) {
+      onChange({ value: "", text: "" });
+      setQuery("");
+    } else if (item.create) {
+      onChange({ value: "", text: item.label });
+      setQuery(item.label);
+    } else {
+      onChange({ value: item.value, text: "" });
+      setQuery(item.label);
+    }
+  };
+
+  return (
+    <Combobox
+      disabled={disabled}
+      items={items}
+      value={current}
+      inputValue={query}
+      onInputValueChange={(next) => setQuery(next)}
+      onValueChange={(item) => choose(item as CreatableItem | null)}
+      itemToStringLabel={(item: CreatableItem) => item.label}
+      isItemEqualToValue={(a: CreatableItem, b: CreatableItem) => a.value === b.value}
+      filter={(item: CreatableItem, input: string) =>
+        item.create ||
+        item.label
+          .normalize("NFD")
+          .replace(/\p{Diacritic}/gu, "")
+          .toLowerCase()
+          .includes(
+            input
+              .normalize("NFD")
+              .replace(/\p{Diacritic}/gu, "")
+              .toLowerCase()
+              .trim(),
+          )
+      }
+    >
+      <ComboboxInput
+        id={id}
+        placeholder={placeholder}
+        showClear={!disabled && Boolean(current)}
+        disabled={disabled}
+        className={cn("w-full", inputClassName, className)}
+        aria-label={aria["aria-label"]}
+        aria-describedby={aria["aria-describedby"]}
+        onBlur={() => {
+          // texto digitado e não escolhido: vale como nome novo (ou como a opção de mesmo nome)
+          if (!typed) {
+            if (current) choose(null);
+          } else if (exact) {
+            if (exact.value !== value) choose(exact);
+          } else if (!(current?.create && current.label === typed))
+            choose({ value: CREATE, label: typed, create: true });
+        }}
+      />
+      <ComboboxContent>
+        <ComboboxList>
+          {(item: CreatableItem) => (
+            <ComboboxItem key={item.value} value={item}>
+              {item.create ? (
+                <span className="flex items-center gap-1.5">
+                  <IconPlus className="size-4 text-muted-foreground" aria-hidden />
+                  {createLabel}: <strong className={cn("font-semibold", inputClassName)}>{item.label}</strong>
+                </span>
+              ) : (
+                item.label
+              )}
             </ComboboxItem>
           )}
         </ComboboxList>

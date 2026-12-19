@@ -6,7 +6,7 @@ import type {
   Registration,
   ScoutBranch,
 } from "@/lib/associates/model";
-import type { LinkInput } from "./relatives";
+import { attachFamily, type FamilyInput } from "./relatives";
 import type { Db } from "@/lib/server/db";
 import { count, one, rows, rpc, run } from "@/lib/server/pg/db";
 
@@ -101,7 +101,7 @@ export async function create(
   input: CreateInput & {
     registration: Registration;
     nickname: string | null;
-    family: (LinkInput & { relativeId: string | null; name: string | null })[];
+    family: FamilyInput[];
   },
 ): Promise<string> {
   return run(db, async (sql) => {
@@ -115,16 +115,7 @@ export async function create(
         ${input.promiseDate}::date, ${input.joinedOn}::date, ${input.notes},
         ${input.registration}::public.associate_registration, ${input.nickname})`;
     }
-    for (const relative of input.family) {
-      if (relative.relativeId) {
-        await sql`select public.relatives_link(${associateId}::uuid, ${relative.relativeId}::uuid,
-          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal}, ${relative.financial})`;
-      } else {
-        await sql`select public.relatives_create(${associateId}::uuid, ${relative.name},
-          ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal},
-          ${relative.financial}, null::uuid)`;
-      }
-    }
+    await attachFamily(sql, associateId, input.family);
     return associateId;
   });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeRelativeIds,
+  familyChoices,
   guardianOrder,
   kinshipNoteError,
   relativeHomes,
@@ -156,4 +157,26 @@ describe("guardianOrder", () => {
       ]).map((x) => x.relative_name),
     ).toEqual(["Pai", "Avó guardiã", "Mãe", "Tia"]);
   });
+});
+
+describe("familyChoices", () => {
+  const relatives = [
+    { id: "r1", name: "Ana Mãe", associate_id: null },
+    { id: "r2", name: "Bia Escotista", associate_id: "a2" },
+  ];
+  const associates = [
+    { id: "a1", name: "Caio Chefe", active: true, branch: "adulto" },
+    { id: "a2", name: "Bia Escotista", active: true, branch: "adulto" },
+    { id: "a3", name: "Davi Antigo", active: false, branch: "adulto" },
+    { id: "a4", name: "Eva Pioneira", active: true, branch: "pioneiro" },
+  ];
+  it("familiares primeiro; associados ativos que ainda não são familiar depois, como a:<id>", () =>
+    expect(familyChoices(relatives, associates)).toEqual([
+      { value: "r1", label: "ANA MÃE", kind: "familiar" },
+      { value: "r2", label: "BIA ESCOTISTA · associado", kind: "familiar" },
+      { value: "a:a1", label: "CAIO CHEFE · associado", kind: "associado" },
+      { value: "a:a4", label: "EVA PIONEIRA · associado (jovem)", kind: "associado" },
+    ]));
+  it("deixa de fora a própria pessoa (retorno)", () =>
+    expect(familyChoices(relatives, associates, "a2").map((c) => c.value)).toEqual(["r1", "a:a1", "a:a4"]));
 });

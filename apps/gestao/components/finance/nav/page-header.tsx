@@ -1,5 +1,8 @@
 import type { ComponentProps } from "react";
+import { IconHelpCircle } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
+import { buttonVariants } from "@geas/ui/components/button";
+import { Link } from "@geas/ui/components/link";
 
 export { PageBody, SectionTabs } from "@geas/ui";
 
@@ -25,6 +28,15 @@ export function EntryViewTabs({ current, hrefs }: { current: EntryView; hrefs?: 
         { href: href("realizado"), label: "Realizado", active: current === "realizado" },
       ]}
     />
+  );
+}
+
+/** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/pops/conciliar-o-mes.md`). */
+export function HowItWorks() {
+  return (
+    <Link href="/pops/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+      <IconHelpCircle data-icon="inline-start" aria-hidden /> Como funciona?
+    </Link>
   );
 }
 
@@ -111,6 +123,6 @@ export const PAGE_BODY = "geas-page geas-page--full";
  * `narrow` (centralizada, até 72rem + margens) para cadastros e telas que não ganham com mais largura.
  * O cabeçalho acompanha o corpo, então todas as abas de uma área usam a mesma largura (sem saltos).
  * Numa área larga com uma aba estreita (Extrato › Importar), o cabeçalho fica largo e só o conteúdo
- * estreita, com `NARROW_CONTENT`.
+ * estreita, com `NARROW_CONTENT`, alinhado à esquerda com o título (não centralizado).
  */
-export const NARROW_CONTENT = "mx-auto w-full max-w-6xl";
+export const NARROW_CONTENT = "w-full max-w-6xl";

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { IconMinus, IconPlus } from "@tabler/icons-react";
 import {
   Field as ChoiceField,
   FieldContent,
@@ -10,14 +9,12 @@ import {
   FieldTitle,
 } from "@geas/ui/components/field";
 import { Input } from "@geas/ui/components/input";
-import { MoneyInput } from "@geas/ui/components/money-input";
 import type { Option } from "@geas/ui/components/option-controls";
 import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
-import { cn } from "@geas/ui/lib/utils";
 import { addLot, writeOffLot } from "@/app/(inventario)/inventario/materiais/actions";
 import { ConditionPill } from "@/components/inventory/condition-pill";
 import { dateBR, writeOffOptions, type Condition } from "@/lib/inventory/vocabulary";
-import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
+import { ActionDialog } from "@/components/shell/action-dialog";
 import {
   ConditionField,
   EntryFields,
@@ -172,12 +169,14 @@ export function AddLotDialog({
   materialId,
   locations,
   canSell = false,
+  locationId,
   onOpenChange,
 }: {
   materialId: string;
   locations: Option[];
   /** Editor do Inventário: o lote pode entrar já à venda na Lojinha. */
   canSell?: boolean;
+  locationId?: string;
   onOpenChange: (open: boolean) => void;
 }) {
   return (
@@ -190,7 +189,7 @@ export function AddLotDialog({
       submitLabel="Adicionar"
       hidden={{ materialId }}
     >
-      <LocationField id="lot-new-location" locations={locations} />
+      <LocationField id="lot-new-location" locations={locations} defaultValue={locationId} />
       <QuantityField id="lot-new-quantity" defaultValue={1} />
       <ConditionField id="lot-new-condition" defaultValue="bom" />
       <VariantField id="lot-new-variant" />
@@ -199,104 +198,6 @@ export function AddLotDialog({
       </Field>
       <EntryFields prefix="lot-new" />
       {canSell && <SaleFields prefix="lot-new" />}
-    </ActionDialog>
-  );
-}
-
-type Direction = "remover" | "incluir";
-
-/** Remover = baixa (lotId); incluir = lote novo na divisão da linha. A direção vai no formulário. */
-const moveStock: FormAction = (previous, formData) =>
-  (formData.get("direction") === "incluir" ? addLot : writeOffLot)(previous, formData);
-
-/**
- * Diálogo ± de uma linha da lista de Materiais (material por quantidade numa divisão): escolhe entre remover
- * (baixa/consumo, o padrão quando há saldo) e incluir (entrada nesta divisão). Aberto pelo `StockEditor`, que
- * carrega os lotes da linha ao clicar (a lista não leva os lotes de cada linha no HTML).
- */
-export function RowStockDialog({
-  materialId,
-  materialName,
-  consumable,
-  lots,
-  locationId,
-  locationPath,
-  onOpenChange,
-}: {
-  materialId: string;
-  materialName: string;
-  consumable: boolean;
-  lots: WithdrawLot[];
-  locationId: string;
-  locationPath: string;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [direction, setDirection] = useState<Direction>(lots.length > 0 ? "remover" : "incluir");
-  const out = direction === "remover";
-  return (
-    <ActionDialog
-      open
-      onOpenChange={onOpenChange}
-      title={materialName}
-      action={moveStock}
-      submitLabel={out ? withdrawLabel(consumable) : "Incluir"}
-      destructive={out && !consumable}
-      hidden={{ materialId, direction, ...(out ? {} : { locationId, origin: "nao_informada" }) }}
-      description={
-        out ? (
-          WITHDRAW_HINT
-        ) : (
-          <>
-            Entrada de unidades em <strong>{locationPath || "—"}</strong>. Se já houver um lote igual, a quantidade soma
-            nele.
-          </>
-        )
-      }
-    >
-      <RadioGroup
-        value={direction}
-        onValueChange={(value) => setDirection(value as Direction)}
-        aria-label="Incluir ou remover"
-        className="grid grid-cols-2 gap-2 sm:col-span-2"
-      >
-        {(
-          [
-            ["remover", "Retirar", IconMinus, lots.length === 0],
-            ["incluir", "Incluir", IconPlus, false],
-          ] as const
-        ).map(([value, title, Icon, disabled]) => (
-          <FieldLabel
-            key={value}
-            htmlFor={`stock-${value}`}
-            className={cn("has-data-checked:border-primary", disabled && "opacity-50")}
-          >
-            <ChoiceField orientation="horizontal">
-              <FieldContent>
-                <FieldTitle>
-                  <Icon className="size-4" aria-hidden /> {title}
-                </FieldTitle>
-              </FieldContent>
-              <RadioGroupItem value={value} id={`stock-${value}`} disabled={disabled} />
-            </ChoiceField>
-          </FieldLabel>
-        ))}
-      </RadioGroup>
-      {out ? (
-        <WithdrawFields consumable={consumable} lots={lots} />
-      ) : (
-        <>
-          <QuantityField id="stock-in-quantity" defaultValue={1} />
-          <ConditionField id="stock-in-condition" defaultValue="bom" />
-          <VariantField id="stock-in-variant" />
-          <Field id="stock-in-expires" label="Validade">
-            <Input id="stock-in-expires" name="expiresOn" type="date" className="num" />
-          </Field>
-          <Field id="stock-in-value" label="Valor estimado (unidade)">
-            <MoneyInput id="stock-in-value" name="value" />
-          </Field>
-          <NotesField id="stock-in-notes" />
-        </>
-      )}
     </ActionDialog>
   );
 }

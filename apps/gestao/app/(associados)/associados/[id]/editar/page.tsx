@@ -1,7 +1,7 @@
-import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import { notFound, redirect } from "next/navigation";
-import { PageBody, PageHeader } from "@geas/ui";
-import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
+import { PageBody } from "@geas/ui";
+import { SectionBody, SectionCard, SectionHeader } from "@geas/ui/components/section-card";
+import { AssociatePageHeader } from "@/components/associates/associate-page-header";
 import { AppHeader } from "@/components/associates/app-header";
 import { AssociateForm } from "@/components/associates/associate-form";
 import { SetupNeeded } from "@/components/shell/setup-needed";
@@ -25,20 +25,12 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
     <div className="shell">
       <AppHeader current={`/associados/${id}`} member={member} />
       <PageBody width="narrow">
-        <PageHeader
-          title={`Editar ${upperCaseName(associate.name)}`}
-          crumbs={[
-            { label: "Associados", href: "/associados" },
-            { label: titleCasePt(associate.name), href: `/associados/${id}` },
-            { label: "Editar" },
-          ]}
-          description="Corrija o cadastro, inclusive ramo, seção e equipe; a correção não entra no histórico. A passagem para o ramo seguinte (cerimônia) se registra na página do associado."
-        />
-        <SectionCard>
-          <SectionHeader title="Associado" />
-          <div className="p-4">
+        <AssociatePageHeader associate={associate} view="editar" />
+        <SectionCard aria-labelledby="associate-edit-title">
+          <SectionHeader title="Dados cadastrais" titleId="associate-edit-title" />
+          <SectionBody className="max-sm:[&_:is([data-slot=input],[data-slot=select-trigger],[data-slot=combobox-trigger],[data-slot=textarea])]:min-h-11 max-sm:[&_:is([data-slot=input],[data-slot=select-trigger],[data-slot=combobox-trigger],[data-slot=textarea])]:text-base">
             <AssociateForm catalog={catalog} associate={associate} today={todayISO()} />
-          </div>
+          </SectionBody>
         </SectionCard>
       </PageBody>
     </div>

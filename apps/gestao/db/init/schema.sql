@@ -1185,6 +1185,28 @@ $$;
 
 
 --
+-- Name: associates_definitive_on(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.associates_definitive_on() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if new.registration = 'provisorio' then
+    new.definitive_on := null;
+  elsif old.registration = 'provisorio' and new.definitive_on is null
+    -- criado nesta mesma transação (definitivo direto, importação): conta desde a entrada
+    and old.created_at < now()
+    and coalesce(current_setting('geas.importing', true), '') <> 'on' then
+    new.definitive_on := (now() at time zone 'America/Sao_Paulo')::date;
+  end if;
+  return new;
+end;
+$$;
+
+
+--
 -- Name: associates_follow_audience(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1829,7 +1851,7 @@ CREATE FUNCTION public.audit_module(p_action text) RETURNS text
     when split_part(p_action, '.', 1) in ('ledger_entry', 'account', 'category', 'debt', 'debt_account', 'fee', 'payment_method',
       'reconciliation', 'statement', 'statement_line', 'import_profile', 'donation_signature', 'donation_receipt', 'registration') then 'financeiro'
     when split_part(p_action, '.', 1) in ('associate', 'associates', 'relative', 'control_status', 'control_item', 'control_items', 'section',
-      'patrol', 'attendance') then 'associados'
+      'patrol', 'attendance', 'enrollment') then 'associados'
     else 'geral'
   end;
 $$;
@@ -2455,10 +2477,28 @@ $$;
 
 
 --
--- Name: control_item_create(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, public.control_value_kind, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: control_item_check_removal(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind DEFAULT 'situacao'::public.control_value_kind, p_allow_no boolean DEFAULT false) RETURNS uuid
+CREATE FUNCTION public.control_item_check_removal(p_hint text, p_url text) RETURNS void
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+BEGIN
+  -- "Como remover" do item (assistente de desligamento): frase curta e link opcional
+  IF char_length(btrim(p_hint)) > 200 THEN raise exception 'como_remover_no_maximo_200_caracteres'; END IF;
+  IF NULLIF(btrim(p_url), '') IS NOT NULL AND (char_length(btrim(p_url)) > 500 OR btrim(p_url) !~ '^https?://\S+$') THEN
+    raise exception 'link_de_remocao_invalido';
+  END IF;
+END;
+$$;
+
+
+--
+-- Name: control_item_create(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, public.control_value_kind, boolean, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind DEFAULT 'situacao'::public.control_value_kind, p_allow_no boolean DEFAULT false, p_removal_hint text DEFAULT NULL::text, p_removal_url text DEFAULT NULL::text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -2470,10 +2510,11 @@ BEGIN
     raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo';
   END IF;
   clean_name := public.control_item_check(p_group_id, NULL, p_name, p_kind, p_directorate, p_audiences, p_validity_months);
-  INSERT INTO public.control_items(group_id, name, kind, value_kind, allow_no, directorate, validity_months, remove_on_leave, position)
+  PERFORM public.control_item_check_removal(p_removal_hint, p_removal_url);
+  INSERT INTO public.control_items(group_id, name, kind, value_kind, allow_no, directorate, validity_months, remove_on_leave, removal_hint, removal_url, position)
   VALUES (
     p_group_id, clean_name, p_kind, COALESCE(p_value_kind, 'situacao'), COALESCE(p_allow_no, false), p_directorate,
-    p_validity_months, COALESCE(p_remove_on_leave, false),
+    p_validity_months, COALESCE(p_remove_on_leave, false), NULLIF(btrim(p_removal_hint), ''), NULLIF(btrim(p_removal_url), ''),
     (SELECT COALESCE(max(position), 0) + 1 FROM public.control_items WHERE group_id = p_group_id AND directorate = p_directorate)
   )
   RETURNING id INTO new_id;
@@ -2592,6 +2633,8 @@ CREATE FUNCTION public.control_item_snapshot(p_item_id uuid) RETURNS jsonb
     ),
     'validity_months', i.validity_months,
     'remove_on_leave', i.remove_on_leave,
+    'removal_hint', i.removal_hint,
+    'removal_url', i.removal_url,
     'active', i.active,
     'position', i.position
   )
@@ -2601,10 +2644,10 @@ $$;
 
 
 --
--- Name: control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind DEFAULT NULL::public.control_value_kind, p_allow_no boolean DEFAULT NULL::boolean) RETURNS void
+CREATE FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind DEFAULT NULL::public.control_value_kind, p_allow_no boolean DEFAULT NULL::boolean, p_removal_hint text DEFAULT NULL::text, p_removal_url text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -2625,6 +2668,7 @@ BEGIN
   clean_name := public.control_item_check(
     item.group_id, item.id, p_name, p_kind, p_directorate, p_audiences, p_validity_months
   );
+  PERFORM public.control_item_check_removal(p_removal_hint, p_removal_url);
   before_state := public.control_item_snapshot(item.id);
   old_audiences := array(SELECT audience FROM public.control_item_audiences WHERE item_id = item.id);
   UPDATE public.control_items
@@ -2635,6 +2679,9 @@ BEGIN
       directorate = p_directorate,
       validity_months = p_validity_months,
       remove_on_leave = COALESCE(p_remove_on_leave, remove_on_leave),
+      -- como remover: nulo mantém, vazio apaga
+      removal_hint = CASE WHEN p_removal_hint IS NULL THEN removal_hint ELSE NULLIF(btrim(p_removal_hint), '') END,
+      removal_url = CASE WHEN p_removal_url IS NULL THEN removal_url ELSE NULLIF(btrim(p_removal_url), '') END,
       active = COALESCE(p_active, active),
       position = CASE
         WHEN p_directorate = item.directorate THEN position
@@ -4148,6 +4195,275 @@ $$;
 
 
 --
+-- Name: enrollment_actor_label; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_actor_label(p_group_id uuid, p_user_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case when p_user_id is null then 'Sistema' else coalesce(
+    (select a.name from public.memberships m join public.associates a on a.id = m.associate_id
+      where m.group_id = p_group_id and m.user_id = p_user_id),
+    (select u.email from auth.users u where u.id = p_user_id),
+    'Usuário removido') end
+  where public.can_read_associates(p_group_id);
+$$;
+
+
+--
+-- Name: enrollment_apply_fields; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_apply_fields(p_id uuid, p_fields jsonb) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+-- Campos presentes em p_fields mudam (nulo ou vazio apaga); os ausentes ficam.
+declare fields jsonb := coalesce(p_fields, '{}'::jsonb); clean_note text;
+begin
+  if jsonb_typeof(fields) <> 'object' then raise exception 'item_da_inscricao_invalido'; end if;
+  if exists (select 1 from jsonb_object_keys(fields) k where k not in ('medical_due_on', 'welcome_on', 'board_approved_on', 'note')) then
+    raise exception 'item_da_inscricao_invalido';
+  end if;
+  clean_note := nullif(btrim(fields->>'note'), '');
+  if char_length(clean_note) > 500 then raise exception 'observacao_da_inscricao_no_maximo_500_caracteres'; end if;
+  if fields ? 'board_approved_on' and nullif(fields->>'board_approved_on', '')::date > current_date then
+    raise exception 'a_aprovacao_da_diretoria_nao_pode_ser_futura';
+  end if;
+  update public.associate_enrollments set
+    medical_due_on = case when fields ? 'medical_due_on' then nullif(fields->>'medical_due_on', '')::date else medical_due_on end,
+    welcome_on = case when fields ? 'welcome_on' then nullif(fields->>'welcome_on', '')::date else welcome_on end,
+    board_approved_on = case when fields ? 'board_approved_on' then nullif(fields->>'board_approved_on', '')::date else board_approved_on end,
+    note = case when fields ? 'note' then clean_note else note end
+  where id = p_id;
+end;
+$$;
+
+
+--
+-- Name: enrollment_check; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_check(p_id uuid, p_key text, p_done boolean, p_note text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e public.associate_enrollments%rowtype; clean_note text := nullif(btrim(p_note), '');
+begin
+  select * into e from public.associate_enrollments where id = p_id for update;
+  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
+  perform public.enrollment_check_key(p_key);
+  if char_length(clean_note) > 200 then raise exception 'observacao_do_item_no_maximo_200_caracteres'; end if;
+  -- marcar de novo o que já está marcado (e com a mesma observação) não muda nada nem audita
+  if p_done and e.checks ? p_key and (e.checks->p_key->>'note') is not distinct from clean_note then return; end if;
+  if not p_done and not e.checks ? p_key then return; end if;
+  update public.associate_enrollments set checks = case when p_done
+      then checks || jsonb_build_object(p_key, jsonb_strip_nulls(jsonb_build_object('at', now(), 'by', auth.uid(), 'note', clean_note)))
+      else checks - p_key end
+  where id = e.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (e.group_id, auth.uid(), case when p_done then 'enrollment.checked' else 'enrollment.unchecked' end, 'associate',
+    e.associate_id::text, jsonb_strip_nulls(jsonb_build_object('enrollment_id', e.id, 'flow', e.flow, 'key', p_key, 'note', clean_note)));
+end;
+$$;
+
+
+--
+-- Name: enrollment_registration_payment(uuid, date, uuid, bigint, bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_registration_payment(p_id uuid, p_entry_date date, p_payment_method_id uuid, p_paid_cents bigint, p_owed_cents bigint) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Pagamento do registro anotado no assistente do POP 01: recebido vira lançamento de receita na rubrica do registro
+-- (Configurações › Mensalidades), o que falta vira linha de dívida do associado; o lançamento fica para revisar.
+-- Devolve o lançamento (nulo quando só há dívida).
+declare
+  e public.associate_enrollments%rowtype;
+  person public.associates%rowtype;
+  income uuid;
+  entry_name text;
+  new_entry uuid;
+  owed jsonb := '[]'::jsonb;
+begin
+  select * into e from public.associate_enrollments where id = p_id;
+  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if not public.can_write_finance(e.group_id) then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
+  if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
+  if p_entry_date is null then raise exception 'informe_a_data'; end if;
+  if coalesce(p_paid_cents, 0) < 0 or coalesce(p_owed_cents, 0) < 0 then raise exception 'valores_do_registro_nao_podem_ser_negativos'; end if;
+  if coalesce(p_paid_cents, 0) = 0 and coalesce(p_owed_cents, 0) = 0 then raise exception 'informe_o_valor_pago_ou_a_divida_do_registro'; end if;
+  select * into person from public.associates where id = e.associate_id;
+  select s.income_category_id into income from public.registration_settings s
+    join public.categories c on c.id = s.income_category_id and c.active and c.kind = 'receita'
+    where s.group_id = e.group_id;
+  if income is null then raise exception 'configure_a_rubrica_de_receita_do_registro'; end if;
+  entry_name := left('Registro escoteiro — ' || upper(person.name), 200);
+  if coalesce(p_owed_cents, 0) > 0 then
+    owed := jsonb_build_array(jsonb_build_object('kind', 'divida', 'category_id', income, 'associate_id', person.id,
+      'description', 'Registro escoteiro', 'amount_cents', p_owed_cents));
+  end if;
+  if coalesce(p_paid_cents, 0) > 0 then
+    if p_payment_method_id is null then raise exception 'escolha_a_forma_de_pagamento'; end if;
+    new_entry := public.create_ledger_entry(e.group_id, p_entry_date, entry_name, p_payment_method_id, null, false,
+      p_paid_cents, jsonb_build_array(jsonb_build_object('category_id', income, 'associate_id', person.id,
+        'description', 'Registro escoteiro', 'amount_cents', p_paid_cents)) || owed,
+      null, 'Anotado na inscrição (POP 01).');
+    update public.ledger_entries set review_status = 'para_revisar' where id = new_entry;
+  else
+    perform public.create_debt_lines(e.group_id, p_entry_date, owed);
+  end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (e.group_id, auth.uid(), 'enrollment.payment', 'associate', person.id::text,
+    jsonb_strip_nulls(jsonb_build_object('enrollment_id', e.id, 'flow', e.flow, 'entry_id', new_entry,
+      'paid_cents', nullif(p_paid_cents, 0), 'owed_cents', nullif(p_owed_cents, 0))));
+  return new_entry;
+end;
+$$;
+
+
+--
+-- Name: enrollment_check_key; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_check_key(p_key text) RETURNS void
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+begin
+  if p_key is null or p_key !~ '^[a-z0-9_]{1,40}$' then raise exception 'item_da_inscricao_invalido'; end if;
+end;
+$$;
+
+
+--
+-- Name: enrollment_finish; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_finish(p_id uuid, p_outcome text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e public.associate_enrollments%rowtype;
+begin
+  select * into e from public.associate_enrollments where id = p_id for update;
+  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
+  if p_outcome not in ('concluida', 'desistencia') then raise exception 'item_da_inscricao_invalido'; end if;
+  update public.associate_enrollments set finished_at = now(), finished_by = auth.uid(), outcome = p_outcome where id = e.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (e.group_id, auth.uid(), 'enrollment.finished', 'associate', e.associate_id::text,
+    jsonb_build_object('enrollment_id', e.id, 'flow', e.flow, 'outcome', p_outcome,
+      'checks', (select coalesce(jsonb_agg(k order by k), '[]'::jsonb) from jsonb_object_keys(e.checks) k)));
+end;
+$$;
+
+
+--
+-- Name: enrollment_make_definitive; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_make_definitive(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e public.associate_enrollments%rowtype; a public.associates%rowtype; before_state jsonb;
+begin
+  select * into e from public.associate_enrollments where id = p_id for update;
+  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
+  select * into a from public.associates where id = e.associate_id for update;
+  if not a.active then raise exception 'associado_desligado_reingresse_antes'; end if;
+  if a.registration = 'definitivo' then raise exception 'o_registro_ja_e_definitivo'; end if;
+  before_state := public.associate_snapshot(a.id);
+  -- o trigger associates_registration tira o prazo do provisório do Controle de dados
+  update public.associates set registration = 'definitivo', updated_at = now() where id = a.id;
+  update public.associate_enrollments set modality = 'definitivo' where id = e.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (e.group_id, auth.uid(), 'associate.updated', 'associate', a.id::text,
+    jsonb_build_object('before', before_state, 'after', public.associate_snapshot(a.id), 'reason', 'efetivacao'));
+end;
+$$;
+
+
+--
+-- Name: enrollment_set; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_set(p_id uuid, p_fields jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e public.associate_enrollments%rowtype; before_state jsonb; after_state jsonb;
+begin
+  select * into e from public.associate_enrollments where id = p_id for update;
+  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
+  before_state := public.enrollment_snapshot(e.id);
+  perform public.enrollment_apply_fields(e.id, p_fields);
+  after_state := public.enrollment_snapshot(e.id);
+  if after_state = before_state then return; end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (e.group_id, auth.uid(), 'enrollment.updated', 'associate', e.associate_id::text,
+    jsonb_build_object('enrollment_id', e.id, 'flow', e.flow, 'before', before_state, 'after', after_state));
+end;
+$$;
+
+
+--
+-- Name: enrollment_snapshot; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_snapshot(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('flow', e.flow, 'modality', e.modality, 'origin', e.origin,
+    'medical_due_on', e.medical_due_on, 'welcome_on', e.welcome_on, 'board_approved_on', e.board_approved_on, 'note', e.note)
+  from public.associate_enrollments e where e.id = p_id;
+$$;
+
+
+--
+-- Name: enrollment_start; Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enrollment_start(p_associate_id uuid, p_flow text, p_modality text, p_origin text, p_checks text[], p_fields jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare a public.associates%rowtype; new_id uuid; key text; marks jsonb := '{}'::jsonb;
+begin
+  select * into a from public.associates where id = p_associate_id;
+  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.branch = 'adulto' then raise exception 'a_inscricao_pelo_assistente_e_so_de_jovens'; end if;
+  if p_flow not in ('inscricao', 'efetivacao') or p_modality not in ('provisorio', 'definitivo')
+    or coalesce(p_origin, 'novo') not in ('novo', 'transferencia', 'retorno') then raise exception 'item_da_inscricao_invalido'; end if;
+  if p_flow = 'efetivacao' and a.registration <> 'provisorio' then raise exception 'o_registro_ja_e_definitivo'; end if;
+  if exists (select 1 from public.associate_enrollments where associate_id = a.id and flow = p_flow and finished_at is null) then
+    raise exception 'ja_existe_uma_inscricao_em_andamento_para_este_associado';
+  end if;
+  if cardinality(p_checks) > 80 then raise exception 'item_da_inscricao_invalido'; end if;
+  foreach key in array coalesce(p_checks, '{}'::text[]) loop
+    perform public.enrollment_check_key(key);
+    marks := marks || jsonb_build_object(key, jsonb_build_object('at', now(), 'by', auth.uid()));
+  end loop;
+  insert into public.associate_enrollments(group_id, associate_id, flow, modality, origin, checks)
+  values (a.group_id, a.id, p_flow, p_modality, coalesce(p_origin, 'novo'), marks)
+  returning id into new_id;
+  perform public.enrollment_apply_fields(new_id, p_fields);
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (a.group_id, auth.uid(), 'enrollment.started', 'associate', a.id::text,
+    public.enrollment_snapshot(new_id) || jsonb_build_object('enrollment_id', new_id, 'checks', coalesce(p_checks, '{}'::text[])));
+  return new_id;
+end;
+$$;
+
+
+--
 -- Name: entry_debt_lines(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4174,6 +4490,24 @@ CREATE FUNCTION public.entry_external_ids(p_entry_id uuid) RETURNS text[]
   from public.reconciliation_links rl
   join public.statement_lines l on l.id = rl.statement_line_id
   where rl.ledger_entry_id = p_entry_id;
+$$;
+
+
+--
+-- Name: entry_bank_moment(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.entry_bank_moment(p_entry_id uuid) RETURNS TABLE(bank_time time without time zone, bank_seq bigint)
+    LANGUAGE sql STABLE ROWS 1
+    SET search_path TO ''
+    AS $$
+  -- hora e ordem no extrato da linha mais antiga vinculada ao lançamento (nada quando não está conciliado)
+  select l.line_time, l.seq
+  from public.reconciliation_links rl
+  join public.statement_lines l on l.id = rl.statement_line_id
+  where rl.ledger_entry_id = p_entry_id
+  order by l.line_date, l.line_time nulls last, l.seq
+  limit 1;
 $$;
 
 
@@ -4373,9 +4707,10 @@ CREATE FUNCTION public.finance_sale_lots(p_group_id uuid) RETURNS TABLE(id uuid,
   from public.inventory_lots l
   join public.inventory_materials m on m.id = l.material_id
   left join public.inventory_location_paths p on p.id = l.location_id
+  left join public.inventory_material_variants w on w.material_id = l.material_id and w.variant = l.variant
   where l.group_id = p_group_id and public.can_read_finance(p_group_id)
     and ((l.for_sale and l.quantity > 0) or exists (select 1 from public.entry_sale_items i where i.lot_id = l.id))
-  order by m.name, l.variant nulls first, p.path, l.sale_price_cents;
+  order by m.name, l.variant is not null, w.position nulls last, l.variant, p.path, l.sale_price_cents;
 $$;
 
 
@@ -4739,7 +5074,8 @@ BEGIN
           (r->>'directorate')::public.directorate, r->'audiences', (r->>'validityMonths')::int,
           COALESCE((r->>'removeOnLeave')::boolean, false),
           COALESCE((r->>'valueKind')::public.control_value_kind, 'situacao'),
-          COALESCE((r->>'allowNo')::boolean, false)
+          COALESCE((r->>'allowNo')::boolean, false),
+          r->>'removalHint', r->>'removalUrl'
         );
         IF (r->>'active')::boolean IS FALSE THEN
           SELECT * INTO item FROM public.control_items WHERE id = item_id;
@@ -4754,7 +5090,8 @@ BEGIN
           COALESCE((r->>'validityMonths')::int, item.validity_months),
           COALESCE((r->>'removeOnLeave')::boolean, item.remove_on_leave), COALESCE((r->>'active')::boolean, item.active),
           COALESCE((r->>'valueKind')::public.control_value_kind, item.value_kind),
-          COALESCE((r->>'allowNo')::boolean, item.allow_no)
+          COALESCE((r->>'allowNo')::boolean, item.allow_no),
+          r->>'removalHint', r->>'removalUrl'
         );
         updated := updated + 1;
         item_id := item.id;
@@ -5227,6 +5564,9 @@ begin
       if loc.description is distinct from public.import_text(r, 'description') or loc.active is distinct from coalesce((r->>'active')::boolean, true) then
         perform public.inventory_save_location(p_group_id, loc.id, loc.parent_id, loc.name, public.import_text(r, 'description'),
           coalesce((r->>'active')::boolean, true));
+      end if;
+      if public.import_text(r, 'color') is not null then
+        perform public.inventory_set_location_color(loc_id, public.import_text(r, 'color'));
       end if;
       created := created + 1;
     exception when others then
@@ -5774,6 +6114,10 @@ begin
           perform public.associates_update(person_id, a.name, a.birth_date, a.promise_date, a.joined_on, a.notes,
             coalesce((r->>'registration')::public.associate_registration, a.registration), public.import_text(r, 'nickname'));
         end if;
+        if r ? 'definitiveOn' then
+          update public.associates set definitive_on = case when registration = 'definitivo' then public.import_date(r, 'definitiveOn') end
+          where id = person_id;
+        end if;
         if public.import_date(r, 'transitionStarted') is not null and r->>'situation' is distinct from 'desligado' then
           perform public.associates_set_transition(person_id, public.import_date(r, 'transitionStarted'));
         end if;
@@ -5804,6 +6148,10 @@ begin
         coalesce((r->>'registration')::public.associate_registration, a.registration),
         coalesce(public.import_text(r, 'nickname'), a.nickname),
         branch, section_id, patrol_id);
+      if r ? 'definitiveOn' then
+        update public.associates set definitive_on = case when registration = 'definitivo' then public.import_date(r, 'definitiveOn') end
+        where id = person_id;
+      end if;
       -- Com uma única movimentação (a entrada do cadastro), ela acompanha a data de entrada corrigida.
       if public.import_date(r, 'joined') is not null
         and (select count(*) from public.associate_movements where associate_id = person_id) = 1 then
@@ -6090,6 +6438,14 @@ begin
       where line ? k and jsonb_typeof(line->k) <> 'null' and (jsonb_typeof(line->k) <> 'string' or char_length(line->>k) > case k when 'trnType' then 20 else 60 end)) then
       raise exception '%', public.err('linha_trntype_checknum_ou_refnum_invalido', jsonb_build_array(idx));
     end if;
+    if line ? 'time' and jsonb_typeof(line->'time') <> 'null'
+      and (jsonb_typeof(line->'time') <> 'string' or (line->>'time') !~ '^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$') then
+      raise exception '%', public.err('linha_hora_invalida', jsonb_build_array(idx));
+    end if;
+    if line ? 'position' and jsonb_typeof(line->'position') <> 'null'
+      and (jsonb_typeof(line->'position') <> 'number' or not pg_input_is_valid(line->>'position', 'integer') or (line->>'position')::int < 0) then
+      raise exception '%', public.err('linha_posicao_invalida', jsonb_build_array(idx));
+    end if;
     if line ? 'skip' and jsonb_typeof(line->'skip') not in ('boolean', 'null') then raise exception '%', public.err('linha_skip_invalido', jsonb_build_array(idx)); end if;
     if line ? 'balanceCents' and jsonb_typeof(line->'balanceCents') <> 'null'
       and (jsonb_typeof(line->'balanceCents') <> 'number' or not pg_input_is_valid(line->>'balanceCents', 'bigint')) then
@@ -6109,6 +6465,8 @@ begin
   with input as (
     select t.ord,
       (t.v->>'date')::date as line_date,
+      (t.v->>'time')::time as line_time,
+      (t.v->>'position')::int as position,
       (t.v->>'amountCents')::bigint as amount_cents,
       trim(t.v->>'description') as description,
       nullif(trim(t.v->>'kind'), '') as kind,
@@ -6127,12 +6485,13 @@ begin
     from input
   )
   insert into public.statement_lines(group_id, account_id, import_id, line_date, description, kind, counterparty,
-    external_id, amount_cents, balance_cents, fingerprint, trn_type, check_number, reference, payee)
+    external_id, amount_cents, balance_cents, fingerprint, trn_type, check_number, reference, payee, line_time)
   select account_group, p_account_id, new_import_id, line_date, description, kind, counterparty,
     external_id, amount_cents, balance_cents,
     public.statement_line_fingerprint(p_account_id, line_date, amount_cents, description, occurrence::int),
-    trn_type, check_number, reference, payee
-  from numbered where not skip order by ord
+    trn_type, check_number, reference, payee, line_time
+  -- na ordem do extrato (`position`, do mais antigo ao mais novo), que `seq` guarda
+  from numbered where not skip order by position nulls last, ord
   on conflict do nothing;
   get diagnostics inserted = row_count;
   select count(*) into skipped from jsonb_array_elements(p_lines) v where coalesce((v->>'skip')::boolean, false);
@@ -6358,6 +6717,7 @@ begin
         perform public.task_pending_set('evento', v_saved, array(select jsonb_array_elements_text(r->'pending_fields')));
       end if;
       if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
+      if r ? 'color' then perform public.task_event_color_set(v_saved, nullif(r->>'color', '')); end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
       raise exception '%', public.err('acoes_eventos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -7111,6 +7471,87 @@ $$;
 
 
 --
+-- Name: inventory_merge_materials(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  keep public.inventory_materials;
+  dropped public.inventory_materials;
+  lots int;
+  units int;
+begin
+  if p_keep is null or p_drop is null or p_keep = p_drop then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  -- trava os dois na mesma ordem (sem deadlock com outra unificação ao contrário)
+  perform 1 from public.inventory_materials where id in (p_keep, p_drop) order by id for update;
+  select * into keep from public.inventory_materials where id = p_keep;
+  select * into dropped from public.inventory_materials where id = p_drop;
+  if keep.id is null or dropped.id is null or keep.group_id <> dropped.group_id then raise exception 'material_nao_encontrado'; end if;
+  if not public.can_manage_inventory(keep.group_id) then raise exception 'sem_permissao_para_unificar_materiais'; end if;
+  if keep.tracking <> dropped.tracking then raise exception 'unifique_materiais_com_o_mesmo_controle'; end if;
+
+  update public.inventory_counts k set quantity = k.quantity + d.quantity,
+    notes = nullif(left(concat_ws(' · ', k.notes, d.notes), 500), '')
+  from public.inventory_counts d
+  where k.material_id = p_keep and d.material_id = p_drop and k.group_id = d.group_id and k.year = d.year and k.location_id = d.location_id;
+  delete from public.inventory_counts d where d.material_id = p_drop and exists (
+    select 1 from public.inventory_counts k where k.material_id = p_keep and k.group_id = d.group_id and k.year = d.year and k.location_id = d.location_id);
+  update public.inventory_counts set material_id = p_keep where material_id = p_drop;
+
+  delete from public.inventory_material_positions d where d.material_id = p_drop and exists (
+    select 1 from public.inventory_material_positions k where k.material_id = p_keep and k.location_id = d.location_id);
+  update public.inventory_material_positions set material_id = p_keep where material_id = p_drop;
+
+  insert into public.inventory_material_variants(group_id, material_id, variant, position)
+  select d.group_id, p_keep, d.variant,
+    coalesce((select max(k.position) + 1 from public.inventory_material_variants k where k.material_id = p_keep), 0) + d.position
+  from public.inventory_material_variants d where d.material_id = p_drop
+  on conflict (material_id, variant) do nothing;
+
+  update public.inventory_lots set material_id = p_keep where material_id = p_drop;
+  get diagnostics lots = row_count;
+  update public.inventory_units set material_id = p_keep where material_id = p_drop;
+  get diagnostics units = row_count;
+  update public.inventory_movements set material_id = p_keep where material_id = p_drop;
+  update public.entry_sale_items set material_id = p_keep where material_id = p_drop;
+  update public.entry_sale_draws set material_id = p_keep where material_id = p_drop;
+
+  perform public.inventory_log(keep.group_id, 'edicao', p_keep, null, null, null, null, null, null, null, null, null,
+    jsonb_build_object('action', 'material_merged', 'merged_name', dropped.name, 'merged_id', p_drop, 'lots', lots, 'units', units));
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (keep.group_id, auth.uid(), 'inventory.material_merged', 'inventory_material', p_keep::text,
+    jsonb_build_object('name', keep.name, 'merged_name', dropped.name, 'merged_id', p_drop, 'lots', lots, 'units', units));
+  delete from public.inventory_materials where id = p_drop;
+  return dropped.name;
+end;
+$$;
+
+
+--
+-- Name: inventory_merge_materials_many(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare drop_id uuid; merged int := 0;
+begin
+  if coalesce(cardinality(p_drops), 0) = 0 then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  foreach drop_id in array (select array_agg(distinct d) from unnest(p_drops) d where d is distinct from p_keep) loop
+    perform public.inventory_merge_materials(p_keep, drop_id);
+    merged := merged + 1;
+  end loop;
+  if merged = 0 then raise exception 'escolha_dois_materiais_diferentes'; end if;
+  return merged;
+end;
+$$;
+
+
+--
 -- Name: inventory_matching_lot(uuid, uuid, public.inventory_condition, date, text, uuid, boolean, bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7515,6 +7956,91 @@ $$;
 
 
 --
+-- Name: inventory_save_variants(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- p_variants: [{variant, for_sale, price_cents}] na ordem escolhida (variant nulo = sem variação, sempre primeiro).
+-- for_sale nulo ou ausente = não mexe na venda daquela variação; com valor, vale para todos os lotes com saldo dela.
+declare
+  mat public.inventory_materials;
+  names text[];
+  before_names text[];
+  item jsonb;
+  v text;
+  sale boolean;
+  price bigint;
+  lot_id uuid;
+  lot public.inventory_lots;
+  changed integer := 0;
+  ordered boolean := false;
+begin
+  select * into mat from public.inventory_materials where id = p_material_id;
+  if mat.id is null or not public.can_manage_inventory(mat.group_id) then
+    raise exception 'material_nao_encontrado_ou_sem_permissao';
+  end if;
+  if jsonb_typeof(p_variants) is distinct from 'array' then raise exception 'variacoes_invalidas'; end if;
+  if jsonb_array_length(p_variants) > 200 then raise exception 'no_maximo_200_variacoes'; end if;
+  perform 1 from public.inventory_materials where id = mat.id for update;
+
+  select coalesce(array_agg(n order by o), '{}') into names
+  from (select public.inventory_clean(e->>'variant') as n, o from jsonb_array_elements(p_variants) with ordinality as x(e, o)) s
+  where n is not null;
+  if (select count(distinct n) from unnest(names) n) <> cardinality(names) then raise exception 'variacao_repetida'; end if;
+  if exists (
+    select 1 from unnest(names) n
+    where not exists (select 1 from public.inventory_lots l where l.material_id = mat.id and l.variant = n)
+      and not exists (select 1 from public.inventory_material_variants w where w.material_id = mat.id and w.variant = n)
+  ) then
+    raise exception 'variacao_nao_encontrada';
+  end if;
+
+  select coalesce(array_agg(variant order by position, variant), '{}') into before_names
+  from public.inventory_material_variants where material_id = mat.id;
+  if before_names <> names then
+    delete from public.inventory_material_variants where material_id = mat.id and not (variant = any(names));
+    insert into public.inventory_material_variants(group_id, material_id, variant, position)
+    select mat.group_id, mat.id, o.n, o.ord - 1 from unnest(names) with ordinality as o(n, ord)
+    on conflict (material_id, variant) do update set position = excluded.position;
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (mat.group_id, auth.uid(), 'inventory.variants_ordered', 'inventory_material', mat.id::text,
+      jsonb_build_object('name', mat.name, 'before', to_jsonb(before_names), 'after', to_jsonb(names)));
+    ordered := true;
+  end if;
+
+  for item in select e from jsonb_array_elements(p_variants) e loop
+    if jsonb_typeof(item->'for_sale') is distinct from 'boolean' then continue; end if;
+    v := public.inventory_clean(item->>'variant');
+    sale := (item->>'for_sale')::boolean;
+    price := case when sale then (item->>'price_cents')::bigint end;
+    if sale and price is null then
+      raise exception '%', public.err('informe_o_preco_da_variacao', jsonb_build_array(coalesce(v, 'sem variação')));
+    end if;
+    if price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
+    -- cada lote com saldo da variação; pôr à venda pode juntar um lote a outro igual, então relê antes de cada um
+    for lot_id in
+      select l.id from public.inventory_lots l
+      where l.material_id = mat.id and l.quantity > 0 and l.variant is not distinct from v
+      order by l.created_at
+    loop
+      select * into lot from public.inventory_lots where id = lot_id;
+      if lot.id is null or lot.quantity <= 0 or (lot.for_sale = sale and lot.sale_price_cents is not distinct from price) then
+        continue;
+      end if;
+      perform public.inventory_set_lot_sale(lot.id, sale, price, null);
+      changed := changed + 1;
+    end loop;
+  end loop;
+
+  return jsonb_build_object('lots', changed, 'ordered', ordered);
+end;
+$$;
+
+
+--
 -- Name: inventory_search_normalize(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7590,6 +8116,31 @@ begin
   if p_condition is not distinct from unit.condition then raise exception 'a_peca_ja_esta_nesta_condicao'; end if;
   update public.inventory_units set condition = p_condition, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'condicao', unit.material_id, null, unit.id, 1, null, null, unit.condition, p_condition, null, p_notes, '{}'::jsonb);
+end;
+$$;
+
+
+--
+-- Name: inventory_set_location_color(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare loc public.inventory_locations; clean text := nullif(trim(coalesce(p_color, '')), '');
+begin
+  select * into loc from public.inventory_locations where id = p_id for update;
+  if loc.id is null then raise exception 'divisao_nao_encontrada'; end if;
+  if not public.can_manage_inventory(loc.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+    raise exception 'cor_de_divisao_invalida';
+  end if;
+  if loc.color is not distinct from clean then return; end if;
+  update public.inventory_locations set color = clean where id = p_id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (loc.group_id, auth.uid(), 'inventory.location_color', 'inventory_location', p_id::text,
+    jsonb_build_object('name', loc.name, 'from_color', loc.color, 'to_color', clean));
 end;
 $$;
 
@@ -8034,6 +8585,7 @@ CREATE TABLE public.associates (
     deletion_requested_at timestamp with time zone,
     deletion_requested_by uuid,
     deletion_reason text,
+    definitive_on date,
     CONSTRAINT associates_deletion_complete CHECK (((deletion_due_on IS NULL) = (deletion_requested_at IS NULL))),
     CONSTRAINT associates_deletion_reason_check CHECK ((char_length(deletion_reason) <= 200)),
     CONSTRAINT associates_life_notes_check CHECK ((char_length(life_notes) <= 4000)),
@@ -8043,6 +8595,13 @@ CREATE TABLE public.associates (
     CONSTRAINT associates_patrol_needs_section CHECK (((patrol_id IS NULL) OR (section_id IS NOT NULL))),
     CONSTRAINT associates_review_status_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text])))
 );
+
+
+--
+-- Name: COLUMN associates.definitive_on; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.associates.definitive_on IS 'Dia em que o registro passou de provisório a definitivo (mensalidades contam a partir do mês). Nulo = desde a entrada.';
 
 
 --
@@ -10951,6 +11510,28 @@ CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
+declare provisional_amount integer;
+begin
+  if not public.can_edit_group(p_group_id) then
+    raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
+  select provisional_amount_cents into provisional_amount
+    from public.registration_settings where group_id = p_group_id;
+  perform public.set_registration_settings(
+    p_group_id, p_amount_cents, p_expense_category_id, p_income_category_id, provisional_amount);
+end;
+$$;
+
+
+--
+-- Name: set_registration_settings(uuid, integer, uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
 declare before_state jsonb;
 begin
   if not public.can_edit_group(p_group_id) then
@@ -10967,15 +11548,16 @@ begin
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
   select to_jsonb(s) - 'group_id' into before_state from public.registration_settings s where s.group_id = p_group_id;
-  insert into public.registration_settings(group_id, amount_cents, expense_category_id, income_category_id)
-  values (p_group_id, p_amount_cents, p_expense_category_id, p_income_category_id)
+  insert into public.registration_settings(group_id, amount_cents, expense_category_id, income_category_id, provisional_amount_cents)
+  values (p_group_id, p_amount_cents, p_expense_category_id, p_income_category_id, p_provisional_amount_cents)
   on conflict (group_id) do update set amount_cents = excluded.amount_cents,
-    expense_category_id = excluded.expense_category_id, income_category_id = excluded.income_category_id;
+    expense_category_id = excluded.expense_category_id, income_category_id = excluded.income_category_id,
+    provisional_amount_cents = excluded.provisional_amount_cents;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'registration.settings_updated', 'group', p_group_id::text,
     jsonb_build_object('before', before_state, 'after', jsonb_build_object(
       'amount_cents', p_amount_cents, 'expense_category_id', p_expense_category_id,
-      'income_category_id', p_income_category_id)));
+      'income_category_id', p_income_category_id, 'provisional_amount_cents', p_provisional_amount_cents)));
 end;
 $$;
 
@@ -12102,6 +12684,8 @@ CREATE TABLE public.task_events (
     outcome_by uuid,
     outcome_at timestamp with time zone,
     import_code text,
+    color text,
+    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
     CONSTRAINT task_events_link CHECK ((char_length(link) <= 500)),
@@ -12439,6 +13023,30 @@ begin
     jsonb_build_object('name', p_name, 'commemorative', p_commemorative));
   return saved;
 exception when unique_violation then raise exception 'ja_existe_um_orgao_com_esse_nome';
+end;
+$$;
+
+
+--
+-- Name: task_event_color_set(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_event_color_set(p_id uuid, p_color text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Cor do evento no Calendário; vazia = a do responsável pela ação do evento. Função própria (não task_event_save):
+-- salvar o evento ou reimportar o CSV sem a coluna não apaga a cor escolhida.
+declare clean text := nullif(trim(coalesce(p_color, '')), ''); e public.task_events%rowtype;
+begin
+  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+    raise exception 'cor_de_evento_invalida';
+  end if;
+  e := public.task_event_for_edit(p_id);
+  if e.color is not distinct from clean then return; end if;
+  update public.task_events set color = clean, updated_at = now() where id = e.id;
+  perform public.tasks_audit(e.group_id, 'task_event.updated', 'task_event', e.id,
+    jsonb_build_object('before', jsonb_build_object('color', e.color), 'after', jsonb_build_object('color', clean)));
 end;
 $$;
 
@@ -13727,6 +14335,37 @@ CREATE VIEW public.associate_audiences WITH (security_invoker='true') AS
 
 
 --
+-- Name: associate_enrollments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.associate_enrollments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_id uuid NOT NULL,
+    associate_id uuid NOT NULL,
+    flow text NOT NULL,
+    modality text NOT NULL,
+    origin text DEFAULT 'novo'::text NOT NULL,
+    checks jsonb DEFAULT '{}'::jsonb NOT NULL,
+    medical_due_on date,
+    welcome_on date,
+    board_approved_on date,
+    note text,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_by uuid DEFAULT auth.uid(),
+    finished_at timestamp with time zone,
+    finished_by uuid,
+    outcome text,
+    CONSTRAINT associate_enrollments_flow_check CHECK ((flow = ANY (ARRAY['inscricao'::text, 'efetivacao'::text]))),
+    CONSTRAINT associate_enrollments_modality_check CHECK ((modality = ANY (ARRAY['provisorio'::text, 'definitivo'::text]))),
+    CONSTRAINT associate_enrollments_origin_check CHECK ((origin = ANY (ARRAY['novo'::text, 'transferencia'::text, 'retorno'::text]))),
+    CONSTRAINT associate_enrollments_outcome_check CHECK ((outcome = ANY (ARRAY['concluida'::text, 'desistencia'::text]))),
+    CONSTRAINT associate_enrollments_finished_check CHECK (((finished_at IS NULL) = (outcome IS NULL))),
+    CONSTRAINT associate_enrollments_note_check CHECK ((char_length(note) <= 500)),
+    CONSTRAINT associate_enrollments_checks_check CHECK ((jsonb_typeof(checks) = 'object'::text))
+);
+
+
+--
 -- Name: associate_functions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -14047,7 +14686,11 @@ CREATE TABLE public.control_items (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     allow_no boolean DEFAULT false NOT NULL,
+    removal_hint text,
+    removal_url text,
     CONSTRAINT control_items_name_check CHECK (((char_length(name) >= 2) AND (char_length(name) <= 80))),
+    CONSTRAINT control_items_removal_hint_check CHECK ((char_length(removal_hint) <= 200)),
+    CONSTRAINT control_items_removal_url_check CHECK (((char_length(removal_url) <= 500) AND (removal_url ~ '^https?://\S+$'::text))),
     CONSTRAINT control_items_validity_months_check CHECK (((validity_months >= 1) AND (validity_months <= 120)))
 );
 
@@ -14483,14 +15126,17 @@ CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
     e.outside_statement,
     concat_ws(' '::text, e.name, s.description, array_to_string(x.external_ids, ' '::text), e.notes, a.name) AS search_text,
     e.review_status,
-    s.revenue_invoice_id
-   FROM ((((((public.entry_splits s
+    s.revenue_invoice_id,
+    b.bank_time,
+    b.bank_seq
+   FROM (((((((public.entry_splits s
      JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
      JOIN public.categories c ON ((c.id = s.category_id)))
      LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
-     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x);
+     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
 
 
 --
@@ -14715,7 +15361,9 @@ CREATE TABLE public.inventory_locations (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
+    color text,
     CONSTRAINT inventory_locations_check CHECK (((parent_id IS NULL) OR (parent_id <> id))),
+    CONSTRAINT inventory_locations_color_check CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT inventory_locations_description_check CHECK ((char_length(description) <= 300)),
     CONSTRAINT inventory_locations_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))
 );
@@ -14735,7 +15383,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
             inventory_locations.name AS path,
             0 AS depth,
             ARRAY[inventory_locations.id] AS ancestors,
-            ARRAY[inventory_locations."position"] AS sort_key
+            ARRAY[inventory_locations."position"] AS sort_key,
+            inventory_locations.color
            FROM public.inventory_locations
           WHERE (inventory_locations.parent_id IS NULL)
         UNION ALL
@@ -14747,7 +15396,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
             ((tree_1.path || ' › '::text) || l.name),
             (tree_1.depth + 1),
             (tree_1.ancestors || l.id),
-            (tree_1.sort_key || l."position")
+            (tree_1.sort_key || l."position"),
+            l.color
            FROM (public.inventory_locations l
              JOIN tree tree_1 ON ((l.parent_id = tree_1.id)))
         )
@@ -14759,7 +15409,8 @@ CREATE VIEW public.inventory_location_paths WITH (security_invoker='true') AS
     path,
     depth,
     ancestors,
-    sort_key
+    sort_key,
+    color
    FROM tree;
 
 
@@ -14773,6 +15424,20 @@ CREATE TABLE public.inventory_material_positions (
     location_id uuid NOT NULL,
     "position" integer NOT NULL,
     CONSTRAINT inventory_material_positions_position_check CHECK (("position" >= 0))
+);
+
+
+--
+-- Name: inventory_material_variants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inventory_material_variants (
+    group_id uuid NOT NULL,
+    material_id uuid NOT NULL,
+    variant text NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT inventory_material_variants_position_check CHECK (("position" >= 0)),
+    CONSTRAINT inventory_material_variants_variant_check CHECK ((char_length(variant) <= 80))
 );
 
 
@@ -14985,7 +15650,9 @@ SELECT
     NULL::boolean AS reconciled,
     NULL::boolean AS outside_statement,
     NULL::text COLLATE public.pt_br AS search_text,
-    NULL::text AS review_status;
+    NULL::text AS review_status,
+    NULL::time without time zone AS bank_time,
+    NULL::bigint AS bank_seq;
 
 
 --
@@ -15041,6 +15708,8 @@ CREATE TABLE public.statement_lines (
     check_number text,
     reference text,
     payee text,
+    line_time time without time zone,
+    seq bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
     CONSTRAINT statement_lines_amount_cents_check CHECK ((amount_cents <> 0)),
     CONSTRAINT statement_lines_check CHECK (((status <> 'ignorada'::public.statement_line_status) OR (ignored_reason IS NOT NULL))),
     CONSTRAINT statement_lines_check_number_check CHECK ((char_length(check_number) <= 60)),
@@ -15077,7 +15746,9 @@ CREATE VIEW public.reconciliation_link_rows WITH (security_invoker='true') AS
     e.name AS entry_name,
     e.total_cents AS entry_total_cents,
     rl.amount_cents,
-    rl.created_at
+    rl.created_at,
+    l.line_time,
+    l.seq AS line_seq
    FROM ((public.reconciliation_links rl
      JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
      JOIN public.ledger_entries e ON ((e.id = rl.ledger_entry_id)));
@@ -15128,7 +15799,9 @@ CREATE TABLE public.registration_settings (
     amount_cents integer,
     expense_category_id uuid,
     income_category_id uuid,
-    CONSTRAINT registration_settings_amount_cents_check CHECK ((amount_cents > 0))
+    provisional_amount_cents integer,
+    CONSTRAINT registration_settings_amount_cents_check CHECK ((amount_cents > 0)),
+    CONSTRAINT registration_settings_provisional_amount_cents_check CHECK ((provisional_amount_cents > 0))
 );
 
 
@@ -15614,7 +16287,8 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
            FROM public.task_event_parts p_1
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS parts,
     e.review_status,
-    e.outcome
+    e.outcome,
+    e.color
    FROM ((public.task_events e
      JOIN public.task_plans p ON ((p.id = e.plan_id)))
      JOIN public.task_organizers o ON ((o.id = e.organizer_id)));
@@ -15880,6 +16554,14 @@ ALTER TABLE ONLY public.accounts
 
 ALTER TABLE ONLY public.accounts
     ADD CONSTRAINT accounts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: associate_enrollments associate_enrollments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.associate_enrollments
+    ADD CONSTRAINT associate_enrollments_pkey PRIMARY KEY (id);
 
 
 --
@@ -16296,6 +16978,14 @@ ALTER TABLE ONLY public.inventory_lots
 
 ALTER TABLE ONLY public.inventory_material_positions
     ADD CONSTRAINT inventory_material_positions_pkey PRIMARY KEY (location_id, material_id);
+
+
+--
+-- Name: inventory_material_variants inventory_material_variants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_pkey PRIMARY KEY (material_id, variant);
 
 
 --
@@ -16776,6 +17466,20 @@ CREATE INDEX accounts_group_idx ON public.accounts USING btree (group_id);
 
 
 --
+-- Name: associate_enrollments_group_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX associate_enrollments_group_idx ON public.associate_enrollments USING btree (group_id, finished_at);
+
+
+--
+-- Name: associate_enrollments_one_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX associate_enrollments_one_open ON public.associate_enrollments USING btree (associate_id, flow) WHERE (finished_at IS NULL);
+
+
+--
 -- Name: associate_functions_associate_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -17214,6 +17918,13 @@ CREATE INDEX inventory_lots_material_idx ON public.inventory_lots USING btree (g
 --
 
 CREATE INDEX inventory_material_positions_group_idx ON public.inventory_material_positions USING btree (group_id);
+
+
+--
+-- Name: inventory_material_variants_group_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX inventory_material_variants_group_idx ON public.inventory_material_variants USING btree (group_id);
 
 
 --
@@ -17700,14 +18411,17 @@ CREATE OR REPLACE VIEW public.ledger_entry_rows WITH (security_invoker='true') A
           WHERE (rl.ledger_entry_id = e.id))) AS reconciled,
     e.outside_statement,
     concat_ws(' '::text, e.name, string_agg(s.description, ' '::text), array_to_string(x.external_ids, ' '::text), e.notes, string_agg(DISTINCT a.name, ' '::text)) AS search_text,
-    e.review_status
-   FROM (((((public.ledger_entries e
+    e.review_status,
+    b.bank_time,
+    b.bank_seq
+   FROM ((((((public.ledger_entries e
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
      LEFT JOIN public.entry_splits s ON ((s.entry_id = e.id)))
      LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
      CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
-  GROUP BY e.id, pm.name, acc.name, acc.ledger_code, x.external_ids;
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true))
+  GROUP BY e.id, pm.name, acc.name, acc.ledger_code, x.external_ids, b.bank_time, b.bank_seq;
 
 
 --
@@ -17778,6 +18492,13 @@ CREATE TRIGGER associates_clear_transition BEFORE UPDATE ON public.associates FO
 --
 
 CREATE TRIGGER associates_contributor_review BEFORE INSERT OR UPDATE ON public.associates FOR EACH ROW EXECUTE FUNCTION public.associates_contributor_review();
+
+
+--
+-- Name: associates associates_follow_audience; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER associates_definitive_on BEFORE UPDATE OF registration ON public.associates FOR EACH ROW EXECUTE FUNCTION public.associates_definitive_on();
 
 
 --
@@ -18032,6 +18753,22 @@ ALTER TABLE ONLY auth.sessions
 
 ALTER TABLE ONLY public.accounts
     ADD CONSTRAINT accounts_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+
+
+--
+-- Name: associate_enrollments associate_enrollments_associate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.associate_enrollments
+    ADD CONSTRAINT associate_enrollments_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
+
+
+--
+-- Name: associate_enrollments associate_enrollments_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.associate_enrollments
+    ADD CONSTRAINT associate_enrollments_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
 
 
 --
@@ -18936,6 +19673,22 @@ ALTER TABLE ONLY public.inventory_material_positions
 
 ALTER TABLE ONLY public.inventory_material_positions
     ADD CONSTRAINT inventory_material_positions_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.inventory_materials(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inventory_material_variants inventory_material_variants_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inventory_material_variants inventory_material_variants_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_material_variants
+    ADD CONSTRAINT inventory_material_variants_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.inventory_materials(id) ON DELETE CASCADE;
 
 
 --
@@ -19913,6 +20666,19 @@ ALTER TABLE ONLY public.tasks
 ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: associate_enrollments associates readers read enrollments; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "associates readers read enrollments" ON public.associate_enrollments FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+
+
+--
+-- Name: associate_enrollments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.associate_enrollments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: associate_functions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -20219,6 +20985,12 @@ ALTER TABLE public.inventory_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inventory_material_positions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: inventory_material_variants; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.inventory_material_variants ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: inventory_materials; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -20417,6 +21189,13 @@ CREATE POLICY "members read inventory lots" ON public.inventory_lots FOR SELECT 
 --
 
 CREATE POLICY "members read inventory material positions" ON public.inventory_material_positions FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
+
+
+--
+-- Name: inventory_material_variants members read inventory material variants; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "members read inventory material variants" ON public.inventory_material_variants FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_inventory'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21632,10 +22411,10 @@ REVOKE ALL ON FUNCTION public.control_item_check(p_group_id uuid, p_item_id uuid
 
 
 --
--- Name: FUNCTION control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text); Type: ACL; Schema: public; Owner: -
 --
 
-GRANT ALL ON FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.control_item_create(p_group_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text) TO authenticated;
 
 
 --
@@ -21661,10 +22440,10 @@ REVOKE ALL ON FUNCTION public.control_item_snapshot(p_item_id uuid) FROM PUBLIC;
 
 
 --
--- Name: FUNCTION control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text); Type: ACL; Schema: public; Owner: -
 --
 
-GRANT ALL ON FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.control_item_update(p_item_id uuid, p_name text, p_kind public.control_item_kind, p_directorate public.directorate, p_audiences jsonb, p_validity_months integer, p_remove_on_leave boolean, p_active boolean, p_value_kind public.control_value_kind, p_allow_no boolean, p_removal_hint text, p_removal_url text) TO authenticated;
 
 
 --
@@ -22001,6 +22780,83 @@ GRANT ALL ON FUNCTION public.donation_waiver_set(p_entry_id uuid, p_donor_name t
 
 
 --
+-- Name: FUNCTION enrollment_actor_label(uuid, uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_actor_label(uuid, uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_actor_label(uuid, uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_apply_fields(uuid, jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_apply_fields(uuid, jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION enrollment_check(uuid, text, boolean, text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_check(uuid, text, boolean, text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_check(uuid, text, boolean, text) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_registration_payment(p_id uuid, p_entry_date date, p_payment_method_id uuid, p_paid_cents bigint, p_owed_cents bigint); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_registration_payment(p_id uuid, p_entry_date date, p_payment_method_id uuid, p_paid_cents bigint, p_owed_cents bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_registration_payment(p_id uuid, p_entry_date date, p_payment_method_id uuid, p_paid_cents bigint, p_owed_cents bigint) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_check_key(text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_check_key(text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION enrollment_finish(uuid, text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_finish(uuid, text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_finish(uuid, text) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_make_definitive(uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_make_definitive(uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_make_definitive(uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_set(uuid, jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_set(uuid, jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_set(uuid, jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION enrollment_snapshot(uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_snapshot(uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION enrollment_start(uuid, text, text, text, text[], jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.enrollment_start(uuid, text, text, text, text[], jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enrollment_start(uuid, text, text, text, text[], jsonb) TO authenticated;
+
+
+--
 -- Name: FUNCTION entry_debt_lines(p_entry_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -22013,6 +22869,14 @@ GRANT ALL ON FUNCTION public.entry_debt_lines(p_entry_id uuid) TO authenticated;
 --
 
 GRANT ALL ON FUNCTION public.entry_external_ids(p_entry_id uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION entry_bank_moment(p_entry_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.entry_bank_moment(p_entry_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.entry_bank_moment(p_entry_id uuid) TO authenticated;
 
 
 --
@@ -22580,6 +23444,14 @@ REVOKE ALL ON FUNCTION public.inventory_log(p_group_id uuid, p_kind public.inven
 -- Name: FUNCTION inventory_matching_lot(p_material_id uuid, p_location_id uuid, p_condition public.inventory_condition, p_expires_on date, p_variant text, p_except uuid, p_for_sale boolean, p_sale_price_cents bigint); Type: ACL; Schema: public; Owner: -
 --
 
+REVOKE ALL ON FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_merge_materials(p_keep uuid, p_drop uuid) TO authenticated;
+
+
+REVOKE ALL ON FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_merge_materials_many(p_keep uuid, p_drops uuid[]) TO authenticated;
+
+
 REVOKE ALL ON FUNCTION public.inventory_matching_lot(p_material_id uuid, p_location_id uuid, p_condition public.inventory_condition, p_expires_on date, p_variant text, p_except uuid, p_for_sale boolean, p_sale_price_cents bigint) FROM PUBLIC;
 
 
@@ -22668,6 +23540,9 @@ GRANT ALL ON FUNCTION public.inventory_save_family(p_group_id uuid, p_id uuid, p
 REVOKE ALL ON FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_parent_id uuid, p_name text, p_description text, p_active boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_parent_id uuid, p_name text, p_description text, p_active boolean) TO authenticated;
 
+REVOKE ALL ON FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_set_location_color(p_id uuid, p_color text) TO authenticated;
+
 
 --
 -- Name: FUNCTION inventory_save_material(p_group_id uuid, p_id uuid, p_family_id uuid, p_name text, p_tracking public.inventory_tracking, p_consumable boolean, p_minimum_quantity integer, p_description text, p_active boolean); Type: ACL; Schema: public; Owner: -
@@ -22675,6 +23550,14 @@ GRANT ALL ON FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid,
 
 REVOKE ALL ON FUNCTION public.inventory_save_material(p_group_id uuid, p_id uuid, p_family_id uuid, p_name text, p_tracking public.inventory_tracking, p_consumable boolean, p_minimum_quantity integer, p_description text, p_active boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inventory_save_material(p_group_id uuid, p_id uuid, p_family_id uuid, p_name text, p_tracking public.inventory_tracking, p_consumable boolean, p_minimum_quantity integer, p_description text, p_active boolean) TO authenticated;
+
+
+--
+-- Name: FUNCTION inventory_save_variants(p_material_id uuid, p_variants jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inventory_save_variants(p_material_id uuid, p_variants jsonb) TO authenticated;
 
 
 --
@@ -23517,6 +24400,14 @@ GRANT ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount
 
 
 --
+-- Name: FUNCTION set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents integer, p_expense_category_id uuid, p_income_category_id uuid, p_provisional_amount_cents integer) TO authenticated;
+
+
+--
 -- Name: FUNCTION set_split_documents_filed(p_group_id uuid, p_split_ids uuid[], p_filed boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -23863,6 +24754,8 @@ GRANT ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_n
 
 REVOKE ALL ON FUNCTION public.task_pending_set(p_kind text, p_id uuid, p_fields text[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_pending_set(p_kind text, p_id uuid, p_fields text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_event_color_set(p_id uuid, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_color_set(p_id uuid, p_color text) TO authenticated;
 
 
 --
@@ -24147,6 +25040,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.accounts TO authenticated;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.associate_audiences TO authenticated;
+
+
+--
+-- Name: TABLE associate_enrollments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.associate_enrollments TO authenticated;
 
 
 --
@@ -24500,6 +25400,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.inventory_material_positions T
 
 
 --
+-- Name: TABLE inventory_material_variants; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.inventory_material_variants TO authenticated;
+
+
+--
 -- Name: TABLE inventory_materials; Type: ACL; Schema: public; Owner: -
 --
 
@@ -24560,6 +25467,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.planning_indicators TO authent
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.statement_lines TO authenticated;
+
+
+--
+-- Name: SEQUENCE statement_lines_seq_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.statement_lines_seq_seq TO authenticated;
 
 
 --
@@ -25899,3 +26813,72 @@ INSERT INTO public.planning_indicators (code, area, text, merged_into) VALUES
 	('131', 'Crescimento', 'As seções de todos os ramos têm o tamanho apropriado e contam com um número suficiente de escotistas? Como consequência das ações previstas neste plano, o grupo elaborou um programa de crescimento do número de jovens e adultos?', '127'),
 	('132', 'Crescimento', 'As seções de todos os ramos têm o tamanho apropriado e contam com um número suficiente de escotistas? Como consequência das ações previstas neste plano, o grupo elaborou um programa de crescimento do número de jovens e adultos?', '127'),
 	('133', 'Crescimento', 'As seções de todos os ramos têm o tamanho apropriado e contam com um número suficiente de escotistas? Como consequência das ações previstas neste plano, o grupo elaborou um programa de crescimento do número de jovens e adultos?', '127');
+
+-- Serializa a escrita de saldo com a troca de controle. Lotes históricos continuam no banco.
+create or replace function public.inventory_require_lot_tracking() returns trigger
+language plpgsql security definer set search_path to '' as $$
+declare tracking public.inventory_tracking;
+begin
+  if new.quantity = 0 and not new.for_sale then return new; end if;
+  select m.tracking into tracking from public.inventory_materials m where m.id = new.material_id for share;
+  if tracking is distinct from 'lot' then
+    raise exception 'este_material_e_controlado_por_peca_cadastre_as_pecas';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.inventory_require_lot_tracking() from public;
+
+drop trigger if exists inventory_require_lot_tracking on public.inventory_lots;
+create trigger inventory_require_lot_tracking
+before insert or update of material_id, quantity, for_sale on public.inventory_lots
+for each row execute function public.inventory_require_lot_tracking();
+
+-- O snapshot é o saldo que a pessoa conferiu. As peças e a mudança de controle são confirmadas juntas.
+create or replace function public.inventory_convert_to_units(p_material_id uuid, p_expected jsonb) returns integer
+language plpgsql security definer set search_path to '' as $$
+declare
+  material public.inventory_materials;
+  snapshot jsonb;
+  converted integer;
+begin
+  select * into material from public.inventory_materials where id = p_material_id for update;
+  if material.id is null or not public.can_edit_inventory(material.group_id) then
+    raise exception 'material_nao_encontrado_ou_sem_permissao';
+  end if;
+  if material.tracking <> 'lot' then raise exception 'material_ja_controlado_por_peca'; end if;
+
+  perform 1 from public.inventory_lots where material_id = p_material_id order by id for update;
+  -- Uma venda vigente ainda pode devolver saldo ao lote via Financeiro.
+  if exists (select 1 from public.entry_sale_draws where material_id = p_material_id) then
+    raise exception 'conversao_material_com_venda_vigente';
+  end if;
+
+  select coalesce(jsonb_object_agg(id, jsonb_build_array(location_id, quantity)), '{}'::jsonb),
+         coalesce(sum(quantity), 0)::integer
+  into snapshot, converted
+  from public.inventory_lots where material_id = p_material_id and quantity > 0;
+  if snapshot is distinct from p_expected then raise exception 'saldo_mudou_antes_da_conversao'; end if;
+
+  insert into public.inventory_units(group_id, material_id, location_id, description, condition,
+    unit_value_cents, acquired_on, origin, supplier, invoice, notes)
+  select l.group_id, l.material_id, l.location_id, l.variant, l.condition,
+    l.unit_value_cents, l.acquired_on, l.origin, l.supplier, l.invoice, l.notes
+  from public.inventory_lots l cross join lateral generate_series(1, l.quantity)
+  where l.material_id = p_material_id and l.quantity > 0;
+
+  update public.inventory_lots set quantity = 0, for_sale = false, sale_price_cents = null, updated_at = now()
+  where material_id = p_material_id and (quantity > 0 or for_sale);
+  update public.inventory_materials set tracking = 'unit', consumable = false, updated_at = now()
+  where id = p_material_id;
+
+  perform public.inventory_log(material.group_id, 'edicao', p_material_id, null, null, converted,
+    null, null, null, null, null, null,
+    jsonb_build_object('action', 'material_converted_to_units', 'lots', snapshot,
+      'before', jsonb_build_object('tracking', 'lot', 'consumable', material.consumable),
+      'after', jsonb_build_object('tracking', 'unit', 'consumable', false)));
+  return converted;
+end;
+$$;
+revoke all on function public.inventory_convert_to_units(uuid, jsonb) from public;
+grant execute on function public.inventory_convert_to_units(uuid, jsonb) to authenticated;

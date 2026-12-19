@@ -23,7 +23,8 @@ test.afterAll(() => {
 
 test("editor exclui um cadastro, ele some e volta ao restaurar", async ({ page }) => {
   await page.goto(`/associados/${id}`);
-  await page.getByRole("button", { name: "Excluir" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("60 dias");
   await dialog.getByLabel("Motivo").fill("Cadastro em duplicidade");

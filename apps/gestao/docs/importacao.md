@@ -189,6 +189,8 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 | `valor` |  | `situação`, `ano`, `data`, `data registrada`, `data até OK` | O que a célula mostra. Padrão: situação. | data registrada |
 | `validade meses` (ou `validade`) |  | inteiro 1–120 | Depois disso, ok vira desatualizado. | 12 |
 | `remover no desligamento` |  | sim/não | Abre "a remover" quando a pessoa sai. Padrão: não. | não |
+| `como remover` |  | texto (até 200) | Itens removidos no desligamento: como tirar o acesso, mostrado no assistente de desligamento. | Tirar do grupo pelo celular da secretaria |
+| `link para remover` |  | texto (até 500) | Link opcional ao lado de “como remover” (o grupo, o painel do sistema), começando com https://. | https://chat.whatsapp.com/… |
 | `jovem` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Se vale para jovens: `não`, `sim` (sem valor inicial) ou a situação gravada ao cadastrar (ex.: `pendente`). Na criação, vazio = não. | pendente |
 | `adulto` |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para adultos. | pendente |
 | `familiar` (ou `responsavel`) |  | `não`, `sim`, `ok`, `pendente`, `desatualizado`, `a verificar`, `convidado`, `não (resposta)`, `n/a` | Idem, para familiares. | não |
@@ -198,10 +200,10 @@ escoteiro;Tropa Tupã;Patrulha Águia;
 Exemplo:
 
 ```csv
-item;diretoria;tipo;valor;validade meses;remover no desligamento;jovem;adulto;familiar;ordem;ativo
-Ficha de saúde;métodos educativos;documento;situação;12;não;pendente;pendente;não;;sim
-Grupo de WhatsApp;comunicação;canal;situação;;sim;não;convidado;convidado;;sim
-Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não;;sim
+item;diretoria;tipo;valor;validade meses;remover no desligamento;como remover;link para remover;jovem;adulto;familiar;ordem;ativo
+Ficha de saúde;métodos educativos;documento;situação;12;não;;;pendente;pendente;não;;sim
+Grupo de WhatsApp;comunicação;canal;situação;;sim;Tirar do grupo pelo celular da secretaria;;não;convidado;convidado;;sim
+Ano-base do registro;administrativa;etapa;ano;;não;;;sim;sim;não;;sim
 ```
 
 ### `pessoas.csv`: Pessoas (associados)
@@ -231,15 +233,16 @@ Ano-base do registro;administrativa;etapa;ano;;não;sim;sim;não;;sim
 | `motivo` (ou `motivo do desligamento`) |  | texto (até 120) | Motivo do desligamento. |  |
 | `observação` (ou `observacao`, `obs`, `notas`) |  | texto (até 500) | Observação geral. |  |
 | `transição iniciada` (ou `transicao`, `inicio da transicao`, `partida programada`) |  | data dd/mm/aaaa | Início da transição para o próximo ramo (Pioneiro: partida programada). Só jovens ativos. |  |
+| `definitivo em` (ou `registro definitivo em`, `data do definitivo`) |  | data dd/mm/aaaa | Dia em que o registro provisório passou a definitivo: as mensalidades contam a partir desse mês. Vazio = desde a entrada. Só com registro definitivo. |  |
 
 Exemplo:
 
 ```csv
-id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação;transição iniciada
-;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;;
-;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;;
-;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;;
-;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;
+id;nome;apelido;nascimento;ramo;seção;patrulha;registro;entrada;promessa;situação;desligado em;motivo;observação;transição iniciada;definitivo em
+;Ana Souza;Aninha;14/05/2015;lobinho;Alcateia Seeonee;;definitivo;10/03/2022;18/06/2022;ativo;;;;;
+;Bruno Lima;;02/09/2012;escoteiro;Tropa Tupã;Patrulha Lobo;provisório;05/02/2024;;ativo;;;;;
+;Carla Dias;Carla;21/11/1985;adulto;;;definitivo;01/03/2019;12/05/2019;ativo;;;;;
+;Daniel Rocha;;30/01/2011;escoteiro;Tropa Tupã;;definitivo;03/03/2021;15/05/2021;desligado;20/12/2025;Mudou de cidade;;;
 ```
 
 ### `movimentacoes.csv`: Associados: entradas e saídas do grupo
@@ -491,14 +494,15 @@ código;família;ativa
 | `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > `. | Almoxarifado › Estante 1 |
 | `descrição` (ou `descricao`) |  | texto (até 500) | Descrição da divisão. |  |
 | `ativa` |  | sim/não | Padrão: sim. | sim |
+| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima. | azul |
 
 Exemplo:
 
 ```csv
-divisão;descrição;ativa
-Almoxarifado;;sim
-Almoxarifado › Estante 1;Perto da porta;sim
-Almoxarifado › Barracas;;sim
+divisão;descrição;ativa;cor
+Almoxarifado;;sim;azul
+Almoxarifado › Estante 1;Perto da porta;sim;
+Almoxarifado › Barracas;;sim;verde
 ```
 
 ### `inventario-lotes.csv`: Inventário: materiais por quantidade (lotes)
@@ -907,13 +911,14 @@ Salão;sim
 | `datas alternativas` (ou `data alternativa`) |  | texto (até 400) | Outras datas possíveis, separadas por `;` (`17/04/2027; 24/04/2027-25/04/2027`). Com elas, a data fica a definir. |  |
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
+| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código;partes;datas alternativas;a definir;resultado
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código;partes;datas alternativas;a definir;resultado;cor
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo

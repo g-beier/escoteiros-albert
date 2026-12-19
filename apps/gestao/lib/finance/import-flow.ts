@@ -93,10 +93,40 @@ export function profileForAccount<T extends ProfileLike>(
   signature: string,
 ): T | undefined {
   const ofx = profiles.filter((profile) => profile.format === "ofx");
-  return (
-    (lastProfileId ? ofx.find((profile) => profile.id === lastProfileId) : undefined) ??
-    ofx.find((profile) => profile.header_signature !== null && profile.header_signature === signature)
+  const last = lastProfileId ? ofx.find((profile) => profile.id === lastProfileId) : undefined;
+  const bySignature = ofx.find(
+    (profile) => profile.header_signature !== null && profile.header_signature === signature,
   );
+  // arquivo de outro banco: o perfil da conta leria errado; vale o que reconhece o arquivo (ou nenhum)
+  if (last && otherBankThanAccount(last, signature)) return bySignature;
+  return last ?? bySignature;
+}
+
+/** Assinatura que identifica um banco (`ofx:` sozinho = arquivo sem ORG nem BANKID). */
+const knownSignature = (signature: string | null | undefined): signature is string =>
+  !!signature && signature !== "ofx:";
+
+/**
+ * O arquivo parece de outro banco que as importações anteriores da conta: o perfil da última importação e o
+ * arquivo têm assinaturas conhecidas e diferentes. OFX convertidos sem banco não acusam nada.
+ */
+export function otherBankThanAccount(lastProfile: { header_signature: string | null } | undefined, signature: string) {
+  return (
+    !!lastProfile &&
+    knownSignature(lastProfile.header_signature) &&
+    knownSignature(signature) &&
+    lastProfile.header_signature !== signature
+  );
+}
+
+/**
+ * Banco de uma assinatura, para os avisos: `ofx:nu pagamentos s.a.` → "NU PAGAMENTOS S.A"; só o código (BANKID)
+ * → "banco de código 341".
+ */
+export function signatureBank(signature: string | null | undefined) {
+  if (!knownSignature(signature)) return "";
+  const name = signature.replace(/^ofx:/, "").replace(/\.+$/, "").trim().toUpperCase();
+  return /^\d+$/.test(name) ? `banco de código ${name}` : name;
 }
 
 // Lista de perfis (Configurações) ------------------------------------------------------
@@ -167,10 +197,37 @@ export function dropZeroLines<T extends ParsedStatement>(statement: T): T {
 
 const clip = (value: string | undefined, max: number) => (value ? value.slice(0, max) : undefined);
 
-/** Linhas no formato de `importStatementLines`: histórico nunca vazio e textos nos limites do banco. */
+/**
+ * Posição de cada linha na ordem do extrato, do movimento mais antigo ao mais novo: por data, depois hora (quando o
+ * banco informa), depois a ordem do arquivo. Um arquivo do mais novo para o mais antigo (primeira data depois da
+ * última) é lido de trás para frente, para que movimentos do mesmo dia sem hora fiquem na ordem em que aconteceram.
+ */
+export function chronologicalPositions(lines: StatementLine[]): number[] {
+  const newestFirst = lines.length > 1 && lines[0]!.date > lines[lines.length - 1]!.date;
+  const fileOrder = lines.map((_, index) => (newestFirst ? lines.length - 1 - index : index));
+  const order = lines
+    .map((line, index) => ({ line, index }))
+    .sort(
+      (a, b) =>
+        a.line.date.localeCompare(b.line.date) ||
+        (a.line.time && b.line.time ? a.line.time.localeCompare(b.line.time) : 0) ||
+        fileOrder[a.index]! - fileOrder[b.index]!,
+    );
+  const positions = new Array<number>(lines.length);
+  order.forEach(({ index }, position) => (positions[index] = position));
+  return positions;
+}
+
+/**
+ * Linhas no formato de `importStatementLines`: histórico nunca vazio e textos nos limites do banco. A ordem do
+ * arquivo se mantém (a prévia responde por índice); `position` diz a ordem do extrato, que o banco grava.
+ */
 export function toImportLines(lines: StatementLine[]): StatementLineInput[] {
-  return lines.map((line) => ({
+  const positions = chronologicalPositions(lines);
+  return lines.map((line, index) => ({
     date: line.date,
+    ...(line.time ? { time: line.time } : {}),
+    position: positions[index]!,
     amountCents: line.amountCents,
     description: clip(line.description || line.counterparty || line.kind || "Sem histórico", 500)!,
     kind: clip(line.kind, 200),

@@ -130,6 +130,8 @@ describe("célula do controle: ida e volta", () => {
           valueKind: "situacao",
           validityMonths: null,
           removeOnLeave: true,
+          removalHint: null,
+          removalUrl: null,
           audiences: { adulto: "pendente" },
           position: 1,
           active: true,

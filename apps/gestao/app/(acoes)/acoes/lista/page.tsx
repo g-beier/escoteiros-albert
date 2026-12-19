@@ -1,3 +1,4 @@
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
@@ -19,7 +20,7 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, taskDateLabel, taskEventContext, taskFill } from "@/lib/tasks/labels";
-import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskRow } from "@/lib/tasks/model";
+import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
@@ -30,11 +31,13 @@ const VIEWS: { view: View; label: string }[] = [
   { view: "tipo", label: "Tipo" },
   { view: "responsavel", label: "Responsável" },
 ];
-const LIST_TABS = [
-  { kind: undefined, label: "Todas" },
-  { kind: "continua", label: "Contínuas" },
-  { kind: "sem_data", label: "Sem data fixa" },
-] as const;
+type Presentation = "tabela" | "acompanhamento";
+const PRESENTATIONS: { value: Presentation; label: string }[] = [
+  { value: "tabela", label: "Tabela" },
+  { value: "acompanhamento", label: "Acompanhamento" },
+];
+const KIND_OPTIONS = TASK_KINDS.map((kind) => ({ value: kind, label: TASK_KIND_LABELS[kind] }));
+const isKind = (value: string | undefined): value is TaskKind => TASK_KINDS.some((kind) => kind === value);
 const STATE_BADGE: Record<TaskState, "destructive" | "caution" | "success" | "muted"> = {
   atrasada: "destructive",
   sem_marca: "caution",
@@ -42,13 +45,18 @@ const STATE_BADGE: Record<TaskState, "destructive" | "caution" | "success" | "mu
   em_dia: "muted",
 };
 
-/** Todas as ações do plano, agrupadas por mês da data, por tipo ou por responsável; busca por palavras. */
+/**
+ * Todas as ações do plano, agrupadas por mês da data, por tipo ou por responsável; busca por palavras. Duas vistas
+ * (abas ao lado do título): Tabela (uma linha por ação) e Acompanhamento (o cartão de cada ação com a grade do ano,
+ * para marcar). O tipo é um filtro da barra. `aba=continua|sem_data` (links antigos) = Acompanhamento com esse tipo.
+ */
 export default async function TasksListPage({
   searchParams,
 }: {
   searchParams: Promise<{
     ano?: string;
     aba?: string;
+    tipo?: string;
     ver?: string;
     q?: string;
     minhas?: string;
@@ -60,7 +68,9 @@ export default async function TasksListPage({
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
-  const annualKind = search.aba === "continua" || search.aba === "sem_data" ? search.aba : undefined;
+  const legacyKind = search.aba === "continua" || search.aba === "sem_data" ? search.aba : undefined;
+  const presentation: Presentation = search.aba === "acompanhamento" || legacyKind ? "acompanhamento" : "tabela";
+  const kind: TaskKind | undefined = isKind(search.tipo) ? search.tipo : legacyKind;
   const view: View = search.ver === "tipo" || search.ver === "responsavel" ? search.ver : "mes";
   const keep = (changes: Record<string, string | undefined>) => {
     const params = new URLSearchParams(
@@ -68,18 +78,17 @@ export default async function TasksListPage({
     );
     return `/acoes/lista${params.size ? `?${params}` : ""}`;
   };
-  const header = (actions?: React.ReactNode, notices?: React.ReactNode) => (
+  const header = (actions?: React.ReactNode, specials?: React.ReactNode) => (
     <PageHeader
       title="Ações"
-      notices={notices}
       crumbs={[{ label: "Ações", href: "/acoes" }, { label: "Lista" }]}
       tabs={
         <SectionTabs
-          label="Ações"
-          tabs={LIST_TABS.map(({ kind, label }) => ({
-            href: keep({ aba: kind }),
+          label="Vista"
+          tabs={PRESENTATIONS.map(({ value, label }) => ({
+            href: keep({ aba: value === "tabela" ? undefined : value, tipo: kind }),
             label,
-            active: kind === annualKind,
+            active: value === presentation,
           }))}
         />
       }
@@ -93,7 +102,9 @@ export default async function TasksListPage({
       {ctx.plan && (
         <TaskFilters
           showSituation
-          groupings={annualKind ? undefined : VIEWS.map((v) => ({ value: v.view, label: v.label }))}
+          kinds={KIND_OPTIONS}
+          groupings={VIEWS.map((v) => ({ value: v.view, label: v.label }))}
+          specials={specials}
         />
       )}
     </PageHeader>
@@ -127,12 +138,12 @@ export default async function TasksListPage({
   };
   const filtered = list.filter(
     (task) =>
-      (!annualKind || task.kind === annualKind) &&
+      (!kind || task.kind === kind) &&
       (!mine || task.mine) &&
       (!toDefine || taskPendingFields(task).size > 0) &&
       (!situation || taskState(task, index, plan, ctx.today) === situation),
   );
-  for (const task of annualKind ? [] : filtered) {
+  for (const task of filtered) {
     const key = keyOf(task);
     const group = groups.get(key);
     if (group) group.push(task);
@@ -158,7 +169,7 @@ export default async function TasksListPage({
   };
 
   const pendingCount = list.filter(
-    (task) => (!annualKind || task.kind === annualKind) && (!mine || task.mine) && taskPendingFields(task).size > 0,
+    (task) => (!kind || task.kind === kind) && (!mine || task.mine) && taskPendingFields(task).size > 0,
   ).length;
   const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
   const queue = reviewQueue({
@@ -189,7 +200,7 @@ export default async function TasksListPage({
         {pendingCount} a definir
       </AttentionLink>
     ) : null;
-  const notices =
+  const specials =
     definirNotice || hasReview ? (
       <>
         {definirNotice}
@@ -198,50 +209,54 @@ export default async function TasksListPage({
     ) : undefined;
 
   const names = new Map(ctx.sections.map((section) => [section.id, section.name]));
-  const annualCards = annualKind
-    ? filtered.map((task) => ({
-        ...monthCard({
-          task,
-          month: planEndMonth(plan),
-          checks: index,
-          plan,
-          today: ctx.today,
-          sectionName: (id) => names.get(id) ?? "Seção",
-          branchOf: ctx.branchOf,
-          groupRowColor: ctx.groupRowColor,
-          scouterBranchOf: ctx.scouterBranchOf,
-          currentMonth: monthOf(ctx.today),
-          service: ctx.service,
-          serviceLabel: false,
-        }),
-        canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
-        canEdit: member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id)),
-      }))
-    : [];
+  const cardOf = (task: TaskRow) => ({
+    ...monthCard({
+      task,
+      month: planEndMonth(plan),
+      checks: index,
+      plan,
+      today: ctx.today,
+      sectionName: (id) => names.get(id) ?? "Seção",
+      branchOf: ctx.branchOf,
+      groupRowColor: ctx.groupRowColor,
+      scouterBranchOf: ctx.scouterBranchOf,
+      currentMonth: monthOf(ctx.today),
+      service: ctx.service,
+      serviceLabel: false,
+    }),
+    canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
+    canEdit: member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id)),
+  });
+  // Acompanhamento: os mesmos grupos da tabela, um bloco de cartões por grupo
+  const boardBlocks =
+    presentation === "acompanhamento"
+      ? ordered.map(([key, rows]) => ({ label: title(key), cards: rows.map(cardOf) }))
+      : [];
 
   return (
     <div className="shell">
       <AppHeader current="/acoes/lista" member={member} />
       <PageBody>
-        {header(
-          member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={annualKind} /> : undefined,
-          notices,
-        )}
+        {header(member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={kind} /> : undefined, specials)}
         {filtered.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            {search.q?.trim() || mine || situation || toDefine
-              ? "Nenhuma ação encontrada. Ajuste ou limpe os filtros para ampliar a busca."
-              : annualKind
-                ? "Nenhuma ação deste tipo neste plano."
-                : "Nenhuma ação cadastrada neste plano."}
-          </p>
-        ) : annualKind ? (
+          <div className="surface">
+            {search.q?.trim() || mine || situation || toDefine || kind ? (
+              <EmptyState
+                title="Nenhuma ação com esses filtros."
+                description="Ajuste ou limpe os filtros para ampliar a busca."
+              />
+            ) : (
+              <EmptyState
+                title="Nenhuma ação cadastrada neste plano."
+                description={member.tasks.canWrite ? "Use “Novo” no alto da página para cadastrar." : undefined}
+              />
+            )}
+          </div>
+        ) : presentation === "acompanhamento" ? (
           <MonthBoard
             canReview={member.tasks.canReview}
             userId={member.user.id}
-            blocks={[
-              { label: annualKind === "continua" ? "Ações contínuas" : "Ações sem data fixa", cards: annualCards },
-            ]}
+            blocks={boardBlocks}
             context={context}
             canCreate={false}
           />
@@ -250,15 +265,16 @@ export default async function TasksListPage({
             {ordered.map(([key, rows]) => (
               <SectionCard key={key}>
                 <SectionHeader title={title(key)} />
+                {/* larguras fixas: as colunas ficam no mesmo lugar em todos os cartões (um por mês, tipo ou responsável) */}
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table className="min-w-4xl table-fixed">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-28">Tipo</TableHead>
                         <TableHead>Ação</TableHead>
-                        <TableHead className="w-56">Responsáveis</TableHead>
-                        <TableHead className="w-28">Data</TableHead>
-                        <TableHead className="w-36">Origem</TableHead>
+                        <TableHead className="w-52">Responsáveis</TableHead>
+                        <TableHead className="w-36">Data</TableHead>
+                        <TableHead className="w-32">Origem</TableHead>
                         <TableHead className="w-28">Situação</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -270,16 +286,16 @@ export default async function TasksListPage({
                         return (
                           <TableRow key={t.id}>
                             <TableCell className="text-xs">{TASK_KIND_LABELS[t.kind]}</TableCell>
-                            <TableCell>
+                            <TableCell className="whitespace-normal">
                               <Link href={`/acoes/${t.id}`} className="font-medium hover:underline">
                                 {t.title}
                               </Link>
                               {eventContext && <div className="text-xs text-muted-foreground">{eventContext}</div>}
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="whitespace-normal">
                               <span
                                 className={cn(
-                                  "rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+                                  "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
                                   pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
                                 )}
                                 style={{ background: taskFill(t.responsibles, ctx.branchOf) }}
@@ -290,13 +306,16 @@ export default async function TasksListPage({
                               </span>
                             </TableCell>
                             <TableCell
-                              className={cn("num", pending.has("data") && "font-semibold text-destructive")}
+                              className={cn(
+                                "num whitespace-normal",
+                                pending.has("data") && "font-semibold text-destructive",
+                              )}
                               title={pending.has("data") ? "Data a definir" : undefined}
                             >
                               {taskDateLabel(t, plan.year)}
                               {pending.has("data") && <span className="sr-only"> (a definir)</span>}
                             </TableCell>
-                            <TableCell className="text-xs">{originsLabel(t.origins)}</TableCell>
+                            <TableCell className="text-xs whitespace-normal">{originsLabel(t.origins)}</TableCell>
                             <TableCell>
                               <Badge variant={STATE_BADGE[state]}>{TASK_STATE_LABELS[state]}</Badge>
                             </TableCell>

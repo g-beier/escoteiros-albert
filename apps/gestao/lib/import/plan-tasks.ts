@@ -203,6 +203,7 @@ const EVENT_LABELS: Record<string, string> = {
   alternatives: "datas alternativas",
   pending: "a definir",
   outcome: "resultado",
+  color: "cor",
 };
 
 /**
@@ -297,6 +298,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       alternatives: finalAlternatives.map(rangeText).join("; "),
       pending: pendingText(pending ?? current?.pendingFields ?? []),
       outcome: str(v, "outcome") ?? current?.outcome ?? "",
+      color: str(v, "color") ?? current?.color ?? "",
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
@@ -310,6 +312,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           alternatives: (current.alternatives ?? []).map(rangeText).join("; "),
           pending: pendingText(current.pendingFields ?? []),
           outcome: current.outcome ?? "",
+          color: current.color ?? "",
         }
       : null;
     const changes = diff(before, merged, EVENT_LABELS);
@@ -349,6 +352,9 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(pending !== undefined ? { pending_fields: pending } : {}),
         ...(str(v, "outcome") !== undefined && str(v, "outcome") !== (current?.outcome ?? undefined)
           ? { outcome: str(v, "outcome") }
+          : {}),
+        ...(str(v, "color") !== undefined && str(v, "color") !== (current?.color ?? undefined)
+          ? { color: str(v, "color") }
           : {}),
       });
   }

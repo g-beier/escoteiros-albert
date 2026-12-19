@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
@@ -75,9 +76,12 @@ export function RealizedTable({ model }: { model: RealizedModel }) {
 
   if (!blocks.length) {
     return (
-      <p className="m-0 surface px-4 py-8 text-center text-muted-foreground">
-        Nenhuma rubrica com código nem movimento em {year}. Cadastre as rubricas em Configurações › Rubricas.
-      </p>
+      <div className="surface">
+        <EmptyState
+          title={`Nenhuma rubrica com código nem movimento em ${year}.`}
+          description="Cadastre as rubricas em Configurações › Rubricas."
+        />
+      </div>
     );
   }
 

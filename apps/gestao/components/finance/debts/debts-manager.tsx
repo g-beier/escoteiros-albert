@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -183,9 +184,7 @@ export function DebtsManager({
           )}
         </SectionHeader>
         {groups.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-            {debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."}
-          </p>
+          <EmptyState title={debts.length ? "Nenhuma dívida em aberto." : "Nenhuma dívida anotada."} />
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-190">

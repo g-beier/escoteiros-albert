@@ -195,14 +195,22 @@ export async function saveBillingSettings(
     changes.fees = parsed.data;
   }
   if (formData.get("saveRegistration") === "1") {
-    const raw = String(formData.get("amount") ?? "").trim();
-    const amountCents = raw ? parseMoneyToCents(raw) : null;
-    if (raw && (amountCents === null || amountCents <= 0 || amountCents > 2147483647)) {
-      return { error: "Informe um valor maior que zero, como 83,50, ou deixe o campo em branco.", field: "amount" };
+    const amounts = {} as Record<"amount" | "provisionalAmount", number | null>;
+    for (const field of ["amount", "provisionalAmount"] as const) {
+      const raw = String(formData.get(field) ?? "").trim();
+      const cents = raw ? parseMoneyToCents(raw) : null;
+      if (raw && (cents === null || cents <= 0 || cents > 2147483647)) {
+        return { error: "Informe um valor maior que zero, como 83,50, ou deixe o campo em branco.", field };
+      }
+      amounts[field] = cents;
     }
     const parsed = registrationCategoriesSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return zodFailure(parsed.error, "Escolha novamente as rubricas de renovação e recebimento.");
-    changes.registration = { ...parsed.data, amountCents };
+    changes.registration = {
+      ...parsed.data,
+      amountCents: amounts.amount,
+      provisionalAmountCents: amounts.provisionalAmount,
+    };
   }
 
   let candidates: unknown;

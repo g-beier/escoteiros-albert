@@ -25,7 +25,7 @@ import {
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
 import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowContextMenu } from "@/components/shell/row-actions";
-import { ColorSwatches } from "@/components/tasks/color-swatches";
+import { ColorSwatches } from "@/components/shell/color-swatches";
 import { adultOption, Field, MultiPicker, PickerOrder } from "@/components/tasks/fields";
 import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
 import { HOME_ALERT_MODULES, HOME_ALERT_MODULE_LABELS } from "@/lib/tasks/home-alert-modules";
@@ -128,7 +128,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
   return (
     <ListCard
       title="Órgãos"
-      count={`${organizers.length}`}
+      count={`${organizers.length} ${organizers.length === 1 ? "órgão" : "órgãos"}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
       newLabel="Novo órgão"
@@ -300,7 +300,7 @@ export function AreasManager({
     <ListCard
       title="Áreas"
       description="As funções vigentes incluem escotistas nas chefias e nas suas seções, e dirigentes na Diretoria. Vincule membros às diretorias específicas, como DA."
-      count={`${areas.length}`}
+      count={`${areas.length} ${areas.length === 1 ? "área" : "áreas"}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
       newLabel="Nova área"
@@ -545,7 +545,7 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
   return (
     <ListCard
       title="Espaços"
-      count={`${spaces.length}`}
+      count={`${spaces.length} ${spaces.length === 1 ? "espaço" : "espaços"}`}
       canManage={canManage}
       onNew={() => setEditing("new")}
       newLabel="Novo espaço"

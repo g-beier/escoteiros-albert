@@ -3,7 +3,7 @@
 -- Responsáveis e valor inicial no cadastro: associates_relatives.test.sql.
 -- Rode com `npm run test:db`.
 begin;
-select plan(109);
+select plan(114);
 \ir _fixture.psql
 
 -- Itens iniciais ------------------------------------------------------------------------------
@@ -80,6 +80,25 @@ select throws_like(format($$select public.control_item_create(%L, 'Público erra
 select throws_like(format($$select public.control_item_create(%L, 'Inicial errado', 'canal', 'comunicacao', '[{"audience":"jovem","initial_status":"talvez"}]', null, false)$$, :'gid_a'), 'valor_inicial_invalido', 'valor inicial inválido');
 select throws_like(format($$select public.control_item_create(%L, 'X', 'canal', 'comunicacao', '[{"audience":"jovem"}]', null, false)$$, :'gid_a'), 'informe_um_nome_com_2_a_80_caracteres', 'nome curto');
 select throws_like(format($$select public.control_item_create(%L, 'Validade', 'documento', 'administrativa', '[{"audience":"jovem"}]', 0, false)$$, :'gid_a'), 'validade_de_1_a_120_meses', 'validade fora da faixa');
+
+-- Como remover (assistente de desligamento): frase curta e link; nulo mantém, vazio apaga
+select public.control_item_create(:'gid_a', 'Grupo de teste', 'canal', 'financeira', '[{"audience":"adulto"}]', null, true,
+  'situacao', false, ' Tirar pelo celular da secretaria ', 'https://chat.example.org/abc') as grupo_teste \gset
+select is((select removal_hint || '|' || removal_url from public.control_items where id = :'grupo_teste'),
+  'Tirar pelo celular da secretaria|https://chat.example.org/abc', 'como remover e link gravados');
+select public.control_item_update(:'grupo_teste', 'Grupo de teste', 'canal', 'financeira', '[{"audience":"adulto"}]', null, true, true);
+select is((select removal_hint || '|' || removal_url from public.control_items where id = :'grupo_teste'),
+  'Tirar pelo celular da secretaria|https://chat.example.org/abc', 'atualizar sem os campos mantém');
+select public.control_item_update(:'grupo_teste', 'Grupo de teste', 'canal', 'financeira', '[{"audience":"adulto"}]', null, true, true,
+  null, null, '', null);
+select is((select coalesce(removal_hint, '-') || '|' || removal_url from public.control_items where id = :'grupo_teste'),
+  '-|https://chat.example.org/abc', 'vazio apaga a frase e mantém o link');
+select throws_like(format($$select public.control_item_create(%L, 'Link ruim', 'canal', 'financeira', '[{"audience":"adulto"}]', null, true, 'situacao', false, null, 'chat.example.org')$$, :'gid_a'),
+  'link_de_remocao_invalido', 'link sem https:// recusado');
+select throws_like(format($$select public.control_item_create(%L, 'Frase longa', 'canal', 'financeira', '[{"audience":"adulto"}]', null, true, 'situacao', false, repeat('x', 201), null)$$, :'gid_a'),
+  'como_remover_no_maximo_200_caracteres', 'frase longa recusada');
+-- a Financeira volta a ficar vazia (o teste de arrastar conta com isso)
+select public.control_item_delete(:'grupo_teste') \gset
 
 select lives_ok(format($$select public.control_item_place(%L, 1)$$, :'site'), 'reordena');
 select is((select string_agg(name, ',' order by position) from public.control_items where group_id = :'gid_a' and directorate = 'comunicacao'),
@@ -205,7 +224,7 @@ select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a'
   and action in ('associate.function_added', 'associate.function_ended', 'associate.function_deleted', 'control_item.created', 'control_item.updated',
-    'control_item.placed', 'control_items.seeded', 'control_status.set', 'control_status.cleared')), 30, 'funções, itens e situações auditados');
+    'control_item.placed', 'control_items.seeded', 'control_status.set', 'control_status.cleared')), 33, 'funções, itens e situações auditados');
 
 select * from finish();
 rollback;

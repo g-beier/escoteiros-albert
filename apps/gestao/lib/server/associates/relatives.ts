@@ -1,6 +1,6 @@
 import type { Kinship, Relative, RelativeLink } from "@/lib/associates/relatives";
-import type { Db } from "@/lib/server/db";
-import { rows, rpc } from "@/lib/server/pg/db";
+import { DataError, type Db } from "@/lib/server/db";
+import { rows, rpc, type Tx } from "@/lib/server/pg/db";
 
 // Familiares dos jovens (041): leituras de `relatives` e `relative_link_rows`; escritas só pelas funções auditadas
 // relatives_* (conferem `can_manage_associates`; só jovem, ramo ≠ adulto, tem familiar).
@@ -35,6 +35,43 @@ export async function linksOf(db: Db, associateId: string): Promise<RelativeLink
 }
 
 export type LinkInput = { kinship: Kinship; kinshipNote: string | null; legal: boolean; financial: boolean };
+
+/**
+ * Familiar informado no cadastro de um jovem: um familiar já cadastrado (`relativeId`), um associado do grupo
+ * (`relativeAssociateId`: a mãe escotista cujo primeiro filho chega à idade) ou um nome novo.
+ */
+export type FamilyInput = LinkInput & {
+  relativeId: string | null;
+  relativeAssociateId: string | null;
+  name: string | null;
+};
+
+/**
+ * Vincula os familiares ao jovem recém-cadastrado, na mesma transação. Um associado que já é familiar de outro jovem
+ * reaproveita esse cadastro de familiar (nunca dois para a mesma pessoa); senão nasce um familiar ligado a ele.
+ */
+export async function attachFamily(sql: Tx, associateId: string, family: FamilyInput[]) {
+  for (const relative of family) {
+    let relativeId = relative.relativeId;
+    let name = relative.name;
+    if (!relativeId && relative.relativeAssociateId) {
+      const [found] = await sql`select r.id, a.name from public.associates a
+        left join public.relatives r on r.associate_id = a.id and r.group_id = a.group_id
+        where a.id = ${relative.relativeAssociateId}::uuid order by r.created_at nulls last limit 1`;
+      if (!found) throw new DataError("Associado do familiar não encontrado.");
+      relativeId = (found.id as string | null) ?? null;
+      name = found.name as string;
+    }
+    if (relativeId) {
+      await sql`select public.relatives_link(${associateId}::uuid, ${relativeId}::uuid,
+        ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal}, ${relative.financial})`;
+    } else {
+      await sql`select public.relatives_create(${associateId}::uuid, ${name},
+        ${relative.kinship}::public.relative_kinship, ${relative.kinshipNote}, ${relative.legal},
+        ${relative.financial}, ${relative.relativeAssociateId}::uuid)`;
+    }
+  }
+}
 
 /** Cria o familiar e o vincula ao jovem (com as situações iniciais dos itens de familiar). */
 export async function create(

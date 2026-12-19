@@ -5,17 +5,25 @@ import {
   type BoardData,
   type LinkSet,
 } from "@/components/finance/reconciliation/reconciliation-board";
-import { ReconciliationFilters } from "@/components/finance/reconciliation/reconciliation-filters";
+import {
+  ReconciliationFilters,
+  ReconciliationPeriod,
+} from "@/components/finance/reconciliation/reconciliation-filters";
 import {
   byDateThenAmount,
   closingCheck,
+  defaultPeriod,
+  monthLabel,
+  monthOf,
   parsePeriod,
+  reconciliationHref,
   suggestMatches,
   type OpenEntry,
   type OpenLine,
 } from "@/lib/finance/reconciliation";
+import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { pageSession } from "@/lib/server/session";
-import { extratoCrumbs, ExtratoTabs, PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
+import { extratoCrumbs, ExtratoTabs, HowItWorks, PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
@@ -37,15 +45,17 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   if (!membership) return <SetupNeeded email={user.email} />;
   const { db, groupId } = membership;
   const canEdit = membership.finance.canReview;
-  const period = parsePeriod(first(params.de), first(params.ate));
 
   const { accounts, error: accountError } = await reconciliation.accounts(db, groupId);
+  // Só contas com extrato bancário, as mesmas da importação: Caixa e "A definir" não recebem extrato.
+  const statementAccounts = accounts.filter((a) => a.kind !== "caixa" && a.name !== PLACEHOLDER_ACCOUNT_NAME);
   const requested = first(params.conta);
+  const lastImported = requested ? null : await reconciliation.lastImportAccount(db, groupId);
   const account =
-    accounts.find((a) => a.id === requested) ??
-    accounts.find((a) => a.active && a.kind !== "outro") ??
-    accounts.find((a) => a.active) ??
-    accounts[0];
+    statementAccounts.find((a) => a.id === requested) ??
+    statementAccounts.find((a) => a.id === lastImported) ??
+    statementAccounts.find((a) => a.active) ??
+    statementAccounts[0];
 
   const header = <AppHeader member={membership} current="/financeiro/extrato/conciliar" />;
   if (!account) {
@@ -62,11 +72,11 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 `Não foi possível carregar as contas: ${accountError}`
               ) : (
                 <>
-                  Cadastre uma conta em{" "}
+                  Cadastre a conta do banco em{" "}
                   <Link href="/financeiro/configuracoes/contas" className="underline">
                     Configurações › Contas
                   </Link>{" "}
-                  para começar.
+                  e importe o extrato dela para conciliar.
                 </>
               )
             }
@@ -75,6 +85,21 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
       </div>
     );
   }
+
+  // Sem período na URL: o mês da linha aberta mais antiga, senão o da última importação, senão o atual.
+  const explicitPeriod = first(params.de) || first(params.ate);
+  const period = explicitPeriod
+    ? parsePeriod(first(params.de), first(params.ate))
+    : defaultPeriod(await reconciliation.accountState(db, account.id, null));
+  const state = await reconciliation.accountState(db, account.id, period);
+  const elsewhere =
+    state.openOutside > 0 && state.firstOpenOutside
+      ? {
+          count: state.openOutside,
+          label: monthLabel(monthOf(state.firstOpenOutside)),
+          href: reconciliationHref({ conta: account.id, ...monthOf(state.firstOpenOutside) }),
+        }
+      : null;
 
   // Lançamentos digitados sem conta ("A definir") também são candidatos; ao vincular, vão para esta conta.
   const placeholder = accounts.find((a) => a.name === PLACEHOLDER_ACCOUNT_NAME && a.id !== account.id);
@@ -91,6 +116,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const toLine = (l: LineRow): OpenLine => ({
     id: l.id,
     date: l.line_date,
+    time: l.line_time,
     amountCents: Number(l.amount_cents),
     description: l.description,
     kind: l.kind,
@@ -106,15 +132,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     paymentMethodName: e.payment_method_name,
     unassigned: e.account_id !== account.id,
   });
-  const openLines = lineRows
-    .filter((l) => l.status === "aberta")
-    .map(toLine)
-    .sort(
-      byDateThenAmount(
-        (l) => l.date,
-        (l) => l.amountCents,
-      ),
-    );
+  // linhas na ordem do extrato, como vieram da consulta (data, hora do banco, ordem no arquivo)
+  const openLines = lineRows.filter((l) => l.status === "aberta").map(toLine);
   const openEntries = entryRows
     .filter((e) => !e.outside_statement)
     .map(toEntry)
@@ -133,6 +152,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
       set.lines.push({
         id: link.statement_line_id,
         date: link.line_date,
+        time: link.line_time,
         amountCents: Number(link.line_amount_cents),
         description: link.line_description,
         kind: link.line_kind,
@@ -152,6 +172,9 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
 
   const data: BoardData = {
     accountId: account.id,
+    accountName: account.name,
+    elsewhere,
+    hasImports: state.hasImports,
     returnQuery: new URLSearchParams({ conta: account.id, de: period.from, ate: period.to }).toString(),
     lines: openLines,
     entries: openEntries,
@@ -162,7 +185,9 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     outside: entryRows.filter((e) => e.outside_statement && e.account_id === account.id).map(toEntry),
     paymentMethods: methods as BoardData["paymentMethods"],
     linked: [...linkSets.values()],
-    otherAccounts: accounts.filter((a) => a.active && a.id !== account.id).map((a) => ({ value: a.id, label: a.name })),
+    otherAccounts: accounts
+      .filter((a) => a.active && a.id !== account.id && a.name !== PLACEHOLDER_ACCOUNT_NAME)
+      .map((a) => ({ value: a.id, label: a.name })),
     closing: closingCheck(
       period,
       imports.map((i) => ({
@@ -190,27 +215,26 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           title="Extrato"
           crumbs={extratoCrumbs("conciliar")}
           tabs={<ExtratoTabs current="conciliar" accountId={account.id} />}
-          description={
+          actions={
             <>
-              Pendentes: <strong className="num text-foreground">{openLines.length}</strong>{" "}
-              {openLines.length === 1 ? "linha do extrato" : "linhas do extrato"} ·{" "}
-              <strong className="num text-foreground">{openEntries.length}</strong>{" "}
-              {openEntries.length === 1 ? "lançamento" : "lançamentos"}
+              <ReconciliationPeriod accountId={account.id} from={period.from} to={period.to} />
+              <HowItWorks />
             </>
           }
+          description="Ligue cada linha do extrato do banco ao lançamento correspondente, até o período fechar."
         >
           <ReconciliationFilters
             key={`${account.id}|${period.from}|${period.to}`}
-            accounts={accounts.map((a) => ({ value: a.id, label: a.active ? a.name : `${a.name} (inativa)` }))}
+            accounts={statementAccounts.map((a) => ({ value: a.id, label: a.active ? a.name : `${a.name} (inativa)` }))}
             accountId={account.id}
             from={period.from}
             to={period.to}
           />
         </PageHeader>
         {loadError && (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive">
-            Não foi possível carregar a conciliação: {loadError}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>Não foi possível carregar a conciliação: {loadError}</AlertDescription>
+          </Alert>
         )}
         <ReconciliationBoard data={data} canEdit={canEdit} />
       </main>

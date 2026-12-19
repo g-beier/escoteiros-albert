@@ -3,7 +3,14 @@ import { AppHeader } from "@/components/finance/app-header";
 import { RecentImports } from "@/components/finance/import/recent-imports";
 import { StatementImporter, type ImportAccount } from "@/components/finance/import/statement-importer";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { extratoCrumbs, ExtratoTabs, NARROW_CONTENT, PageBody, PageHeader } from "@/components/finance/nav/page-header";
+import {
+  extratoCrumbs,
+  ExtratoTabs,
+  HowItWorks,
+  NARROW_CONTENT,
+  PageBody,
+  PageHeader,
+} from "@/components/finance/nav/page-header";
 import { SectionCard } from "@geas/ui/components/section-card";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import {
@@ -48,14 +55,19 @@ export default async function ImportPage({
           title="Extrato"
           crumbs={extratoCrumbs("importar")}
           tabs={<ExtratoTabs current="importar" accountId={accountId || undefined} />}
-          description="Escolha a conta e envie o extrato OFX (exportado pelo banco ou convertido). Confira as linhas antes de importar; depois, concilie com os lançamentos."
+          actions={<HowItWorks />}
+          description="Traga o extrato OFX do banco para o Gestão. Você confere as linhas antes de gravar; depois, concilia com os lançamentos."
         />
-        <div className={cn("grid gap-5", NARROW_CONTENT)}>
+        <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5", NARROW_CONTENT)}>
           {!canEdit && (
             <SectionCard>
               <p className="m-0 p-5 text-sm text-muted-foreground">
-                Só Editores e Administradores do Financeiro importam extratos. Você pode consultar as importações já
-                feitas.
+                Só Editores e Administradores do Financeiro importam extratos. A situação de cada conta, com o que falta
+                conciliar, fica em{" "}
+                <Link href="/financeiro/extrato/conciliar" className="underline">
+                  Conciliar
+                </Link>
+                .
               </p>
             </SectionCard>
           )}

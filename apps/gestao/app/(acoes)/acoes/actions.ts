@@ -1,5 +1,6 @@
 "use server";
 
+import { isFillColor } from "@/lib/fill-colors";
 import { isHomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { isDirectorate } from "@/lib/associates/controls";
 import { revalidatePath } from "next/cache";
@@ -360,6 +361,11 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       throw new InputError("Ação do evento não encontrada.");
     const eventId = await events.save(db, groupId, event);
     await events.setPending(db, eventId, toDefine);
+    // sem o campo (formulários antigos), a cor fica como está
+    if (formData.has("color")) {
+      const color = text(formData, "color");
+      await events.setColor(db, eventId, isFillColor(color) ? color : null);
+    }
     await events.setAlternatives(db, eventId, alternatives);
     await events.setParts(db, eventId, parts);
     if (follow && startsOn) {

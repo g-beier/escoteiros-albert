@@ -15,7 +15,8 @@ import { rows, rpc, run } from "@/lib/server/pg/db";
 // Controle de dados pessoais (041): leituras de `control_items`, `control_item_audiences` e `control_status_rows`;
 // escritas só pelas funções auditadas control_item_* e control_status_* (conferem `can_manage_associates`).
 
-const ITEM_COLUMNS = "id, name, kind, value_kind, directorate, validity_months, remove_on_leave, active, position";
+const ITEM_COLUMNS =
+  "id, name, kind, value_kind, directorate, validity_months, remove_on_leave, removal_hint, removal_url, active, position";
 const STATUS_COLUMNS =
   "associate_id, relative_id, item_id, status, effective_status, status_date, valid_until, value_year, note, updated_at";
 
@@ -77,6 +78,9 @@ export type ItemInput = {
   audiences: ItemAudience[];
   validityMonths: number | null;
   removeOnLeave: boolean;
+  /** Como remover no desligamento: `undefined` mantém, vazio apaga. */
+  removalHint?: string;
+  removalUrl?: string;
 };
 
 export async function createItem(db: Db, groupId: string, input: ItemInput): Promise<string> {
@@ -90,6 +94,8 @@ export async function createItem(db: Db, groupId: string, input: ItemInput): Pro
     p_remove_on_leave: input.removeOnLeave,
     p_value_kind: input.valueKind,
     p_allow_no: true,
+    p_removal_hint: input.removalHint,
+    p_removal_url: input.removalUrl,
   });
 }
 
@@ -105,6 +111,8 @@ export async function updateItem(db: Db, id: string, input: ItemInput & { active
     p_active: input.active,
     p_value_kind: input.valueKind,
     p_allow_no: true,
+    p_removal_hint: input.removalHint,
+    p_removal_url: input.removalUrl,
   });
 }
 

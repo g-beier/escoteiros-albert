@@ -18,6 +18,7 @@ import {
   type Session,
   type YouthMarkRow,
 } from "@/lib/associates/attendance";
+import { countAbsences, type AbsenceCount } from "@/lib/associates/attendance-alerts";
 import type { AssociateFunction } from "@/lib/associates/controls";
 import { SCOUT_BRANCHES, type ScoutBranch } from "@/lib/associates/model";
 import { BRANCH_COLORS, ROLE_COLORS } from "@/lib/associates/reports";
@@ -213,4 +214,39 @@ export function adultGrid(input: {
     }))
     .filter((g) => g.rows.length > 0);
   return { columns, groups: result, review };
+}
+
+/** Cookie (por aparelho) com as seções recolhidas na grade dos jovens: ids separados por vírgula. */
+export const COLLAPSED_SECTIONS_COOKIE = "assoc_freq_recolhidas";
+export const collapsedSectionsOf = (value: string | undefined) => (value ?? "").split(",").filter(Boolean);
+
+/**
+ * Alerta de faltas de cada jovem a partir das marcas (`markOf(linha, coluna)`): junta as seções da pessoa (OK de
+ * qualquer uma vence a F do mesmo sábado), ignora sábados sem atividade e conta até o último sábado passado. O
+ * servidor usa para o filtro "com alerta de faltas"; a grade, a cada marca digitada.
+ */
+export function absenceCounts(
+  columns: GridColumn[],
+  rows: GridRow[],
+  markOf: (r: number, c: number) => AnyMark | null = (r, c) => rows[r].cells[c].mark,
+): Map<string, AbsenceCount> {
+  const today = columns.filter((col) => col.past).at(-1)?.day ?? "";
+  const days = columns.map((col) => col.day);
+  const byPerson = new Map<string, { through: string; byDay: Map<number, "ok" | "f"> }>();
+  rows.forEach((row, r) => {
+    if (row.ackThrough === undefined) return;
+    let person = byPerson.get(row.associateId);
+    if (!person) byPerson.set(row.associateId, (person = { through: row.ackThrough, byDay: new Map() }));
+    row.cells.forEach((cell, c) => {
+      const mark = markOf(r, c);
+      if (cell.off || (mark !== "ok" && mark !== "f")) return;
+      if (mark === "ok" || !person.byDay.has(c)) person.byDay.set(c, mark);
+    });
+  });
+  const map = new Map<string, AbsenceCount>();
+  for (const [id, person] of byPerson) {
+    const count = countAbsences(days, person.byDay, person.through, today);
+    if (count) map.set(id, count);
+  }
+  return map;
 }

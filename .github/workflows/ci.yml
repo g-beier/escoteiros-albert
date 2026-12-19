@@ -59,7 +59,7 @@ jobs:
       - name: SQL tests
         run: npm run test:db
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: E2E tests
         run: npm run test:e2e
       - name: Upload Playwright report

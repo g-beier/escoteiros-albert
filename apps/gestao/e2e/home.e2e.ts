@@ -237,7 +237,8 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
   try {
     await page.goto("/financeiro/configuracoes/mensalidades");
     const settings = page.getByRole("region", { name: "Registro escoteiro" });
-    await settings.getByLabel("Valor do registro").fill("83,50");
+    await settings.getByLabel("Valor do registro definitivo e da renovação").fill("83,50");
+    await settings.getByLabel("Valor do registro provisório").fill("25,00");
     for (const [label, code] of [
       ["Rubrica para pagar a renovação", "2.1.5"],
       ["Rubrica para receber pagamentos e anotar dívidas", "1.2"],
@@ -255,6 +256,9 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     await expect(page.getByRole("button", { name: /Salvar/ })).toHaveCount(1);
     await page.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(page.getByText("Configurações salvas.")).toBeVisible();
+    await page.reload();
+    await expect(settings.getByLabel("Valor do registro definitivo e da renovação")).toHaveValue("83,50");
+    await expect(settings.getByLabel("Valor do registro provisório")).toHaveValue("25,00");
 
     expect(
       psql(`select monthly_cents from public.fee_year_settings where group_id = ${literal(group)}

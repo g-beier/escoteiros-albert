@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { IconFileTypePdf, IconLayoutList, IconLayoutRows } from "@tabler/icons-react";
+import { IconPrinter, IconLayoutList, IconLayoutRows } from "@tabler/icons-react";
+import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { NoPlan } from "@/components/tasks/no-plan";
-import { OwnershipFilter } from "@/components/tasks/ownership-filter";
+import { FilterBar } from "@geas/ui/components/filter-bar";
+import { QueryToggle } from "@/components/shell/query-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { TimelineScroll } from "@/components/tasks/timeline-scroll";
 import { TimelineTracking } from "@/components/tasks/timeline-tracking";
@@ -60,22 +62,18 @@ export default async function TimelinePage({
               href={`/acoes/relatorios/programa?ano=${ctx.plan.year}${period === "ano" ? "" : `&periodo=${period}`}`}
               className={buttonVariants({ variant: "outline", size: "lg" })}
               target="_blank"
+              title="Calendário em PDF (A3 deitado, um semestre por página)"
             >
-              <IconFileTypePdf data-icon="inline-start" aria-hidden /> PDF
+              <IconPrinter data-icon="inline-start" aria-hidden /> Imprimir
             </Link>
           </>
         ) : undefined
       }
       description="Cada coluna representa uma semana, identificada pelo sábado. O evento fica na semana do início (o curso com partes, da primeira à última). A barra clara indica a preparação, “!” marca o fim das inscrições, o sábado em negrito com moldura é supersábado e o vermelho tracejado está a definir. Selecione um evento para ver os detalhes."
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <OwnershipFilter
-          checked={search.minhas === "1"}
-          href={query({ minhas: search.minhas === "1" ? undefined : "1" })}
-          label="Só os meus eventos"
-        />
-        {extra}
-      </div>
+      <FilterBar end={extra}>
+        <QueryToggle param="minhas">Só os meus eventos</QueryToggle>
+      </FilterBar>
     </PageHeader>
   );
   if (!ctx.plan) {
@@ -111,7 +109,15 @@ export default async function TimelinePage({
     }),
     done: (t) => taskState(t, index, plan, ctx.today) === "feita",
   });
-  const rows = timelineRows({ columns, organizers: ctx.organizers, events, tasks, today: ctx.today, marks });
+  const rows = timelineRows({
+    columns,
+    organizers: ctx.organizers,
+    events,
+    tasks,
+    today: ctx.today,
+    marks,
+    branchOf: ctx.branchOf,
+  });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
   const context = {
@@ -155,7 +161,9 @@ export default async function TimelinePage({
             )}
           </div>
           {rows.length === 0 && notes.size === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">Nenhum evento ou ação no período.</p>
+            <div className="surface">
+              <EmptyState title="Nenhum evento ou ação no período." />
+            </div>
           ) : (
             <TimelineTracking context={context} userId={member.user.id}>
               <Timeline

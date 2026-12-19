@@ -1,4 +1,5 @@
 import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
+import { FILL_COLORS, isFillColor } from "@/lib/fill-colors";
 import {
   planTaskAreas,
   planTaskAttendance,
@@ -24,6 +25,7 @@ import {
   type ResponsibleChoice,
   type ResponsibleForm,
 } from "@/lib/import/task-responsibles";
+import { isRemovalUrl } from "@/lib/associates/controls";
 import { compareSections } from "@/lib/associates/model";
 import {
   AUDIENCE_INITIAL_CHOICES,
@@ -449,6 +451,7 @@ const PERSON_FIELDS: { key: string; label: string; show: (value: string | null |
   { key: "promise", label: "promessa", show: showDate },
   { key: "notes", label: "observação", show: (value) => value ?? "" },
   { key: "transitionStarted", label: "transição iniciada", show: showDate },
+  { key: "definitiveOn", label: "definitivo em", show: showDate },
 ];
 
 function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -490,6 +493,10 @@ function planPeople(file: ReadFile, ctx: PlanContext): PlannedFile {
     const transition = str(v, "transitionStarted");
     if (transition && transition > ctx.options.today) errors.push("transição iniciada no futuro");
     if (transition && branch === "adulto") errors.push("adultos não têm transição de ramo");
+    const definitiveOn = str(v, "definitiveOn");
+    if (definitiveOn && definitiveOn > ctx.options.today) errors.push("definitivo em no futuro");
+    if (definitiveOn && (str(v, "registration") ?? existing?.registration ?? "provisorio") !== "definitivo")
+      errors.push("definitivo em só com registro definitivo");
     if (birth && promise && promise < birth) errors.push("promessa antes do nascimento");
     if (birth && joined && joined < birth) errors.push("entrada antes do nascimento");
 
@@ -871,6 +878,9 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
       else audiences[audience] = value === "sim" ? null : value;
     }
     if (!Object.keys(audiences).length) errors.push("o item precisa valer para jovem, adulto ou familiar");
+    const removalUrl = str(v, "removalUrl");
+    if (removalUrl && !isRemovalUrl(removalUrl))
+      errors.push("link para remover: use um endereço começando com https://");
     if (errors.length) {
       plan.rows.push(errorRow(row, name, errors));
       continue;
@@ -890,6 +900,8 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
         valueKind: str(v, "valueKind") ?? "situacao",
         validityMonths: (v.validityMonths as number | undefined) ?? null,
         removeOnLeave: (v.removeOnLeave as boolean | undefined) ?? false,
+        removalHint: str(v, "removalHint") ?? null,
+        removalUrl: removalUrl ?? null,
         active: (v.active as boolean | undefined) ?? true,
         audiences,
       };
@@ -939,6 +951,8 @@ function planItems(file: ReadFile, ctx: PlanContext): PlannedFile {
       yesNo(existing.removeOnLeave),
       typeof v.removeOnLeave === "boolean" ? yesNo(v.removeOnLeave) : undefined,
     );
+    compare("como remover", existing.removalHint ?? "", str(v, "removalHint"));
+    compare("link para remover", existing.removalUrl ?? "", removalUrl);
     for (const audience of AUDIENCES)
       compare(
         AUDIENCE_LABEL[audience]!,
@@ -1453,6 +1467,9 @@ function planInventoryDivisions(file: ReadFile): PlannedFile {
     if (path.some((part) => part.length > 80)) errors.push("parte da divisão com mais de 80 caracteres");
     const key = path.map(nameKey).join("›");
     if (seen.has(key)) errors.push(`mesma divisão da linha ${seen.get(key)}`);
+    const color = str(v, "color")?.toLowerCase();
+    if (color && !isFillColor(color))
+      errors.push(`cor "${str(v, "color")}" não existe (use ${FILL_COLORS.join(", ")})`);
     const label = path.join(" › ");
     if (errors.length) {
       plan.rows.push(errorRow(row, label, errors));
@@ -1462,9 +1479,10 @@ function planInventoryDivisions(file: ReadFile): PlannedFile {
     const changes: Change[] = [
       ...(str(v, "description") ? [{ field: "descrição", before: "", after: str(v, "description")! }] : []),
       ...(v.active === false ? [{ field: "ativa", before: "", after: "não" }] : []),
+      ...(color ? [{ field: "cor", before: "", after: color }] : []),
     ];
     plan.rows.push({ line: row.line, action: "nova", label, changes, errors: [], warnings: [] });
-    plan.payload.push({ line: row.line, ...v, location: label });
+    plan.payload.push({ line: row.line, ...v, location: label, color: color ?? null });
   }
   return plan;
 }

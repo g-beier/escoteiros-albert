@@ -4,7 +4,8 @@ import { upperCaseName } from "@geas/ui/lib/text";
 import { memo, useCallback, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
-import { IconCheck, IconChevronRight, IconDots, IconHelpCircle, IconSearch } from "@tabler/icons-react";
+import { IconCheck, IconChevronRight, IconDots, IconHelpCircle } from "@tabler/icons-react";
+import { FilterBar, FilterField, FilterToggle, SearchField } from "@geas/ui/components/filter-bar";
 import {
   addAssociateMovement,
   confirmFeeSuggestions,
@@ -25,8 +26,6 @@ import { FEE_SUGGESTIONS_ENABLED } from "@/lib/features";
 import { Button, buttonVariants } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { Link } from "@geas/ui/components/link";
-import { Toggle } from "@geas/ui/components/toggle";
-import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import {
   Dialog,
   DialogContent,
@@ -354,69 +353,71 @@ export function FeeGrid({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="relative w-64">
-          <IconSearch
-            className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            aria-label="Buscar associado"
-            placeholder="Buscar associado"
-            className="h-7 pl-7"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+      <FilterBar
+        end={
+          <>
+            {groupBy && groups.length > 1 && (
+              <Button
+                variant="ghost"
+                onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.key)))}
+              >
+                {collapsed.size ? "Expandir todos" : "Recolher todos"}
+              </Button>
+            )}
+            <FilterField label="Agrupar por" htmlFor="fee-grouping">
+              <OptionSelect
+                id="fee-grouping"
+                value={groupBy}
+                emptyLabel="Nada"
+                options={[
+                  { value: "secao", label: "Seção" },
+                  { value: "responsavel", label: "Responsável" },
+                ]}
+                className="w-36"
+                onValueChange={(next) => {
+                  setGroupBy(next as "secao" | "responsavel" | "");
+                  setCollapsed(new Set());
+                }}
+              />
+            </FilterField>
+            {FEE_SUGGESTIONS_ENABLED && canEdit && suggestions.length > 0 && (
+              <Button disabled={pending} onClick={() => setReviewing(true)}>
+                <IconCheck data-icon="inline-start" /> Revisar sugestões ({suggestions.length})
+              </Button>
+            )}
+          </>
+        }
+      >
+        <SearchField
+          label="Buscar associado"
+          placeholder="Buscar associado"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         {sectionOptions.length > 0 && (
           <FilterOptionsProvider dimensions={{ secao: { label: "Seção", options: sectionOptions } }}>
             <MultiFilter filterKey="secao" />
           </FilterOptionsProvider>
         )}
-        <ToggleGroup
-          variant="outline"
-          aria-label="Agrupar"
-          value={groupBy ? [groupBy] : []}
-          // escolher de novo o agrupamento escolhido volta para a lista corrida
-          onValueChange={(next) => {
-            setGroupBy((next[0] as "secao" | "responsavel" | undefined) ?? "");
-            setCollapsed(new Set());
-          }}
+        <FilterToggle
+          pressed={onlyOverdue}
+          onPressedChange={setOnlyOverdue}
+          count={overdueCount}
+          tone={overdueCount > 0 ? "caution" : undefined}
         >
-          <ToggleGroupItem value="secao">Agrupar por seção</ToggleGroupItem>
-          <ToggleGroupItem value="responsavel" title="Irmãos juntos, pelo responsável financeiro">
-            Agrupar por responsável
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {groupBy && groups.length > 1 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.key)))}
-          >
-            {collapsed.size ? "Expandir todos" : "Recolher todos"}
-          </Button>
-        )}
-        <Toggle variant="outline" pressed={onlyOverdue} onPressedChange={setOnlyOverdue}>
-          Só com atrasos ({overdueCount})
-        </Toggle>
+          Só com atrasos
+        </FilterToggle>
         {hiddenCount > 0 && (
-          <Toggle
-            variant="outline"
+          <FilterToggle
             pressed={showHidden}
             onPressedChange={setShowHidden}
+            count={hiddenCount}
             title="Isentos no ano e quem está fora do grupo o ano todo (saídas, evasões)"
           >
-            Mostrar ocultos ({hiddenCount})
-          </Toggle>
+            Mostrar ocultos
+          </FilterToggle>
         )}
-        {FEE_SUGGESTIONS_ENABLED && canEdit && suggestions.length > 0 && (
-          <Button className="ml-auto" disabled={pending} onClick={() => setReviewing(true)}>
-            <IconCheck data-icon="inline-start" /> Revisar sugestões ({suggestions.length})
-          </Button>
-        )}
-      </div>
+      </FilterBar>
 
       {visible.length === 0 ? (
         <div className="surface">
@@ -866,6 +867,8 @@ const FeeLine = memo(function FeeLine({
           {row.associate.patrol && ` › ${row.associate.patrol}`}
           {exempt && ` · isento: ${row.exemption!.reason}`}
           {row.hidden === "fora" && " · fora do grupo no ano"}
+          {row.hidden === "provisorio" && " · registro provisório: sem mensalidade até o definitivo"}
+          {row.hidden === "definitivo" && " · registro definitivo no fim do ano: cobra a partir do próximo"}
           {row.movements.length > 0 && <MovementSummary movements={row.movements} />}
           {individualPrice && (
             <span className="text-foreground">

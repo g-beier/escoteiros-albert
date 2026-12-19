@@ -48,17 +48,17 @@ typography:
     lineHeight: 1.5
   body:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "14px"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   control:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.625
   label:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "11px"
+    fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.025em"
   module-mark:
@@ -141,7 +141,7 @@ O Gestão é o arquivo oficial do grupo: onde ficam o caixa, o cadastro de assoc
 
 A marca entra como as cores do Manual de Identidade Visual, na mesma escala do site `escoteirosalbert.com.br`. O roxo é a voz das ações. Verde, laranja e amarelo aparecem só como formas e realces: as formas geométricas nas laterais da moldura, as faixas das diretorias e o fundo das pílulas. Nunca aparecem como texto. Não há tema escuro nem cor diferente por módulo.
 
-Os componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 12px, corpo de 14px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.
+Os componentes são firmes e amigáveis. A densidade é de escritório (botões de 28px, controles de 13px, corpo de 15px), com cantos arredondados e botões em pílula que tiram a frieza de planilha. No toque, tudo cresce: botões de 36 a 40px, e campos de 44px com texto de 16px nas telas de registro rápido.
 
 **Key Characteristics:**
 - Fundo branco e linhas neutras; a cor fica nas ações e nos status.
@@ -195,9 +195,9 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - **Display** (750, clamp 46–76px, 0.98): só a tela de login, com espaçamento negativo forte (-0.055em).
 - **Headline** (750, 20px, 1.25): título da página (`PageHeader`), um por tela.
 - **Title** (600, 16px): título de cartão e de seção (`SectionHeader`). Cartões de indicador usam 14px.
-- **Body** (400, 14px, 1.5): células de tabela, textos e listas.
-- **Control** (500, 12px): botões, campos, abas, migalhas e descrições de página. Sobe para 16px nos campos de toque (iOS).
-- **Label** (600, 11px, 0.025em, caixa alta): cabeçalho de coluna de tabela e pílulas de situação.
+- **Body** (400, 15px, 1.5): células de tabela, textos e listas.
+- **Control** (500, 13px): botões, campos, abas, migalhas e descrições de página. Sobe para 16px nos campos de toque (iOS).
+- **Label** (600, 12px, 0.025em, caixa alta): cabeçalho de coluna de tabela.
 - **Module mark** (800, 12px, 0.16em, caixa alta): nome do módulo ao lado do logo ("FINANCEIRO").
 
 ### Named Rules
@@ -237,14 +237,14 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 ## Components
 
 ### Buttons
-- **Shape:** pílula (9999px), 28px de altura e controle de 12px. No toque: 36px (`default`) e 40px (`lg`).
+- **Shape:** pílula (9999px), 28px de altura e controle de 13px. No toque: 36px (`default`) e 40px (`lg`).
 - **Primary:** Violeta de Ação com texto branco. No hover fica a 80%.
 - **Outline:** a ação secundária padrão, com fundo de cartão, Contorno de Campo e Faixa no hover.
 - **Destructive:** fundo vermelho suave e texto vermelho, nunca um preenchimento vermelho cheio.
 - **Focus:** anel de 2px no Violeta do Manual com afastamento de 1px. No clique, afunda 1px.
 
 ### Chips / Badges
-- **Style:** pílula de 20px. Nas tabelas, a "pílula de situação" tem 11px em semibold.
+- **Style:** pílula de 20px. Nas tabelas, a "pílula de situação" tem 13px em medium.
 - **State:** os tons são sempre o par suave + escuro do status (sucesso, aviso, pendente, informação, muted). O roxo cheio fica só para "selecionado".
 
 ### Cards / Containers
@@ -252,10 +252,10 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - **Background:** branco de cartão.
 - **Shadow Strategy:** nenhuma (veja Elevation & Depth).
 - **Border:** 1px na Linha de Pauta.
-- **Internal Padding:** cabeçalho de 16 × 10px com título de 16px, descrição de 12px e ações à direita; corpo de 12px.
+- **Internal Padding:** cabeçalho de 16 × 10px com título de 16px, descrição de 13px e ações à direita; corpo de 12px.
 
 ### Inputs / Fields
-- **Style:** 28px, borda no Contorno de Campo, raio de 8px, fundo de cartão e texto de 12px (16px abaixo de `md` e no toque).
+- **Style:** 28px, borda no Contorno de Campo, raio de 8px, fundo de cartão e texto de 13px (16px abaixo de `md` e no toque).
 - **Focus:** a borda vira o Violeta do Manual, com anel de 1px.
 - **Error / Disabled:** borda destrutiva com halo de 20%; desabilitado a 50%.
 - **Label:** sempre visível (`<Label htmlFor>`). O placeholder só traz um exemplo. Valores em reais sempre usam `MoneyInput` (R$ fixo e digitação de caixa registradora).
@@ -266,8 +266,8 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 
 ### Tables (assinatura)
 O componente que mais define o "livro de registros".
-- **Header:** faixa de 32px, rótulos Label (11px, semibold, caixa alta, Cinza do Livro) e sem hover.
-- **Cells:** 12 × 6px, corpo de 14px, valores em `num` alinhados à direita, divisória `border-b` entre linhas e hover na Faixa a 50%.
+- **Header:** faixa de 32px, rótulos Label (12px, semibold, caixa alta, Cinza do Livro) e sem hover.
+- **Cells:** 12 × 6px, corpo de 15px, valores em `num` alinhados à direita, divisória `border-b` entre linhas e hover na Faixa a 50%.
 - **Rule:** O [componente Table](../../packages/ui/src/components/table.tsx) já carrega esse visual. As telas passam só largura, alinhamento e exceções. Tabelas montadas à mão herdam o mesmo rótulo pela regra legada de `th`.
 - **Exceções deliberadas:** as listas virtualizadas de lançamentos (altura fixa, mais densas), as prévias de importação (`px-2`) e a matriz de controle (grade própria com faixas das diretorias).
 

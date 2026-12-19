@@ -64,6 +64,7 @@ export type PersonExport = {
   notes: string | null;
   transition_started_on: string | null;
   left_reason: string | null;
+  definitive_on?: string | null;
 };
 
 export type SectionExport = { branch: string; section: string; patrol: string | null; active: boolean };
@@ -89,6 +90,7 @@ export function peopleCsv(people: PersonExport[]): string {
       p.active ? "" : p.left_reason,
       p.notes,
       p.active ? showDate(p.transition_started_on) : "",
+      p.registration === "definitivo" ? showDate(p.definitive_on ?? null) : "",
     ]),
   );
 }
@@ -179,6 +181,8 @@ export function itemsCsv(state: ImportState): string {
       showChoice(VALUE_KIND_CHOICES, item.valueKind),
       item.validityMonths,
       yesNo(item.removeOnLeave),
+      item.removalHint ?? "",
+      item.removalUrl ?? "",
       initial(item.audiences, "jovem"),
       initial(item.audiences, "adulto"),
       initial(item.audiences, "responsavel"),
@@ -477,7 +481,7 @@ const acquisitionCells = (row: AcquisitionExport) => [
 ];
 
 export type FamilyExport = { code: string | null; name: string; active: boolean };
-export type DivisionExport = { path: string; description: string | null; active: boolean };
+export type DivisionExport = { path: string; description: string | null; active: boolean; color: string | null };
 
 export function familiesCsv(families: FamilyExport[]): string {
   return writeImportCsv(
@@ -489,7 +493,7 @@ export function familiesCsv(families: FamilyExport[]): string {
 export function divisionsCsv(divisions: DivisionExport[]): string {
   return writeImportCsv(
     header("inventario-divisoes"),
-    divisions.map((division) => [division.path, division.description, yesNo(division.active)]),
+    divisions.map((division) => [division.path, division.description, yesNo(division.active), division.color]),
   );
 }
 
@@ -831,6 +835,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       (e.alternatives ?? []).map(rangeText).join("; "),
       pendingText(e.pendingFields ?? []),
       e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
+      e.color ?? "",
     ]),
   );
 }

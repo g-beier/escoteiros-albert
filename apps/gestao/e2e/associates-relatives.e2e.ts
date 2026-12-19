@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
+import { leaveFromProfile } from "./support/leave";
 
 // Familiares e valor inicial dos itens de controle (041), como o administrador E2E: itens com valor inicial por
 // público, jovem novo já com as situações iniciais, mãe cadastrada num jovem e vinculada ao irmão, situação da mãe
@@ -198,9 +199,7 @@ test("valor inicial, mãe compartilhada por irmãos e situação dela na matriz"
   // associado desligado: a linha do familiar volta, com as situações próprias (nenhuma: cadastrado como associado
   // ativo, não recebeu os valores iniciais de familiar)
   await page.goto(fatherUrl);
-  await page.getByRole("button", { name: "Desligar" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Desligar" }).click();
-  await expect(page.getByText("Associado desligado.")).toBeVisible();
+  await leaveFromProfile(page);
   await page.goto(`/associados/controle?publico=jovens&q=${encodeURIComponent(first)}`);
   await expect(fatherCell(shared)).toHaveAccessibleName(/: Sem registro$/);
   await expect(

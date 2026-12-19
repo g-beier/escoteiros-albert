@@ -1,4 +1,6 @@
+import { FILL_COLOR_LABELS } from "@/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
+import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";
 import { branchLabels } from "@/lib/associates/model";
 import { dateBR, money } from "@/lib/format";
@@ -144,6 +146,12 @@ const ACTION_TITLES: Record<string, string> = {
   "relative.linked": "Vinculou familiar a jovem",
   "relative.unlinked": "Desvinculou familiar de jovem",
   "relative.link_updated": "Alterou o vínculo do familiar",
+  "enrollment.started": "Abriu inscrição (POP 01)",
+  "enrollment.checked": "Assinalou item da inscrição",
+  "enrollment.unchecked": "Desmarcou item da inscrição",
+  "enrollment.updated": "Alterou datas da inscrição",
+  "enrollment.finished": "Concluiu inscrição",
+  "enrollment.payment": "Anotou pagamento do registro (inscrição)",
   "control_status.set": "Registrou situação",
   "control_status.cleared": "Limpou situação",
   "attendance.youth_set": "Lançou frequência dos jovens",
@@ -190,10 +198,13 @@ const ACTION_TITLES: Record<string, string> = {
   "inventory.family_updated": "Alterou família",
   "inventory.location_created": "Criou divisão",
   "inventory.location_updated": "Alterou divisão",
+  "inventory.location_color": "Mudou a cor da divisão",
+  "inventory.material_merged": "Unificou materiais",
   "inventory.location_moved": "Mudou divisão de lugar",
   "inventory.location_deleted": "Excluiu divisão",
   "inventory.family_deleted": "Excluiu família",
   "inventory.materials_ordered": "Ordenou materiais",
+  "inventory.variants_ordered": "Ordenou as variações",
   "inventory.reviewed": "Marcou revisado",
   "task.checked": "Marcou acompanhamento",
   "tasks.reordered": "Reordenou",
@@ -238,6 +249,8 @@ const FIELD_LABELS: Record<string, string> = {
   value_kind: "Mostra na célula",
   validity_months: "Validade (meses)",
   remove_on_leave: "Remover no desligamento",
+  removal_hint: "Como remover",
+  removal_url: "Link de remoção",
   audiences: "Se aplica a",
   branch: "Ramo",
   registration: "Registro",
@@ -304,6 +317,18 @@ const FIELD_LABELS: Record<string, string> = {
   sibling_discount_pct: "Desconto de irmãos (%)",
   sibling_discount_from: "Desconto a partir do irmão",
   pays: "Paga mensalidade",
+  key: "Item",
+  checks: "Itens assinalados",
+  flow: "Fluxo",
+  modality: "Registro",
+  medical_due_on: "Ficha médica até",
+  welcome_on: "Acolhida",
+  board_approved_on: "Aprovação da Diretoria",
+  members: "Membros",
+  unit_value: "Valor unitário",
+  sale_price: "Preço de venda",
+  opening_balance: "Saldo inicial",
+  default_account: "Conta padrão",
 };
 
 /** Valores de enumerações, por campo. */
@@ -312,7 +337,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   branch: branchLabels,
   condition: CONDITION_LABELS,
   tracking: TRACKING_LABELS,
-  origin: ORIGIN_LABELS,
+  origin: { ...ORIGIN_LABELS, ...enrollmentOriginLabels },
   write_off_reason: WRITE_OFF_LABELS,
   review_status: REVIEW_LABELS,
   cadence: TASK_CADENCE_LABELS,
@@ -321,7 +346,13 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   registration: { provisorio: "Provisório", definitivo: "Definitivo" },
   value_kind: { situacao: "Situação", ano: "Ano", data: "Data" },
   movement: MOVEMENT_LABELS,
-  outcome: { realizado: "Realizado", cancelado: "Cancelado" },
+  outcome: { realizado: "Realizado", cancelado: "Cancelado", concluida: "Concluída", desistencia: "Desistência" },
+  // cor de área, de divisão e de evento (vazia: a automática)
+  color: FILL_COLOR_LABELS,
+  flow: enrollmentFlowLabels,
+  modality: { provisorio: "Provisório", definitivo: "Definitivo" },
+  key: ENROLLMENT_CHECK_LABELS,
+  checks: ENROLLMENT_CHECK_LABELS,
 };
 
 /** Valores que dependem do módulo (o mesmo nome de campo quer dizer coisas diferentes). */
@@ -331,7 +362,7 @@ const MODULE_VALUE_LABELS: Partial<Record<AuditModule, Record<string, Record<str
 };
 
 /** Campos que não dizem nada para quem lê (ids, canal, carimbo de hora). */
-const HIDDEN = new Set(["id", "channel", "movement_id", "created_at", "updated_at", "quick", "bulk"]);
+const HIDDEN = new Set(["id", "action", "channel", "movement_id", "created_at", "updated_at", "quick", "bulk"]);
 const hidden = (key: string) => HIDDEN.has(key) || key === "id" || key.endsWith("_id") || key.endsWith("_ids");
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -341,12 +372,15 @@ function show(key: string, value: unknown, module: AuditModule): string {
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "number") return key.endsWith("_cents") ? money(value / 100) : String(value);
   if (typeof value === "string") {
+    if (UUID.test(value)) return "(registro)";
     const labels = MODULE_VALUE_LABELS[module]?.[key] ?? VALUE_LABELS[key];
     if (labels?.[value]) return labels[value];
     if (ISO_DATE.test(value)) return dateBR(value);
     return value;
   }
   if (Array.isArray(value)) {
+    if (value.length && value.every((v) => typeof v === "string" && UUID.test(v)))
+      return `${value.length} ${value.length === 1 ? "registro" : "registros"}`;
     if (value.every((v) => typeof v === "string" || typeof v === "number"))
       return value.length ? value.map((v) => show(key, v, module)).join(", ") : "—";
     if (key === "audiences")

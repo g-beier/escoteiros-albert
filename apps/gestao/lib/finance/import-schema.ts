@@ -13,6 +13,14 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().null
 
 export const statementLineSchema = z.object({
   date: z.iso.date({ message: "Data inválida." }),
+  /** Hora no banco (São Paulo), quando o arquivo informa. */
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/, "Hora inválida.")
+    .optional()
+    .nullable(),
+  /** Ordem da linha no extrato (0 = movimento mais antigo); o banco grava as linhas nessa ordem. */
+  position: z.number().int().min(0).optional().nullable(),
   amountCents: cents.refine((value) => value !== 0, { message: "O valor não pode ser zero." }),
   description: z.string().trim().min(1, "Histórico obrigatório.").max(500),
   kind: optionalText(200),
@@ -71,6 +79,8 @@ export function parseStatementLines(lines: unknown[]): { lines: StatementLineInp
 export function toRpcLines(lines: StatementLineInput[]) {
   return lines.map((line) => ({
     date: line.date,
+    ...(line.time ? { time: line.time } : {}),
+    ...(line.position !== undefined && line.position !== null ? { position: line.position } : {}),
     amountCents: line.amountCents,
     description: line.description,
     ...(line.kind ? { kind: line.kind } : {}),
