@@ -16290,6 +16290,23 @@ CREATE TABLE public.task_plans (
 
 
 --
+-- Name: task_plan_months; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.task_plan_months (
+    plan_id uuid NOT NULL,
+    month date NOT NULL,
+    group_id uuid NOT NULL,
+    service_section_id uuid,
+    notes text,
+    super_saturday date,
+    CONSTRAINT task_plan_months_first CHECK ((EXTRACT(day FROM month) = (1)::numeric)),
+    CONSTRAINT task_plan_months_super_saturday CHECK (((super_saturday IS NULL) OR ((EXTRACT(isodow FROM super_saturday) = (6)::numeric) AND (date_trunc('month'::text, (super_saturday)::timestamp with time zone) = (month)::timestamp with time zone)))),
+    CONSTRAINT task_plan_months_notes CHECK ((char_length(notes) <= 1000))
+);
+
+
+--
 -- Name: task_event_rows; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -16364,23 +16381,6 @@ CREATE TABLE public.task_people (
     associate_id uuid NOT NULL,
     group_id uuid NOT NULL,
     "position" smallint DEFAULT 0 NOT NULL
-);
-
-
---
--- Name: task_plan_months; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.task_plan_months (
-    plan_id uuid NOT NULL,
-    month date NOT NULL,
-    group_id uuid NOT NULL,
-    service_section_id uuid,
-    notes text,
-    super_saturday date,
-    CONSTRAINT task_plan_months_first CHECK ((EXTRACT(day FROM month) = (1)::numeric)),
-    CONSTRAINT task_plan_months_super_saturday CHECK (((super_saturday IS NULL) OR ((EXTRACT(isodow FROM super_saturday) = (6)::numeric) AND (date_trunc('month'::text, (super_saturday)::timestamp with time zone) = (month)::timestamp with time zone)))),
-    CONSTRAINT task_plan_months_notes CHECK ((char_length(notes) <= 1000))
 );
 
 
