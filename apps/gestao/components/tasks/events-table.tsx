@@ -193,7 +193,7 @@ export function EventsTable({
                         {e.short && e.short !== e.title && (
                           <span className="text-xs text-muted-foreground">{e.short}</span>
                         )}
-                        {e.highlight && <Badge variant="info">Supersábado</Badge>}
+                        {e.superSaturday && <Badge variant="info">Supersábado</Badge>}
                         {e.attendance && <Badge variant="muted">Presença</Badge>}
                         {e.outcome && (
                           <Badge variant={e.outcome === "cancelado" ? "destructive" : "muted"}>

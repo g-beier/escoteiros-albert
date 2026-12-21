@@ -28,11 +28,11 @@ select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Ação d
 select is((select review_status from public.tasks where id = :'acao'), 'revisado', 'Editor: ação revisada');
 -- evento já passado, do GEAS, com a ação de acompanhamento do chefe
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Atividade passada', null, current_date - 5,
-  current_date - 4, null, null, null, false, null, null, false, null, '{}') as passado \gset
+  current_date - 4, null, null, null, null, null, false, null, '{}') as passado \gset
 select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Atividade passada', null, :'passado',
   (date_trunc('month', current_date) - interval '1 month')::date, null, null, null, null, null, null, :resp_chefe::jsonb, '[]');
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Atividade futura', null, current_date + 20,
-  null, null, null, null, false, null, null, false, null, '{}') as futuro \gset
+  null, null, null, null, null, null, false, null, '{}') as futuro \gset
 select is((select review_status from public.task_events where id = :'passado'), 'revisado', 'Editor: evento revisado');
 
 -- Colaborador (chefe): ação nova e marca ficam para revisar.

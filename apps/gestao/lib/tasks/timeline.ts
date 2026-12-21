@@ -152,7 +152,8 @@ export type TimelineItem = {
   /** Coluna do fim das inscrições, se cair no período. */
   registration: number | null;
   sectionIds: string[];
-  highlight: boolean;
+  /** Evento do supersábado do mês: o nome vai no destaque da linha dos sábados. */
+  superSaturday: boolean;
   /** Campos a definir do evento e da ação dele: só eles em vermelho (data = os dias e o bloco; responsável = quem
    * prepara). */
   pending: PendingField[];
@@ -316,7 +317,7 @@ export function timelineRows(input: {
       mark: input.marks?.get(e.id) ?? "",
       registration: e.registrationUntil ? columnOf(columns, e.registrationUntil) : null,
       sectionIds: e.sectionIds,
-      highlight: e.highlight,
+      superSaturday: e.superSaturday,
       pending: [...new Set<PendingField>([...e.pendingFields, ...(prep?.pendingFields ?? [])])],
       clippedStart: e.startsOn < firstDay,
       clippedEnd: endDate > lastDay,
@@ -329,16 +330,24 @@ export function timelineRows(input: {
 }
 
 /**
- * Supersábados: colunas (sábados) de eventos marcados como destaque, com os nomes deles. O destaque vai na linha dos
- * sábados do calendário, como no Doc 04, e não no bloco do evento.
+ * Supersábados: as colunas (sábados) escolhidas nos meses do plano (Configurações › Plano do ano, um por mês), com os
+ * nomes dos eventos do grupo que começam nelas (lista vazia = nenhum evento no dia). O destaque vai na linha dos sábados
+ * do calendário, como no Doc 04, e não no bloco do evento.
  */
-export function superSaturdays(rows: TimelineRow[]): Map<number, string[]> {
+export function superSaturdays(
+  rows: TimelineRow[],
+  months: PlanMonth[],
+  columns: TimelineColumn[],
+): Map<number, string[]> {
   const out = new Map<number, string[]>();
+  for (const m of months) {
+    const c = m.superSaturday ? columns.findIndex((col) => col.saturday === m.superSaturday) : -1;
+    if (c >= 0) out.set(c, []);
+  }
   for (const item of rows.flatMap((r) => r.lanes.flat())) {
-    if (!item.highlight) continue;
-    // o sábado do início (e o de cada parte), não a duração inteira
-    for (const c of [item.start, ...item.partSpans.map((p) => p.start)])
-      out.set(c, [...(out.get(c) ?? []), item.title]);
+    if (!item.superSaturday) continue;
+    // o sábado do início (ou o da parte) que é o supersábado, não a duração inteira
+    for (const c of new Set([item.start, ...item.partSpans.map((p) => p.start)])) out.get(c)?.push(item.title);
   }
   return out;
 }

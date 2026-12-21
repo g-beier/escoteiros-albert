@@ -1,10 +1,10 @@
 ---
-# Copie este arquivo para <nome-do-pop>.md (letras minúsculas, números e hífens): o nome vira a URL /pops/<nome-do-pop>.
+# Copie para content/pops/<nome-do-pop>.md. Use um nome único com letras minúsculas, números e hífens.
+# O endereço fica /ajuda/pops/<nome-do-pop>.
 # Arquivos que começam com "_" não aparecem na lista. Texto com ": " no meio vai entre aspas.
 title: Título do procedimento, começando por um verbo
-code: POP 04 # opcional: número do POP no grupo
+code: POP 04 # número do POP no grupo
 summary: Uma frase sobre quando usar este procedimento.
-module: geral # geral | financeiro | inventario | associados | acoes
 owner: "Responsável (por exemplo, DA ou Tesouraria)"
 execution: "Quem executa os passos (por exemplo, DA, DME e chefia de seção)"
 local: "Onde se faz (por exemplo, atendimento administrativo do GEAS)"

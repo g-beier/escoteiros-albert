@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 // (trocar o ícone = trocar os dois arquivos). Nada de dados do grupo passa por cache.
 const FAVICON_CACHE = [{ key: "Cache-Control", value: "public, max-age=31536000" }];
 
+const HELP_CONTENT = ["./content/ajuda/**/*.md", "./content/pops/*.md"];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // versão do app para o service worker (public/sw.js?v=…): cada build guarda as telas e os arquivos em caches novos
@@ -16,11 +18,11 @@ const nextConfig: NextConfig = {
   // .next/standalone/apps/gestao/server.js.
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  // contrato da importação por CSV (/importar/contrato) e os procedimentos (POPs, /pops), lidos do disco
+  // contrato da importação por CSV (/importar/contrato) e os artigos da Ajuda, lidos do disco
   outputFileTracingIncludes: {
     "/importar/contrato": ["./docs/importacao.md"],
-    "/pops": ["./content/pops/**/*.md"],
-    "/pops/[slug]": ["./content/pops/**/*.md"],
+    "/ajuda": HELP_CONTENT,
+    "/ajuda/**": HELP_CONTENT,
   },
   allowedDevOrigins: ["192.168.10.127", "127.0.0.1"],
   // vários layouts raiz (um por módulo): o 404 de URL sem rota vem de app/global-not-found.tsx
@@ -29,6 +31,10 @@ const nextConfig: NextConfig = {
   // rotas de antes da consolidação (app financeiro sem prefixo): favoritos e links antigos continuam valendo
   async redirects() {
     return [
+      { source: "/pops", destination: "/ajuda/pops", permanent: true },
+      { source: "/pops/:slug", destination: "/ajuda/pops/:slug", permanent: true },
+      { source: "/wiki", destination: "/ajuda", permanent: true },
+      { source: "/wiki/pops/:slug", destination: "/ajuda/pops/:slug", permanent: true },
       // o cadastro de associados e seções passou para o módulo Associados (antes do redirect genérico abaixo)
       { source: "/financeiro/configuracoes/associados", destination: "/associados", permanent: true },
       { source: "/configuracoes/associados", destination: "/associados", permanent: true },

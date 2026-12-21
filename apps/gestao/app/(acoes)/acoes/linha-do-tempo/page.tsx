@@ -128,6 +128,8 @@ export default async function TimelinePage({
     events: ctx.events,
     organizers: ctx.organizers,
     today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.tasks.canReview,
   };
   const todayColumn = columnOf(columns, ctx.today);
   // órgãos reduzidos a uma linha (`recolher` = ids ou "todos"); só os que têm mais de uma faixa

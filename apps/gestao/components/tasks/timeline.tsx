@@ -55,7 +55,7 @@ export function Timeline({
 }) {
   const spans = monthSpans(columns);
   const bands = monthBands(columns, months);
-  const supers = superSaturdays(rows);
+  const supers = superSaturdays(rows, months, columns);
   // linhas da grade: 1 meses, 2 sábados, 3 seção de serviço; cada órgão ocupa uma linha por faixa
   // recolhido: só a primeira faixa do órgão
   const shown = rows.map((row) => (collapsed(row.organizer.id) ? row.lanes.slice(0, 1) : row.lanes));
@@ -118,6 +118,7 @@ export function Timeline({
           </div>
           {columns.map((c, i) => {
             const events = supers.get(i);
+            const label = events?.length ? `Supersábado: ${events.join(", ")}` : events ? "Supersábado" : undefined;
             return (
               <div
                 key={c.saturday}
@@ -128,10 +129,10 @@ export function Timeline({
                   todayColumn === i && "border-x border-x-primary/40 bg-primary/5 font-bold text-primary",
                 )}
                 style={{ gridColumn: col(i), gridRow: 2 }}
-                title={events ? `Supersábado: ${events.join(", ")}` : undefined}
+                title={label}
               >
                 {Number(c.saturday.slice(8, 10))}
-                {events && <span className="sr-only"> (supersábado: {events.join(", ")})</span>}
+                {label && <span className="sr-only"> ({label.toLowerCase()})</span>}
               </div>
             );
           })}

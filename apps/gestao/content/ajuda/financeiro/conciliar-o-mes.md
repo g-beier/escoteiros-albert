@@ -5,6 +5,7 @@ module: financeiro
 owner: Tesouraria (Editor ou Administrador do Financeiro)
 execution: Uma vez por mês, por conta bancária, depois que o banco fecha o mês
 updated: 2026-12-18
+order: 3
 ---
 
 ## Objetivo

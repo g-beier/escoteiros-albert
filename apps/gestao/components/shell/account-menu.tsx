@@ -1,6 +1,7 @@
 import { UserMenu, type AdminLink } from "@geas/ui";
 import { logout } from "@/app/(gestao)/login/actions";
 import { OfflineQueue } from "@/components/shell/offline-queue";
+import { HELP_PATH } from "@/lib/ajuda";
 import type { Member } from "@/lib/server/session";
 
 /**
@@ -17,9 +18,9 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
   ];
 }
 
-/** Ajuda, para todo membro: os procedimentos operacionais padrão (`content/pops`, /pops). */
+/** Ajuda, para todo membro: os guias dos módulos e os procedimentos do Grupo. */
 export function helpLinks(current: string): AdminLink[] {
-  return [{ href: "/pops", label: "Procedimentos (POPs)", active: current.startsWith("/pops") }];
+  return [{ href: HELP_PATH, label: "Central de ajuda", active: current.startsWith(HELP_PATH) }];
 }
 
 /**

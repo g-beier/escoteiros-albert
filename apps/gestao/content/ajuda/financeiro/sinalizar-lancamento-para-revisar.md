@@ -4,6 +4,7 @@ summary: Quando um lançamento parece errado e precisa que a tesouraria confira.
 module: financeiro
 owner: Quem lança no Financeiro (Colaborador ou mais)
 updated: 2026-12-04
+order: 2
 ---
 
 ## Objetivo

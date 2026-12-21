@@ -509,7 +509,7 @@ test("excluir evento permite desvincular uma ação e excluir outra", async ({ p
   await expect(page).toHaveURL(/\/acoes\/lista$/);
 });
 
-test("excluir acompanhamento conserva o evento", async ({ page }) => {
+test("excluir a ação de preparação conserva o evento com o acompanhamento desmarcado", async ({ page }) => {
   await page.goto(`/acoes/eventos?ano=${year}`);
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Novo cadastro" });
@@ -523,14 +523,18 @@ test("excluir acompanhamento conserva o evento", async ({ page }) => {
   const event = page.getByRole("row", { name: /E2E Evento preservado/ });
   const menu = event.getByRole("button", { name: "Mais ações de E2E Evento preservado" });
   await menu.click();
-  await page.getByRole("menuitem", { name: "Excluir acompanhamento…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir acompanhamento", exact: true }).click();
-  await expect(page.getByText("Ação excluída.").last()).toBeVisible();
+  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
+  await page.getByRole("link", { name: "Acompanhar preparação" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Preparação do evento preservado" })).toBeVisible();
+  await page.getByRole("button", { name: "Excluir ação", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir ação", exact: true }).click();
+  await expect(page).toHaveURL(/\/acoes\/lista$/);
+  await page.goto(`/acoes/eventos?ano=${year}`);
   await expect(event).toBeVisible();
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Iniciar acompanhamento…" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Ações de E2E Evento preservado" })).toContainText(
-    "Este evento ainda não tem ações vinculadas.",
-  );
+  await page.getByRole("menuitem", { name: "Editar evento…" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar evento" });
+  await expect(edit.getByRole("checkbox", { name: "Acompanhar a preparação mês a mês" })).not.toBeChecked();
+  await expect(edit.getByLabel("Data (ou início)")).toHaveValue(eventDate);
 });

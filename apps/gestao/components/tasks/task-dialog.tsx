@@ -52,6 +52,10 @@ export type TaskFormContext = {
   events: EventRow[];
   organizers: Organizer[];
   today: string;
+  /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"). */
+  superSaturdays?: Record<string, string>;
+  /** Editor das Ações: marca o supersábado do mês pelo diálogo do evento. */
+  canManagePlan?: boolean;
 };
 
 /** Tipos que uma ação muda entre si ao editar (o evento é a ação do evento: se edita no próprio evento). */

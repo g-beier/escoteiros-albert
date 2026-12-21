@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parsePop, popHref, renderPop, sortPops } from "./pops";
+import { parsePop, helpHref, helpContentDirectory, renderPop, sortPops, HELP_SECTIONS, helpSectionOf } from "./pops";
+import { helpArticlePath } from "./ajuda";
 
 const doc = (front: string, body = "Texto.") => `---\n${front}\n---\n${body}`;
 
@@ -31,8 +32,8 @@ describe("renderPop", () => {
     const { html } = renderPop(
       "| a | b |\n| - | - |\n| 1 | 2 |\n\n[outro](outro-pop.md#passo) [site](https://exemplo.org) <script>x</script>",
     );
-    expect(html).toContain("<table>");
-    expect(html).toContain('href="/pops/outro-pop#passo"');
+    expect(html).toContain('<div class="geas-prose__table" tabindex="0" role="group" aria-label="Tabela"><table>');
+    expect(html).toContain('href="/ajuda/pops/outro-pop#passo"');
     expect(html).toContain('href="https://exemplo.org"');
     expect(html).not.toContain("<script>");
   });
@@ -56,10 +57,13 @@ describe("renderPop", () => {
     expect(html.match(/<span class="geas-prose__box" aria-hidden="true"><\/span>/g)).toHaveLength(2);
   });
 
-  it("popHref só mexe em links para .md do mesmo diretório", () => {
-    expect(popHref("./a-b.md")).toBe("/pops/a-b");
-    expect(popHref("../docs/x.md")).toBe("../docs/x.md");
-    expect(popHref("/financeiro")).toBe("/financeiro");
+  it("resolve links locais, entre módulos e entre guias e POPs", () => {
+    expect(helpHref("./a-b.md", "financeiro")).toBe("/ajuda/financeiro/a-b");
+    expect(helpHref("../inventario/a-b.md#passo", "financeiro")).toBe("/ajuda/inventario/a-b#passo");
+    expect(helpHref("../../pops/inscricao-de-jovens.md", "associados")).toBe("/ajuda/pops/inscricao-de-jovens");
+    expect(helpHref("../ajuda/associados/a-b.md", "procedimentos")).toBe("/ajuda/associados/a-b");
+    expect(helpHref("../docs/x.md", "financeiro")).toBe("../docs/x.md");
+    expect(helpHref("/financeiro", "financeiro")).toBe("/financeiro");
   });
 });
 
@@ -78,19 +82,40 @@ it("sortPops: procedimentos com código primeiro (por código), depois guias por
   ).toEqual(["pop2", "pop10", "a", "d", "b", "c"]);
 });
 
-it("todos os arquivos de content/pops são válidos", () => {
-  const dir = path.join(__dirname, "..", "content", "pops");
-  const files = fs.readdirSync(dir).filter((name) => name.endsWith(".md"));
+it("agrupa procedimentos separados mesmo quando tratam de um módulo", () => {
+  expect(HELP_SECTIONS.slice(0, 2)).toEqual(["geral", "procedimentos"]);
+  expect(helpSectionOf({ code: "POP 01", module: "associados" })).toBe("procedimentos");
+  expect(helpSectionOf({ module: "associados" })).toBe("associados");
+});
+
+it("todos os artigos da Ajuda e seus links são válidos", () => {
+  const dir = path.join(__dirname, "..", "content");
+  parsePop("modelo", fs.readFileSync(path.join(dir, "pops", "_modelo.md"), "utf8"));
+  const files = HELP_SECTIONS.flatMap((section) =>
+    fs
+      .readdirSync(path.join(dir, helpContentDirectory(section)))
+      .filter((name) => name.endsWith(".md") && !name.startsWith("_"))
+      .map((name) => {
+        const pop = parsePop(
+          name.slice(0, -3),
+          fs.readFileSync(path.join(dir, helpContentDirectory(section), name), "utf8"),
+        );
+        expect(helpSectionOf(pop), `${section}/${name}`).toBe(section);
+        return pop;
+      }),
+  );
   expect(files.length).toBeGreaterThan(0);
-  const slugs = new Set(files.filter((name) => !name.startsWith("_")).map((name) => name.slice(0, -3)));
-  for (const name of files) {
-    const pop = parsePop(
-      name.startsWith("_") ? name.slice(1, -3) : name.slice(0, -3),
-      fs.readFileSync(path.join(dir, name), "utf8"),
-    );
-    // links para outros POPs apontam para arquivos que existem (o modelo usa um nome de exemplo)
-    if (name.startsWith("_")) continue;
-    for (const [, target] of renderPop(pop.body).html.matchAll(/href="\/pops\/([a-z0-9-]+)/g))
-      expect(slugs, `${name} → ${target}.md`).toContain(target);
+  const slugs = new Set(files.map(({ slug }) => slug));
+  const published = new Set(
+    files.filter(({ draft }) => !draft).map((item) => helpArticlePath(helpSectionOf(item), item.slug)),
+  );
+  expect(slugs.size).toBe(files.length);
+  for (const pop of files.filter(({ draft }) => !draft)) {
+    const { html } = renderPop(pop.body, helpSectionOf(pop));
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+      const target = href.split("#")[0];
+      if (target.startsWith("/ajuda/")) expect(published, `${pop.slug} → ${target}`).toContain(target);
+      else expect(target, `${pop.slug} → ${target}`).not.toMatch(/\.md$/);
+    }
   }
 });

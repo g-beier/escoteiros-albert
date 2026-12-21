@@ -41,6 +41,7 @@ type Raw = {
   starts_on: string | null;
   due_on: string | null;
   date_text: string | null;
+  event_date_label: string | null;
   months: number[];
   remind_days: number | null;
   notes: string | null;
@@ -105,6 +106,7 @@ const toTask = (r: Raw): TaskRow => ({
   startsOn: r.starts_on,
   dueOn: r.due_on,
   dateText: r.date_text,
+  eventDateLabel: r.event_date_label,
   months: (r.months ?? []).map(Number),
   remindDays: r.remind_days === null ? null : Number(r.remind_days),
   notes: r.notes,
@@ -144,7 +146,7 @@ export async function list(
     select id, plan_id, plan_year, kind, cadence, title, short, event_id, event_title, event_short, event_theme, event_starts_on,
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
-      pending_fields, event_pending_fields, event_alternatives, event_parts, review_status
+      pending_fields, event_pending_fields, event_alternatives, event_parts, review_status, event_date_label
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -218,6 +220,7 @@ export type TaskInput = {
   startsOn: string | null;
   dueOn: string | null;
   dateText: string;
+  eventDateLabel?: string | null;
   months: number[];
   sectionIds: string[];
   unit: TaskUnit;
@@ -260,6 +263,7 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
     p_due_kind: task.dueKind,
     p_stages: task.stages.map((st) => ({ id: st.id, label: st.label, starts_on: st.startsOn, ends_on: st.endsOn })),
     p_pending_fields: task.pendingFields,
+    p_event_date_label: task.eventDateLabel,
   });
 }
 

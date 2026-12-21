@@ -29,15 +29,15 @@ mesmo jeito e saiba onde consultar.
 
 ## Para quem publica
 
-Cada procedimento é um arquivo Markdown em `apps/gestao/content/pops/` no repositório. Copie `_modelo.md`, dê um nome
-só com letras minúsculas, números e hífens (ele vira o endereço `/pops/<nome>`), preencha o cabeçalho (`title`,
-`code`, `summary`, `module`, `owner`, `execution`, `local`, `created`, `updated`, `approved`, `references`, `glossary`)
+Cada procedimento é um arquivo Markdown em `apps/gestao/content/pops/`. Copie `_modelo.md` para essa pasta, dê um nome único
+só com letras minúsculas, números e hífens (ele vira o endereço `/ajuda/pops/<nome>`), preencha o cabeçalho (`title`,
+`code`, `summary`, `owner`, `execution`, `local`, `created`, `updated`, `approved`, `references`, `glossary`)
 e o texto, que começa no primeiro passo: responsável, datas, aprovação, referências e siglas aparecem no topo da página
-e não se repetem no texto. Links para outro procedimento usam o nome do arquivo, por exemplo
-`[sinalizar para revisar](sinalizar-lancamento-para-revisar.md)`. Com `draft: true` o procedimento fica guardado sem
+e não se repetem no texto. Atribua o número do POP no campo `code`. Os guias de cada módulo podem citar os POPs com um link, como
+`[inscrição de jovens](../../pops/inscricao-de-jovens.md)`. Com `draft: true` o procedimento fica guardado sem
 aparecer. Ele entra no app na próxima publicação.
 
 ## Conferência
 
-O procedimento aparece em **menu da conta › Ajuda › Procedimentos (POPs)**, na seção certa, com a data de revisão
+O procedimento aparece em **menu da conta › Ajuda › Central de ajuda**, em **Procedimentos (POPs)**, com a data de revisão
 atualizada.

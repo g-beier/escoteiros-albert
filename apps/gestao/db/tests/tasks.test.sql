@@ -37,7 +37,7 @@ select throws_like(format($$select public.task_plan_save(%L, null, 2027, null, '
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento Geral de Grupo', 'AGG', '2027-05-01',
-  '2027-05-02', null, null, null, true, null, null, true, null, array[:'tropa']::uuid[]) as agg \gset
+  '2027-05-02', null, null, null, null, null, true, null, array[:'tropa']::uuid[]) as agg \gset
 select is((select ends_on from public.task_events where id = :'agg'), '2027-05-02'::date, 'evento de dois dias');
 
 -- Ação da Tropa (área), da DME e contínua.

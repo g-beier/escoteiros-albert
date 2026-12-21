@@ -14,6 +14,7 @@ import {
   type ResponsibleChoice,
   type ResponsibleForm,
 } from "@/lib/import/task-responsibles";
+import { weekday } from "@/lib/tasks/dates";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
@@ -193,7 +194,7 @@ const EVENT_LABELS: Record<string, string> = {
   location: "local",
   theme: "tema",
   sections: "seções",
-  highlight: "supersábado",
+  superSaturday: "supersábado",
   registrationUntil: "inscrições até",
   link: "link",
   attendance: "presença",
@@ -288,7 +289,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       location: pick(str(v, "location"), current?.location),
       theme: pick(str(v, "theme"), current?.theme),
       sections: sectionNames(ctx, ids),
-      highlight: bool(v, "highlight") ?? current?.highlight ?? false,
+      superSaturday: bool(v, "superSaturday") ?? current?.superSaturday ?? false,
       registrationUntil: pick(str(v, "registrationUntil"), current?.registrationUntil),
       link: pick(str(v, "link"), current?.link),
       attendance: bool(v, "attendance") ?? current?.attendance ?? false,
@@ -302,6 +303,10 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
+      continue;
+    }
+    if (bool(v, "superSaturday") && weekday(merged.startsOn) !== 6) {
+      plan.rows.push(errorRow(row, label, ["supersábado: o evento precisa começar num sábado"]));
       continue;
     }
     const before = current
@@ -340,7 +345,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         location: merged.location,
         theme: merged.theme,
         section_ids: ids,
-        highlight: merged.highlight,
+        ...(bool(v, "superSaturday") !== undefined ? { super_saturday: bool(v, "superSaturday") } : {}),
         registration_until: merged.registrationUntil,
         link: merged.link,
         attendance: merged.attendance,
@@ -380,6 +385,7 @@ const TASK_LABELS: Record<string, string> = {
   startsOn: "início",
   dueOn: "data",
   dateText: "data em texto",
+  eventDateLabel: "data como na planilha",
   months: "meses",
   sections: "seções",
   origins: "origem",
@@ -604,6 +610,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       startsOn: pick(str(v, "startsOn"), current?.startsOn),
       dueOn: pick(str(v, "dueOn"), current?.dueOn),
       dateText: pick(str(v, "dateText"), current?.dateText),
+      eventDateLabel: finalKind === "evento" ? pick(str(v, "eventDateLabel"), current?.eventDateLabel) : null,
       months,
       sections: sectionNames(ctx, secIds),
       origins: originsInput(origins),
@@ -628,6 +635,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           startsOn: current.startsOn,
           dueOn: current.dueOn,
           dateText: current.dateText,
+          eventDateLabel: current.eventDateLabel ?? null,
           months: current.months,
           sections: sectionNames(ctx, current.sectionIds),
           origins: originsInput(parseOrigins(current.origins)),
@@ -661,6 +669,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         starts_on: merged.startsOn,
         due_on: merged.dueOn,
         date_text: merged.dateText,
+        event_date_label: merged.eventDateLabel,
         months,
         section_ids: unit === "secao" ? secIds : [],
         unit,

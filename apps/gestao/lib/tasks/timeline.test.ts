@@ -38,7 +38,7 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   timeText: null,
   location: null,
   theme: null,
-  highlight: false,
+  superSaturday: false,
   registrationUntil: null,
   link: null,
   attendance: false,
@@ -391,17 +391,35 @@ describe("alternativas no mesmo sábado", () => {
 });
 
 describe("supersábado", () => {
-  it("destaca a coluna do sábado dos eventos marcados", () => {
+  const month = (m: string, superSaturday: string | null) => ({
+    month: m,
+    serviceSectionId: null,
+    notes: null,
+    superSaturday,
+  });
+
+  it("destaca o sábado escolhido no mês do plano, com os eventos do grupo que começam nele", () => {
     const columns = timelineColumns(plan);
-    const sup = { ...event("s", "2027-03-13"), title: "Supersábado", highlight: true };
+    const sup = { ...event("s", "2027-03-13"), title: "Acampamento", superSaturday: true };
     const rows = timelineRows({
       columns,
       organizers: [organizer("geas", 0)],
       events: [sup, event("n", "2027-03-20")],
       tasks: [],
     });
-    const supers = superSaturdays(rows);
-    expect([...supers.entries()]).toEqual([[columnOf(columns, "2027-03-13"), ["Supersábado"]]]);
+    const months = [month("2027-03-01", "2027-03-13"), month("2027-05-01", "2027-05-08"), month("2027-06-01", null)];
+    const supers = superSaturdays(rows, months, columns);
+    expect([...supers.entries()].sort(([a], [b]) => a - b)).toEqual([
+      [columnOf(columns, "2027-03-13"), ["Acampamento"]],
+      [columnOf(columns, "2027-05-08"), []],
+    ]);
+  });
+
+  it("sem supersábado no mês, nada fica em destaque", () => {
+    const columns = timelineColumns(plan);
+    const sup = { ...event("s", "2027-03-13"), superSaturday: true };
+    const rows = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [sup], tasks: [] });
+    expect(superSaturdays(rows, [], columns).size).toBe(0);
   });
 });
 
@@ -479,12 +497,12 @@ describe("duração pintada e encaixe de eventos só texto", () => {
     location: "",
   });
 
-  it("curso pintado com partes: bloco da primeira à última parte, nome no início, supersábado só nos inícios", () => {
+  it("curso pintado com partes: bloco da primeira à última parte, nome no início, supersábado só no sábado do mês", () => {
     const columns = timelineColumns(plan);
     const curso = {
       ...event("m", "2027-01-10", "2027-05-23"),
       short: "CT Mística",
-      highlight: true,
+      superSaturday: true,
       parts: [part("ead", "2027-01-10", "2027-02-20"), part("presencial", "2027-05-22", "2027-05-23")],
     };
     const rows = timelineRows({ columns, organizers: [organizer("geas", 0)], events: [curso], tasks: [] });
@@ -492,7 +510,9 @@ describe("duração pintada e encaixe de eventos só texto", () => {
     expect(item.start).toBe(columnOf(columns, "2027-01-10"));
     expect(item.mainEnd).toBe(columnOf(columns, "2027-05-22"));
     expect(item.blockStart).toBeLessThanOrEqual(item.start);
-    expect([...superSaturdays(rows).keys()]).toEqual([item.start, item.mainEnd]);
+    // 20.2 é o supersábado do mês e só o fim da parte EAD: destaca o dia sem o nome do curso
+    const months = [{ month: "2027-02-01", serviceSectionId: null, notes: null, superSaturday: "2027-02-20" }];
+    expect([...superSaturdays(rows, months, columns).entries()]).toEqual([[columnOf(columns, "2027-02-20"), []]]);
   });
 
   it("evento longo sem partes continua numa semana só", () => {

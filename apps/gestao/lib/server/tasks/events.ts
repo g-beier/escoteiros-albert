@@ -32,7 +32,7 @@ type Raw = {
   time_text: string | null;
   location: string | null;
   theme: string | null;
-  highlight: boolean;
+  super_saturday: boolean;
   registration_until: string | null;
   link: string | null;
   attendance: boolean;
@@ -70,7 +70,7 @@ const toEvent = (e: Raw): EventRow => ({
   timeText: e.time_text,
   location: e.location,
   theme: e.theme,
-  highlight: e.highlight,
+  superSaturday: e.super_saturday,
   registrationUntil: e.registration_until,
   link: e.link,
   attendance: e.attendance,
@@ -122,7 +122,6 @@ export type EventInput = {
   timeText: string;
   location: string;
   theme: string;
-  highlight: boolean;
   registrationUntil: string | null;
   link: string;
   attendance: boolean;
@@ -143,7 +142,6 @@ export async function save(db: Db, groupId: string, e: EventInput): Promise<stri
     p_time_text: e.timeText,
     p_location: e.location,
     p_theme: e.theme,
-    p_highlight: e.highlight,
     p_registration_until: e.registrationUntil,
     p_link: e.link,
     p_attendance: e.attendance,

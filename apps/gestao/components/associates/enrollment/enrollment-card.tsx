@@ -43,7 +43,7 @@ export function EnrollmentCard({
     <SectionCard id="inscricao" className="scroll-mt-4" aria-labelledby="enrollment-card-title">
       <SectionHeader titleId="enrollment-card-title" title="Inscrição e registro">
         <Link
-          href="/pops/inscricao-de-jovens"
+          href="/ajuda/pops/inscricao-de-jovens"
           className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
         >
           Ver o POP 01 <IconArrowRight className="size-3.5" aria-hidden />

@@ -6704,7 +6704,7 @@ begin
       end if;
       v_saved := public.task_event_save(p_group_id, v_event, v_plan, v_organizer, r->>'title', r->>'short',
         (r->>'starts_on')::date, nullif(r->>'ends_on', '')::date, r->>'time_text', r->>'location', r->>'theme',
-        coalesce((r->>'highlight')::boolean, false), nullif(r->>'registration_until', '')::date, r->>'link',
+        nullif(r->>'registration_until', '')::date, r->>'link',
         coalesce((r->>'attendance')::boolean, false), r->>'notes',
         public.import_task_section_ids(p_group_id, r->'section_ids'));
       if v_code is not null then
@@ -6718,6 +6718,10 @@ begin
       end if;
       if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
       if r ? 'color' then perform public.task_event_color_set(v_saved, nullif(r->>'color', '')); end if;
+      -- supersábado: é do mês do plano (Plano do ano); o evento só o liga ou desliga na data em que começa
+      if r ? 'super_saturday' then
+        perform public.task_plan_super_saturday_set(v_plan, (r->>'starts_on')::date, (r->>'super_saturday')::boolean);
+      end if;
       if v_event is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
       raise exception '%', public.err('acoes_eventos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -6839,7 +6843,8 @@ begin
         select * into m from public.task_plan_months where plan_id = p.id and month = (r->>'month')::date;
         perform public.task_plan_month_save(p.id, (r->>'month')::date,
           coalesce(public.import_task_section(p_group_id, r, 'service'), m.service_section_id),
-          case when r ? 'notes' then r->>'notes' else m.notes end);
+          case when r ? 'notes' then r->>'notes' else m.notes end,
+          case when r ? 'superSaturday' then (r->>'superSaturday')::date else m.super_saturday end);
         months := months + 1;
       end if;
     exception when others then
@@ -7058,7 +7063,8 @@ begin
         nullif(r->>'remind_days', '')::int, r->>'notes', r->'responsibles', coalesce(r->'origins', '[]'),
         coalesce(nullif(r->>'unit', ''), 'grupo'), coalesce((r->>'group_line')::boolean, false),
         coalesce(array(select jsonb_array_elements_text(r->'people'))::uuid[], '{}'),
-        coalesce(nullif(r->>'due_kind', ''), 'dia'), coalesce(r->'stages', '[]'), v_pending);
+        coalesce(nullif(r->>'due_kind', ''), 'dia'), coalesce(r->'stages', '[]'), v_pending,
+        nullif(r->>'event_date_label', ''));
       if v_code is not null then
         update public.tasks set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
@@ -12668,7 +12674,6 @@ CREATE TABLE public.task_events (
     time_text text,
     location text,
     theme text,
-    highlight boolean DEFAULT false NOT NULL,
     registration_until date,
     link text,
     attendance boolean DEFAULT false NOT NULL,
@@ -12805,10 +12810,10 @@ $$;
 
 
 --
--- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, boolean, date, text, boolean, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, date, text, boolean, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_highlight boolean, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) RETURNS uuid
+CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -12830,10 +12835,10 @@ begin
   end if;
   if p_event_id is null then
     insert into public.task_events(group_id, plan_id, organizer_id, title, short, starts_on, ends_on, time_text, location,
-      theme, highlight, registration_until, link, attendance, notes, created_by)
+      theme, registration_until, link, attendance, notes, created_by)
     values (p_group_id, p_plan_id, p_organizer_id, public.tasks_clean(p_title), public.tasks_clean(p_short), p_starts_on,
       nullif(p_ends_on, p_starts_on), public.tasks_clean(p_time_text), public.tasks_clean(p_location),
-      public.tasks_clean(p_theme), coalesce(p_highlight, false), p_registration_until, public.tasks_clean(p_link),
+      public.tasks_clean(p_theme), p_registration_until, public.tasks_clean(p_link),
       coalesce(p_attendance, false), app_private.clean_multiline_text(p_notes), auth.uid())
     returning id into saved;
   else
@@ -12843,7 +12848,7 @@ begin
     update public.task_events set plan_id = p_plan_id, organizer_id = p_organizer_id, title = public.tasks_clean(p_title),
       short = public.tasks_clean(p_short), starts_on = p_starts_on, ends_on = nullif(p_ends_on, p_starts_on),
       time_text = public.tasks_clean(p_time_text), location = public.tasks_clean(p_location),
-      theme = public.tasks_clean(p_theme), highlight = coalesce(p_highlight, false), registration_until = p_registration_until,
+      theme = public.tasks_clean(p_theme), registration_until = p_registration_until,
       link = public.tasks_clean(p_link), attendance = coalesce(p_attendance, false), notes = app_private.clean_multiline_text(p_notes),
       updated_at = now()
     where id = e.id returning id into saved;
@@ -12905,6 +12910,7 @@ CREATE TABLE public.tasks (
     reviewed_by uuid,
     reviewed_at timestamp with time zone,
     import_code text,
+    event_date_label text CONSTRAINT tasks_event_date_label CHECK (char_length(event_date_label) <= 40),
     CONSTRAINT tasks_date_text CHECK ((char_length(date_text) <= 120)),
     CONSTRAINT tasks_dates CHECK (((due_on IS NULL) OR (starts_on IS NULL) OR (due_on >= starts_on))),
     CONSTRAINT tasks_due_kind CHECK ((due_kind = ANY (ARRAY['dia'::text, 'ate'::text, 'mes'::text]))),
@@ -13101,10 +13107,10 @@ $$;
 
 
 --
--- Name: task_plan_month_save(uuid, date, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_plan_month_save(uuid, date, uuid, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text) RETURNS void
+CREATE FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text, p_super_saturday date) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -13115,15 +13121,20 @@ begin
   perform public.tasks_require_manage(p.group_id);
   perform public.tasks_section_of_group(p.group_id, p_service_section_id);
   if m is null then raise exception 'informe_o_mes'; end if;
-  if p_service_section_id is null and public.tasks_clean(p_notes) is null then
+  if p_super_saturday is not null
+    and (extract(isodow from p_super_saturday) <> 6 or date_trunc('month', p_super_saturday)::date <> m) then
+    raise exception 'o_supersabado_deve_ser_um_sabado_do_mes';
+  end if;
+  if p_service_section_id is null and public.tasks_clean(p_notes) is null and p_super_saturday is null then
     delete from public.task_plan_months where plan_id = p.id and month = m;
   else
-    insert into public.task_plan_months(plan_id, month, group_id, service_section_id, notes)
-    values (p.id, m, p.group_id, p_service_section_id, public.tasks_clean(p_notes))
-    on conflict (plan_id, month) do update set service_section_id = excluded.service_section_id, notes = excluded.notes;
+    insert into public.task_plan_months(plan_id, month, group_id, service_section_id, notes, super_saturday)
+    values (p.id, m, p.group_id, p_service_section_id, public.tasks_clean(p_notes), p_super_saturday)
+    on conflict (plan_id, month) do update set service_section_id = excluded.service_section_id, notes = excluded.notes,
+      super_saturday = excluded.super_saturday;
   end if;
   perform public.tasks_audit(p.group_id, 'task_plan.month_saved', 'task_plan', p.id,
-    jsonb_build_object('month', m, 'service_section_id', p_service_section_id));
+    jsonb_build_object('month', m, 'service_section_id', p_service_section_id, 'super_saturday', p_super_saturday));
 end;
 $$;
 
@@ -13142,10 +13153,34 @@ begin
   if jsonb_array_length(p_months) > 24 then raise exception 'no_maximo_24_meses_por_vez'; end if;
   for m in select value from jsonb_array_elements(p_months) loop
     perform public.task_plan_month_save(p_plan_id, (m->>'month')::date, nullif(m->>'service_section_id', '')::uuid,
-      m->>'notes');
+      m->>'notes', nullif(m->>'super_saturday', '')::date);
     saved := saved + 1;
   end loop;
   return saved;
+end;
+$$;
+
+
+--
+-- Name: task_plan_super_saturday_set(uuid, date, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_plan_super_saturday_set(p_plan_id uuid, p_day date, p_on boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare m public.task_plan_months%rowtype; v_month date := date_trunc('month', p_day)::date;
+begin
+  if p_day is null then raise exception 'informe_o_mes'; end if;
+  select * into m from public.task_plan_months where plan_id = p_plan_id and month = v_month;
+  -- desligar só tira o supersábado se ele for este dia; ligar troca o do mês (um por mês)
+  if coalesce(p_on, false) then
+    if m.super_saturday is not distinct from p_day then return; end if;
+  elsif m.super_saturday is distinct from p_day then
+    return;
+  end if;
+  perform public.task_plan_month_save(p_plan_id, v_month, m.service_section_id, m.notes,
+    case when coalesce(p_on, false) then p_day end);
 end;
 $$;
 
@@ -13212,10 +13247,10 @@ $$;
 
 
 --
--- Name: task_save(uuid, uuid, uuid, public.task_kind, public.task_cadence, text, text, uuid, date, date, text, smallint[], uuid[], integer, text, jsonb, jsonb, text, boolean, uuid[], text, jsonb, text[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_save(uuid, uuid, uuid, public.task_kind, public.task_cadence, text, text, uuid, date, date, text, smallint[], uuid[], integer, text, jsonb, jsonb, text, boolean, uuid[], text, jsonb, text[], text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text DEFAULT 'grupo'::text, p_group_line boolean DEFAULT false, p_people uuid[] DEFAULT '{}'::uuid[], p_due_kind text DEFAULT 'dia'::text, p_stages jsonb DEFAULT '[]'::jsonb, p_pending_fields text[] DEFAULT NULL::text[]) RETURNS uuid
+CREATE FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text DEFAULT 'grupo'::text, p_group_line boolean DEFAULT false, p_people uuid[] DEFAULT '{}'::uuid[], p_due_kind text DEFAULT 'dia'::text, p_stages jsonb DEFAULT '[]'::jsonb, p_pending_fields text[] DEFAULT NULL::text[], p_event_date_label text DEFAULT NULL::text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -13275,12 +13310,12 @@ begin
 
   if p_task_id is null then
     insert into public.tasks(group_id, plan_id, kind, cadence, title, short, event_id, starts_on, due_on, date_text, months,
-      remind_days, notes, position, created_by, unit, group_line, due_kind, pending_fields)
+      remind_days, notes, position, created_by, unit, group_line, due_kind, pending_fields, event_date_label)
     values (p_group_id, p_plan_id, p_kind, p_cadence, public.tasks_clean(p_title), public.tasks_clean(p_short), p_event_id,
       starts, due, public.tasks_clean(p_date_text), v_months,
       p_remind_days, app_private.clean_multiline_text(p_notes),
       (select coalesce(max(position), -1) + 1 from public.tasks where plan_id = p_plan_id), auth.uid(),
-      v_unit, v_unit = 'secao' and coalesce(p_group_line, false), v_due_kind, v_pending)
+      v_unit, v_unit = 'secao' and coalesce(p_group_line, false), v_due_kind, v_pending, case when p_kind = 'evento' and p_event_id is not null then public.tasks_clean(p_event_date_label) end)
     returning id into saved;
   else
     t := public.task_for_edit(p_task_id);
@@ -13292,6 +13327,11 @@ begin
       months = v_months, remind_days = p_remind_days,
       notes = app_private.clean_multiline_text(p_notes), unit = v_unit, group_line = v_unit = 'secao' and coalesce(p_group_line, false),
       due_kind = v_due_kind, pending_fields = v_pending,
+      event_date_label = case
+        when p_kind <> 'evento' or p_event_id is null then null
+        when p_event_date_label is null then t.event_date_label
+        else public.tasks_clean(p_event_date_label)
+      end,
       updated_at = now()
     where id = t.id returning id into saved;
     delete from public.task_responsibles where task_id = saved;
@@ -16270,7 +16310,11 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
     e.time_text,
     e.location,
     e.theme,
-    e.highlight,
+    ((NOT o.external) AND (NOT o.commemorative) AND (EXISTS ( SELECT 1
+           FROM public.task_plan_months pm
+          WHERE ((pm.plan_id = e.plan_id) AND ((pm.super_saturday = e.starts_on) OR (EXISTS ( SELECT 1
+                   FROM public.task_event_parts pt
+                  WHERE ((pt.event_id = e.id) AND (pt.starts_on = pm.super_saturday))))))))) AS super_saturday,
     e.registration_until,
     e.link,
     e.attendance,
@@ -16333,7 +16377,9 @@ CREATE TABLE public.task_plan_months (
     group_id uuid NOT NULL,
     service_section_id uuid,
     notes text,
+    super_saturday date,
     CONSTRAINT task_plan_months_first CHECK ((EXTRACT(day FROM month) = (1)::numeric)),
+    CONSTRAINT task_plan_months_super_saturday CHECK (((super_saturday IS NULL) OR ((EXTRACT(isodow FROM super_saturday) = (6)::numeric) AND (date_trunc('month'::text, (super_saturday)::timestamp with time zone) = (month)::timestamp with time zone)))),
     CONSTRAINT task_plan_months_notes CHECK ((char_length(notes) <= 1000))
 );
 
@@ -16462,7 +16508,8 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
            FROM public.task_event_parts p_1
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
     t.review_status,
-    e.theme AS event_theme
+    e.theme AS event_theme,
+    t.event_date_label
    FROM ((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
@@ -24671,11 +24718,11 @@ GRANT ALL ON FUNCTION public.task_event_parts_set(p_event_id uuid, p_parts jsonb
 
 
 --
--- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_highlight boolean, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_highlight boolean, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_highlight boolean, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) TO authenticated;
 
 
 --
@@ -24767,11 +24814,11 @@ GRANT ALL ON FUNCTION public.task_people_json(p_task_id uuid) TO authenticated;
 
 
 --
--- Name: FUNCTION task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text, p_super_saturday date); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text, p_super_saturday date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, p_service_section_id uuid, p_notes text, p_super_saturday date) TO authenticated;
 
 
 --
@@ -24780,6 +24827,14 @@ GRANT ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, 
 
 REVOKE ALL ON FUNCTION public.task_plan_months_save(p_plan_id uuid, p_months jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_plan_months_save(p_plan_id uuid, p_months jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION task_plan_super_saturday_set(p_plan_id uuid, p_day date, p_on boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.task_plan_super_saturday_set(p_plan_id uuid, p_day date, p_on boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_plan_super_saturday_set(p_plan_id uuid, p_day date, p_on boolean) TO authenticated;
 
 
 --
@@ -24799,11 +24854,11 @@ GRANT ALL ON FUNCTION public.task_responsibles_rows() TO authenticated;
 
 
 --
--- Name: FUNCTION task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[], p_event_date_label text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[], p_event_date_label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[], p_event_date_label text) TO authenticated;
 
 
 --

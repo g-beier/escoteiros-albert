@@ -254,7 +254,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
         'plans', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'year', year, 'title', title, 'startsOn', starts_on,
           'status', status, 'notes', notes) order by year) from public.task_plans where group_id = ${groupId}), '[]'),
         'months', coalesce((select jsonb_agg(jsonb_build_object('year', p.year, 'month', m.month, 'serviceSectionId', m.service_section_id,
-          'notes', m.notes) order by m.month) from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
+          'notes', m.notes, 'superSaturday', m.super_saturday) order by m.month) from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
           where m.group_id = ${groupId}), '[]'),
         'organizers', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'short', short, 'external', external,
           'commemorative', commemorative) order by position, name) from public.task_organizers where group_id = ${groupId}), '[]'),
@@ -308,7 +308,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       location: e.location,
       theme: e.theme,
       sectionIds: e.sectionIds,
-      highlight: e.highlight,
+      superSaturday: e.superSaturday,
       registrationUntil: e.registrationUntil,
       link: e.link,
       attendance: e.attendance,
@@ -327,6 +327,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       startsOn: t.startsOn,
       dueOn: t.dueOn,
       dateText: t.dateText,
+      eventDateLabel: t.eventDateLabel ?? null,
       months: t.months,
       sectionIds: t.sectionIds,
       remindDays: t.remindDays,

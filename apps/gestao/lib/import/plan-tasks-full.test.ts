@@ -108,7 +108,7 @@ const tasks: StateTasks = {
       location: null,
       theme: null,
       sectionIds: ["s1"],
-      highlight: false,
+      superSaturday: false,
       registrationUntil: null,
       link: null,
       attendance: true,

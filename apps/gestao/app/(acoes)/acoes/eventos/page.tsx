@@ -132,6 +132,8 @@ export default async function EventsPage({
     events: ctx.events,
     organizers: ctx.organizers,
     today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.tasks.canReview,
   };
   return (
     <div className="shell">

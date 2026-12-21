@@ -1,10 +1,9 @@
 # Azure Deployment Plan
 
-> **Status:** Homologação (etapa 4) — infraestrutura provisionada e app no ar com dados fictícios; falta o corte (etapa 5)
+> **Status em 2026-12-18:** Gestão no ar no Azure, com domínio próprio e Financeiro funcionando bem. As etapas 4 e 5 registram as verificações operacionais e o corte de dados.
 
 Generated: 2026-11-21, revisado com estimativa de uso. Elaborado **sem login no Azure**, a pedido do usuário.
-Escopo atual (usuário, 2026-11-22): **só ajustes do projeto de desenvolvimento, sem testes**. Não existe produção e
-todos os dados começam em 2027. Atualização de 2026-12-15: etapas 1 a 3 feitas (revisão 4, opção C, com login);
+Escopo inicial (2026-11-22): ajustes no projeto de desenvolvimento, com os dados de produção previstos para 2027. Atualização de 2026-12-15: etapas 1 a 3 feitas (revisão 4, opção C, com login);
 recursos criados em brazilsouth e app homologado com dados fictícios.
 Versão para os voluntários: `docs/estimativa-azure.md`.
 

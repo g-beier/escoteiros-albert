@@ -235,6 +235,7 @@ export type TaskRow = {
   startsOn: string | null;
   dueOn: string | null;
   dateText: string | null;
+  eventDateLabel?: string | null;
   months: number[];
   remindDays: number | null;
   notes: string | null;
@@ -294,7 +295,13 @@ export type TaskPlan = {
   notes: string | null;
 };
 
-export type PlanMonth = { month: string; serviceSectionId: string | null; notes: string | null };
+export type PlanMonth = {
+  month: string;
+  serviceSectionId: string | null;
+  notes: string | null;
+  /** Supersábado do mês (um sábado do próprio mês), opcional: destaque na linha dos sábados do Calendário. */
+  superSaturday?: string | null;
+};
 
 export type Organizer = {
   id: string;
@@ -348,7 +355,8 @@ export type EventRow = {
   timeText: string | null;
   location: string | null;
   theme: string | null;
-  highlight: boolean;
+  /** Começa (ele ou uma parte) no supersábado do mês (Plano do ano). Só eventos do grupo; calculado, não gravado. */
+  superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
   attendance: boolean;

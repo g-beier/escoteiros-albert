@@ -80,7 +80,7 @@ function Page({
   const colW = (width - LABEL_W - LINE) / page.columns.length;
   const spans = monthSpans(page.columns);
   const bands = monthBands(page.columns, months);
-  const supers = superSaturdays(page.rows);
+  const supers = superSaturdays(page.rows, months, page.columns);
   return (
     <View style={styles.grid}>
       <View style={[styles.row, { height: HEAD_H }]}>

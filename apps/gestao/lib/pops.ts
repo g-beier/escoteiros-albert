@@ -1,3 +1,7 @@
+import { posix } from "node:path";
+import { helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
+
+export { PROCEDURES_SECTION } from "@/lib/ajuda";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { unified } from "unified";
@@ -7,12 +11,15 @@ import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 
 /**
- * Procedimentos operacionais padrão (POPs): um arquivo Markdown por procedimento em `content/pops/<slug>.md`, com
+ * Procedimentos operacionais padrão (POPs) e guias do Gestão: arquivos Markdown em `content/pops` e `content/ajuda/<módulo>`, com
  * frontmatter YAML (como as coleções do Astro). Aqui fica só o que é puro: ler o frontmatter, validar e gerar o HTML.
  * A leitura dos arquivos está em `lib/server/pops.ts`.
  */
 
 export const POP_MODULES = ["geral", "financeiro", "inventario", "associados", "acoes"] as const;
+export const HELP_SECTIONS = ["geral", PROCEDURES_SECTION, "financeiro", "inventario", "associados", "acoes"] as const;
+export type HelpSection = (typeof HELP_SECTIONS)[number];
+
 export type PopModule = (typeof POP_MODULES)[number];
 
 export const POP_MODULE_LABELS: Record<PopModule, string> = {
@@ -61,7 +68,16 @@ const frontmatterSchema = z.object({
 export type PopMeta = z.infer<typeof frontmatterSchema> & { slug: string };
 export type Pop = PopMeta & { body: string };
 
-/** Nome do arquivo sem `.md`: letras minúsculas, números e hífens (vira a URL `/pops/<slug>`). */
+/** A numeração identifica os procedimentos oficiais do Grupo. */
+export function helpSectionOf(article: Pick<PopMeta, "code" | "module">): HelpSection {
+  return article.code ? PROCEDURES_SECTION : article.module;
+}
+
+export function helpSectionLabel(section: HelpSection): string {
+  return section === PROCEDURES_SECTION ? "Procedimentos (POPs)" : POP_MODULE_LABELS[section];
+}
+
+/** Nome do arquivo sem `.md`: letras minúsculas, números e hífens. */
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Separa e valida o frontmatter; o erro diz o arquivo e o campo, para quem escreveu corrigir. */
@@ -95,16 +111,26 @@ export function sortPops<T extends PopMeta>(pops: T[]): T[] {
 
 type MdNode = { type: string; url?: string; children?: MdNode[] };
 
-/** Link relativo para outro POP (`outro-pop.md`, `./outro-pop.md#passo`) vira `/pops/outro-pop`. */
-export function popHref(url: string): string {
-  const match = /^(?:\.\/)?([a-z0-9-]+)\.md(#.*)?$/.exec(url);
-  return match ? `/pops/${match[1]}${match[2] ?? ""}` : url;
+export function helpContentDirectory(section: HelpSection): string {
+  return section === PROCEDURES_SECTION ? "pops" : `ajuda/${section}`;
 }
 
-function rewriteLinks() {
+/** Resolve o caminho relativo a partir da pasta do Markdown, mantendo a âncora. */
+export function helpHref(url: string, from: HelpSection): string {
+  const match = /^([a-z0-9./-]+)\.md(#.*)?$/.exec(url);
+  if (!match || match[1].startsWith("/")) return url;
+
+  const target = posix.join(helpContentDirectory(from), match[1]);
+  const section = HELP_SECTIONS.find((item) => helpContentDirectory(item) === posix.dirname(target));
+  const slug = posix.basename(target);
+  if (!section || !SLUG.test(slug)) return url;
+  return `${helpArticlePath(section, slug)}${match[2] ?? ""}`;
+}
+
+function rewriteLinks(section: HelpSection) {
   return (tree: MdNode) => {
     const visit = (node: MdNode) => {
-      if ((node.type === "link" || node.type === "definition") && node.url) node.url = popHref(node.url);
+      if ((node.type === "link" || node.type === "definition") && node.url) node.url = helpHref(node.url, section);
       node.children?.forEach(visit);
     };
     visit(tree);
@@ -165,6 +191,15 @@ function decorate(toc: PopTocItem[]) {
             });
           toc.push({ id, text, depth: child.tagName === "h2" ? 2 : 3 });
         }
+        if (child.type === "element" && child.tagName === "table") {
+          next.push({
+            type: "element",
+            tagName: "div",
+            properties: { className: ["geas-prose__table"], tabIndex: 0, role: "group", ariaLabel: "Tabela" },
+            children: [child],
+          });
+          continue;
+        }
         if (child.type === "element" && child.tagName === "input" && child.properties?.type === "checkbox") {
           next.push({
             type: "element",
@@ -187,13 +222,16 @@ function decorate(toc: PopTocItem[]) {
  * Markdown → HTML (GFM: tabelas, listas de tarefas, riscado) e o índice dos títulos. HTML cru escrito no Markdown
  * não passa (`remark-rehype` sem `allowDangerousHtml`): o texto é do repositório, mas a página não precisa dele.
  */
-export function renderPop(body: string): { html: string; toc: PopTocItem[] } {
+export function renderPop(
+  body: string,
+  section: HelpSection = PROCEDURES_SECTION,
+): { html: string; toc: PopTocItem[] } {
   const toc: PopTocItem[] = [];
   const html = String(
     unified()
       .use(remarkParse)
       .use(remarkGfm)
-      .use(rewriteLinks)
+      .use(rewriteLinks, section)
       .use(remarkRehype)
       .use(() => decorate(toc))
       .use(rehypeStringify)

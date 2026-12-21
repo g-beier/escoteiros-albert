@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { IconCalendarPlus, IconChevronDown, IconChevronRight, IconX } from "@tabler/icons-react";
+import { IconCalendarPlus, IconChevronDown, IconChevronRight, IconStarFilled, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Input } from "@geas/ui/components/input";
@@ -21,7 +21,7 @@ import {
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@/components/shell/color-swatches";
-import { addMonths, monthOf } from "@/lib/tasks/dates";
+import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_LEAD_MONTHS,
@@ -157,7 +157,6 @@ export function EventFields({
       (event?.parts.length ?? 0) > 0 ||
       Boolean(event?.color),
   );
-  const [highlight, setHighlight] = useState(event?.highlight ?? false);
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
   const pending = (field: EventPendingField) => event?.pendingFields.includes(field) ?? false;
@@ -168,7 +167,6 @@ export function EventFields({
     organizerId,
     follow: shownFollow ? "evento" : "",
     taskId: task?.id ?? "",
-    highlight: highlight ? "on" : "",
     attendance: attendance ? "on" : "",
   };
 
@@ -265,6 +263,14 @@ export function EventFields({
           onKeep={keepAlternative}
         />
       )}
+      {!external && (
+        <SuperSaturdayField
+          id={id("super")}
+          day={shownStart}
+          months={context.superSaturdays ?? {}}
+          canEdit={context.canManagePlan ?? false}
+        />
+      )}
       {external || event?.registrationUntil ? (
         <Field id={id("registration")} name="registrationUntil" label="Inscrições até">
           <Input
@@ -356,6 +362,20 @@ export function EventFields({
               placeholder="Ex.: calendário"
             />
           </Field>
+          <Field
+            id={id("eventDateLabel")}
+            name="eventDateLabel"
+            label="Data como na planilha"
+            hint="Rótulo exibido no lugar da data calculada. Deixe em branco para exibir a data calculada."
+            className="sm:col-span-2"
+          >
+            <Input
+              id={id("eventDateLabel")}
+              name="eventDateLabel"
+              defaultValue={task?.eventDateLabel ?? ""}
+              maxLength={40}
+            />
+          </Field>
           {(external || task?.unit === "pessoa") && (
             <Field
               id={id("person")}
@@ -384,14 +404,6 @@ export function EventFields({
             Pedir previsão de presença dos adultos
           </Label>
         </div>
-        {!external && (
-          <div className="flex items-center gap-1.5">
-            <Checkbox id={id("highlight")} checked={highlight} onCheckedChange={(v) => setHighlight(v === true)} />
-            <Label htmlFor={id("highlight")} className="font-normal">
-              Supersábado (destaque)
-            </Label>
-          </div>
-        )}
       </div>
 
       <div className="sm:col-span-2">
@@ -728,5 +740,75 @@ function EventParts({
         </div>
       )}
     </fieldset>
+  );
+}
+
+const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/**
+ * Supersábado do mês na data do evento. O supersábado é do mês (Configurações › Plano do ano, um por mês); um evento do
+ * grupo que começa nesse sábado é "do supersábado". Aqui o Editor liga ou troca o do mês pela data do evento; os outros
+ * só veem. Some quando a data não é um sábado.
+ */
+function SuperSaturdayField({
+  id,
+  day,
+  months,
+  canEdit,
+}: {
+  id: string;
+  day: string;
+  months: Record<string, string>;
+  canEdit: boolean;
+}) {
+  const month = day ? monthOf(day) : "";
+  const current = month ? (months[month] ?? null) : null;
+  const isCurrent = current === day;
+  const [checked, setChecked] = useState(isCurrent);
+  // a data mudou: a marca volta a refletir o mês da nova data
+  const [seenDay, setSeenDay] = useState(day);
+  if (seenDay !== day) {
+    setSeenDay(day);
+    setChecked(isCurrent);
+  }
+  if (!day || weekday(day) !== 6) return null;
+  const name = monthName(month).toLowerCase();
+  if (!canEdit) {
+    if (!isCurrent) return null;
+    return (
+      <p className="m-0 flex items-center gap-1.5 text-sm sm:col-span-2">
+        <IconStarFilled aria-hidden className="size-4 text-muted-foreground" />
+        Supersábado de {name}
+        <span className="text-xs text-muted-foreground">(definido no Plano do ano)</span>
+      </p>
+    );
+  }
+  const hint = checked
+    ? current && !isCurrent
+      ? `Troca o supersábado de ${name}: hoje é ${dayMonth(current)}.`
+      : "Fica em destaque no Calendário. É o mesmo supersábado do Plano do ano."
+    : isCurrent
+      ? `${dayMonth(day)} deixa de ser o supersábado de ${name}.`
+      : current
+        ? `O supersábado de ${name} é ${dayMonth(current)}.`
+        : `${name.charAt(0).toUpperCase() + name.slice(1)} ainda não tem supersábado.`;
+  return (
+    <div className="grid gap-0.5 sm:col-span-2">
+      <input type="hidden" name="superSaturday" value={checked ? "on" : "off"} />
+      <div className="flex items-center gap-1.5">
+        <Checkbox
+          id={id}
+          checked={checked}
+          onCheckedChange={(v) => setChecked(v === true)}
+          aria-describedby={`${id}-hint`}
+        />
+        <Label htmlFor={id} className="font-normal">
+          Supersábado de {name}
+        </Label>
+      </div>
+      <p id={`${id}-hint`} className="m-0 pl-6 text-xs text-muted-foreground">
+        {hint}
+      </p>
+    </div>
   );
 }

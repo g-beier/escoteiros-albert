@@ -27,6 +27,12 @@ export default async function PlanSettingsPage({
   const creating = search.novo === "1" || /^\d{4}$/.test(search.novo ?? "");
   const plan = creating ? null : ctx.plan;
   const months = plan ? await catalog.planMonths(member.db, plan.id) : [];
+  // eventos do grupo (não de outros órgãos nem datas comemorativas) por dia de início, para o seletor do supersábado
+  const own = new Set(ctx.organizers.filter((o) => !o.external && !o.commemorative).map((o) => o.id));
+  const dayEvents: Record<string, string[]> = {};
+  for (const e of ctx.events.filter((e) => own.has(e.organizerId)))
+    for (const day of new Set([e.startsOn, ...e.parts.map((p) => p.startsOn)]))
+      (dayEvents[day] ??= []).push(e.short || e.title);
   return (
     <div className="shell">
       <AppHeader current="/acoes/configuracoes/plano" member={member} />
@@ -65,6 +71,7 @@ export default async function PlanSettingsPage({
             months={planMonths(plan)}
             values={months}
             sections={ctx.sections}
+            dayEvents={dayEvents}
             canManage={canManage}
           />
         )}
