@@ -143,6 +143,21 @@ export async function setSuperSaturday(db: Db, planId: string, day: string, on: 
   await rpc(db, "task_plan_super_saturday_set", { p_plan_id: planId, p_day: day, p_on: on });
 }
 
+/**
+ * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só Editor
+ * (`task_plan_month_save`).
+ */
+export async function setServiceSection(db: Db, planId: string, month: string, sectionId: string | null) {
+  const current = (await planMonths(db, planId)).find((m) => m.month === month);
+  await rpc(db, "task_plan_month_save", {
+    p_plan_id: planId,
+    p_month: month,
+    p_service_section_id: sectionId,
+    p_notes: current?.notes ?? null,
+    p_super_saturday: current?.superSaturday ?? null,
+  });
+}
+
 export async function organizers(db: Db, groupId: string): Promise<Organizer[]> {
   const list = await rows<{
     id: string;

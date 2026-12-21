@@ -577,6 +577,46 @@ export async function savePlanMonths(_previous: ActionResult, formData: FormData
   });
 }
 
+/** O mês (1º dia) está no período do plano (do mês de início a dezembro); fora dele o Calendário não oferece o menu. */
+async function planMonthOrError(
+  db: Parameters<typeof catalog.plans>[0],
+  groupId: string,
+  planId: string,
+  month: string,
+) {
+  const plan = (await catalog.plans(db, groupId)).find((p) => p.id === planId);
+  if (!plan) throw new InputError("Plano não encontrado.");
+  if (!catalog.monthInPlan(plan, month)) throw new InputError("Este mês fica fora do plano.");
+}
+
+/** Calendário, menu do sábado: liga ou desliga o supersábado do mês nesse dia (um por mês; ligar troca o anterior). */
+export async function setPlanSuperSaturday(planId: string, day: string, on: boolean): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    if (!UUID.test(planId) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new InputError("Dia inválido.");
+    if (weekday(day) !== 6) throw new InputError("O supersábado deve ser um sábado.");
+    await planMonthOrError(db, groupId, planId, `${day.slice(0, 8)}01`);
+    await catalog.setSuperSaturday(db, planId, day, on);
+    revalidate();
+    return on ? "Supersábado marcado." : "Supersábado desmarcado.";
+  });
+}
+
+/** Calendário, menu do sábado: a seção de serviço do mês desse sábado (nula tira). */
+export async function setPlanServiceSection(
+  planId: string,
+  month: string,
+  sectionId: string | null,
+): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    if (!UUID.test(planId) || !/^\d{4}-\d{2}-01$/.test(month) || (sectionId !== null && !UUID.test(sectionId)))
+      throw new InputError("Mês inválido.");
+    await planMonthOrError(db, groupId, planId, month);
+    await catalog.setServiceSection(db, planId, month, sectionId);
+    revalidate();
+    return sectionId ? "Seção de serviço salva." : "Seção de serviço retirada.";
+  });
+}
+
 export async function saveOrganizer(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksEditorOrError, async ({ db, groupId }) => {
     await catalog.saveOrganizer(db, groupId, {

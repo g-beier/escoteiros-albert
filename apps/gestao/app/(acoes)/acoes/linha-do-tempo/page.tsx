@@ -69,7 +69,7 @@ export default async function TimelinePage({
           </>
         ) : undefined
       }
-      description="Cada coluna representa uma semana, identificada pelo sábado. O evento fica na semana do início (o curso com partes, da primeira à última). A barra clara indica a preparação, “!” marca o fim das inscrições, o sábado em negrito com moldura é supersábado e o vermelho tracejado está a definir. Selecione um evento para ver os detalhes."
+      description={`Cada coluna representa uma semana, identificada pelo sábado. O evento fica na semana do início (o curso com partes, da primeira à última). A barra clara indica a preparação, “!” marca o fim das inscrições, o sábado em negrito com moldura é supersábado e o vermelho tracejado está a definir. Selecione um evento para ver os detalhes.${member.tasks.canReview ? " Clique com o botão direito no número de um sábado para marcar o supersábado ou trocar a seção de serviço do mês." : ""}`}
     >
       <FilterBar end={extra}>
         <QueryToggle param="minhas">Só os meus eventos</QueryToggle>
@@ -178,6 +178,15 @@ export default async function TimelinePage({
                 year={plan.year}
                 today={ctx.today}
                 notes={notes}
+                editPlan={
+                  member.tasks.canReview
+                    ? {
+                        planId: plan.id,
+                        sections: ctx.sections,
+                        inPlan: (month) => catalog.monthInPlan(plan, month),
+                      }
+                    : undefined
+                }
                 collapsed={(id) => collapsedIds.has(id)}
                 toggleHref={(id) =>
                   collapseHref(
