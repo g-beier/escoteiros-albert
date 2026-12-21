@@ -144,13 +144,17 @@ function DialogContent({
           onInputCapture?.(event);
         }}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100%-2rem)] min-w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none lg:max-w-[60vw] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100%-2rem)] min-w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-clip rounded-xl bg-popover text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none lg:max-w-[60vw] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
         {...props}
       >
-        {/* Só o conteúdo rola: o X fica no canto e o cabeçalho (DialogHeader, sticky) no topo. */}
-        <div data-slot="dialog-body" className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4">
+        {/*
+          Só o conteúdo rola: o X fica no canto e o cabeçalho (DialogHeader, sticky) no topo. `relative` prende ao corpo
+          os elementos absolutos sem posição própria (o input oculto das caixas do Base UI): sem isso, ao focá-los (clique
+          no rótulo), o navegador rolava a janela inteira e cortava o conteúdo. `overflow-clip` na janela: ela nunca rola.
+        */}
+        <div data-slot="dialog-body" className="relative grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>
         {showCloseButton && (
