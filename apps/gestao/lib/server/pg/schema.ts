@@ -1291,6 +1291,7 @@ export type Tables = {
     review_status: string | null;
     event_theme: string | null;
     event_date_label: string | null;
+    event_color: string | null;
   };
   task_sections: {
     task_id: string;

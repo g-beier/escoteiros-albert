@@ -197,7 +197,7 @@ $$;
 REVOKE ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[], p_event_date_label text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_save(p_group_id uuid, p_task_id uuid, p_plan_id uuid, p_kind public.task_kind, p_cadence public.task_cadence, p_title text, p_short text, p_event_id uuid, p_starts_on date, p_due_on date, p_date_text text, p_months smallint[], p_section_ids uuid[], p_remind_days integer, p_notes text, p_responsibles jsonb, p_origins jsonb, p_unit text, p_group_line boolean, p_people uuid[], p_due_kind text, p_stages jsonb, p_pending_fields text[], p_event_date_label text) TO authenticated;
 
--- task_rows: a coluna nova vai no fim (create or replace view só acrescenta colunas no fim).
+-- task_rows: as colunas novas (rótulo da data; cor do evento, que pinta a grade da ação dele) vão no fim (create or replace view só acrescenta colunas no fim).
 CREATE OR REPLACE VIEW public.task_rows WITH (security_invoker='true') AS
  SELECT t.id,
     t.group_id,
@@ -257,7 +257,8 @@ CREATE OR REPLACE VIEW public.task_rows WITH (security_invoker='true') AS
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
     t.review_status,
     e.theme AS event_theme,
-    t.event_date_label
+    t.event_date_label,
+    e.color AS event_color
    FROM ((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))

@@ -16509,7 +16509,8 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS event_parts,
     t.review_status,
     e.theme AS event_theme,
-    t.event_date_label
+    t.event_date_label,
+    e.color AS event_color
    FROM ((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))

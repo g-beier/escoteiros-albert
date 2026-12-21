@@ -236,6 +236,8 @@ export type TaskRow = {
   dueOn: string | null;
   dateText: string | null;
   eventDateLabel?: string | null;
+  /** Cor escolhida para o evento no Calendário: pinta também a grade de acompanhamento da ação dele. */
+  eventColor?: AreaColor | null;
   months: number[];
   remindDays: number | null;
   notes: string | null;

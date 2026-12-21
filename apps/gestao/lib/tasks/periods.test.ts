@@ -221,6 +221,27 @@ describe("acompanhamento mensal", () => {
     expect(customized.rows.slice(0, -1)).toEqual(defaults.rows.slice(0, -1));
   });
 
+  it("ação de evento com cor: a grade usa a cor do evento, menos nas linhas das seções", () => {
+    const options = {
+      task: { ...sectionTask, kind: "evento" as const, eventColor: "lilas" as const },
+      month: "2027-05-01",
+      checks: indexChecks([]),
+      plan,
+      today,
+      sectionName: (branch: string) => branch,
+      branchOf: (branch: string) => branch,
+    };
+    const card = monthCard({ ...options, groupRowColor: "verde" });
+    expect(card.rows.at(-1)).toMatchObject({ label: "Grupo", fill: AREA_COLOR_FILL.lilas });
+    expect(card.rows.slice(0, -1).map((row) => row.fill)).toEqual(
+      card.rows.slice(0, -1).map((row) => sectionFill(row.sectionId)),
+    );
+    // sem cor no evento, fica como antes
+    expect(monthCard({ ...options, task: { ...options.task, eventColor: null } }).rows.at(-1)?.fill).toBe(
+      AREA_COLOR_FILL.azul,
+    );
+  });
+
   it("seção de serviço: cada coluna com a cor da seção do seu mês; o cabeçalho segue o mês da página", () => {
     const areas = [
       { id: "ar-sen", name: "Tropa Sênior", short: "Tropa Sênior", color: null, sectionId: "senior" },
