@@ -13,7 +13,6 @@ import {
   ITEM_KIND_CHOICES,
   KINSHIP_CHOICES,
   ACCOUNT_KIND_CHOICES,
-  ATTENDANCE_CHOICES,
   BOOKING_STATUS_CHOICES,
   CHECK_VALUE_CHOICES,
   EVENT_OUTCOME_CHOICES,
@@ -828,7 +827,6 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       yesNo(e.superSaturday),
       showDate(e.registrationUntil),
       e.link,
-      yesNo(e.attendance),
       e.notes,
       e.importCode,
       (e.parts ?? []).map(partText).join("; "),
@@ -1002,29 +1000,6 @@ export function taskChecksCsv(
   );
 }
 
-export function taskAttendanceCsv(extra: StateTasksExtra, tasks: StateTasks, people: ExportPerson[]): string {
-  const event = new Map(tasks.events.map((e) => [e.id, e]));
-  const person = personCells(people);
-  return writeImportCsv(
-    header("acoes-presenca"),
-    extra.attendance.flatMap((a) => {
-      const e = event.get(a.eventId);
-      if (!e) return [];
-      return [
-        [
-          e.id,
-          String(e.year),
-          e.importCode,
-          e.title,
-          ...person(a.associateId),
-          a.answer ? showChoice(ATTENDANCE_CHOICES, a.answer) : "",
-          a.code,
-        ],
-      ];
-    }),
-  );
-}
-
 export function taskBookingsCsv(extra: StateTasksExtra, tasks: StateTasks, sections: ExportSection[]): string {
   const space = new Map(extra.spaces.map((s) => [s.id, s.name]));
   const event = new Map(tasks.events.map((e) => [e.id, e]));
@@ -1085,7 +1060,6 @@ export const EXPORTABLE = [
   "acoes-eventos",
   "acoes",
   "acoes-acompanhamento",
-  "acoes-presenca",
   "acoes-reservas",
 ] as const satisfies readonly FileKind[];
 export type ExportableKind = (typeof EXPORTABLE)[number];

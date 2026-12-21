@@ -17,7 +17,6 @@ import { weekday } from "@/lib/tasks/dates";
 import { parseOrigins } from "@/lib/tasks/labels";
 import {
   ALERT_SCOPES,
-  ATTENDANCE_ANSWERS,
   DEFAULT_CADENCE,
   DEFAULT_UNIT,
   PLAN_STATUSES,
@@ -34,12 +33,11 @@ import {
   isTaskPendingField,
   kindShapeErrors,
   type AlertScope,
-  type AttendanceAnswer,
   type PlanStatus,
   type TaskStage,
   parseResponsibleRef,
 } from "@/lib/tasks/model";
-import { date, id, notes, optional, optionalId, text } from "./form-data";
+import { date, id, notes, optionalId, text } from "./form-data";
 
 // Ações (032). As regras (quem pode marcar, sobreposição de reservas, um plano por ano) ficam nas funções SQL, que
 // respondem em português; aqui só a leitura dos campos.
@@ -324,7 +322,6 @@ function readEvent(data: FormData): events.EventInput {
     theme: text(data, "theme").slice(0, 120),
     registrationUntil: date(data, "registrationUntil", "o prazo de inscrição"),
     link,
-    attendance: flag(data, "attendance"),
     notes: notes(data, "notes", 2000) ?? "",
     sectionIds: ids(data, "section"),
   };
@@ -437,24 +434,6 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
   const back = text(formData, "voltar");
   if (!result.error && back.startsWith("/acoes")) redirect(back);
   return result;
-}
-
-export async function setAttendance(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksWriterOrError, async ({ db }) => {
-    const answerText = text(formData, "answer");
-    if (answerText && !(ATTENDANCE_ANSWERS as readonly string[]).includes(answerText))
-      throw new InputError("Resposta inválida.");
-    const code = optional(formData, "code");
-    if (code && code.length > 8) throw new InputError("Código: no máximo 8 caracteres.", "code");
-    await events.setAttendance(db, {
-      eventId: id(formData, "eventId"),
-      associateId: id(formData, "associateId"),
-      answer: (answerText || null) as AttendanceAnswer | null,
-      code,
-    });
-    revalidate();
-    return { success: "Presença anotada.", tone: "neutral" };
-  });
 }
 
 // Reservas -----------------------------------------------------------------------------------------------------------

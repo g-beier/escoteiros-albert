@@ -20,7 +20,6 @@ const isListPath = (path: string) =>
   path.startsWith("/acoes") &&
   !isSettingsPath(path) &&
   !path.startsWith("/acoes/relatorios") &&
-  !under("/acoes/presenca")(path) &&
   !under("/acoes/espacos")(path) &&
   !MENU.some((item) => item.match(path));
 

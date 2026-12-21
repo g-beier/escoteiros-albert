@@ -213,7 +213,6 @@ export type StateTaskEvent = {
   superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
-  attendance: boolean;
   notes: string | null;
   /** Código da planilha de origem (chave da reimportação). */
   importCode: string | null;
@@ -306,7 +305,6 @@ export type StateTasksExtra = {
     doneOn: string | null;
     note: string | null;
   }[];
-  attendance: { eventId: string; associateId: string; answer: string | null; code: string | null }[];
 };
 export type StateTasks = {
   plans: { id: string; year: number }[];

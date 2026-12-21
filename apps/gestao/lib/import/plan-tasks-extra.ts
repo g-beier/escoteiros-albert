@@ -1,5 +1,4 @@
 import {
-  ATTENDANCE_CHOICES,
   BOOKING_STATUS_CHOICES,
   CHECK_VALUE_CHOICES,
   DIRECTORATE_CHOICES,
@@ -28,7 +27,7 @@ import { AREA_COLORS } from "@/lib/tasks/model";
 
 /**
  * Planos dos arquivos das Ações que completam acoes-eventos.csv e acoes.csv (exportar tudo → importar): plano do ano,
- * órgãos, áreas, espaços, marcas do acompanhamento, presença e reservas. Célula vazia = não muda; o payload leva o
+ * órgãos, áreas, espaços, marcas do acompanhamento e reservas. Célula vazia = não muda; o payload leva o
  * registro já combinado com o que está no app.
  */
 
@@ -40,7 +39,6 @@ const EMPTY_EXTRA: StateTasksExtra = {
   spaces: [],
   bookings: [],
   checks: [],
-  attendance: [],
 };
 
 const ALERTS = ["associados", "financeiro", "inventario", "educativos"] as const;
@@ -425,72 +423,6 @@ export function planTaskChecks(file: ReadFile, ctx: PlanContext): PlannedFile {
         ...(section ? (section.id ? { sectionId: section.id } : { section: section.name }) : {}),
         ...(person ? personPayload(person) : {}),
         ...merged,
-      });
-  }
-  return plan;
-}
-
-// acoes-presenca.csv --------------------------------------------------------------------------------------------------
-
-export function planTaskAttendance(file: ReadFile, ctx: PlanContext): PlannedFile {
-  const plan = emptyPlan(file);
-  const known = tasksOrErrors(file, ctx, plan);
-  if (!known) return plan;
-  const seen = new Map<string, number>();
-  for (const row of file.rows) {
-    const v = row.values;
-    const errors = [...row.errors];
-    const eventId = str(v, "eventId");
-    const year = v.year as number | undefined;
-    const code = str(v, "code");
-    const inApp = eventId
-      ? known.tasks.events.find((event) => event.id === eventId)
-      : year && code
-        ? known.tasks.events.find(
-            (event) => event.year === year && event.importCode?.toLowerCase() === code.toLowerCase(),
-          )
-        : undefined;
-    const planned = !inApp
-      ? ctx.plannedTaskEvents.find((event) =>
-          eventId
-            ? event.id === eventId
-            : event.year === year && !!code && event.code?.toLowerCase() === code.toLowerCase(),
-        )
-      : undefined;
-    if (!inApp && !planned)
-      errors.push(eventId || code ? "evento não encontrado (envie acoes-eventos.csv junto)" : "informe o evento");
-    const person = citedPerson(ctx, v, errors);
-    if (person && person.branch !== "adulto") errors.push("só adultos respondem presença");
-    const label = `${str(v, "event") ?? inApp?.title ?? planned?.title ?? ""} · ${person?.name ?? ""}`;
-    const key = `${inApp?.id ?? planned?.id ?? `${year}|${code}`}|${person ? ctx.personKey(person) : ""}`;
-    if (seen.has(key)) errors.push(`mesma pessoa e evento da linha ${seen.get(key)}`);
-    if (errors.length || !person) {
-      plan.rows.push(errorRow(row, label, errors));
-      continue;
-    }
-    seen.set(key, row.line);
-    const current = inApp
-      ? known.extra.attendance.find((entry) => entry.eventId === inApp.id && entry.associateId === person.id)
-      : undefined;
-    const merged = {
-      answer: str(v, "answer") ?? current?.answer ?? null,
-      code: str(v, "answerCode") ?? current?.code ?? null,
-    };
-    const changes: Change[] = [];
-    const compare = compareInto(changes);
-    const answerText = (value: string | null) => (value ? showChoice(ATTENDANCE_CHOICES, value) : "");
-    compare("resposta", answerText(current?.answer ?? null), str(v, "answer") && answerText(merged.answer));
-    compare("código", current?.code ?? "", str(v, "answerCode"));
-    const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
-    plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings: [] });
-    const id = inApp?.id ?? planned?.id;
-    if (action !== "igual")
-      plan.payload.push({
-        line: row.line,
-        ...(id ? { eventId: id } : { year: planned!.year, code: planned!.code }),
-        ...personPayload(person),
-        answer: merged.answer,
-        answerCode: merged.code,
       });
   }
   return plan;

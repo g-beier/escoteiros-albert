@@ -377,12 +377,6 @@ export default async function Home({
             },
             {
               module: "acoes" as const,
-              count: tasks.overview.attendance.length,
-              label: plural(tasks.overview.attendance.length, "presença a responder", "presenças a responder"),
-              href: "/acoes/presenca",
-            },
-            {
-              module: "acoes" as const,
               count: tasks.review.toConfirm,
               label: plural(tasks.review.toConfirm, "data a confirmar nas Ações", "datas a confirmar nas Ações"),
               href: "/acoes/revisar",
@@ -785,6 +779,11 @@ export default async function Home({
               </ul>
             </section>
           )}
+          <ListCard title="Previsão de presença" titleId="forecast-title" href="/presenca" linkLabel="Abrir">
+            <p className="m-0 px-4 py-3 text-sm text-muted-foreground">
+              Em breve: responda se vai a cada atividade do grupo (sábados, CDE, reuniões e cursos).
+            </p>
+          </ListCard>
           {finance && (
             <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
               {financeEmpty ? (

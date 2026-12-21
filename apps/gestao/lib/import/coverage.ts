@@ -175,7 +175,6 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_origins": { status: "exportado" },
   "public.task_stages": { status: "exportado" },
   "public.task_checks": { status: "exportado" },
-  "public.task_attendance": { status: "exportado" },
   "public.task_spaces": { status: "exportado" },
   "public.task_space_bookings": { status: "exportado" },
 };

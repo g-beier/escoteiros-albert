@@ -119,3 +119,46 @@ data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `att
 
 Aguardando (não fazer ainda): contagem de presentes; Regra 173 (≤ 70% em 12
 meses) fora: nada calculado nem sugerido para a vida escoteira.
+
+A [previsão de presença](#previsão-de-presença-telas-comuns) usa os mesmos lançamentos dos adultos (linhas) e a
+mesma grade, mas grava à parte: nada é copiado da previsão para a frequência.
+
+### Previsão de presença (telas comuns)
+
+Decidido em 2026-12-21. Substitui a previsão do Ações (`/acoes/presenca`, `task_attendance`, eventos com "Pedir
+previsão de presença"), que só quem tem papel no Ações via e cujas linhas eram eventos.
+
+- **Onde.** Tela comum `/presenca` (`app/(gestao)`), fora dos módulos, para todos os usuários. Entradas: card no
+  Início e item no Registro rápido (`/rapido/presenca`).
+- **O quê.** A mesma grade da Frequência dos adultos: linhas = lançamentos de `/associados/frequencia/adultos`
+  (`attendance_sessions`), colunas = adultos por seção/área (`adultGrid`), marcas `SIM | NÃO | –` e em branco,
+  percentual SIM / (SIM + NÃO). Grava numa tabela própria (`attendance_adult_forecasts`).
+- **Quem.** Cada acesso ligado a um adulto (`memberships.associate_id`) responde a própria coluna, com qualquer
+  papel (ou nenhum) nos módulos. Editor do Ações ou do Associados responde por todos. Sem vínculo: só vê.
+- **Período.** Ano todo, seletor de ano como a Frequência, abre no mês atual. Lançamentos passados ficam só leitura
+  para quem não é Editor.
+- **Frequência real.** Separada: a previsão não sugere nem preenche marcas.
+
+**Feito (2026-12-21, `feat/previsao-presenca`):** a previsão do Ações saiu (tela, matriz, campo "Pedir previsão de
+presença" do evento, aviso no Início, PDF `presenca`, CSV `acoes-presenca` e coluna `presença` de `acoes-eventos`,
+`task_attendance` e funções; change file `2026-12-21-1-previsao-presenca-sai-do-acoes.sql`); `/acoes/presenca`
+redireciona para `/presenca`, que por enquanto é só um aviso "Em construção", com um card no Início.
+
+**Falta:**
+
+1. **Banco** (`schema.sql` + um change file novo): tabela
+   `attendance_adult_forecasts` (PK sessão + associado, cascade com a sessão, leitura para membros do grupo, sem
+   escrita direta); `attendance_forecast_set` (security definer: só o próprio adulto e data ≥ hoje em São Paulo,
+   salvo Editor do Ações/Associados; auditoria `attendance.forecast_set` → módulo associados);
+   `attendance_forecast_data(grupo, ano)` (security definer: sessões, previsões, adultos e áreas para quem não lê o
+   Associados); chaves de erro novas; `db:types`; pgTAP `attendance_forecast.test.sql`.
+2. **Dados e grade:** `lib/server/attendance-forecast.ts`; `adultGrid` com previsões, linha `editable` e coluna
+   passada travada; `AttendanceGrid` com `editableRows`, `lockPast` e `onSet` (sem revisão, "a confirmar", "Datas"
+   nem sábado sem atividade no modo previsão); testes vitest.
+3. **Tela `/presenca`:** `GestaoHeader`, ano nas ações, busca e "Só a minha coluna"; aviso para quem não tem
+   vínculo (o administrador do Associados liga em `/usuarios`); vazio aponta a Frequência.
+4. **Início e Registro rápido:** card com os próximos lançamentos (~30 dias) sem a sua resposta;
+   `/rapido/presenca` com SIM | NÃO | – por lançamento (Editor escolhe a pessoa). Fila sem sinal: depois.
+5. **Documentação:** CLAUDE.md, `docs/associados/modelo.md`, `docs/acoes/modelo.md`; e2e
+   `attendance-forecast.e2e.ts` (chefe com vínculo responde só a sua e só futura; Editor responde por todos; card,
+   rápido e redirect).

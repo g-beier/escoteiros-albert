@@ -1075,15 +1075,6 @@ export type Tables = {
     members_from: string | null;
     member_order: string[];
   };
-  task_attendance: {
-    event_id: string;
-    associate_id: string;
-    group_id: string;
-    answer: string | null;
-    code: string | null;
-    updated_by: string | null;
-    updated_at: string;
-  };
   task_checks: {
     id: string;
     task_id: string;
@@ -1143,7 +1134,6 @@ export type Tables = {
     super_saturday: boolean | null;
     registration_until: string | null;
     link: string | null;
-    attendance: boolean | null;
     notes: string | null;
     created_by: string | null;
     section_ids: string[] | null;
@@ -1173,7 +1163,6 @@ export type Tables = {
     theme: string | null;
     registration_until: string | null;
     link: string | null;
-    attendance: boolean;
     notes: string | null;
     created_by: string | null;
     created_at: string;
@@ -2067,7 +2056,6 @@ export type Functions = {
     Returns: Json;
   };
   import_task_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
-  import_task_attendance: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_bookings: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_checks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_events: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2679,10 +2667,6 @@ export type Functions = {
     };
     Returns: string;
   };
-  task_attendance_set: {
-    Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string };
-    Returns: undefined;
-  };
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
   task_booking_save: {
     Args: {
@@ -2742,7 +2726,6 @@ export type Functions = {
       p_theme: string;
       p_registration_until: string;
       p_link: string;
-      p_attendance: boolean;
       p_notes: string;
       p_section_ids: string[];
     };

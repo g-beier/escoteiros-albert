@@ -25,7 +25,7 @@ dívidas, eventos, ações, áreas): `secoes` → `itens-controle` → `pessoas`
 `vida-escoteira` → `inventario-familias` → `inventario-divisoes` → `inventario-lotes` → `inventario-pecas` → `rubricas`
 → `contas` → `formas-pagamento` → `mensalidades-config` → `mensalidades-associados` → `mensalidades` → `dividas` →
 `lancamentos` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `acoes-eventos` → `acoes` →
-`acoes-acompanhamento` → `acoes-presenca` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
+`acoes-acompanhamento` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
 desfaz o envio inteiro.
 
 Na mesma tela dá para baixar o **modelo vazio** de cada arquivo e os **dados atuais** no mesmo formato (com a coluna
@@ -905,7 +905,6 @@ Salão;sim
 | `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se for ele. Vazio = mantém. | sim |
 | `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
-| `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha o evento pelo código mesmo com o nome mudado. |  |
 | `partes` |  | texto (até 1000) | Partes do evento (curso EAD + presencial), separadas por `;`: modalidade, início e fim (`EAD 01/03/2027-30/04/2027; Presencial 22/05/2027-23/05/2027 Sede`). O texto depois das datas é o local. Vazio = não muda. |  |
@@ -917,9 +916,9 @@ Salão;sim
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código;partes;datas alternativas;a definir;resultado;cor
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -994,31 +993,6 @@ Exemplo:
 ```csv
 ação id;ano;código;ação;mês;etapa;seção;pessoa id;pessoa;nascimento;marca;feita em;observação
 ;2027;A12;Reunião de pais;03/2027;;Alcateia Seeonee;;;;OK;15/03/2027;
-```
-
-### `acoes-presenca.csv`: Ações: previsão de presença nos eventos
-
-- **Uma linha por:** evento × adulto.
-- **Identificação:** evento + pessoa.
-- **Reimportar:** Grava a resposta e o código de cada linha; nunca apaga.
-
-| Coluna | Obrigatória | Valores | O que é | Exemplo |
-|---|---|---|---|---|
-| `evento id` (ou `evento_id`) |  | id do app | Id do evento (vem da exportação). |  |
-| `ano` | se sem evento id | inteiro 2020–2100 | Ano do plano. | 2027 |
-| `código do evento` (ou `codigo do evento`) | se sem evento id | texto (até 40) | Código do evento (acoes-eventos.csv). | E05 |
-| `evento` |  | texto (até 200) | Nome do evento (só para conferir). | Indaba |
-| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
-| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
-| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
-| `resposta` |  | `sim`, `não`, `parcial` | Vai ao evento? | sim |
-| `código` (ou `cod`) |  | texto (até 8) | Código curto da resposta (até 8 caracteres). |  |
-
-Exemplo:
-
-```csv
-evento id;ano;código do evento;evento;pessoa id;pessoa;nascimento;resposta;código
-;2027;E05;Indaba;;Carla Dias;21/11/1985;sim;
 ```
 
 ### `acoes-reservas.csv`: Ações: reservas de espaços

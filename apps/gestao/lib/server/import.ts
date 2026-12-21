@@ -43,7 +43,6 @@ import {
   taskEventsCsv,
   tasksCsv,
   taskAreasCsv,
-  taskAttendanceCsv,
   taskBookingsCsv,
   taskChecksCsv,
   taskOrganizersCsv,
@@ -271,9 +270,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
         'checks', coalesce((select jsonb_agg(jsonb_build_object('taskId', task_id, 'period', period, 'stageId', stage_id,
           'sectionId', section_id, 'associateId', associate_id, 'value', value, 'doneOn', done_on, 'note', note)
           order by task_id, period nulls first, stage_id, section_id nulls first, associate_id)
-          from public.task_checks where group_id = ${groupId}), '[]'),
-        'attendance', coalesce((select jsonb_agg(jsonb_build_object('eventId', event_id, 'associateId', associate_id,
-          'answer', answer, 'code', code) order by event_id, associate_id) from public.task_attendance where group_id = ${groupId}), '[]')
+          from public.task_checks where group_id = ${groupId}), '[]')
       ) as extra,
       coalesce((select jsonb_object_agg(e.id, jsonb_build_object(
         'parts', coalesce((select jsonb_agg(jsonb_build_object('mode', mode, 'startsOn', starts_on, 'endsOn', ends_on, 'location', nullif(location, ''))
@@ -311,7 +308,6 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       superSaturday: e.superSaturday,
       registrationUntil: e.registrationUntil,
       link: e.link,
-      attendance: e.attendance,
       notes: e.notes,
       importCode: codeOf.get(e.id) ?? null,
       ...eventExtra[e.id],
@@ -690,8 +686,6 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
       (await source.state()).sections,
       (await source.state()).people,
     ),
-  "acoes-presenca": async (source) =>
-    taskAttendanceCsv(await source.extra(), await source.tasks(), (await source.state()).people),
   "acoes-reservas": async (source) =>
     taskBookingsCsv(await source.extra(), await source.tasks(), (await source.state()).sections),
 };

@@ -41,7 +41,6 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   superSaturday: false,
   registrationUntil: null,
   link: null,
-  attendance: false,
   notes: null,
   createdBy: null,
   sectionIds: [],

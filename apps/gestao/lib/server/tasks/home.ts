@@ -35,13 +35,6 @@ export async function overview(
     }),
   );
   const allEvents = lists.flatMap((l) => l.e);
-  const answers = member.associateId
-    ? await events.attendance(
-        db,
-        groupId,
-        allEvents.filter((e) => e.attendance).map((e) => e.id),
-      )
-    : [];
   // para revisar (Editor) e a confirmar (quem responde ou Editor), 050
   const queue = reviewQueue({
     tasks: lists.flatMap((l) => l.t),
@@ -63,7 +56,6 @@ export async function overview(
       checks: lists.flatMap((l) => l.c),
       events: allEvents,
       plans: open,
-      answeredEventIds: new Set(answers.filter((a) => a.associateId === member.associateId).map((a) => a.eventId)),
       myAssociateId: member.associateId,
       prefs,
       today,

@@ -4946,7 +4946,6 @@ begin
       when 'acoes-responsaveis' then public.import_task_responsible_aliases(p_group_id, rows)
       when 'acoes' then public.import_tasks(p_group_id, rows)
       when 'acoes-acompanhamento' then public.import_task_checks(p_group_id, rows)
-      when 'acoes-presenca' then public.import_task_attendance(p_group_id, rows)
       when 'acoes-reservas' then public.import_task_bookings(p_group_id, rows)
       else null end;
     if done is null then raise exception '%', public.err('a_importacao_de_csv_nao_esta_disponivel', jsonb_build_array(kind)); end if;
@@ -6555,37 +6554,6 @@ $$;
 
 
 --
--- Name: import_task_attendance(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare r jsonb; event uuid; done int := 0;
-begin
-  perform public.tasks_require_manage(p_group_id);
-  for r in select value from jsonb_array_elements(p_rows) loop
-    begin
-      if r ? 'eventId' then
-        select id into event from public.task_events where id = (r->>'eventId')::uuid and group_id = p_group_id;
-      else
-        select e.id into event from public.task_events e join public.task_plans p on p.id = e.plan_id
-        where e.group_id = p_group_id and p.year = (r->>'year')::int and lower(e.import_code) = lower(r->>'code');
-      end if;
-      if event is null then raise exception 'evento_nao_encontrado'; end if;
-      perform public.task_attendance_set(event, public.import_cited_associate(p_group_id, r), nullif(r->>'answer', ''), r->>'answerCode');
-      done := done + 1;
-    exception when others then
-      raise exception '%', public.err('acoes_presenca_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
-    end;
-  end loop;
-  return jsonb_build_object('respostas', done);
-end;
-$$;
-
-
---
 -- Name: import_task_bookings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6704,8 +6672,7 @@ begin
       end if;
       v_saved := public.task_event_save(p_group_id, v_event, v_plan, v_organizer, r->>'title', r->>'short',
         (r->>'starts_on')::date, nullif(r->>'ends_on', '')::date, r->>'time_text', r->>'location', r->>'theme',
-        nullif(r->>'registration_until', '')::date, r->>'link',
-        coalesce((r->>'attendance')::boolean, false), r->>'notes',
+        nullif(r->>'registration_until', '')::date, r->>'link', r->>'notes',
         public.import_task_section_ids(p_group_id, r->'section_ids'));
       if v_code is not null then
         update public.task_events set import_code = v_code where id = v_saved and import_code is distinct from v_code;
@@ -12198,41 +12165,6 @@ $$;
 
 
 --
--- Name: task_attendance_set(uuid, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare e public.task_events%rowtype; clean_code text := public.tasks_clean(p_code);
-begin
-  select * into e from public.task_events where id = p_event_id;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
-  if not e.attendance then raise exception 'o_evento_nao_pede_previsao_de_presenca'; end if;
-  if not public.can_manage_tasks(e.group_id) and p_associate_id is distinct from public.tasks_my_associate(e.group_id) then
-    raise exception 'voce_so_responde_a_sua_propria_presenca';
-  end if;
-  if not exists (select 1 from public.associates where id = p_associate_id and group_id = e.group_id and branch = 'adulto') then
-    raise exception 'so_adultos_do_grupo_respondem_presenca';
-  end if;
-  if p_answer is not null and p_answer not in ('sim', 'nao', 'parcial') then raise exception 'resposta_invalida'; end if;
-  if char_length(clean_code) > 8 then raise exception 'codigo_no_maximo_8_caracteres'; end if;
-  if p_answer is null and clean_code is null then
-    delete from public.task_attendance where event_id = e.id and associate_id = p_associate_id;
-  else
-    insert into public.task_attendance(event_id, associate_id, group_id, answer, code, updated_by, updated_at)
-    values (e.id, p_associate_id, e.group_id, p_answer, clean_code, auth.uid(), now())
-    on conflict (event_id, associate_id) do update set answer = excluded.answer, code = excluded.code,
-      updated_by = excluded.updated_by, updated_at = excluded.updated_at;
-  end if;
-  perform public.tasks_audit(e.group_id, 'task_event.attendance', 'task_event', e.id,
-    jsonb_build_object('associate_id', p_associate_id, 'answer', p_answer, 'code', clean_code));
-end;
-$$;
-
-
---
 -- Name: task_booking_delete(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12676,7 +12608,6 @@ CREATE TABLE public.task_events (
     theme text,
     registration_until date,
     link text,
-    attendance boolean DEFAULT false NOT NULL,
     notes text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -12810,10 +12741,10 @@ $$;
 
 
 --
--- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, date, text, boolean, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, date, text, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) RETURNS uuid
+CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -12835,11 +12766,11 @@ begin
   end if;
   if p_event_id is null then
     insert into public.task_events(group_id, plan_id, organizer_id, title, short, starts_on, ends_on, time_text, location,
-      theme, registration_until, link, attendance, notes, created_by)
+      theme, registration_until, link, notes, created_by)
     values (p_group_id, p_plan_id, p_organizer_id, public.tasks_clean(p_title), public.tasks_clean(p_short), p_starts_on,
       nullif(p_ends_on, p_starts_on), public.tasks_clean(p_time_text), public.tasks_clean(p_location),
       public.tasks_clean(p_theme), p_registration_until, public.tasks_clean(p_link),
-      coalesce(p_attendance, false), app_private.clean_multiline_text(p_notes), auth.uid())
+      app_private.clean_multiline_text(p_notes), auth.uid())
     returning id into saved;
   else
     e := public.task_event_for_edit(p_event_id);
@@ -12849,7 +12780,7 @@ begin
       short = public.tasks_clean(p_short), starts_on = p_starts_on, ends_on = nullif(p_ends_on, p_starts_on),
       time_text = public.tasks_clean(p_time_text), location = public.tasks_clean(p_location),
       theme = public.tasks_clean(p_theme), registration_until = p_registration_until,
-      link = public.tasks_clean(p_link), attendance = coalesce(p_attendance, false), notes = app_private.clean_multiline_text(p_notes),
+      link = public.tasks_clean(p_link), notes = app_private.clean_multiline_text(p_notes),
       updated_at = now()
     where id = e.id returning id into saved;
     -- as ações do evento acompanham a troca de plano
@@ -16149,24 +16080,6 @@ CREATE TABLE public.task_areas (
 
 
 --
--- Name: task_attendance; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.task_attendance (
-    event_id uuid NOT NULL,
-    associate_id uuid NOT NULL,
-    group_id uuid NOT NULL,
-    answer text,
-    code text,
-    updated_by uuid,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT task_attendance_answer CHECK ((answer = ANY (ARRAY['sim'::text, 'nao'::text, 'parcial'::text]))),
-    CONSTRAINT task_attendance_code CHECK (((char_length(code) >= 1) AND (char_length(code) <= 8))),
-    CONSTRAINT task_attendance_something CHECK (((answer IS NOT NULL) OR (code IS NOT NULL)))
-);
-
-
---
 -- Name: task_checks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16334,7 +16247,6 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
                   WHERE ((pt.event_id = e.id) AND (pt.starts_on = pm.super_saturday))))))))) AS super_saturday,
     e.registration_until,
     e.link,
-    e.attendance,
     e.notes,
     e.created_by,
     COALESCE(( SELECT array_agg(s.section_id) AS array_agg
@@ -17325,14 +17237,6 @@ ALTER TABLE ONLY public.task_areas
 
 
 --
--- Name: task_attendance task_attendance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_pkey PRIMARY KEY (event_id, associate_id);
-
-
---
 -- Name: task_checks task_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18240,13 +18144,6 @@ CREATE UNIQUE INDEX task_areas_members_from_idx ON public.task_areas USING btree
 --
 
 CREATE UNIQUE INDEX task_areas_short_idx ON public.task_areas USING btree (group_id, lower(short));
-
-
---
--- Name: task_attendance_associate_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX task_attendance_associate_idx ON public.task_attendance USING btree (associate_id);
 
 
 --
@@ -20244,38 +20141,6 @@ ALTER TABLE ONLY public.task_areas
 
 
 --
--- Name: task_attendance task_attendance_associate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.task_events(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-
---
 -- Name: task_checks task_checks_associate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -21523,12 +21388,6 @@ ALTER TABLE public.task_area_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.task_areas ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: task_attendance; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.task_attendance ENABLE ROW LEVEL SECURITY;
-
---
 -- Name: task_checks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -21655,13 +21514,6 @@ CREATE POLICY "tasks readers read task_area_members" ON public.task_area_members
 --
 
 CREATE POLICY "tasks readers read task_areas" ON public.task_areas FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
-
-
---
--- Name: task_attendance tasks readers read task_attendance; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY "tasks readers read task_attendance" ON public.task_attendance FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -23310,13 +23162,6 @@ REVOKE ALL ON FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) F
 
 
 --
--- Name: FUNCTION import_task_attendance(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
-
-
---
 -- Name: FUNCTION import_task_bookings(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -24586,14 +24431,6 @@ REVOKE ALL ON FUNCTION public.task_area_seed_home_alert_modules() FROM PUBLIC;
 
 
 --
--- Name: FUNCTION task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) TO authenticated;
-
-
---
 -- Name: FUNCTION task_booking_delete(p_booking_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -24719,11 +24556,11 @@ GRANT ALL ON FUNCTION public.task_event_parts_set(p_event_id uuid, p_parts jsonb
 
 
 --
--- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) TO authenticated;
 
 
 --
@@ -25642,13 +25479,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_area_members TO authentic
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_areas TO authenticated;
-
-
---
--- Name: TABLE task_attendance; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_attendance TO authenticated;
 
 
 --
