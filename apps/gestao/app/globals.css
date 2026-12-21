@@ -74,13 +74,13 @@
   }
 }
 
-/* Procedimentos (POPs, /pops/<slug>): texto do Markdown (lib/pops.ts). Selecionável, ao contrário do resto do app.
-   Página de registro: seções (h2) são faixas com régua, como os cabeçalhos de tabela; passos (h3) são o título forte. */
+/* Tipografia e navegação das páginas de Ajuda. */
 @layer components {
   .geas-prose {
-    /* ~70 caracteres por linha na Outfit (estreita: 62ch davam ~90) */
-    max-width: 35rem;
-    line-height: 1.65;
+    max-width: 52rem;
+    font-size: 1rem;
+    line-height: 1.72;
+    overflow-wrap: anywhere;
     -webkit-user-select: text;
     user-select: text;
 
@@ -92,28 +92,22 @@
     }
     & :where(h2, h3) {
       text-wrap: balance;
-      scroll-margin-top: 1rem;
+      scroll-margin-top: calc(var(--wiki-header-offset) + 1rem);
     }
-    & :where(p, ul, ol, table, blockquote, pre) {
-      margin-block: 0 1em;
+    & :where(p, ul, ol, .geas-prose__table, blockquote, pre) {
+      margin-block: 0 1.1em;
     }
     /* escala: título da página 1.75rem > seção (h2) 1.375rem > passo (h3) 1.0625rem > texto 1rem */
     & h2 {
-      margin: 2.75rem 0 1rem;
-      border-top: 1px solid var(--border);
-      padding-top: 1.5rem;
-      font-size: 1.375rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
+      margin: 2.5rem 0 0.85rem;
+      font-size: 1.5rem;
+      font-weight: 650;
+      letter-spacing: -0.025em;
       line-height: 1.25;
     }
-    & > h2:first-child {
-      border-top: 0;
-      padding-top: 0;
-    }
     & h3 {
-      margin: 1.75rem 0 0.25rem;
-      font-size: 1.0625rem;
+      margin: 1.65rem 0 0.4rem;
+      font-size: 1.125rem;
       font-weight: 650;
       line-height: 1.35;
     }
@@ -129,11 +123,22 @@
     & ol {
       list-style: decimal;
     }
+    & li {
+      padding-inline-start: 0.2em;
+    }
+    & li::marker {
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      font-weight: 550;
+    }
     & li + li {
-      margin-top: 0.3em;
+      margin-top: 0.45em;
     }
     & li > :where(ul, ol) {
-      margin: 0.3em 0 0;
+      margin: 0.45em 0 0.55em;
+    }
+    & li > p {
+      margin-block-end: 0.55em;
     }
     /* checklist: caixa desenhada (aria-hidden) e recuo pendurado, para a linha quebrada alinhar com o texto */
     & ul:has(> .task-list-item) {
@@ -169,7 +174,7 @@
         color: var(--foreground);
         text-decoration: underline;
       }
-      @media (width >= 64rem) {
+      @media (width >= 80rem) {
         display: none;
       }
     }
@@ -195,18 +200,48 @@
       background: var(--muted);
       padding: 0.6em 1em;
     }
+    & .geas-prose__table {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+    }
     & table {
       width: 100%;
-      /* a regra antiga das tabelas (min-width 720px) passava da medida do texto e invadia o índice */
       min-width: 0;
       border-collapse: collapse;
-      font-size: 0.9em;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      /* Preserve a largura mínima das palavras no cálculo das colunas. */
+      overflow-wrap: normal;
+    }
+    & thead {
+      background: var(--muted);
     }
     & :where(th, td) {
-      border: 1px solid var(--border);
-      padding: 0.4em 0.6em;
+      padding: 0.65rem 0.85rem;
       text-align: left;
       vertical-align: top;
+    }
+    & th {
+      color: var(--foreground);
+      font-size: 0.8125rem;
+      font-weight: 650;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & table:has(tr > :nth-child(3)) :is(th, td):first-child {
+      width: 18%;
+    }
+    & tbody tr {
+      border-top: 1px solid var(--border);
+    }
+    & tbody tr:nth-child(even) {
+      background: color-mix(in srgb, var(--muted) 40%, transparent);
+    }
+    @media (width < 40rem) {
+      & table:has(tr > :nth-child(3)) {
+        min-width: 28rem;
+      }
     }
     & hr {
       margin: 2em 0;
@@ -215,18 +250,93 @@
     }
   }
 
-  /* `.shell` corta o que vaza com overflow hidden, que vira contêiner de rolagem e prende o índice "Nesta página"
-     (sticky); clip corta igual sem isso. Só nas páginas de POP. */
-  .shell:has(.geas-pop-sheet) {
+  .shell.geas-wiki-layout {
+    --wiki-header-offset: 0rem;
     overflow: clip;
-    /* título do POP acima das seções do texto (h2 1.375rem) */
-    & .geas-page-header__row h1 {
-      font-size: 1.75rem;
-      letter-spacing: -0.02em;
-    }
-    /* o cabeçalho do app continua rolando com a página, como nas outras telas (lá o hidden o impede de grudar) */
+
     & .geas-header {
       position: relative;
+    }
+
+    & .geas-page-header__row h1 {
+      font-size: clamp(1.85rem, 2.8vw, 2.5rem);
+      line-height: 1.12;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    @media (width >= 64rem) {
+      --wiki-header-offset: 4rem;
+
+      & .geas-header {
+        position: sticky;
+        min-block-size: var(--wiki-header-offset);
+      }
+    }
+  }
+
+  .geas-wiki-rail {
+    position: sticky;
+    top: var(--wiki-header-offset);
+    max-block-size: calc(100dvh - var(--wiki-header-offset));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 1rem;
+  }
+
+  .geas-wiki-label {
+    margin-block-start: 0;
+    color: var(--foreground);
+    font-size: 0.75rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+    line-height: 1.4;
+  }
+
+  .geas-wiki-link {
+    display: block;
+    padding: 0.32rem 0.5rem;
+    border-radius: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 1.35;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--foreground);
+      background: var(--muted);
+    }
+
+    &[aria-current] {
+      background: var(--accent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+  }
+
+  .geas-wiki-index {
+    max-width: 56rem;
+  }
+
+  .geas-wiki-index-section {
+    scroll-margin-top: calc(var(--wiki-header-offset) + 0.75rem);
+  }
+
+  .geas-wiki-index-link:hover {
+    background: var(--muted);
+  }
+
+  :where(.geas-wiki-link, .geas-wiki-index-link, .geas-prose__table):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    .geas-wiki-link {
+      min-block-size: 2.75rem;
+      align-content: center;
     }
   }
 
@@ -244,14 +354,16 @@
     @page {
       margin: 16mm 14mm;
     }
-    body:has(.geas-pop-sheet) {
+    body:has(.geas-wiki-article) {
       & .geas-header,
       & .geas-breadcrumbs,
-      & .geas-pop-toc,
+      & .geas-wiki-toc,
+      & .geas-wiki-navigation,
       & .geas-prose__top {
         display: none !important;
       }
-      & .geas-pop-sheet {
+      & .geas-wiki-columns,
+      & .geas-wiki-article {
         display: block;
         border: 0 !important;
         border-radius: 0;
@@ -273,6 +385,12 @@
         & a {
           color: inherit;
           text-decoration: none;
+        }
+        & .geas-prose__table {
+          overflow: visible;
+        }
+        & table:has(tr > :nth-child(3)) {
+          min-width: 0;
         }
         & .geas-prose__box {
           border-color: var(--foreground);

@@ -795,7 +795,7 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 ;feira-1;12/03/2026;Compras da feira;Caixa;Dinheiro;NF 123;sim;12,50;2.6.4;Copos;;;;;;;
 ```
 
-### `acoes-plano.csv`: Ações: Programa de Grupo do ano e seção de serviço de cada mês
+### `acoes-plano.csv`: Ações: Programa de Grupo do ano, seção de serviço e supersábado de cada mês
 
 - **Uma linha por:** mês do plano (as colunas do plano vão em qualquer linha do ano).
 - **Identificação:** ano + mês.
@@ -810,14 +810,15 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `observação do plano` (ou `observacao do plano`) |  | texto (até 2000) | Observação do plano. |  |
 | `mês` (ou `mes`) |  | mês mm/aaaa ou data | Mês (mm/aaaa). Vazio = a linha só traz as colunas do plano. | 03/2027 |
 | `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
+| `supersábado` (ou `supersabado`, `super sabado`) |  | data dd/mm/aaaa | Supersábado do mês: um sábado do próprio mês, destacado no Calendário. Opcional. | 13/03/2027 |
 | `observação do mês` (ou `observacao do mes`, `nota do mes`) |  | texto (até 500) | Observação do mês. |  |
 
 Exemplo:
 
 ```csv
-ano;título;início do plano;situação;observação do plano;mês;seção de serviço;observação do mês
-2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;
-2027;;;;;04/2027;Tropa Escoteira Gaivota;Mês do aniversário
+ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês
+2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;
+2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário
 ```
 
 ### `acoes-orgaos.csv`: Ações: órgãos (linhas da linha do tempo)
@@ -901,7 +902,7 @@ Salão;sim
 | `local` |  | texto (até 120) | Onde. | Sítio |
 | `tema` |  | texto (até 120) | Tema (CDE, atividade). |  |
 | `seções` (ou `secoes`, `seção`, `secao`) |  | texto (até 300) | Seções envolvidas (cor na linha do tempo), separadas por `;`, pelo nome cadastrado. | Alcateia; Tropa Escoteira |
-| `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | Destaque na linha do tempo. Padrão: não. | sim |
+| `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se for ele. Vazio = mantém. | sim |
 | `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
 | `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
@@ -940,6 +941,7 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `início` (ou `inicio`, `a partir de`) |  | data dd/mm/aaaa | Início do acompanhamento (mensal: uma linha por mês daqui até a data). Vazio na sem data fixa. | 01/02/2027 |
 | `data` (ou `data do prazo`) |  | data dd/mm/aaaa | Prazo (veja `prazo`: na data, até ou no mês); vazio = a data do evento (ou o fim das inscrições). Vazio na sem data fixa: os `meses` fazem o papel do prazo. |  |
 | `data em texto` (ou `frequência`, `frequencia`) |  | texto (até 120) | Como na planilha: `Até 10.5`, `Sempre`, `A cada ciclo de programa`. |  |
+| `data como na planilha` (ou `data do evento em texto`) |  | texto (até 40) | Só na ação de um evento: texto mostrado no lugar da data do evento (`Primeira semana de janeiro`). Vazio = mantém. |  |
 | `meses` | se contínua | texto (até 60) | Meses acompanhados: `3;4;5` ou `mar;abr;mai`. Contínua: os meses da obrigação. Sem data fixa feita uma vez: os meses em que deve ser feita (vazio = todos); se passar um deles sem ser feita, segue nos meses seguintes e fica atrasada depois do último. |  |
 | `seções` (ou `secoes`) | se sem data fixa | texto (até 300) | Seções acompanhadas, separadas por `;`; `todas` = as seções ativas de jovens. |  |
 | `origem` (ou `indicador`, `indicadores`) |  | texto (até 200) | Códigos de indicador (`069-070`), `calendário` ou outro documento (`Doc01`), separados por `;`. | calendário |
@@ -957,11 +959,11 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;calendário;;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;124;;;;;;;até;;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;no mês;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;
 ```
 
 ### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)

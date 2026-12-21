@@ -1,9 +1,9 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
-import { monthName } from "@/lib/tasks/dates";
-import type { PlanMonth } from "@/lib/tasks/model";
+import { monthName, monthOf } from "@/lib/tasks/dates";
+import type { PlanMonth, SectionInfo } from "@/lib/tasks/model";
 import {
   monthBands,
   monthSpans,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/tasks/timeline";
 import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
+import { TimelineDayMenu } from "@/components/tasks/timeline-day-menu";
 
 const LABEL = 1;
 const col = (index: number) => index + 2;
@@ -37,7 +38,13 @@ export function Timeline({
   notes,
   collapsed,
   toggleHref,
+  editPlan,
 }: {
+  /**
+   * Editor das Ações: clique direito no número do sábado marca o supersábado e troca a seção de serviço do mês (só nos
+   * meses do plano, `inPlan` recebe o 1º dia do mês).
+   */
+  editPlan?: { planId: string; sections: SectionInfo[]; inPlan: (month: string) => boolean };
   /** Órgãos reduzidos a uma linha só (a primeira faixa; as outras viram "+N" no rótulo). */
   collapsed: (organizerId: string) => boolean;
   /** Link que recolhe ou expande as faixas de um órgão. */
@@ -55,7 +62,7 @@ export function Timeline({
 }) {
   const spans = monthSpans(columns);
   const bands = monthBands(columns, months);
-  const supers = superSaturdays(rows);
+  const supers = superSaturdays(rows, months, columns);
   // linhas da grade: 1 meses, 2 sábados, 3 seção de serviço; cada órgão ocupa uma linha por faixa
   // recolhido: só a primeira faixa do órgão
   const shown = rows.map((row) => (collapsed(row.organizer.id) ? row.lanes.slice(0, 1) : row.lanes));
@@ -87,7 +94,11 @@ export function Timeline({
             style={{ gridColumn: col(todayColumn), gridRow: `4 / ${Math.max(5, lastLine)}` }}
           />
         )}
-        <div className="sticky top-0 z-50 col-span-full row-span-3 row-start-1 grid grid-cols-subgrid grid-rows-subgrid bg-card">
+        <HeaderRows
+          className="sticky top-0 z-50 col-span-full row-span-3 row-start-1 grid grid-cols-subgrid grid-rows-subgrid bg-card"
+          months={months}
+          editPlan={editPlan}
+        >
           {/* meses */}
           <div
             className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
@@ -118,6 +129,7 @@ export function Timeline({
           </div>
           {columns.map((c, i) => {
             const events = supers.get(i);
+            const label = events?.length ? `Supersábado: ${events.join(", ")}` : events ? "Supersábado" : undefined;
             return (
               <div
                 key={c.saturday}
@@ -128,10 +140,11 @@ export function Timeline({
                   todayColumn === i && "border-x border-x-primary/40 bg-primary/5 font-bold text-primary",
                 )}
                 style={{ gridColumn: col(i), gridRow: 2 }}
-                title={events ? `Supersábado: ${events.join(", ")}` : undefined}
+                title={label}
+                data-plan-day={editPlan?.inPlan(monthOf(c.saturday)) ? c.saturday : undefined}
               >
                 {Number(c.saturday.slice(8, 10))}
-                {events && <span className="sr-only"> (supersábado: {events.join(", ")})</span>}
+                {label && <span className="sr-only"> ({label.toLowerCase()})</span>}
               </div>
             );
           })}
@@ -156,7 +169,7 @@ export function Timeline({
               {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
             </div>
           ))}
-        </div>
+        </HeaderRows>
         {placed.map(({ row, lanes, hidden, first }) => (
           <Fragment key={row.organizer.id}>
             <div
@@ -274,5 +287,25 @@ export function Timeline({
         )}
       </div>
     </div>
+  );
+}
+
+/** Linhas de cabeçalho (meses, sábados, seção de serviço); para o Editor, com o menu do sábado. */
+function HeaderRows({
+  className,
+  months,
+  editPlan,
+  children,
+}: {
+  className: string;
+  months: PlanMonth[];
+  editPlan?: { planId: string; sections: SectionInfo[] };
+  children: ReactNode;
+}) {
+  if (!editPlan) return <div className={className}>{children}</div>;
+  return (
+    <TimelineDayMenu planId={editPlan.planId} months={months} sections={editPlan.sections} className={className}>
+      {children}
+    </TimelineDayMenu>
   );
 }

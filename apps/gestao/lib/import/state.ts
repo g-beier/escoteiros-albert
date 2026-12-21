@@ -209,7 +209,8 @@ export type StateTaskEvent = {
   location: string | null;
   theme: string | null;
   sectionIds: string[];
-  highlight: boolean;
+  /** Começa no supersábado do mês (calculado). */
+  superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
   attendance: boolean;
@@ -235,6 +236,8 @@ export type StateTask = {
   startsOn: string | null;
   dueOn: string | null;
   dateText: string | null;
+  /** Ação de evento: texto no lugar da data do evento ("Primeira semana de janeiro"). */
+  eventDateLabel?: string | null;
   months: number[];
   sectionIds: string[];
   remindDays: number | null;
@@ -260,7 +263,13 @@ export type StateTask = {
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {
   plans: { id: string; year: number; title: string; startsOn: string; status: string; notes: string | null }[];
-  months: { year: number; month: string; serviceSectionId: string | null; notes: string | null }[];
+  months: {
+    year: number;
+    month: string;
+    serviceSectionId: string | null;
+    notes: string | null;
+    superSaturday?: string | null;
+  }[];
   organizers: { id: string; name: string; short: string | null; external: boolean; commemorative: boolean }[];
   areas: {
     id: string;

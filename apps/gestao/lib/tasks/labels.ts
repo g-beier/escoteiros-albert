@@ -141,11 +141,6 @@ export function taskFill(
   return areaFill(first.color, first.sectionId ? branchOf(first.sectionId) : null);
 }
 
-/**
- * Data da ação como na coluna DATA da planilha: o texto livre ("Sempre", "A cada ciclo de programa"), senão calculado:
- * "Até 10.5" / "Até ABRIL" (prazo até), "Maio" (ação do mês), "Conforme etapas" (por etapas), o período do
- * evento ("16-17.1") ou a data.
- */
 /** Datas das partes de um evento: "EAD 24.2-3.4 · Pres. 10-11.4". */
 export const partsLabel = (parts: EventPart[], year?: number) =>
   parts.map((p) => `${PART_MODE_SHORT[p.mode]} ${shortRange(p.startsOn, p.endsOn, year)}`).join(" · ");
@@ -161,10 +156,13 @@ export function eventDatesLabel(
 
 export function taskDateLabel(
   task: Pick<TaskRow, "dateText" | "kind" | "dueOn" | "eventStartsOn" | "eventEndsOn" | "eventRegistrationUntil"> &
-    Partial<Pick<TaskRow, "cadence" | "dueKind" | "eventAlternatives" | "eventParts" | "months">>,
+    Partial<Pick<TaskRow, "cadence" | "dueKind" | "eventAlternatives" | "eventParts" | "months" | "eventDateLabel">>,
   year?: number,
 ): string {
-  if (task.dateText) return task.dateText;
+  if (task.kind === "evento" && task.eventStartsOn && task.eventDateLabel) return task.eventDateLabel;
+  // A preparação sem prazo próprio acompanha o calendário, inclusive quando a planilha trouxe a data antiga em texto.
+  const followsEventDate = task.kind === "evento" && task.eventStartsOn && !task.dueOn;
+  if (task.dateText && !followsEventDate) return task.dateText;
   // sem data fixa feita uma vez: os meses marcados são o prazo ("mar, jun"; todos = "Sem data fixa")
   if (task.kind === "sem_data" && task.cadence === "unica") return monthsLabel(task.months ?? []) || "Sem data fixa";
   if (task.dueOn && task.dueKind === "mes") return monthName(task.dueOn);

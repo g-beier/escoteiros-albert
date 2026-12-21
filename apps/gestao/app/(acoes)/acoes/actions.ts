@@ -13,6 +13,7 @@ import * as tasks from "@/lib/server/tasks/tasks";
 import { trackingCard, type TrackingCard } from "@/lib/server/tasks/card";
 import { tasksEditorOrError, tasksReaderOrError, tasksWriterOrError } from "@/lib/server/session";
 import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@/lib/tasks/checks";
+import { weekday } from "@/lib/tasks/dates";
 import { parseOrigins } from "@/lib/tasks/labels";
 import {
   ALERT_SCOPES,
@@ -321,7 +322,6 @@ function readEvent(data: FormData): events.EventInput {
     timeText: text(data, "timeText").slice(0, 40),
     location: text(data, "location").slice(0, 120),
     theme: text(data, "theme").slice(0, 120),
-    highlight: flag(data, "highlight"),
     registrationUntil: date(data, "registrationUntil", "o prazo de inscrição"),
     link,
     attendance: flag(data, "attendance"),
@@ -336,9 +336,14 @@ function readEvent(data: FormData): events.EventInput {
  * inscrever), mantendo o resto (seções, aviso, observação).
  */
 export async function saveEvent(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksWriterOrError, async ({ db, groupId }) => {
+  return runAction(tasksWriterOrError, async ({ db, groupId, tasks: permissions }) => {
     const event = readEvent(formData);
     const { alternatives, parts } = readEventDates(formData);
+    // supersábado: é do mês do plano; o campo só vem quando a data é um sábado e quem salva é Editor
+    const superSaturday =
+      permissions.canReview && formData.has("superSaturday") ? text(formData, "superSaturday") === "on" : null;
+    if (superSaturday && weekday(event.startsOn) !== 6)
+      throw new InputError("Só um evento que começa num sábado pode ser o supersábado.", "startsOn");
     const toDefine = pendingOf(formData, "pending", isEventPendingField);
     // havendo data alternativa, a data está a definir
     if (alternatives.length && !toDefine.includes("data")) toDefine.push("data");
@@ -349,6 +354,9 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     const people = follow ? responsibles(formData) : [];
     const startsOn = follow ? date(formData, "followStartsOn", "o início do acompanhamento") : null;
     const followTitle = follow ? required(formData, "followTitle", "o nome do acompanhamento", 160) : "";
+    const eventDateLabel = follow && formData.has("eventDateLabel") ? text(formData, "eventDateLabel") : null;
+    if (eventDateLabel && eventDateLabel.length > 40)
+      throw new InputError("Data como na planilha: no máximo 40 caracteres.", "eventDateLabel");
     const origins = follow ? parseOrigins(text(formData, "origins")) : [];
     const taskId = optionalId(formData, "taskId");
     if (follow) {
@@ -368,6 +376,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     }
     await events.setAlternatives(db, eventId, alternatives);
     await events.setParts(db, eventId, parts);
+    if (superSaturday !== null) await catalog.setSuperSaturday(db, event.planId, event.startsOn, superSaturday);
     if (follow && startsOn) {
       const personField = text(formData, "personField") === "on";
       const persons = ids(formData, "person");
@@ -385,6 +394,8 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
         startsOn,
         dueOn: current?.dueOn ?? null,
         dateText: current?.dateText ?? "",
+        eventDateLabel:
+          eventDateLabel !== null && eventDateLabel !== (current?.eventDateLabel ?? "") ? eventDateLabel : undefined,
         months: current?.months ?? [],
         sectionIds: current?.sectionIds ?? [],
         unit,
@@ -522,7 +533,10 @@ export async function savePlan(_previous: ActionResult, formData: FormData): Pro
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Rascunho da tabela de meses do plano: `months` = JSON `[{month, serviceSectionId, notes}]` só com os alterados. */
+/**
+ * Rascunho da tabela de meses do plano: `months` = JSON `[{month, serviceSectionId, superSaturday, notes}]` só com os
+ * alterados.
+ */
 export async function savePlanMonths(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksEditorOrError, async ({ db }) => {
     let raw: unknown;
@@ -532,18 +546,74 @@ export async function savePlanMonths(_previous: ActionResult, formData: FormData
       throw new InputError("Meses inválidos.");
     }
     if (!Array.isArray(raw) || raw.length > 24) throw new InputError("Meses inválidos.");
-    const months = raw.map((m: { month?: unknown; serviceSectionId?: unknown; notes?: unknown }) => {
-      const month = typeof m.month === "string" && /^\d{4}-\d{2}-01$/.test(m.month) ? m.month : null;
-      const section = m.serviceSectionId === null || m.serviceSectionId === "" ? null : m.serviceSectionId;
-      const note = typeof m.notes === "string" ? m.notes.trim() : "";
-      if (!month || (section !== null && (typeof section !== "string" || !UUID.test(section))) || note.length > 1000)
-        throw new InputError("Meses inválidos.");
-      return { month, serviceSectionId: section as string | null, notes: note };
-    });
+    const months = raw.map(
+      (m: { month?: unknown; serviceSectionId?: unknown; notes?: unknown; superSaturday?: unknown }) => {
+        const month = typeof m.month === "string" && /^\d{4}-\d{2}-01$/.test(m.month) ? m.month : null;
+        const section = m.serviceSectionId === null || m.serviceSectionId === "" ? null : m.serviceSectionId;
+        const note = typeof m.notes === "string" ? m.notes.trim() : "";
+        const saturday = m.superSaturday === null || m.superSaturday === "" ? null : m.superSaturday;
+        if (
+          !month ||
+          (section !== null && (typeof section !== "string" || !UUID.test(section))) ||
+          (saturday !== null &&
+            (typeof saturday !== "string" ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(saturday) ||
+              !saturday.startsWith(month.slice(0, 8)))) ||
+          note.length > 1000
+        )
+          throw new InputError("Meses inválidos.");
+        return {
+          month,
+          serviceSectionId: section as string | null,
+          notes: note,
+          superSaturday: saturday as string | null,
+        };
+      },
+    );
     if (!months.length) throw new InputError("Nada para salvar.");
     await catalog.savePlanMonths(db, id(formData, "planId"), months);
     revalidate();
     return months.length === 1 ? "Mês salvo." : `${months.length} meses salvos.`;
+  });
+}
+
+/** O mês (1º dia) está no período do plano (do mês de início a dezembro); fora dele o Calendário não oferece o menu. */
+async function planMonthOrError(
+  db: Parameters<typeof catalog.plans>[0],
+  groupId: string,
+  planId: string,
+  month: string,
+) {
+  const plan = (await catalog.plans(db, groupId)).find((p) => p.id === planId);
+  if (!plan) throw new InputError("Plano não encontrado.");
+  if (!catalog.monthInPlan(plan, month)) throw new InputError("Este mês fica fora do plano.");
+}
+
+/** Calendário, menu do sábado: liga ou desliga o supersábado do mês nesse dia (um por mês; ligar troca o anterior). */
+export async function setPlanSuperSaturday(planId: string, day: string, on: boolean): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    if (!UUID.test(planId) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new InputError("Dia inválido.");
+    if (weekday(day) !== 6) throw new InputError("O supersábado deve ser um sábado.");
+    await planMonthOrError(db, groupId, planId, `${day.slice(0, 8)}01`);
+    await catalog.setSuperSaturday(db, planId, day, on);
+    revalidate();
+    return on ? "Supersábado marcado." : "Supersábado desmarcado.";
+  });
+}
+
+/** Calendário, menu do sábado: a seção de serviço do mês desse sábado (nula tira). */
+export async function setPlanServiceSection(
+  planId: string,
+  month: string,
+  sectionId: string | null,
+): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    if (!UUID.test(planId) || !/^\d{4}-\d{2}-01$/.test(month) || (sectionId !== null && !UUID.test(sectionId)))
+      throw new InputError("Mês inválido.");
+    await planMonthOrError(db, groupId, planId, month);
+    await catalog.setServiceSection(db, planId, month, sectionId);
+    revalidate();
+    return sectionId ? "Seção de serviço salva." : "Seção de serviço retirada.";
   });
 }
 

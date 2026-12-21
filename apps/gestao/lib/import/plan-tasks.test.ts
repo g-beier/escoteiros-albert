@@ -136,7 +136,7 @@ describe("importação das Ações", () => {
             location: "Sítio",
             theme: null,
             sectionIds: ["s1"],
-            highlight: true,
+            superSaturday: true,
             registrationUntil: null,
             link: null,
             attendance: true,

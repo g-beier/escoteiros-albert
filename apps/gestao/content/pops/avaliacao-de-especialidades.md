@@ -2,7 +2,6 @@
 title: Avaliação de especialidades
 code: POP 02
 summary: "Escolha do examinador ou orientador, acompanhamento, registro no Paxtu e entrega de distintivo e certificado."
-module: geral
 owner: Escotista da seção
 execution: "Jovem, escotista, examinador ou orientador e DME"
 local: "Atividades da seção e outros ambientes de aprendizagem"

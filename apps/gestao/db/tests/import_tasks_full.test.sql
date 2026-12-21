@@ -1,8 +1,8 @@
--- pgTAP: exportar tudo → importar nas Ações (plano e seção de serviço, órgãos, áreas, espaços, eventos com partes, datas
+-- pgTAP: exportar tudo → importar nas Ações (plano, seção de serviço e supersábado, órgãos, áreas, espaços, eventos com partes, datas
 -- alternativas, "a definir" e resultado, ids preservados, marcas do acompanhamento, presença e reservas).
 -- `npm run test:db`.
 begin;
-select plan(22);
+select plan(24);
 \ir _fixture.psql
 
 insert into public.associates(group_id, name, branch) values (:'gid_a', 'Adulto Exportado', 'adulto') returning id as adult \gset
@@ -13,7 +13,7 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', format($j$[
   {"kind":"acoes-plano","rows":[
     {"line":2,"year":2025,"title":"Programa 2025","startsOn":"2024-11-01","status":"em_execucao","month":"2024-11-01","serviceId":"%1$s","notes":"Começo"},
-    {"line":3,"year":2025,"month":"2025-03-01","notes":"Março"}
+    {"line":3,"year":2025,"month":"2025-03-01","superSaturday":"2025-03-08","notes":"Março"}
   ]},
   {"kind":"acoes-orgaos","rows":[{"line":2,"id":null,"name":"Órgão Exportado","short":"OE","external":true,"commemorative":false}]},
   {"kind":"acoes-areas","rows":[
@@ -54,6 +54,10 @@ select is((select title || '|' || starts_on || '|' || status from public.task_pl
 select is((select service_section_id from public.task_plan_months where plan_id = :'plan' and month = '2024-11-01'),
   :'section_a'::uuid, 'seção de serviço do mês');
 select is((select notes from public.task_plan_months where plan_id = :'plan' and month = '2025-03-01'), 'Março', 'observação do mês');
+select is((select super_saturday from public.task_plan_months where plan_id = :'plan' and month = '2025-03-01'),
+  '2025-03-08'::date, 'supersábado do mês');
+select throws_like(format($$select public.task_plan_months_save(%L, '[{"month":"2025-03-01","super_saturday":"2025-03-09"}]')$$, :'plan'),
+  'o_supersabado_deve_ser_um_sabado_do_mes', 'supersábado só num sábado do próprio mês');
 -- órgão, área, espaço
 select is((select concat_ws('|', short, external, commemorative) from public.task_organizers where group_id = :'gid_a' and name = 'Órgão Exportado'),
   'OE|t|f', 'órgão criado');

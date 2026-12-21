@@ -166,6 +166,8 @@ export default async function TasksListPage({
     events: ctx.events,
     organizers: ctx.organizers,
     today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.tasks.canReview,
   };
 
   const pendingCount = list.filter(

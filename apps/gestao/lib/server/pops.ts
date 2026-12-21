@@ -1,49 +1,86 @@
+import { cache } from "react";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { parsePop, renderPop, sortPops, SLUG, type Pop, type PopMeta, type PopTocItem } from "@/lib/pops";
+import {
+  parsePop,
+  HELP_SECTIONS,
+  POP_MODULES,
+  helpSectionOf,
+  helpSectionLabel,
+  helpContentDirectory,
+  renderPop,
+  sortPops,
+  SLUG,
+  type Pop,
+  type PopMeta,
+  type PopTocItem,
+  PROCEDURES_SECTION,
+} from "@/lib/pops";
 
-/**
- * Arquivos dos POPs (`content/pops/*.md`). Entram na imagem pelo `outputFileTracingIncludes` do next.config.ts.
- * Lidos a cada pedido (são poucos e pequenos): editar um arquivo aparece sem reiniciar o servidor de desenvolvimento.
- */
-export const POPS_DIR = path.join(process.cwd(), "content", "pops");
+/** Arquivos Markdown incluídos no deploy pelo outputFileTracingIncludes do Next.js. */
+const CONTENT_DIR = path.join(process.cwd(), "content");
 
-async function readPop(slug: string): Promise<Pop> {
-  return parsePop(slug, await fs.readFile(path.join(POPS_DIR, `${slug}.md`), "utf8"));
-}
-
-/** Todos os POPs publicados, sem o texto, na ordem da lista. */
-export async function listPops(): Promise<PopMeta[]> {
-  const files = (await fs.readdir(POPS_DIR)).filter((name) => name.endsWith(".md") && !name.startsWith("_"));
-  // um arquivo com erro (frontmatter inválido) sai da lista sem derrubá-la; o teste de content/pops pega antes no CI
-  const read = await Promise.all(
-    files.map((name) =>
-      readPop(name.slice(0, -3)).catch((error: Error) => {
-        console.error(`content/pops/${name}: ${error.message}`);
-        return null;
-      }),
-    ),
+const readHelpArticles = cache(async (): Promise<Pop[]> => {
+  const folders = await Promise.all(
+    HELP_SECTIONS.map(async (section) => {
+      const directory = helpContentDirectory(section);
+      const dir = path.join(CONTENT_DIR, directory);
+      const files = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
+      return Promise.all(
+        files
+          .filter((file) => file.isFile() && file.name.endsWith(".md") && !file.name.startsWith("_"))
+          .map(async ({ name }) => {
+            try {
+              const pop = parsePop(name.slice(0, -3), await fs.readFile(path.join(dir, name), "utf8"));
+              if (helpSectionOf(pop) !== section) throw new Error(`O artigo deve estar em "${helpSectionOf(pop)}"`);
+              return pop;
+            } catch (error) {
+              console.error(`content/${directory}/${name}:`, error);
+              return null;
+            }
+          }),
+      );
+    }),
   );
-  const pops = read.filter((pop): pop is Pop => pop !== null);
-  const meta = (pop: Pop): PopMeta => {
-    const { body, ...rest } = pop;
-    void body;
-    return rest;
-  };
-  return sortPops(pops.filter((pop) => !pop.draft).map(meta));
+  return folders.flat().filter((pop): pop is Pop => pop !== null && !pop.draft);
+});
+
+/** Todos os artigos publicados, sem o texto, na ordem da lista. */
+export const listHelpArticles = cache(async (): Promise<PopMeta[]> => {
+  const pops = await readHelpArticles();
+  return sortPops(
+    pops.map(({ body, ...meta }) => {
+      void body;
+      return meta;
+    }),
+  );
+});
+
+export async function listHelpSections() {
+  const pops = await listHelpArticles();
+  return HELP_SECTIONS.map((id) => ({
+    id,
+    title: helpSectionLabel(id),
+    items: pops.filter((pop) => helpSectionOf(pop) === id),
+  })).filter(({ items }) => items.length > 0);
 }
 
-/** Um POP com o HTML do texto e o índice; null quando não existe ou é rascunho. */
-export async function getPop(slug: string): Promise<(PopMeta & { html: string; toc: PopTocItem[] }) | null> {
-  if (!SLUG.test(slug)) return null;
-  let pop: Pop;
-  try {
-    pop = await readPop(slug);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-  if (pop.draft) return null;
+/** Um artigo com o HTML do texto e o índice; null quando não existe ou é rascunho. */
+export async function getHelpArticle(
+  segment: string,
+  slug: string,
+): Promise<(PopMeta & { html: string; toc: PopTocItem[] }) | null> {
+  if (!SLUG.test(slug) || (segment !== "pops" && !POP_MODULES.some((module) => module === segment))) return null;
+  const section = segment === "pops" ? PROCEDURES_SECTION : segment;
+  const articles = await readHelpArticles();
+  const pop =
+    articles.find((item) => item.slug === slug && helpSectionOf(item) === section) ??
+    // Os guias antes usavam /ajuda/pops/<slug>. O chamador redireciona para a seção correta.
+    (segment === "pops" ? articles.find((item) => item.slug === slug) : undefined);
+  if (!pop) return null;
   const { body, ...meta } = pop;
-  return { ...meta, ...renderPop(body) };
+  return { ...meta, ...renderPop(body, helpSectionOf(pop)) };
 }

@@ -5,24 +5,18 @@ import { cn } from "@geas/ui/lib/utils";
 import type { PopTocItem } from "@/lib/pops";
 
 /**
- * Índice "Nesta página" de um POP: na coluna da direita no desktop (fixo ao rolar) e, no celular, um "Ir para o
- * passo…" que abre no topo do texto. O item da seção visível fica marcado (`aria-current`).
+ * Índice "Nesta página" do artigo: na coluna da direita no desktop (fixo ao rolar) e recolhível no topo do texto em telas estreitas. O item da seção visível fica marcado (`aria-current`).
  */
-export function PopToc({ items, variant }: { items: PopTocItem[]; variant: "side" | "inline" }) {
+export function WikiToc({ items, variant }: { items: PopTocItem[]; variant: "side" | "inline" }) {
   const active = useActiveHeading(items);
   const list = (
-    <ol className="m-0 grid list-none gap-0.5 p-0 text-sm">
+    <ol className="m-0 list-none space-y-0.5 p-0">
       {items.map((item) => (
         <li key={item.id}>
           <a
             href={`#${item.id}`}
             aria-current={active === item.id ? "location" : undefined}
-            className={cn(
-              "block rounded-md px-2 py-1 text-pretty text-muted-foreground no-underline hover:bg-muted hover:text-foreground",
-              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              "aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-foreground",
-              item.depth === 2 ? "mt-3 font-semibold text-foreground first:mt-0" : "pl-4",
-            )}
+            className={cn("geas-wiki-link", item.depth === 3 && "pl-5")}
           >
             {item.text}
           </a>
@@ -33,18 +27,18 @@ export function PopToc({ items, variant }: { items: PopTocItem[]; variant: "side
 
   if (variant === "inline")
     return (
-      <details id="indice" className="geas-pop-toc mb-5 scroll-mt-4 rounded-lg border lg:hidden">
-        <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Ir para o passo…</summary>
-        <nav aria-label="Nesta página" className="border-t px-1 py-2">
+      <details id="indice" className="geas-wiki-toc mt-5 scroll-mt-4 rounded-lg border xl:hidden">
+        <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Nesta página</summary>
+        <nav aria-label="Nesta página" className="max-h-[48dvh] overflow-y-auto border-t p-2">
           {list}
         </nav>
       </details>
     );
 
   return (
-    <nav aria-labelledby="indice-titulo" className="geas-pop-toc hidden border-l lg:block">
-      <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto px-3 py-5">
-        <p id="indice-titulo" className="m-0 mb-2 px-2 text-xs font-semibold text-muted-foreground">
+    <nav aria-labelledby="indice-titulo" className="geas-wiki-toc hidden xl:block">
+      <div className="geas-wiki-rail border-l py-5 pr-1 pl-3">
+        <p id="indice-titulo" className="geas-wiki-label mb-2 px-2">
           Nesta página
         </p>
         {list}

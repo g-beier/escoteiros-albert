@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { resolveService, responsiblesLabel, serviceResolver, shortTitle, taskEventContext } from "@/lib/tasks/labels";
+import {
+  resolveService,
+  responsiblesLabel,
+  serviceResolver,
+  shortTitle,
+  taskDateLabel,
+  taskEventContext,
+} from "@/lib/tasks/labels";
 import { parseResponsibleRef, responsibleRef, SERVICE_REF, type Responsible } from "@/lib/tasks/model";
 
 const resp = (over: Partial<Responsible>): Responsible => ({
@@ -23,6 +30,35 @@ const months = [
   { planId: "p27", month: "2027-03-01", serviceSectionId: "s-cla" },
   { planId: "p27", month: "2027-04-01", serviceSectionId: "s-alc" },
 ];
+
+describe("data da preparação", () => {
+  const task = {
+    kind: "evento" as const,
+    cadence: "mensal" as const,
+    dateText: "01–05.02 (data a escolher)",
+    dueOn: null,
+    eventStartsOn: "2027-01-05",
+    eventEndsOn: "2027-01-08",
+    eventRegistrationUntil: null,
+  };
+
+  it("mostra a data atual do evento mesmo com a data antiga importada em texto", () => {
+    expect(taskDateLabel(task, 2027)).toBe("5-8.1");
+    expect(taskDateLabel({ ...task, eventStartsOn: "2027-03-02", eventEndsOn: "2027-03-04" }, 2027)).toBe("2-4.3");
+  });
+
+  it("usa o rótulo escolhido na preparação e volta à data do evento quando ele é apagado", () => {
+    expect(taskDateLabel({ ...task, eventDateLabel: "Primeira semana de janeiro" }, 2027)).toBe(
+      "Primeira semana de janeiro",
+    );
+    expect(taskDateLabel({ ...task, eventDateLabel: null }, 2027)).toBe("5-8.1");
+  });
+
+  it("preserva o texto do prazo próprio e o de ações desvinculadas", () => {
+    expect(taskDateLabel({ ...task, dueOn: "2027-01-04", dateText: "Até 4.1" }, 2027)).toBe("Até 4.1");
+    expect(taskDateLabel({ ...task, eventStartsOn: null, eventEndsOn: null }, 2027)).toBe(task.dateText);
+  });
+});
 
 describe("tema do evento no acompanhamento", () => {
   it("mostra o tema da edição sem alterar o nome compacto na grade", () => {

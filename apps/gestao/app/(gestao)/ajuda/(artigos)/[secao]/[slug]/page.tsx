@@ -1,43 +1,44 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { IconListCheck } from "@tabler/icons-react";
-import { SectionCard } from "@geas/ui/components/section-card";
-import { PopToc } from "@/components/pops/pop-toc";
-import { GestaoHeader } from "@/components/shell/gestao-header";
+import { WikiToc } from "@/components/wiki/wiki-toc";
+import { HELP_PATH, POPS_PATH, helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
 import { dateBR } from "@/lib/format";
-import { POP_MODULE_LABELS, type PopMeta } from "@/lib/pops";
+import { helpSectionLabel, helpSectionOf, type PopMeta } from "@/lib/pops";
 import { pageMember } from "@/lib/server/session";
-import { getPop } from "@/lib/server/pops";
+import { getHelpArticle } from "@/lib/server/pops";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ secao: string; slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const pop = await getPop((await params).slug);
-  return { title: `${pop ? [pop.code, pop.title].filter(Boolean).join(" – ") : "Procedimento"} · GEAS Gestão` };
+  const { secao, slug } = await params;
+  const pop = await getHelpArticle(secao, slug);
+  return { title: `${pop ? [pop.code, pop.title].filter(Boolean).join(" – ") : "Artigo"} · GEAS Gestão` };
 }
 
-/**
- * Um POP: o Markdown de `content/pops/<slug>.md` renderizado no servidor (lib/pops.ts). Ficha (responsável, execução,
- * datas, aprovação) no cabeçalho; texto com índice "Nesta página" ao lado no desktop e "Ir para o passo…" no celular.
- */
-export default async function PopPage({ params }: Props) {
+/** Artigo da Ajuda com um índice lateral e, nos POPs, a ficha do procedimento. */
+export default async function HelpArticlePage({ params }: Props) {
   const member = await pageMember();
-  const { slug } = await params;
-  const pop = await getPop(slug);
+  const { secao, slug } = await params;
+  const pop = await getHelpArticle(secao, slug);
   if (!pop) notFound();
-  // índice só quando ajuda: textos curtos (até duas seções) dispensam
-  const toc = pop.toc.length > 2 ? pop.toc : [];
+  const toc = pop.toc;
+  const section = helpSectionOf(pop);
+  if (secao === "pops" && section !== PROCEDURES_SECTION) {
+    permanentRedirect(helpArticlePath(section, slug));
+  }
+  const sectionHref = section === PROCEDURES_SECTION ? POPS_PATH : `${HELP_PATH}#${section}`;
 
   return (
-    <div className="shell">
-      <GestaoHeader current={`/pops/${slug}`} member={member} />
-      {/* coluna única centrada: texto (35rem) + índice (16rem) */}
-      <PageBody className="geas-pop-page mx-auto max-w-[calc(58rem+2rem)]">
+    <PageBody
+      className={`geas-wiki-article min-w-0 !px-0 lg:!px-6 xl:!px-8 ${toc.length ? "xl:grid-cols-[minmax(0,1fr)_clamp(10rem,15vw,14rem)] xl:gap-6" : ""}`}
+    >
+      <div className="mx-auto w-full max-w-[52rem] min-w-0">
         <PageHeader
           title={
             pop.code ? (
@@ -52,7 +53,11 @@ export default async function PopPage({ params }: Props) {
               pop.title
             )
           }
-          crumbs={[{ label: "Procedimentos", href: "/pops" }, { label: pop.title }]}
+          crumbs={[
+            { label: "Ajuda", href: HELP_PATH },
+            { label: helpSectionLabel(section), href: sectionHref },
+            { label: pop.title },
+          ]}
           description={pop.summary}
           actions={
             pop.wizard && wizardAllowed(pop, member) ? (
@@ -64,26 +69,23 @@ export default async function PopPage({ params }: Props) {
         >
           <PopFacts pop={pop} />
         </PageHeader>
-        <SectionCard className="geas-pop-sheet grid lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="min-w-0 px-5 py-5 sm:px-8 sm:py-6">
-            {toc.length > 0 && <PopToc items={toc} variant="inline" />}
-            {/* HTML gerado do Markdown do repositório, sem HTML cru (renderPop) */}
-            <article className="geas-prose" dangerouslySetInnerHTML={{ __html: pop.html }} />
-          </div>
-          {toc.length > 0 && <PopToc items={toc} variant="side" />}
-        </SectionCard>
-      </PageBody>
-    </div>
+        {toc.length > 0 && <WikiToc items={toc} variant="inline" />}
+        {/* HTML gerado do Markdown do repositório, sem HTML cru (renderPop) */}
+        <article className="geas-prose mt-8" dangerouslySetInnerHTML={{ __html: pop.html }} />
+      </div>
+      {toc.length > 0 && <WikiToc items={toc} variant="side" />}
+    </PageBody>
   );
 }
 
-/** O assistente escreve no módulo do POP: só aparece para quem escreve nele. */
+/** O botão depende da permissão no módulo de destino do assistente. */
 function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMember>>) {
-  if (pop.module === "associados") return member.associates.canWrite;
-  if (pop.module === "financeiro") return member.finance.canWrite;
-  if (pop.module === "inventario") return member.inventory.canWrite;
-  if (pop.module === "acoes") return member.tasks.canWrite;
-  return true;
+  const destination = pop.wizard?.split("/")[1];
+  if (destination === "associados") return member.associates.canWrite;
+  if (destination === "financeiro") return member.finance.canWrite;
+  if (destination === "inventario") return member.inventory.canWrite;
+  if (destination === "acoes") return member.tasks.canWrite;
+  return false;
 }
 
 /** Ficha do procedimento: o que o .docx trazia no quadro do topo, sem repetir no texto. */
@@ -92,7 +94,6 @@ function PopFacts({ pop }: { pop: PopMeta }) {
   if (pop.owner) facts.push(["Responsável", pop.owner]);
   if (pop.execution) facts.push(["Execução", pop.execution]);
   if (pop.local) facts.push(["Local", pop.local]);
-  if (!pop.code) facts.push(["Módulo", POP_MODULE_LABELS[pop.module]]);
   if (pop.created)
     facts.push([
       "Criação",
@@ -124,7 +125,7 @@ function PopFacts({ pop }: { pop: PopMeta }) {
   const refsLabel = pop.references && pop.glossary ? "Referências e siglas" : pop.references ? "Referências" : "Siglas";
 
   return (
-    <div className="geas-pop-facts grid gap-3">
+    <div className="geas-pop-facts mt-5 grid gap-3 border-y py-4">
       {facts.length > 0 && (
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
           {facts.map(([label, value]) => (

@@ -19,7 +19,9 @@ export async function tasksContext(member: Member, year?: string | null) {
   ]);
   const wanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
   const plan = catalog.choosePlan(plans, today, wanted);
-  const planEvents = plan ? await events.list(db, groupId, { planId: plan.id }) : [];
+  const [planEvents, months] = plan
+    ? await Promise.all([events.list(db, groupId, { planId: plan.id }), catalog.planMonths(db, plan.id)])
+    : [[], []];
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
   // áreas já vêm na ordem de Configurações › Áreas (position, name)
   const areaRank = new Map(areas.map((area, index) => [area.id, index]));
@@ -40,6 +42,8 @@ export async function tasksContext(member: Member, year?: string | null) {
     organizers,
     groupRowColor,
     events: planEvents,
+    /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"); o diálogo do evento liga e desliga. */
+    superSaturdays: Object.fromEntries(months.flatMap((m) => (m.superSaturday ? [[m.month, m.superSaturday]] : []))),
     branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
     scouterBranchOf: (associateId: string) => scouterBranches.get(associateId) ?? null,
     /** Posição da área em Configurações › Áreas (ordem dos grupos de responsável no Acompanhamento). */

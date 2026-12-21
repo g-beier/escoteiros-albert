@@ -128,6 +128,8 @@ export default async function MonthPage({
     events: ctx.events,
     organizers: ctx.organizers,
     today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.tasks.canReview,
   };
 
   return (

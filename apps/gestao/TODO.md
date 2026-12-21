@@ -1,16 +1,19 @@
 # TO DO
 
-## POPs com assistente
-
-Feito para o POP 01 (Inscrição de jovens, `/associados/inscricao`, 2026-12-17): andamento salvo em
-`associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Próximos: POP 02 e 03,
-cada um com o seu assistente quando o procedimento gravar algo no app (texto puro não precisa).
+**Prioridades em 2026-12-18:** Ações (Indicadores, Origem e Plano de Grupo) e conferência anual do
+Inventário. O Gestão já está no ar no Azure e o Financeiro está funcionando bem. O acompanhamento operacional
+fica no [plano do Azure](../../.azure/deployment-plan.md).
 
 ## Doc 02 – Plano de Grupo (módulo Ações)
 
 Caminho do Indaba: indicadores → avaliações → diagnóstico coletivo → metas (trienais) → ações
 (anuais, o Ações de hoje). Referências: `~/Dev/gepack/docs` (PRODUCT, DOMAIN_MODEL, GLOSSARY,
 `reference/indicators.csv`) e github.com/g-beier/planejamento-geas (`schema.sql`).
+
+**Origem na lista de Ações.** Em `/acoes/lista`, oferecer agrupamento por origem ao lado de Mês,
+Tipo e Responsável. Mostrar etiquetas na linha e usar o código nas origens de indicador. Uma ação com
+várias origens aparece em cada grupo correspondente. Considerar indicadores, calendário e documentos
+como o Doc 01 junto com a evolução de `task_origins`.
 
 1. **Indicadores por grupo (CRUD)** — catálogo do gepack (116, áreas Valores … Crescimento,
    `merged_codes`, dados de apoio) vira a base global; cada grupo recebe a sua cópia editável
@@ -50,7 +53,21 @@ Ações (Colaborador posta e comenta; Editor seleciona indicadores, conduz diagn
 edita indicadores e aprova o plano); regras puras em `lib/tasks/group-plan.ts`; pgTAP + e2e; atualizar
 `docs/acoes/modelo.md` ("Fora por ora") e CLAUDE.md.
 
-## Frequência (módulo Associados)
+## Conferência anual (módulo Inventário)
+
+Entregar antes da contagem de 2027. O Editor abre a conferência e os Colaboradores registram divergências
+de quantidade e condição, que viram ajustes. Manter o histórico anual, incluindo as contagens de 2024–2026.
+A folha de conferência em PDF já existe. [Backlog do Inventário](docs/inventario/BACKLOG.md#passo-4--conferência-anual-antes-da-contagem-de-2027).
+
+## Outras pendências
+
+### POPs com assistente
+
+Feito para o POP 01 (Inscrição de jovens, `/associados/inscricao`, 2026-12-17): andamento salvo em
+`associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Próximos: POP 02 e 03,
+cada um com o seu assistente quando o procedimento gravar algo no app (texto puro não precisa).
+
+### Frequência (módulo Associados)
 
 Substitui as planilhas "Controle de frequência dos jovens" e "… de adultos". Lançam e revisam os Editores do
 Associados (DME, presidente, administrativo…); chefes não marcam. `/associados/frequencia/jovens|adultos`, ano no

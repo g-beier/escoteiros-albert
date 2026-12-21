@@ -73,12 +73,19 @@ export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
     month: string;
     service_section_id: string | null;
     notes: string | null;
+    super_saturday: string | null;
   }>(
     db,
     (sql) =>
-      sql`select month, service_section_id, notes from public.task_plan_months where plan_id = ${planId} order by month`,
+      sql`select month, service_section_id, notes, super_saturday from public.task_plan_months
+          where plan_id = ${planId} order by month`,
   );
-  return list.map((m) => ({ month: m.month, serviceSectionId: m.service_section_id, notes: m.notes }));
+  return list.map((m) => ({
+    month: m.month,
+    serviceSectionId: m.service_section_id,
+    notes: m.notes,
+    superSaturday: m.super_saturday,
+  }));
 }
 
 /** Seção de serviço de cada mês de todos os planos do grupo (para o responsável "Seção de serviço"). */
@@ -111,15 +118,43 @@ export async function savePlan(
   });
 }
 
-/** Meses do plano alterados juntos (seção de serviço e observação; vazios apagam), numa transação. */
+/** Meses do plano alterados juntos (seção de serviço, supersábado e observação; vazios apagam), numa transação. */
 export async function savePlanMonths(
   db: Db,
   planId: string,
-  months: { month: string; serviceSectionId: string | null; notes: string }[],
+  months: { month: string; serviceSectionId: string | null; notes: string; superSaturday: string | null }[],
 ) {
   await rpc(db, "task_plan_months_save", {
     p_plan_id: planId,
-    p_months: months.map((m) => ({ month: m.month, service_section_id: m.serviceSectionId, notes: m.notes })),
+    p_months: months.map((m) => ({
+      month: m.month,
+      service_section_id: m.serviceSectionId,
+      notes: m.notes,
+      super_saturday: m.superSaturday,
+    })),
+  });
+}
+
+/**
+ * Liga ou desliga o supersábado do mês num dia (o evento que começa num sábado). Ligar troca o do mês (um por mês);
+ * desligar só tira se o do mês for este dia. Só Editor (`task_plan_month_save`).
+ */
+export async function setSuperSaturday(db: Db, planId: string, day: string, on: boolean) {
+  await rpc(db, "task_plan_super_saturday_set", { p_plan_id: planId, p_day: day, p_on: on });
+}
+
+/**
+ * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só Editor
+ * (`task_plan_month_save`).
+ */
+export async function setServiceSection(db: Db, planId: string, month: string, sectionId: string | null) {
+  const current = (await planMonths(db, planId)).find((m) => m.month === month);
+  await rpc(db, "task_plan_month_save", {
+    p_plan_id: planId,
+    p_month: month,
+    p_service_section_id: sectionId,
+    p_notes: current?.notes ?? null,
+    p_super_saturday: current?.superSaturday ?? null,
   });
 }
 

@@ -1,19 +1,21 @@
-# Plano até colocar o Gestão no ar
+# Plano do Gestão
 
-Revisto em 2026-11-23 com o Diretor-presidente. Junta o que falta antes da produção; os planos por módulo
-(`apps/gestao/BACKLOG.md`, `apps/gestao/docs/inventario/BACKLOG.md`, `apps/gestao/docs/associados/plano.md`) seguem
-valendo para o que fica depois. Infra e Azure: `.azure/deployment-plan.md`.
+Atualizado em 2026-12-18. O Gestão já está no ar no Azure, em
+[app.escoteirosalbert.com.br](https://app.escoteirosalbert.com.br), e o Financeiro está funcionando bem.
+O acompanhamento operacional fica no [plano do Azure](../.azure/deployment-plan.md).
 
-## Ordem
+## Próximas frentes
 
-1. **Papéis** (seção 1): feito.
-2. **Importação de associados por CSV** (seção 2): feito.
-3. **Importação do inventário por CSV** (seção 3): feito.
-4. **Vida escoteira** (seção 4): feito, com a importação (009) e os avisos de estrela aos chefes no Início (026).
-5. **Ir ao ar** (seção 5): tela de consentimento do Google (página `/privacidade` pronta), Azure, domínio
-   `app.escoteirosalbert.com.br`, carga real pelos CSVs, uso pela diretoria em paralelo às planilhas.
-6. **Antes da contagem de 2027**: conferência anual no Inventário (Passo 4 do backlog do inventário; a folha impressa
-   já existe).
+- **Ações — Indicadores, Origem e Plano de Grupo (Doc 02).** Catálogo editável de indicadores por grupo,
+  origens visíveis e agrupáveis na lista de ações, e ciclo trienal que liga avaliação, diagnóstico e metas às
+  ações anuais. Escopo no [TODO do Gestão](../apps/gestao/TODO.md#doc-02--plano-de-grupo-módulo-ações).
+- **Inventário — Conferência anual.** Implementar o processo no app antes da contagem de 2027. A folha
+  impressa já existe. Escopo no [backlog do Inventário](../apps/gestao/docs/inventario/BACKLOG.md#passo-4--conferência-anual-antes-da-contagem-de-2027).
+
+## Base entregue
+
+- Papéis (seção 1), importação de associados e inventário (seções 2 e 3) e Vida Escoteira (seção 4).
+- Azure e domínio configurados (seção 5).
 
 Entrou também, fora da lista (2026-11-26): ações em lote, importação, agrupamento de lançamentos e papel Administrador
 no Financeiro (012–015), situações de controle que seguem o público (016), edição em lote, ordem manual e folha de
@@ -27,7 +29,7 @@ funções auditadas (026).
 
 Módulo Ações (Programa de Grupo, Doc 04) entrou em 2026-12-01 (031–034; `apps/gestao/docs/acoes/modelo.md`).
 
-Fora por ora: papel Secretaria/bloqueio da tesouraria no Associados, empréstimos, registro UEB e integrações financeiras.
+No backlog dos módulos ficam empréstimos, registro UEB, integrações financeiras e a proposta de papel Secretaria.
 
 ## 1. Papéis
 
@@ -151,19 +153,16 @@ fora seguindo `apps/gestao/docs/importacao.md`). Avisos de estrela aos chefes no
 Associados vê as estrelas a entregar dos jovens das suas seções, como os aniversários e as transições
 (`associates_section_star_rows`, só os dados que a conta usa).
 
-## 5. Ir ao ar
+## 5. Operação no Azure
 
-Passos e estado em `.azure/deployment-plan.md` (etapa 1 feita; etapas 2 a 5 pendentes, nada criado no Azure).
+O aplicativo está no ar com domínio próprio e o Financeiro está funcionando bem, conforme a atualização
+de 2026-12-18. O [plano do Azure](../.azure/deployment-plan.md#7-execution-checklist) mantém o registro das
+verificações operacionais e do corte de dados, incluindo alertas, restauração do backup e saldos de abertura de 2027.
 
-- **Azure:** ativar o crédito Nonprofit, login, conferir assinatura, políticas e cotas (etapa 2); provisionar (etapa 3);
-  homologar com dados fictícios e testar o restore do backup (etapa 4); corte (etapa 5).
-- **Google:** publicar a tela de consentimento OAuth (página `/privacidade` pronta).
-- **Domínio:** `app.escoteirosalbert.com.br`, certificado, CORS do Blob.
-- **Carga real:** `npm run associates:csv` e `inventory:csv` nas planilhas do grupo, vida escoteira e lançamentos
-  convertidos seguindo `apps/gestao/docs/importacao.md`, conferidos na pré-visualização de `/importar`. Os CSVs nunca
-  entram no repositório.
-- **Antes do corte:** cobrir com testes os ajustes da etapa 0 (troca de conta no recadastro, renovação do cookie,
-  redirects com `appUrl()`), que entraram sem testes.
+Para a carga real, o procedimento documentado usa `npm run associates:csv` e `npm run inventory:csv`.
+Vida escoteira e lançamentos seguem o [contrato de importação](../apps/gestao/docs/importacao.md).
+Conferir os arquivos na pré-visualização de `/importar` e mantê-los fora do repositório.
 
-Perguntas em aberto: quem administra o DNS de `escoteirosalbert.com.br`; quem é o contato principal do crédito
-Nonprofit; movimentações de material por ano.
+Itens registrados no plano anterior cujo estado ainda precisa ser confirmado incluem a publicação da tela
+de consentimento do Google e os testes da etapa 0 (troca de conta no recadastro, renovação do cookie e
+redirecionamentos com `appUrl()`).

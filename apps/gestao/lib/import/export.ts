@@ -825,7 +825,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       e.location,
       e.theme,
       sectionNames(e.sectionIds),
-      yesNo(e.highlight),
+      yesNo(e.superSaturday),
       showDate(e.registrationUntil),
       e.link,
       yesNo(e.attendance),
@@ -877,6 +877,7 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         showDate(t.startsOn),
         showDate(t.dueOn),
         t.dateText,
+        t.kind === "evento" ? (t.eventDateLabel ?? "") : "",
         t.months.join(";"),
         sectionNames(t.sectionIds),
         t.origins,
@@ -913,13 +914,14 @@ export function taskPlanCsv(extra: StateTasksExtra, sections: ExportSection[]): 
   for (const plan of extra.plans) {
     const months = extra.months.filter((month) => month.year === plan.year);
     const planCells = [plan.title, showDate(plan.startsOn), showChoice(PLAN_STATUS_CHOICES, plan.status), plan.notes];
-    if (!months.length) rows.push([String(plan.year), ...planCells, "", "", ""]);
+    if (!months.length) rows.push([String(plan.year), ...planCells, "", "", "", ""]);
     months.forEach((month, index) =>
       rows.push([
         String(plan.year),
         ...(index === 0 ? planCells : ["", "", "", ""]),
         showDate(month.month).slice(3),
         month.serviceSectionId ? (sectionName.get(month.serviceSectionId) ?? "") : "",
+        showDate(month.superSaturday),
         month.notes,
       ]),
     );

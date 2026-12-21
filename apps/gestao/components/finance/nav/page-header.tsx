@@ -31,10 +31,10 @@ export function EntryViewTabs({ current, hrefs }: { current: EntryView; hrefs?: 
   );
 }
 
-/** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/pops/conciliar-o-mes.md`). */
+/** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/ajuda/financeiro/conciliar-o-mes.md`). */
 export function HowItWorks() {
   return (
-    <Link href="/pops/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+    <Link href="/ajuda/financeiro/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
       <IconHelpCircle data-icon="inline-start" aria-hidden /> Como funciona?
     </Link>
   );

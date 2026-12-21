@@ -591,6 +591,7 @@
   "o_rateio_tem_itens_vendidos_altere_pelo_formulario_do": "O rateio “{1}” tem itens vendidos: altere pelo formulário do lançamento",
   "o_registro_ja_e_definitivo": "O registro já é definitivo",
   "o_reingresso_nao_pode_ser_antes_do_ultimo_desligamento": "O reingresso não pode ser antes do último desligamento ({1})",
+  "o_supersabado_deve_ser_um_sabado_do_mes": "O supersábado deve ser um sábado do próprio mês",
   "o_termino_da_funcao_nao_pode_ser_futuro": "O término da função não pode ser futuro",
   "o_termino_nao_pode_ser_antes_do_inicio": "O término não pode ser antes do início ({1})",
   "o_total_do_lancamento_precisa_ser_igual_ao_valor_da_linha_do": "O total do lançamento precisa ser igual ao valor da linha do extrato",

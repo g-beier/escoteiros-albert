@@ -74,15 +74,15 @@ Modelo e vocabulário em `docs/modelo.md`.
 
 ## Próximos
 
-### Lojinha: entrega gratuita (fora do go-live)
-
-- Entrega gratuita (Acolhida, distintivos) registrada no Inventário, com o associado opcional.
-
-### Empréstimo e devolução (fora do go-live)
-
-- Material que sai da sede e volta (não a retirada definitiva, que é baixa). Decidir antes de codar: quem leva (associado ou texto livre), prazo, se o emprestado continua contando na divisão (proposta: sim, com selo "emprestado"), e se material de atividade do calendário continua sem registro. Proposta: tabela `inventory_loans`, tipos de movimento `emprestimo`/`devolucao`, as duas ações no registro rápido e a lista "Emprestados".
-
 ### Passo 4 — Conferência anual (antes da contagem de 2027)
 
 - Processo aberto pelo Editor; os Colaboradores lançam divergências de quantidade e de condição, que viram ajustes.
   Histórico das contagens anuais (inclui 2024–2026 da planilha). A folha impressa já existe; falta o processo no app.
+
+### Lojinha — entrega gratuita (backlog)
+
+- Entrega gratuita (Acolhida, distintivos) registrada no Inventário, com o associado opcional.
+
+### Empréstimo e devolução (backlog)
+
+- Material que sai da sede e volta (não a retirada definitiva, que é baixa). Decidir antes de codar: quem leva (associado ou texto livre), prazo, se o emprestado continua contando na divisão (proposta: sim, com selo "emprestado"), e se material de atividade do calendário continua sem registro. Proposta: tabela `inventory_loans`, tipos de movimento `emprestimo`/`devolucao`, as duas ações no registro rápido e a lista "Emprestados".

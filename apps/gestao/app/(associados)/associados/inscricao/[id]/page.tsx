@@ -89,7 +89,7 @@ export default async function EnrollmentPage({
             { label: title },
           ]}
           actions={
-            <Link href="/pops/inscricao-de-jovens" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/ajuda/pops/inscricao-de-jovens" className={buttonVariants({ variant: "outline" })}>
               Ver o POP 01
             </Link>
           }

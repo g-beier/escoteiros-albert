@@ -272,6 +272,48 @@ test("o calendário mantém as três linhas do cabeçalho durante a rolagem", as
   }
 });
 
+test("Editor marca o supersábado e a seção de serviço pelo menu do sábado", async ({ page }) => {
+  const SERVICE = uniqueName("Alcateia serviço");
+  psql(`insert into public.sections(group_id, branch, name) values (${group}, 'lobinho', ${literal(SERVICE)});`);
+  try {
+    // primeiro sábado do mês do evento (dentro do plano, que começa em janeiro)
+    const first = new Date(`${eventMonth}-01T12:00:00Z`);
+    first.setUTCDate(1 + ((6 - first.getUTCDay() + 7) % 7));
+    const saturday = first.toISOString().slice(0, 10);
+    const planMonth = (column: string) =>
+      psql(`select coalesce(${column}::text, '') from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
+            where p.group_id = ${group} and p.year = ${year} and m.month = '${eventMonth}-01';`);
+    await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
+    const cell = page.locator(`[data-plan-day="${saturday}"]`);
+    await cell.click({ button: "right" });
+    await page.getByRole("menuitemcheckbox", { name: "Supersábado" }).click();
+    await expect(page.getByText("Supersábado marcado.")).toBeVisible();
+    expect(planMonth("m.super_saturday")).toBe(saturday);
+    await expect(cell).toHaveAttribute("title", /Supersábado/);
+
+    await cell.click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Seção de serviço de / }).hover();
+    await page.getByRole("menuitemradio", { name: SERVICE }).click();
+    await expect(page.getByText("Seção de serviço salva.")).toBeVisible();
+    expect(planMonth("m.service_section_id")).not.toBe("");
+    // trocar a seção mantém o supersábado do mês
+    expect(planMonth("m.super_saturday")).toBe(saturday);
+    await expect(page.getByRole("table", { name: "Calendário" })).toContainText(SERVICE);
+
+    await cell.click({ button: "right" });
+    await expect(page.getByRole("menuitemcheckbox", { name: "Supersábado" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemcheckbox", { name: "Supersábado" }).click();
+    await expect(page.getByText("Supersábado desmarcado.")).toBeVisible();
+    expect(planMonth("m.super_saturday")).toBe("");
+    expect(planMonth("m.service_section_id")).not.toBe("");
+  } finally {
+    psql(`
+      update public.task_plan_months m set service_section_id = null, super_saturday = null from public.task_plans p
+      where p.id = m.plan_id and p.group_id = ${group} and p.year = ${year} and m.month = '${eventMonth}-01';
+      update public.sections set active = false where group_id = ${group} and name = ${literal(SERVICE)};`);
+  }
+});
+
 test("filtra eventos por texto, órgão e datas", async ({ page }) => {
   await page.goto(`/acoes/eventos?ano=${year}`);
   const event = page.getByRole("row", { name: /E2E Acampamento de teste/ });
@@ -341,6 +383,10 @@ test("quem só consulta as Ações não cadastra nem marca", async ({ browser })
   await expect(page.getByRole("button", { name: "Novo", exact: true })).toHaveCount(0);
   // as células só mostram a marca, sem botão para marcar
   await expect(card.getByRole("button")).toHaveCount(0);
+  // o Calendário não oferece o menu do sábado (supersábado, seção de serviço)
+  await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
+  await expect(page.getByRole("table", { name: "Calendário" })).toBeVisible();
+  await expect(page.locator("[data-plan-day]")).toHaveCount(0);
   await page.context().close();
 });
 
@@ -509,7 +555,7 @@ test("excluir evento permite desvincular uma ação e excluir outra", async ({ p
   await expect(page).toHaveURL(/\/acoes\/lista$/);
 });
 
-test("excluir acompanhamento conserva o evento", async ({ page }) => {
+test("excluir a ação de preparação conserva o evento com o acompanhamento desmarcado", async ({ page }) => {
   await page.goto(`/acoes/eventos?ano=${year}`);
   await page.getByRole("button", { name: "Novo", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Novo cadastro" });
@@ -523,14 +569,18 @@ test("excluir acompanhamento conserva o evento", async ({ page }) => {
   const event = page.getByRole("row", { name: /E2E Evento preservado/ });
   const menu = event.getByRole("button", { name: "Mais ações de E2E Evento preservado" });
   await menu.click();
-  await page.getByRole("menuitem", { name: "Excluir acompanhamento…" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir acompanhamento", exact: true }).click();
-  await expect(page.getByText("Ação excluída.").last()).toBeVisible();
+  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
+  await page.getByRole("link", { name: "Acompanhar preparação" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Preparação do evento preservado" })).toBeVisible();
+  await page.getByRole("button", { name: "Excluir ação", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir ação", exact: true }).click();
+  await expect(page).toHaveURL(/\/acoes\/lista$/);
+  await page.goto(`/acoes/eventos?ano=${year}`);
   await expect(event).toBeVisible();
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Iniciar acompanhamento…" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Ver ações", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Ações de E2E Evento preservado" })).toContainText(
-    "Este evento ainda não tem ações vinculadas.",
-  );
+  await page.getByRole("menuitem", { name: "Editar evento…" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar evento" });
+  await expect(edit.getByRole("checkbox", { name: "Acompanhar a preparação mês a mês" })).not.toBeChecked();
+  await expect(edit.getByLabel("Data (ou início)")).toHaveValue(eventDate);
 });

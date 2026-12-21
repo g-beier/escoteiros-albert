@@ -17,7 +17,7 @@ select is((select notes from public.task_plans where id = :'plan_id'),
   E'plano 1\nplano 2', 'observação do plano preserva linhas');
 select id as organizer_id from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_event_save(:'gid_a', null, :'plan_id', :'organizer_id', 'Evento multilinha', null, '2098-01-10',
-  null, null, null, null, false, null, null, false, E'evento 1\nevento 2', '{}') as event_id \gset
+  null, null, null, null, null, null, false, E'evento 1\nevento 2', '{}') as event_id \gset
 select is((select notes from public.task_events where id = :'event_id'),
   E'evento 1\nevento 2', 'observação do evento preserva linhas');
 select public.task_save(:'gid_a', null, :'plan_id', 'sem_data', 'unica', 'Ação multilinha', null, null, null,

@@ -2,7 +2,6 @@
 title: Inscrição de voluntários
 code: POP 03
 summary: "Ingresso de escotistas e dirigentes: entrevista, requisitos, registro, ATV de experiência, formação e decisão."
-module: associados
 owner: DME (Diretoria de Métodos Educativos)
 execution: "DME, DA, DF, DP, chefia e APF"
 local: "Atendimento administrativo e atividades do GEAS"

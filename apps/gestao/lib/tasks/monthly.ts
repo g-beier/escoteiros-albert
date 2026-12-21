@@ -200,6 +200,7 @@ export function monthCard(input: {
     const area = input.service(task.planId, columnMonth);
     return area ? { fill: taskFill(resolveService(task.responsibles, area), input.branchOf), label: area.label } : null;
   };
+  const eventFill = task.kind === "evento" && task.eventColor ? AREA_COLOR_FILL[task.eventColor] : null;
   const gridView = () => {
     const sections = task.sectionIds
       .map((id) => ({ id, branch: input.branchOf(id), name: input.sectionName(id) }))
@@ -247,13 +248,16 @@ export function monthCard(input: {
                 : "",
           sectionId: u.sectionId,
           associateId: u.associateId,
+          // ação de um evento com cor escolhida: a grade usa a cor do evento no Calendário (as seções, a sua)
           fill: u.sectionId
             ? sectionFill(input.branchOf(u.sectionId))
-            : u.kind === "grupo" && task.unit === "secao"
-              ? AREA_COLOR_FILL[input.groupRowColor ?? "azul"]
-              : scouterBranch
-                ? sectionFill(scouterBranch)
-                : null,
+            : eventFill
+              ? eventFill
+              : u.kind === "grupo" && task.unit === "secao"
+                ? AREA_COLOR_FILL[input.groupRowColor ?? "azul"]
+                : scouterBranch
+                  ? sectionFill(scouterBranch)
+                  : null,
         };
       }),
       cells: grid.cells.map((row) => row.map((c) => ({ ...c, text: cellText(c) }))),

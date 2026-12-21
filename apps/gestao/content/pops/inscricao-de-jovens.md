@@ -2,7 +2,6 @@
 title: Inscrição de jovens
 code: POP 01
 summary: "Da primeira visita ao registro definitivo de um jovem: triagem, documentos, registro, finanças e acolhida."
-module: associados
 owner: DA (Diretoria Administrativa)
 execution: "DA, DME, DF e chefia de seção"
 local: "Atendimento administrativo do GEAS"

@@ -23,6 +23,7 @@ import {
   type PlannedFile,
   type RowAction,
 } from "@/lib/import/plan";
+import { weekday } from "@/lib/tasks/dates";
 import { AREA_COLORS } from "@/lib/tasks/model";
 
 /**
@@ -119,6 +120,10 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (seen.has(key)) errors.push(`mesmo ${month ? "mês" : "ano"} da linha ${seen.get(key)}`);
     const service = str(v, "service") ? sectionRef(ctx, str(v, "service")!, errors) : undefined;
     if (service && service.branch === "adulto") errors.push("seção de serviço precisa ser de jovens");
+    const superSaturday = str(v, "superSaturday");
+    if (superSaturday && !month) errors.push("supersábado precisa do mês");
+    else if (superSaturday && month && (!superSaturday.startsWith(month.slice(0, 8)) || weekday(superSaturday) !== 6))
+      errors.push("supersábado: um sábado do próprio mês");
     const label = month ? showDate(month).slice(3) : String(year ?? `linha ${row.line}`);
     if (errors.length || year === undefined) {
       plan.rows.push(errorRow(row, label, errors));
@@ -139,6 +144,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
     compare("observação do plano", current?.notes ?? "", str(v, "planNotes"));
     if (month) {
       compare("seção de serviço", sectionNameOf(ctx, currentMonth?.serviceSectionId ?? null), service?.name);
+      compare("supersábado", showDate(currentMonth?.superSaturday), superSaturday && showDate(superSaturday));
       compare("observação do mês", currentMonth?.notes ?? "", str(v, "notes"));
     }
     const action: RowAction =
@@ -156,6 +162,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
         ...(str(v, "planNotes") ? { planNotes: str(v, "planNotes") } : {}),
         ...(month ? { month } : {}),
         ...(service ? (service.id ? { serviceId: service.id } : { service: service.name }) : {}),
+        ...(superSaturday ? { superSaturday } : {}),
         ...(str(v, "notes") ? { notes: str(v, "notes") } : {}),
       });
   }

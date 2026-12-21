@@ -60,6 +60,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     events: ctx.events,
     organizers: ctx.organizers,
     today: ctx.today,
+    superSaturdays: ctx.superSaturdays,
+    canManagePlan: member.tasks.canReview,
   };
   return (
     <div className="shell">

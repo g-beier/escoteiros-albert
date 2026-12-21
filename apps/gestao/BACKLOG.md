@@ -1,5 +1,7 @@
 # Backlog
 
+Em 2026-12-18, o Financeiro está funcionando bem. As próximas frentes do Gestão estão no [TODO](TODO.md).
+
 ## Concluído (2026-11-11)
 
 - Modelo: linha do extrato com data, forma de pagamento (lista), pasta (documento arquivado) e total; rateio com rubrica, valor, descrição e associado (lista).
@@ -173,12 +175,10 @@ Decidido (2026-11-12):
 
 ## Próximos
 
-### Ações — lista agrupada por origem (pedido em 2026-12-18)
+### Ações — Indicadores, Origem e Plano de Grupo
 
-- `/acoes/lista`: agrupar por **origem** (`task_origins`: indicador, calendário, documento como o Doc 01…), ao lado de
-  Mês, Tipo e Responsável. Como uma ação pode ter várias origens (igual aos responsáveis), ela aparece em cada grupo, e a
-  origem vira etiquetas na linha (como os responsáveis), com os indicadores pelo código. Pensar junto com o Doc 02
-  (indicadores do Plano de Grupo, `TODO.md`).
+O agrupamento por origem em `/acoes/lista` faz parte desta frente. O escopo está no
+[TODO do Gestão](TODO.md#doc-02--plano-de-grupo-módulo-ações).
 
 ### D — Contabilidade (aguarda o contador)
 
