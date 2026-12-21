@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { IconCalendarEvent } from "@tabler/icons-react";
 import { toast } from "sonner";
 import {
   ContextMenu,
@@ -75,7 +76,9 @@ export function TimelineDayMenu({
         {day && month && (
           <>
             <ContextMenuGroup>
-              <ContextMenuLabel>
+              {/* título do menu, não uma ação: faixa neutra encostada no topo, como o cabeçalho das tabelas */}
+              <ContextMenuLabel className="-mx-1 -mt-1 mb-1 flex items-center gap-2 rounded-t-lg border-b bg-muted px-3 py-2 font-semibold text-foreground">
+                <IconCalendarEvent aria-hidden className="size-3.5 text-muted-foreground" />
                 Sábado, {Number(day.slice(8, 10))} de {monthName(month).toLowerCase()}
               </ContextMenuLabel>
               <ContextMenuCheckboxItem
