@@ -3,7 +3,7 @@ begin;
 
 -- novas colunas no retorno: precisa recriar
 drop function if exists public.attendance_adult_areas(uuid);
-CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid, members_from text, section_id uuid, member_position integer, member_order uuid[])
+CREATE OR REPLACE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid, members_from text, section_id uuid, member_position integer, member_order uuid[])
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$

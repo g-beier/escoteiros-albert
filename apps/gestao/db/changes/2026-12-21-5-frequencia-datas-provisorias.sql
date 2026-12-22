@@ -1,6 +1,6 @@
 begin;
 
-create function public.attendance_provisional_sessions(p_group_id uuid, p_year integer)
+create or replace function public.attendance_provisional_sessions(p_group_id uuid, p_year integer)
 returns table(id uuid, label text, event_id uuid, provisional_day date)
 language sql stable security definer set search_path to ''
 as $$

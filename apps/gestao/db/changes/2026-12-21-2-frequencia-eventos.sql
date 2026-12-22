@@ -1,13 +1,15 @@
+-- Frequência dos adultos ligada a eventos do Ações e previsão de presença (respostas por adulto e revisão ao remarcar).
 begin;
 
 alter table public.attendance_sessions
   alter column day drop not null,
-  add column event_id uuid unique references public.task_events(id) on delete set null,
-  add column event_year integer,
-  add column date_revision integer not null default 0,
+  add column if not exists event_id uuid unique references public.task_events(id) on delete set null,
+  add column if not exists event_year integer,
+  add column if not exists date_revision integer not null default 0,
+  drop constraint if exists attendance_sessions_date_check,
   add constraint attendance_sessions_date_check check (day is not null or event_year is not null);
 
-create table public.attendance_adult_forecasts (
+create table if not exists public.attendance_adult_forecasts (
   session_id uuid not null references public.attendance_sessions(id) on delete cascade,
   associate_id uuid not null references public.associates(id) on delete cascade,
   mark text not null check (mark in ('sim', 'nao')),
@@ -18,7 +20,7 @@ create table public.attendance_adult_forecasts (
 
 alter table public.attendance_adult_forecasts enable row level security;
 
-create function public.attendance_session_events(p_group_id uuid, p_year integer)
+create or replace function public.attendance_session_events(p_group_id uuid, p_year integer)
 returns table(id uuid, title text, day date, session_id uuid)
 language sql stable security definer set search_path to ''
 as $$
@@ -31,7 +33,7 @@ as $$
   order by e.starts_on, e.title, e.id;
 $$;
 
-create function public.attendance_session_link(p_group_id uuid, p_event_id uuid, p_session_id uuid)
+create or replace function public.attendance_session_link(p_group_id uuid, p_event_id uuid, p_session_id uuid)
 returns uuid
 language plpgsql security definer set search_path to ''
 as $$
@@ -78,7 +80,7 @@ begin
 end;
 $$;
 
-create function public.attendance_event_sync() returns trigger
+create or replace function public.attendance_event_sync() returns trigger
 language plpgsql security definer set search_path to ''
 as $$
 declare event_day date;
@@ -91,11 +93,11 @@ begin
 end;
 $$;
 
-create trigger attendance_event_sync
+create or replace trigger attendance_event_sync
 after update of starts_on, pending_fields, plan_id on public.task_events
 for each row execute function public.attendance_event_sync();
 
-create function public.attendance_session_date_changed() returns trigger
+create or replace function public.attendance_session_date_changed() returns trigger
 language plpgsql security definer set search_path to ''
 as $$
 begin
@@ -108,12 +110,12 @@ begin
 end;
 $$;
 
-create trigger attendance_session_date_changed
+create or replace trigger attendance_session_date_changed
 before update of day on public.attendance_sessions
 for each row when (old.day is distinct from new.day)
 execute function public.attendance_session_date_changed();
 
-create function public.attendance_forecast_set(p_group_id uuid, p_session_id uuid, p_associate_id uuid,
+create or replace function public.attendance_forecast_set(p_group_id uuid, p_session_id uuid, p_associate_id uuid,
   p_date_revision integer, p_mark text, p_note text) returns void
 language plpgsql security definer set search_path to ''
 as $$
@@ -155,7 +157,7 @@ begin
 end;
 $$;
 
-create function public.attendance_forecast_data(p_group_id uuid, p_year integer) returns jsonb
+create or replace function public.attendance_forecast_data(p_group_id uuid, p_year integer) returns jsonb
 language sql stable security definer set search_path to ''
 as $$
   with enabled as (select public.is_group_member(p_group_id) as ok),
@@ -191,7 +193,7 @@ as $$
   );
 $$;
 
-create function public.attendance_forecast_pending(p_group_id uuid) returns integer
+create or replace function public.attendance_forecast_pending(p_group_id uuid) returns integer
 language sql stable security definer set search_path to ''
 as $$
   select count(*)::integer

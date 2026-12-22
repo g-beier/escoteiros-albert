@@ -1,8 +1,9 @@
 # TO DO
 
 **Prioridades em 2026-12-18:** Ações (Indicadores, Origem e Plano de Grupo) e conferência anual do
-Inventário. O Gestão já está no ar no Azure e o Financeiro está funcionando bem. O acompanhamento operacional
-fica no [plano do Azure](../../.azure/deployment-plan.md).
+Inventário. O Gestão já está no ar no Azure e o Financeiro está funcionando bem. O corte para os dados reais
+(etapa 5) e as verificações operacionais que faltam (etapa 4) ficam no
+[plano do Azure](../../.azure/deployment-plan.md#7-execution-checklist).
 
 ## Doc 02 – Plano de Grupo (módulo Ações)
 
@@ -67,114 +68,15 @@ Feito para o POP 01 (Inscrição de jovens, `/associados/inscricao`, 2026-12-17)
 `associate_enrollments`, frontmatter `wizard:` põe "Iniciar assistente" na página do POP. Próximos: POP 02 e 03,
 cada um com o seu assistente quando o procedimento gravar algo no app (texto puro não precisa).
 
-### Frequência (módulo Associados)
+### Frequência e previsão de presença
 
-Substitui as planilhas "Controle de frequência dos jovens" e "… de adultos". Lançam e revisam os Editores do
-Associados (DME, presidente, administrativo…); chefes não marcam. `/associados/frequencia/jovens|adultos`, ano no
-seletor. Uma grade só para os dois: pessoas nas linhas (agrupadas em faixas coloridas), datas nas colunas, editada
-como planilha (selecionar + tecla; menos botões possível).
+Já em uso: regras e vocabulário em
+[Frequência e previsão de presença](docs/associados/modelo.md#frequência-e-previsão-de-presença). Falta:
 
-**Feito (1ª versão, para validar):** tabelas `attendance_*` e funções auditadas, grade com teclado/seleção/lote,
-barra da célula, sábado sem atividade por seção, lançamentos de adultos pelo calendário "Datas" (vários na mesma
-data, rótulo inclinado), percentual dos adultos, revisão escolhida, pgTAP `attendance.test.sql`.
+1. **Exportar tudo:** respostas da previsão, vínculos com eventos do Ações e lançamentos sem data (hoje ficam fora do
+   CSV; `lib/import/coverage.ts`).
+2. **Previsão no Registro rápido:** fila sem sinal (`/rapido/presenca` só responde com conexão).
+3. **Frequência dos adultos no Registro rápido**, por lançamento. A dos jovens já existe, com fila sem sinal.
+4. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
 
-- **Marcas.** Jovens: `OK` (O/P), `F`, `FJ` (J), `?` averiguar, `–` não estava (não conta falta: antes da entrada,
-  fora da seção, não era o público). Adultos: `SIM`, `NÃO`, `–`, em branco = a confirmar. `–` também quando não
-  há marca e a pessoa não estava no grupo/seção (sem diferença do digitado). Célula vazia (sem marca, a confirmar):
-  um ponto no centro, o lugar da marca na grade (tela e PDF).
-- **Jovens.** Seções empilhadas (`?ocultar=` esconde), uma coluna por sábado do ano, abre no mês atual. Seção = a da
-  data. Em transição o jovem aparece nas duas seções e pode ter marca nas duas (chave associado + seção + sábado).
-  Depois da passagem, a linha na seção nova traz o histórico da anterior (borda na cor do ramo), editável. Sábado sem
-  atividade: por seção (selecionar a coluna na faixa da seção → "Sem atividade"). Acampamento conta só o sábado.
-- **Adultos.** Colunas = lançamentos (data + rótulo opcional), incluídos/tirados no calendário "Datas"; selecionar a
-  coluna (clique na data) mostra rótulo, "Outro nesta data" e "Excluir" na barra. Linhas: escotistas por seção, os
-  demais pela primeira área das Ações (`attendance_adult_areas`), senão "Outros adultos"; uma linha por pessoa. Grupos e pessoas na ordem
-  das áreas do Ações (posição e ordem dos membros; `2026-12-22-1-frequencia-ordem-das-areas.sql`).
-  Percentual SIM / (SIM + NÃO) no ano, ao lado do nome.
-- **Revisão.** Escolhida, nunca o padrão: "Marcar para revisar" na seleção (ponto no canto da célula); aviso
-  "N para revisar" filtra (`?revisar=1`).
-- **Importação.** `frequencia-jovens.csv` e `frequencia-adultos.csv` no `/importar`, "Dados atuais" e "Exportar
-  tudo"; conversor `npm run attendance:csv` (Docs 12 e 45).
-- **Configurações › Frequência.** Período de atividades dos jovens por ano (a grade mostra só os sábados do
-  primeiro ao último; marcas fora ficam guardadas) e percentual dos adultos a destacar (abaixo dele, em vermelho).
-- **Pendências no Início.** Sábados passados sem marca por seção (escotistas da seção e DME), lançamentos de adultos
-  sem marca (DME) e jovens com 3 faltas seguidas ou 5 no ano (só contagens). Na grade, ícone de alerta ao lado do
-  nome; no popover a DME dá OK e as faltas até ali deixam de contar.
-- **PDFs** (Docs 12 e 45, "Relatórios" na tela, levam o ano e as seções ocultas): A4 paisagem, datas nas colunas.
-  Jovens: uma parte por semestre e seção, totais OK/F/FJ/% do semestre, 2 linhas em branco. Mais de 30 sábados:
-  continua. Adultos: como a tela, lançamentos nas linhas (por mês, dia e rótulo à esquerda), adultos nas colunas
-  sob a faixa da seção/área, rótulos em maiúsculas, nome na horizontal se couber (senão na vertical) e o % do ano
-  numa linha própria (vermelho abaixo do destaque); mais de 34
-  adultos: continua.
-- **Registro rápido dos jovens** (`/rapido/frequencia`, Editores do Associados): seção em abas, sábado com setas
-  (abre no último), chamada com caixas (marcada = OK; vazia = F ao salvar, menos FJ/?/– já lançados), "Todos
-  presentes", "Sem atividade". No celular, arrastar o nome também marca (direita OK, mais longe –; esquerda F,
-  mais longe FJ); na tela grande, botões OK | F | FJ | – em cada linha. Grava só o que mudou. Sem sinal: a tela abre do cache (todas as seções do último
-  sábado) e a chamada vai para a fila (`frequencia`, com `base` por célula: se a grade mudou, "Enviar por cima").
-
-**Feito:** o calendário “Datas” gerencia lançamentos avulsos. Em “Eventos”, marcar uma atividade do Ações cria
-a sua linha na Frequência dos adultos. Desmarcar retira a linha após confirmação. O vínculo mantém o lançamento
-quando a data é definida ou remarcada. Na grade, eventos têm ícone de vínculo e linhas sem data exibem “Data a definir” em vermelho. O lançamento de frequência fica disponível assim que o evento tem uma data definida.
-
-**Falta:**
-
-1. **Registro rápido da frequência:** adultos (por lançamento). Jovens já feito, com fila sem sinal.
-2. Cor do ramo de cada célula conforme a vida escoteira (não prioritário).
-
-Aguardando (não fazer ainda): contagem de presentes; Regra 173 (≤ 70% em 12
-meses) fora: nada calculado nem sugerido para a vida escoteira.
-
-A [previsão de presença](#previsão-de-presença-telas-comuns) usa os mesmos lançamentos dos adultos (linhas) e a
-mesma grade, mas grava à parte: nada é copiado da previsão para a frequência.
-
-### Previsão de presença (telas comuns)
-
-Decidido em 2026-12-21. Substitui a previsão do Ações (`/acoes/presenca`, `task_attendance`, eventos com "Pedir
-previsão de presença"), que só quem tem papel no Ações via e cujas linhas eram eventos.
-
-- **Onde.** Tela comum `/presenca` (`app/(gestao)`), fora dos módulos, para todos os usuários. Entradas: card no
-  Início e item no Registro rápido (`/rapido/presenca`).
-- **O quê.** A mesma grade da Frequência dos adultos: linhas = lançamentos de `/associados/frequencia/adultos`
-  (`attendance_sessions`), colunas = adultos por seção/área (`adultGrid`). Cada célula aceita `SIM` ou `NÃO`,
-  com campo de observação. Célula em branco significa sem resposta. Grava numa tabela própria
-  (`attendance_adult_forecasts`). O percentual fica restrito ao controle de frequência.
-- **Quem.** Cada acesso ligado a um adulto (`memberships.associate_id`) responde a própria coluna, com qualquer
-  papel (ou nenhum) nos módulos. Administradores do Ações ou do Associados podem responder pelos demais.
-  Todos os usuários do grupo podem consultar as respostas de todos, inclusive quem não tem vínculo com um adulto.
-- **Período.** Ano todo, seletor de ano como a Frequência, abre no mês atual. Lançamentos passados ficam só leitura
-  para quem não é administrador do Ações ou do Associados.
-- **Pendência no Início.** Em “Precisa de atenção”, exibir uma pendência para o voluntário sempre que houver
-  pelo menos um lançamento da Frequência dos adultos nos próximos 30 dias sem resposta na sua coluna.
-- **Frequência real.** Separada: a previsão não sugere nem preenche marcas.
-- **Remarcação.** Quando a data de um evento vinculado mudar, preservar o `SIM` ou `NÃO` e a observação de cada
-  resposta já registrada e marcar cada uma como **Para revisar**. Células em branco continuam sem resposta.
-  A pessoa pode confirmar a resposta anterior ou alterá-la para a nova data, retirando o status. Aplicar as
-  mesmas permissões da resposta à revisão. A Frequência real usa a data atual do evento para registrar a
-  presença após a atividade, sem marcar suas células para revisão por remarcação.
-
-**Feito (2026-12-21, `feat/previsao-presenca`):** a previsão do Ações saiu (tela, matriz, campo "Pedir previsão de
-presença" do evento, aviso no Início, PDF `presenca`, CSV `acoes-presenca` e coluna `presença` de `acoes-eventos`,
-`task_attendance` e funções; change file `2026-12-21-1-previsao-presenca-sai-do-acoes.sql`); `/acoes/presenca`
-redireciona para `/presenca`.
-
-**Feito:** `/presenca` usa a grade da Frequência dos adultos, com busca, “Só a minha coluna” e filtro “Para
-revisar”. A grade abre com o teclado pronto na próxima atividade sem resposta da própria pessoa. S/N respondem na
-hora (gravação otimista, `useForecastAnswers`) e avançam na coluna, Delete limpa (`2026-12-21-8`), e as mesmas teclas
-valem para várias células selecionadas. Enter ou F2 abre a observação (S/N escolhe, Ctrl/⌘+Enter salva); na busca,
-Enter desce para a grade. A barra da grade é a mesma da frequência (`MarkButtons`): marcas
-de um clique, observação, revisão e “Editar evento…”; diz por que uma célula não aceita
-resposta.
-Só aparecem adultos com seção ou área, sem “Outros adultos” (`forecastGrid`); quem fica fora não recebe a pendência.
-A caixa “Precisa de atenção” mostra as atividades sem resposta nos próximos 30 dias. O Registro rápido
-`/rapido/presenca` mostra uma atividade por linha, com Sim | Não de um toque. Teste e2e em `forecast.e2e.ts`. A migração `2026-12-21-2-frequencia-eventos.sql` implementa o vínculo
-e a revisão por remarcação, cobertos por `attendance_forecast.test.sql`.
-
-**Seta segurada nas grades** (`use-grid-motion.ts`): uma célula a cada 60 ms, a rolagem desliza e mostra a próxima
-célula; só as células que mudam são redesenhadas. No cabeçalho, uma pill só desliza entre os
-nomes ou dias (`sliding-pill.tsx`).
-
-**Observação na frequência dos adultos** (`2026-12-21-9-frequencia-observacao.sql`): cada marca aceita uma observação
-(ex.: envolvido em atividade fora da sede), pela barra, pelo botão direito ou com Enter; vai no CSV
-`frequencia-adultos` (coluna `observação`). Sem “Todos SIM”: selecionar e apertar S faz o mesmo.
-
-**Falta:** fila sem sinal no Registro rápido, atualização dos documentos de modelo e inclusão dos vínculos, lançamentos sem data e respostas no “Exportar tudo”.
+Fora: Regra 173 (≤ 70% em 12 meses). Nada é calculado nem sugerido para a vida escoteira.

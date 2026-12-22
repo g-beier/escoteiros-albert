@@ -36,7 +36,7 @@ as $$
   );
 $$;
 
-create function public.attendance_adult_mark_check_date() returns trigger
+create or replace function public.attendance_adult_mark_check_date() returns trigger
 language plpgsql security definer set search_path to ''
 as $$
 declare
@@ -52,7 +52,7 @@ begin
 end;
 $$;
 
-create trigger attendance_adult_mark_check_date
+create or replace trigger attendance_adult_mark_check_date
 before insert or update of mark on public.attendance_adult_marks
 for each row execute function public.attendance_adult_mark_check_date();
 
