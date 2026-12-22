@@ -4,6 +4,7 @@ import { IconChevronRight, IconCircleCheck } from "@tabler/icons-react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { cn } from "@geas/ui/lib/utils";
+import { ClearParams } from "@/components/shell/clear-params";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { QuickSearch } from "@/components/shell/quick-search";
 import { SearchResults } from "@/components/shell/search-results";
@@ -68,6 +69,7 @@ export default async function QuickHome({
         />
         {done && (
           <p role="status" className="m-0 flex flex-wrap items-center gap-2 surface px-4 py-3 text-sm">
+            <ClearParams names={["feito", "id"]} />
             <IconCircleCheck className="size-5 shrink-0 text-success" aria-hidden />
             <span className="flex-1">{QUICK_DONE[done]}. Fica para revisar.</span>
             {link && (

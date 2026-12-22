@@ -23,6 +23,7 @@ import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wiza
 import { upperCaseName } from "@geas/ui/lib/text";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
+import { LastListLink } from "@/components/shell/last-list";
 import { enrollAssociate } from "@/app/(associados)/associados/inscricao/actions";
 import { useToday } from "@/components/shell/use-today";
 import {
@@ -239,9 +240,9 @@ export function NewEnrollmentWizard({
       : steps.map((s) => ({ id: s.id, label: s.label }));
 
   const backLink = (
-    <Link href="/associados" className={buttonVariants({ variant: "ghost", size: "lg" })}>
+    <LastListLink scope="associados" className={buttonVariants({ variant: "ghost", size: "lg" })}>
       Cancelar
-    </Link>
+    </LastListLink>
   );
   const backButton = (to: EnrollmentStepId) => (
     <Button type="button" variant="ghost" size="lg" onClick={() => go(to)}>
@@ -530,9 +531,9 @@ export function NewEnrollmentWizard({
             </StepBody>
           </WizardPanel>
           <WizardFooter back={backButton("triagem")}>
-            <Link href="/associados" className={buttonVariants({ size: "lg" })}>
+            <LastListLink scope="associados" className={buttonVariants({ size: "lg" })}>
               Concluir
-            </Link>
+            </LastListLink>
           </WizardFooter>
         </form>
       )}

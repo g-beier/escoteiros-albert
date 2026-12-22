@@ -1,3 +1,4 @@
+import { ClearParams } from "@/components/shell/clear-params";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -488,6 +489,7 @@ export default async function Home({
 
         {denied && (
           <Alert className="mb-5 px-3 py-2">
+            <ClearParams names={["sem-acesso"]} />
             <IconLock aria-hidden />
             <AlertTitle>Você não tem acesso {denied.to}</AlertTitle>
             <AlertDescription>

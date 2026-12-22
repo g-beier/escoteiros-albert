@@ -59,6 +59,8 @@ import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pendingRemovalIds } from "@/lib/server/associates/leaving";
 import { pageSession } from "@/lib/server/session";
+import { ClearParams } from "@/components/shell/clear-params";
+import { RememberList } from "@/components/shell/last-list";
 
 type Search = {
   /** Um ramo (`escoteiro`, `adulto`…); vazio = todos. */
@@ -285,6 +287,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
+      <RememberList scope="associados" href={href({})} />
       <PageBody>
         <PageHeader
           title="Associados"
@@ -324,6 +327,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
         </PageHeader>
         {params.excluido === "1" && (
           <p role="status" className="m-0 mb-4 surface px-4 py-3 text-sm">
+            <ClearParams names={["excluido"]} />
             Cadastro excluído: some das telas agora e é apagado de vez em {DELETION_DAYS} dias. Até lá, dá para
             restaurar em{" "}
             <Link href="/associados/configuracoes/excluidos" className="font-semibold text-primary hover:underline">

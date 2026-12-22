@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { PageHeader, SectionTabs } from "@geas/ui";
 import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
+import { LastListLink } from "@/components/shell/last-list";
 
 type View = "ficha" | "vida-escoteira" | "editar";
 
@@ -16,7 +17,7 @@ export function AssociatePageHeader({
   const name = titleCasePt(associate.name);
   const title = view === "editar" ? "Editar cadastro" : upperCaseName(associate.name);
   const crumbs = [
-    { label: "Associados", href: "/associados" },
+    { label: "Associados", render: <LastListLink scope="associados">Associados</LastListLink> },
     { label: name, href: view === "ficha" ? undefined : href },
     ...(view === "ficha" ? [] : [{ label: view === "editar" ? "Editar" : "Vida escoteira" }]),
   ];

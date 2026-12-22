@@ -21,7 +21,7 @@ export function MonthBoard({
   blocks,
   context,
   canCreate,
-  deleteRedirect,
+  deleteToList = false,
   defaultKind,
   plans,
   events = context.events,
@@ -37,7 +37,8 @@ export function MonthBoard({
   blocks: BoardBlock[];
   context: TaskFormContext;
   canCreate: boolean;
-  deleteRedirect?: string;
+  /** Página da própria ação: excluir volta para a última lista. */
+  deleteToList?: boolean;
   defaultKind?: TaskKind;
   plans?: TaskFormContext["plan"][];
   events?: TaskFormContext["events"];
@@ -47,7 +48,7 @@ export function MonthBoard({
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
-  const { onDelete, removing } = useDeleteTask(undefined, deleteRedirect);
+  const { onDelete, removing } = useDeleteTask(undefined, deleteToList);
   return (
     <div className="grid gap-6">
       {blocks.map((block) => (

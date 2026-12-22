@@ -4,8 +4,9 @@ import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { Link } from "@geas/ui/components/link";
 import { listHref } from "@/lib/finance/entries";
 import { materialsBackHref } from "@/lib/inventory/material-list";
+import { ASSOCIATES_LIST, associatesListHref, TASKS_LIST, tasksListHref } from "@/lib/last-list";
 
-export type ListScope = "materiais" | "lancamentos";
+export type ListScope = "materiais" | "lancamentos" | "associados" | "acoes";
 
 const SCOPES: Record<ListScope, { key: string; fallback: string; sanitize: (raw: string | undefined) => string }> = {
   materiais: {
@@ -18,6 +19,8 @@ const SCOPES: Record<ListScope, { key: string; fallback: string; sanitize: (raw:
     fallback: "/financeiro/lancamentos/movimentacoes",
     sanitize: listHref,
   },
+  associados: { key: "geas:last-list:associados", fallback: ASSOCIATES_LIST, sanitize: associatesListHref },
+  acoes: { key: "geas:last-list:acoes", fallback: TASKS_LIST, sanitize: tasksListHref },
 };
 
 const noopSubscribe = () => () => {};

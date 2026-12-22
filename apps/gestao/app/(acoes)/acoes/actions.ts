@@ -1,5 +1,6 @@
 "use server";
 
+import { tasksListHref } from "@/lib/last-list";
 import { isFillColor } from "@/lib/fill-colors";
 import { isHomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { isDirectorate } from "@/lib/associates/controls";
@@ -195,7 +196,7 @@ export async function deleteTask(_previous: ActionResult, formData: FormData): P
     return "Ação excluída.";
   });
   const back = text(formData, "voltar");
-  if (!result.error && back === "/acoes/lista") redirect(back, "replace");
+  if (!result.error && back) redirect(tasksListHref(back), "replace");
   return result;
 }
 

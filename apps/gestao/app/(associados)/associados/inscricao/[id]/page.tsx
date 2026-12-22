@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/associates/app-header";
 import { EnrollmentProgress } from "@/components/associates/enrollment/enrollment-progress";
 import { EnrollmentRecord } from "@/components/associates/enrollment/enrollment-record";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { LastListLink } from "@/components/shell/last-list";
 import {
   enrollmentFlowHints,
   enrollmentFlowLabels,
@@ -84,7 +85,7 @@ export default async function EnrollmentPage({
                 : "POP 01, registro definitivo direto."
           } ${enrollmentFlowHints[enrollment.flow]}`}
           crumbs={[
-            { label: "Associados", href: "/associados" },
+            { label: "Associados", render: <LastListLink scope="associados">Associados</LastListLink> },
             { label: titleCasePt(person.name), href: `/associados/${person.id}` },
             { label: title },
           ]}
