@@ -1,6 +1,6 @@
 import { isFillColor, type FillColor } from "@/lib/fill-colors";
 import type { Db } from "@/lib/server/db";
-import { rows, rpc, where } from "@/lib/server/pg/db";
+import { rows, rpc, run, where } from "@/lib/server/pg/db";
 import {
   isEventPendingField,
   type Booking,
@@ -124,23 +124,16 @@ export type EventInput = {
   sectionIds: string[];
 };
 
-export async function save(db: Db, groupId: string, e: EventInput): Promise<string> {
-  return rpc(db, "task_event_save", {
-    p_group_id: groupId,
-    p_event_id: e.id,
-    p_plan_id: e.planId,
-    p_organizer_id: e.organizerId,
-    p_title: e.title,
-    p_short: e.short,
-    p_starts_on: e.startsOn,
-    p_ends_on: e.endsOn,
-    p_time_text: e.timeText,
-    p_location: e.location,
-    p_theme: e.theme,
-    p_registration_until: e.registrationUntil,
-    p_link: e.link,
-    p_notes: e.notes,
-    p_section_ids: e.sectionIds,
+export async function save(db: Db, groupId: string, e: EventInput, pending: EventPendingField[]): Promise<string> {
+  // A data inicial e seu estado "a definir" precisam chegar juntos à Frequência.
+  return run(db, async (sql) => {
+    const [event] = await sql<{ id: string }[]>`select public.task_event_save(
+      ${groupId}, ${e.id}, ${e.planId}, ${e.organizerId}, ${e.title}, ${e.short},
+      ${e.startsOn}, ${e.endsOn}, ${e.timeText}, ${e.location}, ${e.theme},
+      ${e.registrationUntil}, ${e.link}, ${e.notes}, ${e.sectionIds}::uuid[]
+    ) as id`;
+    await sql`select public.task_pending_set('evento', ${event.id}, ${pending}::text[])`;
+    return event.id;
   });
 }
 
@@ -164,10 +157,6 @@ export const setParts = (db: Db, id: string, parts: EventPart[]) =>
 /** Cor do evento no Calendário (null = a do responsável). */
 export const setColor = (db: Db, id: string, color: FillColor | null) =>
   rpc(db, "task_event_color_set", { p_id: id, p_color: color ?? "" });
-
-/** Campos a definir de um evento (vazio = tudo definido). */
-export const setPending = (db: Db, id: string, fields: EventPendingField[]) =>
-  rpc(db, "task_pending_set", { p_kind: "evento", p_id: id, p_fields: fields });
 
 // Reservas ------------------------------------------------------------------------------------------------------------
 

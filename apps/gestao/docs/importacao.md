@@ -430,14 +430,15 @@ pessoa id;pessoa;nascimento;seção;sábado;marca
 | `pessoa` (ou `nome`, `associado`) | se com marca | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
 | `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
 | `marca` | se com pessoa | `SIM`, `NÃO`, `-` | SIM (presente, inclusive em curso ou função em outro nível), NÃO (ausente) ou - (não se esperava). Vazio = a confirmar. | SIM |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação da marca, ex.: envolvido fora da sede. Só com marca na mesma linha; vazio não muda. | Em atividade fora da sede |
 
 Exemplo:
 
 ```csv
-data;lançamento;pessoa id;pessoa;nascimento;marca
-05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM
-05/01/2026;Reunião diretoria;;Bruno Lima;;-
-17/01/2026;Acamp. adultos;;;;
+data;lançamento;pessoa id;pessoa;nascimento;marca;observação
+05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM;
+05/01/2026;Reunião diretoria;;Bruno Lima;;-;Em atividade fora da sede
+17/01/2026;Acamp. adultos;;;;;
 ```
 
 ### `frequencia-config.csv`: Frequência: período do ano e destaque dos adultos

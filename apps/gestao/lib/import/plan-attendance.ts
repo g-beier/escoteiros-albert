@@ -93,7 +93,7 @@ export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFi
     const key = `${session.day}|${labelKey(session.label)}`;
     if (!sessions.has(key)) sessions.set(key, session.id);
   }
-  const marks = new Map(attendance.adult.map((m) => [`${m.sessionId}|${m.associateId}`, m.mark]));
+  const marks = new Map(attendance.adult.map((m) => [`${m.sessionId}|${m.associateId}`, m]));
   const created = new Set<string>();
   const seen = new Map<string, number>();
   const markText = (mark: string | undefined) => (mark ? showChoice(ADULT_ATTENDANCE_CHOICES, mark) : "");
@@ -106,6 +106,8 @@ export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFi
     const mark = str(v, "mark");
     const hasPerson = !!(v.personId || v.person);
     if (mark && !hasPerson) errors.push("informe a pessoa da marca");
+    const note = str(v, "note")?.trim();
+    if (note && !mark) errors.push("a observação precisa da marca na mesma linha");
     const person = hasPerson ? citedPerson(ctx, v, errors) : undefined;
     const warnings: string[] = [];
     if (person && person.branch !== "adulto")
@@ -134,8 +136,11 @@ export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFi
       action = newSession ? "nova" : "igual";
     } else {
       const current = sessionId && person.id ? marks.get(`${sessionId}|${person.id}`) : undefined;
-      action = !current ? "nova" : current === mark ? "igual" : "atualiza";
-      if (action !== "igual") changes.push({ field: "marca", before: markText(current), after: markText(mark) });
+      if (current?.mark !== mark)
+        changes.push({ field: "marca", before: markText(current?.mark), after: markText(mark) });
+      if (note && note !== (current?.note ?? ""))
+        changes.push({ field: "observação", before: current?.note ?? "", after: note });
+      action = !current ? "nova" : changes.length ? "atualiza" : "igual";
     }
     plan.rows.push({ line: row.line, action, label, changes, errors: [], warnings });
     if (action !== "igual")
@@ -143,7 +148,7 @@ export function planAdultAttendance(file: ReadFile, ctx: PlanContext): PlannedFi
         line: row.line,
         date,
         label: text,
-        ...(person && mark ? { ...personPayload(person), mark } : {}),
+        ...(person && mark ? { ...personPayload(person), mark, ...(note ? { note } : {}) } : {}),
       });
   }
   return plan;

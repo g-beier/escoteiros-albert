@@ -336,7 +336,7 @@ export type StateAttendance = {
   youth: { associateId: string; sectionId: string; day: string; mark: string }[];
   off: { sectionId: string; day: string }[];
   sessions: { id: string; day: string; label: string | null; position: number }[];
-  adult: { sessionId: string; associateId: string; mark: string }[];
+  adult: { sessionId: string; associateId: string; mark: string; note?: string | null }[];
   /** Período das atividades dos jovens por ano (`attendance_periods`). */
   periods?: { year: number; starts: string; ends: string }[];
   /** Destaque dos adultos (`attendance_settings.adult_highlight_pct`). */

@@ -9,6 +9,7 @@ import {
   attendanceYear,
   type AttendanceSearch,
 } from "@/components/associates/attendance/attendance-header";
+import { SessionEventsDialog } from "@/components/associates/attendance/session-events-dialog";
 import { SessionDates } from "@/components/associates/attendance/session-dates";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { adultGrid } from "@/lib/associates/attendance-grid";
@@ -30,17 +31,23 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
   const today = todayISO();
   const year = attendanceYear(search, today);
 
-  const [catalog, people, functions, data, settings] = await Promise.all([
+  const canEdit = member.associates.canReview;
+  const [catalog, people, functions, data, settings, events] = await Promise.all([
     sectionsData.catalog(db, groupId),
     attendance.histories(db, groupId),
     functionsData.list(db, groupId),
     attendance.adultYear(db, groupId, year),
     attendance.settings(db, groupId),
+    canEdit ? attendance.sessionEvents(db, groupId, year) : [],
   ]);
+  const editableEvents = await attendance.editableSessionEvents(
+    member,
+    [...data.sessions, ...data.undated].filter((session) => session.event_id).map((session) => session.id),
+  );
   const grid = adultGrid({
     year,
     today,
-    sessions: data.sessions,
+    sessions: [...data.sessions, ...data.undated.map((session) => ({ ...session, day: "", position: 0 }))],
     people,
     functions,
     sections: catalog.sections,
@@ -64,9 +71,6 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
         rows: g.rows.map((row) => ({ ...row, cells: row.cells.filter((_, c) => keep.has(c)) })),
       }))
     : grid.groups;
-  const canEdit = member.associates.canReview;
-  const marksBySession = new Map<string, number>();
-  for (const m of data.marks) marksBySession.set(m.session_id, (marksBySession.get(m.session_id) ?? 0) + 1);
 
   return (
     <div className="shell">
@@ -79,11 +83,10 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
           today={today}
           actions={
             canEdit ? (
-              <SessionDates
-                year={year}
-                today={today}
-                sessions={data.sessions.map((s) => ({ ...s, marks: marksBySession.get(s.id) ?? 0 }))}
-              />
+              <>
+                <SessionDates year={year} today={today} sessions={data.sessions.filter((s) => !s.event_id)} />
+                <SessionEventsDialog year={year} events={events} />
+              </>
             ) : undefined
           }
         />
@@ -91,7 +94,11 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
           {columns.length === 0 ? (
             <EmptyState
               title={search.confirmar === "1" ? "Nenhum lançamento a confirmar." : `Nenhum lançamento em ${year}.`}
-              description={canEdit ? "Use “Datas” para incluir os dias (sábados, CDE, reuniões…)." : undefined}
+              description={
+                canEdit
+                  ? "Use “Datas” para incluir dias avulsos ou “Eventos” para incluir atividades do Ações."
+                  : undefined
+              }
             />
           ) : groups.length === 0 ? (
             <EmptyState
@@ -103,6 +110,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
               columns={columns}
               groups={groups}
               canEdit={canEdit}
+              editableEventSessions={editableEvents.map((event) => event.session_id)}
               caption={`Frequência dos adultos em ${year}`}
               highlightBelow={settings.adultHighlightPct}
               specials={

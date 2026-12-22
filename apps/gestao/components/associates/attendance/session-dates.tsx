@@ -1,25 +1,32 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { toast } from "sonner";
 import { IconCalendarPlus, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { confirmAction } from "@geas/ui/components/confirm-dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
 import { deleteSession, saveSession } from "@/app/(associados)/associados/frequencia/actions";
+import { confirmRemoveSession } from "./session-remove";
 import { MONTH_LONG, isoDate, longDay } from "@/lib/associates/attendance";
 
-type SessionDay = { id: string; day: string; label: string | null; marks: number };
+type SessionDay = { id: string; day: string; label: string | null };
 
 /**
  * Datas dos lançamentos de adultos: um calendário do ano. Clicar num dia sem lançamento inclui um; num dia com um
- * lançamento só, tira (pede confirmação se já tem marcas). Mais de um na mesma data: "Outro nesta data" na barra da
- * grade, com a coluna selecionada.
+ * lançamento só, oferece excluir. Mais de um na mesma data: "Outro lançamento nesta data" na barra da
+ * grade, com a linha selecionada.
  */
 export function SessionDates({ year, sessions, today }: { year: number; sessions: SessionDay[]; today: string }) {
   const [month, setMonth] = useState(() => (today.startsWith(String(year)) ? Number(today.slice(5, 7)) - 1 : 0));
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
   const byDay = useMemo(() => {
     const map = new Map<string, SessionDay[]>();
     for (const s of sessions) map.set(s.day, [...(map.get(s.day) ?? []), s]);
@@ -41,34 +48,39 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
 
   // a confirmação fica fora da transição: dentro dela o diálogo só apareceria depois que a transição acabasse
   const toggle = async (iso: string) => {
+    setError("");
     const existing = byDay.get(iso) ?? [];
     if (existing.length > 1) {
-      toast.info("Há mais de um lançamento nesta data: selecione a coluna na grade para excluir um deles.");
+      setError(
+        `Há ${existing.length} lançamentos em ${longDay(iso)}. Clique na data, na grade, para excluir um deles.`,
+      );
       return;
     }
     const s = existing[0];
-    if (s && s.marks > 0) {
-      const ok = await confirmAction({
-        title: `Excluir o lançamento de ${longDay(iso)}${s.label ? ` (${s.label})` : ""}?`,
-        description: `As ${s.marks} marcas dessa coluna também são apagadas.`,
-        confirmLabel: "Excluir",
-        destructive: true,
-      });
-      if (!ok) return;
-    }
+    if (s && !(await confirmRemoveSession({ label: s.label, date: longDay(iso) }))) return;
     startTransition(async () => {
-      const result = s ? await deleteSession(s.id) : await saveSession(null, iso, "");
-      if (result.error) toast.error(result.error);
+      try {
+        const result = s ? await deleteSession(s.id) : await saveSession(null, iso, "");
+        if (result.error) setError(result.error);
+      } catch {
+        setError("Não foi possível salvar. Confira a conexão e tente de novo.");
+      }
     });
   };
 
   return (
-    <Popover>
+    <Popover onOpenChange={() => setError("")}>
       <PopoverTrigger data-session-dates render={<Button variant="outline" size="lg" />}>
         <IconCalendarPlus data-icon="inline-start" aria-hidden />
         Datas
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto gap-2">
+      <PopoverContent align="end" className="max-h-[var(--available-height)] gap-3 overflow-y-auto">
+        <PopoverHeader>
+          <PopoverTitle>Datas avulsas</PopoverTitle>
+          <PopoverDescription>
+            Clique no dia para incluir ou excluir. O nome da atividade se edita na grade.
+          </PopoverDescription>
+        </PopoverHeader>
         <div className="flex items-center justify-between gap-2">
           <Button
             variant="ghost"
@@ -143,10 +155,15 @@ export function SessionDates({ year, sessions, today }: { year: number; sessions
             ))}
           </tbody>
         </table>
-        <p className="max-w-60 text-[11px] text-muted-foreground">
-          Clique no dia para incluir ou tirar um lançamento. A atividade (CDE, REUNIÃO…) se escreve na grade: clique na
-          data.
-        </p>
+        {error ? (
+          <p role="alert" className="m-0 text-destructive">
+            {error}
+          </p>
+        ) : (
+          <p role="status" className="m-0 min-h-4 text-muted-foreground">
+            {pending ? "Salvando…" : ""}
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   );

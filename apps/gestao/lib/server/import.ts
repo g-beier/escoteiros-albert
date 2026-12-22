@@ -172,10 +172,11 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
       sql`select associate_id as "associateId", section_id as "sectionId", day::text as day, mark
           from public.attendance_youth_marks where group_id = ${groupId} order by day limit 200000`,
       sql`select section_id as "sectionId", day::text as day from public.attendance_section_off where group_id = ${groupId} order by day`,
-      sql`select id, day::text as day, label, position from public.attendance_sessions where group_id = ${groupId}
+      sql`select id, day::text as day, label, position from public.attendance_sessions where group_id = ${groupId} and day is not null
           order by day, position limit 20000`,
-      sql`select m.session_id as "sessionId", m.associate_id as "associateId", m.mark from public.attendance_adult_marks m
-          where m.group_id = ${groupId} limit 200000`,
+      sql`select m.session_id as "sessionId", m.associate_id as "associateId", m.mark, m.note from public.attendance_adult_marks m
+          join public.attendance_sessions s on s.id = m.session_id
+          where m.group_id = ${groupId} and s.day is not null limit 200000`,
       sql`select year, starts_on::text as starts, ends_on::text as ends from public.attendance_periods
           where group_id = ${groupId} order by year`,
       sql`select adult_highlight_pct as highlight from public.attendance_settings where group_id = ${groupId}`,

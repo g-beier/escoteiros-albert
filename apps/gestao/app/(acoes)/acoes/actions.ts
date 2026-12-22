@@ -44,6 +44,9 @@ import { date, id, notes, optionalId, text } from "./form-data";
 
 function revalidate() {
   revalidatePath("/acoes", "layout");
+  revalidatePath("/associados/frequencia/adultos");
+  revalidatePath("/presenca");
+  revalidatePath("/rapido/presenca");
   revalidatePath("/");
 }
 
@@ -364,8 +367,7 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     const current = taskId ? await tasks.get(db, groupId, taskId) : null;
     if (taskId && (!current || !event.id || current.eventId !== event.id))
       throw new InputError("Ação do evento não encontrada.");
-    const eventId = await events.save(db, groupId, event);
-    await events.setPending(db, eventId, toDefine);
+    const eventId = await events.save(db, groupId, event, toDefine);
     // sem o campo (formulários antigos), a cor fica como está
     if (formData.has("color")) {
       const color = text(formData, "color");

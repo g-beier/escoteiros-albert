@@ -343,7 +343,7 @@ export function adultAttendanceCsv(state: ImportState): string {
       .map((m) => ({ m, p: people.get(m.associateId) }))
       .filter((x) => x.p)
       .sort((a, b) => a.p!.name.localeCompare(b.p!.name, "pt-BR") || a.p!.id.localeCompare(b.p!.id));
-    if (!marks.length) rows.push([showDate(session.day), session.label ?? "", "", "", "", ""]);
+    if (!marks.length) rows.push([showDate(session.day), session.label ?? "", "", "", "", "", ""]);
     for (const { m, p } of marks)
       rows.push([
         showDate(session.day),
@@ -352,6 +352,7 @@ export function adultAttendanceCsv(state: ImportState): string {
         p!.name,
         showDate(p!.birth),
         showChoice(ADULT_ATTENDANCE_CHOICES, m.mark),
+        m.note ?? "",
       ]);
   }
   return writeImportCsv(header("frequencia-adultos"), rows);
