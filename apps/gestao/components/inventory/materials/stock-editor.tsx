@@ -4,7 +4,6 @@ import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { loadMaterialSheet } from "@/app/(inventario)/inventario/materiais/actions";
 import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
-import { withBack } from "@/lib/inventory/material-list";
 import { MaterialSheet, type SheetData, type SheetView } from "./material-sheet";
 import { AddLotDialog, WithdrawDialog, withdrawLabel } from "./withdraw";
 
@@ -25,7 +24,7 @@ type Target = {
  * leva os dados em `data-*`: `data-m` material, `data-location` divisão, `data-lot` por quantidade, `data-cons`
  * consumível, `data-off` inativo. A ficha é buscada no servidor só ao abrir.
  */
-export function StockEditor({ back, canEdit, children }: { back: string; canEdit: boolean; children: ReactNode }) {
+export function StockEditor({ canEdit, children }: { canEdit: boolean; children: ReactNode }) {
   const [sheet, setSheet] = useState<{ target: Target; data: SheetData } | null>(null);
   const active = useRef<Target | null>(null);
   const request = useRef(0);
@@ -94,7 +93,7 @@ export function StockEditor({ back, canEdit, children }: { back: string; canEdit
     return [
       [
         { label: "Abrir ficha", onSelect: () => void open(row, "stock") },
-        { label: "Abrir página do material", href: withBack(`/inventario/materiais/${materialId}`, back) },
+        { label: "Abrir página do material", href: `/inventario/materiais/${materialId}` },
       ],
       [
         lot &&
@@ -152,7 +151,6 @@ export function StockEditor({ back, canEdit, children }: { back: string; canEdit
           data={data}
           initialLocation={target.locationId}
           initialView={target.intent}
-          back={back}
           onClose={() => close(target)}
           onChanged={() => load(target)}
         />

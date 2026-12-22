@@ -10,6 +10,7 @@ import {
   type RegistrationEntryPrefill,
   type StatementLinePrefill,
 } from "@/components/finance/entries/entry-form";
+import { LastListLink } from "@/components/shell/last-list";
 import { listHref, registrationBackHref } from "@/lib/finance/entries";
 import { dateBR, money } from "@/lib/format";
 import { guessPaymentMethod, safeReconciliationHref, suggestedEntryName } from "@/lib/finance/reconciliation";
@@ -75,6 +76,7 @@ export default async function NewEntryPage({
         ? "Registrar renovação"
         : "Receber pagamento"
       : "Novo lançamento";
+  const rememberList = !line && !receive && !registration;
   const backHref = line
     ? safeReconciliationHref(voltar)
     : receive
@@ -113,10 +115,12 @@ export default async function NewEntryPage({
                     { label: "Receber dívida" },
                   ]
                 : [
-                    {
-                      label: registration ? (backHref === "/" ? "Início" : "Inscrição") : "Lançamentos",
-                      href: backHref,
-                    },
+                    rememberList
+                      ? { label: "Lançamentos", render: <LastListLink scope="lancamentos">Lançamentos</LastListLink> }
+                      : {
+                          label: registration ? (backHref === "/" ? "Início" : "Inscrição") : "Lançamentos",
+                          href: backHref,
+                        },
                     { label: title },
                   ]
           }
@@ -163,6 +167,7 @@ export default async function NewEntryPage({
               catalogs={catalogs}
               canEdit
               backHref={backHref}
+              rememberScope={rememberList ? "lancamentos" : undefined}
               fromLine={fromLine}
               receive={receive}
               registration={registration}

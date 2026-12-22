@@ -50,17 +50,11 @@ export function materialsHref(params: Params = {}, omit: ListKey[] = []) {
 
 const LIST_PATH = /^\/inventario\/materiais(?:\?(.*))?$/;
 
-/** Volta para a lista de onde se veio (`voltar` = caminho + filtros); qualquer outra coisa vai para a lista sem filtros. */
+/** Volta para a lista de onde se veio (validado contra open redirect); qualquer outra coisa vai para a lista sem filtros. */
 export function materialsBackHref(voltar: string | string[] | undefined) {
   const raw = Array.isArray(voltar) ? voltar[0] : voltar;
   const match = raw ? LIST_PATH.exec(raw) : null;
   return materialsHref(match ? new URLSearchParams(match[1] ?? "") : {});
-}
-
-/** Acrescenta `voltar` a um link de detalhe/edição/cadastro, quando houver para onde voltar. */
-export function withBack(href: string, back: string | undefined) {
-  if (!back || back === MATERIALS_PATH) return href;
-  return `${href}${href.includes("?") ? "&" : "?"}voltar=${encodeURIComponent(back)}`;
 }
 
 // Colunas ----------------------------------------------------------------------------------------

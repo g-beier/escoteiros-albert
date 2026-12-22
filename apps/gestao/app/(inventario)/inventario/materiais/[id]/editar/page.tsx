@@ -4,22 +4,15 @@ import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { AppHeader } from "@/components/inventory/app-header";
 import { MaterialForm } from "@/components/inventory/materials/material-form";
 import { ReviewNotice } from "@/components/inventory/materials/review-notice";
+import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
 import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
 
-export default async function EditMaterial({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ voltar?: string }>;
-}) {
-  const [{ id }, { voltar }] = await Promise.all([params, searchParams]);
-  const back = materialsBackHref(voltar);
-  const detailHref = withBack(`/inventario/materiais/${id}`, back);
+export default async function EditMaterial({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const detailHref = `/inventario/materiais/${id}`;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.inventory.canWrite) redirect(detailHref);
@@ -36,7 +29,7 @@ export default async function EditMaterial({
           title={`Editar ${material.name}`}
           crumbs={[
             { label: "Inventário", href: "/inventario" },
-            { label: "Materiais", href: back },
+            { label: "Materiais", render: <LastListLink scope="materiais">Materiais</LastListLink> },
             { label: material.name, href: detailHref },
             { label: "Editar" },
           ]}
@@ -45,13 +38,7 @@ export default async function EditMaterial({
         <SectionCard>
           <SectionHeader title="Material" />
           <div className="p-4">
-            <MaterialForm
-              families={familyOptions}
-              material={material}
-              hasStock={hasStock}
-              back={back}
-              cancelHref={detailHref}
-            />
+            <MaterialForm families={familyOptions} material={material} hasStock={hasStock} cancelHref={detailHref} />
           </div>
         </SectionCard>
       </PageBody>

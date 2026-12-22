@@ -8,7 +8,6 @@ import {
   materialsBackHref,
   materialsHref,
   parseListState,
-  withBack,
   type ListFilters,
   type ListLine,
 } from "./material-list";
@@ -54,12 +53,6 @@ describe("materialsHref / materialsBackHref", () => {
     expect(materialsBackHref("https://evil.test/inventario/materiais")).toBe("/inventario/materiais");
     expect(materialsBackHref("/inventario/materiais/../../x")).toBe("/inventario/materiais");
     expect(materialsBackHref("/inventario/materiais?next=//evil.test&q=ok")).toBe("/inventario/materiais?q=ok");
-  });
-  it("acrescenta voltar só quando há filtros", () => {
-    expect(withBack("/inventario/materiais/1", "/inventario/materiais")).toBe("/inventario/materiais/1");
-    expect(withBack("/inventario/materiais/1", "/inventario/materiais?q=a b")).toBe(
-      "/inventario/materiais/1?voltar=%2Finventario%2Fmateriais%3Fq%3Da%20b",
-    );
   });
 });
 

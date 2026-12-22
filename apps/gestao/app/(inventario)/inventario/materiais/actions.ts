@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import { DataError } from "@/lib/server/db";
@@ -193,7 +192,7 @@ export async function saveMaterial(_previous: MaterialSaveResult, formData: Form
   if (text(formData, "id") && formData.get("inline") === "1") {
     return { success: "Cadastro do material salvo." };
   }
-  redirect(withBack(`/inventario/materiais/${savedId}`, materialsBackHref(text(formData, "voltar"))));
+  redirect(`/inventario/materiais/${savedId}`);
 }
 
 export async function addLot(_previous: ActionResult, formData: FormData) {
@@ -430,12 +429,11 @@ export async function loadMaterialSheet(materialId: string) {
 
 /**
  * Unifica `dropId` em `keepId`: lotes, peças, contagens e histórico passam como estão; `dropId` é excluído.
- * Devolve o endereço do material que fica (com a lista de origem), para onde a tela vai.
+ * Devolve o endereço do material que fica, para onde a tela vai.
  */
 export async function mergeMaterials(
   keepId: string,
   dropId: string,
-  voltar?: string,
 ): Promise<ActionResult & { href?: string }> {
   const uuid = /^[0-9a-f-]{36}$/i;
   // runAction devolve o objeto de `work` como está (com o `href`)
@@ -447,8 +445,7 @@ export async function mergeMaterials(
       revalidatePath("/inventario/materiais");
       revalidatePath(`/inventario/materiais/${keepId}`);
       revalidatePath("/inventario");
-      const href = withBack(`/inventario/materiais/${keepId}`, materialsBackHref(voltar));
-      return { success: `“${name}” unificado neste material.`, href };
+      return { success: `“${name}” unificado neste material.`, href: `/inventario/materiais/${keepId}` };
     },
   ) as Promise<ActionResult & { href?: string }>;
 }

@@ -4,7 +4,6 @@ import { z } from "zod";
 import { AppHeader } from "@/components/finance/app-header";
 import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { EntryForm } from "@/components/finance/entries/entry-form";
-import { listHref } from "@/lib/finance/entries";
 import * as attachmentsData from "@/lib/server/finance/attachments";
 import {
   fetchEntry,
@@ -20,6 +19,7 @@ import { Fragment, type ReactNode } from "react";
 import { loadEntryContext } from "../context";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { EntryAttachments } from "@/components/finance/entries/entry-attachments";
+import { LastListLink } from "@/components/shell/last-list";
 import { FlagReviewButton, ReviewEntryNotice } from "@/components/finance/entries/review-entry";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { EntryReceipts, type ReceiptParty } from "@/components/finance/receipts/receipts";
@@ -234,14 +234,8 @@ function History({ items }: { items: HistoryItem[] }) {
 
 export const metadata = { title: "Lançamento · GEAS Financeiro" };
 
-export default async function EntryDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ voltar?: string }>;
-}) {
-  const [{ id }, { voltar }] = await Promise.all([params, searchParams]);
+export default async function EntryDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const { member, db, canEdit, catalogs } = await loadEntryContext();
   const [entry, statementLines, attachments, auditRows, receipts, signature, waiver, pendingDonation] =
@@ -261,14 +255,16 @@ export default async function EntryDetailPage({
     if (!deleted) notFound();
     const names = historyNames(catalogs);
     const title = deleted.snapshot.name ?? "Lançamento excluído";
-    const backHref = listHref(voltar);
     return (
       <div className="shell">
         <AppHeader member={member} current={`/financeiro/lancamentos/${id}`} />
         <PageBody>
           <PageHeader
             title={title}
-            crumbs={[{ label: "Lançamentos", href: backHref }, { label: title }]}
+            crumbs={[
+              { label: "Lançamentos", render: <LastListLink scope="lancamentos">Lançamentos</LastListLink> },
+              { label: title },
+            ]}
             description={deleted.reason === "agrupado" ? "Lançamento agrupado em outro" : "Lançamento excluído"}
           />
           <DeletedEntryDetails deleted={deleted} names={names} />
@@ -293,7 +289,6 @@ export default async function EntryDetailPage({
     );
   }
   const paymentMethodName = catalogs.paymentMethods.find((m) => m.id === entry.paymentMethodId)?.name ?? "";
-  const backHref = listHref(voltar);
   const history = describeHistory(auditRows, historyNames(catalogs));
   const edited = entry.updatedAt.slice(0, 19) !== entry.createdAt.slice(0, 19);
 
@@ -303,7 +298,10 @@ export default async function EntryDetailPage({
       <PageBody>
         <PageHeader
           title={entry.name}
-          crumbs={[{ label: "Lançamentos", href: backHref }, { label: entry.name }]}
+          crumbs={[
+            { label: "Lançamentos", render: <LastListLink scope="lancamentos">Lançamentos</LastListLink> },
+            { label: entry.name },
+          ]}
           actions={!entry.toReview && member.finance.canWrite ? <FlagReviewButton entryId={id} /> : undefined}
           description={
             <>
@@ -329,7 +327,14 @@ export default async function EntryDetailPage({
         {statementLines.length > 0 && <StatementLines lines={statementLines} />}
         <SectionCard id="corrigir-lancamento" className="p-5">
           {/* recibo de pagamento escreve na observação: a chave traz o formulário de volta ao que está gravado */}
-          <EntryForm key={entry.updatedAt} entry={entry} catalogs={catalogs} canEdit={canEdit} backHref={backHref} />
+          <EntryForm
+            key={entry.updatedAt}
+            entry={entry}
+            catalogs={catalogs}
+            canEdit={canEdit}
+            backHref="/financeiro/lancamentos/movimentacoes"
+            rememberScope="lancamentos"
+          />
         </SectionCard>
         <EntryReceipts
           entryId={id}

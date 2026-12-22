@@ -285,7 +285,7 @@ function MenuGroup({ id, heading, links }: { id: string; heading: string; links:
   );
 }
 
-export type Crumb = { label: ReactNode; href?: string };
+export type Crumb = { label: ReactNode; href?: string; render?: ReactNode };
 
 /** Breadcrumbs no mesmo padrão: nomes cadastrados em maiúsculas aparecem capitalizados (`displayCase`). */
 const crumbLabel = (label: ReactNode) => (typeof label === "string" ? displayCase(label) : label);
@@ -320,7 +320,9 @@ export function PageHeader({
             {path.map((crumb, index) => (
               <li key={index}>
                 {index > 0 && <span aria-hidden>›</span>}
-                {crumb.href ? (
+                {crumb.render ? (
+                  crumb.render
+                ) : crumb.href ? (
                   <Link href={crumb.href}>{crumbLabel(crumb.label)}</Link>
                 ) : (
                   <strong aria-current="page">{crumbLabel(crumb.label)}</strong>
