@@ -10,6 +10,9 @@ export const WHATSAPP_CONVITE = `${WHATSAPP_URL}?text=${encodeURIComponent(
 export const CONTACT_EMAIL = 'diretoria@escoteirosalbert.com.br';
 export const FACEBOOK_URL = 'https://www.facebook.com/Geas38rs';
 export const INSTAGRAM_URL = 'https://www.instagram.com/escoteirosalbert/';
+/** Gestão, o app interno do grupo: só entra quem tem o e-mail cadastrado, então o rótulo diz para quem é. */
+export const GESTAO_URL = 'https://app.escoteirosalbert.com.br/';
+export const GESTAO_LABEL = 'Área dos voluntários';
 
 export const headerData = {
   links: [
@@ -53,7 +56,7 @@ export const headerData = {
     { label: 'Facebook', icon: 'tabler:brand-facebook', href: FACEBOOK_URL },
     { label: 'Instagram', icon: 'tabler:brand-instagram', href: INSTAGRAM_URL },
   ],
-  // actions: [{ text: 'Download', href: 'https://github.com/onwidget/astrowind', target: '_blank' }],
+  actions: [{ text: GESTAO_LABEL, href: GESTAO_URL, icon: 'tabler:login-2' }],
 };
 
 export const footerData = {
@@ -66,6 +69,7 @@ export const footerData = {
         { text: 'EscoteirosRS', href: 'https://www.escoteirosrs.org.br/' },
         { text: 'Campo Escola Virtual', href: 'https://ead.escoteiros.org.br/' },
         { text: 'Paxtu', href: 'https://paxtu.escoteiros.org.br/' },
+        { text: GESTAO_LABEL, href: GESTAO_URL },
       ],
     },
     {

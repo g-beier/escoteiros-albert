@@ -134,6 +134,17 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`;
             </li>
           ))
         }
+        {
+          /* no celular a ação entra na lista do menu: a barra de baixo fica atrás do aviso de cookies */
+          actions.map(({ text, href, icon }) => (
+            <li class="lg:hidden">
+              <a class="hover:text-link flex items-center gap-2 px-4 py-3" href={href}>
+                {icon && <Icon name={icon} class="h-5 w-5" />}
+                {text}
+              </a>
+            </li>
+          ))
+        }
       </ul>
     </nav>
     <div
@@ -168,9 +179,12 @@ const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`;
         </div>
         {
           actions?.length ? (
-            <span class="ml-4 rtl:mr-4 rtl:ml-0">
+            <span class="ml-4 hidden lg:inline rtl:mr-4 rtl:ml-0">
               {actions.map((btnProps) => (
-                <Button {...btnProps} class="ml-2 w-auto px-5.5 py-2.5 text-sm font-semibold shadow-none lg:px-6" />
+                <Button
+                  {...btnProps}
+                  class="ml-2 w-auto px-5 py-2.5 text-sm font-semibold whitespace-nowrap shadow-none"
+                />
               ))}
             </span>
           ) : (
