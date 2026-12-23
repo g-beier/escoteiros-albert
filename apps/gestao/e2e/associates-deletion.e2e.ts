@@ -30,8 +30,9 @@ test("editor exclui um cadastro, ele some e volta ao restaurar", async ({ page }
   await dialog.getByLabel("Motivo").fill("Cadastro em duplicidade");
   await dialog.getByRole("button", { name: "Excluir cadastro" }).click();
 
-  await expect(page).toHaveURL(/\/associados\?excluido=1$/);
   await expect(page.getByRole("status").filter({ hasText: "Cadastro excluído" })).toBeVisible();
+  // o aviso sai da URL: recarregar não o repete
+  await expect(page).toHaveURL(/\/associados$/);
   await page.goto(`/associados?situacao=todos&q=${encodeURIComponent(person)}`);
   await expect(page.getByRole("link", { name: person })).toHaveCount(0);
 

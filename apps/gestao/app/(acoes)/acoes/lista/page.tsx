@@ -16,6 +16,7 @@ import { TaskFilters } from "@/components/tasks/task-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { ReviewNotices } from "@/components/tasks/review-notices";
 import { pageSession } from "@/lib/server/session";
+import { RememberList } from "@/components/shell/last-list";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
@@ -238,6 +239,7 @@ export default async function TasksListPage({
   return (
     <div className="shell">
       <AppHeader current="/acoes/lista" member={member} />
+      <RememberList scope="acoes" href={keep({})} />
       <PageBody>
         {header(member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={kind} /> : undefined, specials)}
         {filtered.length === 0 ? (

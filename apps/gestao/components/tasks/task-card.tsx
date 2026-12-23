@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/too
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { cn } from "@geas/ui/lib/utils";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { readLastList } from "@/components/shell/last-list";
 import { deleteTask } from "@/app/(acoes)/acoes/actions";
 import { RowActionsButton } from "@/components/shell/row-actions";
 import { CheckGrid, isSingleBox } from "@/components/tasks/check-grid";
@@ -52,9 +53,10 @@ const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destruct
 };
 
 /**
- * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso.
+ * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso; com
+ * `toList` (página da própria ação), volta para a última lista de Ações.
  */
-export function useDeleteTask(onDeleted?: () => void, deleteRedirect?: string) {
+export function useDeleteTask(onDeleted?: () => void, toList = false) {
   const [result, remove, removing] = useActionState(deleteTask, {});
   useActionToast(result);
   const done = useRef(onDeleted);
@@ -83,7 +85,7 @@ export function useDeleteTask(onDeleted?: () => void, deleteRedirect?: string) {
     if (!confirmed) return;
     const form = new FormData();
     form.set("taskId", task.id);
-    if (deleteRedirect) form.set("voltar", deleteRedirect);
+    if (toList) form.set("voltar", readLastList("acoes"));
     startTransition(() => remove(form));
   };
   return { onDelete, removing };

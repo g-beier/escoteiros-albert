@@ -33,7 +33,6 @@ import {
   matchesFilters,
   materialsHref,
   parseListState,
-  withBack,
   type ColumnId,
   type ListLine,
   type SortDir,
@@ -47,6 +46,7 @@ import * as movementsData from "@/lib/server/inventory/movements";
 import { MaterialFilters } from "@/components/inventory/materials/material-filters";
 import { StockEditor } from "@/components/inventory/materials/stock-editor";
 import { BulkSelection } from "@/components/inventory/materials/bulk";
+import { RememberList } from "@/components/shell/last-list";
 import { IconSprite, SpriteIcon } from "@/components/shell/icon-sprite";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
@@ -180,7 +180,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   const distinct = new Set([...lines.map((line) => line.material_id), ...noStock.map((line) => line.material_id)]).size;
   const total = lines.reduce((sum, line) => sum + Number(line.value_cents), 0);
 
-  // Esta lista com tudo o que está na URL: detalhes, edição e cadastro voltam para ela.
+  // Esta lista com tudo o que está na URL: memorizada na aba para detalhes, edição, cadastro e ordenação voltarem para ela.
   const here = materialsHref(params);
   // Abas mantêm busca, filtros e ordem; trocam só o local.
   const hrefFor = (divisao?: string) => materialsHref({ ...params, divisao });
@@ -206,7 +206,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   // Ordenar os materiais de uma divisão (Editor), só na ordem do local: a tela de ordem volta para esta lista.
   const orderHref = (locationId: string) =>
     member.inventory.canReview && state.sort === "posicao" && byLocation.has(locationId)
-      ? withBack(`/inventario/materiais/ordenar?divisao=${locationId}`, here)
+      ? `/inventario/materiais/ordenar?divisao=${locationId}`
       : undefined;
   const span = columns.length + 1 + (canEdit ? 1 : 0);
   // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
@@ -257,6 +257,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
 
   return (
     <div className="shell">
+      <RememberList scope="materiais" href={here} />
       <AppHeader current="/inventario/materiais" member={member} />
       <PageBody>
         <PageHeader
@@ -276,7 +277,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 <IconPrinter data-icon="inline-start" /> Imprimir
               </a>
               {member.inventory.canWrite && (
-                <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants({ size: "lg" })}>
+                <Link href="/inventario/materiais/novo" className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo material
                 </Link>
               )}
@@ -408,7 +409,6 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                           line={row.line}
                           depth={row.depth}
                           columns={columns}
-                          back={here}
                           actions={stockActions}
                         />
                       ),
@@ -438,7 +438,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                   }
                   action={
                     canEdit && (
-                      <Link href={withBack("/inventario/materiais/novo", here)} className={buttonVariants()}>
+                      <Link href="/inventario/materiais/novo" className={buttonVariants()}>
                         Novo material
                       </Link>
                     )
@@ -601,7 +601,7 @@ const EditorFrame = ({
   families: Option[];
   children: React.ReactNode;
 }) => (
-  <StockEditor key={listKey} back={listKey} canEdit={canEdit}>
+  <StockEditor key={listKey} canEdit={canEdit}>
     {canEdit ? (
       <BulkSelection locations={locations} families={families} canSell={canSell} canMerge={canSell}>
         {children}
@@ -704,13 +704,11 @@ function MaterialLine({
   line,
   depth,
   columns,
-  back,
   actions,
 }: {
   line: Line;
   depth: number;
   columns: ColumnId[];
-  back: string;
   actions: StockActions | null;
 }) {
   const { material } = line;
@@ -769,7 +767,7 @@ function MaterialLine({
         {/* `<a>` e não `Link` (componente cliente): o StockEditor intercepta o clique e abre a ficha; com Ctrl/⌘ ou o
             botão do meio, o navegador segue o link. Mil `Link`s pesavam no payload e na hidratação. */}
         <a
-          href={withBack(`/inventario/materiais/${material.id}`, back)}
+          href={`/inventario/materiais/${material.id}`}
           data-copy=""
           data-material-sheet=""
           aria-haspopup="dialog"

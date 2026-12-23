@@ -39,9 +39,15 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const suggestions = data.suggestions.filter((s) => sectionIds.has(s.associateId));
   const href = (patch: Params) => {
     const next = new URLSearchParams();
-    const merged = { ano: year === thisYear ? undefined : String(year), secao: sectionFilter, ...patch };
+    const merged = {
+      ano: year === thisYear ? undefined : String(year),
+      secao: sectionFilter,
+      atrasados: params.atrasados,
+      ...patch,
+    };
     if (merged.ano) next.set("ano", merged.ano);
     if (merged.secao) next.set("secao", merged.secao);
+    if (merged.atrasados === "1") next.set("atrasados", "1");
     return next.size ? `/financeiro/mensalidades/controle?${next}` : "/financeiro/mensalidades/controle";
   };
   // só os anos com dados (e o atual); um ano pedido pela URL fora dessa faixa também aparece
@@ -83,7 +89,6 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           </p>
         )}
         <FeeGrid
-          key={year}
           year={year}
           rows={rows}
           suggestions={suggestions}

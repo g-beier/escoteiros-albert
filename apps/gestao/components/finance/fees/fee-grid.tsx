@@ -2,6 +2,7 @@
 
 import { upperCaseName } from "@geas/ui/lib/text";
 import { memo, useCallback, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import { IconCheck, IconChevronRight, IconDots, IconHelpCircle } from "@tabler/icons-react";
@@ -108,7 +109,7 @@ export function FeeGrid({
   price: FeePrice | null;
   /** Valores individuais do ano por associado. */
   individualPrices: Record<string, { monthlyCents: number; reason: string }>;
-  /** Começa mostrando só quem tem mensalidade atrasada (?atrasados=1). */
+  /** `?atrasados=1`: começa mostrando só quem tem mensalidade atrasada; o botão grava na URL. */
   onlyOverdue?: boolean;
   /** Seções do ano para o filtro `secao` (vazio = filtro escondido). */
   sectionOptions?: FilterOption[];
@@ -120,6 +121,17 @@ export function FeeGrid({
   // agrupar a grade: por seção ou por responsável financeiro (irmãos juntos); vazio = lista corrida
   const [groupBy, setGroupBy] = useState<"" | "secao" | "responsavel">("");
   const [onlyOverdue, setOnlyOverdue] = useState(initialOnlyOverdue);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // filtra na hora e grava na URL: recarregar ou trocar o ano mantém o filtro
+  const toggleOverdue = (on: boolean) => {
+    setOnlyOverdue(on);
+    const next = new URLSearchParams(params);
+    if (on) next.set("atrasados", "1");
+    else next.delete("atrasados");
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
   // seções recolhidas (accordion) na visão agrupada
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const toggleSection = useCallback(
@@ -401,7 +413,7 @@ export function FeeGrid({
         )}
         <FilterToggle
           pressed={onlyOverdue}
-          onPressedChange={setOnlyOverdue}
+          onPressedChange={toggleOverdue}
           count={overdueCount}
           tone={overdueCount > 0 ? "caution" : undefined}
         >

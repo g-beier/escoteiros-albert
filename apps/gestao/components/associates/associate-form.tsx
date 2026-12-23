@@ -17,6 +17,7 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { CreatableCombobox } from "@geas/ui/components/option-controls";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
+import { useLastList } from "@/components/shell/last-list";
 import { saveAssociate } from "@/app/(associados)/associados/actions";
 import { quickAssociate } from "@/app/(gestao)/rapido/actions";
 import {
@@ -89,6 +90,7 @@ export function AssociateForm({
   userId?: string;
 }) {
   const today = useToday(serverToday);
+  const list = useLastList("associados");
   const [state, action, pending] = useActionState(async (previous: ActionResult, formData: FormData) => {
     if (!quick) return saveAssociate(previous, formData);
     if (!userId || !offlineQueueAvailable()) return quickAssociate(previous, formData);
@@ -305,7 +307,7 @@ export function AssociateForm({
           {pending ? "Salvando…" : creating ? "Cadastrar associado" : "Salvar"}
         </Button>
         <Link
-          href={associate ? `/associados/${associate.id}` : quick ? "/rapido" : "/associados"}
+          href={associate ? `/associados/${associate.id}` : quick ? "/rapido" : list}
           className={buttonVariants({ variant: "outline", size: "lg" })}
         >
           Cancelar
