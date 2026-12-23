@@ -2,7 +2,7 @@
 -- evento de Ações (a situação das pessoas sobrevive a regravar a ação), guarda de curso com realizado, leitura sem
 -- acesso às Ações e quarentena. Rode com `npm run test:db`.
 begin;
-select plan(46);
+select plan(49);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values
@@ -42,7 +42,10 @@ select throws_like(format('select public.training_adult_save(%L, %L, null, null,
 select throws_like(format('select public.training_adult_save(%L, %L, null, null, null)', :'adulto', :'assoc_a'), 'apf_nao_encontrado', 'APF precisa ser adulto');
 select throws_like(format('select public.training_adult_save(%L, null, null, null, null)', :'assoc_a'), 'formacao_so_de_adultos', 'jovem não entra no plano');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "dirigente"}, {"line": "dirigente"}]', null)$$, :'adulto'), 'linha_de_formacao_repetida', 'linha repetida');
-select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "formador", "completed": 3}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'formador vai até o nível 2');
+select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "formador", "completed": 4}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'formador vai até o nível 3 (ECF, CNGA-1, CNGA-2)');
+select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "programa", "completed": 3}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'programa vai até o nível 2');
+select throws_like(format($$select public.training_adult_save(%L, null, null, null, '[{"line": "dirigente", "level": 1}]')$$, :'adulto'), 'situacao_formativa_invalida', 'Preliminar não tem linha');
+select lives_ok(format($$select public.training_adult_save(%L, null, null, null, '[{"level": 1}]')$$, :'apf'), 'necessidade de Preliminar, sem linha');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "escotista", "completed": 1}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'escotista precisa de ramo');
 select throws_like(format($$select public.training_adult_save(%L, null, null, '[{"line": "dirigente", "completed": 2, "course": 1}]', null)$$, :'adulto'), 'situacao_formativa_invalida', 'curso abaixo do nível concluído');
 select is((select count(*)::int from public.training_lines where associate_id = :'adulto'), 2, 'erro não apaga o que havia');

@@ -493,7 +493,6 @@ export function EventFields({
                 id={id("trainingLine")}
                 value={trainingLine}
                 onValueChange={setTrainingLine}
-                emptyLabel={trainingCategory === "preliminar" ? "Todas" : undefined}
                 options={COURSE_LINE_CHOICES.map((ref) => ({ value: lineKey(ref), label: lineLabel(ref) }))}
               />
             </Field>

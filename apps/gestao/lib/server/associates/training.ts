@@ -4,6 +4,8 @@ import {
   isCourseCategory,
   isParticipationStatus,
   isTrainingLine,
+  sortLines,
+  sortNeeds,
   trainingAlerts,
   type CoursePerson,
   type ParticipationStatus,
@@ -65,7 +67,7 @@ export async function adults(db: Db, groupId: string, today: string): Promise<Tr
         });
     for (const { associate_id, done_on, ...need } of needs as unknown as RawNeed[])
       byId.get(associate_id)?.needs.push({ ...need, doneOn: done_on });
-    return [...byId.values()];
+    return [...byId.values()].map((a) => ({ ...a, lines: sortLines(a.lines), needs: sortNeeds(a.needs) }));
   });
 }
 

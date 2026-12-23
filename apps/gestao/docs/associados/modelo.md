@@ -128,10 +128,17 @@ total, "Possui lacunas - ver detalhes"). Quem edita: Editor do Associados (Diret
   pessoas são as do acompanhamento do evento; a situação de cada uma (`training_participations`: previsto, inscrito,
   realizado, não realizado com motivo) e o custeio não dependem de `task_people`, regravada a cada edição. Sem registro
   = previsto. Quem saiu da lista já com realizado ou não realizado continua. Curso com realizado não é excluído.
+- **Níveis**: escotista (por ramo) e dirigente têm Preliminar, Intermediário e Avançado; formador de adultos tem ECF
+  (Encontro de Capacitação de Formadores), CNGA-1 e CNGA-2; programa educativo tem CNGPE-1 e CNGPE-2. A escolha é em
+  duas partes: o nível e, só em Intermediário e Avançado, a linha/ramo (`LEVEL_STEPS`). O Preliminar a
+  concluir é um só para todas as linhas (`line` nula na necessidade e na ação).
 - **Ação** (`training_actions`): o que não tem curso com data (concluir nível, averiguar, decidir), com ano e mês opcional.
+- A situação é editada numa trilha por linha/ramo (`StepTrack`, paradas em `trackSteps`): início, curso e nível de cada
+  etapa; o ECF é uma parada só. Curso feito com o nível anterior por concluir deixa esse nível em aberto na trilha.
 - Marcar realizado **propõe** a nova situação e as necessidades resolvidas; a DME confirma. O curso de um nível não
   conclui o nível.
-- Avisos de APF: mais de 4 assessorandos, APF sem o Preliminar ou sem nível superior na linha, adulto sem APF. O mínimo
+- Avisos de APF: mais de 4 assessorandos, APF sem o Preliminar ou sem nível superior na linha (em escotista,
+  de qualquer ramo), adulto sem APF. O mínimo
   anual de cursos e a triangulação não são controlados.
 - Investimento: valor × custeados, por categoria, com a frequência do ano anterior frente ao percentual das
   Configurações › Frequência. Previsão: nada vai para o Financeiro.

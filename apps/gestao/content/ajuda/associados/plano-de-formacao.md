@@ -17,6 +17,14 @@ O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Q
 
 Na situação, "nível PRE - curso INT" quer dizer nível Preliminar concluído e curso Intermediário feito, com o nível Intermediário ainda por concluir.
 
+Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo tem uma trilha, do início ao último nível. Clique na parada até onde a pessoa chegou; as anteriores são marcadas junto.
+
+Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
+
+Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
+
+Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em Intermediário e Avançado, escolha também a linha ou o ramo (o Preliminar é um só para todas); quando só uma linha da pessoa ainda não tem o nível, o app já a sugere.
+
 ## Registrar cursos e ações
 
 Um curso é um evento das Ações. No cadastro do evento, abra **Mais opções**, escolha o tipo em **Curso de formação de adultos** e marque quem vai se inscrever. O curso aparece no plano com essas pessoas como previstas.
@@ -49,7 +57,7 @@ Se não houver APF na mesma linha e ramo, ele pode atuar em outra seção ou ter
 
 1. Partir do adulto a quem o assessorando vai se reportar.
 2. Desconsiderar quem não concluiu o nível Preliminar.
-3. Verificar se o APF tem nível superior na mesma linha.
+3. Verificar se o APF tem nível superior na mesma linha. O mesmo ramo é o ideal, mas não é exigido: quem tem o Avançado de escotista em um ramo pode assessorar escotistas de outro.
 4. Excluir quem não vai assumir a função ou não busca atualizar a própria formação.
 5. Avaliar cada caso, considerando restrições como a proximidade familiar.
 6. Distribuir os demais, com preferência à continuidade dos acompanhamentos existentes.

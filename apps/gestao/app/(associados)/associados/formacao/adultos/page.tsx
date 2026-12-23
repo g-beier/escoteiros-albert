@@ -37,7 +37,10 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
       ...group,
       adults: group.adults.filter(
         ({ adult, issues }) =>
-          matchesQuery(`${adult.name} ${adult.nickname ?? ""} ${group.advisor?.name ?? ""}`, search.q ?? "") &&
+          matchesQuery(
+            [adult.name, adult.nickname, group.advisor?.name, group.advisor?.nickname].filter(Boolean).join(" "),
+            search.q ?? "",
+          ) &&
           (!search.linha || adult.lines.some((l) => lineKey(l) === search.linha)) &&
           (search.apf !== "sem" || lacksAdvisor(issues)),
       ),

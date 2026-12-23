@@ -12,12 +12,17 @@ import { MONTHS } from "@/lib/finance/export/period";
 import {
   ACTION_KINDS,
   actionKindLabels,
-  LEVEL_NEED_CHOICES,
-  levelNeedKey,
+  LEVEL_STEPS,
+  levelChoiceLabel,
+  lineKey,
+  parseLevelNeed,
+  stepNeedKey,
+  stepOf,
+  stepValue,
   type TrainingAction,
   type TrainingAdult,
 } from "@/lib/associates/training";
-import { adultOptions } from "./adult-dialog";
+import { adultOptions, LINE_OPTIONS, nextLine } from "./adult-dialog";
 
 /** Ação individual, sem curso cadastrado: concluir nível, curso ainda sem data, averiguar ou decidir. */
 export function TrainingActionDialog({
@@ -35,15 +40,17 @@ export function TrainingActionDialog({
 }) {
   const [associateId, setAssociateId] = useState(action?.associateId ?? "");
   const [kind, setKind] = useState<string>(action?.kind ?? "concluir");
-  const [level, setLevel] = useState(
-    action?.line && action.level ? levelNeedKey({ line: action.line, branch: action.branch }, action.level) : "",
-  );
+  const [step, setStep] = useState(action?.level ? stepValue(action.line, action.level) : "");
+  const [line, setLine] = useState(action?.line ? lineKey({ line: action.line, branch: action.branch }) : "");
   const [month, setMonth] = useState(action?.month ? String(action.month) : "");
   const [title, setTitle] = useState(action?.title ?? "");
   const id = (name: string) => `training-action-${action?.id ?? "new"}-${name}`;
-  const suggest = (value: string) => {
-    setLevel(value);
-    const label = LEVEL_NEED_CHOICES.find((c) => c.value === value)?.label;
+  const linesOf = (associate: string) => adults.find((a) => a.id === associate)?.lines ?? [];
+  const suggest = (nextStep: string, line: string) => {
+    setStep(nextStep);
+    setLine(line);
+    const target = parseLevelNeed(stepNeedKey(nextStep, line));
+    const label = target && levelChoiceLabel(target);
     // só enquanto ninguém escreveu outra descrição
     if (label && (!title || title.startsWith("Encaminhar conclusão: "))) setTitle(`Encaminhar conclusão: ${label}`);
   };
@@ -54,13 +61,22 @@ export function TrainingActionDialog({
       title={action ? "Editar ação" : "Nova ação"}
       action={saveTrainingAction}
       submitLabel={action ? "Salvar" : "Incluir ação"}
-      hidden={{ actionId: action?.id ?? "", associateId, kind, level: kind === "concluir" ? level : "", month }}
+      hidden={{
+        actionId: action?.id ?? "",
+        associateId,
+        kind,
+        level: kind === "concluir" ? stepNeedKey(step, line) : "",
+        month,
+      }}
     >
       <Field id={id("adult")} name="associateId" label="Adulto" className="sm:col-span-2">
         <OptionCombobox
           id={id("adult")}
           value={associateId}
-          onValueChange={setAssociateId}
+          onValueChange={(value) => {
+            setAssociateId(value);
+            if (step) suggest(step, nextLine(linesOf(value), step, line));
+          }}
           disabled={Boolean(action)}
           options={adultOptions(adults.filter((a) => a.active || a.id === action?.associateId))}
           placeholder="Buscar adulto…"
@@ -76,7 +92,22 @@ export function TrainingActionDialog({
       </Field>
       {kind === "concluir" && (
         <Field id={id("level")} name="level" label="Nível a concluir">
-          <OptionCombobox id={id("level")} value={level} onValueChange={suggest} options={LEVEL_NEED_CHOICES} />
+          <OptionSelect
+            id={id("level")}
+            value={step}
+            onValueChange={(value) => suggest(value, nextLine(linesOf(associateId), value, line))}
+            options={LEVEL_STEPS.map(({ value, label, detail }) => ({ value, label, detail }))}
+          />
+        </Field>
+      )}
+      {kind === "concluir" && stepOf(step)?.needsLine && (
+        <Field id={id("line")} name="line" label="Linha/ramo">
+          <OptionSelect
+            id={id("line")}
+            value={line}
+            onValueChange={(value) => suggest(step, value)}
+            options={LINE_OPTIONS}
+          />
         </Field>
       )}
       <Field id={id("title")} name="title" label="O que fazer" className="sm:col-span-2">

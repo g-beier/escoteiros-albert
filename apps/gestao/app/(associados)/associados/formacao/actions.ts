@@ -52,13 +52,14 @@ function readLines(data: FormData): TrainingLine[] {
   });
 }
 
-/** Necessidades (JSON do editor): `level` = chave de um nível, ou `title` = texto; `done` e `doneOn`. */
+/** Necessidades (JSON do editor): `level` = chave de um nível (sem linha/ramo, recusada), ou `title` = texto; `done` e `doneOn`. */
 function readNeeds(data: FormData): training.NeedInput[] {
   return parseList(data, "needs").map((item) => {
     const done = item.done === true;
     const doneOn = done && /^\d{4}-\d{2}-\d{2}$/.test(String(item.doneOn ?? "")) ? String(item.doneOn) : null;
     const target = parseLevelNeed(String(item.level ?? ""));
     if (target) return { ...target, title: null, done, doneOn };
+    if (item.level) throw new InputError("Escolha a linha/ramo de cada necessidade.");
     const title = String(item.title ?? "").trim();
     if (!title) throw new InputError("Escolha ou escreva cada necessidade, ou remova a linha vazia.");
     if (title.length > 80) throw new InputError("Necessidade: no máximo 80 caracteres.");
@@ -169,7 +170,7 @@ export async function saveTrainingAction(_previous: ActionResult, formData: Form
     const kind = text(formData, "kind");
     if (!isActionKind(kind)) throw new InputError("Escolha o tipo da ação.", "kind");
     const target = kind === "concluir" ? parseLevelNeed(text(formData, "level")) : null;
-    if (kind === "concluir" && !target) throw new InputError("Escolha o nível a concluir.", "level");
+    if (kind === "concluir" && !target) throw new InputError("Escolha o nível a concluir e a linha/ramo.", "level");
     const title = text(formData, "title");
     if (title.length < 2 || title.length > 200) throw new InputError("Descreva a ação (2 a 200 caracteres).", "title");
     const year = Number(text(formData, "year"));

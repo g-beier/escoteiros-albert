@@ -24,7 +24,6 @@ const BRANCH_SHORT: Record<ScoutBranch, string> = {
   pioneiro: "PIO",
   adulto: "",
 };
-
 export type LineRef = { line: TrainingLineKind; branch: ScoutBranch | null };
 /** Situação numa linha/ramo: `completed` = nível concluído, `course` = curso feito acima dele (0 = nenhum). */
 export type TrainingLine = LineRef & { completed: number; course: number };
@@ -32,12 +31,12 @@ export type TrainingLine = LineRef & { completed: number; course: number };
 export const isTrainingLine = (value: string): value is TrainingLineKind =>
   (TRAINING_LINES as readonly string[]).includes(value);
 
-export const maxLevel = (line: TrainingLineKind) => (line === "formador" || line === "programa" ? 2 : 3);
+export const maxLevel = (line: TrainingLineKind) => (line === "programa" ? 2 : 3);
 
-/** "PRE", "INT", "AVA"; formador "CNGA-1"; programa "CNGPE-2". */
+/** "PRE", "INT", "AVA"; formador "ECF", "CNGA-1", "CNGA-2"; programa "CNGPE-2". */
 export function levelShort(line: TrainingLineKind, level: number): string {
-  if (line === "formador") return `CNGA-${level}`;
-  if (line === "programa") return `CNGPE-${level}`;
+  if (line === "formador") return ["", "ECF", "CNGA-1", "CNGA-2"][level] ?? "";
+  if (line === "programa") return ["", "CNGPE-1", "CNGPE-2"][level] ?? "";
   return ["", "PRE", "INT", "AVA"][level] ?? "";
 }
 const levelName = (line: TrainingLineKind, level: number) =>
@@ -59,6 +58,16 @@ export function parseLineKey(value: string): LineRef | null {
   return { line, branch: branch as ScoutBranch };
 }
 
+/** Lugar na ordem das listas: escotista pelos ramos, dirigente, formador, programa; o que não tem linha, no fim. */
+const refOrder = ({ line, branch }: { line: TrainingLineKind | null; branch: ScoutBranch | null }) =>
+  line ? TRAINING_LINES.indexOf(line) * 10 + (branch ? ALL_SCOUT_BRANCHES.indexOf(branch) : 0) : 100;
+const needOrder = (need: Pick<TrainingNeed, "line" | "branch" | "level">) =>
+  need.level && !need.line ? -1 : refOrder(need);
+export const sortLines = <T extends LineRef>(lines: T[]): T[] => [...lines].sort((a, b) => refOrder(a) - refOrder(b));
+/** Preliminar primeiro; depois pela linha/ramo e, nela, pelo nível; os cursos em texto no fim, na ordem em que foram escritos. */
+export const sortNeeds = <T extends Pick<TrainingNeed, "line" | "branch" | "level">>(needs: T[]): T[] =>
+  [...needs].sort((a, b) => needOrder(a) - needOrder(b) || (a.level ?? 0) - (b.level ?? 0));
+
 /** Linhas/ramos possíveis na situação de um adulto (escotista sempre com ramo). */
 export const LINE_CHOICES: LineRef[] = [
   ...SCOUT_BRANCHES.filter((b) => b !== "adulto").map((branch): LineRef => ({ line: "escotista", branch })),
@@ -73,6 +82,9 @@ export function situationLabel({
   completed,
   course,
 }: Pick<TrainingLine, "line" | "completed" | "course">): string {
+  const ecf = line === "formador" && (completed === 1 || (completed === 0 && course === 1));
+  // o ECF é um encontro, sem curso e nível separados
+  if (ecf) return course > 1 ? `ECF - curso ${levelShort(line, course)}` : "ECF";
   const parts = [
     completed > 0 ? `nível ${levelShort(line, completed)}` : "",
     course > 0 ? `curso ${levelShort(line, course)}` : "",
@@ -80,23 +92,61 @@ export function situationLabel({
   return parts.join(" - ") || "-----";
 }
 
-export const situationKey = (s: Pick<TrainingLine, "completed" | "course">) => `${s.completed}.${s.course}`;
-/** Situações possíveis na linha, em ordem; `current` entra mesmo quando foge da sequência (curso pulado). */
-export function situationChoices(line: TrainingLineKind, current?: Pick<TrainingLine, "completed" | "course">) {
-  const list: { completed: number; course: number }[] = [];
-  for (let level = 0; level <= maxLevel(line); level++) {
-    list.push({ completed: level, course: 0 });
-    if (level < maxLevel(line)) list.push({ completed: level, course: level + 1 });
+/** Sigla do ramo ou da linha: "LOB", "DIR"; "" em formador e programa, em que o nível já a diz. */
+export const refShort = (ref: LineRef) =>
+  ref.branch ? BRANCH_SHORT[ref.branch] : ref.line === "dirigente" ? "DIR" : "";
+/** No topo da linha, ou com qualquer nível de formador ou de programa: em negrito na lista, como na planilha. */
+export const isSenior = (line: TrainingLine) =>
+  line.completed > 0 && (line.completed === 3 || line.line === "formador" || line.line === "programa");
+
+export type TrainingStep = {
+  /** "completed.course" da situação em que a pessoa fica ao parar aqui. */
+  value: string;
+  name: string;
+  label: string;
+  detail?: string;
+  major: boolean;
+  done: boolean;
+};
+/**
+ * A trilha de uma linha/ramo: início, curso e nível de cada etapa, na ordem (o ECF é uma parada só). Curso feito com o
+ * nível anterior por concluir deixa esse nível em aberto no meio do caminho.
+ */
+export function trackSteps(line: TrainingLine): TrainingStep[] {
+  const steps: TrainingStep[] = [
+    { value: "0.0", name: "Início, nenhum curso feito", label: "início", major: false, done: true },
+  ];
+  for (let level = 1; level <= maxLevel(line.line); level++) {
+    const short = levelShort(line.line, level);
+    const name = levelName(line.line, level);
+    const done = line.completed >= level;
+    if (line.line === "formador" && level === 1) {
+      steps.push({ value: "1.0", name, label: short, major: true, done: done || line.course === 1 });
+      continue;
+    }
+    steps.push(
+      {
+        value: `${level - 1}.${level}`,
+        name: `curso ${name}`,
+        label: "curso",
+        detail: short,
+        major: false,
+        done: done || line.course >= level,
+      },
+      { value: `${level}.0`, name: `nível ${name}`, label: "nível", detail: short, major: true, done },
+    );
   }
-  if (current && !list.some((s) => situationKey(s) === situationKey(current)))
-    list.push({ completed: current.completed, course: current.course });
-  return list.map((s) => ({ value: situationKey(s), label: situationLabel({ line, ...s }) }));
+  return steps;
 }
+/** A parada em que a pessoa está: a do curso feito acima do nível concluído, senão a do nível. */
+export const trackValue = ({ line, completed, course }: TrainingLine) =>
+  line === "formador" && course === 1 ? "1.0" : course > completed ? `${course - 1}.${course}` : `${completed}.0`;
 
 // Necessidades --------------------------------------------------------------------------------------------------------
 
-/** Um nível numa linha/ramo, ou um curso em texto ("EAD APF"). */
-export type NeedTarget = { title: string } | (LineRef & { level: number });
+/** Um nível a concluir: numa linha/ramo, ou o Preliminar, que é um só para todas (`line` null). */
+export type LevelTarget = (LineRef | { line: null; branch: null }) & { level: number };
+/** Um `LevelTarget` ou um curso em texto ("EAD APF"). */
 export type TrainingNeed = {
   id: string;
   line: TrainingLineKind | null;
@@ -107,33 +157,80 @@ export type TrainingNeed = {
   doneOn: string | null;
 };
 
-/** "INT LOB", "PRE DIR", "CNGA-1" ou o texto do curso. */
+/** "PRE", "INT LOB", "AVA DIR", "CNGA-1" ou o texto do curso. */
 export function needLabel(need: Pick<TrainingNeed, "line" | "branch" | "level" | "title">): string {
   if (need.title) return need.title;
-  if (!need.line || !need.level) return "";
-  const suffix = need.branch ? BRANCH_SHORT[need.branch] : need.line === "dirigente" ? "DIR" : "";
-  return [levelShort(need.line, need.level), suffix].filter(Boolean).join(" ");
+  if (!need.level) return "";
+  if (!need.line) return levelShort("escotista", need.level);
+  return [levelShort(need.line, need.level), refShort({ line: need.line, branch: need.branch })]
+    .filter(Boolean)
+    .join(" ");
 }
-/** Por extenso, para as listas de escolha: "Intermediário · Escotista · Lobinho". */
-export const levelChoiceLabel = (ref: LineRef, level: number) => `${levelName(ref.line, level)} · ${lineLabel(ref)}`;
+/** Por extenso: "Intermediário · Escotista · Lobinho", "Preliminar". */
+export const levelChoiceLabel = (target: LevelTarget) =>
+  target.line ? `${levelName(target.line, target.level)} · ${lineLabel(target)}` : levelName("escotista", target.level);
 
-export const levelNeedKey = (ref: LineRef, level: number) => `n:${lineKey(ref)}:${level}`;
-export const LEVEL_NEED_CHOICES = LINE_CHOICES.flatMap((ref) =>
-  Array.from({ length: maxLevel(ref.line) }, (_, i) => ({
-    value: levelNeedKey(ref, i + 1),
-    label: levelChoiceLabel(ref, i + 1),
+const levelNeedKey = (ref: LineRef, level: number) => `n:${lineKey(ref)}:${level}`;
+const PRELIMINARY = "nivel:1";
+const PRELIMINARY_KEY = "n:preliminar";
+/**
+ * Escolha de um nível em duas partes, para a lista ficar curta: a etapa e, só em Intermediário e Avançado, a
+ * linha/ramo (`needsLine`; o Preliminar é um só, e as outras já são de uma linha).
+ */
+export const LEVEL_STEPS: {
+  value: string;
+  label: string;
+  detail?: string;
+  line: TrainingLineKind | null;
+  level: number;
+  needsLine?: boolean;
+}[] = [
+  ...[1, 2, 3].map((level) => ({
+    value: `nivel:${level}`,
+    label: levelName("escotista", level),
+    line: null,
+    level,
+    needsLine: level > 1,
   })),
-);
-export function parseLevelNeed(key: string): (LineRef & { level: number }) | null {
+  { value: "formador:1", label: "ECF", detail: "Encontro de Capacitação de Formadores", line: "formador", level: 1 },
+  { value: "formador:2", label: "CNGA-1", detail: LINE_LABELS.formador, line: "formador", level: 2 },
+  { value: "formador:3", label: "CNGA-2", detail: LINE_LABELS.formador, line: "formador", level: 3 },
+  { value: "programa:1", label: "CNGPE-1", detail: LINE_LABELS.programa, line: "programa", level: 1 },
+  { value: "programa:2", label: "CNGPE-2", detail: LINE_LABELS.programa, line: "programa", level: 2 },
+];
+export const stepOf = (value: string) => LEVEL_STEPS.find((s) => s.value === value) ?? null;
+export const stepValue = (line: TrainingLineKind | null, level: number) =>
+  `${!line || line === "escotista" || line === "dirigente" ? "nivel" : line}:${level}`;
+/** Linhas/ramos que têm Preliminar, Intermediário e Avançado. */
+export const LEVEL_LINE_CHOICES = LINE_CHOICES.filter((ref) => ref.line === "escotista" || ref.line === "dirigente");
+/** Chave do nível escolhido; "" enquanto falta a etapa ou a linha/ramo. */
+export function stepNeedKey(step: string, line: string): string {
+  const found = stepOf(step);
+  if (!found) return "";
+  if (step === PRELIMINARY) return PRELIMINARY_KEY;
+  const ref = found.line ? { line: found.line, branch: null } : parseLineKey(line);
+  return ref ? levelNeedKey(ref, found.level) : "";
+}
+/** Linha/ramo sugerida para um nível: a única da pessoa que ainda não o concluiu; "" quando há dúvida. */
+export function suggestLine(lines: Pick<TrainingLine, "line" | "branch" | "completed">[], step: string): string {
+  const found = stepOf(step);
+  if (!found?.needsLine) return "";
+  const open = lines.filter((l) => (l.line === "escotista" || l.line === "dirigente") && l.completed < found.level);
+  return open.length === 1 ? lineKey(open[0]!) : "";
+}
+export function parseLevelNeed(key: string): LevelTarget | null {
+  if (key === PRELIMINARY_KEY) return { line: null, branch: null, level: 1 };
   const match = /^n:(.+):(\d)$/.exec(key);
   const ref = match && parseLineKey(match[1]!);
   const level = Number(match?.[2]);
-  return ref && level >= 1 && level <= maxLevel(ref.line) ? { ...ref, level } : null;
+  if (!ref || level < 1 || level > maxLevel(ref.line)) return null;
+  // Preliminar de uma linha/ramo não existe
+  return level === 1 && (ref.line === "escotista" || ref.line === "dirigente") ? null : { ...ref, level };
 }
 
 /** Coluna da necessidade no Doc 19: Preliminar, Intermediário, Avançado ou Outros. */
 export const needColumn = (need: Pick<TrainingNeed, "line" | "level">): 1 | 2 | 3 | 0 =>
-  need.level && (need.line === "escotista" || need.line === "dirigente") ? (need.level as 1 | 2 | 3) : 0;
+  need.level && (!need.line || need.line === "escotista" || need.line === "dirigente") ? (need.level as 1 | 2 | 3) : 0;
 
 // Adultos e APF -------------------------------------------------------------------------------------------------------
 
@@ -160,15 +257,19 @@ export const inPlan = (adult: TrainingAdult) => adult.active && (adult.acting ||
 
 export type AdvisorIssue = "sem_apf" | "apf_desligado" | "apf_sem_preliminar" | "apf_nivel" | "apf_sobrecarga";
 
-const completedIn = (adult: TrainingAdult, ref: LineRef) =>
-  adult.lines.find((l) => lineKey(l) === lineKey(ref))?.completed ?? 0;
+/** Maior nível concluído na linha; em escotista, em qualquer ramo. */
+const highestIn = (adult: TrainingAdult, line: TrainingLineKind) =>
+  Math.max(0, ...adult.lines.filter((l) => l.line === line).map((l) => l.completed));
 
-/** O APF tem nível superior ao do assessorando em alguma linha/ramo dele; no topo da linha, atende sempre. */
+/**
+ * O APF tem nível superior ao do assessorando em alguma linha dele; no topo da linha, atende sempre. O mesmo ramo é o
+ * ideal, mas não se exige: um Avançado de escotista assessora escotistas de qualquer ramo; um de dirigente, não.
+ */
 export function advisorOutranks(advisor: TrainingAdult, adult: TrainingAdult): boolean {
   if (!adult.lines.length) return true;
-  return adult.lines.some((line) => {
-    const level = completedIn(advisor, line);
-    return level > line.completed || level === maxLevel(line.line);
+  return adult.lines.some(({ line, completed }) => {
+    const level = highestIn(advisor, line);
+    return level > completed || level === maxLevel(line);
   });
 }
 
@@ -218,6 +319,7 @@ export const COURSE_CATEGORIES = [
   "preliminar",
   "intermediario",
   "avancado",
+  "ecf",
   "cnga1",
   "cnga2",
   "cngpe1",
@@ -233,6 +335,7 @@ export const categoryLabels: Record<CourseCategory, string> = {
   preliminar: "Preliminar",
   intermediario: "Intermediário",
   avancado: "Avançado",
+  ecf: "ECF",
   cnga1: "CNGA-1",
   cnga2: "CNGA-2",
   cngpe1: "CNGPE-1",
@@ -241,8 +344,8 @@ export const categoryLabels: Record<CourseCategory, string> = {
   tecnico: "Técnico",
   ead: "EaD",
 };
-/** Só estes têm linha/ramo. */
-export const categoryHasLine = (category: string) => ["preliminar", "intermediario", "avancado"].includes(category);
+/** Só estes têm linha/ramo; o Preliminar é um só para todas. */
+export const categoryHasLine = (category: string) => ["intermediario", "avancado"].includes(category);
 /** O tipo de curso de um evento, como o diálogo de Ações grava. */
 export type CourseRef = {
   category: CourseCategory;
@@ -380,6 +483,12 @@ export function forecastRows(courses: TrainingCourse[], actions: TrainingAction[
   );
 }
 
+/** Texto em que a busca procura: nome e apelido da pessoa e o curso ou a ação. */
+export const rowSearchText = (row: ForecastRow) =>
+  row.type === "curso"
+    ? `${row.name} ${row.person.nickname ?? ""} ${row.course.title}`
+    : `${row.name} ${row.action.nickname ?? ""} ${row.action.title}`;
+
 /** Totais por situação; os cursos cancelados ficam de fora. */
 export function statusTotals(rows: ForecastRow[]): Record<ParticipationStatus, number> {
   const totals: Record<ParticipationStatus, number> = { previsto: 0, inscrito: 0, realizado: 0, nao_realizado: 0 };
@@ -439,13 +548,13 @@ export const courseDates = (course: TrainingCourse, year?: number) =>
 
 // Proposta ao marcar realizado ----------------------------------------------------------------------------------------
 
-/** O que foi realizado: um curso, a conclusão de um nível, ou algo que não muda a situação. */
+/** O que foi realizado: um curso, a conclusão de um nível (`ref` null = o Preliminar, de todas as linhas), ou algo que não muda a situação. */
 export type Achievement =
-  { type: "curso"; course: CourseRef } | { type: "nivel"; ref: LineRef; level: number } | { type: "nada" };
+  { type: "curso"; course: CourseRef } | { type: "nivel"; ref: LineRef | null; level: number } | { type: "nada" };
 
 export function actionAchievement(action: Pick<TrainingAction, "kind" | "line" | "branch" | "level">): Achievement {
-  return action.kind === "concluir" && action.line && action.level
-    ? { type: "nivel", ref: { line: action.line, branch: action.branch }, level: action.level }
+  return action.kind === "concluir" && action.level
+    ? { type: "nivel", ref: action.line && { line: action.line, branch: action.branch }, level: action.level }
     : { type: "nada" };
 }
 
@@ -453,21 +562,33 @@ const COURSE_TARGETS: Partial<Record<CourseCategory, { lines: TrainingLineKind[]
   preliminar: { lines: ["escotista", "dirigente"], level: 1 },
   intermediario: { lines: ["escotista", "dirigente"], level: 2 },
   avancado: { lines: ["escotista", "dirigente"], level: 3 },
-  cnga1: { lines: ["formador"], level: 1 },
-  cnga2: { lines: ["formador"], level: 2 },
+  cnga1: { lines: ["formador"], level: 2 },
+  cnga2: { lines: ["formador"], level: 3 },
   cngpe1: { lines: ["programa"], level: 1 },
   cngpe2: { lines: ["programa"], level: 2 },
 };
+
+/** O ECF não tem nível a concluir depois: participar já é a conclusão. */
+const settled = (done: Achievement): Achievement =>
+  done.type === "curso" && done.course.category === "ecf"
+    ? { type: "nivel", ref: { line: "formador", branch: null }, level: 1 }
+    : done;
 
 /**
  * Nova situação sugerida depois do que foi realizado (a DME confirma ou ajusta). Curso: vira "curso X" nas linhas que
  * ele atende e ainda não o têm; conclusão: vira "nível X". Uma linha/ramo definida que a pessoa não tem é incluída.
  */
-export function proposeLines(lines: TrainingLine[], done: Achievement): TrainingLine[] {
+export function proposeLines(lines: TrainingLine[], achieved: Achievement): TrainingLine[] {
+  const done = settled(achieved);
   if (done.type === "nada") return lines;
   const target =
     done.type === "nivel"
-      ? { lines: [done.ref.line], level: done.level, branch: done.ref.branch, exact: done.ref as LineRef | null }
+      ? {
+          lines: done.ref ? [done.ref.line] : (["escotista", "dirigente"] as TrainingLineKind[]),
+          level: done.level,
+          branch: done.ref?.branch ?? null,
+          exact: done.ref,
+        }
       : (() => {
           const base = COURSE_TARGETS[done.course.category];
           if (!base) return null;
@@ -508,7 +629,8 @@ const plain = (text: string) =>
  * Necessidades em aberto que a realização resolve: na conclusão, a daquele nível e linha; no curso, a escrita com o
  * nome dele. Fazer o curso de um nível não resolve a necessidade do nível, que só termina com a conclusão.
  */
-export function proposeNeeds(needs: TrainingNeed[], done: Achievement, title: string): string[] {
+export function proposeNeeds(needs: TrainingNeed[], achieved: Achievement, title: string): string[] {
+  const done = settled(achieved);
   return needs
     .filter((need) => {
       if (need.done) return false;
@@ -516,9 +638,9 @@ export function proposeNeeds(needs: TrainingNeed[], done: Achievement, title: st
       if (need.title) return ` ${plain(title)} `.includes(` ${plain(need.title)} `);
       return (
         done.type === "nivel" &&
-        need.line === done.ref.line &&
+        need.line === (done.ref?.line ?? null) &&
         need.level === done.level &&
-        (!need.branch || !done.ref.branch || need.branch === done.ref.branch)
+        (!need.branch || !done.ref?.branch || need.branch === done.ref.branch)
       );
     })
     .map((need) => need.id);
@@ -530,7 +652,7 @@ export const INVESTMENT_GROUPS = [
   { key: "preliminar", label: "Preliminares", categories: ["preliminar"] },
   { key: "intermediario", label: "Intermediários", categories: ["intermediario"] },
   { key: "avancado", label: "Avançados", categories: ["avancado"] },
-  { key: "encontro", label: "Encontros de Capacitação", categories: ["encontro"] },
+  { key: "encontro", label: "Encontros de Capacitação", categories: ["encontro", "ecf"] },
   { key: "nacional", label: "CNGAs/CNGPEs", categories: ["cnga1", "cnga2", "cngpe1", "cngpe2"] },
   { key: "tecnico", label: "Técnicos", categories: ["tecnico"] },
   { key: "ead", label: "EaDs", categories: ["ead"] },

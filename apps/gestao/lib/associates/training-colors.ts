@@ -1,0 +1,25 @@
+// Cores do plano de formação na tela, as mesmas da planilha (Doc 19): a do ramo, azul para dirigente e lilás para quem
+// tem mais de uma linha/ramo.
+import { FILL_COLOR_HEX } from "@/lib/fill-colors";
+import { BRANCH_COLORS, ROLE_COLORS } from "./reports";
+import type { LineRef, TrainingLine, TrainingNeed } from "./training";
+
+function refColor({ line, branch }: LineRef): string {
+  if (branch && branch !== "adulto") return BRANCH_COLORS[branch];
+  return line === "dirigente" ? ROLE_COLORS.dirigente : FILL_COLOR_HEX.laranja;
+}
+/** A cor comum a todas; lilás quando há mais de uma; null sem nenhuma. */
+function commonColor(refs: LineRef[]): string | null {
+  const colors = new Set(refs.map(refColor));
+  return colors.size > 1 ? FILL_COLOR_HEX.lilas : ([...colors][0] ?? null);
+}
+
+/** Cor da pessoa pela situação. Só o ECF não conta como outra linha: a formação segue sendo a do ramo dela. */
+export function linesColor(lines: TrainingLine[]): string | null {
+  const main = lines.filter((l) => l.line !== "formador" || Math.max(l.completed, l.course) !== 1);
+  return commonColor(main.length ? main : lines);
+}
+
+/** Cor de uma coluna de necessidades, pelo que ainda está em aberto. */
+export const needsColor = (needs: TrainingNeed[]): string | null =>
+  commonColor(needs.flatMap((n) => (n.line && !n.done ? [{ line: n.line, branch: n.branch }] : [])));

@@ -12,6 +12,7 @@ const group = `(select m.group_id from public.memberships m join auth.users u on
 const year = new Date().getUTCFullYear() - 4;
 const COURSE = "E2E Curso Intermediário";
 const [ADVISOR, FIRST, SECOND] = ["E2E Formação Assessora", "E2E Formação Primeira", "E2E Formação Segundo"];
+const NICKNAME = "Zefinha";
 const VIEWER = "e2e.formacao@example.org";
 const PEOPLE = "name like 'E2E Formação %'";
 
@@ -27,6 +28,7 @@ test.beforeAll(() => {
   psql(`
     insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano da formação', '${year}-01-01');
     insert into public.associates(group_id, name, branch) select ${group}, n, 'adulto' from unnest(array[${[ADVISOR, FIRST, SECOND].map(literal).join(", ")}]) n;
+    update public.associates set nickname = ${literal(NICKNAME)} where group_id = ${group} and name = ${literal(ADVISOR)};
     insert into public.training_profiles(associate_id, group_id) select id, group_id from public.associates where group_id = ${group} and ${PEOPLE};`);
 });
 test.afterAll(clean);
@@ -47,25 +49,50 @@ test("o Editor registra APF, situação e necessidades de um adulto", async ({ p
   await expect(page).toHaveURL(/\/associados\/formacao\/adultos/);
   await page.getByRole("button", { name: `Editar o plano de ${upper(FIRST)}` }).click();
   const dialog = page.getByRole("dialog");
-  await pick(page, "Assessor Pessoal de Formação (APF)", ADVISOR);
+  // acha pelo apelido, que aparece ao lado do nome
+  await pick(page, "Assessor Pessoal de Formação (APF)", NICKNAME);
+  await expect(dialog.getByRole("combobox", { name: "Assessor Pessoal de Formação (APF)" })).toHaveValue(
+    upper(ADVISOR),
+  );
   await dialog.getByRole("button", { name: "Linha/ramo", exact: true }).click();
-  await dialog.getByRole("combobox", { name: "Linha/ramo 1" }).click();
-  await page.getByRole("option", { name: "Escotista · Lobinho" }).click();
-  await dialog.getByRole("combobox", { name: "Situação 1" }).click();
-  await page.getByRole("option", { name: "nível PRE", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Escotista · Lobinho" }).click();
+  // a trilha: um clique diz até onde a pessoa chegou; as setas andam pelas paradas
+  const track = dialog.getByRole("radiogroup", { name: "Escotista · Lobinho" });
+  await track.getByRole("radio", { name: "curso Preliminar" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(track.getByRole("radio", { name: "nível Preliminar" })).toBeChecked();
   await dialog.getByRole("button", { name: "Necessidade", exact: true }).click();
   const need = dialog.getByRole("combobox", { name: "Necessidade 1" });
   await need.click();
   await need.pressSequentially(COURSE);
   await page.getByRole("option", { name: new RegExp(COURSE) }).click();
+  // nível em duas partes: a linha/ramo já vem da situação; o ECF não pede linha
+  await dialog.getByRole("button", { name: "Necessidade", exact: true }).click();
+  await pick(page, "Necessidade 2", "Intermediário");
+  await expect(dialog.getByRole("combobox", { name: "Linha/ramo da necessidade 2" })).toContainText(
+    "Escotista · Lobinho",
+  );
+  await dialog.getByRole("button", { name: "Necessidade", exact: true }).click();
+  await pick(page, "Necessidade 3", "ECF");
+  await expect(dialog.getByRole("combobox", { name: "Linha/ramo da necessidade 3" })).toHaveCount(0);
+  // o Preliminar é um só, sem linha/ramo
+  await dialog.getByRole("button", { name: "Necessidade", exact: true }).click();
+  await pick(page, "Necessidade 4", "Preliminar");
+  await expect(dialog.getByRole("combobox", { name: "Linha/ramo da necessidade 4" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(dialog).toHaveCount(0);
 
   const row = page.getByRole("row", { name: new RegExp(FIRST, "i") });
   await expect(row).toContainText("nível PRE");
   await expect(row).toContainText(COURSE);
+  await expect(row).toContainText("INT LOB");
+  await expect(row.getByRole("cell", { name: "PRE", exact: true })).toBeVisible();
+  await expect(row).toContainText("ECF");
   // a assessora ainda não tem o Preliminar
   await expect(row).toContainText("APF sem o Preliminar");
+  // a busca da tela acha os assessorandos pelo apelido do APF
+  await page.goto(`/associados/formacao/adultos?q=${NICKNAME}`);
+  await expect(page.getByRole("row", { name: new RegExp(FIRST, "i") })).toBeVisible();
 });
 
 test("o curso criado nas Ações aparece na Formação com as pessoas", async ({ page }) => {
@@ -105,7 +132,9 @@ test("inscrito, realizado com a proposta confirmada e não realizado com motivo"
 
   await setStatus(page, FIRST, "Realizado");
   const dialog = page.getByRole("dialog", { name: "Marcar como realizado" });
-  await expect(dialog.getByRole("combobox", { name: "Situação 1" })).toContainText("nível PRE - curso INT");
+  await expect(
+    dialog.getByRole("radiogroup", { name: "Escotista · Lobinho" }).getByRole("radio", { name: "curso Intermediário" }),
+  ).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: COURSE })).toBeChecked();
   await dialog.getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByText("Realização registrada.")).toBeVisible();

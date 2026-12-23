@@ -19,6 +19,7 @@ import {
   forecastRows,
   groupForecast,
   PARTICIPATION_STATUSES,
+  rowSearchText,
   statusLabels,
   statusTotals,
   trainingYearOf,
@@ -48,7 +49,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const late = rows.filter((r) => r.late).length;
   const shown = rows.filter(
     (row) =>
-      matchesQuery(`${row.name} ${row.type === "curso" ? row.course.title : row.action.title}`, search.q ?? "") &&
+      matchesQuery(rowSearchText(row), search.q ?? "") &&
       (!search.situacao || row.status === search.situacao) &&
       (search.confirmar !== "1" || row.late),
   );

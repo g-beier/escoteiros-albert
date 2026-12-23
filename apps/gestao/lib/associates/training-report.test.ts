@@ -26,11 +26,12 @@ const adult: TrainingAdult = {
     need({ line: "escotista", branch: "lobinho", level: 2 }),
     need({ title: "EAD de teste", done: true }),
     need({ line: "formador", level: 1 }),
+    need({ line: "formador", level: 2 }),
   ],
 };
 
 describe("Doc 19 em PDF", () => {
-  it("põe cada necessidade na coluna do nível, e cursos e CNGA em Outros", () => {
+  it("põe cada necessidade na coluna do nível, e cursos, ECF e CNGA em Outros", () => {
     const report = buildTrainingReport({ year: 2027, adults: [adult], courses: [], actions: [], today: "2027-01-01" });
     expect(report.advisors[0]).toMatchObject({ title: "Sem APF", note: null });
     expect(report.advisors[0]!.adults[0]).toMatchObject({ name: "ADULTO FICTÍCIO", issues: [] });
@@ -40,6 +41,7 @@ describe("Doc 19 em PDF", () => {
       [],
       [
         { text: "EAD de teste", done: true },
+        { text: "ECF", done: false },
         { text: "CNGA-1", done: false },
       ],
     ]);

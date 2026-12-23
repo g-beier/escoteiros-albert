@@ -26734,8 +26734,9 @@ GRANT ALL ON FUNCTION public.attendance_section_data(p_group_id uuid, p_year int
 --
 -- Plano de formação de adultos (Doc 19): APF, situação formativa e necessidades de cada adulto (retrato atual), cursos
 -- (eventos de Ações com uma linha em training_courses), a participação de cada pessoa e as ações individuais do ano.
--- Níveis (smallint): escotista e dirigente 1 = Preliminar, 2 = Intermediário, 3 = Avançado; formador 1 e 2 = CNGA-1 e 2;
--- programa 1 e 2 = CNGPE-1 e 2. 0 = nenhum.
+-- Níveis (smallint): escotista e dirigente 1 = Preliminar, 2 = Intermediário, 3 = Avançado; formador 1 = ECF
+-- (Encontro de Capacitação de Formadores), 2 e 3 = CNGA-1 e 2; programa 1 e 2 = CNGPE-1 e 2. 0 = nenhum.
+-- O Preliminar a concluir (necessidade ou ação) é um só: sem linha nem ramo.
 --
 
 CREATE TABLE public.training_profiles (
@@ -26765,7 +26766,7 @@ CREATE TABLE public.training_lines (
     CONSTRAINT training_lines_key UNIQUE NULLS NOT DISTINCT (associate_id, line, branch),
     CONSTRAINT training_lines_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
     CONSTRAINT training_lines_branch CHECK ((((line = 'escotista'::text) = (branch IS NOT NULL)) AND ((branch IS NULL) OR (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_lines_levels CHECK (((completed >= 0) AND (course >= 0) AND (GREATEST(completed, course) <= CASE WHEN (line = ANY (ARRAY['formador'::text, 'programa'::text])) THEN 2 ELSE 3 END) AND ((course = 0) OR (course > completed)))),
+    CONSTRAINT training_lines_levels CHECK (((completed >= 0) AND (course >= 0) AND (GREATEST(completed, course) <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END) AND ((course = 0) OR (course > completed)))),
     CONSTRAINT training_lines_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
     CONSTRAINT training_lines_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
 );
@@ -26782,10 +26783,10 @@ CREATE TABLE public.training_needs (
     done_on date,
     "position" smallint DEFAULT 0 NOT NULL,
     CONSTRAINT training_needs_pkey PRIMARY KEY (id),
-    CONSTRAINT training_needs_what CHECK ((((title IS NOT NULL) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)) OR ((title IS NULL) AND (level IS NOT NULL) AND (line IS NOT NULL)))),
+    CONSTRAINT training_needs_what CHECK ((((title IS NOT NULL) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)) OR ((title IS NULL) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text])))))))),
     CONSTRAINT training_needs_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
     CONSTRAINT training_needs_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_needs_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = ANY (ARRAY['formador'::text, 'programa'::text])) THEN 2 ELSE 3 END))),
+    CONSTRAINT training_needs_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END))),
     CONSTRAINT training_needs_title CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80))),
     CONSTRAINT training_needs_done CHECK ((done OR (done_on IS NULL))),
     CONSTRAINT training_needs_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
@@ -26803,7 +26804,7 @@ CREATE TABLE public.training_courses (
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT training_courses_pkey PRIMARY KEY (event_id),
-    CONSTRAINT training_courses_category CHECK ((category = ANY (ARRAY['preliminar'::text, 'intermediario'::text, 'avancado'::text, 'cnga1'::text, 'cnga2'::text, 'cngpe1'::text, 'cngpe2'::text, 'encontro'::text, 'tecnico'::text, 'ead'::text]))),
+    CONSTRAINT training_courses_category CHECK ((category = ANY (ARRAY['preliminar'::text, 'intermediario'::text, 'avancado'::text, 'ecf'::text, 'cnga1'::text, 'cnga2'::text, 'cngpe1'::text, 'cngpe2'::text, 'encontro'::text, 'tecnico'::text, 'ead'::text]))),
     CONSTRAINT training_courses_line CHECK (((line IS NULL) OR ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text])) AND (category = ANY (ARRAY['preliminar'::text, 'intermediario'::text, 'avancado'::text]))))),
     CONSTRAINT training_courses_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
     CONSTRAINT training_courses_price CHECK (((price_cents >= 0) AND (price_cents <= 100000000))),
@@ -26849,10 +26850,10 @@ CREATE TABLE public.training_actions (
     CONSTRAINT training_actions_pkey PRIMARY KEY (id),
     CONSTRAINT training_actions_kind CHECK ((kind = ANY (ARRAY['concluir'::text, 'curso'::text, 'averiguar'::text, 'outra'::text]))),
     CONSTRAINT training_actions_title CHECK (((char_length(title) >= 2) AND (char_length(title) <= 200))),
-    CONSTRAINT training_actions_target CHECK ((((kind = 'concluir'::text) AND (level IS NOT NULL) AND (line IS NOT NULL)) OR ((kind <> 'concluir'::text) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)))),
+    CONSTRAINT training_actions_target CHECK ((((kind = 'concluir'::text) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text])))))) OR ((kind <> 'concluir'::text) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)))),
     CONSTRAINT training_actions_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
     CONSTRAINT training_actions_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_actions_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = ANY (ARRAY['formador'::text, 'programa'::text])) THEN 2 ELSE 3 END))),
+    CONSTRAINT training_actions_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END))),
     CONSTRAINT training_actions_when CHECK (((year >= 2000) AND (year <= 2100) AND ((month IS NULL) OR ((month >= 1) AND (month <= 12))))),
     CONSTRAINT training_actions_status CHECK ((status = ANY (ARRAY['previsto'::text, 'realizado'::text, 'nao_realizado'::text]))),
     CONSTRAINT training_actions_reason CHECK (((status = 'nao_realizado'::text) = (reason IS NOT NULL)) AND (char_length(reason) <= 300)),
