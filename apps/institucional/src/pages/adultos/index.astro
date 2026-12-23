@@ -6,6 +6,7 @@ import PageHead from '~/components/pagina/PageHead.astro';
 import Equipe from '~/components/adultos/Equipe.astro';
 import Depoimentos from '~/components/home/Depoimentos.astro';
 import ConviteVoluntario from '~/components/adultos/ConviteVoluntario.astro';
+import { GESTAO_URL } from '~/navigation';
 import { RAMOS } from '~/utils/ramos';
 
 const ativos = await getCollection('volunteers').then((v) => v.map((v) => v.data).filter((v) => v.active));
@@ -86,5 +87,11 @@ const comPessoas = equipes
       text="O Escotismo é construído por adultos voluntários que educam, apoiam e ajudam a criar oportunidades para as novas gerações. Não é preciso ter sido escoteiro nem ter filhos no grupo."
       funcoes
     />
+    <p class="text-muted mt-8">
+      Já é voluntário do Albert?{' '}
+      <a class="font-medium text-purple-400 underline-offset-4 hover:underline" href={GESTAO_URL}
+        >Abra o Gestão, o app do grupo</a
+      >
+    </p>
   </div>
 </Layout>
