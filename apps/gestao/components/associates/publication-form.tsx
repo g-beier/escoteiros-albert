@@ -32,7 +32,8 @@ export function AssociatesPublicationForm({
         titleId="associates-publication-title"
         description="O site mostra só dois números, os jovens e os adultos ativos, com registro provisório ou definitivo. Nenhum nome é publicado."
       />
-      <ActionForm action={action} result={state} className="grid gap-3 p-3">
+      {/* sem `result`: depois de salvar, os campos continuam com o valor publicado (não limpa) */}
+      <ActionForm action={action} className="grid gap-3 p-3">
         <input type="hidden" name="enabled" value={checked ? "1" : ""} />
         <div className="flex items-center gap-2">
           <Checkbox

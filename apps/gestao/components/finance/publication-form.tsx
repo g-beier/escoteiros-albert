@@ -36,7 +36,8 @@ export function FinancePublicationForm({
         titleId="finance-publication-title"
         description="O site mostra o total de cada rubrica por mês, em todos os anos até o mês escolhido. Nomes, descrições e lançamentos não são publicados."
       />
-      <ActionForm action={action} result={state} className="grid gap-3 p-3">
+      {/* sem `result`: depois de salvar, os campos continuam com o valor publicado (não limpa) */}
+      <ActionForm action={action} className="grid gap-3 p-3">
         <input type="hidden" name="until" value={value} />
         <div className="grid max-w-xs gap-1.5">
           <Label htmlFor="finance-until">Publicar contas até</Label>
