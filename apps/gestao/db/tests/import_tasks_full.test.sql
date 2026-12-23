@@ -1,8 +1,8 @@
 -- pgTAP: exportar tudo → importar nas Ações (plano, seção de serviço e supersábado, órgãos, áreas, espaços, eventos com partes, datas
--- alternativas, "a definir" e resultado, ids preservados, marcas do acompanhamento, presença e reservas).
+-- alternativas, "a definir" e resultado, ids preservados, marcas do acompanhamento e reservas).
 -- `npm run test:db`.
 begin;
-select plan(24);
+select plan(23);
 \ir _fixture.psql
 
 insert into public.associates(group_id, name, branch) values (:'gid_a', 'Adulto Exportado', 'adulto') returning id as adult \gset
@@ -22,7 +22,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
   {"kind":"acoes-espacos","rows":[{"line":2,"id":null,"name":"Sede Exportada","needsRequest":true}]},
   {"kind":"acoes-eventos","rows":[
     {"line":2,"id":null,"presetId":"00000000-0000-4000-8000-00000000e001","year":2025,"organizer":"Órgão Exportado","title":"Curso Exportado",
-     "short":null,"starts_on":"2025-03-01","ends_on":"2025-04-12","section_ids":[],"attendance":true,"import_code":"x01",
+     "short":null,"starts_on":"2025-03-01","ends_on":"2025-04-12","section_ids":[],"import_code":"x01",
      "parts":[{"mode":"ead","starts_on":"2025-03-01","ends_on":"2025-03-31","location":null},
               {"mode":"presencial","starts_on":"2025-04-11","ends_on":"2025-04-12","location":"Sede"}],
      "pending_fields":["local"],"outcome":"realizado"},
@@ -37,9 +37,6 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
   ]},
   {"kind":"acoes-acompanhamento","rows":[
     {"line":2,"taskId":"00000000-0000-4000-8000-00000000a001","value":"ok","doneOn":"2025-03-20","note":"Feita"}
-  ]},
-  {"kind":"acoes-presenca","rows":[
-    {"line":2,"year":2025,"code":"x01","personId":"%2$s","person":"Adulto Exportado","answer":"sim","answerCode":"ABC"}
   ]},
   {"kind":"acoes-reservas","rows":[
     {"line":2,"id":null,"space":"Sede Exportada","date":"2025-05-10","startsAt":"08:00","endsAt":"12:00",
@@ -80,11 +77,9 @@ select is((select title from public.tasks where id = '00000000-0000-4000-8000-00
 select is((select pending_fields from public.tasks where id = '00000000-0000-4000-8000-00000000a001'), array['data'], 'data a definir');
 select is((select a.short from public.task_responsibles r join public.task_areas a on a.id = r.area_id
   where r.task_id = '00000000-0000-4000-8000-00000000a001'), 'AEX', 'responsável = área criada no envio');
--- marca, presença, reserva
+-- marca, reserva
 select is((select concat_ws('|', value, done_on, note) from public.task_checks where task_id = '00000000-0000-4000-8000-00000000a001'),
   'ok|2025-03-20|Feita', 'marca do acompanhamento');
-select is((select concat_ws('|', answer, code) from public.task_attendance where event_id = '00000000-0000-4000-8000-00000000e001' and associate_id = :'adult'),
-  'sim|ABC', 'presença');
 select is((select concat_ws('|', b.status, b.starts_at, b.notes) from public.task_space_bookings b join public.task_spaces s on s.id = b.space_id
   where s.name = 'Sede Exportada'), 'confirmado|08:00:00|Chave', 'reserva confirmada');
 

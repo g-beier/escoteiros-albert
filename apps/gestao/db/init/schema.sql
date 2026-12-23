@@ -4947,7 +4947,6 @@ begin
       when 'acoes-responsaveis' then public.import_task_responsible_aliases(p_group_id, rows)
       when 'acoes' then public.import_tasks(p_group_id, rows)
       when 'acoes-acompanhamento' then public.import_task_checks(p_group_id, rows)
-      when 'acoes-presenca' then public.import_task_attendance(p_group_id, rows)
       when 'acoes-reservas' then public.import_task_bookings(p_group_id, rows)
       else null end;
     if done is null then raise exception '%', public.err('a_importacao_de_csv_nao_esta_disponivel', jsonb_build_array(kind)); end if;
@@ -6556,37 +6555,6 @@ $$;
 
 
 --
--- Name: import_task_attendance(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare r jsonb; event uuid; done int := 0;
-begin
-  perform public.tasks_require_manage(p_group_id);
-  for r in select value from jsonb_array_elements(p_rows) loop
-    begin
-      if r ? 'eventId' then
-        select id into event from public.task_events where id = (r->>'eventId')::uuid and group_id = p_group_id;
-      else
-        select e.id into event from public.task_events e join public.task_plans p on p.id = e.plan_id
-        where e.group_id = p_group_id and p.year = (r->>'year')::int and lower(e.import_code) = lower(r->>'code');
-      end if;
-      if event is null then raise exception 'evento_nao_encontrado'; end if;
-      perform public.task_attendance_set(event, public.import_cited_associate(p_group_id, r), nullif(r->>'answer', ''), r->>'answerCode');
-      done := done + 1;
-    exception when others then
-      raise exception '%', public.err('acoes_presenca_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
-    end;
-  end loop;
-  return jsonb_build_object('respostas', done);
-end;
-$$;
-
-
---
 -- Name: import_task_bookings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6705,8 +6673,7 @@ begin
       end if;
       v_saved := public.task_event_save(p_group_id, v_event, v_plan, v_organizer, r->>'title', r->>'short',
         (r->>'starts_on')::date, nullif(r->>'ends_on', '')::date, r->>'time_text', r->>'location', r->>'theme',
-        nullif(r->>'registration_until', '')::date, r->>'link',
-        coalesce((r->>'attendance')::boolean, false), r->>'notes',
+        nullif(r->>'registration_until', '')::date, r->>'link', r->>'notes',
         public.import_task_section_ids(p_group_id, r->'section_ids'));
       if v_code is not null then
         update public.task_events set import_code = v_code where id = v_saved and import_code is distinct from v_code;
@@ -12199,41 +12166,6 @@ $$;
 
 
 --
--- Name: task_attendance_set(uuid, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare e public.task_events%rowtype; clean_code text := public.tasks_clean(p_code);
-begin
-  select * into e from public.task_events where id = p_event_id;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
-  if not e.attendance then raise exception 'o_evento_nao_pede_previsao_de_presenca'; end if;
-  if not public.can_manage_tasks(e.group_id) and p_associate_id is distinct from public.tasks_my_associate(e.group_id) then
-    raise exception 'voce_so_responde_a_sua_propria_presenca';
-  end if;
-  if not exists (select 1 from public.associates where id = p_associate_id and group_id = e.group_id and branch = 'adulto') then
-    raise exception 'so_adultos_do_grupo_respondem_presenca';
-  end if;
-  if p_answer is not null and p_answer not in ('sim', 'nao', 'parcial') then raise exception 'resposta_invalida'; end if;
-  if char_length(clean_code) > 8 then raise exception 'codigo_no_maximo_8_caracteres'; end if;
-  if p_answer is null and clean_code is null then
-    delete from public.task_attendance where event_id = e.id and associate_id = p_associate_id;
-  else
-    insert into public.task_attendance(event_id, associate_id, group_id, answer, code, updated_by, updated_at)
-    values (e.id, p_associate_id, e.group_id, p_answer, clean_code, auth.uid(), now())
-    on conflict (event_id, associate_id) do update set answer = excluded.answer, code = excluded.code,
-      updated_by = excluded.updated_by, updated_at = excluded.updated_at;
-  end if;
-  perform public.tasks_audit(e.group_id, 'task_event.attendance', 'task_event', e.id,
-    jsonb_build_object('associate_id', p_associate_id, 'answer', p_answer, 'code', clean_code));
-end;
-$$;
-
-
---
 -- Name: task_booking_delete(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12677,7 +12609,6 @@ CREATE TABLE public.task_events (
     theme text,
     registration_until date,
     link text,
-    attendance boolean DEFAULT false NOT NULL,
     notes text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -12811,10 +12742,10 @@ $$;
 
 
 --
--- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, date, text, boolean, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_event_save(uuid, uuid, uuid, uuid, text, text, date, date, text, text, text, date, text, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) RETURNS uuid
+CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -12836,11 +12767,11 @@ begin
   end if;
   if p_event_id is null then
     insert into public.task_events(group_id, plan_id, organizer_id, title, short, starts_on, ends_on, time_text, location,
-      theme, registration_until, link, attendance, notes, created_by)
+      theme, registration_until, link, notes, created_by)
     values (p_group_id, p_plan_id, p_organizer_id, public.tasks_clean(p_title), public.tasks_clean(p_short), p_starts_on,
       nullif(p_ends_on, p_starts_on), public.tasks_clean(p_time_text), public.tasks_clean(p_location),
       public.tasks_clean(p_theme), p_registration_until, public.tasks_clean(p_link),
-      coalesce(p_attendance, false), app_private.clean_multiline_text(p_notes), auth.uid())
+      app_private.clean_multiline_text(p_notes), auth.uid())
     returning id into saved;
   else
     e := public.task_event_for_edit(p_event_id);
@@ -12850,7 +12781,7 @@ begin
       short = public.tasks_clean(p_short), starts_on = p_starts_on, ends_on = nullif(p_ends_on, p_starts_on),
       time_text = public.tasks_clean(p_time_text), location = public.tasks_clean(p_location),
       theme = public.tasks_clean(p_theme), registration_until = p_registration_until,
-      link = public.tasks_clean(p_link), attendance = coalesce(p_attendance, false), notes = app_private.clean_multiline_text(p_notes),
+      link = public.tasks_clean(p_link), notes = app_private.clean_multiline_text(p_notes),
       updated_at = now()
     where id = e.id returning id into saved;
     -- as ações do evento acompanham a troca de plano
@@ -16150,24 +16081,6 @@ CREATE TABLE public.task_areas (
 
 
 --
--- Name: task_attendance; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.task_attendance (
-    event_id uuid NOT NULL,
-    associate_id uuid NOT NULL,
-    group_id uuid NOT NULL,
-    answer text,
-    code text,
-    updated_by uuid,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT task_attendance_answer CHECK ((answer = ANY (ARRAY['sim'::text, 'nao'::text, 'parcial'::text]))),
-    CONSTRAINT task_attendance_code CHECK (((char_length(code) >= 1) AND (char_length(code) <= 8))),
-    CONSTRAINT task_attendance_something CHECK (((answer IS NOT NULL) OR (code IS NOT NULL)))
-);
-
-
---
 -- Name: task_checks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16335,7 +16248,6 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
                   WHERE ((pt.event_id = e.id) AND (pt.starts_on = pm.super_saturday))))))))) AS super_saturday,
     e.registration_until,
     e.link,
-    e.attendance,
     e.notes,
     e.created_by,
     COALESCE(( SELECT array_agg(s.section_id) AS array_agg
@@ -17326,14 +17238,6 @@ ALTER TABLE ONLY public.task_areas
 
 
 --
--- Name: task_attendance task_attendance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_pkey PRIMARY KEY (event_id, associate_id);
-
-
---
 -- Name: task_checks task_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18241,13 +18145,6 @@ CREATE UNIQUE INDEX task_areas_members_from_idx ON public.task_areas USING btree
 --
 
 CREATE UNIQUE INDEX task_areas_short_idx ON public.task_areas USING btree (group_id, lower(short));
-
-
---
--- Name: task_attendance_associate_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX task_attendance_associate_idx ON public.task_attendance USING btree (associate_id);
 
 
 --
@@ -20245,38 +20142,6 @@ ALTER TABLE ONLY public.task_areas
 
 
 --
--- Name: task_attendance task_attendance_associate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.task_events(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
-
-
---
--- Name: task_attendance task_attendance_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.task_attendance
-    ADD CONSTRAINT task_attendance_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-
---
 -- Name: task_checks task_checks_associate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -21524,12 +21389,6 @@ ALTER TABLE public.task_area_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.task_areas ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: task_attendance; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.task_attendance ENABLE ROW LEVEL SECURITY;
-
---
 -- Name: task_checks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -21656,13 +21515,6 @@ CREATE POLICY "tasks readers read task_area_members" ON public.task_area_members
 --
 
 CREATE POLICY "tasks readers read task_areas" ON public.task_areas FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
-
-
---
--- Name: task_attendance tasks readers read task_attendance; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY "tasks readers read task_attendance" ON public.task_attendance FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -23311,13 +23163,6 @@ REVOKE ALL ON FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) F
 
 
 --
--- Name: FUNCTION import_task_attendance(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.import_task_attendance(p_group_id uuid, p_rows jsonb) FROM PUBLIC;
-
-
---
 -- Name: FUNCTION import_task_bookings(p_group_id uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -24587,14 +24432,6 @@ REVOKE ALL ON FUNCTION public.task_area_seed_home_alert_modules() FROM PUBLIC;
 
 
 --
--- Name: FUNCTION task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_attendance_set(p_event_id uuid, p_associate_id uuid, p_answer text, p_code text) TO authenticated;
-
-
---
 -- Name: FUNCTION task_booking_delete(p_booking_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -24720,11 +24557,11 @@ GRANT ALL ON FUNCTION public.task_event_parts_set(p_event_id uuid, p_parts jsonb
 
 
 --
--- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_attendance boolean, p_notes text, p_section_ids uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_id uuid, p_organizer_id uuid, p_title text, p_short text, p_starts_on date, p_ends_on date, p_time_text text, p_location text, p_theme text, p_registration_until date, p_link text, p_notes text, p_section_ids uuid[]) TO authenticated;
 
 
 --
@@ -25646,13 +25483,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_areas TO authenticated;
 
 
 --
--- Name: TABLE task_attendance; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_attendance TO authenticated;
-
-
---
 -- Name: TABLE task_checks; Type: ACL; Schema: public; Owner: -
 --
 
@@ -25843,6 +25673,8 @@ CREATE TABLE public.attendance_adult_marks (
     review_status text DEFAULT 'revisado'::text NOT NULL,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    note text,
+    CONSTRAINT attendance_adult_marks_note_check CHECK ((char_length(note) <= 500)),
     CONSTRAINT attendance_adult_marks_mark_check CHECK ((mark = ANY (ARRAY['sim'::text, 'nao'::text, 'na'::text]))),
     CONSTRAINT attendance_adult_marks_review_check CHECK ((review_status = ANY (ARRAY['para_revisar'::text, 'revisado'::text])))
 );
@@ -26163,19 +25995,21 @@ $$;
 -- (quem lê Associados pode não ler as Ações).
 --
 
-CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid, members_from text)
+CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(area_id uuid, name text, short text, "position" integer, color text, associate_id uuid, members_from text, section_id uuid, member_position integer, member_order uuid[])
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  -- Áreas com membros automáticos vêm numa linha sem pessoa: a grade usa as funções do ano (não só as de hoje).
-  select a.id, a.name, a.short, a.position, a.color, m.associate_id, null::text
+  -- Áreas de seção e com membros automáticos vêm numa linha sem pessoa, com a ordem escolhida no Ações: a grade usa as
+  -- funções do ano (não só as de hoje). As de lista própria, uma linha por pessoa com a posição dela.
+  select a.id, a.name, a.short, a.position, a.color, m.associate_id, null::text, null::uuid, m.position, null::uuid[]
   from public.task_areas a
   join public.task_area_members m on m.area_id = a.id
   where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.section_id is null and a.members_from is null
   union all
-  select a.id, a.name, a.short, a.position, a.color, null::uuid, a.members_from
+  select a.id, a.name, a.short, a.position, a.color, null::uuid, a.members_from, a.section_id, null::integer, a.member_order
   from public.task_areas a
-  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.members_from is not null
+  where public.can_read_associates(p_group_id) and a.group_id = p_group_id
+    and (a.members_from is not null or a.section_id is not null)
   order by 4, 2;
 $$;
 
@@ -26324,7 +26158,7 @@ CREATE FUNCTION public.import_attendance_adult(p_group_id uuid, p_rows jsonb) RE
     AS $$
 declare
   r jsonb; v_session uuid; v_day date; v_label text; v_person uuid; v_mark text;
-  cells jsonb := '{}'::jsonb; chunk jsonb; marks int := 0; created int := 0;
+  cells jsonb := '{}'::jsonb; notes jsonb := '[]'::jsonb; chunk jsonb; marks int := 0; created int := 0;
 begin
   if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -26346,6 +26180,11 @@ begin
         v_person := public.import_cited_associate(p_group_id, r);
         cells := jsonb_set(cells, array[v_mark], coalesce(cells->v_mark, '[]'::jsonb)
           || jsonb_build_array(jsonb_build_object('session_id', v_session, 'associate_id', v_person)));
+        -- observação vazia não muda a que está no app
+        if nullif(trim(r->>'note'), '') is not null then
+          if char_length(trim(r->>'note')) > 500 then raise exception 'observacao_de_frequencia_longa'; end if;
+          notes := notes || jsonb_build_array(jsonb_build_object('session_id', v_session, 'associate_id', v_person, 'note', trim(r->>'note')));
+        end if;
       end if;
     exception when others then
       raise exception '%', public.err('frequencia_adultos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -26359,6 +26198,10 @@ begin
       marks := marks + public.attendance_adult_set(p_group_id, chunk, v_mark);
     end loop;
   end loop;
+  update public.attendance_adult_marks m set note = n.note, updated_by = auth.uid(), updated_at = now()
+  from jsonb_to_recordset(notes) as n(session_id uuid, associate_id uuid, note text)
+  where m.group_id = p_group_id and m.session_id = n.session_id and m.associate_id = n.associate_id
+    and m.note is distinct from n.note;
   return jsonb_build_object('lancamentos', created, 'marcas', marks);
 end;
 $$;
@@ -27066,3 +26909,343 @@ REVOKE ALL ON FUNCTION public.control_item_create(uuid, text, public.control_ite
 GRANT EXECUTE ON FUNCTION public.control_item_create(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, public.control_value_kind, boolean, text, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.control_item_update(uuid, text, public.control_item_kind, public.directorate, jsonb, integer, boolean, boolean, public.control_value_kind, boolean, text, text) TO authenticated;
+-- Vínculo da frequência de adultos com eventos e previsão de presença.
+
+alter table public.attendance_sessions
+  alter column day drop not null,
+  add column event_id uuid unique references public.task_events(id) on delete set null,
+  add column event_year integer,
+  add column date_revision integer not null default 0,
+  add constraint attendance_sessions_date_check check (day is not null or event_year is not null);
+
+CREATE TABLE public.attendance_adult_forecasts (
+  session_id uuid not null references public.attendance_sessions(id) on delete cascade,
+  associate_id uuid not null references public.associates(id) on delete cascade,
+  mark text not null check (mark in ('sim', 'nao')),
+  note text check (char_length(note) <= 500),
+  review_status text not null default 'revisado' check (review_status in ('revisado', 'para_revisar')),
+  primary key (session_id, associate_id)
+);
+
+alter table public.attendance_adult_forecasts enable row level security;
+
+create function public.attendance_session_events(p_group_id uuid, p_year integer)
+returns table(id uuid, title text, day date, session_id uuid)
+language sql stable security definer set search_path to ''
+as $$
+  select e.id, e.title, case when not ('data' = any(e.pending_fields)) then e.starts_on end, s.id
+  from public.task_events e
+  join public.task_plans p on p.id = e.plan_id
+  left join public.attendance_sessions s on s.event_id = e.id
+  where public.can_manage_associates(p_group_id) and e.group_id = p_group_id
+    and (p.year = p_year or extract(year from e.starts_on) = p_year)
+  order by e.starts_on, e.title, e.id;
+$$;
+
+create function public.attendance_session_link(p_group_id uuid, p_event_id uuid, p_session_id uuid)
+returns uuid
+language plpgsql security definer set search_path to ''
+as $$
+declare
+  event public.task_events%rowtype;
+  session public.attendance_sessions%rowtype;
+  linked_id uuid;
+  event_day date;
+  plan_year integer;
+  event_label text;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  select * into event from public.task_events where id = p_event_id and group_id = p_group_id for update;
+  if not found then raise exception 'evento_de_frequencia_nao_encontrado'; end if;
+  select id into linked_id from public.attendance_sessions where event_id = event.id;
+  if linked_id is not null then
+    if p_session_id is null or p_session_id = linked_id then return linked_id; end if;
+    raise exception 'evento_ja_vinculado_a_frequencia';
+  end if;
+
+  event_day := case when not ('data' = any(event.pending_fields)) then event.starts_on end;
+  select year into plan_year from public.task_plans where id = event.plan_id;
+  event_label := left(upper(coalesce(event.short, event.title)), 40);
+  if p_session_id is null then
+    insert into public.attendance_sessions (group_id, day, label, event_id, event_year, position, created_by)
+    values (p_group_id, event_day, event_label, event.id, plan_year,
+      coalesce((select max(position) + 1 from public.attendance_sessions
+        where group_id = p_group_id and day = event_day), 0), auth.uid())
+    returning id into linked_id;
+  else
+    select * into session from public.attendance_sessions
+    where id = p_session_id and group_id = p_group_id for update;
+    if not found then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+    if session.event_id is not null then raise exception 'evento_ja_vinculado_a_frequencia'; end if;
+    update public.attendance_sessions set event_id = event.id, event_year = plan_year,
+      day = event_day, label = coalesce(session.label, event_label)
+    where id = session.id returning id into linked_id;
+  end if;
+
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.session_linked', 'attendance_session', linked_id::text,
+    jsonb_build_object('event_id', event.id, 'day', event_day));
+  return linked_id;
+end;
+$$;
+
+create function public.attendance_event_sync() returns trigger
+language plpgsql security definer set search_path to ''
+as $$
+declare event_day date;
+begin
+  event_day := case when not ('data' = any(new.pending_fields)) then new.starts_on end;
+  update public.attendance_sessions set day = event_day,
+    event_year = (select year from public.task_plans where id = new.plan_id)
+  where event_id = new.id and (day is distinct from event_day or old.plan_id is distinct from new.plan_id);
+  return new;
+end;
+$$;
+
+create trigger attendance_event_sync
+after update of starts_on, pending_fields, plan_id on public.task_events
+for each row execute function public.attendance_event_sync();
+
+create function public.attendance_session_date_changed() returns trigger
+language plpgsql security definer set search_path to ''
+as $$
+begin
+  new.date_revision := old.date_revision + 1;
+  new.position := coalesce((select max(position) + 1 from public.attendance_sessions
+    where group_id = new.group_id and day = new.day), 0);
+  update public.attendance_adult_forecasts set review_status = 'para_revisar'
+  where session_id = old.id and review_status <> 'para_revisar';
+  return new;
+end;
+$$;
+
+create trigger attendance_session_date_changed
+before update of day on public.attendance_sessions
+for each row when (old.day is distinct from new.day)
+execute function public.attendance_session_date_changed();
+
+create function public.attendance_forecast_set(p_group_id uuid, p_session_id uuid, p_associate_id uuid,
+  p_date_revision integer, p_mark text, p_note text) returns void
+language plpgsql security definer set search_path to ''
+as $$
+declare
+  session public.attendance_sessions%rowtype;
+  can_admin boolean;
+  clean_note text := nullif(trim(p_note), '');
+begin
+  if not public.is_group_member(p_group_id) then raise exception 'sem_permissao_previsao'; end if;
+  select * into session from public.attendance_sessions
+    where id = p_session_id and group_id = p_group_id for update;
+  if not found then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  can_admin := public.associates_role_of(p_group_id) = 'admin' or public.tasks_role_of(p_group_id) = 'admin';
+  if not can_admin and not exists (
+      select 1 from public.memberships m
+      where m.group_id = p_group_id and m.user_id = auth.uid() and m.associate_id = p_associate_id
+    ) then raise exception 'sem_permissao_previsao'; end if;
+  if not exists (select 1 from public.associates a where a.id = p_associate_id and a.group_id = p_group_id
+      and a.branch = 'adulto' and a.deletion_due_on is null) then raise exception 'sem_permissao_previsao'; end if;
+  if session.day is null or session.date_revision is distinct from p_date_revision then
+    raise exception 'data_da_previsao_mudou';
+  end if;
+  if not can_admin and session.day < (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'previsao_passada';
+  end if;
+  -- sem marca = limpar: a célula volta a "sem resposta"
+  if p_mark is null then
+    delete from public.attendance_adult_forecasts f
+    where f.session_id = session.id and f.associate_id = p_associate_id;
+    if found then
+      insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+      values (p_group_id, auth.uid(), 'attendance.forecast_cleared', 'attendance_session', session.id::text,
+        jsonb_build_object('associate_id', p_associate_id, 'day', session.day));
+    end if;
+    return;
+  end if;
+  if p_mark not in ('sim', 'nao') or char_length(clean_note) > 500 then
+    raise exception 'resposta_de_previsao_invalida';
+  end if;
+  insert into public.attendance_adult_forecasts as f (session_id, associate_id, mark, note)
+  values (session.id, p_associate_id, p_mark, clean_note)
+  on conflict (session_id, associate_id) do update
+    set mark = excluded.mark, note = excluded.note, review_status = 'revisado'
+    where (f.mark, f.note, f.review_status) is distinct from (excluded.mark, excluded.note, 'revisado');
+  if found then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'attendance.forecast_set', 'attendance_session', session.id::text,
+      jsonb_build_object('associate_id', p_associate_id, 'mark', p_mark, 'day', session.day));
+  end if;
+end;
+$$;
+
+create function public.attendance_provisional_sessions(p_group_id uuid, p_year integer)
+returns table(id uuid, label text, event_id uuid, provisional_day date)
+language sql stable security definer set search_path to ''
+as $$
+  select s.id, s.label, s.event_id, planned.day
+  from public.attendance_sessions s
+  left join public.task_events e on e.id = s.event_id and e.group_id = s.group_id
+  cross join lateral (
+    select least((select min(a.starts_on) from public.task_event_alternatives a where a.event_id = e.id),
+      e.starts_on) as day
+  ) planned
+  where public.is_group_member(p_group_id)
+    and s.group_id = p_group_id and s.day is null
+    and coalesce(extract(year from planned.day)::integer, s.event_year) = p_year
+  order by planned.day, s.label, s.id;
+$$;
+
+revoke all on function public.attendance_provisional_sessions(uuid, integer) from public;
+grant execute on function public.attendance_provisional_sessions(uuid, integer) to authenticated;
+
+create function public.attendance_forecast_data(p_group_id uuid, p_year integer) returns jsonb
+language sql stable security definer set search_path to ''
+as $$
+  with enabled as (select public.is_group_member(p_group_id) as ok),
+  sessions as (
+    select s.id, s.day, s.label, s.position, s.date_revision, s.event_id, null::date as provisional_day
+    from public.attendance_sessions s, enabled
+    where enabled.ok and s.group_id = p_group_id and extract(year from s.day) = p_year
+    union all
+    select s.id, s.day, s.label, s.position, s.date_revision, s.event_id, p.provisional_day
+    from public.attendance_provisional_sessions(p_group_id, p_year) p
+    join public.attendance_sessions s on s.id = p.id
+  ), adults as (
+    select a.id, a.name, a.nickname, a.active, a.branch, a.section_id, a.joined_on, a.transition_started_on,
+      p.left_on, '[]'::jsonb as moves, '[]'::jsonb as movements
+    from public.associates a
+    join public.associate_profile_rows p on p.id = a.id
+    cross join enabled
+    where enabled.ok and a.group_id = p_group_id and a.branch = 'adulto' and a.deletion_due_on is null
+  )
+  select jsonb_build_object(
+    'sessions', coalesce((select jsonb_agg(s order by s.day, s.position, s.id) from sessions s), '[]'),
+    'people', coalesce((select jsonb_agg(a) from adults a), '[]'),
+    'responses', coalesce((select jsonb_agg(f) from public.attendance_adult_forecasts f
+      join sessions s on s.id = f.session_id join adults a on a.id = f.associate_id), '[]'),
+    'functions', coalesce((select jsonb_agg(jsonb_build_object(
+      'associate_id', f.associate_id, 'kind', f.kind, 'section_id', f.section_id,
+      'started_on', f.started_on, 'ended_on', f.ended_on))
+      from public.associate_function_rows f join adults a on a.id = f.associate_id), '[]'),
+    'sections', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'branch', s.branch, 'active', s.active))
+      from public.sections s, enabled where enabled.ok and s.group_id = p_group_id), '[]'),
+    'areas', coalesce((select jsonb_agg(jsonb_build_object('area_id', a.id, 'name', a.name, 'short', a.short,
+      'position', a.position, 'color', a.color, 'associate_id', m.associate_id, 'members_from', a.members_from,
+      'section_id', a.section_id, 'member_position', m.position,
+      'member_order', case when m.associate_id is null then to_jsonb(a.member_order) end))
+      from public.task_areas a left join public.task_area_members m
+        on m.area_id = a.id and a.members_from is null and a.section_id is null, enabled
+      where enabled.ok and a.group_id = p_group_id and (a.members_from is not null or a.section_id is not null
+        or m.associate_id in (select id from adults))), '[]')
+  );
+$$;
+
+create function public.attendance_forecast_pending(p_group_id uuid) returns integer
+language sql stable security definer set search_path to ''
+as $$
+  select count(*)::integer
+  from public.memberships m
+  join public.associates a on a.id = m.associate_id and a.group_id = m.group_id
+  join public.attendance_sessions s on s.group_id = m.group_id
+  left join public.attendance_adult_forecasts f on f.session_id = s.id and f.associate_id = a.id
+  where m.group_id = p_group_id and m.user_id = auth.uid()
+    and a.branch = 'adulto' and a.deletion_due_on is null and a.active
+    and s.day between (now() at time zone 'America/Sao_Paulo')::date
+      and (now() at time zone 'America/Sao_Paulo')::date + 30
+    and f.session_id is null;
+$$;
+
+revoke all on function public.attendance_session_events(uuid, integer),
+  public.attendance_session_link(uuid, uuid, uuid), public.attendance_forecast_data(uuid, integer),
+  public.attendance_forecast_set(uuid, uuid, uuid, integer, text, text),
+  public.attendance_forecast_pending(uuid), public.attendance_event_sync(),
+  public.attendance_session_date_changed() from public;
+grant execute on function public.attendance_session_events(uuid, integer),
+  public.attendance_session_link(uuid, uuid, uuid), public.attendance_forecast_data(uuid, integer),
+  public.attendance_forecast_set(uuid, uuid, uuid, integer, text, text),
+  public.attendance_forecast_pending(uuid) to authenticated;
+
+CREATE OR REPLACE FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day date, p_label text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- rótulo sempre em maiúsculas ("CDE", "REUNIÃO DE CHEFIA"): tela, importação e PDF iguais
+declare s public.attendance_sessions%rowtype; clean_label text := nullif(upper(trim(coalesce(p_label, ''))), ''); new_id uuid;
+begin
+  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if char_length(clean_label) > 40 then raise exception 'rotulo_do_lancamento_longo'; end if;
+  if p_id is null then
+    if p_day is null then raise exception 'informe_a_data'; end if;
+    insert into public.attendance_sessions (group_id, day, label, position, created_by)
+    values (p_group_id, p_day, clean_label,
+      coalesce((select max(position) + 1 from public.attendance_sessions where group_id = p_group_id and day = p_day), 0),
+      auth.uid())
+    returning id into new_id;
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    values (p_group_id, auth.uid(), 'attendance.session_created', 'attendance_session', new_id::text,
+      jsonb_build_object('day', p_day, 'label', clean_label));
+    return new_id;
+  end if;
+  select * into s from public.attendance_sessions where id = p_id and group_id = p_group_id for update;
+  if s.id is null then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  p_day := coalesce(p_day, s.day);
+  if s.event_id is not null and s.day is distinct from p_day then
+    raise exception 'altere_a_data_no_evento';
+  end if;
+  if s.day is not distinct from p_day and s.label is not distinct from clean_label then return s.id; end if;
+  update public.attendance_sessions set day = p_day, label = clean_label
+  where id = s.id;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'attendance.session_updated', 'attendance_session', s.id::text,
+    jsonb_build_object('before', jsonb_build_object('day', s.day, 'label', s.label),
+                       'after', jsonb_build_object('day', p_day, 'label', clean_label)));
+  return s.id;
+end;
+$$;
+
+create function public.attendance_adult_mark_check_date() returns trigger
+language plpgsql security definer set search_path to ''
+as $$
+declare
+  session public.attendance_sessions%rowtype;
+begin
+  select * into session from public.attendance_sessions where id = new.session_id for share;
+  if session.day is null then
+    raise exception 'frequencia_de_evento_ainda_indisponivel';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger attendance_adult_mark_check_date
+before insert or update of mark on public.attendance_adult_marks
+for each row execute function public.attendance_adult_mark_check_date();
+
+revoke all on function public.attendance_adult_mark_check_date() from public;
+
+create function public.attendance_adult_note(p_group_id uuid, p_session_id uuid, p_associate_id uuid,
+  p_mark text, p_note text) returns void
+language plpgsql security definer set search_path to ''
+as $$
+declare clean_note text := nullif(trim(p_note), '');
+begin
+  -- a observação acompanha a marca; permissão, célula e marca são conferidas em attendance_adult_set
+  if p_mark is null then raise exception 'marca_de_frequencia_invalida'; end if;
+  if char_length(clean_note) > 500 then raise exception 'observacao_de_frequencia_longa'; end if;
+  perform public.attendance_adult_set(p_group_id,
+    jsonb_build_array(jsonb_build_object('session_id', p_session_id, 'associate_id', p_associate_id)), p_mark);
+  update public.attendance_adult_marks set note = clean_note, updated_by = auth.uid(), updated_at = now()
+  where session_id = p_session_id and associate_id = p_associate_id and note is distinct from clean_note;
+  if found then
+    insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+    select p_group_id, auth.uid(), 'attendance.adult_note', 'attendance', p_group_id::text, jsonb_build_object(
+      'mark', p_mark, 'count', 1,
+      'sessions', jsonb_build_array(jsonb_build_object('day', s.day, 'label', s.label)),
+      'names', jsonb_build_array(a.name))
+    from public.attendance_sessions s, public.associates a
+    where s.id = p_session_id and a.id = p_associate_id;
+  end if;
+end;
+$$;
+
+revoke all on function public.attendance_adult_note(uuid, uuid, uuid, text, text) from public;
+grant execute on function public.attendance_adult_note(uuid, uuid, uuid, text, text) to authenticated;

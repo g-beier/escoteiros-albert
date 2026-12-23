@@ -150,7 +150,8 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `associatesEditorOrError` | list by branch; adults by function |
 | `/associados/controle` | `asc/controle/page.tsx` | `pageSession` | Doc 22 matrix; `?publico=`, `?ocultar=`; `/controle/[diretoria]` redirects |
 | `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | `pageSession`; edits `associatesEditorOrError` | sections, control items (drag), CSV import |
-| `/acoes/{mes/[aaaa-mm],lista,[id],linha-do-tempo,eventos,presenca,espacos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt, attendance, bookings |
+| `/acoes/{mes/[aaaa-mm],lista,[id],linha-do-tempo,eventos,espacos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt, bookings |
+| `/presenca`, `/rapido/presenca` | `gst/presenca`, `gst/rapido/presenca` | `pageSession`; action `memberOrError` (SQL checks own column or module admin) | attendance forecast on the adults' sessions |
 | `/acoes/configuracoes/{plano,areas,orgaos,espacos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | Editor changes; PDFs `tasksReaderOrError` | |
 
 Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → `/associados`; `next.config.ts` 308s `/(lancamentos|extrato|mensalidades|configuracoes|exportar)/*` → `/financeiro/...` keeping the query.

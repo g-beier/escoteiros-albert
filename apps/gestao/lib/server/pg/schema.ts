@@ -243,6 +243,13 @@ export type Tables = {
     created_by: string | null;
     created_at: string;
   };
+  attendance_adult_forecasts: {
+    session_id: string;
+    associate_id: string;
+    mark: string;
+    note: string | null;
+    review_status: string;
+  };
   attendance_adult_marks: {
     group_id: string;
     session_id: string;
@@ -251,6 +258,7 @@ export type Tables = {
     review_status: string;
     updated_by: string | null;
     updated_at: string;
+    note: string | null;
   };
   attendance_periods: {
     group_id: string;
@@ -270,11 +278,14 @@ export type Tables = {
   attendance_sessions: {
     id: string;
     group_id: string;
-    day: string;
+    day: string | null;
     label: string | null;
     position: number;
     created_by: string | null;
     created_at: string;
+    event_id: string | null;
+    event_year: number | null;
+    date_revision: number;
   };
   attendance_settings: {
     group_id: string;
@@ -1081,15 +1092,6 @@ export type Tables = {
     members_from: string | null;
     member_order: string[];
   };
-  task_attendance: {
-    event_id: string;
-    associate_id: string;
-    group_id: string;
-    answer: string | null;
-    code: string | null;
-    updated_by: string | null;
-    updated_at: string;
-  };
   task_checks: {
     id: string;
     task_id: string;
@@ -1149,7 +1151,6 @@ export type Tables = {
     super_saturday: boolean | null;
     registration_until: string | null;
     link: string | null;
-    attendance: boolean | null;
     notes: string | null;
     created_by: string | null;
     section_ids: string[] | null;
@@ -1179,7 +1180,6 @@ export type Tables = {
     theme: string | null;
     registration_until: string | null;
     link: string | null;
-    attendance: boolean;
     notes: string | null;
     created_by: string | null;
     created_at: string;
@@ -1584,12 +1584,36 @@ export type Functions = {
       color: string;
       associate_id: string;
       members_from: string;
+      section_id: string;
+      member_position: number;
+      member_order: string[];
     }[];
   };
+  attendance_adult_note: {
+    Args: { p_group_id: string; p_session_id: string; p_associate_id: string; p_mark: string; p_note: string };
+    Returns: undefined;
+  };
   attendance_adult_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
+  attendance_forecast_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
+  attendance_forecast_pending: { Args: { p_group_id: string }; Returns: number };
+  attendance_forecast_set: {
+    Args: {
+      p_group_id: string;
+      p_session_id: string;
+      p_associate_id: string;
+      p_date_revision: number;
+      p_mark: string;
+      p_note: string;
+    };
+    Returns: undefined;
+  };
   attendance_period_set: {
     Args: { p_group_id: string; p_year: number; p_starts_on: string; p_ends_on: string };
     Returns: undefined;
+  };
+  attendance_provisional_sessions: {
+    Args: { p_group_id: string; p_year: number };
+    Returns: { id: string; label: string; event_id: string; provisional_day: string }[];
   };
   attendance_review_set: {
     Args: { p_group_id: string; p_youth: Json; p_adult: Json; p_status: string };
@@ -1598,6 +1622,11 @@ export type Functions = {
   attendance_section_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   attendance_section_off_set: { Args: { p_section_id: string; p_day: string; p_off: boolean }; Returns: undefined };
   attendance_session_delete: { Args: { p_id: string }; Returns: undefined };
+  attendance_session_events: {
+    Args: { p_group_id: string; p_year: number };
+    Returns: { id: string; title: string; day: string; session_id: string }[];
+  };
+  attendance_session_link: { Args: { p_group_id: string; p_event_id: string; p_session_id: string }; Returns: string };
   attendance_session_move: {
     Args: { p_group_id: string; p_id: string; p_target: string; p_place: string };
     Returns: undefined;
@@ -2075,7 +2104,6 @@ export type Functions = {
     Returns: Json;
   };
   import_task_areas: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
-  import_task_attendance: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_bookings: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_checks: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
   import_task_events: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -2689,10 +2717,6 @@ export type Functions = {
     };
     Returns: string;
   };
-  task_attendance_set: {
-    Args: { p_event_id: string; p_associate_id: string; p_answer: string; p_code: string };
-    Returns: undefined;
-  };
   task_booking_delete: { Args: { p_booking_id: string }; Returns: undefined };
   task_booking_save: {
     Args: {
@@ -2752,7 +2776,6 @@ export type Functions = {
       p_theme: string;
       p_registration_until: string;
       p_link: string;
-      p_attendance: boolean;
       p_notes: string;
       p_section_ids: string[];
     };

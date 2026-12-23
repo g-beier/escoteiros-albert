@@ -62,7 +62,6 @@ export type FileKind =
   | "acoes-eventos"
   | "acoes"
   | "acoes-acompanhamento"
-  | "acoes-presenca"
   | "acoes-reservas";
 
 export type Module = "associados" | "inventario" | "financeiro" | "acoes";
@@ -288,12 +287,6 @@ export const ADULT_ATTENDANCE_CHOICES: readonly Choice[] = [
   { value: "sim", label: "SIM", aliases: ["s", "presente"] },
   { value: "nao", label: "NÃO", aliases: ["nao", "n", "ausente"] },
   { value: "na", label: "-", aliases: ["---", "-----", "–", "n/a", "na"] },
-];
-
-export const ATTENDANCE_CHOICES: readonly Choice[] = [
-  { value: "sim", label: "sim", aliases: ["vai"] },
-  { value: "nao", label: "não", aliases: ["nao", "nao vai"] },
-  { value: "parcial", label: "parcial", aliases: ["em parte"] },
 ];
 
 export const BOOKING_STATUS_CHOICES: readonly Choice[] = [
@@ -1308,13 +1301,21 @@ export const FILES: readonly FileSpec[] = [
         help: "SIM (presente, inclusive em curso ou função em outro nível), NÃO (ausente) ou - (não se esperava). Vazio = a confirmar.",
         example: "SIM",
       },
+      {
+        key: "note",
+        header: "observação",
+        aliases: ["observacao", "obs"],
+        type: text(500),
+        help: "Observação da marca, ex.: envolvido fora da sede. Só com marca na mesma linha; vazio não muda.",
+        example: "Em atividade fora da sede",
+      },
     ],
     example: {
-      header: ["data", "lançamento", "pessoa id", "pessoa", "nascimento", "marca"],
+      header: ["data", "lançamento", "pessoa id", "pessoa", "nascimento", "marca", "observação"],
       rows: [
-        ["05/01/2026", "Reunião diretoria", "", "Carla Dias", "21/11/1985", "SIM"],
-        ["05/01/2026", "Reunião diretoria", "", "Bruno Lima", "", "-"],
-        ["17/01/2026", "Acamp. adultos", "", "", "", ""],
+        ["05/01/2026", "Reunião diretoria", "", "Carla Dias", "21/11/1985", "SIM", ""],
+        ["05/01/2026", "Reunião diretoria", "", "Bruno Lima", "", "-", "Em atividade fora da sede"],
+        ["17/01/2026", "Acamp. adultos", "", "", "", "", ""],
       ],
     },
     notes: ["Linha sem pessoa só cria o lançamento (útil para a agenda do ano)."],
@@ -3045,14 +3046,6 @@ export const FILES: readonly FileSpec[] = [
         example: "",
       },
       {
-        key: "attendance",
-        header: "presença",
-        aliases: ["presenca", "previsão de presença"],
-        type: { kind: "sim_nao" },
-        help: "Pede previsão de presença dos adultos. Padrão: não.",
-        example: "sim",
-      },
-      {
         key: "notes",
         header: "observação",
         aliases: ["observacao", "obs"],
@@ -3121,7 +3114,6 @@ export const FILES: readonly FileSpec[] = [
         "supersábado",
         "inscrições até",
         "link",
-        "presença",
         "observação",
         "código",
         "partes",
@@ -3146,7 +3138,6 @@ export const FILES: readonly FileSpec[] = [
           "sim",
           "",
           "",
-          "sim",
           "",
           "",
           "",
@@ -3170,7 +3161,6 @@ export const FILES: readonly FileSpec[] = [
           "não",
           "08/02/2027",
           "",
-          "não",
           "",
           "",
           "",
@@ -3675,73 +3665,6 @@ export const FILES: readonly FileSpec[] = [
       ],
     },
     notes: ["Pessoa só nas ações acompanhadas por pessoa (nominal)."],
-  },
-  {
-    kind: "acoes-presenca",
-    file: "acoes-presenca.csv",
-    title: "Ações: previsão de presença nos eventos",
-    module: "acoes",
-    row: "evento × adulto",
-    key: "evento + pessoa",
-    reimport: "Grava a resposta e o código de cada linha; nunca apaga.",
-    columns: [
-      {
-        key: "eventId",
-        header: "evento id",
-        aliases: ["evento_id"],
-        type: { kind: "id" },
-        help: "Id do evento (vem da exportação).",
-        example: "",
-      },
-      {
-        key: "year",
-        header: "ano",
-        type: { kind: "inteiro", min: 2020, max: 2100 },
-        required: "sem evento id",
-        help: "Ano do plano.",
-        example: "2027",
-      },
-      {
-        key: "code",
-        header: "código do evento",
-        aliases: ["codigo do evento"],
-        type: text(40, 1),
-        required: "sem evento id",
-        help: "Código do evento (acoes-eventos.csv).",
-        example: "E05",
-      },
-      {
-        key: "event",
-        header: "evento",
-        type: text(200),
-        help: "Nome do evento (só para conferir).",
-        example: "Indaba",
-      },
-      ...personColumns(),
-      { key: "answer", header: "resposta", type: list(ATTENDANCE_CHOICES), help: "Vai ao evento?", example: "sim" },
-      {
-        key: "answerCode",
-        header: "código",
-        aliases: ["cod"],
-        type: text(8, 1),
-        help: "Código curto da resposta (até 8 caracteres).",
-        example: "",
-      },
-    ],
-    example: {
-      header: [
-        "evento id",
-        "ano",
-        "código do evento",
-        "evento",
-        "pessoa id",
-        "pessoa",
-        "nascimento",
-        "resposta",
-        "código",
-      ],
-      rows: [["", "2027", "E05", "Indaba", "", "Carla Dias", "21/11/1985", "sim", ""]],
-    },
   },
   {
     kind: "acoes-reservas",

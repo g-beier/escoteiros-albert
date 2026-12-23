@@ -213,7 +213,6 @@ export type StateTaskEvent = {
   superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
-  attendance: boolean;
   notes: string | null;
   /** Código da planilha de origem (chave da reimportação). */
   importCode: string | null;
@@ -306,7 +305,6 @@ export type StateTasksExtra = {
     doneOn: string | null;
     note: string | null;
   }[];
-  attendance: { eventId: string; associateId: string; answer: string | null; code: string | null }[];
 };
 export type StateTasks = {
   plans: { id: string; year: number }[];
@@ -338,7 +336,7 @@ export type StateAttendance = {
   youth: { associateId: string; sectionId: string; day: string; mark: string }[];
   off: { sectionId: string; day: string }[];
   sessions: { id: string; day: string; label: string | null; position: number }[];
-  adult: { sessionId: string; associateId: string; mark: string }[];
+  adult: { sessionId: string; associateId: string; mark: string; note?: string | null }[];
   /** Período das atividades dos jovens por ano (`attendance_periods`). */
   periods?: { year: number; starts: string; ends: string }[];
   /** Destaque dos adultos (`attendance_settings.adult_highlight_pct`). */

@@ -7,16 +7,14 @@ import { ProgramReport } from "@/components/tasks/reports/program-report";
 import { errorResponse } from "@/lib/finance/export/route-helpers";
 import * as catalog from "@/lib/server/tasks/catalog";
 import { tasksContext, type TasksContext } from "@/lib/server/tasks/context";
-import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { monthTitle, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
-import { eventDatesLabel, originsLabel, responsiblesLabel, sectionFill, shortTitle } from "@/lib/tasks/labels";
+import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
 import { monthBlocks } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
-  attendanceText,
   continuousMatrix,
   DIRECTORS_FILL,
   isTaskReport,
@@ -26,7 +24,6 @@ import {
   type TaskReportSlug,
 } from "@/lib/tasks/reports";
 import { monthNotes, monthSpans, timelineColumns, timelineRows } from "@/lib/tasks/timeline";
-import { personShortName } from "@/lib/tasks/model";
 
 type Built = { document: ReactElement<DocumentProps>; file: string };
 type Input = { member: Member; ctx: TasksContext; params: URLSearchParams; issuedOn: string };
@@ -158,49 +155,6 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
         />
       ) as ReactElement<DocumentProps>,
       file: reportFile(plan.year, "continuas", issuedOn),
-    };
-  },
-  presenca: async ({ member, ctx, issuedOn }, plan) => {
-    const events = ctx.events.filter((e) => e.attendance);
-    const answers = await eventsData.attendance(
-      member.db,
-      member.groupId,
-      events.map((e) => e.id),
-    );
-    const byKey = new Map(answers.map((a) => [`${a.eventId}|${a.associateId}`, a]));
-    const active = ctx.adults.filter((a) => a.active && (a.scouterSectionIds.length > 0 || a.dirigente));
-    const placed = new Set<string>();
-    const columns = [
-      ...ctx.sections
-        .filter((s) => s.active && s.branch !== "adulto")
-        .flatMap((s) =>
-          active
-            .filter((a) => a.scouterSectionIds.includes(s.id) && !placed.has(a.id) && placed.add(a.id))
-            .map((a) => ({ key: a.id, label: personShortName(a.name, a.nickname), fill: sectionFill(s.branch) })),
-        ),
-      ...active
-        .filter((a) => !placed.has(a.id))
-        .map((a) => ({ key: a.id, label: personShortName(a.name, a.nickname), fill: DIRECTORS_FILL })),
-    ];
-    const lines = events.map((e) => ({
-      key: e.id,
-      label: `${eventDatesLabel(e, plan.year)} ${shortTitle(e)}`,
-      cells: Object.fromEntries(columns.map((c) => [c.key, { text: attendanceText(byKey.get(`${e.id}|${c.key}`)) }])),
-    }));
-    return {
-      document: (
-        <MatrixReport
-          title={`${plan.title} – Previsão de presença`}
-          footerName={reportFooter(plan.title, "Previsão de presença")}
-          issuedOn={issuedOn}
-          heading="Evento"
-          columns={columns}
-          lines={lines}
-          verticalHeadings
-          note="S = sim · N = não · P = parcial"
-        />
-      ) as ReactElement<DocumentProps>,
-      file: reportFile(plan.year, "presenca", issuedOn),
     };
   },
 };

@@ -1,8 +1,8 @@
 -- pgTAP: módulo Ações (031–033). Papel próprio (`tasks_role`); Colaborador cria ações e marca o acompanhamento só das
--- que ele ou uma área dele responde (pelo associado ligado ao acesso); presença só a própria; reserva sem sobreposição;
+-- que ele ou uma área dele responde (pelo associado ligado ao acesso); reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(69);
+select plan(67);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -37,7 +37,7 @@ select throws_like(format($$select public.task_plan_save(%L, null, 2027, null, '
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento Geral de Grupo', 'AGG', '2027-05-01',
-  '2027-05-02', null, null, null, null, null, true, null, array[:'tropa']::uuid[]) as agg \gset
+  '2027-05-02', null, null, null, null, null, null, array[:'tropa']::uuid[]) as agg \gset
 select is((select ends_on from public.task_events where id = :'agg'), '2027-05-02'::date, 'evento de dois dias');
 
 -- Ação da Tropa (área), da DME e contínua.
@@ -128,9 +128,6 @@ select throws_like(format($$select public.task_save(%L, %L, %L, 'sem_data', 'uni
   'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das', 'não edita ação alheia');
 select throws_like(format($$select public.task_pending_set('acao', %L, '{responsavel}')$$, :'pastel'), 'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das',
   'não marca a definir em ação alheia');
-select lives_ok(format($$select public.task_attendance_set(%L, %L, 'sim', null)$$, :'agg', :'chefe'), 'responde a própria presença');
-select throws_like(format($$select public.task_attendance_set(%L, %L, 'nao', null)$$, :'agg', :'outro'),
-  'voce_so_responde_a_sua_propria_presenca', 'não responde pelos outros');
 select ok((select count(*) from public.tasks_adults(:'gid_a')) >= 2, 'lê os adultos pelas Ações');
 select is((select count(*)::int from public.associates), 0, 'sem Associados, não lê associates');
 

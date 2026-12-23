@@ -1,4 +1,5 @@
 import { ClearParams } from "@/components/shell/clear-params";
+import { pendingForecasts } from "@/lib/server/associates/attendance-forecast";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -212,8 +213,15 @@ export default async function Home({
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
+  const forecastPending = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : 0;
   const alerts: Alert[] = (
     [
+      {
+        module: "associados",
+        count: forecastPending,
+        label: plural(forecastPending, "atividade sem sua previsão", "atividades sem sua previsão"),
+        href: "/presenca?minha=1",
+      },
       {
         module: "financeiro",
         count: entriesReview,
@@ -375,12 +383,6 @@ export default async function Home({
               count: tasks.overview.registrations.length,
               label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
               href: "/acoes/eventos",
-            },
-            {
-              module: "acoes" as const,
-              count: tasks.overview.attendance.length,
-              label: plural(tasks.overview.attendance.length, "presença a responder", "presenças a responder"),
-              href: "/acoes/presenca",
             },
             {
               module: "acoes" as const,
@@ -787,6 +789,9 @@ export default async function Home({
               </ul>
             </section>
           )}
+          <ListCard title="Previsão de presença" titleId="forecast-title" href="/presenca" linkLabel="Abrir">
+            <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Responda se vai a cada atividade do grupo.</p>
+          </ListCard>
           {finance && (
             <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
               {financeEmpty ? (

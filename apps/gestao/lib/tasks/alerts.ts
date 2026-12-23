@@ -1,4 +1,4 @@
-// Avisos das Ações no Início: atrasadas, meses sem marca, datas chegando, inscrições fechando e presença a responder.
+// Avisos das Ações no Início: atrasadas, meses sem marca, datas chegando e inscrições fechando.
 // O escopo (minhas, minha área, todas) e a janela em dias vêm da preferência de cada um (`task_alert_prefs`).
 
 import { addDays, addMonths, daysBetween, monthOf } from "@/lib/tasks/dates";
@@ -28,8 +28,6 @@ export type TasksOverview = {
   upcoming: TaskAlert[];
   /** Eventos com inscrição fechando na janela. */
   registrations: { event: EventRow; days: number }[];
-  /** Eventos que pedem presença, na janela, sem a resposta de quem está logado. */
-  attendance: { event: EventRow; days: number }[];
 };
 
 export function tasksOverview(input: {
@@ -37,8 +35,6 @@ export function tasksOverview(input: {
   checks: TaskCheck[];
   events: EventRow[];
   plans: Pick<TaskPlan, "id" | "startsOn" | "year">[];
-  /** Eventos em que quem está logado já respondeu a presença. */
-  answeredEventIds: Set<string>;
   myAssociateId: string | null;
   prefs: AlertPrefs;
   today: string;
@@ -48,7 +44,7 @@ export function tasksOverview(input: {
   const planOf = new Map(plans.map((p) => [p.id, p]));
   const lastMonth = addMonths(monthOf(today), -1);
   const horizon = addDays(today, prefs.windowDays);
-  const overview: TasksOverview = { late: [], unmarked: [], upcoming: [], registrations: [], attendance: [] };
+  const overview: TasksOverview = { late: [], unmarked: [], upcoming: [], registrations: [] };
 
   for (const task of tasks) {
     const plan = planOf.get(task.planId);
@@ -71,18 +67,8 @@ export function tasksOverview(input: {
     if (event.registrationUntil && event.registrationUntil >= today && event.registrationUntil <= horizon) {
       overview.registrations.push({ event, days: daysBetween(today, event.registrationUntil) });
     }
-    if (
-      event.attendance &&
-      myAssociateId &&
-      event.startsOn >= today &&
-      event.startsOn <= horizon &&
-      !input.answeredEventIds.has(event.id)
-    ) {
-      overview.attendance.push({ event, days: daysBetween(today, event.startsOn) });
-    }
   }
   overview.registrations.sort((a, b) => a.days - b.days);
-  overview.attendance.sort((a, b) => a.days - b.days);
   return overview;
 }
 

@@ -119,7 +119,12 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.attendance_sessions": {
     status: "exportado",
     rank: { column: "position", within: ["day"] },
-    note: "A posição volta renumerada (0, 1, 2…) na mesma ordem.",
+    ignore: ["event_id", "event_year", "date_revision"],
+    note: "O CSV exporta lançamentos com data e renumera as posições. Vínculos com eventos e lançamentos sem data ficam fora.",
+  },
+  "public.attendance_adult_forecasts": {
+    status: "fora",
+    reason: "Respostas da previsão ainda não têm exportação CSV.",
   },
   "public.attendance_youth_marks": { status: "exportado" },
   "public.attendance_adult_marks": { status: "exportado" },
@@ -179,7 +184,6 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_origins": { status: "exportado" },
   "public.task_stages": { status: "exportado" },
   "public.task_checks": { status: "exportado" },
-  "public.task_attendance": { status: "exportado" },
   "public.task_spaces": { status: "exportado" },
   "public.task_space_bookings": { status: "exportado" },
 };

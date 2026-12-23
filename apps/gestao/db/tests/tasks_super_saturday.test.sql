@@ -10,9 +10,9 @@ select public.task_plan_save(:'gid_a', null, 2099, null, '2098-11-01', 'em_execu
 select id as org_geas from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 select public.task_organizer_save(:'gid_a', null, 'Região de teste', null, true, false) as org_fora \gset
 select public.task_event_save(:'gid_a', null, :'plano', :'org_geas', 'Acampamento', null, '2099-03-07',
-  '2099-03-08', null, null, null, null, null, false, null, '{}') as acamp \gset
+  '2099-03-08', null, null, null, null, null, null, '{}') as acamp \gset
 select public.task_event_save(:'gid_a', null, :'plano', :'org_fora', 'Evento regional', null, '2099-03-07',
-  null, null, null, null, null, null, false, null, '{}') as fora \gset
+  null, null, null, null, null, null, null, '{}') as fora \gset
 
 select is((select super_saturday from public.task_event_rows where id = :'acamp'), false, 'sem supersábado no mês');
 select lives_ok(format($$select public.task_plan_super_saturday_set(%L, '2099-03-07', true)$$, :'plano'),
