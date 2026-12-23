@@ -1,0 +1,46 @@
+---
+import type { Tone } from '~/components/ui/MosaicPiece.astro';
+
+/**
+ * O ciclo em três setas curvas que se encaixam, a primeira centrada no alto. `so` destaca uma etapa e apaga as outras
+ * (o anel pequeno ao lado do título, no celular). Cores do MIV nas formas, sem texto por cima.
+ */
+interface Props {
+  tons: Tone[];
+  so?: number;
+  class?: string;
+}
+
+const { tons, so, class: className = '' } = Astro.props;
+const COR: Record<Tone, string> = {
+  purple: 'text-purple',
+  green: 'text-green',
+  orange: 'text-orange',
+  yellow: 'text-yellow',
+};
+
+const [FORA, DENTRO] = [198, 126];
+const MEIO = (FORA + DENTRO) / 2;
+const ponto = (raio: number, graus: number) => {
+  const rad = ((graus - 90) * Math.PI) / 180;
+  return `${(200 + raio * Math.cos(rad)).toFixed(1)} ${(200 + raio * Math.sin(rad)).toFixed(1)}`;
+};
+/** Seta de 120° com a ponta entrando no encaixe da seguinte. */
+const seta = (i: number) => {
+  const [a, b] = [i * 120 - 65, i * 120 + 52];
+  return `M${ponto(FORA, a)}A${FORA} ${FORA} 0 0 1 ${ponto(FORA, b)}L${ponto(MEIO, b + 13)}L${ponto(DENTRO, b)}A${DENTRO} ${DENTRO} 0 0 0 ${ponto(DENTRO, a)}L${ponto(MEIO, a + 13)}Z`;
+};
+---
+
+<svg viewBox="0 0 400 400" class={className} aria-hidden="true">
+  {
+    tons.map((tom, i) => (
+      <path
+        d={seta(i)}
+        fill="currentColor"
+        data-seta={i}
+        class:list={[so === undefined || so === i ? COR[tom] : 'text-gray-200']}
+      />
+    ))
+  }
+</svg>
