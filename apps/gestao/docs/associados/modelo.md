@@ -116,6 +116,28 @@ tempo vertical por ano, períodos, estrelas, anotações); `/associados/vida-esc
 anos comum, filtros a entregar, com lacunas, sem período); relatório PDF Doc 14b "Vida escoteira" (promessa, estrelas por ramo,
 total, "Possui lacunas - ver detalhes"). Quem edita: Editor do Associados (Diretoria de Métodos Educativos).
 
+## Plano de formação de adultos (Doc 19)
+
+`/associados/formacao`, no lugar da planilha Doc 19. Visão macro: o detalhe individual continua no PPF de cada adulto.
+
+- **Retrato atual** (sem ano): APF e observação (`training_profiles`), situação por linha/ramo (`training_lines`:
+  nível concluído e curso feito acima dele, "nível PRE - curso INT") e necessidades (`training_needs`: um nível ou um
+  curso em texto; realizada = riscada). Trocas ficam só no histórico de alterações. Aparecem os adultos ativos com
+  função vigente de escotista ou dirigente e quem for incluído à mão (tem `training_profiles`).
+- **Curso** = evento das Ações com `training_courses` (tipo, linha/ramo, valor por pessoa), criado só nas Ações. As
+  pessoas são as do acompanhamento do evento; a situação de cada uma (`training_participations`: previsto, inscrito,
+  realizado, não realizado com motivo) e o custeio não dependem de `task_people`, regravada a cada edição. Sem registro
+  = previsto. Quem saiu da lista já com realizado ou não realizado continua. Curso com realizado não é excluído.
+- **Ação** (`training_actions`): o que não tem curso com data (concluir nível, averiguar, decidir), com ano e mês opcional.
+- Marcar realizado **propõe** a nova situação e as necessidades resolvidas; a DME confirma. O curso de um nível não
+  conclui o nível.
+- Avisos de APF: mais de 4 assessorandos, APF sem o Preliminar ou sem nível superior na linha, adulto sem APF. O mínimo
+  anual de cursos e a triangulação não são controlados.
+- Investimento: valor × custeados, por categoria, com a frequência do ano anterior frente ao percentual das
+  Configurações › Frequência. Previsão: nada vai para o Financeiro.
+- Leem todos com leitura do Associados; o Editor grava. O tipo de curso é de quem edita o evento.
+- Sem CSV: fora da importação e da exportação completa.
+
 ## Relatórios em PDF
 
 Os documentos do grupo (Doc 10, 13, 14, 22…) saem em PDF pelo botão **Relatórios** da lista de associados

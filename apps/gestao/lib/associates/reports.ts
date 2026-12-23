@@ -17,7 +17,7 @@ export type ReportInfo = {
 };
 
 /** Blocos do diálogo de relatórios, nesta ordem. */
-export const REPORT_GROUPS = ["Cadastro", "Controle de dados", "Frequência"] as const;
+export const REPORT_GROUPS = ["Cadastro", "Controle de dados", "Frequência", "Formação"] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];
 
 /** Relatórios disponíveis. */
@@ -79,6 +79,14 @@ export const REPORTS: ReportInfo[] = [
     number: "45",
     title: "Controle de frequência de adultos",
     description: "Controle de frequência dos adultos, nos termos do Regulamento de Grupo.",
+  },
+  {
+    slug: "doc-19",
+    group: "Formação",
+    number: "19",
+    title: "Plano de formação de adultos",
+    description:
+      "Situação formativa e necessidades por APF, previsão de cursos e ações do ano e investimento, com o custeio.",
   },
 ];
 

@@ -1,5 +1,6 @@
 import type { HomeAlertModule } from "./home-alert-modules";
 import type { Directorate } from "@/lib/associates/controls";
+import type { CourseRef } from "@/lib/associates/training";
 import { shortPersonName } from "@geas/ui/lib/text";
 // Ações (Programa de Grupo, Doc 04): tipos e vocabulário compartilhados pela tela, pelo servidor e pelos PDFs.
 // Modelo em apps/gestao/docs/acoes/modelo.md; banco em db/init/schema.sql.
@@ -377,6 +378,8 @@ export type EventRow = {
   outcome: EventOutcome | null;
   /** Cor no Calendário escolhida no evento; null = a do responsável pela ação do evento. */
   color: AreaColor | null;
+  /** Curso do Plano de formação (Associados): tipo e linha/ramo. */
+  training?: CourseRef | null;
 };
 
 export type EventOutcome = "realizado" | "cancelado";

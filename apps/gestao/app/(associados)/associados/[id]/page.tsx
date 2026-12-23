@@ -47,6 +47,9 @@ import * as relativesData from "@/lib/server/associates/relatives";
 import * as sectionsData from "@/lib/server/associates/sections";
 import { leaveContext } from "@/lib/server/associates/leaving";
 import { pendingOwners, removalProgress } from "@/lib/associates/leaving";
+import * as trainingData from "@/lib/server/associates/training";
+import { TrainingCard } from "@/components/associates/training/training-card";
+import { forecastRows, inPlan, trainingYearOf } from "@/lib/associates/training";
 import { pageSession } from "@/lib/server/session";
 import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
@@ -67,6 +70,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
   const associate = await associates.get(db, groupId, id);
   if (!associate) notFound();
   const youth = associate.branch !== "adulto";
+  const today = todayISO();
+  const trainingYear = trainingYearOf(null, today);
   const [
     { moves, movements },
     catalog,
@@ -80,6 +85,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     renewalReview,
     enrollmentList,
     feeYear,
+    training,
   ] = await Promise.all([
     associates.history(db, id),
     sectionsData.catalog(db, groupId),
@@ -94,8 +100,14 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     enrollmentsData.ofAssociate(db, groupId, id),
     // mensalidades do ano, só para ver (quem lê o Financeiro); a grade do grupo é a mesma conta da tela de Mensalidades
     member.finance.canRead ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
+    youth
+      ? Promise.resolve(null)
+      : Promise.all([
+          trainingData.adults(db, groupId, today),
+          trainingData.courses(db, groupId, trainingYear),
+          trainingData.actions(db, groupId, trainingYear),
+        ]),
   ]);
-  const today = todayISO();
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
   const periods = activityPeriods(movements).reverse();
@@ -131,6 +143,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     exclusions: life.exclusions,
     today,
   });
+  const trainingAdult = training?.[0].find((a) => a.id === id);
   const mismatch = lifeMismatch({ associate, periods: life.periods, functions, moves, movements, today });
 
   return (
@@ -271,6 +284,15 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             sections={catalog.sections}
             canEdit={canEdit}
             today={today}
+          />
+        )}
+
+        {training && trainingAdult && inPlan(trainingAdult) && (
+          <TrainingCard
+            adult={trainingAdult}
+            all={training[0]}
+            rows={forecastRows(training[1], training[2], today).filter((row) => row.associateId === id)}
+            year={trainingYear}
           />
         )}
 

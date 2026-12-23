@@ -5,6 +5,7 @@ import { Doc14Report } from "@/components/associates/reports/doc14-report";
 import { Doc22Report } from "@/components/associates/reports/doc22-report";
 import { LifeReportDocument } from "@/components/associates/reports/life-report";
 import { PendingReportDocument } from "@/components/associates/reports/pending-report";
+import { TrainingReportDocument } from "@/components/associates/reports/training-report";
 import { CountSheetReport } from "@/components/inventory/reports/count-sheet-report";
 import { MatrixReport } from "@/components/tasks/reports/matrix-report";
 import { MonthReport } from "@/components/tasks/reports/month-report";
@@ -27,6 +28,7 @@ export const PDF_DOCUMENTS = {
   MonthReport,
   PendingReportDocument,
   ProgramReport,
+  TrainingReportDocument,
 } as const;
 
 export type PdfDocumentName = keyof typeof PDF_DOCUMENTS;

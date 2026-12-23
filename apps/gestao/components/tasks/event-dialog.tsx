@@ -21,6 +21,14 @@ import {
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@/components/shell/color-swatches";
+import {
+  categoryHasLine,
+  categoryLabels,
+  COURSE_CATEGORIES,
+  COURSE_LINE_CHOICES,
+  lineKey,
+  lineLabel,
+} from "@/lib/associates/training";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
@@ -152,10 +160,16 @@ export function EventFields({
   const automaticFill = ownerColors.length
     ? taskFill(ownerColors, branchOf)
     : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
+  // curso do Plano de formação (Associados): pede o acompanhamento, com as pessoas que vão se inscrever
+  const [trainingCategory, setTrainingCategory] = useState<string>(event?.training?.category ?? "");
+  const [trainingLine, setTrainingLine] = useState(
+    event?.training?.line ? lineKey({ line: event.training.line, branch: event.training.branch }) : "",
+  );
   const [more, setMore] = useState(
     (event?.pendingFields.some((f) => f !== "data") ?? false) ||
       (event?.parts.length ?? 0) > 0 ||
-      Boolean(event?.color),
+      Boolean(event?.color) ||
+      Boolean(event?.training),
   );
   const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
@@ -168,6 +182,8 @@ export function EventFields({
     follow: shownFollow ? "evento" : "",
     taskId: task?.id ?? "",
     attendance: attendance ? "on" : "",
+    trainingCategory,
+    trainingLine: categoryHasLine(trainingCategory) ? trainingLine : "",
   };
 
   return (
@@ -376,12 +392,16 @@ export function EventFields({
               maxLength={40}
             />
           </Field>
-          {(external || task?.unit === "pessoa") && (
+          {(external || task?.unit === "pessoa" || trainingCategory) && (
             <Field
               id={id("person")}
               name="person"
               label="Quem vai se inscrever"
-              hint="Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
+              hint={
+                trainingCategory
+                  ? "Selecione os adultos previstos para o curso."
+                  : "Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
+              }
               className="sm:col-span-2"
             >
               <input type="hidden" name="personField" value="on" />
@@ -450,6 +470,34 @@ export function EventFields({
           >
             <Input id={id("location")} name="location" defaultValue={event?.location ?? ""} maxLength={120} />
           </Field>
+          <Field
+            id={id("trainingCategory")}
+            name="trainingCategory"
+            label="Curso de formação de adultos"
+            hint="O curso e quem vai se inscrever aparecem em Associados › Formação."
+          >
+            <OptionSelect
+              id={id("trainingCategory")}
+              value={trainingCategory}
+              onValueChange={(value) => {
+                setTrainingCategory(value);
+                if (value) setFollow(true);
+              }}
+              emptyLabel="Não é curso"
+              options={COURSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabels[c] }))}
+            />
+          </Field>
+          {categoryHasLine(trainingCategory) && (
+            <Field id={id("trainingLine")} name="trainingLine" label="Linha/ramo do curso">
+              <OptionSelect
+                id={id("trainingLine")}
+                value={trainingLine}
+                onValueChange={setTrainingLine}
+                emptyLabel={trainingCategory === "preliminar" ? "Todas" : undefined}
+                options={COURSE_LINE_CHOICES.map((ref) => ({ value: lineKey(ref), label: lineLabel(ref) }))}
+              />
+            </Field>
+          )}
           <ColorSwatches
             legend="Cor no Calendário"
             className="sm:col-span-2"

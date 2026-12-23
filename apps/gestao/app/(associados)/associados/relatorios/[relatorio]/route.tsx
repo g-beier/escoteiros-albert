@@ -8,8 +8,10 @@ import { Doc14Report } from "@/components/associates/reports/doc14-report";
 import { Doc22Report } from "@/components/associates/reports/doc22-report";
 import { LifeReportDocument } from "@/components/associates/reports/life-report";
 import { PendingReportDocument } from "@/components/associates/reports/pending-report";
+import { TrainingReportDocument } from "@/components/associates/reports/training-report";
 import { attendanceYearOf } from "@/lib/associates/attendance";
 import { hiddenDirectorates } from "@/lib/associates/controls";
+import { trainingYearOf } from "@/lib/associates/training";
 import { reportBySlug, reportFilename, reportFooterName, type ReportInfo } from "@/lib/associates/reports";
 import { todayISO } from "@/lib/associates/model";
 import { errorResponse } from "@/lib/finance/export/route-helpers";
@@ -93,6 +95,15 @@ const BUILDERS: Record<string, Builder> = {
         issuedOn={issuedOn}
       />
     ) as ReactElement<DocumentProps>,
+  "doc-19": async ({ db, groupId, report, issuedOn, search }) =>
+    (
+      <TrainingReportDocument
+        doc={await reports.trainingPlan(db, groupId, trainingYearOf(search.get("ano"), issuedOn), issuedOn)}
+        title={report.title}
+        footerName={reportFooterName(report)}
+        issuedOn={issuedOn}
+      />
+    ) as ReactElement<DocumentProps>,
   pendencias: async ({ db, groupId, report, issuedOn, search }) =>
     (
       <PendingReportDocument
@@ -105,7 +116,7 @@ const BUILDERS: Record<string, Builder> = {
 };
 
 /**
- * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias|seções>][&ano=<frequência>]: o relatório em PDF (A4, layout comum de components/reports/).
+ * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias|seções>][&ano=<frequência|formação>]: o relatório em PDF (A4, layout comum de components/reports/).
  * Qualquer membro do grupo (é leitura, sob RLS). Abre no navegador; `baixar=1` baixa o arquivo.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ relatorio: string }> }) {

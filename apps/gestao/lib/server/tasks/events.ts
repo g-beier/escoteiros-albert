@@ -1,4 +1,5 @@
 import { isFillColor, type FillColor } from "@/lib/fill-colors";
+import { isCourseCategory, type CourseRef } from "@/lib/associates/training";
 import type { Db } from "@/lib/server/db";
 import { rows, rpc, where } from "@/lib/server/pg/db";
 import {
@@ -45,6 +46,7 @@ type Raw = {
   review_status: string;
   outcome: EventOutcome | null;
   color: string | null;
+  training: { category: string; line: string | null; branch: string | null } | null;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -83,6 +85,8 @@ const toEvent = (e: Raw): EventRow => ({
   toReview: e.review_status === "para_revisar",
   outcome: e.outcome,
   color: isFillColor(e.color) ? e.color : null,
+  training:
+    e.training && isCourseCategory(e.training.category) ? (e.training as unknown as EventRow["training"]) : null,
 });
 
 export async function list(
@@ -93,7 +97,9 @@ export async function list(
   const raw = await rows<Raw>(
     db,
     (sql) => sql`
-    select * from public.task_event_rows
+    select r.*, (select jsonb_build_object('category', c.category, 'line', c.line, 'branch', c.branch)
+      from public.training_courses c where c.event_id = r.id) as training
+    from public.task_event_rows r
     ${where(sql, [
       sql`group_id = ${groupId}`,
       filter.planId ? sql`plan_id = ${filter.planId}` : null,
@@ -170,6 +176,15 @@ export const setParts = (db: Db, id: string, parts: EventPart[]) =>
 /** Cor do evento no Calendário (null = a do responsável). */
 export const setColor = (db: Db, id: string, color: FillColor | null) =>
   rpc(db, "task_event_color_set", { p_id: id, p_color: color ?? "" });
+
+/** Curso do Plano de formação (Associados): tipo e linha/ramo; null = o evento não é curso. */
+export const setTraining = (db: Db, id: string, course: CourseRef | null) =>
+  rpc(db, "training_course_set", {
+    p_event_id: id,
+    p_category: course?.category ?? "",
+    p_line: course?.line ?? "",
+    p_branch: course?.branch ?? "",
+  });
 
 /** Campos a definir de um evento (vazio = tudo definido). */
 export const setPending = (db: Db, id: string, fields: EventPendingField[]) =>

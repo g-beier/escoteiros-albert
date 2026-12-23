@@ -1,3 +1,4 @@
+import { categoryLabels, LINE_LABELS, statusLabels as trainingStatusLabels } from "@/lib/associates/training";
 import { FILL_COLOR_LABELS } from "@/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
@@ -167,6 +168,14 @@ const ACTION_TITLES: Record<string, string> = {
   "attendance.session_moved": "Mudou a ordem de um lançamento de frequência",
   "attendance.flagged": "Marcou frequência para revisar",
   "attendance.reviewed": "Revisou frequência",
+  "training.adult_saved": "Alterou o plano de formação",
+  "training.adult_removed": "Tirou do plano de formação",
+  "training.course_set": "Mudou o tipo de curso do evento",
+  "training.price_set": "Mudou o valor do curso",
+  "training.participation_set": "Registrou participação em curso",
+  "training.action_saved": "Salvou ação de formação",
+  "training.action_status": "Mudou a situação de ação de formação",
+  "training.action_deleted": "Excluiu ação de formação",
   "control_item.placed": "Mudou de lugar",
   "control_items.seeded": "Criou os itens de controle iniciais",
   "debt.paid": "Registrou pagamento",
@@ -328,6 +337,15 @@ const FIELD_LABELS: Record<string, string> = {
   welcome_on: "Acolhida",
   board_approved_on: "Aprovação da Diretoria",
   members: "Membros",
+  advisor: "APF",
+  training_lines: "Situação formativa",
+  training_needs: "Necessidades de formação",
+  training_category: "Tipo de curso",
+  training_line: "Linha",
+  training_status: "Situação",
+  course: "Curso",
+  funded: "Custeado pelo grupo",
+  price_cents: "Valor por pessoa",
   unit_value: "Valor unitário",
   sale_price: "Preço de venda",
   opening_balance: "Saldo inicial",
@@ -337,6 +355,9 @@ const FIELD_LABELS: Record<string, string> = {
 /** Valores de enumerações, por campo. */
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   directorate: directorateLabels,
+  training_category: categoryLabels,
+  training_line: LINE_LABELS,
+  training_status: trainingStatusLabels,
   branch: branchLabels,
   condition: CONDITION_LABELS,
   tracking: TRACKING_LABELS,

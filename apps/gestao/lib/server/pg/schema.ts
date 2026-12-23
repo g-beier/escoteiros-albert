@@ -1358,6 +1358,72 @@ export type Tables = {
     import_code: string | null;
     event_date_label: string | null;
   };
+  training_actions: {
+    id: string;
+    group_id: string;
+    associate_id: string;
+    kind: string;
+    title: string;
+    line: string | null;
+    branch: Enums["scout_branch"] | null;
+    level: number | null;
+    year: number;
+    month: number | null;
+    status: string;
+    reason: string | null;
+    updated_by: string | null;
+    created_at: string;
+    updated_at: string;
+  };
+  training_courses: {
+    event_id: string;
+    group_id: string;
+    category: string;
+    line: string | null;
+    branch: Enums["scout_branch"] | null;
+    price_cents: number | null;
+    updated_by: string | null;
+    updated_at: string;
+  };
+  training_lines: {
+    associate_id: string;
+    group_id: string;
+    line: string;
+    branch: Enums["scout_branch"] | null;
+    completed: number;
+    course: number;
+    position: number;
+  };
+  training_needs: {
+    id: string;
+    associate_id: string;
+    group_id: string;
+    line: string | null;
+    branch: Enums["scout_branch"] | null;
+    level: number | null;
+    title: string | null;
+    done: boolean;
+    done_on: string | null;
+    position: number;
+  };
+  training_participations: {
+    event_id: string;
+    associate_id: string;
+    group_id: string;
+    status: string;
+    reason: string | null;
+    funded: boolean;
+    updated_by: string | null;
+    updated_at: string;
+  };
+  training_profiles: {
+    associate_id: string;
+    group_id: string;
+    advisor_id: string | null;
+    notes: string | null;
+    updated_by: string | null;
+    updated_at: string;
+  };
 };
 
 /** Funções SQL chamáveis por `rpc()`: argumentos (os com padrão são opcionais) e retorno como o `rpc` entrega. */
@@ -2856,6 +2922,44 @@ export type Functions = {
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };
   tasks_today: { Args: Record<string, never>; Returns: string };
+  training_action_delete: { Args: { p_id: string }; Returns: undefined };
+  training_action_save: {
+    Args: {
+      p_id: string;
+      p_associate_id: string;
+      p_kind: string;
+      p_title: string;
+      p_line: string;
+      p_branch: string;
+      p_level: number;
+      p_year: number;
+      p_month: number;
+    };
+    Returns: string;
+  };
+  training_action_snapshot: { Args: { p_id: string }; Returns: Json };
+  training_action_status_set: { Args: { p_id: string; p_status: string; p_reason: string }; Returns: undefined };
+  training_adult_for_edit: { Args: { p_associate_id: string }; Returns: Tables["associates"] };
+  training_adult_remove: { Args: { p_associate_id: string }; Returns: undefined };
+  training_adult_save: {
+    Args: { p_associate_id: string; p_advisor_id: string; p_notes: string; p_lines: Json; p_needs: Json };
+    Returns: undefined;
+  };
+  training_adult_snapshot: { Args: { p_associate_id: string }; Returns: Json };
+  training_audit: {
+    Args: { p_group_id: string; p_action: string; p_type: string; p_id: string; p_details: Json };
+    Returns: undefined;
+  };
+  training_course_price_set: { Args: { p_event_id: string; p_price_cents: number }; Returns: undefined };
+  training_course_set: {
+    Args: { p_event_id: string; p_category: string; p_line: string; p_branch: string };
+    Returns: undefined;
+  };
+  training_participation_set: {
+    Args: { p_event_id: string; p_associate_id: string; p_status: string; p_reason: string; p_funded: boolean };
+    Returns: undefined;
+  };
+  training_year: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   undo_fee_suggestions: { Args: { p_items: Json }; Returns: number };
   unlink_reconciliation: { Args: { p_statement_line_id: string }; Returns: undefined };
   update_account: {
