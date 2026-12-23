@@ -281,7 +281,7 @@ Rótulo `muted` 0.875rem em cima, valor em Agency 1.875rem tabular, traço de 2p
 ### Barra de proporção
 Trilho areia de 0.5rem, `rounded-full`, preenchimento na cor MIV do lado (verde receitas, laranja despesas); nome à esquerda, valor e % tabulares à direita.
 
-### Tabela de dados (`src/components/widgets/RealizedReport.astro`)
+### Tabela de dados (`src/utils/realizado-html.ts`)
 Texto 0.875rem tabular; cabeçalho offwhite em 0.75rem 600 `muted`; fios internos areia; primeira coluna e Total fixos ao rolar para o lado, com sombra só depois de rolar e esmaecido à direita quando há colunas escondidas; grupos abrem com chevron `primary`; barra de rolagem `scroll-geas` (fina, roxo MIV sobre areia). Valores sem "R$" (a unidade vai na legenda), vazio como "–" em `line`.
 
 ### Navigation

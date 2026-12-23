@@ -159,6 +159,8 @@ const ACTION_TITLES: Record<string, string> = {
   "attendance.day_off": "Marcou sábado sem atividade",
   "attendance.period_set": "Mudou o período de atividades dos jovens",
   "attendance.settings_set": "Mudou a frequência a destacar dos adultos",
+  "finance_publication.set": "Mudou as contas publicadas no site",
+  "associates_publication.set": "Mudou a contagem de associados no site",
   "attendance.absence_ack": "Deu OK no alerta de faltas",
   "attendance.day_on": "Desfez sábado sem atividade",
   "attendance.session_created": "Incluiu lançamento de frequência",
@@ -237,6 +239,8 @@ export function auditTitle(action: string): string {
 /** Nomes dos campos gravados nos retratos (antes/depois). */
 const FIELD_LABELS: Record<string, string> = {
   name: "Nome",
+  finance_until: "Contas no site até",
+  associates_count: "Contagem no site",
   title: "Título",
   short: "Nome curto",
   nickname: "Apelido",

@@ -33,5 +33,5 @@ export default defineConfig([
       '@typescript-eslint/no-empty-object-type': 'off',
     },
   },
-  globalIgnores(['dist/**', '.astro/**', 'node_modules/**', 'public/~partytown/**', 'src/data/prestacao-contas/**']),
+  globalIgnores(['dist/**', '.astro/**', 'node_modules/**', 'public/~partytown/**']),
 ]);

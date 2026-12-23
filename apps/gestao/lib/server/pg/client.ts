@@ -2,7 +2,7 @@ import postgres, { type Sql } from "postgres";
 
 // Conexão com o Postgres (local: Docker; produção: Azure Database for PostgreSQL). Só lib/server/pg usa isto.
 // DATABASE_URL é o papel de login do app (NOINHERIT): sozinho não lê nada; cada transação troca para
-// `authenticated` (com os claims do usuário) ou `geas_auth` (login), em lib/server/pg/db.ts.
+// `authenticated` (com os claims do usuário), `geas_auth` (login) ou `anon` (API do site), em lib/server/pg/db.ts.
 
 /** "2026-11-21 17:33:53.97-03" → "2026-11-21T17:33:53.97-03:00" (ISO, como o PostgREST entregava). */
 const isoTimestamp = (value: string) => value.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00");

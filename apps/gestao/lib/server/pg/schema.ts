@@ -1011,6 +1011,12 @@ export type Tables = {
     created_at: string;
     updated_at: string;
   };
+  site_publication: {
+    group_id: string;
+    finance_until: string | null;
+    associates_count: boolean;
+    updated_at: string;
+  };
   statement_imports: {
     id: string;
     group_id: string;
@@ -1497,6 +1503,7 @@ export type Functions = {
   };
   associates_my_control_directorates: { Args: { p_group_id: string }; Returns: Enums["directorate"][] };
   associates_next_branch: { Args: { p_branch: Enums["scout_branch"] }; Returns: Enums["scout_branch"] };
+  associates_publication_set: { Args: { p_group_id: string; p_enabled: boolean }; Returns: undefined };
   associates_purge_due: { Args: Record<string, never>; Returns: number };
   associates_quarantine: {
     Args: { p_group_id: string };
@@ -1966,6 +1973,7 @@ export type Functions = {
   fee_month_cents: { Args: { p_associate_id: string; p_year: number }; Returns: number };
   fee_record_snapshot: { Args: { p_record_id: string }; Returns: Json };
   fee_sibling_rank: { Args: { p_associate_id: string; p_year: number }; Returns: number };
+  finance_publication_set: { Args: { p_group_id: string; p_until: string }; Returns: undefined };
   finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   finance_sale_lots: {
     Args: { p_group_id: string };
@@ -2398,6 +2406,8 @@ export type Functions = {
     Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json };
     Returns: Json;
   };
+  public_associates: { Args: { p_group_name: string }; Returns: Json };
+  public_finance: { Args: { p_group_name: string }; Returns: Json };
   quarantined_associate_ids: { Args: Record<string, never>; Returns: string[] };
   realized_by_month: {
     Args: { p_group_id: string; p_year: number };

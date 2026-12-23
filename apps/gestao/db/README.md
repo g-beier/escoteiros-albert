@@ -25,7 +25,7 @@ Mensagens de erro: as funções levantam só uma chave (`raise exception 'inform
 | `geas_app` | sim, `NOINHERIT` | conexão do app (`DATABASE_URL`). Sozinho não lê nada: cada transação troca para um dos papéis abaixo |
 | `authenticated` | não | usuário logado: RLS e funções auditadas; `auth.uid()` vem de `request.jwt.claims` |
 | `geas_auth` | não | login e sessões: só `auth.users` e `auth.sessions` |
-| `anon` | não | sem acesso |
+| `anon` | não | API pública do site: só executa `public_finance` e `public_associates`, sem ler tabela nenhuma |
 
 `init/roles.sql` cria os papéis sem login. `init/schema.sql` cria o schema `auth` (`users`, `sessions`, `auth.uid()`) e
 todo o `public`. O papel de login do app é criado por ambiente (senha nunca vai ao repositório) e recebe os papéis com
@@ -119,5 +119,5 @@ as configurações do app.
   por 15 min; com uma instância só, o App Service a troca sozinho só após 1 h), mais de 5 erros 5xx em 15 min, exclusão
   diária com erro, orçamento.
 
-O export de transparência do site (`scripts/export-transparency.ts`) lê com `DATABASE_ADMIN_URL`, que no Azure
-não é alcançável de fora da VNet: use "Exportar para o site" no Gestão e faça o build com `TRANSPARENCY_SKIP=1`.
+A página Transparência do site lê a API pública do app (`/publico/*`), que responde pelo papel `anon` só com o que foi
+publicado em Configurações › Site. O site não acessa o banco.

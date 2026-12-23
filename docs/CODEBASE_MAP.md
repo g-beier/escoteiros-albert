@@ -16,8 +16,7 @@ total_tokens: 592000
 graph TB
     subgraph Public["apps/institucional (Astro 7, static)"]
         Site[Pages + blog]
-        Transp["/transparencia<br/>RealizedReport"]
-        JSON[("src/data/prestacao-contas/*.json<br/>(gitignored)")]
+        Transp["/transparencia<br/>Contas.astro (browser)"]
     end
 
     subgraph Gestao["apps/gestao (Next 16 App Router)"]
@@ -31,7 +30,7 @@ graph TB
         Comps["components/{shell,finance,inventory}"]
         Domain["lib/finance · lib/inventory<br/>(pure domain, tested)"]
         Server["lib/server/*<br/>(only DB code)"]
-        Script[scripts/export-transparency.ts]
+        Public["/publico/* (no login)<br/>published totals only"]
     end
 
     UI["packages/ui (@geas/ui)<br/>shell, shadcn base-mira, theme.css"]
@@ -51,8 +50,8 @@ graph TB
     Server -->|SQL / rpc as user<br/>set role authenticated| PG
     Server -->|code + PKCE| Google
     Server -->|SAS URLs| Store
-    Script --> Server
-    Script -->|prebuild writes| JSON --> Transp
+    Public --> Server
+    Transp -->|fetch| Public
 ```
 
 ## Directory Structure
@@ -83,7 +82,6 @@ graph TB
 │       ├── navigation.js     header/footer menus
 │       ├── content.config.ts collections post, store, volunteers, testimonials
 │       ├── content/post/     ~30 posts YYYY-MM-DD-slug.md(x)
-│       ├── data/prestacao-contas/  generated JSONs (gitignored)
 │       ├── layouts/          Layout, PageLayout (+ unused Landing/Markdown)
 │       ├── pages/            routes (see Module Guide)
 │       ├── components/       blog/ common/ ui/ widgets/ store/
@@ -96,7 +94,7 @@ graph TB
     ├── app/                  routes (see Route table)
     ├── components/           shell/, finance/, inventory/, associates/
     ├── lib/                  shared root files + finance/ + inventory/ + associates/ + server/
-    ├── scripts/              export-transparency.ts, write-local-env.mjs, inventory/*.mjs
+    ├── scripts/              write-local-env.mjs, inventory/*.mjs
     ├── db/                   compose.yaml (Postgres+pgTAP, Azurite), init (roles + schema), tests/, README (Azure)
     ├── e2e/                  Playwright specs + support/
     ├── docs/                 modelo.md, contabilidade.md, mensalidades.md, importacao-conciliacao.md,
@@ -144,7 +142,7 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/financeiro/extrato/{conciliar,importar}` | `fin/extrato/*` | `pageSession` | reconciliation board; OFX import |
 | `/financeiro/mensalidades/{controle,devedores}` | `fin/mensalidades/*` | `pageSession` | fee grid; debts |
 | `/financeiro/configuracoes/[aba]` | contas, rubricas, formas, perfis, mensalidades | `pageMember`, `notFound()` if not editor | |
-| `/financeiro/exportar/{fluxo,realizado,contabil,transparencia}` | route.ts | `exportContext()` = any member | XLSX/CSV/JSON; contábil 422 without `ledger_code` |
+| `/financeiro/exportar/{fluxo,realizado,contabil}` | route.ts | `exportContext()` = any member | XLSX/CSV; contábil 422 without `ledger_code` |
 | `/inventario` | `inv/page.tsx` | `pageSession` | Resumo |
 | `/inventario/materiais` (+ `/novo`, `/[id]`, `/[id]/editar`) | `inv/materiais/*` | `pageSession`; non-editors **redirected** (not 404) | tabs per root division |
 | `/inventario/movimentacoes` | `inv/movimentacoes/page.tsx` | `pageSession` | `?revisao=`, `?tipo=` |
@@ -224,7 +222,7 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 |-------|------|
 | `/` | `pages/index.astro` (Organization JSON-LD) |
 | `/escotismo`, `/ciclo-programa`, `/adultos`, `/adultos/funcoes` | `pages/*.astro` |
-| `/transparencia` | `pages/transparencia.astro` → `widgets/RealizedReport.astro` |
+| `/transparencia` | `pages/transparencia.astro` → `components/transparencia/Contas.astro` |
 | `/blog`, `/blog/<slug>`, `/category/*`, `/tag/*` | `pages/[...blog]/*` via `utils/blog.ts` |
 | `/store*` | `pages/[...store]/*` — disabled (`apps.store.isEnabled: false`) |
 
@@ -233,7 +231,7 @@ Collections: `post` (glob md/mdx), `store`, `volunteers`, `testimonials` (JSON `
 ### Root tooling and CI
 
 - Scripts: see `CLAUDE.md` Commands. `infra:*`, `test:db`, `db:init` run `apps/gestao/scripts/db.mjs`; `db:types` runs `scripts/db-types.mjs`.
-- CI `ci.yml`: job "Lint, types, unit tests, build" (`TRANSPARENCY_SKIP=1`) and "SQL tests (pgTAP) and e2e (Playwright)" (`npm run infra:start`, `npm run test:db`, Playwright). `commits.yml`: "Commit messages". These job names are required checks.
+- CI `ci.yml`: job "Lint, types, unit tests, build" and "SQL tests (pgTAP) and e2e (Playwright)" (`npm run infra:start`, `npm run test:db`, Playwright). `commits.yml`: "Commit messages". These job names are required checks.
 - `.prettierrc.cjs` is the Astro site's style (single quotes); gestao code uses double quotes and has no format script.
 
 ## Data Flow
@@ -278,9 +276,9 @@ Client → `prepareAttachmentUpload` (signed upload URL, path `<group>/<entry>/<
 
 Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `previewStatementImport` (`preview_statement_lines`: new / imported / suspect / orphan) → `importStatementLines` (`import_statement_lines`, dedup by fingerprint) → `/financeiro/extrato/conciliar` board (exact / near suggestions in `lib/finance/reconciliation.ts`) → `link_reconciliation` (1:1, 1:N, N:1; never N:M).
 
-### Transparency export → public site
+### Transparency → public site
 
-`npm run build --workspace=@geas/institucional` → `prebuild` → `apps/gestao/scripts/export-transparency.ts` (reads `DATABASE_ADMIN_URL` from `apps/gestao/.env.local`, `ownerDb()`) → `buildTransparencyReport(fetchRealizedModel(...))` per year → `apps/institucional/src/data/prestacao-contas/<year>.json` → validated by `src/utils/financial-reports.ts` (invalid file breaks the build) → `RealizedReport.astro`. Fails the build without DB; `TRANSPARENCY_SKIP=1` skips; local database URL is refused unless `TRANSPARENCY_ALLOW_LOCAL=1`. Then manual FTP upload of `dist/`.
+Finance/Associates administrators publish in Configurações › Site (`site_publication`: accounts up to a closed month, associate count on/off) → `GET /publico/transparencia` and `/publico/associados` (`lib/server/site.ts`, role `anon`, 1 h in-memory cache, browser cache 5 min) → the static site fetches them in the browser (`src/utils/gestao-api.ts`, `components/transparencia/Contas.astro`, `DadosGrupo.astro`). Nothing published, error or 8 s timeout → Google Sheets iframe and the hard-coded count. The site build never touches the database.
 
 ## Conventions
 
@@ -345,7 +343,7 @@ Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `
 
 **Change exports**: `lib/finance/export/*` + routes in `app/(financeiro)/financeiro/exportar/*/route.ts`; accounting rules in `apps/gestao/docs/contabilidade.md`.
 
-**Change the transparency format**: bump `version` in `lib/finance/export/transparency.ts`, update `apps/institucional/src/utils/financial-reports.ts` schema and `widgets/RealizedReport.astro`.
+**Change the transparency format**: bump `version` in `lib/finance/export/transparency.ts`, update `isFinancialReport` in `apps/institucional/src/utils/financial-reports.ts` and `realizado-html.ts`, and publish the site first (it shows the spreadsheet for unknown versions).
 
 **Add a blog post**: `apps/institucional/src/content/post/YYYY-MM-DD-slug.md`, images in `src/assets/images/blog/<year>/`.
 

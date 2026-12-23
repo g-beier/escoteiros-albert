@@ -1,62 +1,41 @@
-import { z } from 'zod';
-import { realizadoAmostra } from '~/data/realizado-amostra';
-
 /**
- * Realizado exportado pelo financeiro ("Exportar para o site", /exportar/transparencia?ano=AAAA).
- * Coloque o arquivo em src/data/prestacao-contas/; o build valida e gera a seção na página Transparência.
+ * Contas publicadas pelo Gestão (GET /publico/transparencia): um relatório por ano, do mais recente ao mais antigo.
  * Formato definido em apps/gestao/lib/finance/export/transparency.ts (mantenha os dois em sincronia).
  */
-const reportSchema = z.object({
-  version: z.literal(1),
-  year: z.number().int(),
-  generatedAt: z.string(),
-  periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  rows: z
-    .array(
-      z.object({
-        code: z.string().nullable(),
-        name: z.string(),
-        kind: z.enum(['receita', 'despesa']),
-        depth: z.number().int().min(0),
-        months: z.array(z.number().int()).length(12),
-      })
+export type FinancialReportRow = {
+  code: string | null;
+  name: string;
+  kind: 'receita' | 'despesa';
+  depth: number;
+  /** Centavos por mês; despesas positivas. */
+  months: number[];
+};
+export type FinancialReport = { version: 1; year: number; periodEnd: string; rows: FinancialReportRow[] };
+
+/** Confere o formato: uma versão que esta página não conhece vale como "sem contas" (mostra a planilha). */
+export function isFinancialReport(value: unknown): value is FinancialReport {
+  const r = value as FinancialReport | null;
+  return (
+    r?.version === 1 &&
+    Number.isInteger(r.year) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(r.periodEnd) &&
+    Array.isArray(r.rows) &&
+    r.rows.length > 0 &&
+    r.rows.every(
+      (row) =>
+        typeof row.name === 'string' &&
+        (row.kind === 'receita' || row.kind === 'despesa') &&
+        Number.isInteger(row.depth) &&
+        Array.isArray(row.months) &&
+        row.months.length === 12 &&
+        row.months.every(Number.isInteger)
     )
-    .min(1),
-});
+  );
+}
 
-export type FinancialReport = z.infer<typeof reportSchema>;
-export type FinancialReportRow = FinancialReport['rows'][number];
-
-const files = import.meta.glob('../data/prestacao-contas/*.json', { eager: true, import: 'default' });
-
-/**
- * Feature flag: o Realizado vem do Gestão só com TRANSPARENCY_GESTAO=on (no build e no dev).
- * Desligada, a página Transparência mostra a planilha antiga (iframe), e o prebuild não lê o banco.
- */
-export const realizadoDoGestao = process.env.TRANSPARENCY_GESTAO === 'on';
-
-/** Planilha publicada no Google Sheets, usada enquanto o Realizado do Gestão está desligado. */
+/** Planilha publicada no Google Sheets: aparece enquanto o Gestão não publica as contas ou está fora do ar. */
 export const PLANILHA_REALIZADO_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vQaCuKIEqC0uPjxQFTmpWA6k0CT2qwuQesnGmcudaxE167Y5UyurJLMfaUGf6AfmE4TdbwNRP6Xksfh/pubhtml?gid=1711792376&single=true&widget=false&headers=false&chrome=false';
-
-/**
- * Em `astro dev` sem nenhum arquivo publicado, o Realizado é a amostra fictícia de
- * src/data/realizado-amostra.ts, para desenhar a página; o build nunca a usa.
- */
-export const usandoAmostra = realizadoDoGestao && import.meta.env.DEV && Object.keys(files).length === 0;
-
-/** Relatórios publicados, do ano mais recente para o mais antigo. Arquivo inválido quebra o build. */
-export function getFinancialReports(): FinancialReport[] {
-  if (!realizadoDoGestao) return [];
-  if (usandoAmostra) return [realizadoAmostra()];
-  return Object.entries(files)
-    .map(([path, data]) => {
-      const parsed = reportSchema.safeParse(data);
-      if (!parsed.success) throw new Error(`${path}: formato inválido — ${parsed.error.message}`);
-      return parsed.data;
-    })
-    .sort((a, b) => b.year - a.year);
-}
 
 export const sumMonths = (months: number[]) => months.reduce((a, b) => a + b, 0);
 

@@ -4,7 +4,7 @@
  * Comissão Fiscal procuram para conferir. O CNPJ ganha destaque.
  */
 interface Props {
-  /** Jovens e voluntários ativos no cadastro, com a data da contagem (AAAA-MM-DD). */
+  /** Contagem reserva (jovens e adultos ativos, data AAAA-MM-DD); a publicada no Gestão entra no lugar. */
   associados: { jovens: number; voluntarios: number; em: string };
   class?: string;
 }
@@ -36,9 +36,28 @@ const em = associados.em.split('-').reverse().join('/');
   <div class="grid gap-1 border-t border-gray-200 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
     <dt class="text-muted text-sm sm:pt-0.5">Associados</dt>
     <dd class="text-page">
-      <span class="text-heading font-medium tabular-nums">{associados.jovens}</span> jovens e{' '}
-      <span class="text-heading font-medium tabular-nums">{associados.voluntarios}</span> voluntários
-      <span class="text-muted block text-sm">contagem de {em}</span>
+      <span class="text-heading font-medium tabular-nums" data-jovens>{associados.jovens}</span> jovens e{' '}
+      <span class="text-heading font-medium tabular-nums" data-voluntarios>{associados.voluntarios}</span> voluntários
+      <span class="text-muted block text-sm">contagem de <span data-contagem-em>{em}</span></span>
     </dd>
   </div>
 </dl>
+
+<script>
+  import { formatDateBR } from '~/utils/financial-reports';
+  import { lerGestao } from '~/utils/gestao-api';
+
+  type Contagem = { associates: { youth: number; adults: number; countedOn: string } | null };
+
+  const data = await lerGestao<Contagem>('associados');
+  const contagem = data?.associates;
+  if (contagem && Number.isInteger(contagem.youth) && Number.isInteger(contagem.adults)) {
+    const put = (name: string, value: string | number) => {
+      const target = document.querySelector(`[data-dados-grupo] [data-${name}]`);
+      if (target) target.textContent = String(value);
+    };
+    put('jovens', contagem.youth);
+    put('voluntarios', contagem.adults);
+    put('contagem-em', formatDateBR(contagem.countedOn));
+  }
+</script>
