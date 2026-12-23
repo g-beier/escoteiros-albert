@@ -1,0 +1,79 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+
+/**
+ * Retratos de voluntários e peças do MIV na mesma malha: todas as células são quadradas e do mesmo tamanho, e uma
+ * parte fica vazia. Cada pessoa aparece sobre uma forma diferente, sempre de uma célula. Quatro colunas por três linhas em todas as telas.
+ */
+interface Props {
+  /** Seis retratos quadrados com fundo transparente (`assets/images/adultos/recorte`). */
+  retratos: ImageMetadata[];
+  class?: string;
+}
+
+const { retratos, class: className = '' } = Astro.props;
+
+type Peca = { area: string; shape: Shape; tone: Tone; over?: { shape: Shape; tone: Tone } };
+
+// Fundo de cada pessoa, na ordem de `retratos`.
+const FUNDOS: Peca[] = [
+  {
+    area: '1 / 1',
+    shape: { kind: 'square' },
+    tone: 'yellow',
+    over: { shape: { kind: 'triangle', corner: 'br' }, tone: 'orange' },
+  },
+  // com a peça 1 / 2, forma um meio círculo
+  { area: '1 / 3', shape: { kind: 'quarter', corner: 'bl' }, tone: 'green' },
+  { area: '2 / 2', shape: { kind: 'square' }, tone: 'purple' },
+  { area: '2 / 4', shape: { kind: 'quarter', corner: 'bl' }, tone: 'yellow' },
+  {
+    area: '3 / 1',
+    shape: { kind: 'square' },
+    tone: 'green',
+    over: { shape: { kind: 'quarter', corner: 'bl' }, tone: 'orange' },
+  },
+  {
+    area: '3 / 3',
+    shape: { kind: 'square' },
+    tone: 'green',
+    over: { shape: { kind: 'triangle', corner: 'bl' }, tone: 'yellow' },
+  },
+];
+const SOLTAS: Peca[] = [
+  {
+    area: '1 / 2',
+    shape: { kind: 'square' },
+    tone: 'orange',
+    over: { shape: { kind: 'quarter', corner: 'br' }, tone: 'green' },
+  },
+  { area: '2 / 1', shape: { kind: 'triangle', corner: 'tr' }, tone: 'yellow' },
+  { area: '2 / 3', shape: { kind: 'quarter', corner: 'tr' }, tone: 'orange' },
+  { area: '3 / 4', shape: { kind: 'triangle', corner: 'tl' }, tone: 'purple' },
+];
+---
+
+<div class:list={['grid aspect-4/3 w-full grid-cols-4 grid-rows-3', className]} aria-hidden="true">
+  {
+    [...SOLTAS, ...FUNDOS].map((p) => (
+      <MosaicPiece shape={p.shape} tone={p.tone} over={p.over} class="size-full" style={`grid-area:${p.area}`} />
+    ))
+  }
+  {
+    retratos
+      .slice(0, FUNDOS.length)
+      .map((src, i) => (
+        <Image
+          class="size-full object-cover"
+          style={`grid-area:${FUNDOS[i].area}`}
+          widths={[160, 320]}
+          sizes="(min-width: 1024px) 150px, 25vw"
+          loading="eager"
+          src={src}
+          alt=""
+        />
+      ))
+  }
+</div>

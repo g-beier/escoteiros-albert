@@ -1,30 +1,16 @@
 ---
-import { Icon } from 'astro-icon/components';
 import Layout from '@layouts/PageLayout.astro';
 import Button from '~/components/ui/Button.astro';
 import Atalhos from '~/components/pagina/Atalhos.astro';
 import CaixaConvite from '~/components/common/CaixaConvite.astro';
 import PageHead from '~/components/pagina/PageHead.astro';
-import SectionHead from '~/components/home/SectionHead.astro';
 import Perguntas from '~/components/home/Perguntas.astro';
+import Contas from '~/components/transparencia/Contas.astro';
 import AtasDocumentos from '~/components/transparencia/AtasDocumentos.astro';
 import DadosGrupo from '~/components/transparencia/DadosGrupo.astro';
-import RealizedReport from '~/components/widgets/RealizedReport.astro';
-import {
-  formatShare,
-  getFinancialReports,
-  groupShares,
-  periodLabel,
-  PLANILHA_REALIZADO_URL,
-  usandoAmostra,
-} from '~/utils/financial-reports';
 import { CONTACT_EMAIL, WHATSAPP_URL } from '~/navigation';
 
-// Realizado gerado no prebuild a partir do financeiro (src/data/prestacao-contas/*.json), só com a flag
-// TRANSPARENCY_GESTAO=on; sem relatório, a seção mostra a planilha publicada (iframe).
-const [latestReport, ...olderReports] = getFinancialReports();
-
-// Contagem do cadastro do grupo; atualize os números junto com a data.
+// Contagem reserva: vale até o Gestão responder com a publicada (components/transparencia/DadosGrupo.astro).
 const associados = { jovens: 41, voluntarios: 19, em: '2026-10-05' };
 
 const metadata = {
@@ -32,19 +18,8 @@ const metadata = {
   description: 'Prestação de contas e documentos oficiais do Grupo Escoteiro Albert Schweitzer — GEAS 38/RS.',
 };
 
-// "De onde vêm os recursos?" responde com os números do Realizado publicado, quando há.
-const fontes = latestReport
-  ? groupShares(latestReport, 'receita')
-      .slice(0, 3)
-      .map((g) => `${g.name.toLowerCase()} (${formatShare(g.share)})`)
-  : [];
-const quando = latestReport && [latestReport.year, periodLabel(latestReport)].filter(Boolean).join(', ');
-const fontesTexto = fontes.length
-  ? `<br>Em ${quando}, as maiores fontes foram ${fontes.length > 1 ? `${fontes.slice(0, -1).join(', ')} e ${fontes.at(-1)}` : fontes[0]}.`
-  : '';
-
 const atalhos = [
-  { href: '#realizado', text: latestReport ? `Contas de ${latestReport.year}` : 'Contas do grupo' },
+  { href: '#realizado', text: 'Contas do grupo' },
   { href: '#documentos', text: 'Atas e documentos' },
   { href: '#governanca', text: 'Como o grupo é gerido' },
 ];
@@ -65,59 +40,7 @@ const atalhos = [
     aria-labelledby="realizado-titulo"
   >
     <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
-      {
-        latestReport ? (
-          <>
-            <SectionHead
-              id="realizado-titulo"
-              title={`Contas de ${latestReport.year}`}
-              subtitle="Receitas e despesas registradas no sistema financeiro do grupo, por rubrica e por mês."
-            />
-            {usandoAmostra && (
-              <p class="mb-8 rounded-lg border border-dashed border-orange-600 px-4 py-2 text-sm text-orange-600">
-                Só no dev: valores fictícios de src/data/realizado-amostra.ts. Publicado, aparece o export do
-                financeiro.
-              </p>
-            )}
-            <RealizedReport report={latestReport} previous={olderReports[0]} />
-            {olderReports.map((report, i) => (
-              <details class="group mt-14 border-t border-gray-200 pt-6">
-                <summary class="text-heading flex min-h-11 cursor-pointer list-none items-center gap-2 text-xl font-semibold [&::-webkit-details-marker]:hidden">
-                  <Icon
-                    name="tabler:plus"
-                    class="size-5 text-purple-400 transition-transform duration-200 group-open:rotate-45"
-                    aria-hidden="true"
-                  />
-                  Contas de {report.year}
-                </summary>
-                <div class="mt-8">
-                  <RealizedReport report={report} previous={olderReports[i + 1]} />
-                </div>
-              </details>
-            ))}
-          </>
-        ) : (
-          <>
-            <SectionHead
-              id="realizado-titulo"
-              title="Contas do grupo"
-              subtitle="Receitas e despesas realizadas, na planilha de prestação de contas do grupo."
-            />
-            <div class="relative">
-              <iframe
-                class="relative z-1 aspect-4/3 w-full rounded-2xl border border-gray-200 bg-transparent md:aspect-video"
-                title="Resumo dos valores realizados"
-                loading="lazy"
-                src={PLANILHA_REALIZADO_URL}
-              />
-              <span
-                class="absolute top-1/2 left-1/2 block size-8 -translate-1/2 animate-spin rounded-full border-4 border-purple-400 border-b-transparent motion-reduce:animate-none md:size-12"
-                aria-hidden="true"
-              />
-            </div>
-          </>
-        )
-      }
+      <Contas />
     </div>
   </section>
 
@@ -141,9 +64,9 @@ const atalhos = [
       },
       {
         title: 'De onde vêm os recursos?',
-        description: `Principalmente das mensalidades dos associados, da arrecadação em eventos e de doações de famílias e apoiadores. O grupo não recebe repasses regulares de verbas públicas.${fontesTexto}`,
+        description: `Principalmente das mensalidades dos associados, da arrecadação em eventos e de doações de famílias e apoiadores. O grupo não recebe repasses regulares de verbas públicas.<span data-contas-fontes></span>`,
         callToAction: {
-          text: latestReport ? `Ver as contas de ${latestReport.year}` : 'Ver as contas',
+          text: 'Ver as contas',
           href: '#realizado',
         },
       },

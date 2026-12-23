@@ -99,7 +99,7 @@ senha. Só funciona em `next dev` (um build de produção ignora a variável).
 | `npm run dev:gestao` | sim | `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, ou `E2E_LOGIN=1` |
 | `npm run test:db` | sim | nada |
 | `npm run test:e2e` | sim | nada (o Playwright liga `E2E_LOGIN=1` no servidor dele; antes da primeira vez, `npx playwright install chromium` em `apps/gestao`) |
-| `npm run build` | não | nada com `TRANSPARENCY_SKIP=1 npm run build`; sem ela, o site tenta gerar a prestação de contas e, com o banco local, sai sem o Realizado |
+| `npm run build` | não | nada |
 | comprovantes | sim (Azurite) | `NEXT_PUBLIC_FEATURE_ATTACHMENTS=on` |
 
 Portas ocupadas (54330 do Postgres, 10000 do Azurite): `GEAS_DB_PORT=… GEAS_BLOB_PORT=… npm run infra:start` (o bloco

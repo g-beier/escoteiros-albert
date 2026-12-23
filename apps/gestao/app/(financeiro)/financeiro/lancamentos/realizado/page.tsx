@@ -1,4 +1,4 @@
-import { IconDownload, IconWorldUpload } from "@tabler/icons-react";
+import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "@/components/finance/app-header";
 import { EntryViewTabs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { YearSelect } from "@/components/shell/year-select";
@@ -61,15 +61,6 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
                 render={<a href={`/financeiro/exportar/realizado?ano=${year}`} download />}
               >
                 <IconDownload /> Baixar planilha
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                nativeButton={false}
-                title="Arquivo JSON para a página Transparência do site."
-                render={<a href={`/financeiro/exportar/transparencia?ano=${year}`} download />}
-              >
-                <IconWorldUpload /> Exportar para o site
               </Button>
             </>
           }

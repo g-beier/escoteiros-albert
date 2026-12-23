@@ -1,0 +1,157 @@
+---
+import SectionHead from '~/components/home/SectionHead.astro';
+import { PLANILHA_REALIZADO_URL } from '~/utils/financial-reports';
+
+/**
+ * Contas do grupo, lidas do Gestão no navegador (GET /publico/transparencia): só o que o Administrador do Financeiro
+ * publicou. Sem nada publicado, com o Gestão fora do ar ou sem JavaScript, mostra a planilha do Google.
+ */
+---
+
+<SectionHead
+  id="realizado-titulo"
+  title="Contas do grupo"
+  subtitle="Receitas e despesas do grupo, por rubrica e por mês."
+/>
+<div data-contas data-planilha={PLANILHA_REALIZADO_URL} aria-busy="true">
+  <p class="text-muted flex min-h-96 items-center justify-center gap-3" role="status" data-carregando>
+    <span
+      class="block size-5 animate-spin rounded-full border-2 border-purple-400 border-b-transparent motion-reduce:animate-none"
+      aria-hidden="true"></span>
+    Carregando as contas…
+  </p>
+  <noscript>
+    <a class="font-medium text-purple-400 underline" href={PLANILHA_REALIZADO_URL}>Ver a planilha de contas do grupo</a>
+  </noscript>
+</div>
+
+<style is:global>
+  .realized {
+    --rubrica: 11rem;
+    --total: 7.5rem;
+  }
+  @media (min-width: 640px) {
+    .realized {
+      --rubrica: 17rem;
+      --total: 8.5rem;
+    }
+  }
+  .realized :is(th, td) {
+    padding: 0.4rem 0.75rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--color-gray-100);
+  }
+  .realized thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    border-bottom-color: var(--color-gray-200);
+  }
+  .realized td {
+    min-width: 6.5rem;
+  }
+  .realized .col-rubrica {
+    width: var(--rubrica);
+    min-width: var(--rubrica);
+    max-width: var(--rubrica);
+    white-space: normal;
+  }
+  .realized .col-total {
+    left: var(--rubrica);
+    width: var(--total);
+    min-width: var(--total);
+    border-right: 1px solid var(--color-gray-200);
+  }
+  .realized tr.root :is(th, td) {
+    border-top: 1px solid var(--color-gray-200);
+  }
+  .realized tfoot tr.result :is(th, td) {
+    border-top: 2px solid var(--color-gray-300);
+  }
+  [data-scrolled] .realized .col-total {
+    box-shadow: 6px 0 8px -6px color-mix(in oklab, var(--color-gray-900) 18%, transparent);
+  }
+  [data-realizado] [aria-expanded='true'] > svg {
+    rotate: 90deg;
+  }
+</style>
+
+<script>
+  import { formatShare, groupShares, isFinancialReport, periodLabel } from '~/utils/financial-reports';
+  import { lerGestao } from '~/utils/gestao-api';
+  import { contasHtml } from '~/utils/realizado-html';
+
+  const ativar = (root: HTMLElement) => {
+    const toggles = [...root.querySelectorAll<HTMLButtonElement>('[data-toggle]')];
+    const all = root.querySelector<HTMLButtonElement>('[data-expand-all]');
+
+    const setGroup = (button: HTMLButtonElement, open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      root
+        .querySelectorAll<HTMLTableRowElement>(`tr[data-group="${button.dataset.toggle}"]`)
+        .forEach((tr) => (tr.hidden = !open));
+    };
+    const syncAll = () => {
+      if (!all) return;
+      const open = toggles.every((b) => b.getAttribute('aria-expanded') === 'true');
+      all.setAttribute('aria-expanded', String(open));
+      all.querySelector('span')!.textContent = open ? 'Fechar todas as rubricas' : 'Abrir todas as rubricas';
+    };
+    toggles.forEach((b) =>
+      b.addEventListener('click', () => {
+        setGroup(b, b.getAttribute('aria-expanded') !== 'true');
+        syncAll();
+      })
+    );
+    all?.addEventListener('click', () => {
+      const open = all.getAttribute('aria-expanded') !== 'true';
+      toggles.forEach((b) => setGroup(b, open));
+      syncAll();
+    });
+
+    // Sombra na coluna Total quando a grade rolou; esmaecido à direita quando ainda há meses escondidos.
+    const scroller = root.querySelector<HTMLElement>('[data-scroller]');
+    const more = root.querySelector<HTMLElement>('[data-more]');
+    if (!scroller || !more) return;
+    const update = () => {
+      scroller.toggleAttribute('data-scrolled', scroller.scrollLeft > 0);
+      const rest = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+      more.style.opacity = rest > 1 ? '1' : '0';
+    };
+    scroller.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(scroller);
+    update();
+  };
+
+  const mostrarPlanilha = (box: HTMLElement) => {
+    const frame = document.createElement('iframe');
+    frame.className = 'aspect-4/3 w-full rounded-2xl border border-gray-200 bg-white md:aspect-video';
+    frame.title = 'Resumo dos valores realizados';
+    frame.src = box.dataset.planilha!;
+    box.replaceChildren(frame);
+  };
+
+  const carregar = async (box: HTMLElement) => {
+    const data = await lerGestao<{ reports: unknown[] }>('transparencia');
+    const reports = Array.isArray(data?.reports) ? data.reports.filter(isFinancialReport) : [];
+    if (reports.length) {
+      const [latest] = reports;
+      box.innerHTML = contasHtml(reports);
+      box.querySelectorAll<HTMLElement>('[data-realizado]').forEach(ativar);
+      document.getElementById('realizado-titulo')!.textContent = `Contas de ${latest.year}`;
+      // "De onde vêm os recursos?" responde com os números publicados
+      const fontes = groupShares(latest, 'receita')
+        .slice(0, 3)
+        .map((g) => `${g.name.toLowerCase()} (${formatShare(g.share)})`);
+      const texto = document.querySelector<HTMLElement>('[data-contas-fontes]');
+      if (texto && fontes.length) {
+        const lista = new Intl.ListFormat('pt-BR').format(fontes);
+        texto.textContent = ` Em ${[latest.year, periodLabel(latest)].filter(Boolean).join(', ')}, as maiores fontes foram ${lista}.`;
+      }
+    } else mostrarPlanilha(box);
+    box.removeAttribute('aria-busy');
+  };
+
+  const box = document.querySelector<HTMLElement>('[data-contas]');
+  if (box) carregar(box);
+</script>

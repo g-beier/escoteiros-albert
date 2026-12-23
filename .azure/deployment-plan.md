@@ -179,7 +179,7 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 ### Consequências da rede privada
 
 - `setup`, `bootstrap` e conferências do banco rodam pelo SSH do app (`apps/gestao/db/README.md`).
-- O site não lê o banco no build: exportar em "Exportar para o site" e buildar com `TRANSPARENCY_SKIP=1`.
+- O site não lê o banco: a página Transparência usa a API pública do app (`/publico/*`), ligada em Configurações › Site.
 - Sem carga histórica: dados de 2027 entram pelo próprio app (cadastros, CSV de associados, OFX, saldos em 01/01/2027).
 
 ### Riscos

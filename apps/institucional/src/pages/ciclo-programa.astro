@@ -1,12 +1,12 @@
 ---
-import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
 import SectionHead from '~/components/home/SectionHead.astro';
 import FotoMosaico from '~/components/home/FotoMosaico.astro';
 import Perguntas from '~/components/home/Perguntas.astro';
-import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+import Etapas from '~/components/ciclo/Etapas.astro';
+import Button from '~/components/ui/Button.astro';
+import type { Tone } from '~/components/ui/MosaicPiece.astro';
 import PageHead from '~/components/pagina/PageHead.astro';
-import Itens from '~/components/pagina/Itens.astro';
 import { getAsset, getPermalink } from '~/utils/permalinks';
 import { tamanhoDocumento } from '~/utils/documentos';
 import { RAMOS } from '~/utils/ramos';
@@ -19,52 +19,91 @@ const metadata = {
     'Como os jovens do G.E. Albert Schweitzer avaliam, escolhem e planejam as atividades da sua seção, e como as famílias podem apoiar a participação deles.',
 };
 
-const etapas: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
+// Cada etapa com o que a família pode fazer nela.
+const etapas: {
+  titulo: string;
+  texto: string;
+  icon: string;
+  tone: Tone;
+  apoio: { title: string; description: string }[];
+}[] = [
   {
     titulo: 'Avaliação e diagnóstico',
     texto:
       'Os jovens e os chefes avaliam a seção e fazem uma descrição da situação atual e quais são os próximos pontos a trabalhar.',
-    shape: { kind: 'quarter', corner: 'bl' },
+    icon: 'tabler:clipboard-check',
     tone: 'purple',
+    apoio: [
+      {
+        title: 'Garanta a presença nas reuniões de avaliação e planejamento',
+        description:
+          'Essas datas estão no calendário da seção. Trate-as com a mesma prioridade de um acampamento: é ali que o próximo semestre é decidido.',
+      },
+      {
+        title: 'Converse em casa sobre o ciclo',
+        description:
+          'Pergunte o que foi avaliado, quais ideias o jovem pretende propor e o que a seção escolheu. Incentive, mas deixe que as ideias sejam dele.',
+      },
+    ],
   },
   {
     titulo: 'Seleção e planejamento',
     texto:
       'A partir da ênfase escolhida e do interesse dos jovens, surgem as ideias de atividades que serão escolhidas de forma democrática. Escolhidas as atividades, construímos o calendário da seção com envolvimento progressivo dos jovens.',
-    shape: { kind: 'triangle', corner: 'bl' },
+    icon: 'tabler:hand-stop',
     tone: 'orange',
+    apoio: [
+      {
+        title: 'Ajude a lidar com o voto vencido',
+        description:
+          'Nem sempre a ideia preferida do seu filho ou filha será a escolhida, e tudo bem! Acolha a frustração, valorize que ele ou ela participou e incentive a viver com alegria a atividade que a turma escolheu. Na próxima votação, quem sabe?',
+      },
+      {
+        title: 'Reserve as datas do calendário',
+        description:
+          'Quando o calendário for apresentado, organize a agenda da família para que o jovem possa cumprir o que ele mesmo ajudou a planejar.',
+      },
+    ],
   },
   {
     titulo: 'Execução',
     texto:
-      'O calendário é apresentado à Diretoria e às famílias, e inicia-se a aplicação das atividades pela duração do ciclo de programa — cerca de um semestre.',
-    shape: { kind: 'square' },
+      'O calendário é apresentado à Diretoria e às famílias, e inicia-se a aplicação das atividades pela duração do ciclo de programa, cerca de um semestre.',
+    icon: 'tabler:tent',
     tone: 'green',
+    apoio: [
+      {
+        title: 'Avise as ausências com antecedência',
+        description:
+          'Se não for possível comparecer, avise os chefes da seção. Assim a equipe pode se reorganizar e o jovem pode enviar suas ideias por um colega.',
+      },
+      {
+        title: 'Valorize o compromisso',
+        description:
+          'Cumprir o que foi combinado com a equipe é um exercício da Lei Escoteira. O exemplo e o apoio da família reforçam esse aprendizado.',
+      },
+    ],
   },
 ];
 
 const motivos = [
   {
     title: 'Protagonismo',
-    icon: 'tabler:speakerphone',
     description:
       'O jovem deixa de ser apenas participante e passa a ser autor das atividades. Quem ajuda a escolher se compromete mais com o que foi escolhido.',
   },
   {
     title: 'Vivência democrática',
-    icon: 'tabler:checkbox',
     description:
       'Propor ideias, ouvir os colegas, defender seu ponto de vista e votar. Quando a maioria escolhe outro caminho, saber ser voto vencido e participar com a mesma vontade. É cidadania na prática.',
   },
   {
     title: 'Progressão pessoal',
-    icon: 'tabler:route',
     description:
       'A avaliação do ciclo é também o momento de o jovem olhar para o próprio desenvolvimento e combinar com seus chefes os próximos desafios.',
   },
   {
     title: 'Responsabilidade com a equipe',
-    icon: 'tabler:users-group',
     description:
       'Na matilha, na patrulha ou na equipe, cada jovem representa os colegas. Quando alguém falta, a equipe perde uma voz na decisão.',
   },
@@ -94,45 +133,6 @@ const orgaos = [
 ];
 
 const tamanhoCalendario = tamanhoDocumento('geas03-calendario.pdf');
-const apoio = [
-  {
-    title: 'Garanta a presença nas reuniões de avaliação e planejamento',
-    icon: 'tabler:calendar-check',
-    description:
-      'Essas datas estão no calendário da seção.<br/>Trate-as com a mesma prioridade de um acampamento: é ali que o próximo semestre é decidido.',
-  },
-  {
-    title: 'Converse em casa sobre o ciclo',
-    icon: 'tabler:message-circle',
-    description:
-      'Pergunte o que foi avaliado, quais ideias o jovem pretende propor e o que a seção escolheu. Incentive, mas deixe que as ideias sejam dele.',
-  },
-  {
-    title: 'Ajude a lidar com o voto vencido',
-    icon: 'tabler:heart-handshake',
-    description:
-      'Nem sempre a ideia preferida do seu filho ou filha será a escolhida, e tudo bem! Acolha a frustração, valorize que ele ou ela participou e incentive a viver com alegria a atividade que a turma escolheu. Na próxima votação, quem sabe?',
-  },
-  {
-    title: 'Reserve as datas do calendário',
-    icon: 'tabler:calendar-event',
-    description:
-      'Quando o calendário for apresentado, organize a agenda da família para que o jovem possa cumprir o que ele mesmo ajudou a planejar.',
-    extra: `<a href="${getAsset('documents/geas03-calendario.pdf')}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-purple-400 underline-offset-4 hover:underline">Calendário do grupo <span class="text-muted text-sm font-normal">(PDF${tamanhoCalendario ? `, ${tamanhoCalendario}` : ''})</span></a>`,
-  },
-  {
-    title: 'Avise as ausências com antecedência',
-    icon: 'tabler:bell',
-    description:
-      'Se não for possível comparecer, avise os chefes da seção. Assim a equipe pode se reorganizar e o jovem pode enviar suas ideias por um colega.',
-  },
-  {
-    title: 'Valorize o compromisso',
-    icon: 'tabler:award',
-    description:
-      'Cumprir o que foi combinado com a equipe é um exercício da Lei Escoteira. O exemplo e o apoio da família reforçam esse aprendizado.',
-  },
-];
 ---
 
 <Layout metadata={metadata}>
@@ -154,48 +154,41 @@ const apoio = [
 
   <section class="not-prose border-y border-gray-200 bg-gray-50/50" aria-labelledby="etapas">
     <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
-      <SectionHead id="etapas" title="As etapas do ciclo" />
-      <ol class="grid gap-x-10 gap-y-8 md:grid-cols-3">
-        {
-          etapas.map((etapa, i) => (
-            <li class="border-t border-gray-300 pt-6">
-              <span class="relative grid size-12 place-items-center" aria-hidden="true">
-                <MosaicPiece shape={etapa.shape} tone={etapa.tone} class="absolute inset-0 size-full opacity-35" />
-                <span class="font-heading text-heading relative text-3xl font-bold">{i + 1}</span>
-              </span>
-              <h3 class="text-heading mt-4 text-xl font-semibold">{etapa.titulo}</h3>
-              <p class="text-page mt-2 max-w-[44ch] leading-relaxed text-pretty">{etapa.texto}</p>
-            </li>
-          ))
-        }
-      </ol>
-      <p class="text-heading mt-10 flex items-center gap-3 font-semibold">
-        <Icon name="tabler:refresh" class="size-6 text-purple-400" aria-hidden="true" />
-        Terminado o semestre, a seção avalia o que viveu e o ciclo recomeça.
-      </p>
-    </div>
-  </section>
-
-  <section class="not-prose" aria-labelledby="motivos">
-    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
       <SectionHead
-        id="motivos"
-        title="Cada jovem tem voz no calendário"
-        subtitle="As reuniões de avaliação e de escolha das atividades fazem parte do programa educativo, tanto quanto um acampamento ou uma excursão."
+        id="etapas"
+        title="As etapas do ciclo"
+        subtitle="O que acontece na seção em cada etapa e as atitudes da família que ajudam o jovem a viver o ciclo por inteiro."
       />
-      <div class="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-start lg:gap-16">
-        <Itens items={motivos} columns={1} />
-        <FotoMosaico
-          lado="cima-direita"
-          pendente="Assembleia de Tropa votando as atividades: jovens em roda, alguns de mão levantada, um monitor anotando."
-          sizes="(min-width: 1024px) 480px, 100vw"
-          class="max-w-xl lg:sticky lg:top-28 lg:max-w-none"
-        />
+      <Etapas etapas={etapas} fim="Terminado o semestre, a seção avalia o que viveu e o ciclo recomeça." />
+
+      <div
+        id="calendario"
+        class="mt-8 flex scroll-mt-24 flex-col gap-6 border-t-2 border-gray-800 pt-6 md:flex-row md:items-center md:justify-between md:gap-10"
+      >
+        <div>
+          <h3 class="font-heading text-heading text-3xl leading-tight font-bold">Calendário do grupo</h3>
+          <p class="text-page mt-2 max-w-[62ch] leading-relaxed text-pretty">
+            Os sábados do ano inteiro, com os acampamentos, as atividades especiais e os recessos das seções.
+          </p>
+        </div>
+        <div class="flex shrink-0 flex-col gap-2 sm:items-start md:items-center">
+          <Button
+            variant="primary"
+            href={getAsset('documents/geas03-calendario.pdf')}
+            target="_blank"
+            icon="tabler:calendar-event"
+            text="Abrir o calendário"
+            class="whitespace-nowrap"
+          />
+          <span class="text-muted text-center text-sm tabular-nums">
+            PDF{tamanhoCalendario && `, ${tamanhoCalendario}`}
+          </span>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="not-prose border-y border-gray-200 bg-gray-50/50" aria-labelledby="orgaos">
+  <section class="not-prose" aria-labelledby="orgaos">
     <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
       <SectionHead
         id="orgaos"
@@ -203,34 +196,51 @@ const apoio = [
         subtitle="Em cada ramo, os jovens se reúnem em espaços próprios para avaliar e planejar a vida da seção, com o apoio dos chefes."
         link={{ href: `${getPermalink('escotismo')}#ramos`, text: 'Conheça os ramos' }}
       />
-      <dl class="border-b border-gray-200">
+      <ul class="grid gap-x-16 md:grid-cols-2">
         {
           orgaos.map(({ ramo, texto }) => (
-            <div class="grid gap-x-10 gap-y-1 border-t border-gray-200 py-5 md:grid-cols-[16rem_1fr]">
-              <dt>
-                <span class="font-heading text-heading block text-2xl leading-tight font-bold">{ramo.nome}</span>
+            <li class="border-t border-gray-200 pt-6 pb-10">
+              <h3 class="flex flex-wrap items-baseline gap-x-3">
+                <span class="font-heading text-heading text-2xl leading-tight font-bold">{ramo.nome}</span>
                 <span class="text-muted text-sm">{ramo.idades}</span>
-              </dt>
-              <dd class="text-page max-w-[62ch] leading-relaxed text-pretty md:pt-1" set:html={texto} />
-            </div>
+              </h3>
+              <p class="text-page mt-3 max-w-[62ch] text-lg leading-relaxed text-pretty" set:html={texto} />
+            </li>
           ))
         }
-      </dl>
+      </ul>
     </div>
   </section>
 
-  <section class="not-prose" aria-labelledby="apoio">
-    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20">
+  <section class="not-prose border-y border-gray-200 bg-gray-50/50" aria-labelledby="motivos">
+    <div
+      class="mx-auto grid max-w-7xl gap-x-16 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1fr_1.1fr] lg:grid-rows-[auto_1fr]"
+    >
       <SectionHead
-        id="apoio"
-        title="Como a família pode apoiar"
-        subtitle="A família é parceira do Escotismo. Algumas atitudes simples fazem diferença para que o jovem viva o ciclo de programa por inteiro."
+        id="motivos"
+        title="Cada jovem tem voz no calendário"
+        subtitle="As reuniões de avaliação e de escolha das atividades fazem parte do programa educativo, tanto quanto um acampamento ou uma excursão."
       />
-      <Itens items={apoio} columns={3} offset={4} />
+      <ul class="lg:row-span-2">
+        {
+          motivos.map((m) => (
+            <li class="border-t border-gray-200 py-6">
+              <h3 class="text-heading text-xl font-semibold">{m.title}</h3>
+              <p class="text-page mt-2 max-w-[62ch] leading-relaxed text-pretty">{m.description}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <FotoMosaico
+        lado="cima-direita"
+        pendente="Assembleia de Tropa votando as atividades: jovens em roda, alguns de mão levantada, um monitor anotando."
+        sizes="(min-width: 1024px) 560px, 100vw"
+        class="mt-6 max-w-xl lg:mt-0 lg:max-w-none"
+      />
     </div>
   </section>
 
-  <div class="border-t border-gray-200">
+  <div>
     <Perguntas
       id="duvidas"
       title="Dúvidas frequentes"
@@ -255,6 +265,11 @@ const apoio = [
           title: 'Meu filho ou filha faltou à reunião de planejamento. E agora?',
           description:
             'As atividades serão escolhidas sem a sua participação. Converse com os chefes da seção para saber o que foi decidido e como ele ou ela pode contribuir no restante do ciclo.',
+        },
+        {
+          title: 'Meu filho ou filha é monitor. Como ajudar com a nova responsabilidade?',
+          description:
+            'Quem é monitor participa em nome de toda a patrulha: conduz o Conselho de Patrulha, ouve os colegas e leva a opinião deles, e não só a sua, à Corte de Honra, onde o calendário é organizado.<br/>Por isso, terá mais reuniões do que os demais, além das atividades da seção, e tarefas a cumprir entre uma e outra. Se faltar, é a patrulha inteira que fica sem voz.<br/>Em casa, reserve essas datas, ajude a organizar o tempo e pergunte o que a patrulha pensa. É normal sentir a pressão no começo: valorize o compromisso, sem fazer no lugar dele ou dela, e conte com os chefes da seção.',
         },
         {
           title: 'E se a atividade que meu filho ou filha queria não for escolhida?',

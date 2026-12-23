@@ -170,6 +170,9 @@ export const associatesWriterOrError = (denied = "Sem permissão para esta alter
 /** Associados, Editor ou mais: revisão, seções, itens de controle e importação. */
 export const associatesEditorOrError = (denied = "Só Editores do Associados podem fazer esta alteração.") =>
   allowed((m) => m.associates.canReview, denied);
+/** Associados, Administrador: contagem publicada no site. */
+export const associatesAdminOrError = (denied = "Só o Administrador do Associados publica a contagem.") =>
+  allowed((m) => m.associates.canAdmin, denied);
 /** Ações: quem vê o módulo (relatórios em PDF). */
 export const tasksReaderOrError = (denied = "Sem acesso às Ações.") => allowed((m) => m.tasks.canRead, denied);
 /** Ações, Colaborador ou mais: cria ações e eventos, marca o acompanhamento das suas, presença e reservas (o banco

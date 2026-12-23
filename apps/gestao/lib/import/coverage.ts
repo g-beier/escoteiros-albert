@@ -52,6 +52,10 @@ export const COVERAGE: Record<string, Coverage> = {
     status: "fora",
     reason: "Andamento das inscrições (POP 01): registro do processo, como o histórico.",
   },
+  "public.site_publication": {
+    status: "fora",
+    reason: "O que aparece no site é escolhido de novo no banco novo (nasce desligado).",
+  },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },

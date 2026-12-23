@@ -1,17 +1,24 @@
 ---
 import Layout from '@layouts/PageLayout.astro';
 import Button from '~/components/ui/Button.astro';
-import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
 import SectionHead from '~/components/home/SectionHead.astro';
-import FotoMosaico from '~/components/home/FotoMosaico.astro';
 import Perguntas from '~/components/home/Perguntas.astro';
 import PageHead from '~/components/pagina/PageHead.astro';
-import Itens from '~/components/pagina/Itens.astro';
+import FotoMosaico from '~/components/home/FotoMosaico.astro';
+import MosaicPiece, { type Shape, type Tone } from '~/components/ui/MosaicPiece.astro';
+import IconePeca from '~/components/pagina/IconePeca.astro';
+import MosaicoVoluntarios from '~/components/adultos/MosaicoVoluntarios.astro';
 import ConviteVoluntario from '~/components/adultos/ConviteVoluntario.astro';
 import { WHATSAPP_VOLUNTARIO } from '~/utils/grupo';
 
 import escotistas from '~/assets/images/escotista.jpg';
 import dirigentes from '~/assets/images/dirigente.jpg';
+import amarilda from '~/assets/images/adultos/recorte/amarilda.webp';
+import marcus from '~/assets/images/adultos/recorte/marcus.webp';
+import rosani from '~/assets/images/adultos/recorte/rosani.webp';
+import giba from '~/assets/images/adultos/recorte/giba.webp';
+import brenda from '~/assets/images/adultos/recorte/brenda.webp';
+import herme from '~/assets/images/adultos/recorte/herme.webp';
 
 const metadata = {
   title: 'Adultos - Conhecendo as funções',
@@ -144,17 +151,25 @@ const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
       class="w-full sm:w-auto"
     />
     <Button href="#como-ingressar" icon="tabler:list-numbers" text="Como ingressar" class="w-full sm:w-auto" />
-    <FotoMosaico
-      slot="aside"
-      pendente="Escotistas e dirigentes juntos num sábado de atividade na sede, de uniforme, conversando com jovens."
-      sizes="(min-width: 1024px) 560px, 100vw"
-    />
+    <MosaicoVoluntarios slot="aside" retratos={[amarilda, marcus, rosani, giba, brenda, herme]} />
   </PageHead>
 
-  <section class="not-prose" aria-labelledby="perfil">
-    <div class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 md:pb-20">
-      <SectionHead id="perfil" title="O perfil do voluntário" />
-      <Itens items={perfil} columns={3} />
+  <section class="not-prose border-t border-gray-200" aria-labelledby="perfil">
+    <div class="mx-auto grid max-w-7xl gap-6 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1fr_1.8fr] lg:gap-16">
+      <SectionHead id="perfil" title="O perfil do voluntário" class="md:mb-6 lg:sticky lg:top-28 lg:self-start" />
+      <dl class="border-b border-gray-200">
+        {
+          perfil.map((item, i) => (
+            <div class="grid grid-cols-[auto_1fr] items-center gap-x-5 border-t border-gray-200 py-5">
+              <IconePeca icon={item.icon} i={i} class="size-14" />
+              <div class="grid gap-x-8 gap-y-1 sm:grid-cols-[15rem_1fr] sm:items-center">
+                <dt class="font-heading text-heading text-2xl leading-tight font-bold text-balance">{item.title}</dt>
+                <dd class="text-page max-w-[62ch] leading-relaxed text-pretty">{item.description}</dd>
+              </div>
+            </div>
+          ))
+        }
+      </dl>
     </div>
   </section>
 
@@ -187,8 +202,8 @@ const passos: { titulo: string; texto: string; shape: Shape; tone: Tone }[] = [
                 {f.title}
               </h3>
               <div class="text-page mt-5 max-w-[62ch] space-y-4 leading-relaxed text-pretty">
-                {f.texto.map((p) => (
-                  <p set:html={p} />
+                {f.texto.map((p, n) => (
+                  <p class:list={[n === 0 && 'text-heading text-lg']} set:html={p} />
                 ))}
               </div>
             </div>
