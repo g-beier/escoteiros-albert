@@ -43,6 +43,7 @@ import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/asso
 import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
+import { alerts as trainingAlerts } from "@/lib/server/associates/training";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
 import { catalog as associateCatalog } from "@/lib/server/associates/sections";
@@ -133,6 +134,11 @@ export default async function Home({
       : !associatesFull && member.associateId
         ? await sectionAttendanceAlerts(db, groupId, today)
         : NO_ATTENDANCE_ALERTS;
+  // Plano de formação: pendências da DME, para quem as resolve (Editor)
+  const training =
+    attendanceDme && member.associates.canReview
+      ? await trainingAlerts(db, groupId, today)
+      : { withoutAdvisor: 0, late: 0, toReview: 0 };
   // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
   const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : `${homeHref}#attention-title`;
   const income = months.reduce((sum, m) => sum + m.income, 0);
@@ -327,6 +333,24 @@ export default async function Home({
         count: attendance.absences.length,
         label: plural(attendance.absences.length, "jovem com faltas na frequência", "jovens com faltas na frequência"),
         href: youthAttendanceHref,
+      },
+      {
+        module: "associados",
+        count: training.withoutAdvisor,
+        label: plural(training.withoutAdvisor, "adulto sem APF", "adultos sem APF"),
+        href: "/associados/formacao/adultos?apf=sem",
+      },
+      {
+        module: "associados",
+        count: training.late,
+        label: plural(training.late, "passo do plano de formação sem marca", "passos do plano de formação sem marca"),
+        href: "/associados/formacao/previsao?aviso=marcar",
+      },
+      {
+        module: "associados",
+        count: training.toReview,
+        label: plural(training.toReview, "inscrição em curso a conferir", "inscrições em cursos a conferir"),
+        href: "/associados/formacao/previsao?aviso=conferir",
       },
       {
         module: "associados",

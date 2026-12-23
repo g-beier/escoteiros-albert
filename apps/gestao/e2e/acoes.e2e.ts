@@ -206,7 +206,18 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
   await page.getByRole("link", { name: "Ver evento" }).click();
   await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
-  await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
+  const focusedRow = page.locator("tr[data-focused=true]");
+  await expect(focusedRow).toContainText("E2E Acampamento de teste");
+  // o destaque sai por "Limpar filtros" ou com Esc, e a URL perde o #evento
+  const focusedUrl = page.url();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(focusedRow).toHaveCount(0);
+  await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}$/);
+  await page.goto("/acoes");
+  await page.goto(focusedUrl);
+  await expect(focusedRow).toContainText("E2E Acampamento de teste");
+  await page.keyboard.press("Escape");
+  await expect(focusedRow).toHaveCount(0);
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
   // vista Acompanhamento: o mesmo recorte em cartões com a grade do ano; o Tipo é filtro da barra

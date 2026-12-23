@@ -31,8 +31,8 @@ const extra: StateTasksExtra = {
     { year: 2027, month: "2027-03-01", serviceSectionId: null, notes: "Março cheio" },
   ],
   organizers: [
-    { id: "o1", name: "GEAS", short: "GEAS", external: false, commemorative: false },
-    { id: "o2", name: "Distrito", short: null, external: true, commemorative: false },
+    { id: "o1", name: "GEAS", short: "GEAS", external: false, commemorative: false, courses: false },
+    { id: "o2", name: "Distrito", short: null, external: true, commemorative: false, courses: false },
   ],
   areas: [
     {
@@ -215,7 +215,9 @@ describe("exportar e reimportar as Ações inteiras", () => {
         extra: {
           plans: [],
           months: [],
-          organizers: [{ id: "x1", name: "GEAS", short: "GEAS", external: false, commemorative: false }],
+          organizers: [
+            { id: "x1", name: "GEAS", short: "GEAS", external: false, commemorative: false, courses: false },
+          ],
           areas: [],
           spaces: [],
           bookings: [],

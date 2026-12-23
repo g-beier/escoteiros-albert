@@ -269,7 +269,14 @@ export type StateTasksExtra = {
     notes: string | null;
     superSaturday?: string | null;
   }[];
-  organizers: { id: string; name: string; short: string | null; external: boolean; commemorative: boolean }[];
+  organizers: {
+    id: string;
+    name: string;
+    short: string | null;
+    external: boolean;
+    commemorative: boolean;
+    courses: boolean;
+  }[];
   areas: {
     id: string;
     short: string;

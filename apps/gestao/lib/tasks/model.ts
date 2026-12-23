@@ -309,6 +309,8 @@ export type Organizer = {
   position: number;
   /** Datas comemorativas: nunca tachadas. */
   commemorative: boolean;
+  /** Os eventos são cursos de formação de adultos: aparecem em Associados › Formação. */
+  courses: boolean;
 };
 
 export type Area = {

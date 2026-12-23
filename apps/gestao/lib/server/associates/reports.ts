@@ -12,6 +12,7 @@ import { buildDoc10, type Doc10 } from "@/lib/associates/doc10";
 import { buildDoc13, type Doc13 } from "@/lib/associates/doc13";
 import { buildDoc14, type Doc14 } from "@/lib/associates/doc14";
 import { buildLifeReport, type LifeReport } from "@/lib/associates/life-report";
+import { buildTrainingReport, type TrainingReport } from "@/lib/associates/training-report";
 import type { Db } from "@/lib/server/db";
 import * as associates from "./associates";
 import * as attendance from "./attendance";
@@ -20,6 +21,7 @@ import * as functions from "./functions";
 import * as relatives from "./relatives";
 import * as life from "./scout-life";
 import * as sections from "./sections";
+import * as training from "./training";
 
 // Dados dos relatórios em PDF do Associados (/associados/relatorios). O conteúdo é montado pelas funções puras de
 // lib/associates (ex.: doc10.ts); aqui só as leituras, sob RLS.
@@ -167,4 +169,10 @@ export async function adultAttendance(db: Db, groupId: string, year: number, tod
     onlyReview: false,
   });
   return adultReport({ year, columns, groups, highlightBelow: settings.adultHighlightPct });
+}
+
+/** Doc 19 – Plano de formação de adultos: o retrato de hoje e a previsão e o investimento do ano. */
+export async function trainingPlan(db: Db, groupId: string, year: number, today: string): Promise<TrainingReport> {
+  const [adults, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
+  return buildTrainingReport({ year, adults, courses, today });
 }

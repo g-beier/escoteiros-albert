@@ -149,6 +149,51 @@ Início avisa das atividades dos próximos 30 dias sem resposta; no celular, `/r
 Alertas da frequência no Início: sábados passados sem marca, lançamentos de adultos a confirmar e jovens com 3 faltas
 seguidas ou 5 no ano. O OK dado na grade faz as faltas até ali deixarem de contar.
 
+## Plano de formação de adultos (Doc 19)
+
+`/associados/formacao`, no lugar da planilha Doc 19. Visão macro: o detalhe individual continua no PPF de cada adulto.
+
+- **Retrato atual** (sem ano): APF e observação (`training_profiles`), situação por linha/ramo (`training_lines`:
+  nível concluído e curso feito acima dele, "nível PRE - curso INT") e necessidades (`training_needs`: um nível ou um
+  curso em texto; realizada = riscada). Trocas ficam só no histórico de alterações. Aparecem os adultos ativos com
+  função vigente de escotista ou dirigente e quem for incluído à mão (tem `training_profiles`).
+- **Curso** = evento das Ações de um órgão de cursos (`task_organizers.courses`; "Cursos" já nasce assim), sem mais
+  nada a marcar no evento; `training_courses` guarda só o valor por pessoa. As
+  pessoas são as do acompanhamento do evento; a situação de cada uma (`training_participations`: previsto, inscrito,
+  realizado, não realizado com motivo) e o custeio não dependem de `task_people`, regravada a cada edição. Também aceita quem escolheu o curso numa necessidade. Sem
+  registro = previsto. Quem saiu da lista já com realizado ou não realizado continua. Curso com realizado não é excluído.
+- **Níveis**: escotista (por ramo) e dirigente têm Preliminar, Intermediário e Avançado; formador de adultos tem ECF
+  (Encontro de Capacitação de Formadores), CNGA-1 e CNGA-2; programa educativo tem CNGPE-1 e CNGPE-2. A escolha é em
+  duas partes: o nível e, só em Intermediário e Avançado, a linha/ramo (`LEVEL_STEPS`). O Preliminar a
+  concluir é um só para todas as linhas (`line` nula na necessidade).
+- **Previsão**: não tem cadastro próprio. A necessidade guarda o mês (`training_needs.month`) e os cursos que a atendem
+  (`training_need_events`, em ordem); o passo é deduzido (`planRows`): vários cursos em aberto = escolher, até o fim das
+  inscrições (ou o início) do primeiro; um = o curso, com Inscrito e Realizado (`training_participations`); nenhum =
+  concluir o nível, se o curso já consta na situação, ou escolher um curso. Com curso, o mês da necessidade não é o do
+  curso: é desde quando acompanhar (`followFrom`; no máximo o mês do prazo; sem ele, 30 dias antes do fim das inscrições,
+  ou do início do curso). A linha tem os dois: `month` (o do curso, que agrupa a Previsão) e `from` (a partir de quando
+  aparece no mês das Ações, até o fim do curso). Previsto com as inscrições encerradas = sem marca.
+- O "Plano de formação" no mês das Ações e no PDF do mês (última linha do grupo do DME, a área com a diretoria de
+  Métodos Educativos; por tipo, nas ações contínuas) mostra as mesmas linhas (`training_board`, também para
+  quem só lê as Ações, sem valores, custeio nem motivos); o que não foi marcado segue nos meses seguintes. Os OKs da ação
+  do evento (informar, inscrever, preparar) são outro registro e não mudam estas caixas.
+- Aviso a conferir: curso escolhido sem acompanhamento em Ações ou com a pessoa fora da lista; "Está certo assim" grava
+  `reviewed`. Escolher um curso nunca inclui a pessoa no evento.
+- A situação é editada numa trilha por linha/ramo (`StepTrack`, paradas em `trackSteps`): início, curso e nível de cada
+  etapa; o ECF é uma parada só. Curso feito com o nível anterior por concluir deixa esse nível em aberto na trilha.
+  Bolinhas (as de nível, maiores) com uma barra só entre o curso e o nível da mesma etapa, pintadas até a parada atual na
+  cor do ramo e com contorno escuro: cheia = cumprida, vazia = falta, a atual como um rádio marcado; a sigla da etapa
+  aparece uma vez só, sob o curso e o nível dela.
+- Marcar realizado não muda a situação nem as necessidades; "Atualizar formação…" abre a ficha do plano. O curso de um
+  nível não conclui o nível. Gravar a ficha confere a versão (`p_version`): se o plano mudou depois de aberta, é recusado.
+- Avisos de APF: mais de 4 assessorandos, APF sem o Preliminar ou sem nível superior na linha (em escotista,
+  de qualquer ramo), adulto sem APF. O mínimo
+  anual de cursos e a triangulação não são controlados.
+- Investimento: valor × custeados, por curso, com a frequência do ano anterior frente ao percentual das
+  Configurações › Frequência. Previsão: nada vai para o Financeiro.
+- Leem todos com leitura do Associados; o Editor grava.
+- Sem CSV: fora da importação e da exportação completa.
+
 ## Relatórios em PDF
 
 Os documentos do grupo (Doc 10, 13, 14, 22…) saem em PDF pelo botão **Relatórios** da lista de associados

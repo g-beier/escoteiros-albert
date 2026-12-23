@@ -85,6 +85,8 @@ test("voluntário responde a coluna inteira pelo teclado, sem clicar nem esperar
 test("Enter abre a observação, N escolhe e Ctrl+Enter salva", async ({ browser }) => {
   const page = await pageAs(browser, VOLUNTEER);
   await page.goto(`/presenca?ano=${year}`);
+  // a célula ativa já vem do servidor; o foco na grade diz que a página hidratou e o teclado responde
+  await expect(page.getByRole("grid")).toBeFocused();
   // abre na próxima sem resposta
   await expect(cell(page, "Ana", labels[2])).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");

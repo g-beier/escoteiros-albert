@@ -931,7 +931,7 @@ export function taskPlanCsv(extra: StateTasksExtra, sections: ExportSection[]): 
 export function taskOrganizersCsv(extra: StateTasksExtra): string {
   return writeImportCsv(
     header("acoes-orgaos"),
-    extra.organizers.map((o) => [o.name, o.short, yesNo(o.external), yesNo(o.commemorative)]),
+    extra.organizers.map((o) => [o.name, o.short, yesNo(o.external), yesNo(o.commemorative), yesNo(o.courses)]),
   );
 }
 

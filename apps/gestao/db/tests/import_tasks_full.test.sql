@@ -15,7 +15,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
     {"line":2,"year":2025,"title":"Programa 2025","startsOn":"2024-11-01","status":"em_execucao","month":"2024-11-01","serviceId":"%1$s","notes":"Começo"},
     {"line":3,"year":2025,"month":"2025-03-01","superSaturday":"2025-03-08","notes":"Março"}
   ]},
-  {"kind":"acoes-orgaos","rows":[{"line":2,"id":null,"name":"Órgão Exportado","short":"OE","external":true,"commemorative":false}]},
+  {"kind":"acoes-orgaos","rows":[{"line":2,"id":null,"name":"Órgão Exportado","short":"OE","external":true,"commemorative":false,"courses":true}]},
   {"kind":"acoes-areas","rows":[
     {"line":5,"id":null,"short":"AEX","name":"Área Exportada","color":"azul","members":["%2$s"],"directorates":[],"alerts":["acoes"]}
   ]},
@@ -56,8 +56,8 @@ select is((select super_saturday from public.task_plan_months where plan_id = :'
 select throws_like(format($$select public.task_plan_months_save(%L, '[{"month":"2025-03-01","super_saturday":"2025-03-09"}]')$$, :'plan'),
   'o_supersabado_deve_ser_um_sabado_do_mes', 'supersábado só num sábado do próprio mês');
 -- órgão, área, espaço
-select is((select concat_ws('|', short, external, commemorative) from public.task_organizers where group_id = :'gid_a' and name = 'Órgão Exportado'),
-  'OE|t|f', 'órgão criado');
+select is((select concat_ws('|', short, external, commemorative, courses) from public.task_organizers where group_id = :'gid_a' and name = 'Órgão Exportado'),
+  'OE|t|f|t', 'órgão criado');
 select is((select concat_ws('|', name, color, position) from public.task_areas where group_id = :'gid_a' and short = 'AEX'),
   'Área Exportada|azul|3', 'área criada na posição da linha');
 select is((select count(*)::int from public.task_area_members m join public.task_areas a on a.id = m.area_id

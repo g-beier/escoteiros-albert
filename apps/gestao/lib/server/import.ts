@@ -257,7 +257,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           'notes', m.notes, 'superSaturday', m.super_saturday) order by m.month) from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
           where m.group_id = ${groupId}), '[]'),
         'organizers', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'short', short, 'external', external,
-          'commemorative', commemorative) order by position, name) from public.task_organizers where group_id = ${groupId}), '[]'),
+          'commemorative', commemorative, 'courses', courses) order by position, name) from public.task_organizers where group_id = ${groupId}), '[]'),
         'areas', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'short', a.short, 'name', a.name, 'color', a.color,
           'sectionId', a.section_id, 'membersFrom', a.members_from, 'directorates', a.control_directorates, 'alerts', a.home_alert_modules,
           'members', coalesce((select jsonb_agg(m.associate_id order by m.position, m.associate_id) from public.task_area_members m where m.area_id = a.id), '[]'))

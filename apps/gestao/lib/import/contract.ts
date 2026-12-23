@@ -2846,10 +2846,17 @@ export const FILES: readonly FileSpec[] = [
         help: "Só datas comemorativas (nunca riscadas). Na criação, vazio = não.",
         example: "não",
       },
+      {
+        key: "courses",
+        header: "cursos",
+        type: { kind: "sim_nao" },
+        help: "Os eventos do órgão são cursos de formação de adultos e aparecem em Associados › Formação. Na criação, vazio = não.",
+        example: "não",
+      },
     ],
     example: {
-      header: ["órgão", "nome curto", "de fora", "datas especiais"],
-      rows: [["Região SC", "Região", "sim", "não"]],
+      header: ["órgão", "nome curto", "de fora", "datas especiais", "cursos"],
+      rows: [["Região SC", "Região", "sim", "não", "não"]],
     },
   },
   {

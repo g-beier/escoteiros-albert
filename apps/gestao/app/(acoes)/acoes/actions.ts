@@ -607,6 +607,7 @@ export async function saveOrganizer(_previous: ActionResult, formData: FormData)
       short: short(formData, "short", 12),
       external: flag(formData, "external"),
       commemorative: flag(formData, "commemorative"),
+      courses: flag(formData, "courses"),
     });
     revalidate();
     return "Órgão salvo.";

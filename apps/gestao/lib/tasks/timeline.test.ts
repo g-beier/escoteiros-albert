@@ -21,6 +21,7 @@ const organizer = (id: string, position: number, commemorative = false): Organiz
   external: false,
   position,
   commemorative,
+  courses: false,
 });
 const event = (id: string, startsOn: string, endsOn: string | null = null, organizerId = "geas"): EventRow => ({
   id,
