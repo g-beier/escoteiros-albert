@@ -137,7 +137,7 @@ export default async function Home({
   const training =
     attendanceDme && member.associates.canReview
       ? await trainingAlerts(db, groupId, today)
-      : { withoutAdvisor: 0, toConfirm: [] };
+      : { withoutAdvisor: 0, late: 0, toReview: 0 };
   // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
   const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : `${homeHref}#attention-title`;
   const income = months.reduce((sum, m) => sum + m.income, 0);
@@ -339,12 +339,18 @@ export default async function Home({
         label: plural(training.withoutAdvisor, "adulto sem APF", "adultos sem APF"),
         href: "/associados/formacao/adultos?apf=sem",
       },
-      ...training.toConfirm.map(({ year: trainingYear, count }) => ({
-        module: "associados" as const,
-        count,
-        label: `${plural(count, "curso ou ação de formação a confirmar", "cursos ou ações de formação a confirmar")} em ${trainingYear}`,
-        href: `/associados/formacao/previsao?ano=${trainingYear}&confirmar=1`,
-      })),
+      {
+        module: "associados",
+        count: training.late,
+        label: plural(training.late, "passo do plano de formação sem marca", "passos do plano de formação sem marca"),
+        href: "/associados/formacao/previsao?aviso=marcar",
+      },
+      {
+        module: "associados",
+        count: training.toReview,
+        label: plural(training.toReview, "inscrição em curso a conferir", "inscrições em cursos a conferir"),
+        href: "/associados/formacao/previsao?aviso=conferir",
+      },
       {
         module: "associados",
         count: starsLate,

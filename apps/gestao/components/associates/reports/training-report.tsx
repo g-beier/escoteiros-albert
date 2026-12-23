@@ -144,15 +144,24 @@ function AdultsPart({ doc }: { doc: TrainingReport }) {
 const FORECAST_COLUMNS = [
   { label: "Data", width: 32 * MM },
   { label: "Adulto", width: 78 * MM },
-  { label: "Curso ou ação", flex: 1 },
-  { label: "Situação", width: 52 * MM },
+  { label: "O que fazer", width: 109 * MM },
+  { label: "Inscrito", width: 24 * MM },
+  { label: "Realizado", width: 24 * MM },
 ];
+/** Caixa da planilha: OK, em branco para anotar à mão, ou cinza quando não se aplica. */
+function BoxCell({ column, value }: { column: Column; value: boolean | null }) {
+  return (
+    <PdfCell column={column} fill={value === null ? BAND_GRAY : undefined}>
+      <Text style={[styles.strong, { textAlign: "center" }]}>{value ? "OK" : ""}</Text>
+    </PdfCell>
+  );
+}
 function ForecastPart({ doc }: { doc: TrainingReport }) {
   return (
     <View>
-      <Text style={styles.partTitle}>Previsão de cursos e ações - {doc.year}</Text>
+      <Text style={styles.partTitle}>Previsão - {doc.year}</Text>
       {doc.forecast.length === 0 ? (
-        <Text style={styles.empty}>Nenhum curso ou ação no ano.</Text>
+        <Text style={styles.empty}>Nada previsto no ano.</Text>
       ) : (
         <>
           <Head columns={FORECAST_COLUMNS} />
@@ -168,11 +177,10 @@ function ForecastPart({ doc }: { doc: TrainingReport }) {
                 </PdfCell>
                 <PdfCell column={FORECAST_COLUMNS[2]}>
                   <Text style={styles.text}>{row.what}</Text>
+                  {row.note && <Text style={styles.small}>{row.note}</Text>}
                 </PdfCell>
-                <PdfCell column={FORECAST_COLUMNS[3]}>
-                  <Text style={styles.text}>{row.status}</Text>
-                  {row.reason && <Text style={styles.small}>{row.reason}</Text>}
-                </PdfCell>
+                <BoxCell column={FORECAST_COLUMNS[3]} value={row.enrolled} />
+                <BoxCell column={FORECAST_COLUMNS[4]} value={row.done} />
               </View>
             )),
           ])}
@@ -200,11 +208,11 @@ function MoneyRow({
 }: {
   title: string;
   detail?: string;
-  people?: TrainingReport["investment"]["groups"][number]["courses"][number]["people"];
+  people?: TrainingReport["investment"]["courses"][number]["people"];
   price?: string;
   funded: number;
   total: string;
-  /** Subtotal ou total: em negrito, com fundo. */
+  /** Total: em negrito, com fundo. */
   fill?: string;
 }) {
   const text = [fill ? styles.strong : styles.text, styles.right];
@@ -239,29 +247,26 @@ function MoneyRow({
   );
 }
 function InvestmentPart({ doc }: { doc: TrainingReport }) {
-  const { groups, funded, total, missingPrice } = doc.investment;
+  const { courses, funded, total, missingPrice } = doc.investment;
   return (
     <View>
       <Text style={styles.partTitle}>Investimento - {doc.year}</Text>
-      {groups.length === 0 ? (
+      {courses.length === 0 ? (
         <Text style={styles.empty}>Nenhum curso no ano.</Text>
       ) : (
         <>
           <Head columns={MONEY_COLUMNS} />
-          {groups.flatMap((group) => [
-            <MoneyRow key={group.key} title={group.label} funded={group.funded} total={group.total} fill={BAND_GRAY} />,
-            ...group.courses.map((course) => (
-              <MoneyRow
-                key={course.id}
-                title={course.title}
-                detail={course.dates}
-                people={course.people}
-                price={course.price}
-                funded={course.funded}
-                total={course.total}
-              />
-            )),
-          ])}
+          {courses.map((course) => (
+            <MoneyRow
+              key={course.id}
+              title={course.title}
+              detail={course.dates}
+              people={course.people}
+              price={course.price}
+              funded={course.funded}
+              total={course.total}
+            />
+          ))}
           <MoneyRow title="Total" funded={funded} total={total} fill={BAND_GRAY} />
           <Text style={styles.note}>
             Em negrito: custeados pelo grupo.

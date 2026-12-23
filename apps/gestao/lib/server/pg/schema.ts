@@ -1196,6 +1196,7 @@ export type Tables = {
     external: boolean;
     position: number;
     commemorative: boolean;
+    courses: boolean;
   };
   task_origins: {
     id: string;
@@ -1358,29 +1359,9 @@ export type Tables = {
     import_code: string | null;
     event_date_label: string | null;
   };
-  training_actions: {
-    id: string;
-    group_id: string;
-    associate_id: string;
-    kind: string;
-    title: string;
-    line: string | null;
-    branch: Enums["scout_branch"] | null;
-    level: number | null;
-    year: number;
-    month: number | null;
-    status: string;
-    reason: string | null;
-    updated_by: string | null;
-    created_at: string;
-    updated_at: string;
-  };
   training_courses: {
     event_id: string;
     group_id: string;
-    category: string;
-    line: string | null;
-    branch: Enums["scout_branch"] | null;
     price_cents: number | null;
     updated_by: string | null;
     updated_at: string;
@@ -1394,6 +1375,14 @@ export type Tables = {
     course: number;
     position: number;
   };
+  training_need_events: {
+    need_id: string;
+    event_id: string;
+    associate_id: string;
+    group_id: string;
+    position: number;
+    reviewed: boolean;
+  };
   training_needs: {
     id: string;
     associate_id: string;
@@ -1405,6 +1394,7 @@ export type Tables = {
     done: boolean;
     done_on: string | null;
     position: number;
+    month: string | null;
   };
   training_participations: {
     event_id: string;
@@ -2850,6 +2840,7 @@ export type Functions = {
       p_short: string;
       p_external: boolean;
       p_commemorative: boolean;
+      p_courses?: boolean;
     };
     Returns: string;
   };
@@ -2945,27 +2936,17 @@ export type Functions = {
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };
   tasks_today: { Args: Record<string, never>; Returns: string };
-  training_action_delete: { Args: { p_id: string }; Returns: undefined };
-  training_action_save: {
-    Args: {
-      p_id: string;
-      p_associate_id: string;
-      p_kind: string;
-      p_title: string;
-      p_line: string;
-      p_branch: string;
-      p_level: number;
-      p_year: number;
-      p_month: number;
-    };
-    Returns: string;
-  };
-  training_action_snapshot: { Args: { p_id: string }; Returns: Json };
-  training_action_status_set: { Args: { p_id: string; p_status: string; p_reason: string }; Returns: undefined };
   training_adult_for_edit: { Args: { p_associate_id: string }; Returns: Tables["associates"] };
   training_adult_remove: { Args: { p_associate_id: string }; Returns: undefined };
   training_adult_save: {
-    Args: { p_associate_id: string; p_advisor_id: string; p_notes: string; p_lines: Json; p_needs: Json };
+    Args: {
+      p_associate_id: string;
+      p_advisor_id: string;
+      p_notes: string;
+      p_lines: Json;
+      p_needs: Json;
+      p_version?: string;
+    };
     Returns: undefined;
   };
   training_adult_snapshot: { Args: { p_associate_id: string }; Returns: Json };
@@ -2973,11 +2954,16 @@ export type Functions = {
     Args: { p_group_id: string; p_action: string; p_type: string; p_id: string; p_details: Json };
     Returns: undefined;
   };
+  training_board: { Args: { p_group_id: string }; Returns: Json };
+  training_course_event: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
   training_course_price_set: { Args: { p_event_id: string; p_price_cents: number }; Returns: undefined };
-  training_course_set: {
-    Args: { p_event_id: string; p_category: string; p_line: string; p_branch: string };
-    Returns: undefined;
-  };
+  training_courses_of: { Args: { p_group_id: string; p_year: number }; Returns: Json };
+  training_need_events_write: { Args: { p_need_id: string; p_event_ids: string[] }; Returns: undefined };
+  training_need_for_edit: { Args: { p_need_id: string }; Returns: Tables["training_needs"] };
+  training_need_mark: { Args: { p_need_id: string; p_done: boolean }; Returns: undefined };
+  training_need_plan: { Args: { p_need_id: string; p_event_ids: string[]; p_month: string }; Returns: undefined };
+  training_need_reviewed: { Args: { p_need_id: string; p_event_id: string }; Returns: undefined };
+  training_need_text: { Args: { p_id: string }; Returns: string };
   training_participation_set: {
     Args: { p_event_id: string; p_associate_id: string; p_status: string; p_reason: string; p_funded: boolean };
     Returns: undefined;

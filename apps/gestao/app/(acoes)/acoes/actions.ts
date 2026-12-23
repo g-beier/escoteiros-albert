@@ -3,7 +3,6 @@
 import { isFillColor } from "@/lib/fill-colors";
 import { isHomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { isDirectorate } from "@/lib/associates/controls";
-import { categoryHasLine, isCourseCategory, parseLineKey, type CourseRef } from "@/lib/associates/training";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
@@ -331,19 +330,6 @@ function readEvent(data: FormData): events.EventInput {
   };
 }
 
-/** Curso do Plano de formação: `undefined` = sem o campo (fica como está); null = o evento não é curso. */
-function readTraining(data: FormData): CourseRef | null | undefined {
-  if (!data.has("trainingCategory")) return undefined;
-  const category = text(data, "trainingCategory");
-  if (!category) return null;
-  if (!isCourseCategory(category)) throw new InputError("Escolha o tipo de curso.", "trainingCategory");
-  const ref = categoryHasLine(category) ? parseLineKey(text(data, "trainingLine")) : null;
-  const line = ref && (ref.line === "escotista" || ref.line === "dirigente") ? ref.line : null;
-  if (!line && (category === "intermediario" || category === "avancado"))
-    throw new InputError("Escolha a linha/ramo do curso.", "trainingLine");
-  return { category, line, branch: line ? ref!.branch : null };
-}
-
 /**
  * Salva o evento e a ação dele (o evento é a ação): cria a ação quando ainda não existe e, se já existe, atualiza o que o
  * diálogo do evento mostra (o nome, responsáveis, início do acompanhamento, origem e, nos de fora, quem vai se
@@ -381,16 +367,12 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
     const current = taskId ? await tasks.get(db, groupId, taskId) : null;
     if (taskId && (!current || !event.id || current.eventId !== event.id))
       throw new InputError("Ação do evento não encontrada.");
-    const training = readTraining(formData);
-    if (training && (!follow || ids(formData, "person").length === 0))
-      throw new InputError("Num curso de formação, marque o acompanhamento e escolha quem vai se inscrever.", "person");
     const eventId = await events.save(db, groupId, event, toDefine);
     // sem o campo (formulários antigos), a cor fica como está
     if (formData.has("color")) {
       const color = text(formData, "color");
       await events.setColor(db, eventId, isFillColor(color) ? color : null);
     }
-    if (training !== undefined) await events.setTraining(db, eventId, training);
     await events.setAlternatives(db, eventId, alternatives);
     await events.setParts(db, eventId, parts);
     if (superSaturday !== null) await catalog.setSuperSaturday(db, event.planId, event.startsOn, superSaturday);
@@ -624,6 +606,7 @@ export async function saveOrganizer(_previous: ActionResult, formData: FormData)
       short: short(formData, "short", 12),
       external: flag(formData, "external"),
       commemorative: flag(formData, "commemorative"),
+      courses: flag(formData, "courses"),
     });
     revalidate();
     return "Órgão salvo.";

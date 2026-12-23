@@ -9,6 +9,7 @@ import { MonthBoard, type BoardBlock } from "@/components/tasks/month-board";
 import { NewTaskButton } from "@/components/tasks/new-task-button";
 import { NoPlan } from "@/components/tasks/no-plan";
 import { ReportsMenu } from "@/components/tasks/reports-menu";
+import { TrainingMonthCard } from "@/components/associates/training/month-card";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import * as catalog from "@/lib/server/tasks/catalog";
 import { monthInPlan, planForMonth } from "@/lib/server/tasks/catalog";
@@ -16,10 +17,11 @@ import { tasksContext } from "@/lib/server/tasks/context";
 import { TaskFilters } from "@/components/tasks/task-filters";
 import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
+import { trainingMonth } from "@/lib/server/tasks/training";
 import { pageSession } from "@/lib/server/session";
 import { monthSlug, monthTitle, parseMonthSlug } from "@/lib/tasks/dates";
 import type { TaskRow } from "@/lib/tasks/model";
-import { monthBlocks, monthsWithActions } from "@/lib/tasks/monthly";
+import { monthBlocks, monthsWithActions, trainingGroup } from "@/lib/tasks/monthly";
 
 type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
 
@@ -59,7 +61,7 @@ export default async function MonthPage({
       </div>
     );
   }
-  const [allTasks, checks, filtered, otherEvents] = await Promise.all([
+  const [allTasks, checks, filtered, otherEvents, training] = await Promise.all([
     tasksData.list(member.db, member.groupId),
     tasksData.checks(member.db, member.groupId, {}),
     search.q?.trim()
@@ -70,7 +72,9 @@ export default async function MonthPage({
         .filter((owner) => owner.id !== plan.id)
         .map((owner) => eventsData.list(member.db, member.groupId, { planId: owner.id })),
     ),
+    trainingMonth(member, month, ctx.today, { q: search.q, onlyMine: search.minhas === "1" }),
   ]);
+  const hasTraining = training.carried.length + training.current.length + training.history.length > 0;
   const months = monthsWithActions(allTasks, checks, plans);
   const onlyMine = search.minhas === "1";
   // por responsável é o padrão (como o Doc 04); `?agrupar=tipo` mostra os blocos por tipo
@@ -93,8 +97,11 @@ export default async function MonthPage({
     areaRank: ctx.areaRank,
     onlyMine,
     byResponsible,
+    pinned: hasTraining ? trainingGroup(ctx.areas, ctx.areaRank) : undefined,
   }).map((block) => ({
+    key: block.key,
     label: block.label,
+    pinned: block.pinned,
     byResponsible: block.byResponsible,
     cards: block.cards.map((card) => ({ ...card, canMark: canMark(card.task), canEdit: canEdit(card.task) })),
   }));
@@ -178,7 +185,7 @@ export default async function MonthPage({
             }
           />
         </PageHeader>
-        {(onlyMine || search.q?.trim()) && blocks.every((block) => block.cards.length === 0) ? (
+        {(onlyMine || search.q?.trim()) && !hasTraining && blocks.every((block) => block.cards.length === 0) ? (
           <div className="surface">
             <EmptyState
               title="Nenhuma ação com esses filtros neste mês."
@@ -194,6 +201,18 @@ export default async function MonthPage({
             plans={monthPlans}
             events={[...ctx.events, ...otherEvents.flat()]}
             canCreate={Boolean(primary) && member.tasks.canWrite && !byResponsible}
+            training={
+              hasTraining ? (
+                <TrainingMonthCard
+                  key={month}
+                  rows={training}
+                  month={month}
+                  canMark={member.associates.canReview}
+                  canOpenTraining={member.associates.canRead}
+                  userId={member.user.id}
+                />
+              ) : undefined
+            }
           />
         )}
       </PageBody>

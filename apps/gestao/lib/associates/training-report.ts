@@ -1,9 +1,9 @@
 import { shortPersonName, upperCaseName } from "@geas/ui/lib/text";
-import { formatCents } from "@/lib/format";
+import { formatCents, dateBR, monthYearBR } from "@/lib/format";
+import { monthTitle } from "@/lib/tasks/dates";
 import type { ScoutBranch } from "./model";
 import {
   courseDates,
-  forecastRows,
   groupByAdvisor,
   groupForecast,
   investment,
@@ -12,12 +12,15 @@ import {
   lineLabel,
   needColumn,
   needLabel,
+  planRows,
   priceLabel,
   situationLabel,
   statusLabels,
-  type TrainingAction,
+  type MonthRows,
+  type PlanRow,
   type TrainingAdult,
   type TrainingCourse,
+  yearRows,
 } from "./training";
 
 // Conteúdo do Doc 19 (Plano de formação de adultos) em PDF: textos prontos, só dados (o PDF é gerado numa worker).
@@ -32,37 +35,35 @@ export type AdultReportRow = {
   /** Preliminar, Intermediário, Avançado e outros (cursos), como nas colunas da planilha. */
   needs: ReportNeed[][];
 };
+export type ForecastReportRow = {
+  key: string;
+  when: string;
+  pending: boolean;
+  name: string;
+  what: string;
+  /** Caixas: null = não se aplica (só curso tem inscrição). */
+  enrolled: boolean | null;
+  done: boolean;
+  /** Curso cancelado, ou não realizado e por quê. */
+  note: string | null;
+};
 export type TrainingReport = {
   year: number;
   advisors: { key: string; title: string; note: string | null; adults: AdultReportRow[] }[];
   forecast: {
     key: string;
     title: string;
-    rows: {
-      key: string;
-      when: string;
-      pending: boolean;
-      name: string;
-      what: string;
-      status: string;
-      reason: string | null;
-    }[];
+    rows: ForecastReportRow[];
   }[];
   investment: {
-    groups: {
-      key: string;
-      label: string;
+    courses: {
+      id: string;
+      title: string;
+      dates: string;
+      people: { name: string; funded: boolean }[];
+      price: string;
       funded: number;
       total: string;
-      courses: {
-        id: string;
-        title: string;
-        dates: string;
-        people: { name: string; funded: boolean }[];
-        price: string;
-        funded: number;
-        total: string;
-      }[];
     }[];
     funded: number;
     total: string;
@@ -70,20 +71,50 @@ export type TrainingReport = {
   };
 };
 
+const forecastRow = (row: PlanRow, year: number): ForecastReportRow => ({
+  key: row.key,
+  when: row.course ? courseDates(row.course, year) : row.month ? monthYearBR(row.month) : "",
+  pending: row.course !== null && (row.course.datePending || row.course.alternatives.length > 0),
+  name: upperCaseName(row.name),
+  what: row.text,
+  enrolled: row.course ? row.status === "inscrito" || row.status === "realizado" : null,
+  done: row.status === "realizado",
+  note: row.course?.canceled
+    ? "Curso cancelado"
+    : row.status === "nao_realizado"
+      ? [statusLabels.nao_realizado, row.reason].filter(Boolean).join(": ")
+      : row.deadline
+        ? `${row.course ? "Inscrever" : "Escolher"} até ${dateBR(row.deadline)}`
+        : null,
+});
+
+/** Plano de formação no PDF do mês das Ações: o que ficou em aberto e o que é do mês. */
+export type TrainingSection = { groups: { key: string; title: string; rows: ForecastReportRow[] }[] };
+export function trainingSection(rows: MonthRows, month: string): TrainingSection {
+  const year = Number(month.slice(0, 4));
+  return {
+    groups: [
+      { key: "carried", title: "Em aberto de meses anteriores", rows: rows.carried },
+      { key: "current", title: monthTitle(month), rows: rows.current },
+    ]
+      .filter((group) => group.rows.length > 0)
+      .map((group) => ({ ...group, rows: group.rows.map((row) => forecastRow(row, year)) })),
+  };
+}
+
 export function buildTrainingReport({
   year,
   adults,
   courses,
-  actions,
   today,
 }: {
   year: number;
   adults: TrainingAdult[];
+  /** De todos os anos: a previsão traz o que ficou em aberto. */
   courses: TrainingCourse[];
-  actions: TrainingAction[];
   today: string;
 }): TrainingReport {
-  const money = investment(courses);
+  const money = investment(courses.filter((c) => Number(c.startsOn.slice(0, 4)) === year));
   return {
     year,
     advisors: groupByAdvisor(adults).map((group) => ({
@@ -104,34 +135,20 @@ export function buildTrainingReport({
         ),
       })),
     })),
-    forecast: groupForecast(forecastRows(courses, actions, today), "mes").map((group) => ({
+    forecast: groupForecast(yearRows(planRows(adults, courses, today), year, today), "mes", year).map((group) => ({
       key: group.key,
       title: group.title,
-      rows: group.rows.map((row) => ({
-        key: row.key,
-        when: row.type === "curso" ? courseDates(row.course, year) : "",
-        pending: row.type === "curso" && (row.course.datePending || row.course.alternatives.length > 0),
-        name: upperCaseName(row.name),
-        what: row.type === "curso" ? row.course.title : row.action.title,
-        status: row.type === "curso" && row.course.canceled ? "Curso cancelado" : statusLabels[row.status],
-        reason: row.reason,
-      })),
+      rows: group.rows.map((row) => forecastRow(row, year)),
     })),
     investment: {
-      groups: money.groups.map((group) => ({
-        key: group.key,
-        label: group.label,
-        funded: group.funded,
-        total: formatCents(group.totalCents),
-        courses: group.courses.map(({ course, people, funded, totalCents }) => ({
-          id: course.id,
-          title: course.title,
-          dates: courseDates(course, year),
-          people: people.map((p) => ({ name: shortPersonName(p.name, p.nickname), funded: p.funded })),
-          price: priceLabel(course.priceCents),
-          funded,
-          total: totalCents === null ? "sem valor" : formatCents(totalCents),
-        })),
+      courses: money.courses.map(({ course, people, funded, totalCents }) => ({
+        id: course.id,
+        title: course.title,
+        dates: courseDates(course, year),
+        people: people.map((p) => ({ name: shortPersonName(p.name, p.nickname), funded: p.funded })),
+        price: priceLabel(course.priceCents),
+        funded,
+        total: totalCents === null ? "sem valor" : formatCents(totalCents),
       })),
       funded: money.funded,
       total: formatCents(money.totalCents),

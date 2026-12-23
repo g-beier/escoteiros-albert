@@ -7,13 +7,13 @@ import {
   courseDates,
   inPlan,
   statusLabels,
-  type ForecastRow,
+  type PlanRow,
   type TrainingAdult,
 } from "@/lib/associates/training";
-import { MONTHS_SHORT } from "@/lib/format";
+import { monthYearBR } from "@/lib/format";
 import { IssueBadges, LinesText, NeedsText } from "./training-text";
 
-/** Formação na ficha do adulto, só para ver: APF, assessorandos, situação, necessidades e o que há no ano. */
+/** Formação na ficha do adulto, só para ver: APF, assessorandos, situação, necessidades e a previsão do ano. */
 export function TrainingCard({
   adult,
   all,
@@ -22,7 +22,7 @@ export function TrainingCard({
 }: {
   adult: TrainingAdult;
   all: TrainingAdult[];
-  rows: ForecastRow[];
+  rows: PlanRow[];
   year: number;
 }) {
   const byId = new Map(all.map((a) => [a.id, a]));
@@ -70,22 +70,18 @@ export function TrainingCard({
           </dd>
         </div>
         <div className="sm:col-span-2">
-          <dt>Cursos e ações em {year}</dt>
+          <dt>Previsão de {year}</dt>
           <dd>
             {rows.length ? (
               <ul className="m-0 grid list-none gap-1 p-0">
                 {rows.map((row) => (
                   <li key={row.key} className="flex flex-wrap gap-x-3">
                     <span className="w-24 num text-muted-foreground">
-                      {row.type === "curso"
-                        ? courseDates(row.course, year)
-                        : row.month
-                          ? MONTHS_SHORT[row.month - 1]
-                          : "sem mês"}
+                      {row.course ? courseDates(row.course, year) : row.month ? monthYearBR(row.month) : "sem mês"}
                     </span>
-                    <span className="min-w-0 flex-1">{row.type === "curso" ? row.course.title : row.action.title}</span>
+                    <span className="min-w-0 flex-1">{row.text}</span>
                     <span className="text-muted-foreground">
-                      {row.type === "curso" && row.course.canceled ? "Curso cancelado" : statusLabels[row.status]}
+                      {row.course?.canceled ? "Curso cancelado" : statusLabels[row.status]}
                     </span>
                   </li>
                 ))}

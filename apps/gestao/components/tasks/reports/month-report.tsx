@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { LINE } from "@/components/reports/blocks";
+import type { TrainingSection } from "@/lib/associates/training-report";
 import { CONTENT_WIDTH, MM, ReportDocument } from "@/components/reports/report-document";
 import { taskEventContext } from "@/lib/tasks/labels";
 import { taskPendingFields } from "@/lib/tasks/model";
-import { cardNotes, type MonthBlock, type MonthCard } from "@/lib/tasks/monthly";
+import { cardNotes, type MonthBlock, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
 
 // Documento do mês (planilha "Programa de Grupo 2027 – Maio"): blocos por tipo, um cartão por ação com RESPONSÁVEL
 // (colorido), título, DATA e INDICADOR; embaixo, a grade do acompanhamento (períodos × grupo, seções ou pessoas), com
@@ -204,22 +205,116 @@ function Grid({ card }: { card: MonthCard }) {
   );
 }
 
+const T = { when: 27 * MM, name: 60 * MM, box: 20 * MM };
+const trainingWhat = CONTENT_WIDTH - T.when - T.name - 2 * T.box;
+
+/** Plano de formação do mês, como na tela, no fim das ações do DME: quem, o que fazer e as caixas (cinza = não se aplica). */
+function Training({
+  training,
+  group: owner,
+  blockLabel,
+  byResponsible,
+}: {
+  training: TrainingSection;
+  group: PinnedGroup;
+  blockLabel?: string;
+  byResponsible?: boolean;
+}) {
+  const box = (value: boolean | null) => (
+    <View style={[styles.mark, { width: T.box, backgroundColor: value === null ? GRAY : "#FFF" }]}>
+      <Text style={styles.markText}>{value ? "OK" : ""}</Text>
+    </View>
+  );
+  const cell = (width: number) => [styles.value, { width, paddingHorizontal: 1.5 * MM, paddingVertical: 0.8 * MM }];
+  return (
+    <View style={styles.card}>
+      <View wrap={false} minPresenceAhead={14 * MM}>
+        {blockLabel && (
+          <Text style={[styles.blockTitle, byResponsible ? { textTransform: "none" } : {}]}>{blockLabel}</Text>
+        )}
+        <View style={styles.row}>
+          <View style={[styles.head, { width: W.headLabel }]}>
+            <Text style={styles.headText}>Responsável</Text>
+          </View>
+          <View style={[styles.who, { width: W.who, backgroundColor: owner.fill }]}>
+            <Text style={styles.whoText}>{owner.responsible}</Text>
+          </View>
+          <View style={{ width: CONTENT_WIDTH - W.headLabel - W.who, borderBottomWidth: LINE, borderColor: GRID }} />
+        </View>
+        <View
+          style={[
+            styles.title,
+            styles.row,
+            { width: CONTENT_WIDTH, borderRightWidth: LINE, alignItems: "center", justifyContent: "flex-start" },
+          ]}
+        >
+          <Text style={styles.titleText}>Plano de formação</Text>
+        </View>
+        <View style={styles.row}>
+          {(
+            [
+              ["Data", T.when],
+              ["Adulto", T.name],
+              ["O que fazer", trainingWhat],
+              ["Inscrito", T.box],
+              ["Realizado", T.box],
+            ] as const
+          ).map(([label, width], index) => (
+            <View
+              key={label}
+              style={[
+                styles.head,
+                { width, paddingHorizontal: 1 * MM, borderTopWidth: 0, borderLeftWidth: index === 0 ? LINE : 0 },
+              ]}
+            >
+              <Text style={styles.headText}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      {training.groups.flatMap((group) => [
+        <View key={group.key} style={[styles.title, { borderRightWidth: LINE }]} wrap={false} minPresenceAhead={8 * MM}>
+          <Text style={[styles.noteText, { fontWeight: 700 }]}>{group.title}</Text>
+        </View>,
+        ...group.rows.map((row) => (
+          <View key={row.key} style={styles.row} wrap={false}>
+            <View style={[...cell(T.when), { borderLeftWidth: LINE }]}>
+              <Text style={[styles.noteText, row.pending ? { color: RED } : {}]}>{row.when}</Text>
+            </View>
+            <View style={cell(T.name)}>
+              <Text style={[styles.noteText, { fontWeight: 700 }]}>{row.name}</Text>
+            </View>
+            <View style={cell(trainingWhat)}>
+              <Text style={styles.noteText}>{row.what}</Text>
+              {row.note && <Text style={{ fontSize: 7 }}>{row.note}</Text>}
+            </View>
+            {box(row.enrolled)}
+            {box(row.done)}
+          </View>
+        )),
+      ])}
+    </View>
+  );
+}
+
 export function MonthReport({
   title,
   footerName,
   issuedOn,
   blocks,
+  training,
 }: {
   title: string;
   footerName: string;
   issuedOn: string;
   blocks: MonthBlock[];
+  training?: TrainingSection;
 }) {
   return (
     <ReportDocument title={title} footerName={footerName} issuedOn={issuedOn}>
       {blocks.map((block) => (
-        <View key={block.label}>
-          {block.cards.length === 0 ? (
+        <View key={block.key}>
+          {block.cards.length === 0 && !block.pinned ? (
             <View wrap={false}>
               <Text style={styles.blockTitle}>{block.label}</Text>
               <Text style={styles.empty}>Nenhuma ação neste mês.</Text>
@@ -233,6 +328,14 @@ export function MonthReport({
                 byResponsible={block.byResponsible}
               />
             ))
+          )}
+          {block.pinned && training && (
+            <Training
+              training={training}
+              group={block.pinned}
+              blockLabel={block.cards.length === 0 ? block.label : undefined}
+              byResponsible={block.byResponsible}
+            />
           )}
         </View>
       ))}

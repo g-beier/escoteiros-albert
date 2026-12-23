@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
@@ -18,7 +18,7 @@ import {
 } from "@geas/ui/components/table";
 import { shortPersonName, upperCaseName } from "@geas/ui/lib/text";
 import { toast } from "sonner";
-import { saveTrainingPrice, setTrainingStatus } from "@/app/(associados)/associados/formacao/actions";
+import { saveTrainingPrice, setTrainingFunded } from "@/app/(associados)/associados/formacao/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { Field } from "@/components/tasks/fields";
 import {
@@ -31,7 +31,7 @@ import {
 } from "@/lib/associates/training";
 import { centsToInput, formatCents } from "@/lib/format";
 
-/** Custeio por categoria e curso: marca quem o grupo custeia e o valor de cada curso; o total se soma sozinho. */
+/** Custeio por curso: marca quem o grupo custeia e o valor de cada curso; o total se soma sozinho. */
 export function InvestmentTable({
   data,
   checks,
@@ -52,9 +52,8 @@ export function InvestmentTable({
       const form = new FormData();
       form.set("eventId", course.id);
       form.set("associateId", person.associateId);
-      form.set("status", person.status);
       form.set("funded", funded ? "on" : "");
-      const result = await setTrainingStatus({}, form);
+      const result = await setTrainingFunded(form);
       if (result.error) toast.error(result.error);
     });
   }
@@ -82,90 +81,72 @@ export function InvestmentTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.groups.map((group) => (
-            <Fragment key={group.key}>
-              <TableRow className="bg-muted font-semibold hover:bg-muted">
-                <TableCell colSpan={2} className="max-md:hidden">
-                  {group.label}
-                </TableCell>
-                <TableCell className="md:hidden">{group.label}</TableCell>
-                <TableCell className="text-right num">
-                  <span className="md:hidden">{formatCents(group.totalCents)}</span>
-                </TableCell>
-                <TableCell className="hidden text-right num md:table-cell">{group.funded}</TableCell>
-                <TableCell className="hidden text-right num md:table-cell">{formatCents(group.totalCents)}</TableCell>
-              </TableRow>
-              {group.courses.map(({ course, people, funded, totalCents }) => {
-                const list = (
-                  <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
-                    {people.map((person) => (
-                      <li key={person.associateId} className="flex items-center gap-1.5">
-                        {canEdit ? (
-                          <Label className="gap-1.5 font-normal" title={upperCaseName(person.name)}>
-                            <Checkbox
-                              checked={person.funded}
-                              disabled={pending}
-                              onCheckedChange={(v) => fund(course, person, v === true)}
-                              aria-label={`Custear ${upperCaseName(person.name)}`}
-                            />
-                            {shortPersonName(person.name, person.nickname)}
-                          </Label>
-                        ) : (
-                          <span
-                            title={upperCaseName(person.name)}
-                            className={person.funded ? "font-semibold" : undefined}
-                          >
-                            {shortPersonName(person.name, person.nickname)}
-                            {person.funded && " (custeado)"}
-                          </span>
-                        )}
-                        <span className="text-xs">{presence(person)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                );
-                return (
-                  <TableRow key={course.id}>
-                    <TableCell className="align-top whitespace-normal">
-                      {course.title}
-                      <span className="block num text-xs text-muted-foreground">{courseDates(course, year)}</span>
-                      <div className="mt-1.5 grid gap-1.5 md:hidden">
-                        {list}
-                        {funded > 0 && (
-                          <span className="num text-xs text-muted-foreground">
-                            {funded} {funded === 1 ? "custeado" : "custeados"}:{" "}
-                            {totalCents === null ? "sem valor" : formatCents(totalCents)}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden align-top whitespace-normal md:table-cell">{list}</TableCell>
-                    <TableCell className="text-right align-top num">
-                      <span className="inline-flex items-center gap-1">
-                        <span className={course.priceCents === null ? "text-muted-foreground" : undefined}>
-                          {priceLabel(course.priceCents)}
-                        </span>
-                        {canEdit && (
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar o valor de ${course.title}`}
-                            onClick={() => setPricing(course)}
-                          >
-                            <IconPencil />
-                          </Button>
-                        )}
+          {data.courses.map(({ course, people, funded, totalCents }) => {
+            const list = (
+              <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+                {people.map((person) => (
+                  <li key={person.associateId} className="flex items-center gap-1.5">
+                    {canEdit ? (
+                      <Label className="gap-1.5 font-normal" title={upperCaseName(person.name)}>
+                        <Checkbox
+                          checked={person.funded}
+                          disabled={pending}
+                          onCheckedChange={(v) => fund(course, person, v === true)}
+                          aria-label={`Custear ${upperCaseName(person.name)}`}
+                        />
+                        {shortPersonName(person.name, person.nickname)}
+                      </Label>
+                    ) : (
+                      <span title={upperCaseName(person.name)} className={person.funded ? "font-semibold" : undefined}>
+                        {shortPersonName(person.name, person.nickname)}
+                        {person.funded && " (custeado)"}
                       </span>
-                    </TableCell>
-                    <TableCell className="hidden text-right align-top num md:table-cell">{funded}</TableCell>
-                    <TableCell className="hidden text-right align-top num md:table-cell">
-                      {totalCents === null ? <span className="text-caution">sem valor</span> : formatCents(totalCents)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </Fragment>
-          ))}
+                    )}
+                    <span className="text-xs">{presence(person)}</span>
+                  </li>
+                ))}
+              </ul>
+            );
+            return (
+              <TableRow key={course.id}>
+                <TableCell className="align-top whitespace-normal">
+                  {course.title}
+                  <span className="block num text-xs text-muted-foreground">{courseDates(course, year)}</span>
+                  <div className="mt-1.5 grid gap-1.5 md:hidden">
+                    {list}
+                    {funded > 0 && (
+                      <span className="num text-xs text-muted-foreground">
+                        {funded} {funded === 1 ? "custeado" : "custeados"}:{" "}
+                        {totalCents === null ? "sem valor" : formatCents(totalCents)}
+                      </span>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="hidden align-top whitespace-normal md:table-cell">{list}</TableCell>
+                <TableCell className="text-right align-top num">
+                  <span className="inline-flex items-center gap-1">
+                    <span className={course.priceCents === null ? "text-muted-foreground" : undefined}>
+                      {priceLabel(course.priceCents)}
+                    </span>
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Editar o valor de ${course.title}`}
+                        onClick={() => setPricing(course)}
+                      >
+                        <IconPencil />
+                      </Button>
+                    )}
+                  </span>
+                </TableCell>
+                <TableCell className="hidden text-right align-top num md:table-cell">{funded}</TableCell>
+                <TableCell className="hidden text-right align-top num md:table-cell">
+                  {totalCents === null ? <span className="text-caution">sem valor</span> : formatCents(totalCents)}
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
         <TableFooter>
           <TableRow>

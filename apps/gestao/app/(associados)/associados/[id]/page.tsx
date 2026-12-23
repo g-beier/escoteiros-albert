@@ -49,7 +49,7 @@ import { leaveContext } from "@/lib/server/associates/leaving";
 import { pendingOwners, removalProgress } from "@/lib/associates/leaving";
 import * as trainingData from "@/lib/server/associates/training";
 import { TrainingCard } from "@/components/associates/training/training-card";
-import { forecastRows, inPlan, trainingYearOf } from "@/lib/associates/training";
+import { inPlan, planRows, trainingYearOf, yearRows } from "@/lib/associates/training";
 import { pageSession } from "@/lib/server/session";
 import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
@@ -102,11 +102,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     member.finance.canRead ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
     youth
       ? Promise.resolve(null)
-      : Promise.all([
-          trainingData.adults(db, groupId, today),
-          trainingData.courses(db, groupId, trainingYear),
-          trainingData.actions(db, groupId, trainingYear),
-        ]),
+      : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),
   ]);
   const audiences = associateAudiences(associate.branch);
   const age = ageInYears(associate.birth_date, today);
@@ -291,7 +287,9 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           <TrainingCard
             adult={trainingAdult}
             all={training[0]}
-            rows={forecastRows(training[1], training[2], today).filter((row) => row.associateId === id)}
+            rows={yearRows(planRows([trainingAdult], training[1], today), trainingYear, today).filter(
+              (row) => row.associateId === id,
+            )}
             year={trainingYear}
           />
         )}

@@ -12,12 +12,12 @@ O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Q
 ## Como o plano se organiza
 
 - **Adultos** mostra o APF, a situação formativa e as necessidades de cada adulto, como estão hoje. Uma necessidade riscada já foi realizada.
-- **Cursos e ações** mostra o que está previsto no ano e o que aconteceu, por mês, pessoa ou curso.
+- **Previsão** mostra o que fazer no ano, por mês, pessoa ou curso, com as caixas **Inscrito** e **Realizado**.
 - **Investimento** soma os cursos que o grupo vai custear no ano.
 
 Na situação, "nível PRE - curso INT" quer dizer nível Preliminar concluído e curso Intermediário feito, com o nível Intermediário ainda por concluir.
 
-Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo tem uma trilha, do início ao último nível. Clique na parada até onde a pessoa chegou; as anteriores são marcadas junto.
+Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo tem uma trilha de bolinhas, do início ao último nível. Clique na bolinha até onde a pessoa chegou; as anteriores são marcadas junto.
 
 Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
 
@@ -25,17 +25,37 @@ Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais 
 
 Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em Intermediário e Avançado, escolha também a linha ou o ramo (o Preliminar é um só para todas); quando só uma linha da pessoa ainda não tem o nível, o app já a sugere.
 
-## Registrar cursos e ações
+## Planejar cursos e níveis
 
-Um curso é um evento das Ações. No cadastro do evento, abra **Mais opções**, escolha o tipo em **Curso de formação de adultos** e marque quem vai se inscrever. O curso aparece no plano com essas pessoas como previstas.
+Um curso é um evento das Ações do órgão **Cursos**: basta escolher esse órgão no cadastro. Em **Quem vai se inscrever**, marque os adultos previstos; o curso aparece no plano com eles. Enquanto não houver ninguém, ele fica em **Cursos sem ninguém previsto**.
 
-Use **Nova ação** para o que ainda não é um curso com data, como encaminhar a conclusão de um nível ou averiguar uma possibilidade.
+Os cursos de outros órgãos, como a Região, não entram no plano. Um Editor das Ações pode marcar mais órgãos como de cursos em **Ações › Configurações › Órgãos**.
 
-Mude a situação na própria linha:
+Cada necessidade pode dizer com quais cursos ela é atendida, em ordem de preferência, e em que mês acompanhar. Use **Cursos e mês** no lápis do adulto, ou **Planejar…** no menu da linha em **Previsão**. O que fazer sai daí:
 
-1. **Inscrito**, quando a inscrição foi feita.
-2. **Realizado**, quando aconteceu. O app sugere a nova situação formativa e as necessidades resolvidas; confira antes de confirmar. Fazer o curso de um nível não conclui o nível: a necessidade só se resolve com a conclusão.
-3. **Não realizado**, com o motivo.
+- **Dois cursos ou mais**: é preciso escolher um. O prazo é o do primeiro curso: o fim das inscrições ou, se ele não estiver no evento, o início do curso. **Escolher** deixa só o curso escolhido na necessidade.
+- **Um curso**: a linha acompanha a inscrição, antes do prazo, e depois a participação.
+- **Nenhum curso**: se o curso do nível já consta na situação da pessoa, falta concluir o nível. Se não consta, falta escolher o curso.
+
+Com curso ligado, o mês passa a ser **Acompanhar desde**: a partir de quando a linha aparece no mês das Ações, para inscrever a tempo. No automático, são 30 dias antes do fim das inscrições ou, sem esse prazo no evento, 30 dias antes do curso. Dá para escolher outro mês, até o do prazo; a data do curso não muda. Em **Previsão**, a linha fica no mês do curso e diz até quando inscrever. Preencha **Inscrições até** no evento sempre que souber: sem isso, a linha avisa que o prazo não foi informado.
+
+O **?** ao lado do nome mostra os cursos, com data, local e prazo das inscrições.
+
+## Marcar o que aconteceu
+
+1. **Inscrito**, quando a inscrição foi feita. A caixa fica cinza quando não há curso.
+2. **Realizado**, quando aconteceu. Para desfazer, clique de novo.
+3. **Não realizado…**, no menu da linha, com o motivo.
+
+A situação formativa não muda sozinha. Depois de marcar, use **Atualizar formação…** para abrir a trilha e as necessidades da pessoa. Fazer o curso de um nível não conclui o nível: a necessidade continua, agora como a conclusão dele.
+
+O que passa do mês, ou do prazo das inscrições, sem marca continua na lista, com o aviso **Sem marca**.
+
+## No Acompanhamento das Ações
+
+O **Plano de formação** é sempre a última linha das ações do DME na [página do mês](/acoes/mes). Mostra as mesmas linhas, os cursos já desde o acompanhamento das inscrições, com o que ficou em aberto de meses anteriores. Marcar em um lugar vale para o outro. Quem consulta as Ações vê o plano; só o Editor do Associados marca. Sem sinal, a marca fica na fila do aparelho e é enviada quando a conexão volta.
+
+O acompanhamento das inscrições, feito na ação do evento, é outro registro: serve para informar e preparar as pessoas, e um OK ali não marca **Inscrito** aqui. Quando um curso escolhido não tem esse acompanhamento, ou a pessoa não está em **Quem vai se inscrever**, a linha avisa. Ajuste o evento em Ações ou use **Está certo assim** para tirar o aviso.
 
 ## Critérios para o APF
 

@@ -293,8 +293,13 @@ export function MultiPicker({
           <ComboboxValue>
             {(values: PickOption[]) =>
               values.map((o) => (
-                <ComboboxChip key={o.value} aria-label={o.detail ? `${o.label} (${o.detail})` : o.label}>
-                  {o.chip ?? o.label}
+                <ComboboxChip
+                  key={o.value}
+                  className="max-w-full min-w-0"
+                  title={o.label}
+                  aria-label={o.detail ? `${o.label} (${o.detail})` : o.label}
+                >
+                  <span className="truncate">{o.chip ?? o.label}</span>
                 </ComboboxChip>
               ))
             }

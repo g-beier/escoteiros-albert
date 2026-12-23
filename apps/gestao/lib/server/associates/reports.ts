@@ -171,12 +171,8 @@ export async function adultAttendance(db: Db, groupId: string, year: number, tod
   return adultReport({ year, columns, groups, highlightBelow: settings.adultHighlightPct });
 }
 
-/** Doc 19 – Plano de formação de adultos: o retrato de hoje e os cursos, ações e investimento do ano. */
+/** Doc 19 – Plano de formação de adultos: o retrato de hoje e a previsão e o investimento do ano. */
 export async function trainingPlan(db: Db, groupId: string, year: number, today: string): Promise<TrainingReport> {
-  const [adults, courses, actions] = await Promise.all([
-    training.adults(db, groupId, today),
-    training.courses(db, groupId, year),
-    training.actions(db, groupId, year),
-  ]);
-  return buildTrainingReport({ year, adults, courses, actions, today });
+  const [adults, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
+  return buildTrainingReport({ year, adults, courses, today });
 }

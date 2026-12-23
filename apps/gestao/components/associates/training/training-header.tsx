@@ -7,7 +7,7 @@ import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
 import { trainingYears } from "@/lib/associates/training";
 
-const TABS = { adultos: "Adultos", previsao: "Cursos e ações", investimento: "Investimento" } as const;
+const TABS = { adultos: "Adultos", previsao: "Previsão", investimento: "Investimento" } as const;
 type Tab = keyof typeof TABS;
 
 /** Cabeçalho da Formação: abas (o ano passa entre as duas que o têm), ano, critérios (Ajuda) e relatórios. */

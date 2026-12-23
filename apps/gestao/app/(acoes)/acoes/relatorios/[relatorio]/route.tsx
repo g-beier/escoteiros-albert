@@ -1,3 +1,5 @@
+import { trainingSection } from "@/lib/associates/training-report";
+import { trainingMonth } from "@/lib/server/tasks/training";
 import type { ReactElement } from "react";
 import type { NextRequest } from "next/server";
 import type { DocumentProps } from "@react-pdf/renderer";
@@ -12,7 +14,7 @@ import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { monthTitle, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
 import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
-import { monthBlocks } from "@/lib/tasks/monthly";
+import { monthBlocks, trainingGroup } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
   continuousMatrix,
@@ -46,6 +48,10 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
     const checks = tasks.length
       ? await tasksData.checks(member.db, member.groupId, { taskIds: tasks.map((task) => task.id) })
       : [];
+    const training = trainingSection(
+      await trainingMonth(member, month, ctx.today, { q: params.get("q"), onlyMine: params.get("minhas") === "1" }),
+      month,
+    );
     const title = explicitPlan
       ? monthReportTitle(plan.title, plan.year, month)
       : `Acompanhamento – ${monthTitle(month)}`;
@@ -72,7 +78,9 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
             areaRank: ctx.areaRank,
             onlyMine: params.get("minhas") === "1",
             byResponsible: params.get("agrupar") !== "tipo",
+            pinned: training.groups.length > 0 ? trainingGroup(ctx.areas, ctx.areaRank) : undefined,
           })}
+          training={training}
         />
       ) as ReactElement<DocumentProps>,
       file: reportFile(Number(month.slice(0, 4)), monthSlug(month), issuedOn),

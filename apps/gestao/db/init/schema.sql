@@ -6769,7 +6769,8 @@ begin
         select id into existing from public.task_organizers where group_id = p_group_id and lower(name) = lower(trim(r->>'name'));
       end if;
       perform public.task_organizer_save(p_group_id, existing, r->>'name', r->>'short',
-        coalesce((r->>'external')::boolean, false), coalesce((r->>'commemorative')::boolean, false));
+        coalesce((r->>'external')::boolean, false), coalesce((r->>'commemorative')::boolean, false),
+        coalesce((r->>'courses')::boolean, false));
       done := done + 1;
     exception when others then
       raise exception '%', public.err('acoes_orgaos_csv_linha', jsonb_build_array(r->>'line', sqlerrm));
@@ -12933,10 +12934,10 @@ $$;
 
 
 --
--- Name: task_organizer_save(uuid, uuid, text, text, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_organizer_save(uuid, uuid, text, text, boolean, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean) RETURNS uuid
+CREATE FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean, p_courses boolean DEFAULT NULL::boolean) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -12945,19 +12946,20 @@ begin
   perform public.tasks_require_manage(p_group_id);
   if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_do_orgao'; end if;
   if p_id is null then
-    insert into public.task_organizers(group_id, name, short, external, position, commemorative)
+    insert into public.task_organizers(group_id, name, short, external, position, commemorative, courses)
     values (p_group_id, public.tasks_clean(p_name), public.tasks_clean(p_short), coalesce(p_external, true),
       (select coalesce(max(position), -1) + 1 from public.task_organizers where group_id = p_group_id),
-      coalesce(p_commemorative, false))
+      coalesce(p_commemorative, false), coalesce(p_courses, false))
     returning id into saved;
   else
     update public.task_organizers set name = public.tasks_clean(p_name), short = public.tasks_clean(p_short),
-      external = coalesce(p_external, external), commemorative = coalesce(p_commemorative, commemorative)
+      external = coalesce(p_external, external), commemorative = coalesce(p_commemorative, commemorative),
+      courses = coalesce(p_courses, courses)
     where id = p_id and group_id = p_group_id returning id into saved;
     if saved is null then raise exception 'orgao_nao_encontrado'; end if;
   end if;
   perform public.tasks_audit(p_group_id, 'task_organizer.saved', 'task_organizer', saved,
-    jsonb_build_object('name', p_name, 'commemorative', p_commemorative));
+    jsonb_build_object('name', p_name, 'commemorative', p_commemorative, 'courses', p_courses));
   return saved;
 exception when unique_violation then raise exception 'ja_existe_um_orgao_com_esse_nome';
 end;
@@ -13686,8 +13688,8 @@ CREATE FUNCTION public.tasks_seed(p_group_id uuid) RETURNS void
     AS $$
 declare s record; pos int := 0;
 begin
-  insert into public.task_organizers(group_id, name, short, external, position, commemorative)
-  select p_group_id, o.name, o.short, o.external, o.position, o.name = 'Datas especiais'
+  insert into public.task_organizers(group_id, name, short, external, position, commemorative, courses)
+  select p_group_id, o.name, o.short, o.external, o.position, o.name = 'Datas especiais', o.name = 'Cursos'
   from (values ('GEAS', 'GEAS', false, 0), ('Diretoria', 'Dir.', false, 1), ('Comunidade e entorno', 'CML', true, 2),
     ('Distrito', 'Distr.', true, 3), ('Região', 'Reg.', true, 4), ('Cursos', 'Cursos', true, 5),
     ('Nacional', 'Nac.', true, 6), ('Mundial', 'Mund.', true, 7), ('Datas especiais', 'Datas', true, 8))
@@ -16176,6 +16178,7 @@ CREATE TABLE public.task_organizers (
     external boolean DEFAULT false NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
     commemorative boolean DEFAULT false NOT NULL,
+    courses boolean DEFAULT false NOT NULL,
     CONSTRAINT task_organizers_name CHECK (((char_length(name) >= 2) AND (char_length(name) <= 60))),
     CONSTRAINT task_organizers_short CHECK (((char_length(short) >= 1) AND (char_length(short) <= 12)))
 );
@@ -24626,11 +24629,11 @@ GRANT ALL ON FUNCTION public.task_organizer_delete(p_id uuid) TO authenticated;
 
 
 --
--- Name: FUNCTION task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean, p_courses boolean); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean, p_courses boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name text, p_short text, p_external boolean, p_commemorative boolean, p_courses boolean) TO authenticated;
 
 
 --
@@ -26576,7 +26579,7 @@ GRANT ALL ON FUNCTION public.attendance_section_data(p_group_id uuid, p_year int
 
 --
 -- Plano de formação de adultos (Doc 19): APF, situação formativa e necessidades de cada adulto (retrato atual), cursos
--- (eventos de Ações com uma linha em training_courses), a participação de cada pessoa e as ações individuais do ano.
+-- (eventos de Ações de um órgão de cursos, task_organizers.courses), a participação de cada pessoa e as ações individuais do ano.
 -- Níveis (smallint): escotista e dirigente 1 = Preliminar, 2 = Intermediário, 3 = Avançado; formador 1 = ECF
 -- (Encontro de Capacitação de Formadores), 2 e 3 = CNGA-1 e 2; programa 1 e 2 = CNGPE-1 e 2. 0 = nenhum.
 -- O Preliminar a concluir (necessidade ou ação) é um só: sem linha nem ramo.
@@ -26625,6 +26628,8 @@ CREATE TABLE public.training_needs (
     done boolean DEFAULT false NOT NULL,
     done_on date,
     "position" smallint DEFAULT 0 NOT NULL,
+    month date,
+    CONSTRAINT training_needs_month CHECK ((month IS NULL) OR ((EXTRACT(day FROM month) = (1)::numeric) AND (month >= '2000-01-01'::date) AND (month <= '2100-12-01'::date))),
     CONSTRAINT training_needs_pkey PRIMARY KEY (id),
     CONSTRAINT training_needs_what CHECK ((((title IS NOT NULL) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)) OR ((title IS NULL) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text])))))))),
     CONSTRAINT training_needs_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
@@ -26637,19 +26642,14 @@ CREATE TABLE public.training_needs (
 );
 CREATE INDEX training_needs_associate_idx ON public.training_needs USING btree (associate_id);
 
+-- Só o valor do curso: o que faz do evento um curso é o órgão dele.
 CREATE TABLE public.training_courses (
     event_id uuid NOT NULL,
     group_id uuid NOT NULL,
-    category text NOT NULL,
-    line text,
-    branch public.scout_branch,
     price_cents integer,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT training_courses_pkey PRIMARY KEY (event_id),
-    CONSTRAINT training_courses_category CHECK ((category = ANY (ARRAY['preliminar'::text, 'intermediario'::text, 'avancado'::text, 'ecf'::text, 'cnga1'::text, 'cnga2'::text, 'cngpe1'::text, 'cngpe2'::text, 'encontro'::text, 'tecnico'::text, 'ead'::text]))),
-    CONSTRAINT training_courses_line CHECK (((line IS NULL) OR ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text])) AND (category = ANY (ARRAY['preliminar'::text, 'intermediario'::text, 'avancado'::text]))))),
-    CONSTRAINT training_courses_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
     CONSTRAINT training_courses_price CHECK (((price_cents >= 0) AND (price_cents <= 100000000))),
     CONSTRAINT training_courses_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.task_events(id) ON DELETE CASCADE,
     CONSTRAINT training_courses_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
@@ -26668,50 +26668,35 @@ CREATE TABLE public.training_participations (
     CONSTRAINT training_participations_pkey PRIMARY KEY (event_id, associate_id),
     CONSTRAINT training_participations_status CHECK ((status = ANY (ARRAY['previsto'::text, 'inscrito'::text, 'realizado'::text, 'nao_realizado'::text]))),
     CONSTRAINT training_participations_reason CHECK (((status = 'nao_realizado'::text) = (reason IS NOT NULL)) AND (char_length(reason) <= 300)),
-    CONSTRAINT training_participations_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.training_courses(event_id) ON DELETE CASCADE,
+    CONSTRAINT training_participations_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.task_events(id) ON DELETE CASCADE,
     CONSTRAINT training_participations_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
     CONSTRAINT training_participations_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
 );
 CREATE INDEX training_participations_associate_idx ON public.training_participations USING btree (associate_id);
 
-CREATE TABLE public.training_actions (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    group_id uuid NOT NULL,
+-- Cursos (eventos das Ações) que atendem a uma necessidade, em ordem de preferência: vários = a escolher; um = o
+-- escolhido; nenhum = a conclusão do nível, ou o curso ainda por achar. `reviewed`: o Editor viu o aviso de inscrição.
+CREATE TABLE public.training_need_events (
+    need_id uuid NOT NULL,
+    event_id uuid NOT NULL,
     associate_id uuid NOT NULL,
-    kind text NOT NULL,
-    title text NOT NULL,
-    line text,
-    branch public.scout_branch,
-    level smallint,
-    year smallint NOT NULL,
-    month smallint,
-    status text DEFAULT 'previsto'::text NOT NULL,
-    reason text,
-    updated_by uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT training_actions_pkey PRIMARY KEY (id),
-    CONSTRAINT training_actions_kind CHECK ((kind = ANY (ARRAY['concluir'::text, 'curso'::text, 'averiguar'::text, 'outra'::text]))),
-    CONSTRAINT training_actions_title CHECK (((char_length(title) >= 2) AND (char_length(title) <= 200))),
-    CONSTRAINT training_actions_target CHECK ((((kind = 'concluir'::text) AND (level IS NOT NULL) AND (((line IS NULL) AND (branch IS NULL) AND (level = 1)) OR ((line IS NOT NULL) AND ((level > 1) OR (line = ANY (ARRAY['formador'::text, 'programa'::text])))))) OR ((kind <> 'concluir'::text) AND (level IS NULL) AND (line IS NULL) AND (branch IS NULL)))),
-    CONSTRAINT training_actions_line CHECK ((line = ANY (ARRAY['escotista'::text, 'dirigente'::text, 'formador'::text, 'programa'::text]))),
-    CONSTRAINT training_actions_branch CHECK (((branch IS NULL) OR ((line = 'escotista'::text) AND (branch::text <> 'adulto'::text)))),
-    CONSTRAINT training_actions_level CHECK (((level >= 1) AND (level <= CASE WHEN (line = 'programa'::text) THEN 2 ELSE 3 END))),
-    CONSTRAINT training_actions_when CHECK (((year >= 2000) AND (year <= 2100) AND ((month IS NULL) OR ((month >= 1) AND (month <= 12))))),
-    CONSTRAINT training_actions_status CHECK ((status = ANY (ARRAY['previsto'::text, 'realizado'::text, 'nao_realizado'::text]))),
-    CONSTRAINT training_actions_reason CHECK (((status = 'nao_realizado'::text) = (reason IS NOT NULL)) AND (char_length(reason) <= 300)),
-    CONSTRAINT training_actions_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
-    CONSTRAINT training_actions_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
+    group_id uuid NOT NULL,
+    "position" smallint DEFAULT 0 NOT NULL,
+    reviewed boolean DEFAULT false NOT NULL,
+    CONSTRAINT training_need_events_pkey PRIMARY KEY (need_id, event_id),
+    CONSTRAINT training_need_events_need_id_fkey FOREIGN KEY (need_id) REFERENCES public.training_needs(id) ON DELETE CASCADE,
+    CONSTRAINT training_need_events_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.task_events(id) ON DELETE CASCADE,
+    CONSTRAINT training_need_events_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE,
+    CONSTRAINT training_need_events_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE
 );
-CREATE INDEX training_actions_group_year_idx ON public.training_actions USING btree (group_id, year);
-CREATE INDEX training_actions_associate_idx ON public.training_actions USING btree (associate_id);
+CREATE INDEX training_need_events_event_idx ON public.training_need_events USING btree (event_id, associate_id);
 
 ALTER TABLE public.training_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_needs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_courses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_participations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.training_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.training_need_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read training profiles" ON public.training_profiles FOR SELECT
   USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training lines" ON public.training_lines FOR SELECT
@@ -26720,13 +26705,12 @@ CREATE POLICY "associates readers read training needs" ON public.training_needs 
   USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training participations" ON public.training_participations FOR SELECT
   USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
-CREATE POLICY "associates readers read training actions" ON public.training_actions FOR SELECT
+CREATE POLICY "associates readers read training need events" ON public.training_need_events FOR SELECT
   USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
--- O diálogo do evento (Ações) também lê o tipo de curso.
-CREATE POLICY "associates and tasks readers read training courses" ON public.training_courses FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) OR (group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[]))));
+CREATE POLICY "associates readers read training courses" ON public.training_courses FOR SELECT
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.training_profiles, public.training_lines, public.training_needs, public.training_courses,
-  public.training_participations, public.training_actions TO authenticated;
+  public.training_participations, public.training_need_events TO authenticated;
 
 --
 -- Name: training_audit; Type: FUNCTION; Schema: public; Owner: -
@@ -26757,6 +26741,20 @@ end;
 $$;
 REVOKE ALL ON FUNCTION public.training_adult_for_edit(p_associate_id uuid) FROM PUBLIC;
 
+-- "escotista lobinho nível 2 · mês 03/2027 · cursos: … (realizado)", para o histórico de alterações.
+CREATE FUNCTION public.training_need_text(p_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select concat_ws(' ', coalesce(n.title, concat_ws(' ', n.line, n.branch, 'nível ' || n.level)),
+    '· mês ' || to_char(n.month, 'MM/YYYY'),
+    '· cursos: ' || (select string_agg(e.title || ' (' || to_char(e.starts_on, 'DD/MM/YYYY') || ')', ', ' order by x.position)
+      from public.training_need_events x join public.task_events e on e.id = x.event_id where x.need_id = n.id),
+    case when n.done then '(realizado)' end)
+  from public.training_needs n where n.id = p_id;
+$$;
+REVOKE ALL ON FUNCTION public.training_need_text(p_id uuid) FROM PUBLIC;
+
 CREATE FUNCTION public.training_adult_snapshot(p_associate_id uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
@@ -26766,23 +26764,29 @@ CREATE FUNCTION public.training_adult_snapshot(p_associate_id uuid) RETURNS json
     'notes', (select p.notes from public.training_profiles p where p.associate_id = p_associate_id),
     'training_lines', coalesce((select jsonb_agg(concat_ws(' ', l.line, l.branch, 'nível ' || l.completed, case when l.course > 0 then 'curso ' || l.course end)
       order by l.position) from public.training_lines l where l.associate_id = p_associate_id), '[]'::jsonb),
-    'training_needs', coalesce((select jsonb_agg(concat_ws(' ', coalesce(n.title, concat_ws(' ', n.line, n.branch, 'nível ' || n.level)), case when n.done then '(realizado)' end)
+    'training_needs', coalesce((select jsonb_agg(public.training_need_text(n.id)
       order by n.position) from public.training_needs n where n.associate_id = p_associate_id), '[]'::jsonb));
 $$;
 REVOKE ALL ON FUNCTION public.training_adult_snapshot(p_associate_id uuid) FROM PUBLIC;
 
 --
 -- Name: training_adult_save; Type: FUNCTION; Schema: public; Owner: -
--- Grava de uma vez APF, observação, situação por linha/ramo e necessidades (as listas substituem as anteriores).
+-- Grava de uma vez APF, observação, situação por linha/ramo e necessidades (as listas substituem as anteriores; a
+-- necessidade com `id` é a mesma, e sem `month` ou `events` mantém os que tinha). `p_version` = o `updated_at` do plano
+-- que a pessoa viu ('' = sem registro): se mudou desde então, recusa em vez de gravar por cima.
 --
 
-CREATE FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb) RETURNS void
+CREATE FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb, p_version text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare a public.associates%rowtype; before jsonb; after jsonb;
+declare a public.associates%rowtype; before jsonb; after jsonb; item jsonb; ord bigint; v_need uuid;
 begin
   a := public.training_adult_for_edit(p_associate_id);
+  if p_version is not null
+     and p_version <> coalesce((select p.updated_at::text from public.training_profiles p where p.associate_id = a.id), '') then
+    raise exception 'formacao_mudou';
+  end if;
   if p_advisor_id = a.id then raise exception 'apf_de_si_mesmo'; end if;
   if p_advisor_id is not null and not exists (
     select 1 from public.associates x where x.id = p_advisor_id and x.group_id = a.group_id and x.branch = 'adulto' and x.deletion_due_on is null
@@ -26800,14 +26804,30 @@ begin
     select a.id, a.group_id, v->>'line', nullif(v->>'branch', '')::public.scout_branch,
       coalesce((v->>'completed')::smallint, 0), coalesce((v->>'course')::smallint, 0), (o - 1)::smallint
     from jsonb_array_elements(coalesce(p_lines, '[]'::jsonb)) with ordinality x(v, o);
-    delete from public.training_needs where associate_id = a.id;
-    insert into public.training_needs(associate_id, group_id, line, branch, level, title, done, done_on, position)
-    select a.id, a.group_id, nullif(v->>'line', ''), nullif(v->>'branch', '')::public.scout_branch, (v->>'level')::smallint,
-      nullif(trim(coalesce(v->>'title', '')), ''), coalesce((v->>'done')::boolean, false), nullif(v->>'done_on', '')::date, (o - 1)::smallint
-    from jsonb_array_elements(coalesce(p_needs, '[]'::jsonb)) with ordinality x(v, o);
+    delete from public.training_needs n where n.associate_id = a.id and not exists (
+      select 1 from jsonb_array_elements(coalesce(p_needs, '[]'::jsonb)) x where x->>'id' = n.id::text);
+    for item, ord in select x.v, x.o from jsonb_array_elements(coalesce(p_needs, '[]'::jsonb)) with ordinality x(v, o) loop
+      select n.id into v_need from public.training_needs n where n.associate_id = a.id and n.id::text = item->>'id';
+      if v_need is null then
+        insert into public.training_needs(associate_id, group_id, line, branch, level, title, done, done_on, month, position)
+        values (a.id, a.group_id, nullif(item->>'line', ''), nullif(item->>'branch', '')::public.scout_branch, (item->>'level')::smallint,
+          nullif(trim(coalesce(item->>'title', '')), ''), coalesce((item->>'done')::boolean, false), nullif(item->>'done_on', '')::date,
+          nullif(item->>'month', '')::date, (ord - 1)::smallint)
+        returning id into v_need;
+      else
+        update public.training_needs set line = nullif(item->>'line', ''), branch = nullif(item->>'branch', '')::public.scout_branch,
+          level = (item->>'level')::smallint, title = nullif(trim(coalesce(item->>'title', '')), ''),
+          done = coalesce((item->>'done')::boolean, false), done_on = nullif(item->>'done_on', '')::date,
+          month = case when item ? 'month' then nullif(item->>'month', '')::date else month end, position = (ord - 1)::smallint
+        where id = v_need;
+      end if;
+      if item ? 'events' then
+        perform public.training_need_events_write(v_need, array(select jsonb_array_elements_text(item->'events')::uuid));
+      end if;
+    end loop;
   exception
     when unique_violation then raise exception 'linha_de_formacao_repetida';
-    when check_violation or invalid_text_representation or not_null_violation then raise exception 'situacao_formativa_invalida';
+    when check_violation or invalid_text_representation or not_null_violation or invalid_datetime_format or datetime_field_overflow then raise exception 'situacao_formativa_invalida';
   end;
   after := public.training_adult_snapshot(a.id);
   if before is distinct from after then
@@ -26815,10 +26835,10 @@ begin
   end if;
 end;
 $$;
-REVOKE ALL ON FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb, p_version text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.training_adult_save(p_associate_id uuid, p_advisor_id uuid, p_notes text, p_lines jsonb, p_needs jsonb, p_version text) TO authenticated;
 
--- Tira do plano o que foi registrado do adulto (APF, situação e necessidades); cursos e ações ficam.
+-- Tira do plano o que foi registrado do adulto (APF, situação e necessidades); os cursos ficam.
 CREATE FUNCTION public.training_adult_remove(p_associate_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
@@ -26838,76 +26858,51 @@ $$;
 REVOKE ALL ON FUNCTION public.training_adult_remove(p_associate_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.training_adult_remove(p_associate_id uuid) TO authenticated;
 
--- Um curso com participação realizada não deixa de ser curso nem sai com o evento (o grupo inteiro pode ser apagado).
+-- O evento é um curso de formação quando o órgão dele é de cursos.
+CREATE FUNCTION public.training_course_event(p_event_id uuid) RETURNS public.task_events
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select e.* from public.task_events e join public.task_organizers o on o.id = e.organizer_id where e.id = p_event_id and o.courses;
+$$;
+REVOKE ALL ON FUNCTION public.training_course_event(p_event_id uuid) FROM PUBLIC;
+
+-- Um curso com participação realizada não sai com o evento nem vai para um órgão que não é de cursos (o grupo inteiro
+-- pode ser apagado).
 CREATE FUNCTION public.training_courses_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
 begin
-  if exists (select 1 from public.groups where id = old.group_id)
-     and exists (select 1 from public.training_participations where event_id = old.event_id and status = 'realizado') then
+  if (tg_op = 'DELETE' or not exists (select 1 from public.task_organizers where id = new.organizer_id and courses))
+     and exists (select 1 from public.groups where id = old.group_id)
+     and exists (select 1 from public.training_participations where event_id = old.id and status = 'realizado') then
     raise exception 'curso_com_participacao_realizada';
   end if;
-  return old;
+  return case when tg_op = 'DELETE' then old else new end;
 end;
 $$;
 REVOKE ALL ON FUNCTION public.training_courses_guard() FROM PUBLIC;
-CREATE TRIGGER training_courses_guard BEFORE DELETE ON public.training_courses FOR EACH ROW EXECUTE FUNCTION public.training_courses_guard();
-
---
--- Name: training_course_set; Type: FUNCTION; Schema: public; Owner: -
--- Quem edita o evento (Ações) diz que ele é um curso e de quê; sem categoria, deixa de ser.
---
-
-CREATE FUNCTION public.training_course_set(p_event_id uuid, p_category text, p_line text, p_branch text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare e public.task_events%rowtype; old public.training_courses%rowtype; cat text := nullif(p_category, ''); before jsonb; after jsonb;
-begin
-  e := public.task_event_for_edit(p_event_id);
-  select * into old from public.training_courses where event_id = e.id for update;
-  if cat is null then
-    if old.event_id is null then return; end if;
-    delete from public.training_courses where event_id = e.id;
-  else
-    if old.event_id is not null and old.category = cat and old.line is not distinct from nullif(p_line, '')
-       and old.branch::text is not distinct from nullif(p_branch, '') then
-      return;
-    end if;
-    begin
-      insert into public.training_courses(event_id, group_id, category, line, branch, updated_by)
-      values (e.id, e.group_id, cat, nullif(p_line, ''), nullif(p_branch, '')::public.scout_branch, auth.uid())
-      on conflict (event_id) do update
-        set category = excluded.category, line = excluded.line, branch = excluded.branch, updated_by = excluded.updated_by, updated_at = now();
-    exception when check_violation or invalid_text_representation then raise exception 'curso_de_formacao_invalido';
-    end;
-    after := jsonb_build_object('training_category', cat, 'training_line', nullif(p_line, ''), 'branch', nullif(p_branch, ''));
-  end if;
-  if old.event_id is not null then
-    before := jsonb_build_object('training_category', old.category, 'training_line', old.line, 'branch', old.branch);
-  end if;
-  perform public.training_audit(e.group_id, 'training.course_set', 'task_event', e.id,
-    jsonb_build_object('name', e.title, 'before', before, 'after', after));
-end;
-$$;
-REVOKE ALL ON FUNCTION public.training_course_set(p_event_id uuid, p_category text, p_line text, p_branch text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.training_course_set(p_event_id uuid, p_category text, p_line text, p_branch text) TO authenticated;
+CREATE TRIGGER training_courses_guard BEFORE DELETE OR UPDATE OF organizer_id ON public.task_events FOR EACH ROW EXECUTE FUNCTION public.training_courses_guard();
 
 CREATE FUNCTION public.training_course_price_set(p_event_id uuid, p_price_cents integer) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare c public.training_courses%rowtype;
+declare e public.task_events%rowtype; before integer;
 begin
-  select * into c from public.training_courses where event_id = p_event_id for update;
-  if c.event_id is null or not public.can_manage_associates(c.group_id) then raise exception 'sem_permissao_formacao'; end if;
+  e := public.training_course_event(p_event_id);
+  if e.id is null or not public.can_manage_associates(e.group_id) then raise exception 'sem_permissao_formacao'; end if;
   if p_price_cents < 0 or p_price_cents > 100000000 then raise exception 'curso_de_formacao_invalido'; end if;
-  if c.price_cents is not distinct from p_price_cents then return; end if;
-  update public.training_courses set price_cents = p_price_cents, updated_by = auth.uid(), updated_at = now() where event_id = c.event_id;
-  perform public.training_audit(c.group_id, 'training.price_set', 'task_event', c.event_id, jsonb_build_object(
-    'name', (select title from public.task_events where id = c.event_id),
-    'before', jsonb_build_object('price_cents', c.price_cents), 'after', jsonb_build_object('price_cents', p_price_cents)));
+  select price_cents into before from public.training_courses where event_id = e.id for update;
+  if before is not distinct from p_price_cents then return; end if;
+  insert into public.training_courses(event_id, group_id, price_cents, updated_by)
+  values (e.id, e.group_id, p_price_cents, auth.uid())
+  on conflict (event_id) do update
+    set price_cents = excluded.price_cents, updated_by = excluded.updated_by, updated_at = now();
+  perform public.training_audit(e.group_id, 'training.price_set', 'task_event', e.id, jsonb_build_object(
+    'name', e.title,
+    'before', jsonb_build_object('price_cents', before), 'after', jsonb_build_object('price_cents', p_price_cents)));
 end;
 $$;
 REVOKE ALL ON FUNCTION public.training_course_price_set(p_event_id uuid, p_price_cents integer) FROM PUBLIC;
@@ -26915,28 +26910,32 @@ GRANT ALL ON FUNCTION public.training_course_price_set(p_event_id uuid, p_price_
 
 --
 -- Name: training_participation_set; Type: FUNCTION; Schema: public; Owner: -
--- Situação e custeio de uma pessoa no curso. Só de quem está na lista do evento, ou de quem já tinha registro.
+-- Situação e custeio de uma pessoa no curso: quem está na lista do evento, escolheu o curso numa necessidade ou já
+-- tinha registro.
 --
 
 CREATE FUNCTION public.training_participation_set(p_event_id uuid, p_associate_id uuid, p_status text, p_reason text, p_funded boolean) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare c public.training_courses%rowtype; old public.training_participations%rowtype; why text := nullif(trim(coalesce(p_reason, '')), '');
+declare e public.task_events%rowtype; old public.training_participations%rowtype; why text := nullif(trim(coalesce(p_reason, '')), '');
 begin
-  select * into c from public.training_courses where event_id = p_event_id;
-  if c.event_id is null or not public.can_manage_associates(c.group_id) then raise exception 'sem_permissao_formacao'; end if;
+  e := public.training_course_event(p_event_id);
+  if e.id is null or not public.can_manage_associates(e.group_id) then raise exception 'sem_permissao_formacao'; end if;
   if p_status is null or p_status <> all (array['previsto', 'inscrito', 'realizado', 'nao_realizado']) then
     raise exception 'situacao_de_curso_invalida';
   end if;
   if p_status <> 'nao_realizado' then why := null;
   elsif why is null or char_length(why) > 300 then raise exception 'informe_por_que_nao_realizou';
   end if;
-  select * into old from public.training_participations where event_id = c.event_id and associate_id = p_associate_id for update;
+  select * into old from public.training_participations where event_id = e.id and associate_id = p_associate_id for update;
   if old.event_id is null and not exists (
     select 1 from public.task_people p join public.tasks t on t.id = p.task_id
     join public.associates a on a.id = p.associate_id and a.deletion_due_on is null
-    where t.event_id = c.event_id and t.kind = 'evento' and p.associate_id = p_associate_id
+    where t.event_id = e.id and t.kind = 'evento' and p.associate_id = p_associate_id
+  ) and not exists (
+    select 1 from public.training_need_events x join public.associates a on a.id = x.associate_id and a.deletion_due_on is null
+    where x.event_id = e.id and x.associate_id = p_associate_id
   ) then
     raise exception 'pessoa_fora_do_curso';
   end if;
@@ -26944,11 +26943,11 @@ begin
     return;
   end if;
   insert into public.training_participations(event_id, associate_id, group_id, status, reason, funded, updated_by)
-  values (c.event_id, p_associate_id, c.group_id, p_status, why, coalesce(p_funded, false), auth.uid())
+  values (e.id, p_associate_id, e.group_id, p_status, why, coalesce(p_funded, false), auth.uid())
   on conflict (event_id, associate_id) do update
     set status = excluded.status, reason = excluded.reason, funded = excluded.funded, updated_by = excluded.updated_by, updated_at = now();
-  perform public.training_audit(c.group_id, 'training.participation_set', 'associate', p_associate_id, jsonb_build_object(
-    'course', (select title from public.task_events where id = c.event_id),
+  perform public.training_audit(e.group_id, 'training.participation_set', 'associate', p_associate_id, jsonb_build_object(
+    'course', e.title,
     'before', jsonb_build_object('training_status', coalesce(old.status, 'previsto'), 'reason', old.reason, 'funded', coalesce(old.funded, false)),
     'after', jsonb_build_object('training_status', p_status, 'reason', why, 'funded', coalesce(p_funded, false))));
 end;
@@ -26956,101 +26955,129 @@ $$;
 REVOKE ALL ON FUNCTION public.training_participation_set(p_event_id uuid, p_associate_id uuid, p_status text, p_reason text, p_funded boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.training_participation_set(p_event_id uuid, p_associate_id uuid, p_status text, p_reason text, p_funded boolean) TO authenticated;
 
-CREATE FUNCTION public.training_action_snapshot(p_id uuid) RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select jsonb_build_object('title', x.title, 'year', x.year, 'month', x.month, 'training_status', x.status, 'reason', x.reason)
-  from public.training_actions x where x.id = p_id;
-$$;
-REVOKE ALL ON FUNCTION public.training_action_snapshot(p_id uuid) FROM PUBLIC;
-
-CREATE FUNCTION public.training_action_save(p_id uuid, p_associate_id uuid, p_kind text, p_title text, p_line text, p_branch text, p_level integer, p_year integer, p_month integer) RETURNS uuid
+-- Cursos que atendem à necessidade, na ordem dada (uso interno). Só eventos de órgãos de cursos do mesmo grupo.
+CREATE FUNCTION public.training_need_events_write(p_need_id uuid, p_event_ids uuid[]) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare a public.associates%rowtype; saved uuid := p_id; before jsonb;
+declare n public.training_needs%rowtype; list uuid[] := coalesce(p_event_ids, '{}');
 begin
-  a := public.training_adult_for_edit(p_associate_id);
-  begin
-    if p_id is null then
-      insert into public.training_actions(group_id, associate_id, kind, title, line, branch, level, year, month, updated_by)
-      values (a.group_id, a.id, p_kind, trim(p_title), nullif(p_line, ''), nullif(p_branch, '')::public.scout_branch, p_level, p_year, p_month, auth.uid())
-      returning id into saved;
-    else
-      if not exists (select 1 from public.training_actions where id = p_id and associate_id = a.id) then
-        raise exception 'acao_de_formacao_nao_encontrada';
-      end if;
-      before := public.training_action_snapshot(p_id);
-      update public.training_actions set kind = p_kind, title = trim(p_title), line = nullif(p_line, ''),
-        branch = nullif(p_branch, '')::public.scout_branch, level = p_level, year = p_year, month = p_month,
-        updated_by = auth.uid(), updated_at = now()
-      where id = p_id;
-    end if;
-  exception when check_violation or invalid_text_representation or not_null_violation then raise exception 'acao_de_formacao_invalida';
-  end;
-  perform public.training_audit(a.group_id, 'training.action_saved', 'associate', a.id,
-    jsonb_build_object('before', before, 'after', public.training_action_snapshot(saved)));
-  return saved;
-end;
-$$;
-REVOKE ALL ON FUNCTION public.training_action_save(p_id uuid, p_associate_id uuid, p_kind text, p_title text, p_line text, p_branch text, p_level integer, p_year integer, p_month integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.training_action_save(p_id uuid, p_associate_id uuid, p_kind text, p_title text, p_line text, p_branch text, p_level integer, p_year integer, p_month integer) TO authenticated;
-
-CREATE FUNCTION public.training_action_status_set(p_id uuid, p_status text, p_reason text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare x public.training_actions%rowtype; before jsonb; why text := nullif(trim(coalesce(p_reason, '')), '');
-begin
-  select * into x from public.training_actions where id = p_id for update;
-  if x.id is null or not public.can_manage_associates(x.group_id) then raise exception 'acao_de_formacao_nao_encontrada'; end if;
-  if p_status is null or p_status <> all (array['previsto', 'realizado', 'nao_realizado']) then raise exception 'situacao_de_curso_invalida'; end if;
-  if p_status <> 'nao_realizado' then why := null;
-  elsif why is null or char_length(why) > 300 then raise exception 'informe_por_que_nao_realizou';
+  select * into n from public.training_needs where id = p_need_id;
+  if cardinality(list) > 10 or exists (
+    select 1 from unnest(list) x where not exists (
+      select 1 from public.task_events e join public.task_organizers o on o.id = e.organizer_id and o.courses
+      where e.id = x and e.group_id = n.group_id)
+  ) then
+    raise exception 'cursos_da_necessidade_invalidos';
   end if;
-  if x.status = p_status and x.reason is not distinct from why then return; end if;
-  before := public.training_action_snapshot(x.id);
-  update public.training_actions set status = p_status, reason = why, updated_by = auth.uid(), updated_at = now() where id = x.id;
-  perform public.training_audit(x.group_id, 'training.action_status', 'associate', x.associate_id,
-    jsonb_build_object('before', before, 'after', public.training_action_snapshot(x.id)));
+  delete from public.training_need_events where need_id = n.id and event_id <> all(list);
+  insert into public.training_need_events(need_id, event_id, associate_id, group_id, position)
+  select n.id, x.event_id, n.associate_id, n.group_id, (min(x.o) - 1)::smallint
+  from unnest(list) with ordinality x(event_id, o) group by x.event_id
+  on conflict (need_id, event_id) do update set position = excluded.position;
 end;
 $$;
-REVOKE ALL ON FUNCTION public.training_action_status_set(p_id uuid, p_status text, p_reason text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.training_action_status_set(p_id uuid, p_status text, p_reason text) TO authenticated;
+REVOKE ALL ON FUNCTION public.training_need_events_write(p_need_id uuid, p_event_ids uuid[]) FROM PUBLIC;
 
-CREATE FUNCTION public.training_action_delete(p_id uuid) RETURNS void
+-- A necessidade que o Editor do Associados pode alterar (com trava no adulto); marca o plano da pessoa como mudado.
+CREATE FUNCTION public.training_need_for_edit(p_need_id uuid) RETURNS public.training_needs
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare x public.training_actions%rowtype; before jsonb;
+declare n public.training_needs%rowtype;
 begin
-  select * into x from public.training_actions where id = p_id for update;
-  if x.id is null or not public.can_manage_associates(x.group_id) then raise exception 'acao_de_formacao_nao_encontrada'; end if;
-  before := public.training_action_snapshot(x.id);
-  delete from public.training_actions where id = x.id;
-  perform public.training_audit(x.group_id, 'training.action_deleted', 'associate', x.associate_id, jsonb_build_object('before', before));
+  select * into n from public.training_needs where id = p_need_id;
+  if n.id is null then raise exception 'necessidade_nao_encontrada'; end if;
+  perform public.training_adult_for_edit(n.associate_id);
+  select * into n from public.training_needs where id = p_need_id for update;
+  if n.id is null then raise exception 'necessidade_nao_encontrada'; end if;
+  insert into public.training_profiles(associate_id, group_id, updated_by) values (n.associate_id, n.group_id, auth.uid())
+  on conflict (associate_id) do update set updated_by = excluded.updated_by, updated_at = now();
+  return n;
 end;
 $$;
-REVOKE ALL ON FUNCTION public.training_action_delete(p_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.training_action_delete(p_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.training_need_for_edit(p_need_id uuid) FROM PUBLIC;
 
 --
--- Name: training_year; Type: FUNCTION; Schema: public; Owner: -
--- Cursos do ano com as pessoas, para quem lê o Associados mesmo sem acesso às Ações. A pessoa vem da lista do evento
--- (sem registro = previsto) ou, se saiu dela, do registro que deixou de ser só previsto.
+-- Name: training_need_plan; Type: FUNCTION; Schema: public; Owner: -
+-- Com quais cursos a necessidade é atendida (em ordem de preferência) e em que mês acompanhar.
 --
 
-CREATE FUNCTION public.training_year(p_group_id uuid, p_year integer) RETURNS jsonb
+CREATE FUNCTION public.training_need_plan(p_need_id uuid, p_event_ids uuid[], p_month date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n public.training_needs%rowtype; before text; after text;
+begin
+  n := public.training_need_for_edit(p_need_id);
+  before := public.training_need_text(n.id);
+  update public.training_needs set month = date_trunc('month', p_month)::date where id = n.id;
+  perform public.training_need_events_write(n.id, p_event_ids);
+  after := public.training_need_text(n.id);
+  if before is distinct from after then
+    perform public.training_audit(n.group_id, 'training.need_planned', 'associate', n.associate_id,
+      jsonb_build_object('before', jsonb_build_object('training_need', before), 'after', jsonb_build_object('training_need', after)));
+  end if;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.training_need_plan(p_need_id uuid, p_event_ids uuid[], p_month date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.training_need_plan(p_need_id uuid, p_event_ids uuid[], p_month date) TO authenticated;
+
+-- Marca a necessidade como realizada hoje, ou desfaz.
+CREATE FUNCTION public.training_need_mark(p_need_id uuid, p_done boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n public.training_needs%rowtype; before text;
+begin
+  n := public.training_need_for_edit(p_need_id);
+  if n.done = coalesce(p_done, false) then return; end if;
+  before := public.training_need_text(n.id);
+  update public.training_needs set done = coalesce(p_done, false), done_on = case when p_done then public.tasks_today() end where id = n.id;
+  perform public.training_audit(n.group_id, 'training.need_marked', 'associate', n.associate_id,
+    jsonb_build_object('before', jsonb_build_object('training_need', before),
+      'after', jsonb_build_object('training_need', public.training_need_text(n.id))));
+end;
+$$;
+REVOKE ALL ON FUNCTION public.training_need_mark(p_need_id uuid, p_done boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.training_need_mark(p_need_id uuid, p_done boolean) TO authenticated;
+
+-- "Está certo assim": o curso escolhido fica sem o aviso de inscrição.
+CREATE FUNCTION public.training_need_reviewed(p_need_id uuid, p_event_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n public.training_needs%rowtype;
+begin
+  n := public.training_need_for_edit(p_need_id);
+  update public.training_need_events set reviewed = true where need_id = n.id and event_id = p_event_id and not reviewed;
+  if found then
+    perform public.training_audit(n.group_id, 'training.need_reviewed', 'associate', n.associate_id,
+      jsonb_build_object('course', (select title from public.task_events where id = p_event_id)));
+  end if;
+end;
+$$;
+REVOKE ALL ON FUNCTION public.training_need_reviewed(p_need_id uuid, p_event_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.training_need_reviewed(p_need_id uuid, p_event_id uuid) TO authenticated;
+
+--
+-- Name: training_courses_of; Type: FUNCTION; Schema: public; Owner: -
+-- Cursos do ano (nulo = de todos) com as pessoas (uso interno). A pessoa vem da lista do evento (sem registro =
+-- previsto) ou do registro dela, se já não é só previsto ou se escolheu o curso numa necessidade em aberto. `tracked`:
+-- o evento tem acompanhamento nas Ações.
+--
+
+CREATE FUNCTION public.training_courses_of(p_group_id uuid, p_year integer) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', e.id, 'title', e.title, 'starts_on', e.starts_on, 'ends_on', e.ends_on, 'location', e.location,
+    'id', e.id, 'title', e.title, 'short', e.short, 'starts_on', e.starts_on, 'ends_on', e.ends_on, 'location', e.location,
     'registration_until', e.registration_until, 'date_pending', 'data' = any(e.pending_fields), 'outcome', e.outcome,
+    'tracked', exists (select 1 from public.tasks t where t.event_id = e.id and t.kind = 'evento'),
     'alternatives', coalesce((select jsonb_agg(jsonb_build_object('starts_on', x.starts_on, 'ends_on', x.ends_on) order by x.starts_on)
       from public.task_event_alternatives x where x.event_id = e.id), '[]'::jsonb),
-    'category', c.category, 'line', c.line, 'branch', c.branch, 'price_cents', c.price_cents,
+    'price_cents', c.price_cents,
     'people', coalesce((select jsonb_agg(jsonb_build_object('associate_id', a.id, 'name', a.name, 'nickname', nullif(a.nickname, ''),
         'status', coalesce(k.status, 'previsto'), 'reason', k.reason, 'funded', coalesce(k.funded, false), 'listed', l.associate_id is not null) order by a.name)
       from public.associates a
@@ -27058,14 +27085,51 @@ CREATE FUNCTION public.training_year(p_group_id uuid, p_year integer) RETURNS js
         where t.event_id = e.id and t.kind = 'evento') l on l.associate_id = a.id
       left join public.training_participations k on k.event_id = e.id and k.associate_id = a.id
       where a.group_id = e.group_id and a.deletion_due_on is null
-        and (l.associate_id is not null or k.status in ('realizado', 'nao_realizado'))), '[]'::jsonb)
+        and (l.associate_id is not null or k.status in ('realizado', 'nao_realizado')
+          or (k.event_id is not null and exists (select 1 from public.training_need_events x
+            join public.training_needs n on n.id = x.need_id and not n.done
+            where x.event_id = e.id and x.associate_id = a.id)))), '[]'::jsonb)
   ) order by e.starts_on, e.title), '[]'::jsonb)
-  from public.training_courses c join public.task_events e on e.id = c.event_id
-  where c.group_id = p_group_id and extract(year from e.starts_on) = p_year
-    and (select public.can_read_associates(p_group_id));
+  from public.task_events e join public.task_organizers o on o.id = e.organizer_id and o.courses
+  left join public.training_courses c on c.event_id = e.id
+  where e.group_id = p_group_id and (p_year is null or extract(year from e.starts_on) = p_year);
+$$;
+REVOKE ALL ON FUNCTION public.training_courses_of(p_group_id uuid, p_year integer) FROM PUBLIC;
+
+-- Os cursos para quem lê o Associados, mesmo sem acesso às Ações.
+CREATE FUNCTION public.training_year(p_group_id uuid, p_year integer) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case when public.can_read_associates(p_group_id) then public.training_courses_of(p_group_id, p_year) else '[]'::jsonb end;
 $$;
 REVOKE ALL ON FUNCTION public.training_year(p_group_id uuid, p_year integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.training_year(p_group_id uuid, p_year integer) TO authenticated;
+
+-- O que o cartão "Plano de formação" da página do mês das Ações precisa, para quem lê as Ações ou o Associados: situação
+-- e necessidades dos adultos e os cursos, sem APF, observações, valores, custeio nem motivos.
+CREATE FUNCTION public.training_board(p_group_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case when public.can_read_tasks(p_group_id) or public.can_read_associates(p_group_id) then jsonb_build_object(
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'nickname', nullif(a.nickname, ''),
+        'lines', coalesce((select jsonb_agg(jsonb_build_object('line', l.line, 'branch', l.branch, 'completed', l.completed, 'course', l.course) order by l.position)
+          from public.training_lines l where l.associate_id = a.id), '[]'::jsonb),
+        'needs', (select jsonb_agg(jsonb_build_object('id', n.id, 'line', n.line, 'branch', n.branch, 'level', n.level, 'title', n.title,
+            'done', n.done, 'done_on', n.done_on, 'month', n.month,
+            'events', coalesce((select jsonb_agg(jsonb_build_object('id', x.event_id, 'reviewed', x.reviewed) order by x.position)
+              from public.training_need_events x where x.need_id = n.id), '[]'::jsonb)) order by n.position)
+          from public.training_needs n where n.associate_id = a.id)) order by a.name)
+      from public.associates a where a.group_id = p_group_id and a.active and a.deletion_due_on is null
+        and exists (select 1 from public.training_needs n where n.associate_id = a.id)), '[]'::jsonb),
+    'courses', coalesce((select jsonb_agg((c - 'price_cents') || jsonb_build_object('people',
+        coalesce((select jsonb_agg(p - 'funded' - 'reason') from jsonb_array_elements(c->'people') p), '[]'::jsonb)))
+      from jsonb_array_elements(public.training_courses_of(p_group_id, null)) c), '[]'::jsonb)
+  ) end;
+$$;
+REVOKE ALL ON FUNCTION public.training_board(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.training_board(p_group_id uuid) TO authenticated;
 
 --
 

@@ -18,6 +18,8 @@ const need = (over: Partial<TrainingNeed>): TrainingNeed => ({
   title: null,
   done: false,
   doneOn: null,
+  month: null,
+  courses: [],
   ...over,
 });
 

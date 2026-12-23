@@ -10,7 +10,7 @@ import { fundingCheck, investment, trainingYearOf, type FundingCheck } from "@/l
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
 
-/** Formação › Investimento: custeio previsto por categoria, com a frequência do ano anterior ao lado de cada um. */
+/** Formação › Investimento: custeio previsto por curso, com a frequência do ano anterior ao lado de cada um. */
 export default async function TrainingInvestmentPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const search = await searchParams;
   const { user, member } = await pageSession();
@@ -44,7 +44,7 @@ export default async function TrainingInvestmentPage({ searchParams }: { searchP
           }
         />
         <SectionCard aria-label={`Investimento em ${year}`}>
-          {data.groups.length ? (
+          {data.courses.length ? (
             <InvestmentTable data={data} checks={checks} year={year} canEdit={member.associates.canReview} />
           ) : (
             <EmptyState

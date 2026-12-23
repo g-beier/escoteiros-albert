@@ -834,12 +834,13 @@ ano;título;início do plano;situação;observação do plano;mês;seção de se
 | `nome curto` (ou `sigla`) |  | texto (até 20) | Nome curto. | Região |
 | `de fora` (ou `externo`) |  | sim/não | Órgão de fora do grupo. Na criação, vazio = não. | sim |
 | `datas especiais` (ou `comemorativo`) |  | sim/não | Só datas comemorativas (nunca riscadas). Na criação, vazio = não. | não |
+| `cursos` |  | sim/não | Os eventos do órgão são cursos de formação de adultos e aparecem em Associados › Formação. Na criação, vazio = não. | não |
 
 Exemplo:
 
 ```csv
-órgão;nome curto;de fora;datas especiais
-Região SC;Região;sim;não
+órgão;nome curto;de fora;datas especiais;cursos
+Região SC;Região;sim;não;não
 ```
 
 ### `acoes-areas.csv`: Ações: áreas (responsáveis por ações)

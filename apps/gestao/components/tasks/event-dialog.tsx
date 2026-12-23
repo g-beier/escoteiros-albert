@@ -21,14 +21,6 @@ import {
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@/components/shell/color-swatches";
-import {
-  categoryHasLine,
-  categoryLabels,
-  COURSE_CATEGORIES,
-  COURSE_LINE_CHOICES,
-  lineKey,
-  lineLabel,
-} from "@/lib/associates/training";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
@@ -109,6 +101,7 @@ export function EventFields({
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
   const organizer = organizers.find((o) => o.id === organizerId);
   const external = organizer?.external ?? false;
+  const courses = organizer?.courses ?? false;
   const [startsOn, setStartsOn] = useState(event?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(event?.endsOn ?? "");
   // outras datas possíveis ("17 ou 24.4"); ao salvar, a mais cedo vira a data do evento
@@ -160,16 +153,10 @@ export function EventFields({
   const automaticFill = ownerColors.length
     ? taskFill(ownerColors, branchOf)
     : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
-  // curso do Plano de formação (Associados): pede o acompanhamento, com as pessoas que vão se inscrever
-  const [trainingCategory, setTrainingCategory] = useState<string>(event?.training?.category ?? "");
-  const [trainingLine, setTrainingLine] = useState(
-    event?.training?.line ? lineKey({ line: event.training.line, branch: event.training.branch }) : "",
-  );
   const [more, setMore] = useState(
     (event?.pendingFields.some((f) => f !== "data") ?? false) ||
       (event?.parts.length ?? 0) > 0 ||
-      Boolean(event?.color) ||
-      Boolean(event?.training),
+      Boolean(event?.color),
   );
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
   const pending = (field: EventPendingField) => event?.pendingFields.includes(field) ?? false;
@@ -180,8 +167,6 @@ export function EventFields({
     organizerId,
     follow: shownFollow ? "evento" : "",
     taskId: task?.id ?? "",
-    trainingCategory,
-    trainingLine: categoryHasLine(trainingCategory) ? trainingLine : "",
   };
 
   return (
@@ -189,7 +174,12 @@ export function EventFields({
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Field id={id("organizer")} name="organizerId" label="Órgão">
+      <Field
+        id={id("organizer")}
+        name="organizerId"
+        label="Órgão"
+        hint={courses ? "Os eventos deste órgão são cursos e aparecem em Associados › Formação." : undefined}
+      >
         <OptionSelect
           id={id("organizer")}
           value={organizerId}
@@ -390,14 +380,14 @@ export function EventFields({
               maxLength={40}
             />
           </Field>
-          {(external || task?.unit === "pessoa" || trainingCategory) && (
+          {(external || task?.unit === "pessoa" || courses) && (
             <Field
               id={id("person")}
               name="person"
               label="Quem vai se inscrever"
               hint={
-                trainingCategory
-                  ? "Selecione os adultos previstos para o curso."
+                courses
+                  ? "Selecione os adultos previstos para o curso; eles aparecem em Associados › Formação."
                   : "Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
               }
               className="sm:col-span-2"
@@ -459,33 +449,6 @@ export function EventFields({
           >
             <Input id={id("location")} name="location" defaultValue={event?.location ?? ""} maxLength={120} />
           </Field>
-          <Field
-            id={id("trainingCategory")}
-            name="trainingCategory"
-            label="Curso de formação de adultos"
-            hint="O curso e quem vai se inscrever aparecem em Associados › Formação."
-          >
-            <OptionSelect
-              id={id("trainingCategory")}
-              value={trainingCategory}
-              onValueChange={(value) => {
-                setTrainingCategory(value);
-                if (value) setFollow(true);
-              }}
-              emptyLabel="Não é curso"
-              options={COURSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabels[c] }))}
-            />
-          </Field>
-          {categoryHasLine(trainingCategory) && (
-            <Field id={id("trainingLine")} name="trainingLine" label="Linha/ramo do curso">
-              <OptionSelect
-                id={id("trainingLine")}
-                value={trainingLine}
-                onValueChange={setTrainingLine}
-                options={COURSE_LINE_CHOICES.map((ref) => ({ value: lineKey(ref), label: lineLabel(ref) }))}
-              />
-            </Field>
-          )}
           <ColorSwatches
             legend="Cor no Calendário"
             className="sm:col-span-2"

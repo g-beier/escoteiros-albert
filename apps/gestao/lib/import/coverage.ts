@@ -59,7 +59,7 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.training_needs": { status: "fora", reason: TRAINING },
   "public.training_courses": { status: "fora", reason: TRAINING },
   "public.training_participations": { status: "fora", reason: TRAINING },
-  "public.training_actions": { status: "fora", reason: TRAINING },
+  "public.training_need_events": { status: "fora", reason: TRAINING },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },

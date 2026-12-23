@@ -23,7 +23,8 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
-  const all = await training.adults(db, groupId, todayISO());
+  const today = todayISO();
+  const [all, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
   const canEdit = member.associates.canReview;
   const groups = groupByAdvisor(all);
   const total = all.filter(inPlan).length;
@@ -59,7 +60,10 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
     <div className="shell">
       <AppHeader current="/associados/formacao/adultos" member={member} />
       <PageBody>
-        <TrainingHeader current="adultos" actions={canEdit && <AddAdultButton adults={all} />}>
+        <TrainingHeader
+          current="adultos"
+          actions={canEdit && <AddAdultButton adults={all} courses={courses} today={today} />}
+        >
           <TrainingFilters
             clearable={["q", "linha", "apf"]}
             selects={[
@@ -94,7 +98,7 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
         </TrainingHeader>
         <SectionCard aria-label="Adultos por APF">
           {shown.length ? (
-            <AdultsTable groups={shown} adults={all} canEdit={canEdit} />
+            <AdultsTable groups={shown} adults={all} courses={courses} today={today} canEdit={canEdit} />
           ) : (
             <EmptyState
               title={total ? "Nenhum adulto com estes filtros." : "Nenhum adulto no plano."}

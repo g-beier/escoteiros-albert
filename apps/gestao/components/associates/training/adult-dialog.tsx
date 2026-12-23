@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { IconPlus, IconX } from "@tabler/icons-react";
+import { IconCalendarEvent, IconPlus, IconX } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
@@ -10,8 +10,7 @@ import { Textarea } from "@geas/ui/components/textarea";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { saveTrainingAdult } from "@/app/(associados)/associados/formacao/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
-import { Field } from "@/components/tasks/fields";
-import { todayISO } from "@/lib/associates/model";
+import { Field, MultiPicker } from "@/components/tasks/fields";
 import {
   inPlan,
   LEVEL_LINE_CHOICES,
@@ -23,10 +22,13 @@ import {
   stepValue,
   suggestLine,
   type TrainingAdult,
+  type TrainingCourse,
   type TrainingLine,
   type TrainingNeed,
 } from "@/lib/associates/training";
+import { monthYearBR } from "@/lib/format";
 import { LinesEditor } from "./lines-editor";
+import { courseOptions, NeedMonthField } from "./plan-dialog";
 
 /** Adultos numa lista de escolha: o nome completo e, ao lado, o apelido; a busca acha pelos dois. */
 export const adultOptions = (adults: TrainingAdult[]) =>
@@ -37,7 +39,16 @@ export const LINE_OPTIONS = LEVEL_LINE_CHOICES.map((ref) => ({ value: lineKey(re
 export const nextLine = (lines: TrainingLine[], step: string, current: string) =>
   stepOf(step)?.needsLine ? (LINE_OPTIONS.some((o) => o.value === current) ? current : suggestLine(lines, step)) : "";
 
-type NeedDraft = { id: string; step: string; line: string; title: string; done: boolean; doneOn: string | null };
+type NeedDraft = {
+  id: string;
+  step: string;
+  line: string;
+  title: string;
+  done: boolean;
+  doneOn: string | null;
+  month: string;
+  events: string[];
+};
 const toDraft = (need: TrainingNeed): NeedDraft => ({
   id: need.id,
   step: need.level ? stepValue(need.line, need.level) : "",
@@ -45,22 +56,41 @@ const toDraft = (need: TrainingNeed): NeedDraft => ({
   title: need.title ?? "",
   done: need.done,
   doneOn: need.doneOn,
+  month: need.month ?? "",
+  events: need.courses.map((c) => c.eventId),
 });
+const planSummary = ({ month, events }: NeedDraft) =>
+  [
+    events.length && `${events.length} ${events.length === 1 ? "curso" : "cursos"}`,
+    month && `${events.length ? "desde " : ""}${monthYearBR(month)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ") || "Cursos e mês";
 
 /**
  * Necessidades: um nível (e a linha/ramo, quando o nível tem mais de uma) ou o nome de um curso escrito à mão; "Já
- * realizado" risca, sem apagar. `lines` = situação da pessoa, para sugerir a linha/ramo.
+ * realizado" risca, sem apagar. "Cursos e mês" abre com quais cursos ela é atendida e quando acompanhar. `lines` =
+ * situação da pessoa, para sugerir a linha/ramo; `first` = ids das que vêm antes (as do curso que acabou de acontecer).
  */
 function NeedsEditor({
   defaultValue,
   titles,
   lines,
+  courses,
+  today,
+  first,
 }: {
   defaultValue: TrainingNeed[];
   titles: string[];
   lines: TrainingLine[];
+  courses: TrainingCourse[];
+  today: string;
+  first: string[];
 }) {
-  const [needs, setNeeds] = useState<NeedDraft[]>(() => defaultValue.map(toDraft));
+  const [needs, setNeeds] = useState<NeedDraft[]>(() =>
+    [...defaultValue].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).map(toDraft),
+  );
+  const [planning, setPlanning] = useState<string | null>(null);
   const update = (id: string, changes: Partial<NeedDraft>) =>
     setNeeds((list) => list.map((n) => (n.id === id ? { ...n, ...changes } : n)));
   const options = [
@@ -74,19 +104,22 @@ function NeedsEditor({
         type="hidden"
         name="needs"
         value={JSON.stringify(
-          needs.map(({ step, line, title, done, doneOn }) => ({
+          needs.map(({ id, step, line, title, done, doneOn, month, events }) => ({
+            id,
             // nível sem linha/ramo: vai a etapa, que o servidor recusa pedindo a linha
             level: step && (stepNeedKey(step, line) || step),
             title,
             done,
             doneOn,
+            month,
+            events,
           })),
         )}
       />
       {needs.map((need, index) => (
         <div
           key={need.id}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
         >
           <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto]">
             <CreatableCombobox
@@ -122,7 +155,7 @@ function NeedsEditor({
             <Checkbox
               checked={need.done}
               onCheckedChange={(v) =>
-                update(need.id, { done: v === true, doneOn: v === true ? (need.doneOn ?? todayISO()) : null })
+                update(need.id, { done: v === true, doneOn: v === true ? (need.doneOn ?? today) : null })
               }
               aria-label={`Necessidade ${index + 1} já realizada`}
             />
@@ -137,6 +170,45 @@ function NeedsEditor({
           >
             <IconX />
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="col-span-full justify-self-start text-muted-foreground"
+            aria-expanded={planning === need.id}
+            aria-label={`Cursos e mês da necessidade ${index + 1}: ${planSummary(need)}`}
+            onClick={() => setPlanning((id) => (id === need.id ? null : need.id))}
+          >
+            <IconCalendarEvent data-icon="inline-start" /> {planSummary(need)}
+          </Button>
+          {planning === need.id && (
+            <div className="col-span-full grid items-start gap-2 rounded-md bg-muted p-2 sm:grid-cols-[minmax(0,1fr)_15.5rem]">
+              <Field
+                id={`need-courses-${need.id}`}
+                name="needCourse"
+                label="Cursos que atendem"
+                className="min-w-0 grid-cols-[minmax(0,1fr)]"
+              >
+                <MultiPicker
+                  id={`need-courses-${need.id}`}
+                  name="needCourse"
+                  options={courseOptions(courses, today, need.events)}
+                  defaultValue={need.events}
+                  placeholder="Buscar curso…"
+                  onChange={(events) => update(need.id, { events })}
+                />
+              </Field>
+              <NeedMonthField
+                id={`need-month-${need.id}`}
+                name="needMonth"
+                month={need.month}
+                onChange={(month) => update(need.id, { month })}
+                courses={courses}
+                selected={need.events}
+                today={today}
+              />
+            </div>
+          )}
         </div>
       ))}
       <Button
@@ -147,7 +219,16 @@ function NeedsEditor({
         onClick={() =>
           setNeeds((list) => [
             ...list,
-            { id: crypto.randomUUID(), step: "", line: "", title: "", done: false, doneOn: null },
+            {
+              id: crypto.randomUUID(),
+              step: "",
+              line: "",
+              title: "",
+              done: false,
+              doneOn: null,
+              month: "",
+              events: [],
+            },
           ])
         }
       >
@@ -161,11 +242,18 @@ function NeedsEditor({
 export function AdultDialog({
   adult,
   adults,
+  courses,
+  today,
+  firstNeeds = [],
   open,
   onOpenChange,
 }: {
   adult?: TrainingAdult;
   adults: TrainingAdult[];
+  courses: TrainingCourse[];
+  today: string;
+  /** Necessidades que vêm antes na lista (as do curso que acabou de ser marcado). */
+  firstNeeds?: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -191,7 +279,7 @@ export function AdultDialog({
       }
       action={saveTrainingAdult}
       submitLabel="Salvar"
-      hidden={{ associateId, advisorId }}
+      hidden={{ associateId, advisorId, version: adult?.version ?? "" }}
     >
       {!adult && (
         <Field id={id("adult")} name="associateId" label="Adulto" className="sm:col-span-2">
@@ -214,7 +302,14 @@ export function AdultDialog({
         />
       </Field>
       <LinesEditor idPrefix={id("lines")} defaultValue={adult?.lines ?? []} onChange={setLines} />
-      <NeedsEditor defaultValue={adult?.needs ?? []} titles={titles} lines={lines} />
+      <NeedsEditor
+        defaultValue={adult?.needs ?? []}
+        titles={titles}
+        lines={lines}
+        courses={courses}
+        today={today}
+        first={firstNeeds}
+      />
       <Field id={id("notes")} name="notes" label="Observação" className="sm:col-span-2">
         <Textarea id={id("notes")} name="notes" rows={2} maxLength={500} defaultValue={adult?.notes ?? ""} />
       </Field>
@@ -222,14 +317,22 @@ export function AdultDialog({
   );
 }
 
-export function AddAdultButton({ adults }: { adults: TrainingAdult[] }) {
+export function AddAdultButton({
+  adults,
+  courses,
+  today,
+}: {
+  adults: TrainingAdult[];
+  courses: TrainingCourse[];
+  today: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button size="lg" onClick={() => setOpen(true)}>
         <IconPlus data-icon="inline-start" /> Incluir adulto
       </Button>
-      {open && <AdultDialog adults={adults} open onOpenChange={setOpen} />}
+      {open && <AdultDialog adults={adults} courses={courses} today={today} open onOpenChange={setOpen} />}
     </>
   );
 }

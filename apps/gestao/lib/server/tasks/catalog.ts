@@ -166,10 +166,11 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
     external: boolean;
     position: number;
     commemorative: boolean;
+    courses: boolean;
   }>(
     db,
     (sql) =>
-      sql`select id, name, short, external, position, commemorative from public.task_organizers
+      sql`select id, name, short, external, position, commemorative, courses from public.task_organizers
           where group_id = ${groupId} order by position, name`,
   );
   return list.map((o) => ({
@@ -179,6 +180,7 @@ export async function organizers(db: Db, groupId: string): Promise<Organizer[]> 
     external: o.external,
     position: Number(o.position),
     commemorative: o.commemorative,
+    courses: o.courses,
   }));
 }
 
@@ -277,7 +279,7 @@ export async function indicators(db: Db): Promise<Indicator[]> {
 export async function saveOrganizer(
   db: Db,
   groupId: string,
-  o: { id: string | null; name: string; short: string; external: boolean; commemorative: boolean },
+  o: { id: string | null; name: string; short: string; external: boolean; commemorative: boolean; courses: boolean },
 ) {
   return rpc(db, "task_organizer_save", {
     p_group_id: groupId,
@@ -286,6 +288,7 @@ export async function saveOrganizer(
     p_short: o.short,
     p_external: o.external,
     p_commemorative: o.commemorative,
+    p_courses: o.courses,
   });
 }
 export const deleteOrganizer = (db: Db, id: string) => rpc(db, "task_organizer_delete", { p_id: id });

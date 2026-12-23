@@ -190,6 +190,7 @@ export function planTaskOrganizers(file: ReadFile, ctx: PlanContext): PlannedFil
       short: str(v, "short") ?? current?.short ?? null,
       external: (v.external as boolean | undefined) ?? current?.external ?? false,
       commemorative: (v.commemorative as boolean | undefined) ?? current?.commemorative ?? false,
+      courses: (v.courses as boolean | undefined) ?? current?.courses ?? false,
     };
     const changes: Change[] = [];
     const compare = compareInto(changes);
@@ -201,6 +202,7 @@ export function planTaskOrganizers(file: ReadFile, ctx: PlanContext): PlannedFil
         yesNo(current.commemorative),
         v.commemorative === undefined ? undefined : yesNo(merged.commemorative),
       );
+      compare("cursos", yesNo(current.courses), v.courses === undefined ? undefined : yesNo(merged.courses));
     }
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
     plan.rows.push({ line: row.line, action, label: merged.name, changes, errors: [], warnings: [] });

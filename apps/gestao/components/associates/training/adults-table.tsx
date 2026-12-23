@@ -23,6 +23,7 @@ import {
   situationLabel,
   type AdvisorGroup,
   type TrainingAdult,
+  type TrainingCourse,
 } from "@/lib/associates/training";
 import { linesColor, needsColor } from "@/lib/associates/training-colors";
 import { AdultDialog } from "./adult-dialog";
@@ -43,10 +44,14 @@ const DATA_CELL = "hidden border-l py-2 text-center lg:table-cell";
 export function AdultsTable({
   groups,
   adults,
+  courses,
+  today,
   canEdit,
 }: {
   groups: AdvisorGroup[];
   adults: TrainingAdult[];
+  courses: TrainingCourse[];
+  today: string;
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState<TrainingAdult | null>(null);
@@ -56,7 +61,7 @@ export function AdultsTable({
   async function remove(adult: TrainingAdult) {
     const confirmed = await confirmAction({
       title: `Apagar os registros de ${upperCaseName(adult.name)}?`,
-      description: "APF, situação formativa e necessidades são apagados. Cursos e ações continuam.",
+      description: "APF, situação formativa e necessidades são apagados. A participação em cursos continua.",
       confirmLabel: "Apagar",
       destructive: true,
     });
@@ -275,6 +280,8 @@ export function AdultsTable({
           key={editing.id}
           adult={editing}
           adults={adults}
+          courses={courses}
+          today={today}
           open
           onOpenChange={(open) => !open && setEditing(null)}
         />

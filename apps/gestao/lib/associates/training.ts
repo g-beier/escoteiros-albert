@@ -1,9 +1,10 @@
 // Plano de formação de adultos (Doc 19): regras puras, compartilhadas pelas telas, pelo PDF e pelo Início. Situação,
-// necessidades e APF são o retrato atual; cursos (eventos de Ações) e ações individuais têm ano.
+// necessidades e APF são o retrato atual; a previsão do ano sai das necessidades (mês e cursos que as atendem) e das pessoas
+// dos cursos, que são eventos das Ações.
 
 import { MONTHS } from "@/lib/finance/export/period";
 import { formatCents } from "@/lib/format";
-import { optionsLabel } from "@/lib/tasks/dates";
+import { addDays, monthOf, monthTitle, optionsLabel } from "@/lib/tasks/dates";
 import { ALL_SCOUT_BRANCHES, branchLabels, SCOUT_BRANCHES, type ScoutBranch } from "./model";
 
 // Linhas e níveis -----------------------------------------------------------------------------------------------------
@@ -105,7 +106,8 @@ export type TrainingStep = {
   name: string;
   label: string;
   detail?: string;
-  major: boolean;
+  /** Conclusão de um nível (o ECF também); o início e os cursos são paradas intermediárias. */
+  major?: boolean;
   done: boolean;
 };
 /**
@@ -113,9 +115,7 @@ export type TrainingStep = {
  * nível anterior por concluir deixa esse nível em aberto no meio do caminho.
  */
 export function trackSteps(line: TrainingLine): TrainingStep[] {
-  const steps: TrainingStep[] = [
-    { value: "0.0", name: "Início, nenhum curso feito", label: "início", major: false, done: true },
-  ];
+  const steps: TrainingStep[] = [{ value: "0.0", name: "Início, nenhum curso feito", label: "início", done: true }];
   for (let level = 1; level <= maxLevel(line.line); level++) {
     const short = levelShort(line.line, level);
     const name = levelName(line.line, level);
@@ -130,7 +130,7 @@ export function trackSteps(line: TrainingLine): TrainingStep[] {
         name: `curso ${name}`,
         label: "curso",
         detail: short,
-        major: false,
+
         done: done || line.course >= level,
       },
       { value: `${level}.0`, name: `nível ${name}`, label: "nível", detail: short, major: true, done },
@@ -155,6 +155,10 @@ export type TrainingNeed = {
   title: string | null;
   done: boolean;
   doneOn: string | null;
+  /** Mês escolhido (1º dia): sem curso, o de fazer; com curso, desde quando acompanhar (`followFrom`). null = sem mês. */
+  month: string | null;
+  /** Eventos das Ações que a atendem, em ordem de preferência; `reviewed` = o aviso de inscrição já foi visto. */
+  courses: { eventId: string; reviewed: boolean }[];
 };
 
 /** "PRE", "INT LOB", "AVA DIR", "CNGA-1" ou o texto do curso. */
@@ -166,9 +170,12 @@ export function needLabel(need: Pick<TrainingNeed, "line" | "branch" | "level" |
     .filter(Boolean)
     .join(" ");
 }
-/** Por extenso: "Intermediário · Escotista · Lobinho", "Preliminar". */
-export const levelChoiceLabel = (target: LevelTarget) =>
-  target.line ? `${levelName(target.line, target.level)} · ${lineLabel(target)}` : levelName("escotista", target.level);
+/** O curso ou nível por extenso: "Intermediário Pioneiro", "Avançado Dirigente", "Preliminar", "CNGA-1" ou o texto. */
+export function needName(need: Pick<TrainingNeed, "line" | "branch" | "level" | "title">): string {
+  if (need.title || !need.level) return need.title ?? "";
+  const of = need.branch ? branchLabels[need.branch] : need.line === "dirigente" ? LINE_LABELS.dirigente : "";
+  return [levelName(need.line ?? "escotista", need.level), of].filter(Boolean).join(" ");
+}
 
 const levelNeedKey = (ref: LineRef, level: number) => `n:${lineKey(ref)}:${level}`;
 const PRELIMINARY = "nivel:1";
@@ -245,6 +252,8 @@ export type TrainingAdult = {
   registered: boolean;
   advisorId: string | null;
   notes: string | null;
+  /** Quando o plano da pessoa mudou por último ('' = sem registro): gravar por cima de outra mudança é recusado. */
+  version: string;
   lines: TrainingLine[];
   needs: TrainingNeed[];
 };
@@ -313,53 +322,7 @@ export function groupByAdvisor(all: TrainingAdult[]): AdvisorGroup[] {
     .sort((a, b) => (!a.advisor ? -1 : !b.advisor ? 1 : a.advisor.name.localeCompare(b.advisor.name, "pt-BR")));
 }
 
-// Cursos e ações do ano -----------------------------------------------------------------------------------------------
-
-export const COURSE_CATEGORIES = [
-  "preliminar",
-  "intermediario",
-  "avancado",
-  "ecf",
-  "cnga1",
-  "cnga2",
-  "cngpe1",
-  "cngpe2",
-  "encontro",
-  "tecnico",
-  "ead",
-] as const;
-export type CourseCategory = (typeof COURSE_CATEGORIES)[number];
-export const isCourseCategory = (value: string): value is CourseCategory =>
-  (COURSE_CATEGORIES as readonly string[]).includes(value);
-export const categoryLabels: Record<CourseCategory, string> = {
-  preliminar: "Preliminar",
-  intermediario: "Intermediário",
-  avancado: "Avançado",
-  ecf: "ECF",
-  cnga1: "CNGA-1",
-  cnga2: "CNGA-2",
-  cngpe1: "CNGPE-1",
-  cngpe2: "CNGPE-2",
-  encontro: "Encontro de Capacitação",
-  tecnico: "Técnico",
-  ead: "EaD",
-};
-/** Só estes têm linha/ramo; o Preliminar é um só para todas. */
-export const categoryHasLine = (category: string) => ["intermediario", "avancado"].includes(category);
-/** O tipo de curso de um evento, como o diálogo de Ações grava. */
-export type CourseRef = {
-  category: CourseCategory;
-  line: "escotista" | "dirigente" | null;
-  branch: ScoutBranch | null;
-};
-export const COURSE_LINE_CHOICES: LineRef[] = [
-  { line: "escotista", branch: null },
-  ...LINE_CHOICES.filter((ref) => ref.line === "escotista" || ref.line === "dirigente"),
-];
-export const courseLabel = (course: CourseRef) =>
-  course.line
-    ? `${categoryLabels[course.category]} · ${lineLabel({ line: course.line, branch: course.branch })}`
-    : categoryLabels[course.category];
+// Cursos e previsão ---------------------------------------------------------------------------------------------------
 
 export const PARTICIPATION_STATUSES = ["previsto", "inscrito", "realizado", "nao_realizado"] as const;
 export type ParticipationStatus = (typeof PARTICIPATION_STATUSES)[number];
@@ -382,9 +345,12 @@ export type CoursePerson = {
   /** Ainda está na lista de pessoas do evento. */
   listed: boolean;
 };
-export type TrainingCourse = CourseRef & {
+/** Evento de um órgão de cursos das Ações. */
+export type TrainingCourse = {
   id: string;
   title: string;
+  /** Nome curto do evento, para campos estreitos. */
+  short: string | null;
   startsOn: string;
   endsOn: string | null;
   location: string | null;
@@ -392,107 +358,305 @@ export type TrainingCourse = CourseRef & {
   datePending: boolean;
   alternatives: { startsOn: string; endsOn: string | null }[];
   canceled: boolean;
+  /** O evento tem acompanhamento (das inscrições) nas Ações. */
+  tracked: boolean;
   priceCents: number | null;
   people: CoursePerson[];
 };
 
-export const ACTION_KINDS = ["concluir", "curso", "averiguar", "outra"] as const;
-export type ActionKind = (typeof ACTION_KINDS)[number];
-export const isActionKind = (value: string): value is ActionKind => (ACTION_KINDS as readonly string[]).includes(value);
-export const actionKindLabels: Record<ActionKind, string> = {
-  concluir: "Concluir nível",
-  curso: "Fazer curso ainda sem data",
-  averiguar: "Averiguar ou decidir",
-  outra: "Outra",
-};
-export type TrainingAction = {
-  id: string;
-  associateId: string;
-  name: string;
-  nickname: string | null;
-  kind: ActionKind;
-  title: string;
-  line: TrainingLineKind | null;
-  branch: ScoutBranch | null;
-  level: number | null;
-  year: number;
-  month: number | null;
-  status: ParticipationStatus;
-  reason: string | null;
-};
-
-/** Uma linha da previsão: uma pessoa num curso, ou uma ação individual. */
-export type ForecastRow = {
-  key: string;
-  associateId: string;
-  name: string;
-  /** Mês 1–12; null = sem mês definido no ano. */
-  month: number | null;
-  /** Para ordenar no mês: a data do curso; as ações sem data vêm antes. */
-  sort: string;
-  status: ParticipationStatus;
-  reason: string | null;
-  late: boolean;
-} & ({ type: "curso"; course: TrainingCourse; person: CoursePerson } | { type: "acao"; action: TrainingAction });
-
 const isOpen = (status: ParticipationStatus) => status === "previsto" || status === "inscrito";
 const lastDay = (course: TrainingCourse) => course.endsOn ?? course.startsOn;
 
-/** Curso terminado com alguém ainda previsto ou inscrito: falta dizer se aconteceu. */
-export const toConfirm = (course: TrainingCourse, person: CoursePerson, today: string) =>
-  !course.canceled && isOpen(person.status) && lastDay(course) < today;
-/** Ação prevista cujo mês (ou ano, sem mês) já passou. */
-export function actionLate(action: TrainingAction, today: string): boolean {
-  const end = action.month ? `${action.year}-${String(action.month).padStart(2, "0")}` : String(action.year);
-  return action.status === "previsto" && end < today.slice(0, end.length);
+/** Sem mês escolhido, o curso começa a ser acompanhado tantos dias antes do prazo das inscrições. */
+export const REGISTRATION_NOTICE_DAYS = 30;
+/**
+ * Desde que mês acompanhar cursos ainda por fazer: o escolhido (`month`), nunca depois do mês do prazo; sem ele, 30 dias
+ * antes do prazo. `limit` = o primeiro prazo: o fim das inscrições ou, se não foi informado, o início do curso.
+ */
+export function followFrom(
+  courses: Pick<TrainingCourse, "registrationUntil" | "startsOn">[],
+  month: string | null,
+): { from: string; limit: string } | null {
+  const limit = courses.map((c) => c.registrationUntil ?? c.startsOn).sort()[0];
+  if (!limit) return null;
+  const last = monthOf(limit);
+  return { limit, from: month ? (month < last ? month : last) : monthOf(addDays(limit, -REGISTRATION_NOTICE_DAYS)) };
 }
 
-export function forecastRows(courses: TrainingCourse[], actions: TrainingAction[], today: string): ForecastRow[] {
-  const rows: ForecastRow[] = [
-    ...actions.map((action): ForecastRow => ({
-      type: "acao",
-      key: action.id,
-      action,
-      associateId: action.associateId,
-      name: action.name,
-      month: action.month,
-      sort: "",
-      status: action.status,
-      reason: action.reason,
-      late: actionLate(action, today),
-    })),
-    ...courses.flatMap((course) =>
-      course.people.map((person): ForecastRow => ({
-        type: "curso",
-        key: `${course.id}:${person.associateId}`,
-        course,
-        person,
-        associateId: person.associateId,
-        name: person.name,
-        month: Number(course.startsOn.slice(5, 7)),
-        sort: course.startsOn,
-        status: person.status,
-        reason: person.reason,
-        late: toConfirm(course, person, today),
-      })),
-    ),
-  ];
-  return rows.sort(
-    (a, b) =>
-      (a.month ?? 13) - (b.month ?? 13) || a.sort.localeCompare(b.sort) || a.name.localeCompare(b.name, "pt-BR"),
+/** Cursos em que ninguém foi previsto: não têm linha na previsão, e a tela os lista à parte. */
+export const coursesWithoutPeople = (courses: TrainingCourse[]) =>
+  courses.filter((c) => !c.canceled && c.people.length === 0);
+
+/** O que a previsão precisa saber de um adulto. */
+export type PlanAdult = Pick<TrainingAdult, "id" | "name" | "nickname" | "lines" | "needs">;
+
+/**
+ * O passo de uma necessidade sai do que está registrado, sem campo próprio: com dois ou mais cursos possíveis, `escolher`;
+ * com um, `curso`; sem nenhum, `concluir` o nível, se o curso já consta na situação, ou `procurar` um curso. As
+ * necessidades em texto sem curso são `livre`.
+ */
+export type PlanKind = "escolher" | "curso" | "concluir" | "procurar" | "livre";
+/** Curso escolhido que ninguém está acompanhando nas Ações, ou em que a pessoa não está na lista. */
+export type PlanIssue = "sem_acompanhamento" | "fora_da_lista";
+export const planIssueLabels: Record<PlanIssue, string> = {
+  sem_acompanhamento: "Curso sem acompanhamento das inscrições",
+  fora_da_lista: "Fora da lista de quem vai se inscrever",
+};
+export type PlanRow = {
+  key: string;
+  associateId: string;
+  name: string;
+  nickname: string | null;
+  kind: PlanKind;
+  text: string;
+  /** 1º dia do mês a que pertence (num curso, o do início dele); null = sem mês. */
+  month: string | null;
+  /** 1º dia do mês em que começa a aparecer no acompanhamento: num curso, antes do prazo das inscrições. */
+  from: string | null;
+  sort: string;
+  /** A necessidade do passo; num curso, todas as que ele atende (nenhuma = só está na lista do evento). */
+  needs: TrainingNeed[];
+  course: TrainingCourse | null;
+  /** Os cursos entre os quais escolher. */
+  options: TrainingCourse[];
+  /**
+   * Escolher até: o fim das inscrições (ou, sem ele, o início) do primeiro dos cursos. Num curso sem inscrição marcada,
+   * o fim das inscrições (null = não informado).
+   */
+  deadline: string | null;
+  status: ParticipationStatus;
+  reason: string | null;
+  funded: boolean;
+  /** Mês em que ficou resolvido (realizado ou não). */
+  closedMonth: string | null;
+  /** O mês (ou o curso, ou o prazo de escolha) passou e nada foi marcado. */
+  late: boolean;
+  issue: PlanIssue | null;
+};
+
+/** O curso da necessidade já consta na situação da pessoa (`concluded`: o próprio nível). */
+export function hasCourseOf(
+  lines: TrainingLine[],
+  { line, branch, level }: Pick<TrainingNeed, "line" | "branch" | "level">,
+  concluded = false,
+): boolean {
+  if (!level) return false;
+  return lines.some(
+    (l) =>
+      (line ? l.line === line && l.branch === branch : l.line === "escotista" || l.line === "dirigente") &&
+      (concluded ? l.completed : Math.max(l.completed, l.course)) >= level,
   );
 }
 
-/** Texto em que a busca procura: nome e apelido da pessoa e o curso ou a ação. */
-export const rowSearchText = (row: ForecastRow) =>
-  row.type === "curso"
-    ? `${row.name} ${row.person.nickname ?? ""} ${row.course.title}`
-    : `${row.name} ${row.action.nickname ?? ""} ${row.action.title}`;
+const compareRows = (a: PlanRow, b: PlanRow) =>
+  (a.month ?? "9999").localeCompare(b.month ?? "9999") ||
+  a.sort.localeCompare(b.sort) ||
+  a.name.localeCompare(b.name, "pt-BR");
+
+/** Todos os passos, de todos os anos: um por necessidade e um por pessoa em cada curso. */
+export function planRows(adults: PlanAdult[], courses: TrainingCourse[], today: string): PlanRow[] {
+  const current = monthOf(today);
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const rows: PlanRow[] = [];
+  /** Curso + pessoa → necessidades que ele atende; `chosen` = é o único que resta. */
+  const linked = new Map<string, { adult: PlanAdult; needs: TrainingNeed[]; chosen: boolean }>();
+
+  for (const adult of adults) {
+    for (const need of adult.needs) {
+      const mine = need.courses.flatMap(({ eventId }) => byId.get(eventId) ?? []);
+      const statusIn = (c: TrainingCourse) => c.people.find((p) => p.associateId === adult.id)?.status ?? "previsto";
+      const done = mine.filter((c) => statusIn(c) === "realizado");
+      const options = mine.filter((c) => !c.canceled && isOpen(statusIn(c)));
+      const base = {
+        key: need.id,
+        associateId: adult.id,
+        name: adult.name,
+        nickname: adult.nickname,
+        sort: "",
+        needs: [need],
+        course: null,
+        options: [] as TrainingCourse[],
+        deadline: null,
+        status: "previsto" as const,
+        reason: null,
+        funded: false,
+        closedMonth: null,
+        issue: null,
+      };
+      for (const course of mine) {
+        const key = `${course.id}:${adult.id}`;
+        const link = linked.get(key) ?? { adult, needs: [], chosen: false };
+        link.needs.push(need);
+        link.chosen ||= !need.done && options.length === 1 && options[0] === course;
+        linked.set(key, link);
+      }
+      if (need.done) {
+        // resolvida por um curso: a linha é a do curso
+        const closed = need.doneOn ? monthOf(need.doneOn) : need.month;
+        if (closed && !done.length)
+          rows.push({
+            ...base,
+            kind: need.title ? "livre" : "concluir",
+            text: need.title ?? `Concluir o nível ${needName(need)}`,
+            month: need.month ?? closed,
+            from: need.month ?? closed,
+            status: "realizado",
+            closedMonth: closed,
+            late: false,
+          });
+        continue;
+      }
+      if (options.length === 1) continue;
+      if (options.length > 1) {
+        const { limit: deadline, from } = followFrom(options, need.month)!;
+        rows.push({
+          ...base,
+          kind: "escolher",
+          text: `Escolher o curso ${needName(need)}: ${options.map((c) => courseDates(c)).join(" ou ")}`,
+          month: need.month ? from : monthOf(deadline),
+          from,
+          options,
+          deadline,
+          late: deadline < today,
+        });
+        continue;
+      }
+      // o mês de antes do curso feito era o de escolher ou de fazer, não o de concluir
+      const lastDone = done
+        .map((c) => monthOf(lastDay(c)))
+        .sort()
+        .at(-1);
+      const month = need.month && lastDone && need.month <= lastDone ? null : need.month;
+      // o nível já consta, ou o curso foi feito e não há nível a concluir (ECF, escritas à mão): falta dar por resolvida
+      const settle =
+        hasCourseOf(adult.lines, need, true) ||
+        (done.length > 0 && (Boolean(need.title) || (need.line === "formador" && need.level === 1)));
+      const kind: PlanKind =
+        settle || need.title ? "livre" : done.length || hasCourseOf(adult.lines, need) ? "concluir" : "procurar";
+      rows.push({
+        ...base,
+        kind,
+        text: settle
+          ? `Confirmar que está resolvida: ${needName(need)}`
+          : kind === "livre"
+            ? needName(need)
+            : kind === "concluir"
+              ? `Concluir o nível ${needName(need)}`
+              : `Escolher o curso ${needName(need)}`,
+        month,
+        from: month,
+        late: month !== null && month < current,
+      });
+    }
+  }
+
+  for (const course of courses) {
+    const people = new Map(course.people.map((p) => [p.associateId, p]));
+    for (const [key, { adult, chosen }] of linked)
+      if (chosen && key.startsWith(`${course.id}:`) && !people.has(adult.id))
+        people.set(adult.id, {
+          associateId: adult.id,
+          name: adult.name,
+          nickname: adult.nickname,
+          status: "previsto",
+          reason: null,
+          funded: false,
+          listed: false,
+        });
+    for (const person of people.values()) {
+      const key = `${course.id}:${person.associateId}`;
+      const link = linked.get(key);
+      // registro antigo num curso que ainda é só uma das opções: a linha é a de escolher
+      if (!person.listed && person.status === "previsto" && !link?.chosen) continue;
+      const open = isOpen(person.status);
+      const past = lastDay(course) < today;
+      const previsto = person.status === "previsto";
+      const chosenMonth = link?.needs
+        .flatMap((n) => (n.month && !n.done ? [n.month] : []))
+        .sort()
+        .at(0);
+      const watched = link?.needs.some((n) => !n.done && n.courses.some((c) => c.eventId === course.id && !c.reviewed));
+      rows.push({
+        key,
+        associateId: person.associateId,
+        name: person.name,
+        nickname: person.nickname,
+        kind: "curso",
+        text: course.title,
+        month: monthOf(course.startsOn),
+        from: followFrom([course], chosenMonth ?? null)!.from,
+        sort: course.startsOn,
+        needs: link?.needs ?? [],
+        course,
+        options: [],
+        deadline: previsto ? course.registrationUntil : null,
+        status: person.status,
+        reason: person.reason,
+        funded: person.funded,
+        closedMonth: open ? null : monthOf(lastDay(course)),
+        late:
+          !course.canceled &&
+          ((open && past) || (previsto && course.registrationUntil !== null && course.registrationUntil < today)),
+        issue:
+          !watched || past || course.canceled || !previsto
+            ? null
+            : !course.tracked
+              ? "sem_acompanhamento"
+              : person.listed
+                ? null
+                : "fora_da_lista",
+      });
+    }
+  }
+  return rows.sort(compareRows);
+}
+
+const isPending = (row: PlanRow) => isOpen(row.status) && !row.course?.canceled;
+
+/**
+ * As linhas de um ano: as dos meses dele; do ano atual em diante, também o que ficou em aberto de anos anteriores e o
+ * que ainda não tem mês.
+ */
+export const yearRows = (rows: PlanRow[], year: number, today: string) =>
+  rows.filter((row) => {
+    const rowYear = row.month && Number(row.month.slice(0, 4));
+    if (rowYear === year) return true;
+    return year >= Number(today.slice(0, 4)) && isPending(row) && (!rowYear || rowYear < year);
+  });
+
+export type MonthRows = { carried: PlanRow[]; current: PlanRow[]; history: PlanRow[] };
+/**
+ * O cartão da página de um mês das Ações, com a regra das ações feitas uma vez: o que é do mês (um curso, desde o
+ * acompanhamento das inscrições até o fim dele; uma escolha, até o prazo); o que ficou em aberto de
+ * meses anteriores, até ser resolvido (e no mês em que foi); e, à parte, o resolvido antes no ano.
+ */
+export function monthRows(rows: PlanRow[], month: string): MonthRows {
+  const result: MonthRows = { carried: [], current: [], history: [] };
+  for (const row of rows) {
+    if (!row.from || row.from > month || row.course?.canceled) continue;
+    const until = row.course
+      ? monthOf(lastDay(row.course))
+      : row.kind === "escolher" && row.deadline
+        ? monthOf(row.deadline)
+        : row.from;
+    if (month <= until) result.current.push(row);
+    else if (isPending(row) || row.closedMonth === month) result.carried.push(row);
+    else if (row.closedMonth && row.closedMonth.slice(0, 4) === month.slice(0, 4) && row.closedMonth < month)
+      result.history.push(row);
+  }
+  return result;
+}
+
+/** Texto em que a busca procura: nome e apelido da pessoa, o passo e a necessidade. */
+export const rowSearchText = (row: PlanRow) =>
+  [row.name, row.nickname, row.text, ...row.needs.map((n) => `${needLabel(n)} ${needName(n)}`)]
+    .filter(Boolean)
+    .join(" ");
 
 /** Totais por situação; os cursos cancelados ficam de fora. */
-export function statusTotals(rows: ForecastRow[]): Record<ParticipationStatus, number> {
+export function statusTotals(rows: PlanRow[]): Record<ParticipationStatus, number> {
   const totals: Record<ParticipationStatus, number> = { previsto: 0, inscrito: 0, realizado: 0, nao_realizado: 0 };
-  for (const row of rows) if (row.type === "acao" || !row.course.canceled) totals[row.status]++;
+  for (const row of rows) if (!row.course?.canceled) totals[row.status]++;
   return totals;
 }
 
@@ -512,20 +676,32 @@ export type ForecastGrouping = (typeof FORECAST_GROUPINGS)[number];
 export const forecastGrouping = (value: string | undefined): ForecastGrouping =>
   (FORECAST_GROUPINGS as readonly string[]).includes(value ?? "") ? (value as ForecastGrouping) : "mes";
 
-export type ForecastGroup = { key: string; title: string; course: TrainingCourse | null; rows: ForecastRow[] };
-/** Linhas em grupos, na ordem da tela: meses (sem mês por último), pessoas de A a Z, ou cursos por data e as ações. */
-export function groupForecast(rows: ForecastRow[], by: ForecastGrouping): ForecastGroup[] {
+export type ForecastGroup = { key: string; title: string; course: TrainingCourse | null; rows: PlanRow[] };
+/**
+ * Linhas em grupos, na ordem da tela: por mês, com os anos anteriores antes e o que não tem mês depois; por pessoa, de A
+ * a Z; ou por curso, em ordem de data, e no fim o que não é um curso escolhido.
+ */
+export function groupForecast(rows: PlanRow[], by: ForecastGrouping, year: number): ForecastGroup[] {
   const groups = new Map<string, ForecastGroup>();
   for (const row of rows) {
-    const course = by === "curso" && row.type === "curso" ? row.course : null;
+    const course = by === "curso" ? row.course : null;
     const [key, title] =
       by === "mes"
-        ? [String(row.month ?? 13), row.month ? MONTHS[row.month - 1]! : "Sem mês definido"]
+        ? !row.month
+          ? ["sem", "Sem mês definido"]
+          : Number(row.month.slice(0, 4)) < year
+            ? ["antes", "Em aberto de anos anteriores"]
+            : [
+                row.month,
+                Number(row.month.slice(0, 4)) === year
+                  ? MONTHS[Number(row.month.slice(5, 7)) - 1]!
+                  : monthTitle(row.month),
+              ]
         : by === "pessoa"
           ? [row.associateId, row.name]
           : course
             ? [course.id, course.title]
-            : ["acoes", "Ações individuais"];
+            : ["outros", "Cursos a escolher e níveis a concluir"];
     if (!groups.has(key)) groups.set(key, { key, title, course, rows: [] });
     groups.get(key)!.rows.push(row);
   }
@@ -546,117 +722,44 @@ export function groupForecast(rows: ForecastRow[], by: ForecastGrouping): Foreca
 export const courseDates = (course: TrainingCourse, year?: number) =>
   optionsLabel([{ startsOn: course.startsOn, endsOn: course.endsOn }, ...course.alternatives], year);
 
-// Proposta ao marcar realizado ----------------------------------------------------------------------------------------
+// Marcas (Inscrito, Realizado, escolha) -------------------------------------------------------------------------------
 
-/** O que foi realizado: um curso, a conclusão de um nível (`ref` null = o Preliminar, de todas as linhas), ou algo que não muda a situação. */
-export type Achievement =
-  { type: "curso"; course: CourseRef } | { type: "nivel"; ref: LineRef | null; level: number } | { type: "nada" };
-
-export function actionAchievement(action: Pick<TrainingAction, "kind" | "line" | "branch" | "level">): Achievement {
-  return action.kind === "concluir" && action.level
-    ? { type: "nivel", ref: action.line && { line: action.line, branch: action.branch }, level: action.level }
-    : { type: "nada" };
-}
-
-const COURSE_TARGETS: Partial<Record<CourseCategory, { lines: TrainingLineKind[]; level: number }>> = {
-  preliminar: { lines: ["escotista", "dirigente"], level: 1 },
-  intermediario: { lines: ["escotista", "dirigente"], level: 2 },
-  avancado: { lines: ["escotista", "dirigente"], level: 3 },
-  cnga1: { lines: ["formador"], level: 2 },
-  cnga2: { lines: ["formador"], level: 3 },
-  cngpe1: { lines: ["programa"], level: 1 },
-  cngpe2: { lines: ["programa"], level: 2 },
+/**
+ * Uma marca da previsão, como a tela e a fila sem sinal a mandam. `curso`: a situação da pessoa no evento; `necessidade`:
+ * "1" = realizada; `escolha`: os cursos que ficam na necessidade (ids separados por vírgula). `base` = o que a pessoa via.
+ */
+export const MARK_KINDS = ["curso", "necessidade", "escolha"] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+export type TrainingMark = {
+  kind: MarkKind;
+  associateId: string;
+  eventId: string;
+  needId: string;
+  value: string;
+  base: string;
 };
-
-/** O ECF não tem nível a concluir depois: participar já é a conclusão. */
-const settled = (done: Achievement): Achievement =>
-  done.type === "curso" && done.course.category === "ecf"
-    ? { type: "nivel", ref: { line: "formador", branch: null }, level: 1 }
-    : done;
-
-/**
- * Nova situação sugerida depois do que foi realizado (a DME confirma ou ajusta). Curso: vira "curso X" nas linhas que
- * ele atende e ainda não o têm; conclusão: vira "nível X". Uma linha/ramo definida que a pessoa não tem é incluída.
- */
-export function proposeLines(lines: TrainingLine[], achieved: Achievement): TrainingLine[] {
-  const done = settled(achieved);
-  if (done.type === "nada") return lines;
-  const target =
-    done.type === "nivel"
-      ? {
-          lines: done.ref ? [done.ref.line] : (["escotista", "dirigente"] as TrainingLineKind[]),
-          level: done.level,
-          branch: done.ref?.branch ?? null,
-          exact: done.ref,
-        }
-      : (() => {
-          const base = COURSE_TARGETS[done.course.category];
-          if (!base) return null;
-          const { line, branch } = done.course;
-          const kinds = line ? [line as TrainingLineKind] : base.lines;
-          const exact: LineRef | null =
-            line === "escotista"
-              ? branch
-                ? { line, branch }
-                : null
-              : kinds.length === 1
-                ? { line: kinds[0]!, branch: null }
-                : null;
-          return { lines: kinds, level: base.level, branch, exact };
-        })();
-  if (!target) return lines;
-  const raise = (l: TrainingLine): TrainingLine => {
-    if (l.completed >= target.level) return l;
-    if (done.type === "nivel") return { ...l, completed: target.level, course: l.course > target.level ? l.course : 0 };
-    return l.course >= target.level ? l : { ...l, course: target.level };
-  };
-  const matches = (l: LineRef) => target.lines.includes(l.line) && (!target.branch || l.branch === target.branch);
-  const next = lines.map((l) => (matches(l) ? raise(l) : l));
-  if (!lines.some(matches) && target.exact && (target.exact.line !== "escotista" || target.exact.branch))
-    next.push(raise({ ...target.exact, completed: 0, course: 0 }));
-  return next;
+export const markKey = (m: Pick<TrainingMark, "kind" | "associateId" | "eventId" | "needId">) =>
+  m.kind === "curso" ? `${m.eventId}:${m.associateId}` : m.needId;
+/** O estado atual da linha, no formato de `value` e `base`. */
+export function rowMark(row: PlanRow): Omit<TrainingMark, "value"> {
+  const need = row.needs[0];
+  const target = { associateId: row.associateId, eventId: row.course?.id ?? "", needId: need?.id ?? "" };
+  if (row.kind === "curso") return { ...target, kind: "curso", base: row.status };
+  if (row.kind === "escolher" || row.kind === "procurar")
+    return { ...target, kind: "escolha", base: (need?.courses ?? []).map((c) => c.eventId).join(",") };
+  return { ...target, kind: "necessidade", base: need?.done ? "1" : "" };
 }
-
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-/**
- * Necessidades em aberto que a realização resolve: na conclusão, a daquele nível e linha; no curso, a escrita com o
- * nome dele. Fazer o curso de um nível não resolve a necessidade do nível, que só termina com a conclusão.
- */
-export function proposeNeeds(needs: TrainingNeed[], achieved: Achievement, title: string): string[] {
-  const done = settled(achieved);
-  return needs
-    .filter((need) => {
-      if (need.done) return false;
-      // palavra inteira: "Mística I" não casa com "Mística II"
-      if (need.title) return ` ${plain(title)} `.includes(` ${plain(need.title)} `);
-      return (
-        done.type === "nivel" &&
-        need.line === (done.ref?.line ?? null) &&
-        need.level === done.level &&
-        (!need.branch || !done.ref?.branch || need.branch === done.ref.branch)
-      );
-    })
-    .map((need) => need.id);
-}
+/** Envio de uma marca: já está assim (reenvio), ninguém mexeu desde então, ou outra pessoa mudou. */
+export const markDecision = ({ base, value }: Pick<TrainingMark, "base" | "value">, current: string) =>
+  current === value ? ("igual" as const) : current === base ? ("gravar" as const) : ("conflito" as const);
+/** Escolher um curso: ficam ele e os que já não são opção (feitos, não realizados, cancelados). */
+export const chooseValue = (row: PlanRow, eventId: string) =>
+  (row.needs[0]?.courses ?? [])
+    .map((c) => c.eventId)
+    .filter((id) => id === eventId || !row.options.some((o) => o.id === id))
+    .join(",");
 
 // Investimento --------------------------------------------------------------------------------------------------------
-
-export const INVESTMENT_GROUPS = [
-  { key: "preliminar", label: "Preliminares", categories: ["preliminar"] },
-  { key: "intermediario", label: "Intermediários", categories: ["intermediario"] },
-  { key: "avancado", label: "Avançados", categories: ["avancado"] },
-  { key: "encontro", label: "Encontros de Capacitação", categories: ["encontro", "ecf"] },
-  { key: "nacional", label: "CNGAs/CNGPEs", categories: ["cnga1", "cnga2", "cngpe1", "cngpe2"] },
-  { key: "tecnico", label: "Técnicos", categories: ["tecnico"] },
-  { key: "ead", label: "EaDs", categories: ["ead"] },
-] as const satisfies readonly { key: string; label: string; categories: readonly CourseCategory[] }[];
 
 export type InvestmentCourse = {
   course: TrainingCourse;
@@ -666,39 +769,28 @@ export type InvestmentCourse = {
   totalCents: number | null;
 };
 export type Investment = {
-  groups: { key: string; label: string; courses: InvestmentCourse[]; funded: number; totalCents: number }[];
+  courses: InvestmentCourse[];
   totalCents: number;
   funded: number;
   /** Cursos com custeados e sem valor: o total está incompleto. */
   missingPrice: number;
 };
 
-/** Custeio por categoria: valor × custeados. Curso cancelado e quem não realizou ficam de fora. */
+/** Custeio por curso, em ordem de data: valor × custeados. Curso cancelado e quem não realizou ficam de fora. */
 export function investment(courses: TrainingCourse[]): Investment {
-  let missingPrice = 0;
-  const groups = INVESTMENT_GROUPS.map(({ key, label, categories }) => {
-    const items = courses
-      .filter((c) => !c.canceled && (categories as readonly string[]).includes(c.category))
-      .map((course): InvestmentCourse => {
-        const people = course.people.filter((p) => p.status !== "nao_realizado");
-        const funded = people.filter((p) => p.funded).length;
-        if (funded && course.priceCents === null) missingPrice++;
-        const totalCents = funded === 0 ? 0 : course.priceCents === null ? null : funded * course.priceCents;
-        return { course, people, funded, totalCents };
-      });
-    return {
-      key,
-      label,
-      courses: items,
-      funded: items.reduce((sum, i) => sum + i.funded, 0),
-      totalCents: items.reduce((sum, i) => sum + (i.totalCents ?? 0), 0),
-    };
-  }).filter((g) => g.courses.length > 0);
+  const items = courses
+    .filter((c) => !c.canceled)
+    .map((course): InvestmentCourse => {
+      const people = course.people.filter((p) => p.status !== "nao_realizado");
+      const funded = people.filter((p) => p.funded).length;
+      const totalCents = funded === 0 ? 0 : course.priceCents === null ? null : funded * course.priceCents;
+      return { course, people, funded, totalCents };
+    });
   return {
-    groups,
-    funded: groups.reduce((sum, g) => sum + g.funded, 0),
-    totalCents: groups.reduce((sum, g) => sum + g.totalCents, 0),
-    missingPrice,
+    courses: items,
+    funded: items.reduce((sum, i) => sum + i.funded, 0),
+    totalCents: items.reduce((sum, i) => sum + (i.totalCents ?? 0), 0),
+    missingPrice: items.filter((i) => i.totalCents === null).length,
   };
 }
 
@@ -713,23 +805,19 @@ export const priceLabel = (cents: number | null) => (cents === null ? "sem valor
 
 // Pendências do Início ------------------------------------------------------------------------------------------------
 
-/** `toConfirm`: cursos terminados e ações vencidas ainda sem dizer se aconteceram, por ano (o ano abre a tela certa). */
-export type TrainingAlerts = { withoutAdvisor: number; toConfirm: { year: number; count: number }[] };
-export function trainingAlerts(
-  adults: TrainingAdult[],
-  courses: TrainingCourse[],
-  actions: TrainingAction[],
-  today: string,
-): TrainingAlerts {
+export type TrainingAlerts = {
+  withoutAdvisor: number;
+  /** Passos cujo mês passou sem marca, de qualquer ano. */
+  late: number;
+  /** Cursos escolhidos sem acompanhamento das inscrições ou com a pessoa fora da lista. */
+  toReview: number;
+};
+export function trainingAlerts(adults: TrainingAdult[], courses: TrainingCourse[], today: string): TrainingAlerts {
   const byId = new Map(adults.map((a) => [a.id, a]));
-  const years = new Map<number, number>();
-  for (const row of forecastRows(courses, actions, today)) {
-    if (!row.late) continue;
-    const year = row.type === "curso" ? Number(row.course.startsOn.slice(0, 4)) : row.action.year;
-    years.set(year, (years.get(year) ?? 0) + 1);
-  }
+  const rows = planRows(adults, courses, today);
   return {
     withoutAdvisor: adults.filter((a) => inPlan(a) && lacksAdvisor(advisorIssues(a, byId))).length,
-    toConfirm: [...years].sort(([a], [b]) => a - b).map(([year, count]) => ({ year, count })),
+    late: rows.filter((row) => row.late).length,
+    toReview: rows.filter((row) => row.issue).length,
   };
 }

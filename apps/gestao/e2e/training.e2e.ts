@@ -3,14 +3,16 @@ import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { ensureInventoryMember, pageAs } from "./support/members";
 
-// Plano de formação (Doc 19), num plano das Ações antigo só deste teste: o curso nasce como evento das Ações com duas
-// pessoas, aparece na Formação, passa por inscrito e realizado (com a proposta de situação e necessidade), o não
-// realizado pede o motivo, o investimento soma o custeio, a Consulta não edita e o PDF abre.
+// Plano de formação (Doc 19), num plano das Ações antigo só deste teste: o curso nasce como evento do órgão Cursos nas
+// Ações, recebe duas pessoas, aparece na Formação, passa por inscrito e realizado (a situação formativa só muda à mão),
+// o não realizado pede o motivo; uma necessidade com dois cursos pede a escolha e depois avisa da inscrição; o cartão do
+// mês das Ações mostra as mesmas linhas; o investimento soma o custeio, a Consulta não edita e o PDF abre.
 test.describe.configure({ mode: "serial" });
 
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 const year = new Date().getUTCFullYear() - 4;
 const COURSE = "E2E Curso Intermediário";
+const OPTIONS = ["E2E Curso Opção A", "E2E Curso Opção B"] as const;
 const [ADVISOR, FIRST, SECOND] = ["E2E Formação Assessora", "E2E Formação Primeira", "E2E Formação Segundo"];
 const NICKNAME = "Zefinha";
 const VIEWER = "e2e.formacao@example.org";
@@ -101,45 +103,60 @@ test("o curso criado nas Ações aparece na Formação com as pessoas", async ({
   const dialog = page.getByRole("dialog", { name: "Novo cadastro" });
   await dialog.getByLabel("Nome do evento").fill(COURSE);
   await dialog.getByLabel("Data (ou início)").fill(`${year}-04-10`);
-  await dialog.getByRole("button", { name: "Mais opções" }).click();
-  await dialog.getByRole("combobox", { name: "Curso de formação de adultos" }).click();
-  await page.getByRole("option", { name: "Intermediário", exact: true }).click();
-  await dialog.getByRole("combobox", { name: "Linha/ramo do curso" }).click();
-  await page.getByRole("option", { name: "Escotista · Lobinho" }).click();
-  // escolher o tipo de curso liga o acompanhamento, que pede nome e responsável
-  await dialog.getByLabel("Nome do acompanhamento").fill(COURSE);
+  // o órgão diz que é um curso: nada mais a preencher; sem ninguém, a Formação o lista à parte
+  await dialog.getByRole("combobox", { name: "Órgão" }).click();
+  await page.getByRole("option", { name: /^Cursos/ }).click();
+  await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto(`/associados/formacao/previsao?ano=${year}`);
+  const alone = page.getByRole("region", { name: "Cursos sem ninguém previsto" });
+  await expect(alone).toContainText(COURSE);
+
+  await alone.getByRole("link", { name: COURSE }).click();
+  // a troca de módulo recarrega a página: repete até o menu responder
+  const start = page.getByRole("menuitem", { name: "Iniciar acompanhamento…" });
+  await expect(async () => {
+    await page.getByRole("button", { name: `Mais ações de ${COURSE}` }).click();
+    await expect(start).toBeVisible({ timeout: 1500 });
+  }).toPass();
+  await start.click();
+  const edit = page.getByRole("dialog");
+  await edit.getByLabel("Nome do acompanhamento").fill(COURSE);
   await pick(page, "Responsáveis", ADVISOR);
   await pick(page, "Quem vai se inscrever", FIRST);
   await pick(page, "Quem vai se inscrever", SECOND);
-  await dialog.getByRole("button", { name: "Cadastrar evento" }).click();
-  await expect(dialog).toHaveCount(0);
+  await edit.getByRole("button", { name: "Salvar" }).click();
+  await expect(edit).toHaveCount(0);
 
   await page.goto(`/associados/formacao/previsao?ano=${year}&agrupar=curso`);
-  await expect(page.getByRole("rowheader", { name: new RegExp(COURSE) })).toContainText("Intermediário");
-  for (const name of [FIRST, SECOND])
-    await expect(page.getByRole("combobox", { name: `Situação de ${upper(name)}` })).toContainText("Previsto");
+  await expect(page.getByRole("rowheader", { name: new RegExp(COURSE) })).toBeVisible();
+  for (const name of [FIRST, SECOND]) await expect(box(page, "Inscrito", name)).not.toBeChecked();
 });
 
-async function setStatus(page: Page, name: string, status: string) {
-  await page.getByRole("combobox", { name: `Situação de ${upper(name)}` }).click();
-  await page.getByRole("option", { name: status, exact: true }).click();
-}
+const box = (page: Page, label: "Inscrito" | "Realizado", name: string, what = COURSE) =>
+  page.getByRole("checkbox", { name: new RegExp(`^${label}: ${upper(name)}: ${what}`) });
 
-test("inscrito, realizado com a proposta confirmada e não realizado com motivo", async ({ page }) => {
+test("inscrito, realizado e a formação atualizada à mão; não realizado com motivo", async ({ page }) => {
   await page.goto(`/associados/formacao/previsao?ano=${year}`);
-  await setStatus(page, FIRST, "Inscrito");
-  await expect(page.getByRole("combobox", { name: `Situação de ${upper(FIRST)}` })).toContainText("Inscrito");
+  await expect(async () => {
+    await box(page, "Inscrito", FIRST).click();
+    await expect(box(page, "Inscrito", FIRST)).toBeChecked({ timeout: 1500 });
+  }).toPass();
+  await expect(box(page, "Realizado", FIRST)).toBeEnabled();
+  await box(page, "Realizado", FIRST).click();
+  await expect(box(page, "Realizado", FIRST)).toBeChecked();
 
-  await setStatus(page, FIRST, "Realizado");
-  const dialog = page.getByRole("dialog", { name: "Marcar como realizado" });
-  await expect(
-    dialog.getByRole("radiogroup", { name: "Escotista · Lobinho" }).getByRole("radio", { name: "curso Intermediário" }),
-  ).toBeChecked();
-  await expect(dialog.getByRole("checkbox", { name: COURSE })).toBeChecked();
-  await dialog.getByRole("button", { name: "Confirmar" }).click();
-  await expect(page.getByText("Realização registrada.")).toBeVisible();
+  // nada mudou sozinho: o atalho abre a ficha do plano, sem sugestão marcada
+  await page.getByRole("button", { name: "Atualizar formação…" }).click();
+  const dialog = page.getByRole("dialog", { name: upper(FIRST) });
+  const track = dialog.getByRole("radiogroup", { name: "Escotista · Lobinho" });
+  await expect(track.getByRole("radio", { name: "nível Preliminar" })).toBeChecked();
+  await track.getByRole("radio", { name: "curso Intermediário" }).click();
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog).toHaveCount(0);
 
-  await setStatus(page, SECOND, "Não realizado");
+  await page.getByRole("button", { name: `Mais ações: ${upper(SECOND)}, ${COURSE}` }).click();
+  await page.getByRole("menuitem", { name: "Não realizado…" }).click();
   const reason = page.getByRole("dialog", { name: "Não realizado" });
   await reason.getByRole("button", { name: "Salvar" }).click();
   await expect(reason.getByText("Informe por que não foi realizado.")).toBeVisible();
@@ -150,7 +167,94 @@ test("inscrito, realizado com a proposta confirmada e não realizado com motivo"
   await page.goto("/associados/formacao/adultos");
   const row = page.getByRole("row", { name: new RegExp(FIRST, "i") });
   await expect(row).toContainText("nível PRE - curso INT");
-  await expect(row.locator("s").first()).toContainText(COURSE);
+  await expect(row.locator("s")).toHaveCount(0);
+});
+
+test("necessidade: escolher entre dois cursos, conferir a inscrição e ver no mês das Ações", async ({ page }) => {
+  // dois cursos futuros só do teste, no mesmo plano
+  psql(`
+    insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on, location, registration_until)
+    select p.group_id, p.id, o.id, x.t, x.d, x.l, x.u from public.task_plans p
+      join public.task_organizers o on o.group_id = p.group_id and o.courses,
+      (values (${literal(OPTIONS[0])}, current_date + 60, 'Sede Fictícia', current_date + 30),
+              (${literal(OPTIONS[1])}, current_date + 90, null, null)) x(t, d, l, u)
+    where p.group_id = ${group} and p.year = ${year};`);
+  await page.goto(`/associados/formacao/previsao?agrupar=pessoa&q=${encodeURIComponent(FIRST)}`);
+  // o curso já consta: sem curso ligado, a necessidade é a conclusão do nível
+  const row = page.getByRole("row", { name: /Concluir o nível Intermediário Lobinho/ });
+  await expect(row).toBeVisible();
+  await expect(async () => {
+    await row.getByRole("button", { name: /^Mais ações/ }).click();
+    await page.getByRole("menuitem", { name: "Planejar…" }).click({ timeout: 1500 });
+  }).toPass();
+  for (const option of OPTIONS) await pick(page, "Cursos que atendem", option);
+  await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const choose = page.getByRole("row", { name: /Escolher o curso Intermediário Lobinho/ });
+  await expect(choose).toContainText("escolher até");
+  await choose.getByRole("button", { name: /^Detalhes de/ }).click();
+  await expect(page.getByText("Sede Fictícia")).toBeVisible();
+  await expect(page.getByText("Prazo das inscrições não informado")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await choose.getByRole("button", { name: /^Escolher curso/ }).click();
+  await page.getByRole("button", { name: new RegExp(OPTIONS[0]) }).click();
+
+  const chosen = page.getByRole("row", { name: new RegExp(OPTIONS[0]) });
+  await expect(chosen).toContainText("Curso sem acompanhamento das inscrições");
+  await chosen.getByRole("button", { name: /^Mais ações/ }).click();
+  await page.getByRole("menuitem", { name: "Está certo assim" }).click();
+  await expect(chosen).not.toContainText("sem acompanhamento");
+
+  // o prazo é daqui a 30 dias: já aparece no mês de hoje, antes do mês do curso, para inscrever a tempo
+  await expect(chosen).toContainText("inscrever até");
+  await expect(chosen).toContainText("acompanhar desde");
+  const thisMonth = psql("select to_char(current_date, 'YYYY-MM');").trim();
+  await page.goto(`/acoes/mes/${thisMonth}`);
+  await expect(page.getByRole("region", { name: "Plano de formação" })).toContainText(OPTIONS[0]);
+
+  // as mesmas linhas no mês das Ações, com o que ficou em aberto de antes; marcar lá vale aqui
+  const month = psql(
+    `select to_char(starts_on, 'YYYY-MM') from public.task_events where title = ${literal(OPTIONS[0])};`,
+  ).trim();
+  await page.goto(`/acoes/mes/${month}`);
+  const card = page.getByRole("region", { name: "Plano de formação" });
+  await expect(card).toContainText(OPTIONS[0]);
+  // sempre a última linha do grupo do DME
+  const dme = page.getByRole("region", { name: "Responsável: DME", exact: true });
+  await expect(dme.getByRole("heading", { level: 3 }).last()).toHaveText("Plano de formação");
+  // a faixa do responsável fica no topo da tela, com respiro, enquanto o grupo rola
+  await page.setViewportSize({ width: 1280, height: 140 });
+  await page.mouse.move(600, 100);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(async () => (await dme.boundingBox())!.y).toBeLessThan(0);
+  expect((await dme.locator("[data-sticky-bar]").boundingBox())!.y).toBeCloseTo(12, 0);
+  // com altura para isso, o título do plano e o cabeçalho da tabela grudam logo abaixo da faixa
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await dme.evaluate((element) => (element.parentElement!.style.marginBottom = "1000px"));
+  await card.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().bottom - 150));
+  expect((await card.locator("[data-training-title]").boundingBox())!.y).toBeCloseTo(48, 0);
+  expect((await card.locator("thead").boundingBox())!.y).toBeCloseTo(92, 0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await expect(async () => {
+    await box(page, "Inscrito", FIRST, OPTIONS[0]).click();
+    await expect(box(page, "Inscrito", FIRST, OPTIONS[0])).toBeChecked({ timeout: 1500 });
+  }).toPass();
+  await expect(box(page, "Realizado", FIRST, OPTIONS[0])).toBeEnabled();
+
+  // sem sinal: vai para a fila e é enviada quando a conexão volta
+  await page.context().setOffline(true);
+  await box(page, "Inscrito", FIRST, OPTIONS[0]).click();
+  await expect(page.getByRole("button", { name: /1 na fila/ })).toBeVisible();
+  await expect(box(page, "Inscrito", FIRST, OPTIONS[0])).not.toBeChecked();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("button", { name: /na fila/ })).toHaveCount(0);
+  expect(
+    psql(
+      `select k.status from public.training_participations k join public.task_events e on e.id = k.event_id where e.title = ${literal(OPTIONS[0])};`,
+    ).trim(),
+  ).toBe("previsto");
 });
 
 test("investimento soma quem o grupo custeia", async ({ page }) => {
@@ -170,9 +274,10 @@ test("investimento soma quem o grupo custeia", async ({ page }) => {
 test("a Consulta lê e não edita; o PDF abre", async ({ page, browser }) => {
   const viewer = await pageAs(browser, VIEWER);
   await viewer.goto(`/associados/formacao/previsao?ano=${year}`);
-  await expect(viewer.getByRole("row", { name: new RegExp(FIRST, "i") })).toContainText("Realizado");
-  await expect(viewer.getByRole("button", { name: "Nova ação" })).toHaveCount(0);
-  await expect(viewer.getByRole("combobox", { name: /^Situação de/ })).toHaveCount(0);
+  await expect(viewer.getByRole("row", { name: new RegExp(FIRST, "i") })).toContainText(COURSE);
+  await expect(box(viewer, "Realizado", FIRST)).toBeChecked();
+  await expect(box(viewer, "Realizado", FIRST)).toBeDisabled();
+  await expect(viewer.getByRole("button", { name: /^Escolher curso/ })).toHaveCount(0);
   await viewer.context().close();
 
   const pdf = await page.request.get(`/associados/relatorios/doc-19?ano=${year}`);

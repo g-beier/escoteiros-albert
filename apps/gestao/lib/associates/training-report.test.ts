@@ -10,6 +10,8 @@ const need = (over: Partial<TrainingNeed>): TrainingNeed => ({
   title: null,
   done: false,
   doneOn: null,
+  month: null,
+  courses: [],
   ...over,
 });
 const adult: TrainingAdult = {
@@ -21,6 +23,7 @@ const adult: TrainingAdult = {
   registered: true,
   advisorId: null,
   notes: null,
+  version: "",
   lines: [],
   needs: [
     need({ line: "escotista", branch: "lobinho", level: 2 }),
@@ -32,7 +35,7 @@ const adult: TrainingAdult = {
 
 describe("Doc 19 em PDF", () => {
   it("põe cada necessidade na coluna do nível, e cursos, ECF e CNGA em Outros", () => {
-    const report = buildTrainingReport({ year: 2027, adults: [adult], courses: [], actions: [], today: "2027-01-01" });
+    const report = buildTrainingReport({ year: 2027, adults: [adult], courses: [], today: "2027-01-01" });
     expect(report.advisors[0]).toMatchObject({ title: "Sem APF", note: null });
     expect(report.advisors[0]!.adults[0]).toMatchObject({ name: "ADULTO FICTÍCIO", issues: [] });
     expect(report.advisors[0]!.adults[0]!.needs).toEqual([

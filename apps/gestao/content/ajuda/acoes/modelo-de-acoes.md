@@ -35,7 +35,7 @@ Uma ação pode ter vários responsáveis. **Só as minhas** inclui ações atri
 
 ## Eventos, órgãos e calendário
 
-O **órgão** identifica quem promove o evento e organiza as linhas do Calendário. Um curso da Região pode ter a Região como órgão, a DME como responsável pelo acompanhamento e os inscritos como pessoas acompanhadas. Um evento pode constar apenas no calendário ou ter preparação ou inscrições acompanhadas. O evento também pode ter prazo de inscrição, datas alternativas ou partes presenciais e a distância.
+O **órgão** identifica quem promove o evento e organiza as linhas do Calendário. Um curso de formação de adultos usa o órgão **Cursos**, mesmo quando é da Região: é o que o leva para o [plano de formação](../associados/plano-de-formacao.md). A DME pode ser a responsável pelo acompanhamento, e os inscritos, as pessoas acompanhadas. Um evento pode constar apenas no calendário ou ter preparação ou inscrições acompanhadas. O evento também pode ter prazo de inscrição, datas alternativas ou partes presenciais e a distância.
 
 A **reserva** vincula uma data e um horário a um espaço da sede. A escala de serviço e o supersábado são referências do mês no plano.
 
