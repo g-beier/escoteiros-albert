@@ -16,7 +16,12 @@ import {
 import * as attendance from "@/lib/server/associates/attendance";
 import * as alerts from "@/lib/server/associates/attendance-alerts";
 import type { AdultCellRef, YouthCellRef } from "@/lib/server/associates/attendance";
-import { associatesEditorOrError } from "@/lib/server/session";
+import { associatesEditorOrError, tasksWriterOrError } from "@/lib/server/session";
+import { tasksContext } from "@/lib/server/tasks/context";
+import * as tasksData from "@/lib/server/tasks/tasks";
+import * as eventsData from "@/lib/server/tasks/events";
+import type { TaskFormContext } from "@/components/tasks/task-dialog";
+import type { EventRow, TaskRow } from "@/lib/tasks/model";
 
 // Frequência (071): a grade grava na hora, célula ou seleção inteira. As marcas não revalidam a página (a grade
 // guarda o estado e a próxima visita lê de novo); lançamentos e sábados sem atividade revalidam.
@@ -72,6 +77,16 @@ export async function setAdultMarks(cells: AdultCellRef[], mark: AdultMark | nul
   return runAction(editor, async ({ db, groupId }) => {
     if (mark !== null && !isAdultMark(mark)) throw new InputError("Marca inválida.");
     await attendance.setAdult(db, groupId, adultCells(cells), mark);
+  });
+}
+
+/** Marca e observação de um adulto num lançamento (a observação acompanha a marca). */
+export async function setAdultNote(cell: AdultCellRef, mark: AdultMark, note: string | null): Promise<ActionResult> {
+  return runAction(editor, async ({ db, groupId }) => {
+    if (!isAdultMark(mark)) throw new InputError("Marca inválida.");
+    if (note !== null && (typeof note !== "string" || note.trim().length > 500))
+      throw new InputError("Escreva até 500 caracteres na observação.");
+    await attendance.setAdultNote(db, groupId, adultCells([cell])[0], mark, note);
   });
 }
 
@@ -191,14 +206,60 @@ export async function acknowledgeAbsences(associateId: string, throughDay: strin
   });
 }
 
-export async function saveSession(id: string | null, day: string, label: string): Promise<ActionResult> {
+function revalidateSessions() {
+  revalidatePath("/associados/frequencia", "layout");
+  revalidatePath("/presenca");
+  revalidatePath("/rapido/presenca");
+  revalidatePath("/");
+}
+
+export async function loadSessionEventEditor(sessionId: string) {
+  let data: { event: EventRow; task: TaskRow | undefined; context: TaskFormContext } | undefined;
+  const result = await runAction(tasksWriterOrError, async (member) => {
+    if (!member.associates.canRead || !UUID.test(sessionId)) throw new InputError("Lançamento inválido.");
+    const [editable] = await attendance.editableSessionEvents(member, [sessionId]);
+    const event = editable ? await eventsData.get(member.db, member.groupId, editable.event_id) : null;
+    if (!event) throw new InputError("Você não pode editar este evento no Ações.");
+    const [ctx, linked] = await Promise.all([
+      tasksContext(member, String(event.planYear)),
+      tasksData.list(member.db, member.groupId, { eventIds: [event.id] }),
+    ]);
+    if (!ctx.plan || ctx.plan.id !== event.planId) throw new InputError("Plano do evento não encontrado.");
+    data = {
+      event,
+      task: linked.find((item) => item.kind === "evento"),
+      context: {
+        plan: ctx.plan,
+        areas: ctx.areas,
+        adults: ctx.adults,
+        sections: ctx.sections,
+        events: ctx.events,
+        organizers: ctx.organizers,
+        today: ctx.today,
+        superSaturdays: ctx.superSaturdays,
+        canManagePlan: member.tasks.canReview,
+      },
+    };
+  });
+  return { ...result, data };
+}
+
+export async function addEventSession(eventId: string): Promise<ActionResult> {
+  return runAction(editor, async ({ db, groupId }) => {
+    if (!UUID.test(eventId)) throw new InputError("Selecione um evento válido.");
+    await attendance.linkSession(db, groupId, eventId, null);
+    revalidateSessions();
+  });
+}
+
+export async function saveSession(id: string | null, day: string | null, label: string): Promise<ActionResult> {
   return runAction(editor, async ({ db, groupId }) => {
     if (id !== null && !UUID.test(id)) throw new InputError("Lançamento inválido.");
-    if (!DATE.test(day)) throw new InputError("Informe a data.");
+    if (day === null ? id === null : !DATE.test(day)) throw new InputError("Informe a data.");
     const clean = label.trim().toLocaleUpperCase("pt-BR");
     if (clean.length > 40) throw new InputError("O rótulo tem no máximo 40 caracteres.");
     await attendance.saveSession(db, groupId, id, day, clean || null);
-    revalidatePath("/associados/frequencia", "layout");
+    revalidateSessions();
   });
 }
 
@@ -208,7 +269,7 @@ export async function moveSession(id: string, target: string, place: "before" | 
     if (!UUID.test(id) || !UUID.test(target)) throw new InputError("Lançamento inválido.");
     if (place !== "before" && place !== "after") throw new InputError("Posição inválida.");
     await attendance.moveSession(db, groupId, id, target, place);
-    revalidatePath("/associados/frequencia", "layout");
+    revalidateSessions();
   });
 }
 
@@ -216,6 +277,6 @@ export async function deleteSession(id: string): Promise<ActionResult> {
   return runAction(editor, async ({ db }) => {
     if (!UUID.test(id)) throw new InputError("Lançamento inválido.");
     await attendance.deleteSession(db, id);
-    revalidatePath("/associados/frequencia", "layout");
+    revalidateSessions();
   });
 }

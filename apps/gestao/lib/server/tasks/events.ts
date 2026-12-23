@@ -1,11 +1,9 @@
 import { isFillColor, type FillColor } from "@/lib/fill-colors";
 import { isCourseCategory, type CourseRef } from "@/lib/associates/training";
 import type { Db } from "@/lib/server/db";
-import { rows, rpc, where } from "@/lib/server/pg/db";
+import { rows, rpc, run, where } from "@/lib/server/pg/db";
 import {
   isEventPendingField,
-  type Attendance,
-  type AttendanceAnswer,
   type Booking,
   type DateOption,
   type EventPart,
@@ -15,7 +13,7 @@ import {
   type EventOutcome,
 } from "@/lib/tasks/model";
 
-// Eventos (do grupo e de outros órgãos), previsão de presença e reservas de espaço (032).
+// Eventos (do grupo e de outros órgãos) e reservas de espaço (032).
 
 type Raw = {
   id: string;
@@ -36,7 +34,6 @@ type Raw = {
   super_saturday: boolean;
   registration_until: string | null;
   link: string | null;
-  attendance: boolean;
   notes: string | null;
   created_by: string | null;
   section_ids: string[];
@@ -75,7 +72,6 @@ const toEvent = (e: Raw): EventRow => ({
   superSaturday: e.super_saturday,
   registrationUntil: e.registration_until,
   link: e.link,
-  attendance: e.attendance,
   notes: e.notes,
   createdBy: e.created_by,
   sectionIds: e.section_ids ?? [],
@@ -130,29 +126,20 @@ export type EventInput = {
   theme: string;
   registrationUntil: string | null;
   link: string;
-  attendance: boolean;
   notes: string;
   sectionIds: string[];
 };
 
-export async function save(db: Db, groupId: string, e: EventInput): Promise<string> {
-  return rpc(db, "task_event_save", {
-    p_group_id: groupId,
-    p_event_id: e.id,
-    p_plan_id: e.planId,
-    p_organizer_id: e.organizerId,
-    p_title: e.title,
-    p_short: e.short,
-    p_starts_on: e.startsOn,
-    p_ends_on: e.endsOn,
-    p_time_text: e.timeText,
-    p_location: e.location,
-    p_theme: e.theme,
-    p_registration_until: e.registrationUntil,
-    p_link: e.link,
-    p_attendance: e.attendance,
-    p_notes: e.notes,
-    p_section_ids: e.sectionIds,
+export async function save(db: Db, groupId: string, e: EventInput, pending: EventPendingField[]): Promise<string> {
+  // A data inicial e seu estado "a definir" precisam chegar juntos à Frequência.
+  return run(db, async (sql) => {
+    const [event] = await sql<{ id: string }[]>`select public.task_event_save(
+      ${groupId}, ${e.id}, ${e.planId}, ${e.organizerId}, ${e.title}, ${e.short},
+      ${e.startsOn}, ${e.endsOn}, ${e.timeText}, ${e.location}, ${e.theme},
+      ${e.registrationUntil}, ${e.link}, ${e.notes}, ${e.sectionIds}::uuid[]
+    ) as id`;
+    await sql`select public.task_pending_set('evento', ${event.id}, ${pending}::text[])`;
+    return event.id;
   });
 }
 
@@ -185,40 +172,6 @@ export const setTraining = (db: Db, id: string, course: CourseRef | null) =>
     p_line: course?.line ?? "",
     p_branch: course?.branch ?? "",
   });
-
-/** Campos a definir de um evento (vazio = tudo definido). */
-export const setPending = (db: Db, id: string, fields: EventPendingField[]) =>
-  rpc(db, "task_pending_set", { p_kind: "evento", p_id: id, p_fields: fields });
-
-// Presença ------------------------------------------------------------------------------------------------------------
-
-export async function attendance(db: Db, groupId: string, eventIds: string[]): Promise<Attendance[]> {
-  if (eventIds.length === 0) return [];
-  const raw = await rows<{
-    event_id: string;
-    associate_id: string;
-    answer: AttendanceAnswer | null;
-    code: string | null;
-  }>(
-    db,
-    (sql) => sql`
-    select event_id, associate_id, answer, code from public.task_attendance
-    where group_id = ${groupId} and event_id = any(${eventIds}::uuid[])`,
-  );
-  return raw.map((a) => ({ eventId: a.event_id, associateId: a.associate_id, answer: a.answer, code: a.code }));
-}
-
-export async function setAttendance(
-  db: Db,
-  a: { eventId: string; associateId: string; answer: AttendanceAnswer | null; code: string | null },
-) {
-  await rpc(db, "task_attendance_set", {
-    p_event_id: a.eventId,
-    p_associate_id: a.associateId,
-    p_answer: a.answer,
-    p_code: a.code,
-  });
-}
 
 // Reservas ------------------------------------------------------------------------------------------------------------
 

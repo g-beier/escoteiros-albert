@@ -35,7 +35,7 @@ describe("importação das Ações", () => {
   it("evento novo e a ação dele no mesmo envio (preparação é lido como evento)", () => {
     const events = read(
       "acoes-eventos.csv",
-      "ano;órgão;evento;nome curto;início;fim;seções;presença\n2027;GEAS;Acampamento Geral;AGG;01/05/2027;02/05/2027;Alcateia;sim\n2027;Distrito;Encontro;;10/04/2027;;;\n",
+      "ano;órgão;evento;nome curto;início;fim;seções\n2027;GEAS;Acampamento Geral;AGG;01/05/2027;02/05/2027;Alcateia\n2027;Distrito;Encontro;;10/04/2027;;\n",
     );
     const list = read(
       "acoes.csv",
@@ -46,7 +46,7 @@ describe("importação das Ações", () => {
     const [ev, ac] = plan.files;
     expect(ev.rows.map((r) => r.action)).toEqual(["nova", "nova"]);
     expect(ev.creations).toEqual(['Novo órgão "Distrito" (de fora do grupo)']);
-    expect(ev.payload[0]).toMatchObject({ organizer: "GEAS", section_ids: ["s1"], attendance: true });
+    expect(ev.payload[0]).toMatchObject({ organizer: "GEAS", section_ids: ["s1"] });
     expect(ac.rows[0].errors).toEqual([]);
     expect(ac.rows[0].action).toBe("nova");
     expect(ac.payload[0]).toMatchObject({
@@ -139,7 +139,6 @@ describe("importação das Ações", () => {
             superSaturday: true,
             registrationUntil: null,
             link: null,
-            attendance: true,
             notes: null,
             importCode: null,
           },

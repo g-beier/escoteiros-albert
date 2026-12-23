@@ -116,6 +116,39 @@ tempo vertical por ano, períodos, estrelas, anotações); `/associados/vida-esc
 anos comum, filtros a entregar, com lacunas, sem período); relatório PDF Doc 14b "Vida escoteira" (promessa, estrelas por ramo,
 total, "Possui lacunas - ver detalhes"). Quem edita: Editor do Associados (Diretoria de Métodos Educativos).
 
+## Frequência e previsão de presença
+
+Substitui as planilhas de controle de frequência dos jovens (Doc 12) e dos adultos (Doc 45). A **frequência**
+(`/associados/frequencia/jovens|adultos`) registra quem esteve; só os Editores do Associados lançam, e quem lê o módulo
+consulta. A **previsão** (`/presenca`, tela comum) registra quem pretende ir; cada adulto responde por si.
+
+| Termo | O que é | No banco |
+|---|---|---|
+| **Marca dos jovens** | `OK`, `F` (falta), `FJ` (falta justificada), `?` (averiguar) e `–` (não estava: não conta falta), por jovem, seção e sábado. Em transição, o jovem aparece nas duas seções; depois da passagem, a linha da seção nova traz o histórico da anterior. | `attendance_youth_marks` |
+| **Sábado sem atividade** | Por seção; não entra nos totais. | `attendance_section_off` |
+| **Lançamento** | Uma linha da grade dos adultos: data e rótulo opcional, em maiúsculas. Pode haver vários na mesma data. | `attendance_sessions` |
+| **Marca dos adultos** | `SIM`, `NÃO` ou `–`; em branco = a confirmar. Aceita observação (até 500 caracteres). | `attendance_adult_marks` |
+| **Evento vinculado** | Lançamento criado de um evento do Ações, em "Eventos". Segue a data do evento; enquanto ela está a definir, a linha mostra "Data a definir" e não aceita marca nem resposta. | `attendance_sessions.event_id`, `attendance_session_link`, trigger `attendance_event_sync` |
+| **Previsão** | `SIM` ou `NÃO`, com observação, por lançamento e adulto; em branco = sem resposta. Nunca preenche nem sugere a frequência. | `attendance_adult_forecasts`, `attendance_forecast_set` |
+| **Para revisar (frequência)** | Marcado à mão na seleção; o padrão é revisado. | `attendance_review_set` |
+| **Para revisar (previsão)** | Quando a data do lançamento muda, cada resposta é mantida e fica para revisar. Responder de novo, igual ou diferente, retira o aviso. | `date_revision`, trigger `attendance_session_date_changed` |
+
+Grades:
+- **Jovens:** pessoas nas linhas, por seção; sábados do período de atividades nas colunas. Cada seção recolhe na própria
+  faixa, e o aparelho lembra. "Total no ano" à direita.
+- **Adultos:** lançamentos nas linhas; adultos nas colunas, sob a faixa da seção (escotistas) ou da primeira área do
+  Ações (os demais), na ordem das áreas e dos membros. O percentual SIM / (SIM + NÃO) fica sob o nome, em vermelho
+  abaixo do destaque configurado, e "Presentes" à direita, por lançamento.
+- **Previsão:** a grade dos adultos, sem percentual e sem "Outros adultos": quem não tem seção nem área não tem coluna
+  nem recebe a pendência.
+
+Quem responde à previsão: o adulto ligado ao acesso (`memberships.associate_id`), com qualquer papel; Administradores do
+Ações ou do Associados respondem por todos, também em lançamentos passados. Todos os usuários do grupo consultam. O
+Início avisa das atividades dos próximos 30 dias sem resposta; no celular, `/rapido/presenca` mostra uma por linha.
+
+Alertas da frequência no Início: sábados passados sem marca, lançamentos de adultos a confirmar e jovens com 3 faltas
+seguidas ou 5 no ano. O OK dado na grade faz as faltas até ali deixarem de contar.
+
 ## Plano de formação de adultos (Doc 19)
 
 `/associados/formacao`, no lugar da planilha Doc 19. Visão macro: o detalhe individual continua no PPF de cada adulto.

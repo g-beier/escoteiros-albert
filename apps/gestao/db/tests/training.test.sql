@@ -20,7 +20,7 @@ select public.task_plan_save(:'gid_a', null, 2031, null, '2030-11-01', 'em_execu
 select id as org from public.task_organizers where group_id = :'gid_a' and name = 'GEAS' \gset
 \set resp '''[{"associate_id": "' :apf '"}]'''
 select public.task_event_save(:'gid_a', null, :'plano', :'org', 'Curso Intermediário', null, '2031-04-10', '2031-04-12',
-  null, null, null, null, null, false, null, '{}') as curso \gset
+  null, null, null, null, null, null, '{}') as curso \gset
 select public.task_save(:'gid_a', null, :'plano', 'evento', 'mensal', 'Curso Intermediário', null, :'curso', '2031-01-01',
   null, null, null, null, null, null, :resp::jsonb, '[]', 'pessoa', false, array[:'adulto', :'apf']::uuid[]) as acao \gset
 

@@ -4,7 +4,14 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
 import { acknowledgeAbsences } from "@/app/(associados)/associados/frequencia/actions";
 import { ABSENCE_STREAK, ABSENCE_TOTAL, type AbsenceCount } from "@/lib/associates/attendance-alerts";
@@ -28,21 +35,27 @@ export function AbsenceFlag({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
   const streak = alert.kind === "seguidas";
   const summary = streak
     ? `${alert.streak} faltas seguidas` + (alert.absences > alert.streak ? `, ${alert.absences} no ano` : "")
     : `${alert.absences} faltas no ano`;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setError("");
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
         render={
           <button
             type="button"
-            tabIndex={-1}
             onMouseDown={(event) => event.stopPropagation()}
             className={cn(
-              "inline-flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-muted",
+              "inline-flex size-5 shrink-0 items-center justify-center rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
               streak ? "text-destructive" : "text-caution",
             )}
           />
@@ -52,47 +65,55 @@ export function AbsenceFlag({
       >
         <IconAlertTriangle className="size-3.5" aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72">
-        <div className="flex flex-col gap-2 text-sm">
-          <p className="m-0 font-semibold">{name}</p>
-          <p
-            className={cn("m-0 flex items-center gap-1.5 font-semibold", streak ? "text-destructive" : "text-caution")}
-          >
-            <IconAlertTriangle className="size-4 shrink-0" aria-hidden />
+      <PopoverContent align="start" className="gap-3">
+        <PopoverHeader>
+          <PopoverTitle>{name}</PopoverTitle>
+          <PopoverDescription className={cn("font-medium", streak ? "text-destructive" : "text-caution")}>
             {summary}
+          </PopoverDescription>
+        </PopoverHeader>
+        <p className="m-0 text-muted-foreground">
+          Última falta em {dayMonth(alert.lastDay)}. O alerta acende com {ABSENCE_STREAK} faltas não justificadas
+          seguidas ou {ABSENCE_TOTAL} no ano.
+        </p>
+        <p className="m-0 text-muted-foreground">
+          {canEdit
+            ? `Ao marcar como visto, as faltas até ${dayMonth(alert.lastDay)} deixam de contar; uma falta nova volta a contar do zero.`
+            : "A DME marca como visto quando já tratou das faltas."}
+        </p>
+        {error && (
+          <p role="alert" className="m-0 text-destructive">
+            {error}
           </p>
-          <p className="m-0 text-xs text-muted-foreground">
-            Última falta em {dayMonth(alert.lastDay)}. O alerta acende com {ABSENCE_STREAK} faltas não justificadas
-            seguidas ou {ABSENCE_TOTAL} no ano.
-          </p>
-          {canEdit ? (
-            <>
-              <p className="m-0 text-xs text-muted-foreground">
-                Com o OK, as faltas até {dayMonth(alert.lastDay)} deixam de contar; uma falta nova volta a contar do
-                zero.
-              </p>
-              <Button
-                size="sm"
-                className="self-end"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
+        )}
+        {canEdit && (
+          <div className="flex flex-row-reverse gap-2">
+            <Button
+              className="pointer-coarse:h-11"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  setError("");
+                  try {
                     const result = await acknowledgeAbsences(associateId, alert.lastDay);
-                    if (result.error) toast.error(result.error);
+                    if (result.error) setError(result.error);
                     else {
-                      toast.success(`Alerta de faltas de ${name} desligado.`);
+                      toast.success(`Alerta de faltas de ${name} marcado como visto.`);
                       setOpen(false);
                     }
-                  })
-                }
-              >
-                {pending ? "Salvando…" : "OK, alerta visto"}
-              </Button>
-            </>
-          ) : (
-            <p className="m-0 text-xs text-muted-foreground">A DME dá o OK quando já tratou das faltas.</p>
-          )}
-        </div>
+                  } catch {
+                    setError("Não foi possível salvar. Confira a conexão e tente de novo.");
+                  }
+                })
+              }
+            >
+              {pending ? "Salvando…" : "Marcar como visto"}
+            </Button>
+            <Button variant="ghost" className="pointer-coarse:h-11" disabled={pending} onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

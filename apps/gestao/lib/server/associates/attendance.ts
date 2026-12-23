@@ -9,7 +9,8 @@ import type {
   YouthMarkRow,
 } from "@/lib/associates/attendance";
 import type { Db } from "@/lib/server/db";
-import { rpc, run } from "@/lib/server/pg/db";
+import type { Member } from "@/lib/server/session";
+import { rows, rpc, run } from "@/lib/server/pg/db";
 
 // Frequência (071): leituras de `attendance_*` (RLS: quem lê Associados); escritas só pelas funções auditadas
 // attendance_* (Editor do Associados).
@@ -73,24 +74,65 @@ export async function youthYear(
 }
 
 /** Lançamentos de adultos do ano, as marcas deles e as áreas das Ações (para agrupar os dirigentes). */
+export type UndatedSession = {
+  id: string;
+  label: string | null;
+  event_id: string | null;
+  provisional_day: string | null;
+};
+export type SessionEvent = { id: string; title: string; day: string | null; session_id: string | null };
+
+export async function sessionEvents(db: Db, groupId: string, year: number): Promise<SessionEvent[]> {
+  return rows(db, (sql) => sql`select * from public.attendance_session_events(${groupId}, ${year})`);
+}
+
+/** Eventos vinculados que o acesso atual pode alterar no Ações. */
+export async function editableSessionEvents(member: Member, sessionIds: string[]) {
+  if (!member.tasks.canWrite || !sessionIds.length) return [];
+  return rows<{ session_id: string; event_id: string }>(
+    member.db,
+    (sql) => sql`
+    select s.id as session_id, e.id as event_id
+    from public.attendance_sessions s
+    join public.task_events e on e.id = s.event_id and e.group_id = s.group_id
+    where s.group_id = ${member.groupId} and s.id = any(${sessionIds}::uuid[])
+      and (${member.tasks.canReview} or e.created_by = ${member.user.id}
+        or exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)))
+  `,
+  );
+}
+
+export async function linkSession(db: Db, groupId: string, eventId: string, sessionId: string | null) {
+  return rpc(db, "attendance_session_link", { p_group_id: groupId, p_event_id: eventId, p_session_id: sessionId });
+}
+
 export async function adultYear(
   db: Db,
   groupId: string,
   year: number,
-): Promise<{ sessions: Session[]; marks: AdultMarkRow[]; areas: AreaMember[] }> {
+): Promise<{
+  sessions: (Session & { event_id: string | null })[];
+  undated: UndatedSession[];
+  marks: AdultMarkRow[];
+  areas: AreaMember[];
+}> {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   return run(db, async (sql) => {
-    const [sessions, marks, areas] = await Promise.all([
-      sql`select id, day, label, position from public.attendance_sessions
+    const [sessions, undated, marks, areas] = await Promise.all([
+      sql`select id, day, label, position, event_id from public.attendance_sessions
           where group_id = ${groupId} and day between ${from} and ${to} order by day, position limit 2000`,
-      sql`select m.session_id, m.associate_id, m.mark, m.review_status from public.attendance_adult_marks m
+      sql`select * from public.attendance_provisional_sessions(${groupId}, ${year})`,
+      sql`select m.session_id, m.associate_id, m.mark, m.note, m.review_status from public.attendance_adult_marks m
           join public.attendance_sessions s on s.id = m.session_id
           where m.group_id = ${groupId} and s.day between ${from} and ${to} limit 200000`,
-      sql`select area_id, name, short, position, color, associate_id from public.attendance_adult_areas(${groupId})`,
+      sql`select area_id, name, short, position, color, associate_id, members_from,
+            section_id, member_position, to_json(member_order) as member_order
+          from public.attendance_adult_areas(${groupId})`,
     ]);
     return {
-      sessions: [...sessions] as unknown as Session[],
+      sessions: [...sessions] as unknown as (Session & { event_id: string | null })[],
+      undated: [...undated] as unknown as UndatedSession[],
       marks: [...marks] as unknown as AdultMarkRow[],
       areas: [...areas] as unknown as AreaMember[],
     };
@@ -133,6 +175,15 @@ export async function settings(
   });
 }
 
+export async function setAdultNote(db: Db, groupId: string, cell: AdultCellRef, mark: AdultMark, note: string | null) {
+  await rpc(db, "attendance_adult_note", {
+    p_group_id: groupId,
+    p_session_id: cell.session_id,
+    p_associate_id: cell.associate_id,
+    p_mark: mark,
+    p_note: note,
+  });
+}
 export async function setAdultHighlight(db: Db, groupId: string, pct: number | null) {
   await rpc(db, "attendance_settings_set", { p_group_id: groupId, p_adult_highlight_pct: pct });
 }
@@ -151,7 +202,13 @@ export async function setSectionOff(db: Db, sectionId: string, day: string, off:
   await rpc(db, "attendance_section_off_set", { p_section_id: sectionId, p_day: day, p_off: off });
 }
 
-export async function saveSession(db: Db, groupId: string, id: string | null, day: string, label: string | null) {
+export async function saveSession(
+  db: Db,
+  groupId: string,
+  id: string | null,
+  day: string | null,
+  label: string | null,
+) {
   return rpc(db, "attendance_session_save", { p_group_id: groupId, p_id: id, p_day: day, p_label: label });
 }
 

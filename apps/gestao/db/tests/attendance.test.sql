@@ -4,7 +4,7 @@
 -- (frequencia-jovens.csv, frequencia-adultos.csv) por import_batch.
 -- Rode com `npm run test:db`.
 begin;
-select plan(45);
+select plan(49);
 \ir _fixture.psql
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
@@ -54,8 +54,19 @@ select throws_like(format($$select public.attendance_adult_set(%L, jsonb_build_a
 select is(public.attendance_review_set(:'gid_a', jsonb_build_array(jsonb_build_object('associate_id', :'lobo', 'section_id', :'alc', 'day', '2026-03-07')),
   jsonb_build_array(jsonb_build_object('session_id', :'s1', 'associate_id', :'adulto')), 'para_revisar'), 2, 'marca para revisar quando escolhido');
 
+select lives_ok(format('select public.attendance_adult_note(%L, %L, %L, %L, %L)', :'gid_a', :'s1', :'adulto', 'sim', '  Apoio fora da sede '),
+  'observação na marca');
+select public.attendance_adult_set(:'gid_a', jsonb_build_array(jsonb_build_object('session_id', :'s1', 'associate_id', :'adulto')), 'nao');
+select is((select mark || ':' || note from public.attendance_adult_marks where session_id = :'s1' and associate_id = :'adulto'),
+  'nao:Apoio fora da sede', 'trocar a marca mantém a observação');
+select public.attendance_adult_set(:'gid_a', jsonb_build_array(jsonb_build_object('session_id', :'s1', 'associate_id', :'adulto')), 'sim');
+select throws_like(format('select public.attendance_adult_note(%L, %L, %L, %L, %L)', :'gid_a', :'s1', :'adulto', 'sim', repeat('x', 501)),
+  'observacao_de_frequencia_longa', 'observação com mais de 500 caracteres recusada');
+
 -- permissões
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
+select throws_like(format('select public.attendance_adult_note(%L, %L, %L, %L, %L)', :'gid_a', :'s1', :'adulto', 'sim', 'x'),
+  'sem_permissao_frequencia', 'consulta não anota');
 select is((select count(*)::int from public.attendance_youth_marks where group_id = :'gid_a'), 2, 'consulta lê');
 select throws_like(format($$select public.attendance_youth_set(%L, jsonb_build_array(jsonb_build_object('associate_id', %L, 'section_id', %L, 'day', '2026-03-07')), 'f')$$,
   :'gid_a', :'lobo', :'alc'), 'sem_permissao_frequencia', 'consulta não lança');

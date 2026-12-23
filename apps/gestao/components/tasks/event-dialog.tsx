@@ -171,7 +171,6 @@ export function EventFields({
       Boolean(event?.color) ||
       Boolean(event?.training),
   );
-  const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
   const pending = (field: EventPendingField) => event?.pendingFields.includes(field) ?? false;
 
@@ -181,7 +180,6 @@ export function EventFields({
     organizerId,
     follow: shownFollow ? "evento" : "",
     taskId: task?.id ?? "",
-    attendance: attendance ? "on" : "",
     trainingCategory,
     trainingLine: categoryHasLine(trainingCategory) ? trainingLine : "",
   };
@@ -416,15 +414,6 @@ export function EventFields({
           )}
         </>
       )}
-
-      <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2">
-        <div className="flex items-center gap-1.5">
-          <Checkbox id={id("attendance")} checked={attendance} onCheckedChange={(v) => setAttendance(v === true)} />
-          <Label htmlFor={id("attendance")} className="font-normal">
-            Pedir previsão de presença dos adultos
-          </Label>
-        </div>
-      </div>
 
       <div className="sm:col-span-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>

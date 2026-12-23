@@ -1,5 +1,6 @@
 "use client";
 
+import { MARK_PRESSED } from "./mark-buttons";
 import { type ReactNode, type Ref, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconCloudUpload, IconMinus, IconX } from "@tabler/icons-react";
@@ -123,28 +124,10 @@ const MARK_INFO: Record<YouthMark, { short: string; label: string; tone: string 
 };
 
 /** Botões da tela grande (no lugar das caixas e do arrastar): cor cheia quando escolhido, como a marca. */
-const MARK_BUTTONS: { mark: RollCallMark; pressed: string }[] = [
-  {
-    mark: "ok",
-    pressed:
-      "aria-pressed:border-success aria-pressed:bg-success aria-pressed:text-success-foreground aria-pressed:hover:bg-success/90 aria-pressed:hover:text-success-foreground",
-  },
-  {
-    mark: "f",
-    pressed:
-      "aria-pressed:border-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive/90 aria-pressed:hover:text-destructive-foreground",
-  },
-  {
-    mark: "fj",
-    pressed:
-      "aria-pressed:border-warning aria-pressed:bg-warning aria-pressed:text-success-foreground aria-pressed:hover:bg-warning/90 aria-pressed:hover:text-success-foreground",
-  },
-  {
-    mark: "na",
-    pressed:
-      "aria-pressed:border-muted-foreground aria-pressed:bg-muted-foreground aria-pressed:text-background aria-pressed:hover:bg-muted-foreground/90 aria-pressed:hover:text-background",
-  },
-];
+const MARK_BUTTONS: { mark: RollCallMark; pressed: string }[] = (["ok", "f", "fj", "na"] as const).map((mark) => ({
+  mark,
+  pressed: MARK_PRESSED[mark],
+}));
 
 /** Marca que a tela começa mostrando como escolhida (`?` fica guardado: a chamada não o troca sozinha). */
 const chosenOf = (mark: YouthMark | null | undefined): RollCallMark | null =>

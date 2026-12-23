@@ -37,6 +37,6 @@ Uma ação pode ter vários responsáveis. **Só as minhas** inclui ações atri
 
 O **órgão** identifica quem promove o evento e organiza as linhas do Calendário. Um curso da Região pode ter a Região como órgão, a DME como responsável pelo acompanhamento e os inscritos como pessoas acompanhadas. Um evento pode constar apenas no calendário ou ter preparação ou inscrições acompanhadas. O evento também pode ter prazo de inscrição, datas alternativas ou partes presenciais e a distância.
 
-A **previsão de presença** registra a intenção de cada adulto de participar de um evento. A **reserva** vincula uma data e um horário a um espaço da sede. A escala de serviço e o supersábado são referências do mês no plano.
+A **reserva** vincula uma data e um horário a um espaço da sede. A escala de serviço e o supersábado são referências do mês no plano.
 
 Veja a [apresentação do módulo](visao-geral-acoes.md) para localizar cada visão no Gestão.

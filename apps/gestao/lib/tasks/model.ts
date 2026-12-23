@@ -171,10 +171,6 @@ export {
 } from "@/lib/fill-colors";
 import type { FillColor as AreaColor } from "@/lib/fill-colors";
 
-export const ATTENDANCE_ANSWERS = ["sim", "nao", "parcial"] as const;
-export type AttendanceAnswer = (typeof ATTENDANCE_ANSWERS)[number];
-export const ATTENDANCE_LABELS: Record<AttendanceAnswer, string> = { sim: "SIM", nao: "NÃO", parcial: "PARCIAL" };
-
 export const ALERT_SCOPES = ["minhas", "area", "todas"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];
 export const ALERT_SCOPE_LABELS: Record<AlertScope, string> = {
@@ -362,7 +358,6 @@ export type EventRow = {
   superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
-  attendance: boolean;
   notes: string | null;
   createdBy: string | null;
   sectionIds: string[];
@@ -452,13 +447,6 @@ export type Booking = {
   status: "pedido" | "confirmado";
   notes: string | null;
   createdBy: string | null;
-};
-
-export type Attendance = {
-  eventId: string;
-  associateId: string;
-  answer: AttendanceAnswer | null;
-  code: string | null;
 };
 
 export type AlertPrefs = { scope: AlertScope; windowDays: number };
