@@ -538,7 +538,7 @@ const SplitLine = memo(function SplitLine({
           <SelectRow row={row} />
         </TableCell>
       )}
-      <TableCell className={cn(cell, "num whitespace-nowrap")} title={bankTimeTitle(row.bank_time)}>
+      <TableCell className={cn(cell, "relative num whitespace-nowrap")} title={bankTimeTitle(row.bank_time)}>
         {show("lancamento") ? (
           dateBR(row.entry_date)
         ) : (
