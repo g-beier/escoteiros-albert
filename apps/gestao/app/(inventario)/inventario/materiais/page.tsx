@@ -1,6 +1,5 @@
 import { Link } from "@geas/ui/components/link";
 import { cookies } from "next/headers";
-import { cloneElement, isValidElement } from "react";
 import {
   IconAlertTriangle,
   IconArrowsSort,
@@ -14,7 +13,7 @@ import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
+import { Table, TableCaption, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import type { Option } from "@geas/ui/components/option-controls";
 import { AppHeader } from "@/components/inventory/app-header";
@@ -28,7 +27,6 @@ import {
   EXPIRY_LABELS,
   MINIMUM_LABELS,
   compareLines,
-  conditionBreakdown,
   hiddenColumns,
   matchesFilters,
   materialsHref,
@@ -38,35 +36,31 @@ import {
   type SortDir,
   type SortKey,
 } from "@/lib/inventory/material-list";
+import {
+  listedMaterial,
+  stockLine,
+  type ListRow,
+  type ListedMaterial,
+  type ListedPlace,
+} from "@/lib/inventory/material-rows";
 import type { MaterialRow, StockRow } from "@/lib/inventory/model";
 import * as families from "@/lib/server/inventory/families";
 import * as locations from "@/lib/server/inventory/locations";
 import * as materialsData from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
 import { MaterialFilters } from "@/components/inventory/materials/material-filters";
+import { MaterialRows } from "@/components/inventory/materials/material-rows";
 import { StockEditor } from "@/components/inventory/materials/stock-editor";
 import { BulkSelection } from "@/components/inventory/materials/bulk";
 import { RememberList } from "@/components/shell/last-list";
-import { IconSprite, SpriteIcon } from "@/components/shell/icon-sprite";
+import { IconSprite } from "@/components/shell/icon-sprite";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
+import { cvCols } from "@/components/shell/cv-rows";
 import { CONDITION_LABELS, EXPIRY_WARNING_DAYS, daysUntil, type Condition } from "@/lib/inventory/vocabulary";
-import { dateBR } from "@/lib/format";
 import { formatCents } from "@/lib/format";
 import { pageSession } from "@/lib/server/session";
 
 type Line = ListLine & StockRow & { material: MaterialRow };
-type Row =
-  | {
-      kind: "group";
-      key: string;
-      level: "root" | "sub";
-      depth?: number;
-      href?: string;
-      label: string;
-      orderHref?: string;
-    }
-  | { kind: "line"; key: string; line: Line; depth: number };
 
 type Search = Record<string, string | undefined>;
 
@@ -214,45 +208,32 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
   // Edição em massa: divisões ativas (na ordem da árvore) e famílias para os diálogos da barra de ações.
   const locationOptions = paths.filter((row) => row.active).map((row) => ({ value: row.id, label: row.path }));
-  const pathOf = new Map(paths.map((row) => [row.id, row.path]));
-  const stockActions: StockActions | null = canEdit ? { pathOf } : null;
-  // Linhas da tabela em sequência (subtítulos e materiais), cortadas em blocos que o navegador pula fora da tela.
-  const rows: Row[] = [
-    ...groups.flatMap(({ location, lines: groupLines }): Row[] => [
-      ...(location.depth === 0
-        ? showAll
-          ? [
-              {
-                kind: "group",
-                key: location.id,
-                level: "root",
-                label: location.name,
-                orderHref: orderHref(location.id),
-              } as const,
-            ]
-          : []
-        : [
-            {
-              kind: "group",
-              key: location.id,
-              level: "sub",
-              depth: location.depth,
-              href: hrefFor(location.id),
-              label: location.name,
-              orderHref: orderHref(location.id),
-            } as const,
-          ]),
-      ...groupLines.map((line): Row => ({
-        kind: "line",
-        key: `${line.location_id}-${line.material_id}`,
-        line,
-        depth: location.depth,
-      })),
-    ]),
-    ...(noStock.length > 0
-      ? [{ kind: "group", key: "sem-estoque", level: "root", label: "Sem estoque" } as const]
-      : []),
-    ...noStock.map((line): Row => ({ kind: "line", key: line.material_id, line, depth: 0 })),
+  // Linhas da tabela em sequência (subtítulos e materiais). Material e divisão vão uma vez cada em listas próprias, e a
+  // linha aponta para eles pela posição: um material se repete em cada divisão em que está.
+  const listed: ListedMaterial[] = [];
+  const places: ListedPlace[] = [];
+  const materialIndex = new Map<string, number>();
+  const placeIndex = new Map<string, number>();
+  const toRow = (line: Line): ListRow => {
+    let m = materialIndex.get(line.material_id);
+    if (m === undefined) {
+      m = listed.push(listedMaterial(line.material)) - 1;
+      materialIndex.set(line.material_id, m);
+    }
+    return stockLine(line, m, placeIndex.get(line.location_id));
+  };
+  const rows: ListRow[] = [
+    ...groups.flatMap(({ location, lines: groupLines }): ListRow[] => {
+      placeIndex.set(location.id, places.push({ id: location.id, path: location.path, depth: location.depth }) - 1);
+      const heading: ListRow = {
+        group: location.name,
+        ...(location.depth > 0 && { depth: location.depth, href: hrefFor(location.id) }),
+        ...(orderHref(location.id) && { orderHref: orderHref(location.id) }),
+      };
+      return [...(location.depth > 0 || showAll ? [heading] : []), ...groupLines.map(toRow)];
+    }),
+    ...(noStock.length > 0 ? [{ group: "Sem estoque" }] : []),
+    ...noStock.map(toRow),
   ];
 
   return (
@@ -389,32 +370,14 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                     )}
                   </TableRow>
                 </TableHeader>
-                {chunk(rows).map((block, index) => (
-                  <TableBody key={index} className="cv-rows" style={cvRows(block.length, "2.5rem")}>
-                    {block.map((row) =>
-                      row.kind === "group" ? (
-                        <GroupRow
-                          key={row.key}
-                          level={row.level}
-                          depth={row.depth}
-                          columns={span}
-                          href={row.href}
-                          orderHref={row.orderHref}
-                        >
-                          {row.label}
-                        </GroupRow>
-                      ) : (
-                        <MaterialLine
-                          key={row.key}
-                          line={row.line}
-                          depth={row.depth}
-                          columns={columns}
-                          actions={stockActions}
-                        />
-                      ),
-                    )}
-                  </TableBody>
-                ))}
+                <MaterialRows
+                  rows={rows}
+                  materials={listed}
+                  locations={places}
+                  columns={columns}
+                  canSelect={canEdit}
+                  groupSpan={span}
+                />
               </Table>
             </div>
             {rows.length === 0 &&
@@ -530,61 +493,6 @@ function SortHead({
   );
 }
 
-/** Recuo por nível da divisão (o local macro não recua). */
-const indent = (level: number) => ({ paddingLeft: `${0.75 + Math.max(level, 0) * 1.25}rem` });
-
-/** Linha de subtítulo: local macro (na aba Todos) ou subdivisão, recuada pelo nível. */
-function GroupRow({
-  level,
-  depth = 0,
-  columns,
-  href,
-  orderHref,
-  children,
-}: {
-  level: "root" | "sub";
-  depth?: number;
-  columns: number;
-  href?: string;
-  orderHref?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <TableRow className="hover:bg-transparent">
-      <TableCell
-        colSpan={columns}
-        style={level === "sub" ? indent(depth - 1) : undefined}
-        className={cn(
-          level === "root"
-            ? "bg-secondary pt-3 text-sm font-bold"
-            : "bg-muted/60 text-xs font-semibold text-muted-foreground",
-        )}
-      >
-        <span className="flex items-center justify-between gap-3">
-          {href ? (
-            <Link href={href} className="hover:text-foreground hover:underline">
-              {children}
-            </Link>
-          ) : (
-            <span>{children}</span>
-          )}
-          {orderHref && (
-            <Link
-              href={orderHref}
-              className="text-xs font-medium text-primary hover:underline"
-              aria-label={`Ordenar os materiais de ${children}`}
-            >
-              Ordenar
-            </Link>
-          )}
-        </span>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-const empty = <span data-e="">—</span>;
-
 /** A ficha e o menu de contexto valem também para consulta; seleção em massa exige escrita. */
 const EditorFrame = ({
   canEdit,
@@ -634,165 +542,3 @@ const MAT_BODY = [
   "[&_[data-tag]]:inline-flex [&_[data-tag]]:h-5 [&_[data-tag]]:items-center [&_[data-tag]]:rounded-full [&_[data-tag]]:border [&_[data-tag]]:border-border [&_[data-tag]]:bg-card [&_[data-tag]]:px-2 [&_[data-tag]]:py-0.5 [&_[data-tag]]:text-[0.625rem] [&_[data-tag]]:font-medium [&_[data-tag]]:whitespace-nowrap",
   "[&_[data-material-sheet][aria-busy=true]]:animate-pulse [&_a[data-material-sheet]:hover]:underline [&_[data-e]]:text-muted-foreground [&_[data-qty]]:block [&_[data-qty]]:text-[11px] [&_[data-qty]]:font-normal [&_[data-qty]]:text-muted-foreground",
 ].join(" ");
-
-/** Faixa do valor unitário: um valor quando todos os lotes/peças têm o mesmo. */
-function unitValue(line: Line) {
-  if (line.min_unit_cents == null) return empty;
-  const min = Number(line.min_unit_cents);
-  const max = Number(line.max_unit_cents ?? min);
-  return min === max ? (
-    formatCents(min)
-  ) : (
-    <span title="Lotes ou peças com valores diferentes">
-      {formatCents(min)} – {formatCents(max)}
-    </span>
-  );
-}
-
-/** Validade com o tom de vencido / vencendo (como `Expiry` de lots-table, mas sem componente de cliente por linha). */
-function expiry(date: string) {
-  const days = daysUntil(date);
-  const tone =
-    days < 0
-      ? "text-destructive font-semibold"
-      : days <= EXPIRY_WARNING_DAYS
-        ? "text-caution font-semibold"
-        : undefined;
-  return (
-    <span className={cn("num", tone)} title={days < 0 ? "Vencido" : `Vence em ${days} dias`}>
-      {dateBR(date)}
-      {days < 0 && " (vencido)"}
-    </span>
-  );
-}
-
-/** Estado (pior condição), como ConditionPill, estilizado pela tabela (`data-cond`). */
-function condition(value: Condition | null, detail?: string) {
-  if (!value) return empty;
-  return (
-    <span data-cond={value} {...(detail && { title: detail })}>
-      {CONDITION_LABELS[value]}
-      {detail && (
-        <>
-          <span aria-hidden className="opacity-70">
-            +
-          </span>
-          <span className="sr-only"> (pior estado; {detail})</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-type StockActions = { pathOf: Map<string, string> };
-
-/** "À venda na Lojinha: 5 un. · R$ 25,00" (ou a faixa de preço dos lotes à venda da divisão). */
-function saleLabel(line: Line) {
-  const min = line.min_sale_cents ?? null;
-  const max = line.max_sale_cents ?? min;
-  const price =
-    min == null ? "sem preço" : min === max ? formatCents(min) : `${formatCents(min)} – ${formatCents(max!)}`;
-  return `À venda na Lojinha: ${line.sale_quantity} un. · ${price}`;
-}
-
-/**
- * Material numa divisão: os valores daquela divisão; o nome abre a ficha e o clique direito, o menu da linha.
- * `<tr>`/`<td>` simples (sem as classes de TableRow/TableCell em cada célula); o material e a divisão vão no `<tr>`
- * para o StockEditor.
- */
-function MaterialLine({
-  line,
-  depth,
-  columns,
-  actions,
-}: {
-  line: Line;
-  depth: number;
-  columns: ColumnId[];
-  actions: StockActions | null;
-}) {
-  const { material } = line;
-  const kinds = Object.values(line.conditions).filter((quantity) => (quantity ?? 0) > 0).length;
-  const cells: Record<ColumnId, () => React.ReactNode> = {
-    estado: () => (
-      <td>{condition(line.worst_condition, kinds > 1 ? conditionBreakdown(line.conditions) : undefined)}</td>
-    ),
-    quantidade: () => (
-      <td data-a="q">
-        {material.below_minimum ? (
-          <span
-            className="inline-flex items-center gap-1 text-destructive"
-            title={`Abaixo do mínimo: ${material.quantity} de ${material.minimum_quantity} no total`}
-          >
-            <SpriteIcon id="alert" className="size-3.5" />
-            <span className="sr-only">Abaixo do mínimo</span>
-            {line.quantity}
-          </span>
-        ) : (
-          line.quantity
-        )}
-        {material.minimum_quantity != null && (
-          <span data-qty="">
-            total {material.quantity} · mín. {material.minimum_quantity}
-          </span>
-        )}
-      </td>
-    ),
-    anterior1: () => <td data-a="m">{line.previous[0] ?? "—"}</td>,
-    anterior2: () => <td data-a="m">{line.previous[1] ?? "—"}</td>,
-    validade: () => <td>{line.next_expiry ? expiry(line.next_expiry) : empty}</td>,
-    unitario: () => <td data-a="r">{unitValue(line)}</td>,
-    total: () => <td data-a="r">{Number(line.value_cents) > 0 ? formatCents(Number(line.value_cents)) : empty}</td>,
-  };
-  // Só os atributos presentes: um `undefined` também vai no payload RSC ("$undefined"), em cada uma das ~1000 linhas.
-  const flags = {
-    ...(line.location_id && { "data-location": line.location_id }),
-    ...(material.tracking === "lot" && { "data-lot": "" }),
-    ...(material.consumable && { "data-cons": "" }),
-    ...(!material.active && { "data-off": "" }),
-  };
-  return (
-    <tr data-m={material.id} {...flags}>
-      {actions && (
-        <td data-a="b">
-          {/* o valor ("material|divisão") sai do `<tr>` (BulkSelection), sem repetir os ids aqui */}
-          <input
-            type="checkbox"
-            data-sel=""
-            aria-label={`Selecionar ${material.name}${line.location_id ? ` em ${actions.pathOf.get(line.location_id) ?? ""}` : " (sem estoque)"}`}
-          />
-        </td>
-      )}
-      <td data-n="" style={indent(depth)}>
-        {/* `<a>` e não `Link` (componente cliente): o StockEditor intercepta o clique e abre a ficha; com Ctrl/⌘ ou o
-            botão do meio, o navegador segue o link. Mil `Link`s pesavam no payload e na hidratação. */}
-        <a
-          href={`/inventario/materiais/${material.id}`}
-          data-copy=""
-          data-material-sheet=""
-          aria-haspopup="dialog"
-          draggable={false}
-        >
-          {material.name}
-        </a>
-        {line.sale_quantity ? (
-          <span className="ml-1.5 inline-flex align-middle text-primary" title={saleLabel(line)}>
-            <SpriteIcon id="sale" className="size-3.5" />
-            <span className="sr-only">{saleLabel(line)}</span>
-          </span>
-        ) : null}
-        {(material.consumable || !material.active) && (
-          <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
-            {material.consumable && <span data-tag="">Consumível</span>}
-            {!material.active && <span data-tag="">Inativo</span>}
-          </span>
-        )}
-      </td>
-      {columns.map((id) => {
-        // chave direto no `<td>`, sem um Fragment por célula (cada um vai no payload)
-        const cell = cells[id]();
-        return isValidElement(cell) ? cloneElement(cell, { key: id }) : null;
-      })}
-    </tr>
-  );
-}

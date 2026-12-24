@@ -26,6 +26,8 @@ import {
   hiddenDirectorates,
   hiddenParam,
   matrixGroups,
+  packStatuses,
+  type MatrixPerson,
   MATRIX_AUDIENCES,
   pendingCount,
   relativesOnce,
@@ -115,9 +117,19 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     filterBlocks(blocks, items, map, { matches: (name) => matchesQuery(name, search.q), pendingOnly }),
     homes,
   ).filter((b) => !pendingOnly || [b.person, ...b.relatives].some((p) => rowHasPending(p, items, map)));
+  // o texto da busca já cumpriu o papel no servidor: não vai para o navegador
+  const plain = (person: MatrixPerson) => {
+    const copy = { ...person };
+    delete copy.search;
+    return copy;
+  };
   const people: MatrixRow[] = shown.flatMap(({ person, relatives }) => [
-    { key: person.id, person },
-    ...relatives.map((relative) => ({ key: `${person.id}:r:${relative.id}`, person: relative, parent: person.name })),
+    { key: person.id, person: plain(person) },
+    ...relatives.map((relative) => ({
+      key: `${person.id}:r:${relative.id}`,
+      person: plain(relative),
+      parent: person.name,
+    })),
   ]);
   const shownIds = new Set(shown.map((b) => b.person.id));
   const shownRelatives = new Set(shown.flatMap((b) => b.relatives.map((r) => r.id)));
@@ -295,7 +307,10 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             <ControlMatrix
               groups={groups}
               people={people}
-              rows={rows}
+              statuses={packStatuses(
+                rows,
+                groups.flatMap((group) => group.items.map((item) => item.id)),
+              )}
               canEdit={canEdit}
               canStandardize={member.associates.canReview}
               today={today}

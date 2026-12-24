@@ -23,11 +23,13 @@ import {
   isPending,
   matrixCell,
   matrixGroups,
+  packStatuses,
   pendingByDirectorate,
   rowHasPending,
   shortDate,
   statusMap,
   suggestedValidUntil,
+  unpackStatuses,
   validityLabel,
   type AssociateFunction,
   type ControlAudience,
@@ -401,5 +403,50 @@ describe("FUNCTION_TITLE_SUGGESTIONS", () => {
     for (const titles of Object.values(FUNCTION_TITLE_SUGGESTIONS))
       for (const title of titles) expect(title).toBe(titleCasePt(title));
     expect(FUNCTION_TITLE_SUGGESTIONS.escotista[0]).toBe("Chefe de Seção");
+  });
+});
+
+describe("situações compactas", () => {
+  const base = { status_date: null, valid_until: null, value_year: null, note: null } as const;
+  const rows: ControlStatusRow[] = [
+    {
+      ...base,
+      associate_id: "a1",
+      relative_id: null,
+      item_id: "i2",
+      status: "ok",
+      effective_status: "ok",
+      updated_at: "2026-12-01",
+    },
+    {
+      associate_id: "a1",
+      relative_id: null,
+      item_id: "i1",
+      status: "ok",
+      effective_status: "desatualizado",
+      status_date: "2025-01-02",
+      valid_until: "2026-01-02",
+      value_year: 2025,
+      note: "",
+      updated_at: "2026-12-02",
+    },
+    {
+      ...base,
+      associate_id: null,
+      relative_id: "r1",
+      item_id: "i1",
+      status: "pendente",
+      effective_status: "pendente",
+      updated_at: "2026-12-03",
+    },
+  ];
+
+  it("volta igual depois de compactada", () => {
+    expect(unpackStatuses(packStatuses(rows, ["i1", "i2"]), ["i1", "i2"])).toEqual(rows);
+  });
+
+  it("deixa de fora item que não está na matriz e guarda só o dia da atualização", () => {
+    const packed = packStatuses([{ ...rows[0], updated_at: "2026-12-01T10:00:00Z" }, rows[2]], ["i2"]);
+    expect(packed).toEqual({ a1: [[0, "ok", "2026-12-01"]] });
   });
 });
