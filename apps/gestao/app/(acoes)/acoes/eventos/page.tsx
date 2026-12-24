@@ -36,6 +36,14 @@ export default async function EventsPage({
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
+  // outro ano mantém busca, órgãos e "a definir"; o período De/Até é do ano que se estava vendo
+  const yearHref = (year: number) => {
+    const next = new URLSearchParams({ ano: String(year) });
+    if (search.q) next.set("q", search.q);
+    for (const organizer of [search.orgao ?? []].flat()) next.append("orgao", organizer);
+    if (search.definir === "1") next.set("definir", "1");
+    return `/acoes/eventos?${next}`;
+  };
   // ano à esquerda, "Novo" (principal) por último: a mesma ordem das outras telas das Ações
   const headerWith = (primary?: ReactNode, filters?: ReactNode) => (
     <PageHeader
@@ -44,7 +52,7 @@ export default async function EventsPage({
       description="Eventos do grupo e de outros órgãos, em ordem de data."
       actions={
         <>
-          <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={(y) => `/acoes/eventos?ano=${y}`} />
+          <PlanSelect plans={ctx.plans} current={ctx.plan?.year ?? null} href={yearHref} />
           {primary}
         </>
       }

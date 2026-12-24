@@ -7,10 +7,11 @@ import type { Functions } from "./schema";
 // Implementação Postgres do `Db`. Cada chamada abre uma transação curta, troca de papel e só então consulta:
 //   usuário  → `authenticated` + `request.jwt.claims` com o id (RLS e `auth.uid()` das funções auditadas);
 //   login    → `geas_auth` (só as tabelas de auth; lib/server/auth.ts);
+//   público  → `anon` (API do site: só as funções public_finance e public_associates);
 //   dono     → o papel da própria conexão, sem troca (scripts de manutenção, nunca o app).
 // Os módulos de lib/server/<módulo> montam o SQL com `sql` (parâmetros sempre ligados, nunca concatenados).
 
-type Access = { kind: "user"; userId: string } | { kind: "auth" } | { kind: "owner" };
+type Access = { kind: "user"; userId: string } | { kind: "auth" } | { kind: "public" } | { kind: "owner" };
 
 const access = (db: Db) => db as unknown as Access;
 
@@ -18,6 +19,8 @@ const access = (db: Db) => db as unknown as Access;
 export const userDb = (userId: string): Db => ({ kind: "user", userId }) as unknown as Db;
 /** Banco para login e sessões (schema auth). Só lib/server/auth.ts. */
 export const authDb = (): Db => ({ kind: "auth" }) as unknown as Db;
+/** Banco sem usuário, para a API pública do site. Só lib/server/site.ts. */
+export const publicDb = (): Db => ({ kind: "public" }) as unknown as Db;
 /** Banco com o papel da conexão (scripts com DATABASE_ADMIN_URL). Nunca no app. */
 export const ownerDb = (): Db => ({ kind: "owner" }) as unknown as Db;
 
@@ -44,6 +47,8 @@ export async function run<T>(db: Db, work: (sql: Tx) => Promise<T> | T): Promise
         await sql`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${JSON.stringify({ sub: who.userId, role: "authenticated" })}, true)`;
       } else if (who.kind === "auth") {
         await sql`select set_config('role', 'geas_auth', true)`;
+      } else if (who.kind === "public") {
+        await sql`select set_config('role', 'anon', true)`;
       }
       return await work(sql);
     })) as T;

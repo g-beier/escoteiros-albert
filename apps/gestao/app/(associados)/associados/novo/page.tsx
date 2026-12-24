@@ -9,6 +9,7 @@ import { people } from "@/lib/server/associates/enrollment";
 import { list as listRelatives } from "@/lib/server/associates/relatives";
 import * as sections from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
+import { LastListLink } from "@/components/shell/last-list";
 
 export default async function NewAssociate() {
   const { user, member } = await pageSession();
@@ -25,7 +26,10 @@ export default async function NewAssociate() {
       <PageBody width="narrow">
         <PageHeader
           title="Novo associado"
-          crumbs={[{ label: "Associados", href: "/associados" }, { label: "Novo associado" }]}
+          crumbs={[
+            { label: "Associados", render: <LastListLink scope="associados">Associados</LastListLink> },
+            { label: "Novo associado" },
+          ]}
           description="Nome, ramo e datas. Documentos e contatos ficam no Paxtu."
         />
         <SectionCard>

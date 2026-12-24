@@ -23,6 +23,7 @@ import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wiza
 import { upperCaseName } from "@geas/ui/lib/text";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { cn } from "@geas/ui/lib/utils";
+import { useLastList } from "@/components/shell/last-list";
 import {
   leaveAssociates,
   setAccessesRemoved,
@@ -103,7 +104,8 @@ export function LeaveWizard({
     (latest, p) => (p.enteredOn && (!latest || p.enteredOn > latest) ? p.enteredOn : latest),
     undefined,
   );
-  const backHref = people.length === 1 ? `/associados/${people[0]!.id}` : "/associados";
+  const list = useLastList("associados");
+  const backHref = people.length === 1 ? `/associados/${people[0]!.id}` : list;
 
   const [state, action, leavingNow] = useActionState(async (previous: ActionResult, data: FormData) => {
     const result = await leaveAssociates(previous, data);

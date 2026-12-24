@@ -77,7 +77,8 @@ export function feeCrumbs(current: FeeTab): Crumb[] {
   ];
 }
 
-export type SettingsTab = "contas" | "rubricas" | "formas" | "perfis" | "mensalidades" | "recibos" | "historico";
+export type SettingsTab =
+  "contas" | "rubricas" | "formas" | "perfis" | "mensalidades" | "recibos" | "site" | "historico";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   contas: "Contas",
@@ -86,6 +87,7 @@ export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   perfis: "Perfis de leitura",
   mensalidades: "Mensalidades",
   recibos: "Comprovantes",
+  site: "Site",
   historico: "Histórico",
 };
 

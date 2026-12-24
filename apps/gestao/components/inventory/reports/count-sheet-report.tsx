@@ -1,7 +1,7 @@
 import { Text, View } from "@react-pdf/renderer";
 import { Band, Cell, COMPACT_FONT, LINE, Row, ROW_HEIGHT } from "@/components/reports/blocks";
 import { CONTENT_HEIGHT, MM, ReportDocument } from "@/components/reports/report-document";
-import { FILL_COLOR_HEX } from "@/lib/fill-colors";
+import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { BLANK_COUNT_ROWS, type CountSheet, type CountSheetBlock, type CountSheetLine } from "@/lib/inventory/report";
 
 // PDF de conferência do inventário (conteúdo em lib/inventory/report.ts): cada divisão raiz em página nova; por

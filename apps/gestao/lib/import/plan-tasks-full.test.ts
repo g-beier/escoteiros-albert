@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   taskAreasCsv,
-  taskAttendanceCsv,
   taskBookingsCsv,
   taskChecksCsv,
   taskEventsCsv,
@@ -32,8 +31,8 @@ const extra: StateTasksExtra = {
     { year: 2027, month: "2027-03-01", serviceSectionId: null, notes: "Março cheio" },
   ],
   organizers: [
-    { id: "o1", name: "GEAS", short: "GEAS", external: false, commemorative: false },
-    { id: "o2", name: "Distrito", short: null, external: true, commemorative: false },
+    { id: "o1", name: "GEAS", short: "GEAS", external: false, commemorative: false, courses: false },
+    { id: "o2", name: "Distrito", short: null, external: true, commemorative: false, courses: false },
   ],
   areas: [
     {
@@ -86,7 +85,6 @@ const extra: StateTasksExtra = {
       note: "Feita",
     },
   ],
-  attendance: [{ eventId: EVENT, associateId: ADULT, answer: "sim", code: "ABC" }],
 };
 
 const tasks: StateTasks = {
@@ -111,7 +109,6 @@ const tasks: StateTasks = {
       superSaturday: false,
       registrationUntil: null,
       link: null,
-      attendance: true,
       notes: null,
       importCode: "c01",
       parts: [
@@ -183,7 +180,6 @@ function files() {
     "acoes-eventos.csv": taskEventsCsv(tasks, sections),
     "acoes.csv": tasksCsv(tasks, sections),
     "acoes-acompanhamento.csv": taskChecksCsv(extra, tasks, sections, people),
-    "acoes-presenca.csv": taskAttendanceCsv(extra, tasks, people),
     "acoes-reservas.csv": taskBookingsCsv(extra, tasks, sections),
   };
 }
@@ -219,12 +215,13 @@ describe("exportar e reimportar as Ações inteiras", () => {
         extra: {
           plans: [],
           months: [],
-          organizers: [{ id: "x1", name: "GEAS", short: "GEAS", external: false, commemorative: false }],
+          organizers: [
+            { id: "x1", name: "GEAS", short: "GEAS", external: false, commemorative: false, courses: false },
+          ],
           areas: [],
           spaces: [],
           bookings: [],
           checks: [],
-          attendance: [],
         },
       },
     };
@@ -256,11 +253,6 @@ describe("exportar e reimportar as Ações inteiras", () => {
       responsibles: [{ new_area: "DME" }],
     });
     expect(byName["acoes-acompanhamento.csv"]!.payload[0]).toMatchObject({ taskId: TASK, value: "ok", note: "Feita" });
-    expect(byName["acoes-presenca.csv"]!.payload[0]).toMatchObject({
-      eventId: EVENT,
-      answer: "sim",
-      answerCode: "ABC",
-    });
     expect(byName["acoes-reservas.csv"]!.payload[0]).toMatchObject({
       space: "Sede",
       eventId: EVENT,

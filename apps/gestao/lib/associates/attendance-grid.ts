@@ -9,7 +9,6 @@ import {
   periodSaturdays,
   type AttendancePeriod,
   shortName,
-  sortSessions,
   youthBlocks,
   type AdultMarkRow,
   type AreaMember,
@@ -38,6 +37,10 @@ export type GridColumn = {
   monthStart: boolean;
   /** Já passou (para "a confirmar"). */
   past: boolean;
+  linked?: boolean;
+  locked?: boolean;
+  provisionalDay?: string;
+  provisionalPast?: boolean;
 };
 
 export type GridCell = {
@@ -46,6 +49,8 @@ export type GridCell = {
   derived: boolean;
   off: boolean;
   review: boolean;
+  /** Adultos (frequência e previsão): observação que acompanha a marca. */
+  note?: string | null;
   /** Jovens: seção em que a marca é gravada. */
   sectionId?: string;
   /** Histórico de outra seção: cor do ramo de origem e o nome da seção. */
@@ -162,16 +167,25 @@ export function adultGrid(input: {
   marks: AdultMarkRow[];
   onlyReview: boolean;
 }): { columns: GridColumn[]; groups: GridGroup[]; review: number } {
-  const sessions = sortSessions(input.sessions);
+  const displayDay = (s: Session) => s.day || s.provisional_day || "";
+  const sessions = [...input.sessions].sort(
+    (a, b) => (displayDay(a) || "9999").localeCompare(displayDay(b) || "9999") || a.position - b.position,
+  );
   const columns: GridColumn[] = sessions.map((s, i) => ({
     key: s.id,
     day: s.day,
     label: s.label,
     firstOfDay: i === 0 || sessions[i - 1].day !== s.day,
     monthStart: i === 0 || s.day.slice(5, 7) !== sessions[i - 1].day.slice(5, 7),
-    past: s.day <= input.today,
+    past: !!s.day && s.day <= input.today,
+    linked: !!s.event_id,
+    locked: !s.day,
+    provisionalDay: s.provisional_day ?? undefined,
+    provisionalPast: !!s.provisional_day && s.provisional_day < input.today,
   }));
-  const markMap = new Map(input.marks.map((m) => [`${m.session_id}|${m.associate_id}`, m]));
+  const locked = new Set(columns.filter((column) => column.locked).map((column) => column.key));
+  const visibleMarks = input.marks.filter((mark) => !locked.has(mark.session_id));
+  const markMap = new Map(visibleMarks.map((m) => [`${m.session_id}|${m.associate_id}`, m]));
   const groups = adultGroups({
     year: input.year,
     people: input.people,
@@ -182,7 +196,7 @@ export function adultGrid(input: {
     branchOrder: SCOUT_BRANCHES,
     lastDay: sessions.filter((s) => s.day.startsWith(`${input.year}-`)).at(-1)?.day ?? null,
   });
-  const review = input.marks.filter((m) => m.review_status === "para_revisar").length;
+  const review = visibleMarks.filter((m) => m.review_status === "para_revisar").length;
   const result = groups
     .map((g): GridGroup => ({
       key: g.key,
@@ -204,6 +218,7 @@ export function adultGrid(input: {
             const m = markMap.get(`${s.id}|${person.id}`);
             return {
               mark: m?.mark ?? null,
+              note: m?.note,
               derived: !m && !activeOn(person, s.day),
               off: false,
               review: m?.review_status === "para_revisar",
@@ -214,6 +229,26 @@ export function adultGrid(input: {
     }))
     .filter((g) => g.rows.length > 0);
   return { columns, groups: result, review };
+}
+
+/** Previsão de presença: a grade dos adultos só com quem tem seção ou área (sem "Outros adultos"). */
+export function forecastGrid(
+  data: Pick<Parameters<typeof adultGrid>[0], "people" | "functions" | "sections" | "areas"> & {
+    sessions: (Omit<Session, "day"> & { day: string | null })[];
+    responses: AdultMarkRow[];
+  },
+  year: number,
+  today: string,
+) {
+  const { columns, groups } = adultGrid({
+    ...data,
+    year,
+    today,
+    sessions: data.sessions.map((session) => ({ ...session, day: session.day ?? "" })),
+    marks: data.responses,
+    onlyReview: false,
+  });
+  return { columns, groups: groups.filter((group) => group.key !== "outros") };
 }
 
 /** Cookie (por aparelho) com as seções recolhidas na grade dos jovens: ids separados por vírgula. */

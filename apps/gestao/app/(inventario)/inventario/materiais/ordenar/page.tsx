@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/inventory/app-header";
 import { MaterialOrder, type OrderItem } from "@/components/inventory/materials/material-order";
+import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { compareLines, conditionBreakdown, materialsBackHref } from "@/lib/inventory/material-list";
+import { compareLines, conditionBreakdown } from "@/lib/inventory/material-list";
 import * as locations from "@/lib/server/inventory/locations";
 import * as materialsData from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
@@ -12,16 +13,11 @@ import { pageSession } from "@/lib/server/session";
  * Ordem dos materiais de uma divisão (só os que estão nela, não nas subdivisões), escolhida pelo Editor: vale na
  * lista de Materiais (ordem padrão) e no PDF de conferência.
  */
-export default async function OrderMaterials({
-  searchParams,
-}: {
-  searchParams: Promise<{ divisao?: string; voltar?: string }>;
-}) {
+export default async function OrderMaterials({ searchParams }: { searchParams: Promise<{ divisao?: string }> }) {
   const params = await searchParams;
-  const back = materialsBackHref(params.voltar);
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canReview) redirect(back);
+  if (!member.inventory.canReview) redirect("/inventario/materiais");
   const { db, groupId } = member;
   const [paths, stock, materialData, positions] = await Promise.all([
     locations.listPaths(db, groupId),
@@ -30,7 +26,7 @@ export default async function OrderMaterials({
     materialsData.positions(db, groupId),
   ]);
   const location = paths.find((row) => row.id === params.divisao);
-  if (!location) redirect(back);
+  if (!location) redirect("/inventario/materiais");
 
   const byId = new Map(materialData.map((material) => [material.id, material]));
   const lines = stock
@@ -60,7 +56,7 @@ export default async function OrderMaterials({
           title={`Ordenar ${location.name}`}
           crumbs={[
             { label: "Inventário", href: "/inventario" },
-            { label: "Materiais", href: back },
+            { label: "Materiais", render: <LastListLink scope="materiais">Materiais</LastListLink> },
             { label: `Ordenar ${location.name}` },
           ]}
           description={`${location.path}: a ordem vale na lista de Materiais e no PDF de conferência. Subdivisões têm a sua própria ordem.`}
@@ -73,7 +69,6 @@ export default async function OrderMaterials({
             title={location.path}
             items={items}
             allPlaced={lines.every((line) => line.position !== null)}
-            back={back}
           />
         )}
       </PageBody>

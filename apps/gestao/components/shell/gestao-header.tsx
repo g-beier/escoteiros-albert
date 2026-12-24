@@ -3,10 +3,14 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { Brand } from "@/components/shell/brand";
 import { roleLabel, type Member } from "@/lib/server/session";
 
-/** Registro rápido no cabeçalho de todas as telas, para quem registra (Colaborador ou mais) em algum módulo. */
+/** Registro rápido no cabeçalho de todas as telas, para quem registra em um módulo ou responde à previsão. */
 export function quickLink(member: Member, current: string): AppNavItem | undefined {
   const canQuick =
-    member.finance.canWrite || member.inventory.canWrite || member.associates.canWrite || member.tasks.canWrite;
+    !!member.associateId ||
+    member.finance.canWrite ||
+    member.inventory.canWrite ||
+    member.associates.canWrite ||
+    member.tasks.canWrite;
   return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
 }
 

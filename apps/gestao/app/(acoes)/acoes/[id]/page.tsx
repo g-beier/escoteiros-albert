@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { Link } from "@geas/ui/components/link";
+import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { AppHeader } from "@/components/tasks/app-header";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
@@ -15,7 +16,6 @@ import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TASK_LIST = "/acoes/lista";
 
 /** Uma ação com todo o acompanhamento do ano (todos os meses, seções ou a marca única). */
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -71,10 +71,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           title={task.title}
           crumbs={[
             { label: "Ações", href: "/acoes" },
-            { label: "Lista", href: TASK_LIST },
+            { label: "Lista", render: <LastListLink scope="acoes">Lista</LastListLink> },
             { label: task.short ?? task.title },
           ]}
-          actions={canEdit ? <DeleteTaskButton taskId={task.id} title={task.title} back={TASK_LIST} /> : undefined}
+          actions={canEdit ? <DeleteTaskButton taskId={task.id} title={task.title} /> : undefined}
           description={
             <>
               {TASK_KIND_LABELS[task.kind]} · {TASK_CADENCE_LABELS[task.cadence].toLowerCase()} · {plan.title}
@@ -99,7 +99,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           blocks={[{ label: "Acompanhamento", cards: [card] }]}
           context={context}
           canCreate={false}
-          deleteRedirect={TASK_LIST}
+          deleteToList
           showOpen={false}
         />
       </PageBody>

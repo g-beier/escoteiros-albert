@@ -15,6 +15,7 @@ import { Input } from "@geas/ui/components/input";
 import { Link } from "@geas/ui/components/link";
 import { moveAssociate, rejoinAssociate, requestDeletion } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
+import { useLastList } from "@/components/shell/last-list";
 import {
   branchLabels,
   DELETION_DAYS,
@@ -46,6 +47,7 @@ export function AssociateActions({
   canDelete?: boolean;
 }) {
   const [open, setOpen] = useState<Dialog>(null);
+  const list = useLastList("associados");
   const next = nextBranch(associate.branch);
   const onOpenChange = (value: boolean) => {
     if (!value) setOpen(null);
@@ -104,7 +106,7 @@ export function AssociateActions({
         title={`Excluir ${upperCaseName(associate.name)}`}
         action={requestDeletion}
         submitLabel="Excluir cadastro"
-        hidden={hidden}
+        hidden={{ ...hidden, voltar: list }}
         destructive
         description={
           <>

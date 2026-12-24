@@ -9,6 +9,7 @@ import { showActionError } from "@geas/ui/lib/use-action-toast";
 import { IconArrowDownLeft, IconArrowUpRight, IconCash, IconPlus, IconReceipt2, IconTrash } from "@tabler/icons-react";
 import { createDebtLines, createEntry, deleteEntry, updateEntry } from "@/app/actions";
 import { createEntryFromStatementLine } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
+import { readLastList, type ListScope } from "@/components/shell/last-list";
 import { OptionCombobox, OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
@@ -268,6 +269,7 @@ export function EntryForm({
   catalogs,
   canEdit,
   backHref,
+  rememberScope,
   fromLine,
   receive,
   registration,
@@ -276,12 +278,15 @@ export function EntryForm({
   catalogs: Catalogs;
   canEdit: boolean;
   backHref: string;
+  /** Quando vem de uma lista, lê a última URL memorizada na aba (em vez de `?voltar=` na URL). */
+  rememberScope?: ListScope;
   fromLine?: StatementLinePrefill;
   /** "Receber" a conta de um associado em Devedores (024): rateios já ligados às linhas em aberto. */
   receive?: DebtReceivePrefill;
   registration?: RegistrationEntryPrefill;
 }) {
   const router = useRouter();
+  const targetBack = () => (rememberScope ? readLastList(rememberScope) : backHref);
   const formRef = useRef<HTMLFormElement>(null);
   const renewalRequest = useRef<string | null>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(entry, fromLine, receive, registration));
@@ -547,7 +552,7 @@ export function EntryForm({
       showActionError(formRef.current, result, DEBT_ONLY_FIELD_IDS);
       if (result.error) return;
       toast.success("Dívida lançada em Devedores (nada entrou no caixa).");
-      router.push(backHref);
+      router.push(targetBack());
     });
   }
 
@@ -609,7 +614,7 @@ export function EntryForm({
                 ? "Lançamento salvo; as linhas de dívida foram para Devedores."
                 : "Lançamento salvo.",
         );
-        router.push(backHref);
+        router.push(targetBack());
         return;
       }
       setSaved(draft);
@@ -627,7 +632,7 @@ export function EntryForm({
         return;
       }
       toast.info("Lançamento excluído.");
-      router.push(backHref);
+      router.push(targetBack());
     });
   }
 
@@ -1105,7 +1110,7 @@ export function EntryForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => (entry && dirty ? setDraft(saved) : router.push(backHref))}
+              onClick={() => (entry && dirty ? setDraft(saved) : router.push(targetBack()))}
             >
               {entry && dirty ? "Descartar alterações" : "Voltar"}
             </Button>

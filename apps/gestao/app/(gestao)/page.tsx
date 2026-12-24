@@ -1,3 +1,5 @@
+import { ClearParams } from "@/components/shell/clear-params";
+import { pendingForecasts } from "@/lib/server/associates/attendance-forecast";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -41,6 +43,7 @@ import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/asso
 import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
+import { alerts as trainingAlerts } from "@/lib/server/associates/training";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
 import { catalog as associateCatalog } from "@/lib/server/associates/sections";
@@ -131,6 +134,11 @@ export default async function Home({
       : !associatesFull && member.associateId
         ? await sectionAttendanceAlerts(db, groupId, today)
         : NO_ATTENDANCE_ALERTS;
+  // Plano de formação: pendências da DME, para quem as resolve (Editor)
+  const training =
+    attendanceDme && member.associates.canReview
+      ? await trainingAlerts(db, groupId, today)
+      : { withoutAdvisor: 0, late: 0, toReview: 0 };
   // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
   const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : `${homeHref}#attention-title`;
   const income = months.reduce((sum, m) => sum + m.income, 0);
@@ -211,8 +219,15 @@ export default async function Home({
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
+  const forecastPending = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : 0;
   const alerts: Alert[] = (
     [
+      {
+        module: "associados",
+        count: forecastPending,
+        label: plural(forecastPending, "atividade sem sua previsão", "atividades sem sua previsão"),
+        href: "/presenca?minha=1",
+      },
       {
         module: "financeiro",
         count: entriesReview,
@@ -321,6 +336,24 @@ export default async function Home({
       },
       {
         module: "associados",
+        count: training.withoutAdvisor,
+        label: plural(training.withoutAdvisor, "adulto sem APF", "adultos sem APF"),
+        href: "/associados/formacao/adultos?apf=sem",
+      },
+      {
+        module: "associados",
+        count: training.late,
+        label: plural(training.late, "passo do plano de formação sem marca", "passos do plano de formação sem marca"),
+        href: "/associados/formacao/previsao?aviso=marcar",
+      },
+      {
+        module: "associados",
+        count: training.toReview,
+        label: plural(training.toReview, "inscrição em curso a conferir", "inscrições em cursos a conferir"),
+        href: "/associados/formacao/previsao?aviso=conferir",
+      },
+      {
+        module: "associados",
         count: starsLate,
         label: plural(starsLate, "estrela de atividade a entregar", "estrelas de atividade a entregar"),
         href: associatesFull ? "/associados/vida-escoteira?ver=entregar" : `${homeHref}#stars-title`,
@@ -374,12 +407,6 @@ export default async function Home({
               count: tasks.overview.registrations.length,
               label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
               href: "/acoes/eventos",
-            },
-            {
-              module: "acoes" as const,
-              count: tasks.overview.attendance.length,
-              label: plural(tasks.overview.attendance.length, "presença a responder", "presenças a responder"),
-              href: "/acoes/presenca",
             },
             {
               module: "acoes" as const,
@@ -488,6 +515,7 @@ export default async function Home({
 
         {denied && (
           <Alert className="mb-5 px-3 py-2">
+            <ClearParams names={["sem-acesso"]} />
             <IconLock aria-hidden />
             <AlertTitle>Você não tem acesso {denied.to}</AlertTitle>
             <AlertDescription>
@@ -785,6 +813,9 @@ export default async function Home({
               </ul>
             </section>
           )}
+          <ListCard title="Previsão de presença" titleId="forecast-title" href="/presenca" linkLabel="Abrir">
+            <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Responda se vai a cada atividade do grupo.</p>
+          </ListCard>
           {finance && (
             <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
               {financeEmpty ? (

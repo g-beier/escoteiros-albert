@@ -12,7 +12,7 @@ import {
 } from "@/lib/tasks/timeline";
 import { optionsLabel } from "@/lib/tasks/dates";
 import { eventDatesLabel, sectionFill } from "@/lib/tasks/labels";
-import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@/lib/fill-colors";
+import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@geas/ui/lib/fill-colors";
 
 const organizer = (id: string, position: number, commemorative = false): Organizer => ({
   id,
@@ -21,6 +21,7 @@ const organizer = (id: string, position: number, commemorative = false): Organiz
   external: false,
   position,
   commemorative,
+  courses: false,
 });
 const event = (id: string, startsOn: string, endsOn: string | null = null, organizerId = "geas"): EventRow => ({
   id,
@@ -41,7 +42,6 @@ const event = (id: string, startsOn: string, endsOn: string | null = null, organ
   superSaturday: false,
   registrationUntil: null,
   link: null,
-  attendance: false,
   notes: null,
   createdBy: null,
   sectionIds: [],

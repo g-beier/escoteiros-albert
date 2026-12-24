@@ -31,6 +31,7 @@ import {
   type StatusTone,
 } from "./controls";
 import { reportSections } from "./doc10";
+import { NO_COLOR } from "./reports";
 import type { AssociateProfile, ScoutBranch, SectionItem } from "./model";
 import type { RelativeLink } from "./relatives";
 
@@ -131,6 +132,9 @@ function prepare(input: ControlReportInput): Prepared[] {
 const detailOf = (person: MatrixPerson) =>
   person.relative || !person.audiences.includes("jovem") ? (person.detail ?? null) : null;
 
+const barOf = (person: MatrixPerson) =>
+  !person.audiences.includes("jovem") && person.color && person.color !== NO_COLOR ? { color: person.color } : {};
+
 const isRed = (input: ControlReportInput) => {
   const red = new Set(input.associates.filter((a) => a.review_status === "para_revisar").map((a) => a.id));
   return (person: MatrixPerson) => !person.relative && red.has(person.id);
@@ -160,6 +164,8 @@ export type Doc22Row = {
   detail: string | null;
   relative: boolean;
   red?: boolean;
+  /** Barra ao lado do nome do adulto; o jovem já está sob a faixa do ramo. */
+  color?: string;
   cells: Doc22Cell[];
 };
 export type Doc22Block = {
@@ -193,6 +199,7 @@ export function buildDoc22(input: ControlReportInput): Doc22 {
         detail: detailOf(person),
         relative: !!person.relative,
         ...(red(person) ? { red: true } : {}),
+        ...barOf(person),
         cells: items.map((item, index) => {
           const cell = matrixCell(person, item, map);
           if (!cell.applies) return { text: "", tone: "muted", applies: false, pending: false };
@@ -238,6 +245,8 @@ export type PendingPerson = {
   detail: string | null;
   relative: boolean;
   red?: boolean;
+  /** Barra ao lado do nome do adulto; o jovem já está sob a faixa do ramo. */
+  color?: string;
   /** Uma linha por pendência no PDF, cada uma com a sua célula de OK. */
   items: PendingItem[];
 };
@@ -282,6 +291,7 @@ export function buildPendingReport(input: ControlReportInput): PendingReport {
         detail: detailOf(p),
         relative: !!p.relative,
         ...(red(p) ? { red: true } : {}),
+        ...barOf(p),
         items: items.flatMap((item) => {
           const cell = matrixCell(p, item, map);
           const wanted = only ? cell.status === only : cell.applies && isPending(cell.status);

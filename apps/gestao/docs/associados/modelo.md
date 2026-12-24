@@ -116,14 +116,97 @@ tempo vertical por ano, períodos, estrelas, anotações); `/associados/vida-esc
 anos comum, filtros a entregar, com lacunas, sem período); relatório PDF Doc 14b "Vida escoteira" (promessa, estrelas por ramo,
 total, "Possui lacunas - ver detalhes"). Quem edita: Editor do Associados (Diretoria de Métodos Educativos).
 
+## Frequência e previsão de presença
+
+Substitui as planilhas de controle de frequência dos jovens (Doc 12) e dos adultos (Doc 45). A **frequência**
+(`/associados/frequencia/jovens|adultos`) registra quem esteve; só os Editores do Associados lançam, e quem lê o módulo
+consulta. A **previsão** (`/presenca`, tela comum) registra quem pretende ir; cada adulto responde por si.
+
+| Termo | O que é | No banco |
+|---|---|---|
+| **Marca dos jovens** | `OK`, `F` (falta), `FJ` (falta justificada), `?` (averiguar) e `–` (não estava: não conta falta), por jovem, seção e sábado. Em transição, o jovem aparece nas duas seções; depois da passagem, a linha da seção nova traz o histórico da anterior. | `attendance_youth_marks` |
+| **Sábado sem atividade** | Por seção; não entra nos totais. | `attendance_section_off` |
+| **Lançamento** | Uma linha da grade dos adultos: data e rótulo opcional, em maiúsculas. Pode haver vários na mesma data. | `attendance_sessions` |
+| **Marca dos adultos** | `SIM`, `NÃO` ou `–`; em branco = a confirmar. Aceita observação (até 500 caracteres). | `attendance_adult_marks` |
+| **Evento vinculado** | Lançamento criado de um evento do Ações, em "Eventos". Segue a data do evento; enquanto ela está a definir, a linha mostra "Data a definir" e não aceita marca nem resposta. | `attendance_sessions.event_id`, `attendance_session_link`, trigger `attendance_event_sync` |
+| **Previsão** | `SIM` ou `NÃO`, com observação, por lançamento e adulto; em branco = sem resposta. Nunca preenche nem sugere a frequência. | `attendance_adult_forecasts`, `attendance_forecast_set` |
+| **Para revisar (frequência)** | Marcado à mão na seleção; o padrão é revisado. | `attendance_review_set` |
+| **Para revisar (previsão)** | Quando a data do lançamento muda, cada resposta é mantida e fica para revisar. Responder de novo, igual ou diferente, retira o aviso. | `date_revision`, trigger `attendance_session_date_changed` |
+
+Grades:
+- **Jovens:** pessoas nas linhas, por seção; sábados do período de atividades nas colunas. Cada seção recolhe na própria
+  faixa, e o aparelho lembra. "Total no ano" à direita.
+- **Adultos:** lançamentos nas linhas; adultos nas colunas, sob a faixa da seção (escotistas) ou da primeira área do
+  Ações (os demais), na ordem das áreas e dos membros. O percentual SIM / (SIM + NÃO) fica sob o nome, em vermelho
+  abaixo do destaque configurado, e "Presentes" à direita, por lançamento.
+- **Previsão:** a grade dos adultos, sem percentual e sem "Outros adultos": quem não tem seção nem área não tem coluna
+  nem recebe a pendência.
+
+Quem responde à previsão: o adulto ligado ao acesso (`memberships.associate_id`), com qualquer papel; Administradores do
+Ações ou do Associados respondem por todos, também em lançamentos passados. Todos os usuários do grupo consultam. O
+Início avisa das atividades dos próximos 30 dias sem resposta; no celular, `/rapido/presenca` mostra uma por linha.
+
+Alertas da frequência no Início: sábados passados sem marca, lançamentos de adultos a confirmar e jovens com 3 faltas
+seguidas ou 5 no ano. O OK dado na grade faz as faltas até ali deixarem de contar.
+
+## Plano de formação de adultos (Doc 19)
+
+`/associados/formacao`, no lugar da planilha Doc 19. Visão macro: o detalhe individual continua no PPF de cada adulto.
+
+- **Retrato atual** (sem ano): APF e observação (`training_profiles`), situação por linha/ramo (`training_lines`:
+  nível concluído e curso feito acima dele, "nível PRE - curso INT") e necessidades (`training_needs`: um nível ou um
+  curso em texto; realizada = riscada). Trocas ficam só no histórico de alterações. Aparecem os adultos ativos com
+  função vigente de escotista ou dirigente e quem for incluído à mão (tem `training_profiles`).
+- **Curso** = evento das Ações de um órgão de cursos (`task_organizers.courses`; "Cursos" já nasce assim), sem mais
+  nada a marcar no evento; `training_courses` guarda só o valor por pessoa. As
+  pessoas são as do acompanhamento do evento; a situação de cada uma (`training_participations`: previsto, inscrito,
+  realizado, não realizado com motivo) e o custeio não dependem de `task_people`, regravada a cada edição. Também aceita quem escolheu o curso numa necessidade. Sem
+  registro = previsto. Quem saiu da lista já com realizado ou não realizado continua. Curso com realizado não é excluído.
+- **Níveis**: escotista (por ramo) e dirigente têm Preliminar, Intermediário e Avançado; formador de adultos tem ECF
+  (Encontro de Capacitação de Formadores), CNGA-1 e CNGA-2; programa educativo tem CNGPE-1 e CNGPE-2. A escolha é em
+  duas partes: o nível e, só em Intermediário e Avançado, a linha/ramo (`LEVEL_STEPS`). O Preliminar a
+  concluir é um só para todas as linhas (`line` nula na necessidade). A ordem das necessidades é a escolhida no
+  diálogo do adulto (`training_needs.position`), nunca recalculada.
+- **Previsão**: não tem cadastro próprio. A necessidade guarda o mês (`training_needs.month`) e os cursos que a atendem
+  (`training_need_events`, em ordem); o passo é deduzido (`planRows`): vários cursos em aberto = escolher, até o fim das
+  inscrições (ou o início) do primeiro; um = o curso, com Inscrito e Realizado (`training_participations`); nenhum =
+  concluir o nível, se o curso já consta na situação, ou escolher um curso. Com curso, o mês da necessidade não é o do
+  curso: é desde quando acompanhar (`followFrom`; no máximo o mês do prazo; sem ele, 30 dias antes do fim das inscrições,
+  ou do início do curso). A linha tem os dois: `month` (o do curso, que agrupa a Previsão) e `from` (a partir de quando
+  aparece no mês das Ações, até o fim do curso). Previsto com as inscrições encerradas = sem marca.
+- O "Plano de formação" no mês das Ações e no PDF do mês (última linha do grupo do DME, a área com a diretoria de
+  Métodos Educativos; por tipo, nas ações contínuas) mostra as mesmas linhas (`training_board`, também para
+  quem só lê as Ações, sem valores, custeio nem motivos); o que não foi marcado segue nos meses seguintes. Os OKs da ação
+  do evento (informar, inscrever, preparar) são outro registro e não mudam estas caixas.
+- Aviso a conferir: curso escolhido sem acompanhamento em Ações ou com a pessoa fora da lista; "Está certo assim" grava
+  `reviewed`. Escolher um curso nunca inclui a pessoa no evento.
+- A situação é editada numa trilha por linha/ramo (`StepTrack`, paradas em `trackSteps`): início, curso e nível de cada
+  etapa; o ECF é uma parada só. Curso feito com o nível anterior por concluir deixa esse nível em aberto na trilha.
+  Bolinhas (as de nível, maiores) com uma barra só entre o curso e o nível da mesma etapa, pintadas até a parada atual na
+  cor do ramo e com contorno escuro: cheia = cumprida, vazia = falta, a atual como um rádio marcado; a sigla da etapa
+  aparece uma vez só, sob o curso e o nível dela.
+- Marcar realizado não muda a situação nem as necessidades; "Atualizar formação…" abre a ficha do plano. O curso de um
+  nível não conclui o nível. Gravar a ficha confere a versão (`p_version`): se o plano mudou depois de aberta, é recusado.
+- Avisos de APF: mais de 4 assessorandos, APF sem o Preliminar ou sem nível superior na linha (em escotista,
+  de qualquer ramo), adulto sem APF. O mínimo
+  anual de cursos e a triangulação não são controlados.
+- Investimento: valor × custeados, por curso, com a frequência do ano anterior frente ao percentual das
+  Configurações › Frequência. Previsão: nada vai para o Financeiro.
+- Leem todos com leitura do Associados; o Editor grava.
+- Sem CSV: fora da importação e da exportação completa.
+
 ## Relatórios em PDF
 
 Os documentos do grupo (Doc 10, 13, 14, 22…) saem em PDF pelo botão **Relatórios** da lista de associados
 (diálogo), com um layout comum: A4
 retrato, fonte Outfit, cabeçalho (rosto do Albert Schweitzer, UEB/Região RS, nome do grupo, logo da WOSM e o título
 entre duas linhas roxas) e rodapé ("Documento N - Título" e "Atualizado em: mês/aa", data da emissão) em toda página.
-Cores: Lobinho amarelo, Escoteiro verde, Sênior rosa, Pioneiro `#FF8B8B`, Dirigente azul, Honorífico e Comissão
-fiscal laranja; o escotista leva a cor do ramo da sua seção. Disponíveis: **Doc 10 – Lista simples de efetivo**, **Doc 13 – Controle de idade dos jovens** (por seção, inclusive
+Cores (tons em `packages/ui/src/lib/fill-colors.ts`): Filhote laranja, Lobinho amarelo, Escoteiro verde, Sênior grená, Pioneiro
+vermelho, Diretor eleito azul forte, Diretor nomeado azul, Comissão fiscal azul claro, Honorífico lilás, outros adultos
+areia; o escotista leva a cor do ramo da sua seção. As telas mostram a mesma cor numa barra à esquerda do nome;
+familiares não têm cor, porque podem ser de jovens de vários ramos. No Doc 14a, diretoria e comissão fiscal têm um azul só;
+no Doc 14b, todo adulto que conta é azul e os demais levam a cor da função; no Doc 19, formador e programa usam a de
+outros adultos. Disponíveis: **Doc 10 – Lista simples de efetivo**, **Doc 13 – Controle de idade dos jovens** (por seção, inclusive
 as vazias, do mais novo ao mais velho: nascimento, idade em anos e meses e período de transição, em negrito quando já
 vigente) e **Doc 14a – Datas de promessa** (por mês da promessa, por dia,
 ano e nome, data curta "17/1/26" e cor do ramo ou função; na página seguinte, "Sem promessa": ativos sem data

@@ -4,7 +4,7 @@
 // O mesmo cálculo desenha a tela e o PDF.
 
 import { addDays, addMonths, calendarDays, monthOf, rangeDays, weekday } from "@/lib/tasks/dates";
-import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@/lib/fill-colors";
+import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@geas/ui/lib/fill-colors";
 import { responsiblesLabel, sectionFill, shortTitle, taskFill } from "@/lib/tasks/labels";
 import {
   taskPendingFields,

@@ -53,6 +53,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   name: { width: NAME, paddingHorizontal: 1.2 * MM, alignItems: "flex-start" },
+  bar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 1.4 * MM },
   nameText: { fontSize: 7, fontWeight: 500 },
   detail: { fontSize: 5.5, color: MUTED_TEXT },
   value: { fontSize: 6, fontWeight: 500 },
@@ -187,7 +188,14 @@ function RowView({ row, item }: { row: Doc22Row; item: number }) {
   const fit = detail ? 26 : 40;
   return (
     <View style={styles.row}>
-      <View style={[styles.cell, styles.name, row.relative ? { paddingLeft: 4 * MM } : {}]}>
+      <View
+        style={[
+          styles.cell,
+          styles.name,
+          row.relative ? { paddingLeft: 4 * MM } : row.color ? { paddingLeft: 2.4 * MM } : {},
+        ]}
+      >
+        {row.color && <View style={[styles.bar, { backgroundColor: row.color }]} />}
         <Text
           style={[
             styles.nameText,

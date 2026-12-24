@@ -14,12 +14,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/too
 import { confirmAction } from "@geas/ui/components/confirm-dialog";
 import { cn } from "@geas/ui/lib/utils";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
+import { readLastList } from "@/components/shell/last-list";
 import { deleteTask } from "@/app/(acoes)/acoes/actions";
 import { RowActionsButton } from "@/components/shell/row-actions";
 import { CheckGrid, isSingleBox } from "@/components/tasks/check-grid";
 import { EventDialog } from "@/components/tasks/event-dialog";
 import { TaskDialog, type TaskFormContext } from "@/components/tasks/task-dialog";
-import { responsibleGroups, type MonthCard } from "@/lib/tasks/monthly";
+import { responsibleGroups, type MonthCard, type PinnedGroup } from "@/lib/tasks/monthly";
 import type { TaskState } from "@/lib/tasks/periods";
 import { monthName } from "@/lib/tasks/dates";
 import { taskEventContext } from "@/lib/tasks/labels";
@@ -52,9 +53,10 @@ const STATE_BADGE: Partial<Record<TaskState, { label: string; variant: "destruct
 };
 
 /**
- * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso.
+ * Exclui a ação (em um evento, só o acompanhamento). Quando a tela permanece aberta, `onDeleted` roda após o sucesso; com
+ * `toList` (página da própria ação), volta para a última lista de Ações.
  */
-export function useDeleteTask(onDeleted?: () => void, deleteRedirect?: string) {
+export function useDeleteTask(onDeleted?: () => void, toList = false) {
   const [result, remove, removing] = useActionState(deleteTask, {});
   useActionToast(result);
   const done = useRef(onDeleted);
@@ -83,7 +85,7 @@ export function useDeleteTask(onDeleted?: () => void, deleteRedirect?: string) {
     if (!confirmed) return;
     const form = new FormData();
     form.set("taskId", task.id);
-    if (deleteRedirect) form.set("voltar", deleteRedirect);
+    if (toList) form.set("voltar", readLastList("acoes"));
     startTransition(() => remove(form));
   };
   return { onDelete, removing };
@@ -174,6 +176,7 @@ export function ResponsibleGroupView({
   responsible,
   fill,
   pending = false,
+  sticky = false,
   label,
   children,
 }: {
@@ -181,13 +184,23 @@ export function ResponsibleGroupView({
   fill: string;
   /** Responsável a definir: o nome em vermelho. */
   pending?: boolean;
+  /** A faixa fica no topo da tela, com o respiro do `MonthBoard`, enquanto o grupo rola (a janela do Calendário, com uma ação só, não precisa). */
+  sticky?: boolean;
   /** Nome do grupo para o leitor de tela (padrão: "Responsável: …"). */
   label?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="@container overflow-hidden surface" aria-label={label ?? `Responsável: ${responsible}`}>
-      <div className={cn("flex border-b", COLUMNS)}>
+    // overflow-clip, não hidden: hidden viraria contêiner de rolagem e a faixa não grudaria no topo
+    <section className="@container overflow-clip surface" aria-label={label ?? `Responsável: ${responsible}`}>
+      <div
+        className={cn(
+          "flex h-9 border-b bg-card",
+          sticky && "sticky top-3 z-20 shadow-[0_-1px_0_var(--border)]",
+          COLUMNS,
+        )}
+        data-sticky-bar={sticky || undefined}
+      >
         <div className="flex min-w-0 items-stretch">
           <span className={LABEL}>Responsável</span>
           <span
@@ -358,15 +371,28 @@ export function TaskCardView(props: Parameters<typeof TaskRowView>[0]) {
 }
 
 /** Cartões em grupos de responsável (Acompanhamento, Lista, página da ação). */
-export function TaskGroups({ cards, renderRow }: { cards: TaskCard[]; renderRow: (card: TaskCard) => ReactNode }) {
-  return responsibleGroups(cards).map((group) => (
+export function TaskGroups({
+  cards,
+  renderRow,
+  pinned,
+  pinnedRow,
+}: {
+  cards: TaskCard[];
+  renderRow: (card: TaskCard) => ReactNode;
+  /** Grupo que recebe `pinnedRow` depois das ações dele. */
+  pinned?: PinnedGroup;
+  pinnedRow?: ReactNode;
+}) {
+  return responsibleGroups(cards, pinned).map((group) => (
     <ResponsibleGroupView
       key={group.key}
       responsible={group.responsible}
       fill={group.fill}
-      pending={group.cards.every((c) => taskPendingFields(c.task).has("responsavel"))}
+      pending={group.pending}
+      sticky
     >
       {group.cards.map(renderRow)}
+      {group.key === pinned?.key && pinnedRow}
     </ResponsibleGroupView>
   ));
 }

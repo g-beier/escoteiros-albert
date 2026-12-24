@@ -7,7 +7,7 @@ import type { LifeReport } from "@/lib/associates/life-report";
 import { lifeBranchColor, lifeBranchShort } from "@/lib/associates/scout-life";
 
 // Vida escoteira em PDF (conteúdo em lib/associates/life-report.ts): nome na cor do ramo atual (adulto escotista ou
-// diretor e comissão fiscal em azul), promessa, estrelas por ramo (coluna na cor do ramo), total e observação. Uma linha por pessoa:
+// diretor e comissão fiscal em azul; honorífico e colaborador na cor da função), promessa, estrelas por ramo (coluna na cor do ramo), total e observação. Uma linha por pessoa:
 // colunas de números estreitas e o nome com largura fixa, sempre numa linha (a fonte diminui nos nomes muito longos);
 // a observação fica com o resto da largura e quebra linha se precisar.
 

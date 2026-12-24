@@ -7,6 +7,9 @@ import { matchesSections, NO_SECTION, NO_SECTION_PARAM, sectionsOf } from "@/lib
 import { fetchFeeYear, fetchFeeYears } from "@/lib/server/finance/fees";
 import { currentYear } from "@/lib/finance/filters";
 import { DUE_RULE_LABELS } from "@/lib/finance/fees";
+import { isScoutBranch, todayISO } from "@/lib/associates/model";
+import { personColors } from "@/lib/associates/reports";
+import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 
 export const metadata = { title: "Mensalidades · GEAS Financeiro" };
@@ -20,10 +23,19 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
-  const [data, feeYears] = await Promise.all([
+  const [data, feeYears, functions] = await Promise.all([
     fetchFeeYear(member.db, member.groupId, year),
     fetchFeeYears(member.db, member.groupId),
+    // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
+    member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
   ]);
+
+  const colorOf = personColors(functions, todayISO());
+  const colors = Object.fromEntries(
+    data.rows.flatMap(({ associate: { id, branch } }) =>
+      isScoutBranch(branch) ? [[id, colorOf({ id, branch })]] : [],
+    ),
+  );
 
   const sections = sectionsOf(data.rows.map((r) => r.associate));
   // secao=A,B,nenhuma: uma ou mais seções; valores desconhecidos são ignorados
@@ -39,9 +51,15 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const suggestions = data.suggestions.filter((s) => sectionIds.has(s.associateId));
   const href = (patch: Params) => {
     const next = new URLSearchParams();
-    const merged = { ano: year === thisYear ? undefined : String(year), secao: sectionFilter, ...patch };
+    const merged = {
+      ano: year === thisYear ? undefined : String(year),
+      secao: sectionFilter,
+      atrasados: params.atrasados,
+      ...patch,
+    };
     if (merged.ano) next.set("ano", merged.ano);
     if (merged.secao) next.set("secao", merged.secao);
+    if (merged.atrasados === "1") next.set("atrasados", "1");
     return next.size ? `/financeiro/mensalidades/controle?${next}` : "/financeiro/mensalidades/controle";
   };
   // só os anos com dados (e o atual); um ano pedido pela URL fora dessa faixa também aparece
@@ -83,13 +101,13 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           </p>
         )}
         <FeeGrid
-          key={year}
           year={year}
           rows={rows}
           suggestions={suggestions}
           splitsByAssociate={data.splitsByAssociate}
           payers={data.payers}
           siblingPrices={data.siblingPrices}
+          colors={colors}
           canEdit={member.finance.canReview}
           canSeeAssociates={member.associates.canRead}
           price={data.price}

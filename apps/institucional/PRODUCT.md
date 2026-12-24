@@ -58,7 +58,8 @@ atividades todo sábado à tarde, adultos voluntários identificados, mais de 50
   ficam na FAQ de `src/pages/index.astro` e mudam todo ano.
 - **Sistemas ao redor:**
   - O Paxtu é o sistema oficial da UEB, onde ficam os dados pessoais.
-  - O Gestão (`apps/gestao`) é o app interno do grupo. Ele gera os dados de transparência (`src/data/prestacao-contas/*.json`) no build.
+  - O Gestão (`apps/gestao`) é o app interno do grupo. A página Transparência lê dele, no navegador, as contas e a contagem de
+    associados que os administradores publicaram (`/publico/*`).
 - **Contatos:** WhatsApp, e-mail da diretoria, Facebook e Instagram (`src/navigation.js`). O grupo é ligado à
   Comunidade Martin Luther.
 

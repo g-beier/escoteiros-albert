@@ -313,8 +313,21 @@ function cell(
 
 // Grade dos adultos -------------------------------------------------------------------------------------------------
 
-export type Session = { id: string; day: string; label: string | null; position: number };
-export type AdultMarkRow = { session_id: string; associate_id: string; mark: AdultMark; review_status: string };
+export type Session = {
+  id: string;
+  day: string;
+  label: string | null;
+  position: number;
+  event_id?: string | null;
+  provisional_day?: string | null;
+};
+export type AdultMarkRow = {
+  session_id: string;
+  associate_id: string;
+  mark: AdultMark;
+  note?: string | null;
+  review_status: string;
+};
 export type AreaMember = {
   area_id: string;
   name: string;
@@ -324,6 +337,12 @@ export type AreaMember = {
   /** null nas áreas com membros automáticos: membros = quem tem função `members_from` no ano. */
   associate_id: string | null;
   members_from?: string | null;
+  /** Área de uma seção: só dá a posição da seção e a ordem dos escotistas (quem é dela vem das funções). */
+  section_id?: string | null;
+  /** Ordem escolhida no Ações: das áreas de seção e automáticas (lista de pessoas)… */
+  member_order?: string[] | null;
+  /** …e das áreas com lista própria (posição desta pessoa). */
+  member_position?: number | null;
 };
 
 export type AdultGroup =
@@ -358,7 +377,8 @@ export function currentFunction(
 /**
  * Grupos dos adultos no ano: escotista (a função que vale no fim do ano, `currentFunction`) → a seção dela;
  * senão a primeira área das Ações (ordem das áreas) de que é membro; senão "Outros adultos" quando tem função de
- * dirigente no ano ou alguma marca. Um adulto aparece uma vez só.
+ * dirigente no ano ou alguma marca. Um adulto aparece uma vez só. Grupos e pessoas seguem a ordem das áreas do Ações
+ * (Configurações › Áreas); quem não tem posição escolhida vem depois, pela próxima área e pelo nome.
  */
 export function adultGroups(input: {
   year: number;
@@ -382,11 +402,13 @@ export function adultGroups(input: {
   for (const fn of input.functions) if (inYear(fn)) push(fnsOf, fn.associate_id, fn);
   // áreas com membros automáticos (Diretoria, Escotistas): quem tem função do tipo no ano, não só hoje
   const members = input.areas.flatMap((area) =>
-    area.associate_id
-      ? [area]
-      : input.people
-          .filter((p) => (fnsOf.get(p.id) ?? []).some((f) => f.kind === area.members_from))
-          .map((p) => ({ ...area, associate_id: p.id })),
+    area.section_id
+      ? []
+      : area.associate_id
+        ? [area]
+        : input.people
+            .filter((p) => (fnsOf.get(p.id) ?? []).some((f) => f.kind === area.members_from))
+            .map((p) => ({ ...area, associate_id: p.id })),
   );
   const areaOf = new Map<string, AreaMember>();
   // ordem das áreas das Ações (posição, depois nome) e as áreas de cada pessoa nessa ordem
@@ -419,37 +441,45 @@ export function adultGroups(input: {
   }
 
   const byName = (a: PersonHistory, b: PersonHistory) => shortName(a).localeCompare(shortName(b), "pt");
+  // posição escolhida de cada pessoa na área: a lista (seção, automática) ou a posição dela (lista própria)
+  const place = new Map<string, number>();
+  for (const area of input.areas) {
+    area.member_order?.forEach((id, i) => place.set(`${area.area_id}|${id}`, i));
+    if (area.associate_id && area.member_position != null)
+      place.set(`${area.area_id}|${area.associate_id}`, area.member_position);
+  }
+  // sem posição (ou empate), pela próxima área da pessoa na ordem das Ações (Presidência, DME, DA…); sem outra
+  // área, por último; empate pelo nome
+  const nextArea = (person: PersonHistory, band: string) =>
+    (areasOf.get(person.id) ?? []).filter((id) => id !== band).map((id) => areaRank.get(id)!)[0] ?? Infinity;
+  const compare = (a: number, b: number) => (a === b ? 0 : a - b);
+  const inArea = (area: string) => (a: PersonHistory, b: PersonHistory) =>
+    compare(place.get(`${area}|${a.id}`) ?? Infinity, place.get(`${area}|${b.id}`) ?? Infinity) ||
+    compare(nextArea(a, area), nextArea(b, area)) ||
+    byName(a, b);
+
+  const areas = [...new Map(input.areas.map((a) => [a.area_id, a])).values()].sort(
+    (a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"),
+  );
   const groups: AdultGroup[] = [];
-  const sections = [...sectionRows.keys()]
+  const addSection = (s: SectionInfo, rows: PersonHistory[]) =>
+    groups.push({ kind: "section", key: `s:${s.id}`, title: s.name, branch: s.branch, rows });
+  // seção sem área no Ações: antes das outras, pelo ramo e pelo nome
+  const withArea = new Set(areas.map((a) => a.section_id));
+  const loose = [...sectionRows.keys()]
+    .filter((id) => !withArea.has(id))
     .map((id) => sectionById.get(id)!)
     .sort(
       (a, b) =>
         input.branchOrder.indexOf(a.branch) - input.branchOrder.indexOf(b.branch) || a.name.localeCompare(b.name, "pt"),
     );
-  for (const s of sections)
-    groups.push({
-      kind: "section",
-      key: `s:${s.id}`,
-      title: s.name,
-      branch: s.branch,
-      rows: sectionRows.get(s.id)!.sort(byName),
-    });
-  const areas = [...new Map(input.areas.map((a) => [a.area_id, a])).values()].sort(
-    (a, b) => a.position - b.position || a.name.localeCompare(b.name, "pt"),
-  );
-  // dentro da faixa de uma área (ex.: Diretoria), pela próxima área da pessoa na ordem das Ações (Presidência, DME,
-  // DA…); sem outra área, por último; empate pelo nome
-  const nextArea = (person: PersonHistory, band: string) =>
-    (areasOf.get(person.id) ?? []).filter((id) => id !== band).map((id) => areaRank.get(id)!)[0] ?? Infinity;
-  for (const a of areas)
-    if (areaRows.has(a.area_id))
-      groups.push({
-        kind: "area",
-        key: `a:${a.area_id}`,
-        title: a.short,
-        color: a.color,
-        rows: areaRows.get(a.area_id)!.sort((x, y) => nextArea(x, a.area_id) - nextArea(y, a.area_id) || byName(x, y)),
-      });
+  for (const s of loose) addSection(s, sectionRows.get(s.id)!.sort(byName));
+  for (const a of areas) {
+    const rows = (a.section_id ? sectionRows.get(a.section_id) : areaRows.get(a.area_id))?.sort(inArea(a.area_id));
+    if (!rows) continue;
+    if (a.section_id) addSection(sectionById.get(a.section_id)!, rows);
+    else groups.push({ kind: "area", key: `a:${a.area_id}`, title: a.short, color: a.color, rows });
+  }
   if (others.length) groups.push({ kind: "others", key: "outros", title: "Outros adultos", rows: others.sort(byName) });
   return groups;
 }

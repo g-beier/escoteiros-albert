@@ -24,7 +24,7 @@ export default async function MonthIndex({
   const month = months.find((candidate) => candidate >= target) ?? months.at(-1) ?? target;
   const query = new URLSearchParams();
   if (minhas === "1") query.set("minhas", minhas);
-  if (agrupar === "responsavel") query.set("agrupar", agrupar);
+  if (agrupar === "tipo") query.set("agrupar", agrupar);
   if (q?.trim()) query.set("q", q.trim());
   redirect(`/acoes/mes/${monthSlug(month)}${query.size ? `?${query}` : ""}`);
 }

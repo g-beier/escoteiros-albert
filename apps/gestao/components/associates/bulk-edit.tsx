@@ -9,6 +9,7 @@ import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { useFieldError } from "@geas/ui/components/action-form";
+import { MAX_LEAVING } from "@/lib/associates/leaving";
 import { editAssociatesBulk } from "@/app/(associados)/associados/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { branchLabels, hasSections, patrolChoices, sectionChoices, type ScoutBranch } from "@/lib/associates/model";
@@ -99,12 +100,18 @@ export function AssociateBulkEdit({
                 </Button>
               )}
               {/* desligar abre o assistente (data, Financeiro, confirmação e remoção dos acessos) */}
-              <Link
-                href={`/associados/desligamento?${new URLSearchParams(selected.map((person) => ["id", person.id]))}`}
-                className={buttonVariants({ size: "lg", variant: "outline" })}
-              >
-                <IconLogout2 data-icon="inline-start" aria-hidden /> Desligar
-              </Link>
+              {selected.length > MAX_LEAVING ? (
+                <Button size="lg" variant="outline" disabled title={`Até ${MAX_LEAVING} por vez`}>
+                  <IconLogout2 data-icon="inline-start" aria-hidden /> Desligar (até {MAX_LEAVING})
+                </Button>
+              ) : (
+                <Link
+                  href={`/associados/desligamento?${new URLSearchParams(selected.map((person) => ["id", person.id]))}`}
+                  className={buttonVariants({ size: "lg", variant: "outline" })}
+                >
+                  <IconLogout2 data-icon="inline-start" aria-hidden /> Desligar
+                </Link>
+              )}
             </div>
             {!canPlace && (
               <p className="m-0 basis-full text-xs text-muted-foreground">

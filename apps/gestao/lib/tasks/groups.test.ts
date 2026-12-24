@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareResponsibles, monthCard, responsibleGroups, type MonthCard } from "@/lib/tasks/monthly";
+import { compareResponsibles, monthCard, responsibleGroups, trainingGroup, type MonthCard } from "@/lib/tasks/monthly";
 import type { Responsible, TaskRow } from "@/lib/tasks/model";
 
 // ordem de Configurações › Áreas (como no organograma); adultos não têm posição
@@ -20,7 +20,7 @@ const card = (id: string, names: string[], key = names.join("|")) =>
   }) as unknown as MonthCard;
 
 describe("grupos de responsável", () => {
-  it("ordena pelo principal na ordem das áreas, depois pelos demais; adultos depois das áreas, a definir por último", () => {
+  it("ordena pelo principal na ordem das áreas, depois pelos demais; adultos depois das áreas, sem responsável primeiro", () => {
     const lists = [
       ["DF", "Zanini"],
       ["DA"],
@@ -40,6 +40,7 @@ describe("grupos de responsável", () => {
         .sort(compareResponsibles)
         .map((list) => list.map((k) => k.name)),
     ).toEqual([
+      [],
       ["PRES", "DF"],
       ["DA"],
       ["DF"],
@@ -50,7 +51,6 @@ describe("grupos de responsável", () => {
       ["Ana"],
       ["Ricardo"],
       ["Ricardo", "Etiane", "Gustav"],
-      [],
     ]);
   });
 
@@ -69,6 +69,43 @@ describe("grupos de responsável", () => {
   it("junta pela identidade, não pelo nome (dois adultos com o mesmo apelido ficam separados)", () => {
     const groups = responsibleGroups([card("1", ["Ana"], "a:1"), card("2", ["Ana"], "a:2"), card("3", ["Ana"], "a:1")]);
     expect(groups.map((g) => g.cards.map((c) => c.task.id))).toEqual([["1", "3"], ["2"]]);
+  });
+
+  it("a definir vem primeiro, mesmo com um provisório, sem se misturar ao grupo já definido", () => {
+    const pending = card("2", ["DA"]);
+    pending.task = { ...pending.task, pendingFields: ["responsavel"] };
+    const nobody = card("3", []);
+    nobody.task = { ...nobody.task, pendingFields: ["responsavel"] };
+    const groups = responsibleGroups([card("1", ["DA"]), card("4", ["PRES"]), pending, nobody]);
+    expect(groups.map((g) => [g.responsible, g.pending, g.cards.map((c) => c.task.id)])).toEqual([
+      ["", true, ["3"]],
+      ["DA", true, ["2"]],
+      ["PRES", false, ["4"]],
+      ["DA", false, ["1"]],
+    ]);
+  });
+
+  it("o Plano de formação entra no grupo do DME, na posição dele, mesmo sem ações do DME", () => {
+    const area = { id: "dme", short: "DME", color: null, controlDirectorates: ["metodos_educativos" as const] };
+    const pinned = trainingGroup([area], () => 1);
+    const others = [card("1", ["DF"]), card("2", ["PRES"])];
+    expect(responsibleGroups(others, pinned).map((g) => [g.key, g.cards.length])).toEqual([
+      ["PRES", 1],
+      ["r:dme", 0],
+      ["DF", 1],
+    ]);
+    const own = responsibleGroups([...others, card("3", ["DME"], "r:dme")], pinned);
+    expect(own.map((g) => [g.key, g.cards.length])).toEqual([
+      ["PRES", 1],
+      ["r:dme", 1],
+      ["DF", 1],
+    ]);
+    expect(
+      responsibleGroups(
+        others,
+        trainingGroup([], () => undefined),
+      ).at(-1),
+    ).toMatchObject({ responsible: "DME" });
   });
 
   it("seção de serviço entra na posição da área da seção do mês", () => {

@@ -7,6 +7,7 @@ import { Button } from "@geas/ui/components/button";
 import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { Input } from "@geas/ui/components/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@geas/ui/components/select";
+import { useFocusedEvent } from "@/components/tasks/focused-event";
 import type { Organizer } from "@/lib/tasks/model";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,6 +16,7 @@ const CLEARABLE = ["q", "orgao", "de", "ate", "definir"] as const;
 /**
  * Filtros de Eventos, aplicados na hora, como nas outras barras: busca (nome, tema, local), órgãos (vários), período
  * (De/Até, vale quando a data fica completa e em ordem) e, em `specials`, o selo "N a definir". O ano fica no cabeçalho.
+ * "Limpar filtros" também tira o destaque do evento aberto por "Ver evento" (#evento-<id>).
  */
 export function EventFilters({
   organizers,
@@ -26,6 +28,7 @@ export function EventFilters({
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const { focusedId, clearFocus } = useFocusedEvent();
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [period, setPeriod] = useState({ from: params.get("de") ?? "", to: params.get("ate") ?? "" });
@@ -127,7 +130,7 @@ export function EventFilters({
         />
       </FilterField>
       {specials}
-      {anyFilter && (
+      {(anyFilter || focusedId) && (
         <Button
           variant="ghost"
           onClick={() => {
@@ -136,6 +139,8 @@ export function EventFilters({
             setPeriod({ from: "", to: "" });
             setOrganizerIds([]);
             current.current = { q: "", orgao: [], de: "", ate: "" };
+            clearFocus();
+            if (!anyFilter) return;
             const next = new URLSearchParams(params);
             for (const key of CLEARABLE) next.delete(key);
             const query = next.toString();

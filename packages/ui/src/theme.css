@@ -233,6 +233,14 @@
   font-feature-settings: "tnum";
 }
 
+/* Barra à esquerda da célula do nome, na cor da pessoa (`--person-color`); imagem de fundo, então não disputa com a
+   cor de fundo, a borda nem a sombra da célula. */
+@utility person-bar {
+  background-image: linear-gradient(var(--person-color), var(--person-color));
+  background-repeat: no-repeat;
+  background-size: 6px 100%;
+}
+
 /* Superfície dos cartões (seções, indicadores, listas, tabelas): fundo do cartão e borda suave, a mesma em todos.
    Divisórias internas (cabeçalho, linhas) continuam com `border-b`. */
 @utility surface {

@@ -110,9 +110,9 @@ async function setGroupTimezone(sql) {
   await sql.unsafe(ddl);
 }
 
-/** O papel de login do app só troca para `authenticated` e `geas_auth` (NOINHERIT: sozinho não lê nada). */
+/** O papel de login do app só troca para `authenticated`, `geas_auth` e `anon` (API pública) (NOINHERIT: sozinho não lê nada). */
 async function grantAppRole(sql, role) {
-  await sql`grant authenticated, geas_auth to ${sql(role)}`;
+  await sql`grant authenticated, geas_auth, anon to ${sql(role)}`;
   await sql`alter role ${sql(role)} noinherit`;
 }
 

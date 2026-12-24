@@ -1,8 +1,7 @@
 import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
-import { FILL_COLORS, isFillColor } from "@/lib/fill-colors";
+import { FILL_COLORS, isFillColor } from "@geas/ui/lib/fill-colors";
 import {
   planTaskAreas,
-  planTaskAttendance,
   planTaskBookings,
   planTaskChecks,
   planTaskOrganizers,
@@ -2049,7 +2048,6 @@ const PLANNERS: Partial<Record<FileKind, Planner>> = {
   "acoes-eventos": (file, ctx) => planTaskEvents(file, tasksContext(ctx)),
   acoes: (file, ctx) => planTasks(file, tasksContext(ctx)),
   "acoes-acompanhamento": planTaskChecks,
-  "acoes-presenca": planTaskAttendance,
   "acoes-reservas": planTaskBookings,
   rubricas: planCategories,
   contas: planAccounts,

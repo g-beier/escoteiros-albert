@@ -37,6 +37,8 @@ export const IGNORED_COLUMNS = [
 
 const USERS = "Usuários e acessos não vão no ZIP: o banco novo cadastra os seus em /usuarios (decisão de 2026-12-14).";
 const RECEIPTS = "Recibos ficam de fora (decisão de 2026-12-14): emitidos de novo no banco novo, se preciso.";
+const TRAINING =
+  "Plano de formação sem arquivo de importação (decisão de 2026-12-22): preenchido na tela e em PDF (Doc 19).";
 const OFX = "Extrato OFX e conciliação ficam de fora: o extrato é importado de novo do banco.";
 
 export const COVERAGE: Record<string, Coverage> = {
@@ -52,6 +54,16 @@ export const COVERAGE: Record<string, Coverage> = {
     status: "fora",
     reason: "Andamento das inscrições (POP 01): registro do processo, como o histórico.",
   },
+  "public.site_publication": {
+    status: "fora",
+    reason: "O que aparece no site é escolhido de novo no banco novo (nasce desligado).",
+  },
+  "public.training_profiles": { status: "fora", reason: TRAINING },
+  "public.training_lines": { status: "fora", reason: TRAINING },
+  "public.training_needs": { status: "fora", reason: TRAINING },
+  "public.training_courses": { status: "fora", reason: TRAINING },
+  "public.training_participations": { status: "fora", reason: TRAINING },
+  "public.training_need_events": { status: "fora", reason: TRAINING },
   "public.client_submissions": { status: "fora", reason: "Controle técnico da fila sem sinal (reenvios)." },
   "public.donation_receipts": { status: "fora", reason: RECEIPTS },
   "public.donation_signatures": { status: "fora", reason: RECEIPTS },
@@ -115,7 +127,12 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.attendance_sessions": {
     status: "exportado",
     rank: { column: "position", within: ["day"] },
-    note: "A posição volta renumerada (0, 1, 2…) na mesma ordem.",
+    ignore: ["event_id", "event_year", "date_revision"],
+    note: "O CSV exporta lançamentos com data e renumera as posições. Vínculos com eventos e lançamentos sem data ficam fora.",
+  },
+  "public.attendance_adult_forecasts": {
+    status: "fora",
+    reason: "Respostas da previsão ainda não têm exportação CSV.",
   },
   "public.attendance_youth_marks": { status: "exportado" },
   "public.attendance_adult_marks": { status: "exportado" },
@@ -175,7 +192,6 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.task_origins": { status: "exportado" },
   "public.task_stages": { status: "exportado" },
   "public.task_checks": { status: "exportado" },
-  "public.task_attendance": { status: "exportado" },
   "public.task_spaces": { status: "exportado" },
   "public.task_space_bookings": { status: "exportado" },
 };

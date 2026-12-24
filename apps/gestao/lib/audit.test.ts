@@ -114,4 +114,19 @@ describe("histórico por módulo", () => {
       { label: "Valor unitário", after: expect.stringMatching(/^R\$\s159,90$/) },
     ]);
   });
+  it("plano de formação: situação e listas legíveis", () => {
+    expect(
+      diffChanges(
+        { training_status: "previsto", training_lines: [] },
+        {
+          training_status: "nao_realizado",
+          training_lines: ["escotista lobinho nível 1 curso 2"],
+        },
+        "associados",
+      ),
+    ).toEqual([
+      { label: "Situação", before: "Previsto", after: "Não realizado" },
+      { label: "Situação formativa", before: "—", after: "escotista lobinho nível 1 curso 2" },
+    ]);
+  });
 });

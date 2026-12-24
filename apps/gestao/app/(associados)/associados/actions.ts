@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
+import { associatesListHref } from "@/lib/last-list";
 import { InputError, runAction } from "@/lib/action";
 import { date, familyRows, id, ids, notes, optionalId, text } from "./form-data";
 import { isFunctionKind } from "@/lib/associates/controls";
@@ -167,7 +168,9 @@ export async function requestDeletion(_previous: ActionResult, formData: FormDat
     revalidate();
   });
   if (result.error) return result;
-  redirect("/associados?excluido=1");
+  // volta para a lista de onde se veio, com os filtros
+  const list = associatesListHref(text(formData, "voltar"));
+  redirect(`${list}${list.includes("?") ? "&" : "?"}excluido=1`);
 }
 
 /** Restaura um associado em quarentena (Configurações › Excluídos). Só Editor. */

@@ -13,8 +13,26 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@geas/ui/components/select";
 import { cn } from "@geas/ui/lib/utils";
 
-/** `detail`: informação secundária (ex.: código), à direita do rótulo e mais discreta na lista de opções. */
+/**
+ * `detail`: informação secundária (ex.: código, apelido), à direita do rótulo e mais discreta na lista de opções; a
+ * busca dos comboboxes também acha por ela.
+ */
 export type Option = { value: string; label: string; detail?: string };
+
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+/** Todas as palavras digitadas no rótulo ou no detalhe, sem diferença de acentos e maiúsculas. */
+const optionMatches = (option: Option, query: string) => {
+  const text = fold(`${option.label} ${option.detail ?? ""}`);
+  return fold(query)
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+};
+const OptionDetail = ({ children }: { children?: string }) =>
+  children ? <span className="ml-auto pl-3 text-right text-muted-foreground">{children}</span> : null;
 
 type SelectProps = {
   id?: string;
@@ -120,6 +138,7 @@ export function OptionCombobox({
       onValueChange={(item) => onValueChange((item as Option | null)?.value ?? "")}
       itemToStringLabel={(item: Option) => item.label}
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
+      filter={optionMatches}
     >
       <ComboboxInput
         id={id}
@@ -135,6 +154,7 @@ export function OptionCombobox({
           {(item: Option) => (
             <ComboboxItem key={item.value} value={item}>
               {item.label}
+              <OptionDetail>{item.detail}</OptionDetail>
             </ComboboxItem>
           )}
         </ComboboxList>
@@ -211,20 +231,7 @@ export function CreatableCombobox({
       onValueChange={(item) => choose(item as CreatableItem | null)}
       itemToStringLabel={(item: CreatableItem) => item.label}
       isItemEqualToValue={(a: CreatableItem, b: CreatableItem) => a.value === b.value}
-      filter={(item: CreatableItem, input: string) =>
-        item.create ||
-        item.label
-          .normalize("NFD")
-          .replace(/\p{Diacritic}/gu, "")
-          .toLowerCase()
-          .includes(
-            input
-              .normalize("NFD")
-              .replace(/\p{Diacritic}/gu, "")
-              .toLowerCase()
-              .trim(),
-          )
-      }
+      filter={(item: CreatableItem, input: string) => item.create || optionMatches(item, input)}
     >
       <ComboboxInput
         id={id}
@@ -254,7 +261,10 @@ export function CreatableCombobox({
                   {createLabel}: <strong className={cn("font-semibold", inputClassName)}>{item.label}</strong>
                 </span>
               ) : (
-                item.label
+                <>
+                  {item.label}
+                  <OptionDetail>{item.detail}</OptionDetail>
+                </>
               )}
             </ComboboxItem>
           )}

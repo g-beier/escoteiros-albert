@@ -3,7 +3,7 @@
 // branco para a contagem à mão. Cada divisão raiz é uma parte (página nova); dados em lib/server/inventory/report.ts.
 
 import { compareLines, conditionBreakdown } from "./material-list";
-import type { FillColor } from "@/lib/fill-colors";
+import type { FillColor } from "@geas/ui/lib/fill-colors";
 import { locationColor, type LocationPath } from "./locations";
 import type { MaterialRow, StockRow } from "./model";
 import { CONDITION_LABELS } from "./vocabulary";

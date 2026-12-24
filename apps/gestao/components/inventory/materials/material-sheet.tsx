@@ -13,7 +13,6 @@ import { cn } from "@geas/ui/lib/utils";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { convertMaterialToUnits, type loadMaterialSheet } from "@/app/(inventario)/inventario/materiais/actions";
 import { formatCents } from "@/lib/format";
-import { withBack } from "@/lib/inventory/material-list";
 import { TRACKING_LABELS } from "@/lib/inventory/vocabulary";
 import { MaterialForm } from "./material-form";
 import { MaterialStock } from "./material-stock";
@@ -71,14 +70,12 @@ export function MaterialSheet({
   data,
   initialLocation,
   initialView = "stock",
-  back,
   onClose,
   onChanged,
 }: {
   data: SheetData;
   initialLocation: string;
   initialView?: SheetView;
-  back: string;
   onClose: () => void;
   onChanged: () => Promise<boolean>;
 }) {
@@ -246,7 +243,7 @@ export function MaterialSheet({
                     </Button>
                   )}
                   <Link
-                    href={`${withBack(`/inventario/materiais/${material.id}`, back)}#historico`}
+                    href={`/inventario/materiais/${material.id}#historico`}
                     className={buttonVariants({ variant: "ghost" })}
                   >
                     Ver histórico

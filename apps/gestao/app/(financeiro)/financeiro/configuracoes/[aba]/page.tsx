@@ -18,6 +18,8 @@ import * as registry from "@/lib/server/finance/registry";
 import * as receipts from "@/lib/server/finance/receipts";
 import { InvoiceGroupSettings } from "@/components/finance/receipts/invoice-group-settings";
 import { invoiceGroupSettings } from "@/lib/server/finance/revenue-invoices";
+import { FinancePublicationForm } from "@/components/finance/publication-form";
+import * as site from "@/lib/server/site";
 import { ReceiptSettingsForm } from "@/components/finance/receipts/receipt-settings-form";
 
 const TABS = {
@@ -30,6 +32,7 @@ const TABS = {
   perfis:
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Defina os vencimentos e valores das mensalidades e os dados sugeridos nos lançamentos de registro.",
+  site: "O que a página Transparência do site mostra das contas do grupo.",
   recibos: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
@@ -51,6 +54,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     signature,
     registration,
     invoiceGroups,
+    publication,
   ] = await Promise.all([
     registry.settingsCatalogs(db, groupId),
     fetchFeeSettings(db, groupId),
@@ -58,6 +62,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
     tab === "mensalidades" ? fetchRegistrationSettings(db, groupId) : null,
     tab === "recibos" ? invoiceGroupSettings(db, groupId) : null,
+    tab === "site" ? site.financePublication(db, groupId) : null,
   ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
 
@@ -137,6 +142,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
             <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
           </div>
         )}
+        {publication && <FinancePublicationForm {...publication} canEdit={membership.finance.canAdmin} />}
         {tab === "rubricas" && (
           <CategoriesManager key={categoriesVersion} categories={savedCategories} canEdit={canEdit} />
         )}

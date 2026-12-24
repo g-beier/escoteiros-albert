@@ -4,6 +4,7 @@
 import { compareSections } from "@/lib/associates/model";
 import { dayMonth, monthHeading, monthName } from "@/lib/tasks/dates";
 import {
+  areaFill,
   originsLabel,
   resolveService,
   responsiblesLabel,
@@ -15,12 +16,14 @@ import {
 import {
   AREA_COLOR_FILL,
   type AreaColor,
+  type Area,
   CHECK_LABELS,
   MONTH_BLOCKS,
   type TaskCheck,
   type TaskPlan,
   type TaskRow,
   personShortName,
+  taskPendingFields,
 } from "@/lib/tasks/model";
 import {
   indexChecks,
@@ -120,8 +123,31 @@ export type ResponsibleGroup<C extends MonthCard = MonthCard> = {
   key: string;
   responsible: string;
   fill: string;
+  /** Responsável a definir (sem ninguém ou só provisório): grupo à parte, antes dos demais. */
+  pending: boolean;
   cards: C[];
 };
+
+/**
+ * Grupo que existe mesmo sem ações, para levar no fim um acompanhamento que não é uma ação: o Plano de formação, sempre
+ * do DME.
+ */
+export type PinnedGroup = { key: string; responsible: string; fill: string; sort: ResponsibleSortKey[] };
+
+/** O grupo do DME: a primeira área com a diretoria de Métodos Educativos; sem ela, um grupo "DME" no fim. */
+export function trainingGroup(
+  areas: Pick<Area, "id" | "short" | "color" | "controlDirectorates">[],
+  areaRank: (areaId: string) => number | undefined,
+): PinnedGroup {
+  const area = areas.find((a) => a.controlDirectorates.includes("metodos_educativos"));
+  const responsible = area?.short ?? "DME";
+  return {
+    key: area ? `r:${area.id}` : "dme",
+    responsible,
+    fill: areaFill(area?.color ?? null),
+    sort: [{ rank: (area && areaRank(area.id)) ?? Number.POSITIVE_INFINITY, name: responsible }],
+  };
+}
 
 /** Um responsável para ordenar: `rank` = posição da área em Configurações › Áreas; adulto (sem posição) = Infinity. */
 export type ResponsibleSortKey = { rank: number; name: string };
@@ -132,10 +158,10 @@ const compareSortKey = (a: ResponsibleSortKey, b: ResponsibleSortKey) =>
 /**
  * Ordem dos grupos, como o organograma (a mesma ordem das áreas da Frequência): pelo responsável principal, depois
  * pelos demais, na ordem gravada, cada um pela ordem das áreas ("DF" < "DF e Etiane" < "DF e Zanini"). Adultos depois
- * de todas as áreas, por nome. Sem responsável (a definir) por último.
+ * de todas as áreas, por nome. Sem responsável primeiro: é o que falta decidir.
  */
 export function compareResponsibles(a: ResponsibleSortKey[], b: ResponsibleSortKey[]): number {
-  if (!a.length || !b.length) return Number(!a.length) - Number(!b.length);
+  if (!a.length || !b.length) return Number(!b.length) - Number(!a.length);
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const order = compareSortKey(a[i], b[i]);
     if (order) return order;
@@ -143,19 +169,30 @@ export function compareResponsibles(a: ResponsibleSortKey[], b: ResponsibleSortK
   return a.length - b.length;
 }
 
-/** Junta os cartões em grupos de responsável, mantendo a ordem dos cartões dentro de cada grupo. */
-export function responsibleGroups<C extends MonthCard>(cards: C[]): ResponsibleGroup<C>[] {
+/**
+ * Junta os cartões em grupos de responsável, mantendo a ordem dos cartões dentro de cada grupo. Os de responsável a
+ * definir vêm antes, separados dos já definidos. `pinned` garante o grupo dele, mesmo sem cartões.
+ */
+export function responsibleGroups<C extends MonthCard>(cards: C[], pinned?: PinnedGroup): ResponsibleGroup<C>[] {
   const groups = new Map<string, { group: ResponsibleGroup<C>; sort: ResponsibleSortKey[] }>();
+  if (pinned) {
+    const { key, responsible, fill, sort } = pinned;
+    groups.set(key, { group: { key, responsible, fill, pending: false, cards: [] }, sort });
+  }
   for (const card of cards) {
-    const found = groups.get(card.responsibleKey);
+    const pending = taskPendingFields(card.task).has("responsavel");
+    const key = pending ? `?${card.responsibleKey}` : card.responsibleKey;
+    const found = groups.get(key);
     if (found) found.group.cards.push(card);
     else
-      groups.set(card.responsibleKey, {
-        group: { key: card.responsibleKey, responsible: card.responsible, fill: card.fill, cards: [card] },
+      groups.set(key, {
+        group: { key, responsible: card.responsible, fill: card.fill, pending, cards: [card] },
         sort: card.responsibleSort,
       });
   }
-  return [...groups.values()].sort((a, b) => compareResponsibles(a.sort, b.sort)).map(({ group }) => group);
+  return [...groups.values()]
+    .sort((a, b) => Number(b.group.pending) - Number(a.group.pending) || compareResponsibles(a.sort, b.sort))
+    .map(({ group }) => group);
 }
 
 /** Ordem das ações dentro de um grupo: pelo tipo (Datas, contínuas, sem data fixa) e, nas Datas, pela data. */
@@ -164,7 +201,14 @@ const cardWhen = (c: MonthCard) => c.task.eventStartsOn ?? c.task.dueOn ?? "9999
 export const compareCardsByKind = (a: MonthCard, b: MonthCard) =>
   blockOf(a.task.kind) - blockOf(b.task.kind) || cardWhen(a).localeCompare(cardWhen(b));
 
-export type MonthBlock = { label: string; byResponsible?: boolean; cards: MonthCard[] };
+export type MonthBlock = {
+  key: string;
+  label: string;
+  byResponsible?: boolean;
+  /** O bloco leva o Plano de formação, no fim deste grupo de responsável. */
+  pinned?: PinnedGroup;
+  cards: MonthCard[];
+};
 
 /** Cartão de uma ação na página de `month` (`month` = fim do plano mostra o ano todo, como no detalhe). */
 export function monthCard(input: {
@@ -314,7 +358,10 @@ export function monthBlocks(input: {
   onlyMine?: boolean;
   byResponsible?: boolean;
   areaRank?: (areaId: string) => number | undefined;
+  /** Com o Plano de formação no mês: o grupo do DME (`trainingGroup`). Por tipo, ele entra nas ações contínuas. */
+  pinned?: PinnedGroup;
 }): MonthBlock[] {
+  const { pinned } = input;
   const index = indexChecks(input.checks);
   const byPlan = new Map(input.plans.map((plan) => [plan.id, plan]));
   const cards = input.tasks.flatMap((task) => {
@@ -323,18 +370,22 @@ export function monthBlocks(input: {
     return [monthCard({ ...input, task, plan, checks: index })];
   });
   if (input.byResponsible) {
-    return responsibleGroups([...cards].sort(compareCardsByKind)).map((group) => ({
+    return responsibleGroups([...cards].sort(compareCardsByKind), pinned).map((group) => ({
+      key: group.key,
       label: group.responsible,
       byResponsible: true,
+      pinned: group.key === pinned?.key ? pinned : undefined,
       cards: group.cards,
     }));
   }
+  const pinnedIn = (block: (typeof MONTH_BLOCKS)[number]) => (block.kinds.includes("continua") ? pinned : undefined);
   return MONTH_BLOCKS.filter(
-    (block) => block.kinds.includes("evento") || cards.some((c) => block.kinds.includes(c.task.kind)),
+    (block) =>
+      block.kinds.includes("evento") || pinnedIn(block) || cards.some((c) => block.kinds.includes(c.task.kind)),
   ).map((block) => {
     const inBlock = cards.filter((c) => block.kinds.includes(c.task.kind));
     // Datas: eventos e ações do mês por data (a ação do mês, com prazo no último dia, fica depois dos eventos do mês)
     if (block.kinds.includes("evento")) inBlock.sort((a, b) => cardWhen(a).localeCompare(cardWhen(b)));
-    return { label: block.label, cards: inBlock };
+    return { key: block.label, label: block.label, pinned: pinnedIn(block), cards: inBlock };
   });
 }

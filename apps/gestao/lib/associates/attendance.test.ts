@@ -335,6 +335,56 @@ describe("adultGroups: ordem dentro da área", () => {
   });
 });
 
+describe("adultGroups: ordem escolhida nas áreas das Ações", () => {
+  it("grupos pela posição da área; pessoas pela ordem dos membros; sem posição, depois e pelo nome", () => {
+    const adult = (id: string, name: string) =>
+      person({ id, name, nickname: null, branch: "adulto", section_id: null });
+    const fn = (associate_id: string, kind: "escotista" | "dirigente", section_id: string | null) => ({
+      id: `f${associate_id}`,
+      associate_id,
+      kind,
+      title: null,
+      started_on: "2025-01-01",
+      ended_on: null,
+      section_id,
+      section: null,
+    });
+    const base = { color: null, associate_id: null };
+    const pres = { area_id: "pres", name: "Presidência", short: "PRES", position: 0, color: null };
+    const groups = adultGroups({
+      year: 2026,
+      people: [adult("a", "Ana"), adult("b", "Bia"), adult("c", "Caio"), adult("d", "Davi"), adult("e", "Eva")],
+      functions: [
+        fn("a", "escotista", "alc"),
+        fn("b", "escotista", "alc"),
+        fn("c", "escotista", "alc"),
+        fn("d", "dirigente", null),
+        fn("e", "dirigente", null),
+      ],
+      sections,
+      areas: [
+        {
+          ...base,
+          area_id: "alc-area",
+          name: "Alcateia",
+          short: "ALC",
+          position: 1,
+          section_id: "alc",
+          member_order: ["c", "b"],
+        },
+        { ...pres, associate_id: "d", member_position: 2 },
+        { ...pres, associate_id: "e", member_position: 1 },
+      ],
+      marked: new Set(),
+      branchOrder: SCOUT_BRANCHES,
+    });
+    expect(groups.map((g) => [g.title, g.rows.map((r) => r.name)])).toEqual([
+      ["PRES", ["Eva", "Davi"]],
+      ["Alcateia", ["Caio", "Bia", "Ana"]],
+    ]);
+  });
+});
+
 describe("presencePercent", () => {
   it("SIM / (SIM + NÃO), ignora '–' e a confirmar", () => {
     expect(presencePercent(["sim", "nao", "na", null, "sim", "sim"])).toBe(75);

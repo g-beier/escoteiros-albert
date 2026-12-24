@@ -1,6 +1,6 @@
 import type { DropPlace } from "@/lib/inventory/locations";
 import { locationColor, treeOrder, type LocationPath } from "@/lib/inventory/locations";
-import type { FillColor } from "@/lib/fill-colors";
+import type { FillColor } from "@geas/ui/lib/fill-colors";
 import type { LocationItem } from "@/lib/inventory/model";
 import { DataError, type Db } from "@/lib/server/db";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";

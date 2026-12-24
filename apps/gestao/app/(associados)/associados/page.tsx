@@ -24,7 +24,7 @@ import { ProvisionalBadge } from "@/components/associates/provisional-badge";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { HEAD_TRIGGER, HeadIcons } from "@/components/shell/column-head";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import { activeFunctionKinds, functionKindLabels, scouterSections } from "@/lib/associates/controls";
+import { activeFunctionKinds, functionKindText, electedDirectors, scouterSections } from "@/lib/associates/controls";
 import {
   PROVISIONAL_REGISTRATION_DAYS,
   PROVISIONAL_WARNING_DAYS,
@@ -53,12 +53,16 @@ import {
   todayISO,
   type AssociateProfile,
 } from "@/lib/associates/model";
+import { personColors } from "@/lib/associates/reports";
 import { dateBR } from "@/lib/format";
+import { personBar } from "@geas/ui/lib/person-bar";
 import * as associatesData from "@/lib/server/associates/associates";
 import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pendingRemovalIds } from "@/lib/server/associates/leaving";
 import { pageSession } from "@/lib/server/session";
+import { ClearParams } from "@/components/shell/clear-params";
+import { RememberList } from "@/components/shell/last-list";
 
 type Search = {
   /** Um ramo (`escoteiro`, `adulto`…); vazio = todos. */
@@ -120,11 +124,16 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   );
   // a busca vale também para ramo, seção, equipe e função (rowSearchText)
   const rows = sortListRows(
-    listRows(filtered, activeFunctionKinds(functions, today), scouterSections(functions, today)).filter((row) =>
-      matchesQuery(rowSearchText(row), params.q),
-    ),
+    listRows(
+      filtered,
+      activeFunctionKinds(functions, today),
+      scouterSections(functions, today),
+      electedDirectors(functions, today),
+    ).filter((row) => matchesQuery(rowSearchText(row), params.q)),
     sort,
   );
+
+  const colorOf = personColors(functions, today);
 
   const noun = (n: number) =>
     status === "ativos"
@@ -206,7 +215,13 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <AssociateLine key={row.associate.id} row={row} today={today} canBulk={canBulk} />
+          <AssociateLine
+            key={row.associate.id}
+            row={row}
+            color={colorOf(row.associate)}
+            today={today}
+            canBulk={canBulk}
+          />
         ))}
       </TableBody>
     </Table>
@@ -285,6 +300,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   return (
     <div className="shell">
       <AppHeader current="/associados" member={member} />
+      <RememberList scope="associados" href={href({})} />
       <PageBody>
         <PageHeader
           title="Associados"
@@ -324,6 +340,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
         </PageHeader>
         {params.excluido === "1" && (
           <p role="status" className="m-0 mb-4 surface px-4 py-3 text-sm">
+            <ClearParams names={["excluido"]} />
             Cadastro excluído: some das telas agora e é apagado de vez em {DELETION_DAYS} dias. Até lá, dá para
             restaurar em{" "}
             <Link href="/associados/configuracoes/excluidos" className="font-semibold text-primary hover:underline">
@@ -340,10 +357,21 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
 
 /** Seções (jovem: a dele; escotista: onde atua) e funções, em texto. */
 const sectionText = (row: ListRow) => row.sections.join(", ");
-const functionText = (row: ListRow) => row.functions.map((kind) => functionKindLabels[kind]).join(", ");
+const functionText = (row: ListRow) => row.functions.map((kind) => functionKindText(kind, row.elected)).join(", ");
 
 /** Linha do associado. Entrada, passagens e histórico ficam só na ficha. */
-function AssociateLine({ row, today, canBulk }: { row: ListRow; today: string; canBulk: boolean }) {
+function AssociateLine({
+  row,
+  color,
+  today,
+  canBulk,
+}: {
+  row: ListRow;
+  color: string;
+  today: string;
+  canBulk: boolean;
+}) {
+  const bar = personBar(color);
   const { associate } = row;
   const provisional = provisionalState(associate, today);
   // No celular, ramo, seção (ou função) e equipe descem para baixo do nome: as colunas próprias somem abaixo de `sm`.
@@ -361,7 +389,7 @@ function AssociateLine({ row, today, canBulk }: { row: ListRow; today: string; c
         <TableCell>{associate.active && <AssociateSelect id={associate.id} name={associate.name} />}</TableCell>
       )}
       {/* Nome inteiro: o que não cabe quebra linha (nunca reticências); os selos vão ao lado ou descem juntos. */}
-      <TableCell className="whitespace-normal">
+      <TableCell style={bar.style} className={cn("whitespace-normal", bar.className && "pl-4", bar.className)}>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <Link
             href={`/associados/${associate.id}`}

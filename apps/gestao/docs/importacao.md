@@ -25,7 +25,7 @@ dívidas, eventos, ações, áreas): `secoes` → `itens-controle` → `pessoas`
 `vida-escoteira` → `inventario-familias` → `inventario-divisoes` → `inventario-lotes` → `inventario-pecas` → `rubricas`
 → `contas` → `formas-pagamento` → `mensalidades-config` → `mensalidades-associados` → `mensalidades` → `dividas` →
 `lancamentos` → `acoes-plano` → `acoes-orgaos` → `acoes-areas` → `acoes-espacos` → `acoes-eventos` → `acoes` →
-`acoes-acompanhamento` → `acoes-presenca` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
+`acoes-acompanhamento` → `acoes-reservas`. Tudo numa transação só: um erro inesperado no banco
 desfaz o envio inteiro.
 
 Na mesma tela dá para baixar o **modelo vazio** de cada arquivo e os **dados atuais** no mesmo formato (com a coluna
@@ -430,14 +430,15 @@ pessoa id;pessoa;nascimento;seção;sábado;marca
 | `pessoa` (ou `nome`, `associado`) | se com marca | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
 | `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
 | `marca` | se com pessoa | `SIM`, `NÃO`, `-` | SIM (presente, inclusive em curso ou função em outro nível), NÃO (ausente) ou - (não se esperava). Vazio = a confirmar. | SIM |
+| `observação` (ou `observacao`, `obs`) |  | texto (até 500) | Observação da marca, ex.: envolvido fora da sede. Só com marca na mesma linha; vazio não muda. | Em atividade fora da sede |
 
 Exemplo:
 
 ```csv
-data;lançamento;pessoa id;pessoa;nascimento;marca
-05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM
-05/01/2026;Reunião diretoria;;Bruno Lima;;-
-17/01/2026;Acamp. adultos;;;;
+data;lançamento;pessoa id;pessoa;nascimento;marca;observação
+05/01/2026;Reunião diretoria;;Carla Dias;21/11/1985;SIM;
+05/01/2026;Reunião diretoria;;Bruno Lima;;-;Em atividade fora da sede
+17/01/2026;Acamp. adultos;;;;;
 ```
 
 ### `frequencia-config.csv`: Frequência: período do ano e destaque dos adultos
@@ -494,7 +495,7 @@ código;família;ativa
 | `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > `. | Almoxarifado › Estante 1 |
 | `descrição` (ou `descricao`) |  | texto (até 500) | Descrição da divisão. |  |
 | `ativa` |  | sim/não | Padrão: sim. | sim |
-| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima. | azul |
+| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = a da divisão de cima. | azul |
 
 Exemplo:
 
@@ -833,12 +834,13 @@ ano;título;início do plano;situação;observação do plano;mês;seção de se
 | `nome curto` (ou `sigla`) |  | texto (até 20) | Nome curto. | Região |
 | `de fora` (ou `externo`) |  | sim/não | Órgão de fora do grupo. Na criação, vazio = não. | sim |
 | `datas especiais` (ou `comemorativo`) |  | sim/não | Só datas comemorativas (nunca riscadas). Na criação, vazio = não. | não |
+| `cursos` |  | sim/não | Os eventos do órgão são cursos de formação de adultos e aparecem em Associados › Formação. Na criação, vazio = não. | não |
 
 Exemplo:
 
 ```csv
-órgão;nome curto;de fora;datas especiais
-Região SC;Região;sim;não
+órgão;nome curto;de fora;datas especiais;cursos
+Região SC;Região;sim;não;não
 ```
 
 ### `acoes-areas.csv`: Ações: áreas (responsáveis por ações)
@@ -851,7 +853,7 @@ Região SC;Região;sim;não
 |---|---|---|---|---|
 | `sigla` | sim | texto (até 40) | Sigla da área. | DME |
 | `área` (ou `area`, `nome`) |  | texto (até 80) | Nome da área. Na criação, vazio = a sigla. | Diretoria de Métodos Educativos |
-| `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
+| `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
 | `seção` (ou `secao`) |  | texto (até 60) | Área de uma seção (criada pelo app com a seção): casa por ela. |  |
 | `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas esta coluna é ignorada. | Giba; Manu |
 | `diretorias do controle` (ou `diretorias`) |  | texto (até 400) | Diretorias do Controle que a área acompanha, separadas por `;`. | métodos educativos |
@@ -905,21 +907,20 @@ Salão;sim
 | `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se for ele. Vazio = mantém. | sim |
 | `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
-| `presença` (ou `presenca`, `previsão de presença`) |  | sim/não | Pede previsão de presença dos adultos. Padrão: não. | sim |
 | `observação` (ou `observacao`, `obs`) |  | texto (até 2000) | Texto livre. |  |
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha o evento pelo código mesmo com o nome mudado. |  |
 | `partes` |  | texto (até 1000) | Partes do evento (curso EAD + presencial), separadas por `;`: modalidade, início e fim (`EAD 01/03/2027-30/04/2027; Presencial 22/05/2027-23/05/2027 Sede`). O texto depois das datas é o local. Vazio = não muda. |  |
 | `datas alternativas` (ou `data alternativa`) |  | texto (até 400) | Outras datas possíveis, separadas por `;` (`17/04/2027; 24/04/2027-25/04/2027`). Com elas, a data fica a definir. |  |
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
-| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
+| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;presença;observação;código;partes;datas alternativas;a definir;resultado;cor
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;sim;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;não;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -994,31 +995,6 @@ Exemplo:
 ```csv
 ação id;ano;código;ação;mês;etapa;seção;pessoa id;pessoa;nascimento;marca;feita em;observação
 ;2027;A12;Reunião de pais;03/2027;;Alcateia Seeonee;;;;OK;15/03/2027;
-```
-
-### `acoes-presenca.csv`: Ações: previsão de presença nos eventos
-
-- **Uma linha por:** evento × adulto.
-- **Identificação:** evento + pessoa.
-- **Reimportar:** Grava a resposta e o código de cada linha; nunca apaga.
-
-| Coluna | Obrigatória | Valores | O que é | Exemplo |
-|---|---|---|---|---|
-| `evento id` (ou `evento_id`) |  | id do app | Id do evento (vem da exportação). |  |
-| `ano` | se sem evento id | inteiro 2020–2100 | Ano do plano. | 2027 |
-| `código do evento` (ou `codigo do evento`) | se sem evento id | texto (até 40) | Código do evento (acoes-eventos.csv). | E05 |
-| `evento` |  | texto (até 200) | Nome do evento (só para conferir). | Indaba |
-| `pessoa id` (ou `id`, `pessoa_id`) |  | id do app | Id do associado no app (vem da exportação). Com ele, o nome não precisa bater. |  |
-| `pessoa` (ou `nome`, `associado`) | sim | texto (até 120) | Nome do associado, como em pessoas.csv. | Ana Souza |
-| `nascimento` |  | data dd/mm/aaaa | Desempata nomes iguais. | 14/05/2015 |
-| `resposta` |  | `sim`, `não`, `parcial` | Vai ao evento? | sim |
-| `código` (ou `cod`) |  | texto (até 8) | Código curto da resposta (até 8 caracteres). |  |
-
-Exemplo:
-
-```csv
-evento id;ano;código do evento;evento;pessoa id;pessoa;nascimento;resposta;código
-;2027;E05;Indaba;;Carla Dias;21/11/1985;sim;
 ```
 
 ### `acoes-reservas.csv`: Ações: reservas de espaços

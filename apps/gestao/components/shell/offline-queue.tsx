@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@geas/ui/
 import { cn } from "@geas/ui/lib/utils";
 import { setCheck } from "@/app/(acoes)/acoes/actions";
 import { quickEntry, replayAssociate, replayInventory } from "@/app/(gestao)/rapido/actions";
+import { markTraining } from "@/app/(associados)/associados/formacao/actions";
 import { saveRollCall } from "@/app/(associados)/associados/frequencia/actions";
 import {
   isConnectionError,
@@ -25,7 +26,7 @@ const RETRY_MS = 30_000;
 
 type Outcome = "sent" | "refused" | "offline";
 
-/** Marca do acompanhamento como a Server Action recebe; `force` envia por cima de uma marca que mudou no servidor. */
+/** Marca do acompanhamento (ou do plano de formação) como a Server Action recebe; `force` envia por cima de uma marca que mudou no servidor. */
 function checkForm(payload: [string, string][], force: boolean) {
   const data = new FormData();
   for (const [key, value] of payload) data.append(key, value);
@@ -42,9 +43,11 @@ async function send(item: QueuedItem, force = false): Promise<Outcome> {
           ? await replayAssociate([...item.payload, ["clientKey", item.key]])
           : item.kind === "marca"
             ? await setCheck({}, checkForm(item.payload, force))
-            : item.kind === "frequencia"
-              ? await saveRollCall(item.payload, force)
-              : await replayInventory([...item.payload, ["clientKey", item.key]]);
+            : item.kind === "formacao"
+              ? await markTraining({}, checkForm(item.payload, force))
+              : item.kind === "frequencia"
+                ? await saveRollCall(item.payload, force)
+                : await replayInventory([...item.payload, ["clientKey", item.key]]);
     if (result.error) {
       await setQueuedError(item.key, result.error, result.conflict);
       return "refused";

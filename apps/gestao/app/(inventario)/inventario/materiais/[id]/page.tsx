@@ -12,7 +12,6 @@ import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
 import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/movements";
-import { materialsBackHref, withBack } from "@/lib/inventory/material-list";
 import type { Lot, MergeCandidate, Movement, Unit } from "@/lib/inventory/model";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
@@ -24,6 +23,7 @@ import { MergeMaterialButton } from "@/components/inventory/materials/merge-mate
 import { ReviewDetails } from "@/components/inventory/review-details";
 import { reviewMovements } from "../../movimentacoes/actions";
 import { MaterialStock } from "@/components/inventory/materials/material-stock";
+import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   CONDITION_LABELS,
@@ -44,15 +44,8 @@ const REVIEW_TONES: Record<ReviewStatus, string> = {
   revisado: "text-muted-foreground",
 };
 
-export default async function MaterialDetail({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ voltar?: string }>;
-}) {
-  const [{ id }, { voltar }] = await Promise.all([params, searchParams]);
-  const back = materialsBackHref(voltar);
+export default async function MaterialDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
@@ -94,7 +87,7 @@ export default async function MaterialDetail({
           title={material.name}
           crumbs={[
             { label: "Inventário", href: "/inventario" },
-            { label: "Materiais", href: back },
+            { label: "Materiais", render: <LastListLink scope="materiais">Materiais</LastListLink> },
             { label: material.name },
           ]}
           description={material.description ?? undefined}
@@ -102,14 +95,10 @@ export default async function MaterialDetail({
             member.inventory.canWrite && (
               <>
                 {member.inventory.canReview && (
-                  <MergeMaterialButton
-                    material={{ id, name: material.name }}
-                    candidates={mergeCandidates}
-                    back={back}
-                  />
+                  <MergeMaterialButton material={{ id, name: material.name }} candidates={mergeCandidates} />
                 )}
                 <Link
-                  href={withBack(`/inventario/materiais/${id}/editar`, back)}
+                  href={`/inventario/materiais/${id}/editar`}
                   className={buttonVariants({ variant: "outline", size: "lg" })}
                 >
                   <IconPencil data-icon="inline-start" /> Editar material

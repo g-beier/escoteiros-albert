@@ -25,7 +25,7 @@ import {
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
 import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowContextMenu } from "@/components/shell/row-actions";
-import { ColorSwatches } from "@/components/shell/color-swatches";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { adultOption, Field, MultiPicker, PickerOrder } from "@/components/tasks/fields";
 import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
 import { HOME_ALERT_MODULES, HOME_ALERT_MODULE_LABELS } from "@/lib/tasks/home-alert-modules";
@@ -174,13 +174,16 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
                 </TableCell>
                 <TableCell>{o.short ?? "—"}</TableCell>
                 <TableCell>
-                  {o.commemorative ? (
-                    <Badge variant="caution">Comemorativas</Badge>
-                  ) : o.external ? (
-                    <Badge variant="muted">De fora</Badge>
-                  ) : (
-                    <Badge variant="info">Do grupo</Badge>
-                  )}
+                  <span className="flex flex-wrap gap-1">
+                    {o.commemorative ? (
+                      <Badge variant="caution">Comemorativas</Badge>
+                    ) : o.external ? (
+                      <Badge variant="muted">De fora</Badge>
+                    ) : (
+                      <Badge variant="info">Do grupo</Badge>
+                    )}
+                    {o.courses && <Badge variant="muted">Cursos</Badge>}
+                  </span>
                 </TableCell>
                 {canManage && (
                   <TableCell>
@@ -200,6 +203,7 @@ export function OrganizersManager({ organizers, canManage }: { organizers: Organ
 function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; onClose: () => void }) {
   const [external, setExternal] = useState(organizer?.external ?? true);
   const [commemorative, setCommemorative] = useState(organizer?.commemorative ?? false);
+  const [courses, setCourses] = useState(organizer?.courses ?? false);
   return (
     <ActionDialog
       open
@@ -211,6 +215,7 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
         organizerId: organizer?.id ?? "",
         external: external ? "on" : "",
         commemorative: commemorative ? "on" : "",
+        courses: courses ? "on" : "",
       }}
     >
       <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
@@ -236,6 +241,12 @@ function OrganizerDialog({ organizer, onClose }: { organizer: Organizer | null; 
           />
           <Label htmlFor="organizer-commemorative" className="font-normal">
             Datas comemorativas (nunca tachadas)
+          </Label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Checkbox id="organizer-courses" checked={courses} onCheckedChange={(v) => setCourses(v === true)} />
+          <Label htmlFor="organizer-courses" className="font-normal">
+            Cursos de formação de adultos (aparecem em Associados › Formação)
           </Label>
         </div>
       </div>

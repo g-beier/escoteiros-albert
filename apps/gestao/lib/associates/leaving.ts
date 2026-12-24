@@ -8,6 +8,9 @@ import { kinshipLabels, type Kinship } from "./relatives";
  * Antes de desligar mostra o que vai acontecer; depois, o que falta remover e o que já saiu.
  */
 
+/** Pessoas por vez: os ids vão na URL, que tem de caber no limite de cabeçalhos do servidor (16 KB, com o Referer). */
+export const MAX_LEAVING = 100;
+
 /** Situações que dão acesso: no desligamento viram "a remover" (as mesmas do trigger). */
 export const REMOVABLE_STATUSES: readonly ControlStatus[] = ["ok", "desatualizado", "a_verificar", "convidado"];
 

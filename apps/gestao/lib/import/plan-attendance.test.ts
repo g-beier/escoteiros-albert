@@ -40,7 +40,7 @@ const STATE: ImportState = {
       { id: id(50), day: "2026-01-05", label: "Reunião diretoria", position: 0 },
       { id: id(51), day: "2026-01-17", label: null, position: 0 },
     ],
-    adult: [{ sessionId: id(50), associateId: id(3), mark: "sim" }],
+    adult: [{ sessionId: id(50), associateId: id(3), mark: "sim", note: "Fora da sede" }],
   },
 };
 
@@ -107,6 +107,22 @@ describe("frequencia-adultos.csv", () => {
     expect(file.rows.map((row) => row.action)).toEqual(["igual", "nova", "igual", "igual", "erro"]);
     expect(file.creations).toEqual(["Novo lançamento 05/01/2026 CDE"]);
     expect(file.payload).toEqual([{ line: 3, date: "2026-01-05", label: "CDE", personId: id(3), mark: "nao" }]);
+  });
+
+  it("observação: compara, vazia não muda e só vale com marca", () => {
+    const file = plan(
+      "frequencia-adultos.csv",
+      [
+        "data;lançamento;pessoa;marca;observação",
+        "05/01/2026;Reunião diretoria;Carla Dias;SIM;Apoio no distrito",
+        "17/01/2026;;Carla Dias;;Em curso",
+      ].join("\n"),
+    );
+    expect(file.rows[0]!.changes).toEqual([
+      { field: "observação", before: "Fora da sede", after: "Apoio no distrito" },
+    ]);
+    expect(file.payload[0]).toMatchObject({ mark: "sim", note: "Apoio no distrito" });
+    expect(file.rows[1]!.errors).toEqual(["a observação precisa da marca na mesma linha"]);
   });
 
   it("avisa quando a pessoa não é adulto", () => {

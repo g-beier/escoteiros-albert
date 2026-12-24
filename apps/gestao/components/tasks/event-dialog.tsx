@@ -20,7 +20,7 @@ import {
   responsibleOptions,
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { ColorSwatches } from "@/components/shell/color-swatches";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
@@ -101,6 +101,7 @@ export function EventFields({
   const [organizerId, setOrganizerId] = useState(event?.organizerId ?? organizers[0]?.id ?? "");
   const organizer = organizers.find((o) => o.id === organizerId);
   const external = organizer?.external ?? false;
+  const courses = organizer?.courses ?? false;
   const [startsOn, setStartsOn] = useState(event?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(event?.endsOn ?? "");
   // outras datas possíveis ("17 ou 24.4"); ao salvar, a mais cedo vira a data do evento
@@ -157,7 +158,6 @@ export function EventFields({
       (event?.parts.length ?? 0) > 0 ||
       Boolean(event?.color),
   );
-  const [attendance, setAttendance] = useState(event?.attendance ?? false);
   const id = (name: string) => `event-${event?.id ?? "new"}-${name}`;
   const pending = (field: EventPendingField) => event?.pendingFields.includes(field) ?? false;
 
@@ -167,7 +167,6 @@ export function EventFields({
     organizerId,
     follow: shownFollow ? "evento" : "",
     taskId: task?.id ?? "",
-    attendance: attendance ? "on" : "",
   };
 
   return (
@@ -175,7 +174,12 @@ export function EventFields({
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Field id={id("organizer")} name="organizerId" label="Órgão">
+      <Field
+        id={id("organizer")}
+        name="organizerId"
+        label="Órgão"
+        hint={courses ? "Os eventos deste órgão são cursos e aparecem em Associados › Formação." : undefined}
+      >
         <OptionSelect
           id={id("organizer")}
           value={organizerId}
@@ -376,12 +380,16 @@ export function EventFields({
               maxLength={40}
             />
           </Field>
-          {(external || task?.unit === "pessoa") && (
+          {(external || task?.unit === "pessoa" || courses) && (
             <Field
               id={id("person")}
               name="person"
               label="Quem vai se inscrever"
-              hint="Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
+              hint={
+                courses
+                  ? "Selecione os adultos previstos para o curso; eles aparecem em Associados › Formação."
+                  : "Selecione quem deve se inscrever. Deixe em branco para acompanhar o grupo em uma única linha."
+              }
               className="sm:col-span-2"
             >
               <input type="hidden" name="personField" value="on" />
@@ -396,15 +404,6 @@ export function EventFields({
           )}
         </>
       )}
-
-      <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2">
-        <div className="flex items-center gap-1.5">
-          <Checkbox id={id("attendance")} checked={attendance} onCheckedChange={(v) => setAttendance(v === true)} />
-          <Label htmlFor={id("attendance")} className="font-normal">
-            Pedir previsão de presença dos adultos
-          </Label>
-        </div>
-      </div>
 
       <div className="sm:col-span-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)} aria-expanded={more}>

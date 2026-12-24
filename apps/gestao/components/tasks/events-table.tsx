@@ -13,6 +13,7 @@ import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/compon
 import { NewDialog } from "@/components/tasks/new-task-button";
 import { useDeleteTask } from "@/components/tasks/task-card";
 import { EventDialog } from "@/components/tasks/event-dialog";
+import { useFocusedEvent } from "@/components/tasks/focused-event";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { daysBetween, shortRange } from "@/lib/tasks/dates";
 import { eventDatesLabel, eventThemeLabel, responsiblesLabel } from "@/lib/tasks/labels";
@@ -56,16 +57,21 @@ export function EventsTable({
   const [creating, setCreating] = useState<string | null>(null);
   const { onDelete: removeTracking, removing } = useDeleteTask();
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  // "Ver evento" (linha do tempo, detalhe da ação) chega com #evento-<id>: destaca e leva até a linha. :target sozinho
-  // não basta, porque a navegação do Next não o atualiza.
+  const { focusedId, clearFocus } = useFocusedEvent();
   useEffect(() => {
-    const row = window.location.hash.startsWith("#evento-")
-      ? document.getElementById(window.location.hash.slice(1))
-      : null;
-    if (!row) return;
-    row.dataset.focused = "true";
-    row.scrollIntoView({ block: "center" });
-  }, []);
+    if (!focusedId) return;
+    document.getElementById(`evento-${focusedId}`)?.scrollIntoView({ block: "center" });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Esc num campo, menu ou janela aberta é deles
+      if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+      if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")) return;
+      clearFocus();
+    };
+    // captura: decide antes de o menu ou a janela fechar com a mesma tecla
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [focusedId, clearFocus]);
   const { plan, today } = context;
   const viewing = events.find((event) => event.id === viewingId);
 
@@ -119,10 +125,15 @@ export function EventsTable({
                     text: value || (toDefine.has(field) ? `${PENDING_FIELD_LABELS[field]} a definir` : ""),
                   }))
                   .filter((d) => d.text);
+                // duas partes no mesmo local aparecem uma vez só
                 const locations = e.parts.length
-                  ? e.parts
-                      .filter((part) => part.location)
-                      .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`)
+                  ? [
+                      ...new Set(
+                        e.parts
+                          .filter((part) => part.location)
+                          .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`),
+                      ),
+                    ]
                   : e.location
                     ? [e.location]
                     : [];
@@ -161,8 +172,11 @@ export function EventsTable({
                     render={
                       <TableRow
                         id={`evento-${e.id}`}
+                        data-focused={e.id === focusedId || undefined}
+                        aria-current={e.id === focusedId || undefined}
                         className={cn(
-                          "scroll-mt-24 data-[focused=true]:bg-primary/10 data-[focused=true]:outline-2 data-[focused=true]:-outline-offset-2 data-[focused=true]:outline-primary",
+                          // só o fundo: um contorno na linha é cortado pelos cantos arredondados do cartão
+                          "scroll-mt-24 data-focused:bg-primary/10",
                           e.past && "text-muted-foreground",
                         )}
                       />
@@ -194,7 +208,6 @@ export function EventsTable({
                           <span className="text-xs text-muted-foreground">{e.short}</span>
                         )}
                         {e.superSaturday && <Badge variant="info">Supersábado</Badge>}
-                        {e.attendance && <Badge variant="muted">Presença</Badge>}
                         {e.outcome && (
                           <Badge variant={e.outcome === "cancelado" ? "destructive" : "muted"}>
                             {EVENT_OUTCOME_LABELS[e.outcome]}
@@ -368,7 +381,6 @@ export function EventsTable({
   );
 }
 
-/** Selo "a definir" do campo pendente (como o texto vermelho do Doc 04), dentro da própria célula. */
 /**
  * "A definir" compacto: só texto vermelho. Com valor provisório (já em vermelho), fica só para o leitor de tela;
  * sem valor, `visible` mostra "a definir" no lugar.

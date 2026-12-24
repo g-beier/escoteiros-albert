@@ -76,16 +76,3 @@ test("contábil: recusa rubrica sem conta contábil e gera o CSV de um período 
   );
   expect(new TextDecoder("windows-1252").decode(await empty.body())).toMatch(/^Data;Conta débito;Conta crédito;Valor/);
 });
-
-test("transparência: JSON do Realizado para o site", async ({ request }) => {
-  const response = await request.get(`/financeiro/exportar/transparencia?ano=${YEAR}`);
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-disposition"]).toBe(`attachment; filename="prestacao-contas-${YEAR}.json"`);
-  const report = await response.json();
-  expect(report).toMatchObject({ version: 1, year: YEAR, periodEnd: `${YEAR}-12-31` });
-  const phone = report.rows.find((row: { name: string }) => row.name === "Telefone");
-  expect(phone).toBeDefined();
-  expect(JSON.stringify(phone.months)).toMatch(/-?4000\b/);
-
-  expect((await request.get("/financeiro/exportar/transparencia?ano=1999")).status()).toBe(400);
-});

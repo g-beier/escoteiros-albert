@@ -48,7 +48,9 @@ describe("Doc 14", () => {
     expect(color("ana")).toBe(BRANCH_COLORS.lobinho); // escotista da Alcateia (também dirigente)
     expect(color("rui")).toBe(BRANCH_COLORS.escoteiro);
     expect(color("eva")).toBe(ROLE_COLORS.dirigente);
-    expect(color("fis")).toBe(ROLE_COLORS.comissao_fiscal);
+    expect(color("fis")).toBe(ROLE_COLORS.dirigente); // um azul só para a diretoria e a comissão fiscal
+    expect(color("hon")).toBe(ROLE_COLORS.honorifico);
+    expect(color("mae")).toBe(ROLE_COLORS.colaborador);
     expect(color("sem")).toBe(NO_COLOR);
   });
 

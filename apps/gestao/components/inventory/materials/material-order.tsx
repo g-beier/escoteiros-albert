@@ -10,6 +10,7 @@ import { announce, DragHandle, DROP_CLASS, type MoveKey } from "@geas/ui/compone
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { orderMaterials } from "@/app/(inventario)/inventario/materiais/actions";
+import { readLastList } from "@/components/shell/last-list";
 
 export type OrderItem = { id: string; name: string; quantity: number; detail: string | null };
 type Drop = { id: string; place: "before" | "after" };
@@ -35,13 +36,11 @@ export function MaterialOrder({
   title,
   items: saved,
   allPlaced,
-  back,
 }: {
   locationId: string;
   title: string;
   items: OrderItem[];
   allPlaced: boolean;
-  back: string;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(saved);
@@ -92,7 +91,7 @@ export function MaterialOrder({
         return;
       }
       toast.success(result.success ?? "Ordem salva.");
-      router.push(back);
+      router.push(readLastList("materiais"));
     });
 
   return (
@@ -159,7 +158,12 @@ export function MaterialOrder({
         </Table>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3">
-        <Button type="button" variant="outline" disabled={saving} onClick={() => router.push(back)}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={saving}
+          onClick={() => router.push(readLastList("materiais"))}
+        >
           Cancelar
         </Button>
         <Button type="button" disabled={saving || !changed} onClick={save}>

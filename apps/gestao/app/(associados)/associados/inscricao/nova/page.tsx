@@ -3,6 +3,7 @@ import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/associates/app-header";
 import { NewEnrollmentWizard } from "@/components/associates/enrollment/new-enrollment";
 import { SetupNeeded } from "@/components/shell/setup-needed";
+import { LastListLink } from "@/components/shell/last-list";
 import { todayISO } from "@/lib/associates/model";
 import { people, quarantinedNames } from "@/lib/server/associates/enrollment";
 import { list as listRelatives } from "@/lib/server/associates/relatives";
@@ -29,7 +30,10 @@ export default async function NewEnrollmentPage() {
       <PageBody>
         <PageHeader
           title="Inscrição de jovem"
-          crumbs={[{ label: "Associados", href: "/associados" }, { label: "Inscrição de jovem" }]}
+          crumbs={[
+            { label: "Associados", render: <LastListLink scope="associados">Associados</LastListLink> },
+            { label: "Inscrição de jovem" },
+          ]}
           description="Passo a passo do POP 01: conversas, documentos e o que já vai para o sistema."
         />
         <NewEnrollmentWizard

@@ -16,6 +16,7 @@ import { TaskFilters } from "@/components/tasks/task-filters";
 import { PlanSelect } from "@/components/tasks/plan-select";
 import { ReviewNotices } from "@/components/tasks/review-notices";
 import { pageSession } from "@/lib/server/session";
+import { RememberList } from "@/components/shell/last-list";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
@@ -130,9 +131,12 @@ export default async function TasksListPage({
   const toDefine = search.definir === "1";
   const situation = search.situacao && Object.hasOwn(TASK_STATE_LABELS, search.situacao) ? search.situacao : null;
   const groups = new Map<string, TaskRow[]>();
+  // por responsável, o que está a definir (mesmo com um provisório, em vermelho na linha) fica junto e vem primeiro
+  const TO_DEFINE = responsiblesLabel([]);
   const keyOf = (t: TaskRow) => {
     if (view === "tipo") return TASK_KIND_LABELS[t.kind];
-    if (view === "responsavel") return responsiblesLabel(t.responsibles);
+    if (view === "responsavel")
+      return taskPendingFields(t).has("responsavel") ? TO_DEFINE : responsiblesLabel(t.responsibles);
     const date = taskDate(t);
     return date ? monthOf(date) : "sem-data";
   };
@@ -155,7 +159,7 @@ export default async function TasksListPage({
         TASK_KINDS.findIndex((k) => TASK_KIND_LABELS[k] === a) - TASK_KINDS.findIndex((k) => TASK_KIND_LABELS[k] === b)
       );
     if (view === "mes") return a === "sem-data" ? 1 : b === "sem-data" ? -1 : a.localeCompare(b);
-    return a.localeCompare(b, "pt-BR");
+    return Number(b === TO_DEFINE) - Number(a === TO_DEFINE) || a.localeCompare(b, "pt-BR");
   });
   const title = (key: string) => (view === "mes" ? (key === "sem-data" ? "Sem data" : monthTitle(key)) : key);
   const context = {
@@ -238,6 +242,7 @@ export default async function TasksListPage({
   return (
     <div className="shell">
       <AppHeader current="/acoes/lista" member={member} />
+      <RememberList scope="acoes" href={keep({})} />
       <PageBody>
         {header(member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={kind} /> : undefined, specials)}
         {filtered.length === 0 ? (

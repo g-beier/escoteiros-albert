@@ -26,7 +26,7 @@ Run commands from the repository root unless noted:
 | One database test | `docker compose -f apps/gestao/db/compose.yaml exec -T -w /tests -e PGOPTIONS='-c search_path=public,extensions' db pg_prove -U postgres -d geas /tests/<file>.test.sql` | Start the local infrastructure first. |
 | E2E tests | `npm run infra:start && npm run test:e2e` | Playwright starts its own `next dev` on port 3210 and uses test login. |
 | One E2E spec | `npm run test:e2e --workspace=@geas/gestao -- e2e/<spec>.e2e.ts --project=chromium` | Add `--grep '<test title>'` to select a case. Requires local infrastructure. |
-| Build | `TRANSPARENCY_SKIP=1 npm run build` | Skips the institutional site's database-backed transparency export. |
+| Build | `npm run build` | Builds every app; no database needed. |
 
 `npm run infra:reset` recreates and wipes the **local** database; use only when that reset is intended. See `README.md` for local setup, environment variables, and secrets.
 
@@ -49,7 +49,7 @@ The checked-in database definition is `apps/gestao/db/init/schema.sql`. For sche
 - Database reads and UI filters should follow established URL/query and data-layer patterns. A Server Action that calls `revalidatePath` does not need a client `router.refresh()`.
 - CSV import contracts are centralized in `apps/gestao/lib/import/contract.ts`; keep readers, templates, exports, docs, and validation aligned with that source.
 - Keep real group data out of source, tests, and examples. In particular, the source spreadsheets contain minors' personal data; use fictitious test fixtures only.
-- Astro's prebuild exports transparency data from the Gestão environment. For local builds without that data source, use `TRANSPARENCY_SKIP=1`.
+- The site reads transparency data in the browser from Gestão's public API (`/publico/*`), which only returns what an administrator published. Never add names, entries or descriptions to it.
 
 ## Pull requests and checks
 

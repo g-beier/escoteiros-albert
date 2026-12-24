@@ -57,7 +57,6 @@ export function MaterialForm({
   locations = [],
   material,
   hasStock = false,
-  back,
   cancelHref,
   onCancel,
   onSaved,
@@ -67,8 +66,6 @@ export function MaterialForm({
   locations?: Option[];
   material?: MaterialDefaults;
   hasStock?: boolean;
-  /** Lista com os filtros de origem. */
-  back?: string;
   cancelHref?: string;
   onCancel?: () => void;
   onSaved?: (message: string) => void | Promise<void>;
@@ -99,7 +96,6 @@ export function MaterialForm({
   return (
     <ActionForm action={action} result={state} className="grid gap-4">
       {material && <input type="hidden" name="id" value={material.id} />}
-      {back && <input type="hidden" name="voltar" value={back} />}
       <Field id="material-name" label="Nome">
         <Input
           id="material-name"
@@ -116,7 +112,6 @@ export function MaterialForm({
         <DuplicateNotice
           duplicate={state.duplicate}
           material={material ? { id: material.id, name: material.name } : undefined}
-          back={back}
         />
       )}
 

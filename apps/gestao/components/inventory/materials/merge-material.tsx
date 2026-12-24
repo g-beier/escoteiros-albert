@@ -18,7 +18,6 @@ import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
 import { OptionCombobox } from "@geas/ui/components/option-controls";
 import { mergeMaterials, type MaterialDuplicate } from "@/app/(inventario)/inventario/materiais/actions";
-import { withBack } from "@/lib/inventory/material-list";
 import type { MergeCandidate } from "@/lib/inventory/model";
 import { TRACKING_LABELS } from "@/lib/inventory/vocabulary";
 
@@ -28,7 +27,7 @@ import { TRACKING_LABELS } from "@/lib/inventory/vocabulary";
 const stockLabel = (item: Pick<MergeCandidate, "tracking" | "quantity">) =>
   item.tracking === "unit" ? `${item.quantity} ${item.quantity === 1 ? "peça" : "peças"}` : `${item.quantity} un.`;
 
-function useMerge(back?: string) {
+function useMerge() {
   const router = useRouter();
   const [pending, start] = useTransition();
   // A confirmação fica fora da transição: dentro dela, o diálogo só apareceria quando a transição terminasse.
@@ -47,7 +46,7 @@ function useMerge(back?: string) {
     });
     if (!ok) return;
     start(async () => {
-      const result = await mergeMaterials(keep.id, drop.id, back);
+      const result = await mergeMaterials(keep.id, drop.id);
       if (result.error) {
         toast.error(result.error);
         return;
@@ -67,13 +66,11 @@ function useMerge(back?: string) {
 export function DuplicateNotice({
   duplicate,
   material,
-  back,
 }: {
   duplicate: MaterialDuplicate;
   material?: { id: string; name: string };
-  back?: string;
 }) {
-  const { merge, pending } = useMerge(back);
+  const { merge, pending } = useMerge();
   const facts = [
     TRACKING_LABELS[duplicate.tracking],
     stockLabel(duplicate),
@@ -105,7 +102,7 @@ export function DuplicateNotice({
           </Button>
         )}
         <Link
-          href={withBack(`/inventario/materiais/${duplicate.id}`, back)}
+          href={`/inventario/materiais/${duplicate.id}`}
           className="inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium hover:bg-background"
         >
           Abrir “{duplicate.name}”
@@ -119,15 +116,13 @@ export function DuplicateNotice({
 export function MergeMaterialButton({
   material,
   candidates,
-  back,
 }: {
   material: { id: string; name: string };
   candidates: MergeCandidate[];
-  back?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState("");
-  const { merge, pending } = useMerge(back);
+  const { merge, pending } = useMerge();
   const options = candidates.map((item) => ({
     value: item.id,
     label: item.name,

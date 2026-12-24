@@ -1,16 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { NewDialog } from "@/components/tasks/new-task-button";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { TaskEditDialog, TaskGroups, TaskRowView, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
+import type { PinnedGroup } from "@/lib/tasks/monthly";
 import { MONTH_BLOCKS, type TaskKind, type TaskRow } from "@/lib/tasks/model";
 
 export type { TaskCard };
 
-export type BoardBlock = { label: string; byResponsible?: boolean; cards: TaskCard[] };
+export type BoardBlock = {
+  key?: string;
+  label: string;
+  byResponsible?: boolean;
+  /** Este bloco leva `training`, no fim deste grupo de responsável. */
+  pinned?: PinnedGroup;
+  cards: TaskCard[];
+};
 
 /**
  * Página do mês como a planilha: blocos por tipo (ou por responsável), um cartão por ação com responsável colorido,
@@ -21,7 +29,7 @@ export function MonthBoard({
   blocks,
   context,
   canCreate,
-  deleteRedirect,
+  deleteToList = false,
   defaultKind,
   plans,
   events = context.events,
@@ -29,7 +37,10 @@ export function MonthBoard({
   userId,
   canReview = false,
   showOpen = true,
+  training,
 }: {
+  /** Plano de formação do mês: a última linha do grupo do DME (`BoardBlock.pinned`). */
+  training?: ReactNode;
   /** Falso na própria página da ação: o menu do cartão não oferece "Abrir a ação". */
   showOpen?: boolean;
   /** Editor das Ações: revisa marcas para revisar direto na caixa. */
@@ -37,7 +48,8 @@ export function MonthBoard({
   blocks: BoardBlock[];
   context: TaskFormContext;
   canCreate: boolean;
-  deleteRedirect?: string;
+  /** Página da própria ação: excluir volta para a última lista. */
+  deleteToList?: boolean;
   defaultKind?: TaskKind;
   plans?: TaskFormContext["plan"][];
   events?: TaskFormContext["events"];
@@ -47,11 +59,15 @@ export function MonthBoard({
 }) {
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [creating, setCreating] = useState<TaskKind | null>(null);
-  const { onDelete, removing } = useDeleteTask(undefined, deleteRedirect);
+  const { onDelete, removing } = useDeleteTask(undefined, deleteToList);
   return (
-    <div className="grid gap-6">
+    <div className="relative grid gap-6">
+      {/* respiro de 12px acima da faixa grudada: cobre as linhas que passam por trás, menos o 1px da borda dela */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 z-30">
+        <div className="sticky top-0 h-[11px] bg-background" />
+      </div>
       {blocks.map((block) => (
-        <section key={block.label} aria-label={block.label} className="grid gap-3">
+        <section key={block.key ?? block.label} aria-label={block.label} className="grid gap-3">
           {/* por responsável, cada bloco já é um grupo: o nome vai na faixa do grupo, sem título de bloco */}
           {!block.byResponsible && (
             <div className="flex items-center justify-between gap-3">
@@ -74,11 +90,13 @@ export function MonthBoard({
               )}
             </div>
           )}
-          {block.cards.length === 0 ? (
+          {block.cards.length === 0 && !block.pinned ? (
             <p className="m-0 text-sm text-muted-foreground">{emptyMessage}</p>
           ) : (
             <TaskGroups
               cards={block.cards}
+              pinned={block.pinned}
+              pinnedRow={training}
               renderRow={(card) => (
                 <TaskRowView
                   key={card.task.id}

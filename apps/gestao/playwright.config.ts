@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { ADMIN_STATE, E2E_PORT } from "./e2e/support/env";
+import { ADMIN_STATE, E2E_GROUP_NAME, E2E_PORT } from "./e2e/support/env";
 
 /**
  * Testes de ponta a ponta contra o banco local (Docker, db/compose.yaml) e um `next dev` próprio na porta E2E_PORT
@@ -39,6 +39,6 @@ export default defineConfig({
     timeout: 180_000,
     stdout: "ignore",
     stderr: "pipe",
-    env: { E2E_LOGIN: "1", APP_URL: `http://localhost:${E2E_PORT}` },
+    env: { E2E_LOGIN: "1", APP_URL: `http://localhost:${E2E_PORT}`, PUBLIC_SITE_GROUP: E2E_GROUP_NAME },
   },
 });

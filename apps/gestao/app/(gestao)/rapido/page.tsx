@@ -4,6 +4,7 @@ import { IconChevronRight, IconCircleCheck } from "@tabler/icons-react";
 import { PageBody, PageHeader } from "@geas/ui";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { cn } from "@geas/ui/lib/utils";
+import { ClearParams } from "@/components/shell/clear-params";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { QuickSearch } from "@/components/shell/quick-search";
 import { SearchResults } from "@/components/shell/search-results";
@@ -45,7 +46,8 @@ export default async function QuickHome({
     associados: member.associates.canWrite,
     acoes: member.tasks.canWrite,
   };
-  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes) redirect("/");
+  const canForecast = !!member.associateId || member.tasks.canAdmin || member.associates.canAdmin;
+  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !canForecast) redirect("/");
   const find = { materiais: can.inventario, associados: member.associates.canRead };
   const found = await searchAll(member.db, member.groupId, q, {
     materials: find.materiais,
@@ -68,6 +70,7 @@ export default async function QuickHome({
         />
         {done && (
           <p role="status" className="m-0 flex flex-wrap items-center gap-2 surface px-4 py-3 text-sm">
+            <ClearParams names={["feito", "id"]} />
             <IconCircleCheck className="size-5 shrink-0 text-success" aria-hidden />
             <span className="flex-1">{QUICK_DONE[done]}. Fica para revisar.</span>
             {link && (
@@ -119,6 +122,9 @@ export default async function QuickHome({
                 title="Associado novo"
                 text="Nome, ramo e datas; quem revisa completa."
               />
+            )}
+            {canForecast && (
+              <RegisterLink href="/rapido/presenca" title="Previsão de presença" text="Responda se vai à atividade." />
             )}
             {member.associates.canReview && (
               <RegisterLink

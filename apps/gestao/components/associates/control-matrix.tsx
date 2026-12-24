@@ -23,6 +23,7 @@ import {
   type MatrixPerson,
 } from "@/lib/associates/controls";
 import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
+import { personBar } from "@geas/ui/lib/person-bar";
 import { dateBR } from "@/lib/format";
 import { ControlBadge } from "./control-badge";
 import { ControlMatrixEditor } from "./control-matrix-editor";
@@ -274,6 +275,7 @@ export function ControlMatrix({
               const context = parent ? `${role} de ${upperCaseName(parent)}` : undefined;
               const who = context ? `${displayName} (${context})` : displayName;
               const sub = [!person.active && "desligado", person.detail].filter(Boolean).join(" · ");
+              const bar = personBar(person.relative ? null : person.color);
               // pessoa na linha (uma vez), não em cada célula: o editor lê daqui e acha o item pela coluna
               return (
                 <tr
@@ -286,11 +288,13 @@ export function ControlMatrix({
                 >
                   <th
                     scope="row"
+                    style={bar.style}
                     className={cn(
+                      bar.className,
                       STICKY,
                       LINE_B_STICKY,
                       "bg-card py-1 pr-2 text-left text-xs font-medium tracking-normal text-foreground normal-case group-hover:bg-muted",
-                      parent ? "pl-5 font-normal" : "pl-2",
+                      parent ? "pl-6.5 font-normal" : "pl-3.5",
                       !person.active && "text-muted-foreground",
                     )}
                   >

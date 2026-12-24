@@ -160,19 +160,15 @@ export const personShortName = shortPersonName;
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
  * escoteiro, sênior, pioneiro), depois azul, lilás, laranja e cinza.
  */
-// A paleta é compartilhada (lib/fill-colors.ts); os nomes daqui ficam para o código das Ações.
+// A paleta é compartilhada (@geas/ui/lib/fill-colors); os nomes daqui ficam para o código das Ações.
 export {
   FILL_COLORS as AREA_COLORS,
   FILL_COLOR_LABELS as AREA_COLOR_LABELS,
   FILL_COLOR_HEX as AREA_COLOR_FILL,
   isFillColor as isAreaColor,
   type FillColor as AreaColor,
-} from "@/lib/fill-colors";
-import type { FillColor as AreaColor } from "@/lib/fill-colors";
-
-export const ATTENDANCE_ANSWERS = ["sim", "nao", "parcial"] as const;
-export type AttendanceAnswer = (typeof ATTENDANCE_ANSWERS)[number];
-export const ATTENDANCE_LABELS: Record<AttendanceAnswer, string> = { sim: "SIM", nao: "NÃO", parcial: "PARCIAL" };
+} from "@geas/ui/lib/fill-colors";
+import type { FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
 
 export const ALERT_SCOPES = ["minhas", "area", "todas"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];
@@ -313,6 +309,8 @@ export type Organizer = {
   position: number;
   /** Datas comemorativas: nunca tachadas. */
   commemorative: boolean;
+  /** Os eventos são cursos de formação de adultos: aparecem em Associados › Formação. */
+  courses: boolean;
 };
 
 export type Area = {
@@ -361,7 +359,6 @@ export type EventRow = {
   superSaturday: boolean;
   registrationUntil: string | null;
   link: string | null;
-  attendance: boolean;
   notes: string | null;
   createdBy: string | null;
   sectionIds: string[];
@@ -449,13 +446,6 @@ export type Booking = {
   status: "pedido" | "confirmado";
   notes: string | null;
   createdBy: string | null;
-};
-
-export type Attendance = {
-  eventId: string;
-  associateId: string;
-  answer: AttendanceAnswer | null;
-  code: string | null;
 };
 
 export type AlertPrefs = { scope: AlertScope; windowDays: number };

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useTransition } from "react";
 import { Link } from "@geas/ui/components/link";
+import { clearLastList, writeLastList } from "@/components/shell/last-list";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -121,8 +122,7 @@ export function EntryListProvider({
     canSelectSplits: canEdit,
     overrides,
     busyEntryId,
-    detailHref: (entryId) =>
-      `/financeiro/lancamentos/${entryId}${returnHref ? `?voltar=${encodeURIComponent(returnHref)}` : ""}`,
+    detailHref: (entryId) => `/financeiro/lancamentos/${entryId}`,
     requestDelete: (entryId) => setDeleteId(entryId),
     requestReceipt: setReceipt,
     selected,
@@ -212,7 +212,8 @@ export function NewEntryButton({
 }) {
   return (
     <Link
-      href={`/financeiro/lancamentos/novo${returnHref ? `?voltar=${encodeURIComponent(returnHref)}` : ""}`}
+      href="/financeiro/lancamentos/novo"
+      onClick={() => (returnHref ? writeLastList("lancamentos", returnHref) : clearLastList("lancamentos"))}
       className={buttonVariants({ variant, size: "lg" })}
     >
       <IconPlus data-icon="inline-start" /> Novo lançamento

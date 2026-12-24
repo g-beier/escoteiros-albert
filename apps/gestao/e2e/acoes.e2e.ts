@@ -176,17 +176,17 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
   await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
-  // cor do bloco: sem escolha, a do responsável (DME, azul); escolhida no evento, a escolhida (lilás)
+  // cor do bloco: sem escolha, a do responsável (DME, azul); escolhida no evento, a escolhida (areia)
   const blockColors = () =>
     page
       .getByRole("button", { name: /^E2E Acampamento de teste, / })
       .locator("..")
       .locator("[style*=background]")
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-  await expect.poll(blockColors).toContain("rgb(164, 200, 248)");
-  psql(`update public.task_events set color = 'lilas' where title = 'E2E Acampamento de teste';`);
+  await expect.poll(blockColors).toContain("rgb(153, 204, 255)");
+  psql(`update public.task_events set color = 'areia' where title = 'E2E Acampamento de teste';`);
   await page.reload();
-  await expect.poll(blockColors).toContain("rgb(217, 194, 247)");
+  await expect.poll(blockColors).toContain("rgb(216, 195, 160)");
   psql(`update public.task_events set color = null where title = 'E2E Acampamento de teste';`);
   await page.reload();
   // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, "Acompanhar ação", e "Ver evento" leva à linha dele
@@ -206,7 +206,18 @@ test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.getByRole("button", { name: /^E2E Acampamento de teste, / }).hover();
   await page.getByRole("link", { name: "Ver evento" }).click();
   await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
-  await expect(page.locator("tr[data-focused=true]")).toContainText("E2E Acampamento de teste");
+  const focusedRow = page.locator("tr[data-focused=true]");
+  await expect(focusedRow).toContainText("E2E Acampamento de teste");
+  // o destaque sai por "Limpar filtros" ou com Esc, e a URL perde o #evento
+  const focusedUrl = page.url();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(focusedRow).toHaveCount(0);
+  await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}$/);
+  await page.goto("/acoes");
+  await page.goto(focusedUrl);
+  await expect(focusedRow).toContainText("E2E Acampamento de teste");
+  await page.keyboard.press("Escape");
+  await expect(focusedRow).toHaveCount(0);
   await page.goto("/acoes/lista");
   await expect(page.getByRole("link", { name: "E2E Acampamento de teste" })).toBeVisible();
   // vista Acompanhamento: o mesmo recorte em cartões com a grade do ano; o Tipo é filtro da barra

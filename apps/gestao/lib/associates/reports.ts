@@ -1,8 +1,9 @@
 // Relatórios em PDF do Associados (/associados/relatorios): catálogo, rodapé e cores. Puro; o layout comum (A4,
 // cabeçalho, rodapé, blocos) fica em components/reports/ e a geração em lib/server/reports.ts.
 
+import { FILL_COLOR_HEX, NO_COLOR, PERSON_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { MONTHS_SHORT } from "@/lib/format";
-import type { FunctionKind } from "./controls";
+import { isFunctionActive, type AssociateFunction, type FunctionKind } from "./controls";
 import type { ScoutBranch } from "./model";
 
 export type ReportInfo = {
@@ -17,7 +18,7 @@ export type ReportInfo = {
 };
 
 /** Blocos do diálogo de relatórios, nesta ordem. */
-export const REPORT_GROUPS = ["Cadastro", "Controle de dados", "Frequência"] as const;
+export const REPORT_GROUPS = ["Cadastro", "Controle de dados", "Frequência", "Formação"] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];
 
 /** Relatórios disponíveis. */
@@ -80,6 +81,14 @@ export const REPORTS: ReportInfo[] = [
     title: "Controle de frequência de adultos",
     description: "Controle de frequência dos adultos, nos termos do Regulamento de Grupo.",
   },
+  {
+    slug: "doc-19",
+    group: "Formação",
+    number: "19",
+    title: "Plano de formação de adultos",
+    description:
+      "Situação formativa e necessidades por APF, previsão de cursos e ações do ano e investimento, com o custeio.",
+  },
 ];
 
 export const reportBySlug = (slug: string) => REPORTS.find((report) => report.slug === slug) ?? null;
@@ -120,30 +129,32 @@ export function splitInTwo<T>(items: T[], weight: (item: T) => number = () => 1)
   return [items.slice(0, cut), items.slice(cut)];
 }
 
-// Cores (tons das planilhas do grupo) ------------------------------------------------------------
+// Cores (tons em packages/ui/src/lib/fill-colors.ts) ------------------------------------------------------------
 
-/** Cor de cada ramo de jovens; o adulto vai pela função. Filhote: provisória, até o ramo existir no grupo. */
+/** Cor de cada ramo de jovens; o adulto vai pela função. */
 export const BRANCH_COLORS: Record<Exclude<ScoutBranch, "adulto">, string> = {
-  filhote: "#E5E5E5",
-  lobinho: "#FFFC9E",
-  escoteiro: "#8EE08B",
-  senior: "#D9A0B7",
-  pioneiro: "#FF8B8B",
+  filhote: FILL_COLOR_HEX.laranja,
+  lobinho: FILL_COLOR_HEX.amarelo,
+  escoteiro: FILL_COLOR_HEX.verde,
+  senior: FILL_COLOR_HEX.grena,
+  pioneiro: FILL_COLOR_HEX.vermelho,
 };
 
-/** Cor das funções de adulto, menos escotista (que leva a cor do ramo da seção). */
+/** Cor das funções de adulto, menos escotista (que leva a cor do ramo da seção); `dirigente` = nomeado. */
 export const ROLE_COLORS: Record<Exclude<FunctionKind, "escotista">, string> = {
-  dirigente: "#93C6FB",
-  honorifico: "#FFCC99",
-  colaborador: "#FFCC99",
-  contribuinte: "#FFCC99",
-  comissao_fiscal: "#FFCC99",
+  dirigente: FILL_COLOR_HEX.azul,
+  honorifico: FILL_COLOR_HEX.lilas,
+  colaborador: FILL_COLOR_HEX.areia,
+  contribuinte: FILL_COLOR_HEX.areia,
+  comissao_fiscal: PERSON_COLOR_HEX.azulClaro,
 };
+/** Diretor eleito. */
+export const ELECTED_COLOR: string = PERSON_COLOR_HEX.azulForte;
 
 /** Faixa de título (cinza) e linhas do cabeçalho (roxo). */
-export const BAND_GRAY = "#DCDCDC";
+export const BAND_GRAY: string = FILL_COLOR_HEX.cinza;
 export const RULE_PURPLE = "#7B6CD9";
-export const NO_COLOR = "#FFFFFF";
+export { NO_COLOR };
 
 /** Ordem de prioridade quando o adulto tem várias funções. */
 const ROLE_ORDER: Exclude<FunctionKind, "escotista">[] = [
@@ -155,23 +166,56 @@ const ROLE_ORDER: Exclude<FunctionKind, "escotista">[] = [
 ];
 
 /**
- * Cor da pessoa nos relatórios: jovem = cor do ramo; adulto = escotista com a cor do ramo da seção (`scouterBranch`),
- * senão diretor (azul), senão comissão fiscal ou honorífico (laranja); sem função, sem cor.
+ * Cor da pessoa, a mesma nas telas e nos relatórios: jovem = cor do ramo; adulto = escotista com a cor do ramo da seção
+ * (`scouterBranch`), senão a da função na ordem de `ROLE_ORDER` (diretor eleito em azul mais forte); sem função, sem cor.
  */
 export function personColor({
   branch,
   functions,
   scouterBranch,
+  elected,
 }: {
   branch: ScoutBranch;
   functions?: Iterable<FunctionKind>;
   scouterBranch?: ScoutBranch | null;
+  /** Diretor eleito. */
+  elected?: boolean;
 }): string {
   if (branch !== "adulto") return BRANCH_COLORS[branch];
   if (scouterBranch && scouterBranch !== "adulto") return BRANCH_COLORS[scouterBranch];
   const kinds = new Set(functions ?? []);
   const role = ROLE_ORDER.find((kind) => kinds.has(kind));
+  if (role === "dirigente" && elected) return ELECTED_COLOR;
   return role ? ROLE_COLORS[role] : NO_COLOR;
+}
+
+/**
+ * `personColor` de cada associado pelas funções ativas em `on`. `sectionBranch`: ramo da seção, se não vier na função.
+ * `singleBoard`: um azul só para diretor eleito, nomeado e comissão fiscal (Doc 14a).
+ */
+export function personColors(
+  functions: AssociateFunction[],
+  on: string,
+  sectionBranch?: ReadonlyMap<string, ScoutBranch>,
+  { singleBoard = false }: { singleBoard?: boolean } = {},
+): (associate: { id: string; branch: ScoutBranch }) => string {
+  const byAssociate = Map.groupBy(
+    functions.filter((fn) => isFunctionActive(fn, on)),
+    (fn) => fn.associate_id,
+  );
+  return ({ id, branch }) => {
+    const own = byAssociate.get(id) ?? [];
+    const scouterBranch = own
+      .filter((fn) => fn.kind === "escotista")
+      .map((fn) => fn.section_branch ?? (fn.section_id ? sectionBranch?.get(fn.section_id) : null))
+      .find(Boolean);
+    return personColor({
+      branch,
+      functions: own.map((fn) => (singleBoard && fn.kind === "comissao_fiscal" ? "dirigente" : fn.kind)),
+      scouterBranch,
+      elected: !singleBoard && own.some((fn) => fn.kind === "dirigente" && fn.elected),
+    });
+  };
 }
 
 /** Legenda das cores, na ordem das planilhas. `filhotes`: inclui o Filhote (interruptor `FILHOTES_ENABLED`). */
@@ -182,7 +226,10 @@ export function colorLegend(filhotes: boolean): { label: string; color: string }
     { label: "Escoteiro", color: BRANCH_COLORS.escoteiro },
     { label: "Sênior", color: BRANCH_COLORS.senior },
     { label: "Pioneiro", color: BRANCH_COLORS.pioneiro },
-    { label: "Diretor", color: ROLE_COLORS.dirigente },
-    { label: "Outros (honorífico, colaborador, contribuinte, comissão fiscal)", color: ROLE_COLORS.honorifico },
+    { label: "Diretor eleito", color: ELECTED_COLOR },
+    { label: "Diretor nomeado", color: ROLE_COLORS.dirigente },
+    { label: "Comissão Fiscal", color: ROLE_COLORS.comissao_fiscal },
+    { label: "Honorífico", color: ROLE_COLORS.honorifico },
+    { label: "Outros (colaborador, contribuinte)", color: ROLE_COLORS.colaborador },
   ];
 }

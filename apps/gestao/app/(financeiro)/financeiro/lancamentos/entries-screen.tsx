@@ -13,6 +13,7 @@ import { EntryFilters } from "@/components/finance/entries/entry-filters";
 import { BulkAccountBar, BulkSplitBar } from "@/components/finance/entries/bulk-account-bar";
 import { PLACEHOLDER_ACCOUNT_NAME } from "@/lib/finance/accounts";
 import { ExportMenu } from "@/components/finance/export/export-menu";
+import { RememberList } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { exportYears } from "@/lib/finance/export/period";
 import { entriesPath, listQuery } from "@/lib/finance/entries";
@@ -127,6 +128,7 @@ export async function EntriesScreen({
   // No celular (cartões) a página inteira rola; overflow-clip mantém o cabeçalho e o rodapé fixos funcionando.
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip before:hidden after:hidden md:h-dvh md:min-h-0 md:overflow-hidden">
+      <RememberList scope="lancamentos" href={returnHref} />
       <AppHeader member={membership} current={`/financeiro/lancamentos/${view}`} />
       <main id="conteudo" tabIndex={-1} className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-3 md:min-h-0">
         <FilterOptionsProvider dimensions={dimensions} associates={associates}>
