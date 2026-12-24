@@ -17,5 +17,5 @@ export default defineConfig([
       ],
     },
   },
-  globalIgnores(["node_modules/**"]),
+  globalIgnores(["node_modules/**", "showcase/dist/**"]),
 ]);

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently --names gestao,site --prefix-colors blue,green --kill-others-on-fail \"npm:dev:gestao\" \"npm:dev:institucional\"",
     "dev:institucional": "npm run dev --workspace=@geas/institucional",
+    "dev:ui": "npm run dev --workspace=@geas/ui",
     "dev:gestao": "npm run dev --workspace=@geas/gestao",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
