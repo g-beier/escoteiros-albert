@@ -10,7 +10,8 @@ O banco começa a partir de uma fotografia completa em `init/schema.sql`, a úni
 mudar o schema, atualize `init/schema.sql` e escreva a mesma mudança em `changes/AAAA-MM-DD-N-assunto.sql` para os
 bancos que já existem (locais e o do Azure), sem resetar os dados: idempotente (`CREATE OR REPLACE`, `DROP … IF
 EXISTS`), com o próprio `begin`/`commit`, aplicada na ordem dos nomes. Local: `psql -f`; Azure: `apply` pelo SSH
-(abaixo). Não é um sistema de migrations: nada registra o que já foi aplicado, por isso os arquivos podem rodar de novo. `npm run db:init --workspace=@geas/gestao` inicializa somente
+(abaixo). Não é um sistema de migrations: nada registra o que já foi aplicado, por isso os arquivos podem rodar de novo;
+o que não puder (renumera ou apaga dados) começa com uma conferência que recusa a repetição sem alterar nada. `npm run db:init --workspace=@geas/gestao` inicializa somente
 bancos vazios; `npm run infra:reset` é explícito e apaga todos os dados locais.
 
 Mensagens de erro: as funções levantam só uma chave (`raise exception 'informe_a_data'`) ou, com parâmetros,
@@ -33,7 +34,7 @@ todo o `public`. O papel de login do app é criado por ambiente (senha nunca vai
 
 ## Azure
 
-Ainda não existe (nada provisionado). Plano, custos e etapas: `.azure/deployment-plan.md` e `docs/estimativa-azure.md`
+No ar desde 2026-12. Plano, custos e etapas: `.azure/deployment-plan.md` e `docs/estimativa-azure.md`
 (raiz do repositório). A infraestrutura é descrita em Bicep (`infra/`) e aplicada pelo azd (`azure.yaml`), sempre da
 máquina de quem opera. O app é publicado por `infra/scripts/deploy-app.sh`, normalmente pelo botão "Deploy Gestão" do
 GitHub Actions (`.github/workflows/deploy.yml`, com aprovação); a manutenção do banco nunca roda no GitHub.
@@ -108,7 +109,7 @@ as configurações do app.
   verifica se o schema inicial está presente.
 - **Mudança de schema** (`db/changes`, vão no pacote): depois do deploy que a traz, pelo SSH com `DATABASE_ADMIN_URL`
   colada na sessão, `node scripts/maintenance.mjs apply <arquivo>` para cada arquivo novo, na ordem dos nomes. Os
-  arquivos são idempotentes: na dúvida se um já rodou, rodar de novo.
+  arquivos são idempotentes ou recusam a repetição sem alterar nada: na dúvida se um já rodou, rodar de novo.
 - **Backups:** os automáticos do Flexible Server (7 dias, restauração para qualquer momento, num servidor novo). Não há
   `pg_dump` no pacote.
 - **Trocar a senha do app:** novo `appDbPassword` no azd, `azd provision`, `setup` pelo SSH, reiniciar o app.

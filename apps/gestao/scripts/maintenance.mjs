@@ -7,7 +7,7 @@
 //   node scripts/maintenance.mjs cron        agenda no pg_cron a exclusão diária de associados em quarentena (06:15 UTC)
 //   node scripts/maintenance.mjs purge       roda essa exclusão agora
 //   node scripts/maintenance.mjs apply <arquivo>
-//                                             aplica uma mudança de schema de db/changes (idempotente, numa transação)
+//                                             aplica uma mudança de schema de db/changes (numa transação; repetir não estraga nada)
 //
 // Variáveis (no SSH, coladas na sessão e nunca gravadas no app):
 //   DATABASE_ADMIN_URL      o dono dos objetos (administrador do servidor), com sslmode=verify-full no Azure
@@ -127,8 +127,8 @@ async function purge() {
 
 /**
  * Mudança de schema num banco já inicializado: um arquivo de db/changes (o schema.sql já traz o mesmo para bancos
- * novos). Os arquivos são idempotentes (`create or replace`, `drop … if exists`) e trazem o próprio begin/commit, então
- * rodar de novo não estraga nada e um erro no meio não deixa nada pela metade.
+ * novos). Os arquivos são idempotentes (`create or replace`, `drop … if exists`) ou recusam a repetição, e trazem o
+ * próprio begin/commit, então rodar de novo não estraga nada e um erro no meio não deixa nada pela metade.
  */
 async function apply() {
   const name = process.argv[3];
