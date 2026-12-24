@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useMemo, type CSSProperties } from "react";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { ColumnResizer } from "@/components/shell/column-resizer";
 import { FitHeightBox } from "@/components/shell/fit-height-box";
@@ -16,11 +18,12 @@ import {
   statusMap,
   statusShortLabels,
   statusTone,
+  unpackStatuses,
   validityLabel,
   type ControlItem,
-  type ControlStatusRow,
   type Directorate,
   type MatrixPerson,
+  type PackedStatuses,
 } from "@/lib/associates/controls";
 import { chunk, cvCols, cvRows } from "@/components/shell/cv-rows";
 import { personBar } from "@geas/ui/lib/person-bar";
@@ -100,12 +103,14 @@ export type MatrixRow = { key: string; person: MatrixPerson; parent?: string };
  * o nome da diretoria, borda forte entre os grupos). Só a área dos itens rola na horizontal: a coluna do nome é
  * estreita e fixa (nome truncado, completo no título) e a página não rola de lado; o cabeçalho fica no topo ao rolar. Quem edita clica na célula
  * (botão) e abre o diálogo da situação. Item fora do público da pessoa: célula cinza, sem texto.
- * Componente de servidor: as células não têm handler; quem edita ganha um só ouvinte delegado (`ControlMatrixEditor`).
+ * Componente cliente só para o payload: o navegador recebe os dados uma vez (os mesmos que o editor usa) e monta as
+ * células, em vez de receber também a árvore de elementos de cada uma. O HTML da página continua vindo pronto do servidor
+ * e as células seguem sem handler: um só ouvinte delegado (`ControlMatrixEditor`).
  */
 export function ControlMatrix({
   groups,
   people,
-  rows,
+  statuses,
   canEdit,
   canStandardize,
   today,
@@ -114,7 +119,8 @@ export function ControlMatrix({
 }: {
   groups: Group[];
   people: MatrixRow[];
-  rows: ControlStatusRow[];
+  /** Situações compactas (`packStatuses`), na ordem dos itens de `groups`. */
+  statuses: PackedStatuses;
   canEdit: boolean;
   canStandardize: boolean;
   today: string;
@@ -122,7 +128,15 @@ export function ControlMatrix({
   /** Largura da coluna de nomes (cookie, ajustável pela alça do cabeçalho). */
   nameWidth?: number;
 }) {
-  const map = statusMap(rows);
+  const rows = useMemo(
+    () =>
+      unpackStatuses(
+        statuses,
+        groups.flatMap((group) => group.items.map((item) => item.id)),
+      ),
+    [statuses, groups],
+  );
+  const map = useMemo(() => statusMap(rows), [rows]);
   const open = groups.filter((group) => !group.collapsed);
   const collapsed = groups.filter((group) => group.collapsed);
   const items = open.flatMap((group) => group.items);

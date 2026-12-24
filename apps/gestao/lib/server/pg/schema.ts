@@ -1833,7 +1833,7 @@ export type Functions = {
   task_organizer_delete: { Args: { p_id: string }; Returns: undefined };
   task_organizer_save: { Args: { p_group_id: string; p_id: string; p_name: string; p_short: string; p_external: boolean; p_commemorative: boolean; p_courses?: boolean }; Returns: string };
   task_pending_set: { Args: { p_kind: string; p_id: string; p_fields: string[] }; Returns: undefined };
-  task_people_json: { Args: { p_task_id: string }; Returns: Json };
+  task_people_rows: { Args: Record<string, never>; Returns: { task_id: string; people: Json }[] };
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string; p_super_saturday: string }; Returns: undefined };
   task_plan_months_save: { Args: { p_plan_id: string; p_months: Json }; Returns: number };
   task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };

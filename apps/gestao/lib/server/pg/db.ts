@@ -43,14 +43,19 @@ export async function run<T>(db: Db, work: (sql: Tx) => Promise<T> | T): Promise
   const who = access(db);
   try {
     return (await pool().begin(async (sql) => {
+      let role: PendingQuery<Row[]> | undefined;
       if (who.kind === "user") {
-        await sql`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${JSON.stringify({ sub: who.userId, role: "authenticated" })}, true)`;
+        role = sql`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${JSON.stringify({ sub: who.userId, role: "authenticated" })}, true)`;
       } else if (who.kind === "auth") {
-        await sql`select set_config('role', 'geas_auth', true)`;
+        role = sql`select set_config('role', 'geas_auth', true)`;
       } else if (who.kind === "public") {
-        await sql`select set_config('role', 'anon', true)`;
+        role = sql`select set_config('role', 'anon', true)`;
       }
-      return await work(sql);
+      // a troca de papel vai na frente, na mesma conexão, sem esperar a resposta: poupa uma ida ao banco por consulta. Se
+      // ela falhar, a transação aborta e a consulta seguinte também falha (nunca roda sem o papel e a RLS do usuário)
+      if (!role) return await work(sql);
+      const [, result] = await Promise.all([role.execute(), work(sql)]);
+      return result;
     })) as T;
   } catch (error) {
     throw toDataError(error);

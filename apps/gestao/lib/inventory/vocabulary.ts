@@ -73,23 +73,24 @@ export function dateBR(value: string | null | undefined) {
   return `${d}/${m}/${y}`;
 }
 
+// criados uma vez: uma lista formata centenas de linhas (ver lib/format.ts)
+const SP_DATE = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" });
+const SP_TIME = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", timeStyle: "short" });
+const SP_ISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
 /** Data e hora (timestamptz) no fuso de São Paulo, só a data. */
 export function timestampBR(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(
-    new Date(value),
-  );
+  return SP_DATE.format(new Date(value));
 }
 
 /** Hora (timestamptz) no fuso de São Paulo: "14:32". */
 export function timeBR(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", timeStyle: "short" }).format(
-    new Date(value),
-  );
+  return SP_TIME.format(new Date(value));
 }
 
 /** Dias até a validade (negativo = vencido), a partir de hoje em São Paulo. */
 export function daysUntil(date: string) {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const today = SP_ISO.format(new Date());
   return Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
 }
 

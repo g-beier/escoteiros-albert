@@ -1,14 +1,16 @@
 import { formatInputCents } from "@geas/ui/lib/money";
 
+// Formatadores criados uma vez por processo: construir um `Intl.*Format` custa ~10 µs, e uma lista formata milhares de
+// valores (em Materiais eram 25% do tempo da tela).
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const DATE = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
+
 export function money(value: number | string) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(Number(value));
+  return BRL.format(Number(value));
 }
 
 export function dateBR(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
+  return DATE.format(new Date(`${value}T12:00:00Z`));
 }
 
 /** Hora do extrato ("14:32:05" → "14:32"); vazio sem hora. */

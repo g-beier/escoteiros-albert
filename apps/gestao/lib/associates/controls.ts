@@ -459,6 +459,58 @@ export function statusMap(rows: ControlStatusRow[]): Map<string, ControlStatusRo
   return new Map(rows.map((row) => [statusKey(rowPersonKey(row), row.item_id), row]));
 }
 
+/**
+ * Situações compactas para o navegador: por pessoa (`personKey`), uma tupla por item (posição em `itemIds`), só com os
+ * campos preenchidos. A matriz tem quase mil situações, e os ids e nomes de campo repetidos eram o grosso do payload.
+ */
+export type PackedStatuses = Record<string, PackedStatus[]>;
+type PackedStatus = [
+  item: number,
+  status: ControlStatus,
+  updatedOn: string,
+  extra?: Partial<Pick<ControlStatusRow, "effective_status" | "status_date" | "valid_until" | "value_year" | "note">>,
+];
+
+export function packStatuses(rows: ControlStatusRow[], itemIds: string[]): PackedStatuses {
+  const index = new Map(itemIds.map((id, position) => [id, position]));
+  const packed: PackedStatuses = {};
+  for (const row of rows) {
+    const item = index.get(row.item_id);
+    if (item === undefined) continue;
+    const extra: PackedStatus[3] = {
+      ...(row.effective_status !== row.status && { effective_status: row.effective_status }),
+      ...(row.status_date !== null && { status_date: row.status_date }),
+      ...(row.valid_until !== null && { valid_until: row.valid_until }),
+      ...(row.value_year !== null && { value_year: row.value_year }),
+      ...(row.note !== null && { note: row.note }),
+    };
+    // da data de atualização a tela só mostra o dia
+    const entry: PackedStatus = [item, row.status, row.updated_at.slice(0, 10)];
+    if (Object.keys(extra).length) entry.push(extra);
+    (packed[rowPersonKey(row)] ??= []).push(entry);
+  }
+  return packed;
+}
+
+export function unpackStatuses(packed: PackedStatuses, itemIds: string[]): ControlStatusRow[] {
+  return Object.entries(packed).flatMap(([key, entries]) => {
+    const relative = key.startsWith("r:");
+    return entries.map(([item, status, updatedOn, extra]) => ({
+      associate_id: relative ? null : key,
+      relative_id: relative ? key.slice(2) : null,
+      item_id: itemIds[item],
+      status,
+      effective_status: status,
+      status_date: null,
+      valid_until: null,
+      value_year: null,
+      note: null,
+      updated_at: updatedOn,
+      ...extra,
+    }));
+  });
+}
+
 // Matriz pessoa × item (/associados/controle) ---------------------------------------------------
 
 /**
