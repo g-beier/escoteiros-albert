@@ -249,8 +249,8 @@ test("clique direito na data muda o dia; marcas, respostas e o evento vão junto
       where s.group_id = ${literal(gid)} and s.label in (${literal(plain)}, ${literal(linked)}) and a.name = ${literal(bruno)};
     commit;`);
 
-  const change = async (path: string, label: string, day: string) => {
-    await page.goto(`${path}?ano=${year}`);
+  const change = async (label: string, day: string) => {
+    await page.goto(`/associados/frequencia/adultos?ano=${year}`);
     await page.waitForLoadState("networkidle");
     await page.locator('th[data-cell^="s:"]').filter({ hasText: label }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Mudar a data…" }).click();
@@ -260,11 +260,11 @@ test("clique direito na data muda o dia; marcas, respostas e o evento vão junto
     await expect(dialog).toBeHidden();
     await expect.poll(() => dayOf(label)).toBe(day);
   };
-  await change("/presenca", plain, `${year}-12-27`);
+  await change(plain, `${year}-12-27`);
   // a linha foi para depois das outras: a seleção segue a atividade, sem passar para a vizinha
   await expect(cell(page, "Bruno", plain)).toHaveAttribute("aria-selected", "true");
   await expect(cell(page, "Bruno", linked)).toHaveAttribute("aria-selected", "false");
-  await change("/associados/frequencia/adultos", linked, `${year}-12-28`);
+  await change(linked, `${year}-12-28`);
 
   expect(
     psql(`select starts_on || ' ' || ends_on || ' ' || time_text || ' ' || location from public.task_events
@@ -277,6 +277,16 @@ test("clique direito na data muda o dia; marcas, respostas e o evento vão junto
               join public.attendance_adult_forecasts f on f.session_id = s.id and f.associate_id = m.associate_id
              where s.label = ${literal(label)};`).trim(),
     ).toBe("sim sim para_revisar");
+
+  // a previsão acompanha a data, mas não a muda
+  await page.goto(`/presenca?ano=${year}`);
+  await page.waitForLoadState("networkidle");
+  await expect(cell(page, "Bruno", plain)).toHaveAttribute("aria-label", /27 dez/);
+  const date = page.locator('th[data-cell^="s:"]').filter({ hasText: plain });
+  await date.click();
+  await expect(cell(page, "Bruno", plain)).toHaveAttribute("aria-selected", "true");
+  await date.click({ button: "right" });
+  await expect(page.getByText("Mudar a data…")).toHaveCount(0);
 });
 
 test("celular: toque longo na data abre as ações dela, não um menu vazio", async ({ browser }) => {
@@ -285,7 +295,7 @@ test("celular: toque longo na data abre as ações dela, não um menu vazio", as
     hasTouch: true,
     isMobile: true,
   });
-  await page.goto(`/presenca?ano=${year}`);
+  await page.goto(`/associados/frequencia/adultos?ano=${year}`);
   await page.waitForLoadState("networkidle");
   const cdp = await page.context().newCDPSession(page);
   for (const label of [labels[1], labels[0]]) {

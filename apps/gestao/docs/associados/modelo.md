@@ -143,7 +143,7 @@ Grades:
   nem recebe a pendência.
 
 **Mudar a data** de um lançamento dos adultos: clique direito (no celular, toque longo) na data ou no rótulo, ou o botão da
-barra com a linha selecionada, na frequência e na previsão. As marcas, as observações e as respostas são do lançamento e
+barra com a linha selecionada. Só na frequência; a previsão acompanha. As marcas, as observações e as respostas são do lançamento e
 vão junto; as respostas ficam para revisar. O avulso é do Editor do Associados. No vinculado muda o evento do Ações, com a
 mesma duração, por quem pode alterar o evento; com partes, datas alternativas ou troca de ano, só em "Editar evento…".
 

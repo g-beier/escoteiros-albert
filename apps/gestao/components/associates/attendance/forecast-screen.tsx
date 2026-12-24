@@ -107,7 +107,6 @@ export async function ForecastScreen({
             responses={data.responses}
             mode={mode}
             editableEventSessions={editableEvents.map((event) => event.session_id)}
-            canChangeDates={member.associates.canReview}
             year={year}
             startWithOwn={search.minha === "1"}
           />

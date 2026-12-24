@@ -111,7 +111,6 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
               groups={groups}
               canEdit={canEdit}
               editableEventSessions={editableEvents.map((event) => event.session_id)}
-              canChangeDates={canEdit}
               caption={`Frequência dos adultos em ${year}`}
               highlightBelow={settings.adultHighlightPct}
               specials={

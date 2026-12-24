@@ -174,7 +174,6 @@ export function AttendanceGrid({
   specials,
   forecast,
   editableEventSessions,
-  canChangeDates = false,
 }: {
   kind: GridKind;
   columns: GridColumn[];
@@ -192,8 +191,6 @@ export function AttendanceGrid({
   forecast?: ForecastControl;
   /** Lançamentos cujo evento este acesso pode alterar no Ações. */
   editableEventSessions?: string[];
-  /** Adultos: muda a data de lançamentos avulsos (Editor do Associados). */
-  canChangeDates?: boolean;
 }) {
   const flat = useMemo<FlatRow[]>(
     () =>
@@ -730,7 +727,7 @@ export function AttendanceGrid({
   };
 
   const menuFor = (value: string): RowActionGroups => {
-    if (value.startsWith("s:")) return sessionMenu(Number(value.slice(2)));
+    if (value.startsWith("s:")) return forecast ? [] : sessionMenu(Number(value.slice(2)));
     const [r, c] = value.split(":").map(Number);
     const inside = rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
     const clicked = flat[r]?.row.cells[c];
@@ -825,11 +822,12 @@ export function AttendanceGrid({
     ];
   };
 
-  /** A data do avulso muda aqui; a do vinculado é a do evento, para quem pode alterar o evento no Ações. */
+  /** Só na frequência (a previsão acompanha): a do avulso é do Editor; a do vinculado, de quem pode alterar o evento. */
   const canChangeDate = (column: GridColumn) =>
     kind === "adultos" &&
+    !forecast &&
     !!column.day &&
-    (column.linked ? !!editableEventSessions?.includes(column.key) : canChangeDates);
+    (column.linked ? !!editableEventSessions?.includes(column.key) : canEdit);
   const changeDateAction = (column: GridColumn) =>
     canChangeDate(column) && {
       label: (
@@ -845,7 +843,7 @@ export function AttendanceGrid({
   const sessionMenu = (c: number): RowActionGroups => {
     const column = columns[c];
     if (!column) return [];
-    if (forecast || !canEdit) {
+    if (!canEdit) {
       if (canChangeDate(column)) selectColumns(c, c);
       return [[changeDateAction(column)]];
     }

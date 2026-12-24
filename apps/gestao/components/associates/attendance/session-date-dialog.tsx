@@ -7,7 +7,7 @@ import { changeSessionDate } from "@/app/(associados)/associados/frequencia/acti
 import { ActionDialog } from "@/components/shell/action-dialog";
 
 /**
- * Muda a data de um lançamento dos adultos (frequência e previsão): as marcas e as respostas são do lançamento e vão
+ * Muda a data de um lançamento na frequência dos adultos: as marcas e as respostas são do lançamento e vão
  * junto. O vinculado muda pelo evento do Ações, que leva a mesma duração para a nova data.
  */
 export function SessionDateDialog({
