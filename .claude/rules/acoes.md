@@ -1,0 +1,52 @@
+---
+paths:
+  - "apps/gestao/app/*/acoes/**"
+  - "apps/gestao/components/tasks/**"
+  - "apps/gestao/lib/tasks/**"
+  - "apps/gestao/lib/server/tasks/**"
+  - "apps/gestao/lib/import/*task*"
+  - "apps/gestao/scripts/tasks/**"
+  - "apps/gestao/docs/acoes/**"
+  - "apps/gestao/db/tests/task*"
+  - "apps/gestao/e2e/acoes*"
+---
+
+# gestao › acoes
+
+Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/docs/acoes/modelo.md`. Code and DB name is `tasks`, never `actions` (Server Actions). Pure rules in `lib/tasks/`, data in `lib/server/tasks/`; reads through `task_rows` / `task_event_rows`, writes through audited `task_*`. Adults' names come from `tasks_adults`, so a reader without Associados still sees responsibles.
+
+## Model
+
+- **Plan** = one per year; `starts_on` may be in the previous year (transição). `context.ts` picks it: `?ano=`, else next year's once its transition started, else the current. Month pages use `planForMonth`. Plans are created only in Configurações (or by the CSV import, as rascunho).
+- **`tasks.kind`** (`KIND_RULES` in `model.ts` mirrors trigger `tasks_shape_guard`: change both):
+  - `evento`: the one action of an event, created and edited **in the event dialog**; monthly from `starts_on` to the event month. No separate preparation or registration actions.
+  - `mes`: once, due in the month.
+  - `sem_data`: once; the checked months are the deadline (no `due_on`/`starts_on`); undone, it carries to the following months and is late only after the last checked one.
+  - `continua`: month by month (only the months in `months`), or `etapas` with `task_stages`.
+- **Tracking** = period (`cadence`, columns) × unit (`unit`, rows: grupo | secao | pessoa). `task_people` are the people tracked, not the responsibles. `done_on` only when typed, never filled automatically.
+- **Areas**: section areas and the system areas Diretoria/Escotistas get members from active functions (`members_from`; no manual list, not deletable); the others are manual lists. Current members always from `task_area_people`.
+- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Contributor edits what they created or respond to and marks only theirs; Editor does everything.
+- **Responsible "Seção de serviço"** resolves per month (`resolveService`, `labels.ts`): each grid column takes its own month's section.
+- **"A definir"** (`pending_fields` on events and tasks; `taskPendingFields` merges): only the undecided field is red, never a badge. `task_save` with null keeps them, so imports never clear them.
+- **Alternative dates**: one event; the earliest is the event date and the rest stay alternatives, forcing `data` pending. **Parts** (EAD/Presencial) never combine with alternatives.
+- **Supersábado** has one source, `task_plan_months.super_saturday` (one per month). An event "do supersábado" is computed from its start; moving the event never changes it.
+- **Theme** belongs to the event (CDE included), never to the plan month.
+
+## Review and confirmation (`lib/tasks/review.ts`)
+
+- Tasks and events written by a Colaborador, and marks sent by them or by the offline queue (even an Editor's), are `para_revisar`.
+- A mark with a future date is `planned`: `isDone` ignores it and the day after asks whether it happened. NÃO and `-----` refuse future dates. The group's own past events ask Realizado/Cancelado.
+
+## Screens
+
+- `TaskCardView` + `CheckGrid` are shared by month, list, detail and calendar dialog (fetched on click by `loadTrackingCard`). Marks autosave with debounce, no success toast.
+- Names on cards: `personShortName`, mirrored in SQL `task_responsibles_json`.
+- **Timeline** (`timeline.ts`, own CSS grid, no chart library): one column per Saturday; each date goes to the nearest one (`saturdayOf`). The event block covers only its start column; commemorative events and external ones without an action are not painted; an event's color = its own, else first responsible, else first section, else azul.
+- **Sticky** responsible bands and timeline labels need `overflow-clip` on ancestors, never `hidden`. In Plano de formação the offsets depend on the band's and title's fixed heights.
+- Deleting an evento card deletes only its tracking; the event stays. Plano do ano is one client draft saved at once.
+- Event outcome, dates and pending fields must read the same in screens and PDFs (`monthly.ts` serves both; timeline PDF is A3).
+
+## CSV (`lib/import/plan-tasks.ts`)
+
+- `import_code` (the spreadsheet's Código) is the reimport key, shared by an event and its action. Tracking marks are not imported.
+- Responsibles arrive as text split into pieces, resolved by `task-responsibles.ts`; choices are saved in `task_responsible_aliases`. Converter: `npm run tasks:csv`.
