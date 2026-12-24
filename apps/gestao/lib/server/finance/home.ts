@@ -63,13 +63,18 @@ export async function recentEntries(
   return rows<LedgerRow>(
     db,
     (sql) => sql`
-    select entry_id, entry_date, name, account_name, payment_method_name, document, document_filed, total_cents, external_ids
-    from (
-      select *, row_number() over (order by entry_date desc, created_at desc) as position
-      from public.ledger_entry_rows where group_id = ${groupId}
-    ) ranked
-    where entry_date >= ${recentListStart(windowStart, previous?.entry_date)} or position <= ${minimum}
-    order by position limit ${limit}`,
+    with recent as materialized (
+      select id, position from (
+        select id, entry_date, row_number() over (order by entry_date desc, created_at desc) as position
+        from public.ledger_entries where group_id = ${groupId}
+      ) ranked
+      where entry_date >= ${recentListStart(windowStart, previous?.entry_date)} or position <= ${minimum}
+      order by position limit ${limit}
+    )
+    select r.entry_id, r.entry_date, r.name, r.account_name, r.payment_method_name, r.document, r.document_filed,
+      r.total_cents, r.external_ids
+    from recent join public.ledger_entry_rows r on r.entry_id = recent.id
+    order by recent.position`,
   );
 }
 
@@ -84,26 +89,19 @@ export type AccountBalance = {
 
 /** Saldo de cada conta ativa no fim de hoje (saldo inicial + lançamentos), como na importação do extrato. */
 export async function accountBalances(db: Db, groupId: string, today: string): Promise<AccountBalance[]> {
-  const accounts = await rows<{ id: string; name: string; opening_date: string | null }>(
+  const accounts = await rows<{ id: string; name: string; opening_date: string | null; balance_cents: number | null }>(
     db,
     (sql) => sql`
-    select id, name, opening_date from public.accounts where group_id = ${groupId} and active order by name`,
+    select id, name, opening_date,
+      (public.account_balance_before(id, ${nextDay(today)}::date)->>'balance_cents')::bigint as balance_cents
+    from public.accounts where group_id = ${groupId} and active order by name`,
   );
-  const tomorrow = nextDay(today);
-  return Promise.all(
-    accounts.map(async (account) => {
-      const result = (await rpc(db, "account_balance_before", {
-        p_account_id: account.id,
-        p_date: tomorrow,
-      })) as unknown as { balance_cents: number | null } | null;
-      return {
-        id: account.id,
-        name: account.name,
-        balanceCents: result?.balance_cents ?? null,
-        openingDate: account.opening_date,
-      };
-    }),
-  );
+  return accounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    balanceCents: account.balance_cents,
+    openingDate: account.opening_date,
+  }));
 }
 
 /** Associados com mensalidade atrasada no ano, do maior número de meses para o menor. */
