@@ -49,6 +49,14 @@ const Toasts = () => (
     <Button variant="outline" onClick={() => toast.info("Conta desativada.")}>
       Neutro
     </Button>
+    <Button
+      variant="outline"
+      onClick={() =>
+        toast.error(`Não foi possível salvar. ${"Confira a data e o responsável desta atividade. ".repeat(12)}`)
+      }
+    >
+      Texto longo
+    </Button>
   </Row>
 );
 

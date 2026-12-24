@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@geas/ui/components/dialog";
 import { Badge } from "@geas/ui/components/badge";
+import { ReviewDot } from "@geas/ui/components/review-dot";
 import { cn } from "@geas/ui/lib/utils";
 import { IssueDialog } from "@/components/finance/receipts/receipts";
 import type { SplitRow } from "@/lib/finance/entry-rows";
@@ -313,7 +314,7 @@ export function EntryLink({
  * aparece ao sinalizar em lote, sem recarregar.
  */
 /**
- * Selo "Revisar" de um lançamento para revisar. `compact` = só um ponto, para colunas estreitas de largura fixa
+ * Selo "Revisar" de um lançamento para revisar. `compact` = só o ponto ao lado da data, para colunas estreitas de largura fixa
  * (a Data do Detalhamento quando a coluna Lançamento está escondida), onde o selo inteiro passaria por cima da
  * coluna seguinte.
  */
@@ -323,12 +324,10 @@ export function ReviewMark({ entryId, status, compact }: { entryId: string; stat
   if (reviewed) return null;
   if (compact)
     return (
-      <span
-        className="ml-1.5 inline-block size-2 shrink-0 rounded-full bg-warning"
-        title="Para revisar: abra o lançamento para ver o motivo"
-      >
+      <>
+        <ReviewDot place="row" className="ml-1.5" title="Para revisar: abra o lançamento para ver o motivo" />
         <span className="sr-only">Para revisar</span>
-      </span>
+      </>
     );
   return (
     <Badge variant="caution" className="ml-1.5 align-middle" title="Para revisar: abra o lançamento para ver o motivo">

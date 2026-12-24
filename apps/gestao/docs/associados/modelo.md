@@ -142,6 +142,14 @@ Grades:
 - **Previsão:** a grade dos adultos, sem percentual e sem "Outros adultos": quem não tem seção nem área não tem coluna
   nem recebe a pendência.
 
+**Mudar a data** de um lançamento dos adultos: clique direito (no celular, toque longo) na data ou no rótulo, ou o botão da
+barra com a linha selecionada. Só na frequência; a previsão acompanha. As marcas, as observações e as respostas são do lançamento e
+vão junto; as respostas ficam para revisar. O avulso é do Editor do Associados. No vinculado muda o evento do Ações, com a
+mesma duração, por quem pode alterar o evento; com partes, datas alternativas ou troca de ano, só em "Editar evento…".
+
+No celular, a barra da célula fica embaixo da grade e não desloca as linhas; tocar numa célula seleciona só ela (arrastar
+o dedo rola a grade).
+
 Quem responde à previsão: o adulto ligado ao acesso (`memberships.associate_id`), com qualquer papel; Administradores do
 Ações ou do Associados respondem por todos, também em lançamentos passados. Todos os usuários do grupo consultam. O
 Início avisa das atividades dos próximos 30 dias sem resposta; no celular, `/rapido/presenca` mostra uma por linha.

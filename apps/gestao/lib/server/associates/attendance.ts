@@ -10,7 +10,7 @@ import type {
 } from "@/lib/associates/attendance";
 import type { Db } from "@/lib/server/db";
 import type { Member } from "@/lib/server/session";
-import { rows, rpc, run } from "@/lib/server/pg/db";
+import { one, rows, rpc, run } from "@/lib/server/pg/db";
 
 // Frequência (071): leituras de `attendance_*` (RLS: quem lê Associados); escritas só pelas funções auditadas
 // attendance_* (Editor do Associados).
@@ -211,6 +211,14 @@ export async function saveSession(
 ) {
   return rpc(db, "attendance_session_save", { p_group_id: groupId, p_id: id, p_day: day, p_label: label });
 }
+
+/** Um lançamento dos adultos, com o evento vinculado; `null` se não existe ou o acesso não o lê. */
+export const session = (db: Db, groupId: string, id: string) =>
+  one<{ day: string | null; label: string | null; event_id: string | null }>(
+    db,
+    (sql) => sql`select day, label, event_id from public.attendance_sessions
+                 where id = ${id} and group_id = ${groupId}`,
+  );
 
 /** Põe o lançamento antes ou depois de outro da mesma data (as marcas vão junto). */
 export async function moveSession(db: Db, groupId: string, id: string, target: string, place: "before" | "after") {

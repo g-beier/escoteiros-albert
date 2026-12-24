@@ -41,7 +41,7 @@ export function ForecastAttendance({
   // quem tinha algo para revisar ao ligar o filtro: confirmar uma resposta não some com a coluna no meio do trabalho
   const [reviewing, setReviewing] = useState<ReadonlySet<string> | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const matches = searchable(query.trim());
+  const words = useMemo(() => searchable(query).split(/\s+/).filter(Boolean), [query]);
 
   const filled = useMemo(
     () =>
@@ -74,11 +74,12 @@ export function ForecastAttendance({
             (row) =>
               (!own || row.associateId === mode.ownId) &&
               (!reviewing || reviewing.has(row.associateId)) &&
-              searchable(row.fullName).includes(matches),
+              // `name` é o que a coluna mostra: o apelido, quando tem
+              words.every((word) => searchable(`${row.fullName} ${row.name}`).includes(word)),
           ),
         }))
         .filter((group) => group.rows.length > 0),
-    [filled, matches, mode.ownId, own, reviewing],
+    [filled, words, mode.ownId, own, reviewing],
   );
 
   return (

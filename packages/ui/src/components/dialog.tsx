@@ -55,6 +55,14 @@ function Dialog({
       <DialogPrimitive.Root
         data-slot="dialog"
         onOpenChange={(open, details) => {
+          // tocar num aviso (abrir o texto, fechar) não é clicar fora da janela
+          if (
+            details.reason === "outside-press" &&
+            (details.event.target as Element).closest?.("[data-sonner-toaster]")
+          ) {
+            details.cancel();
+            return;
+          }
           if (!open && confirmDiscard && dirty.current && GUARDED_REASONS.has(details.reason)) {
             details.cancel();
             setPending(() => () => onOpenChange?.(false, details));

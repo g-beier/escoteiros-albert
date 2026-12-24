@@ -6,6 +6,8 @@ import { Button } from "@geas/ui/components/button";
 import { FilterBar, FilterField, FilterToggle, SearchField } from "@geas/ui/components/filter-bar";
 import { FilterChips } from "@geas/ui/components/filter-chips";
 import { OptionSelect } from "@geas/ui/components/option-controls";
+import { NoteMark } from "@geas/ui/components/note-mark";
+import { ReviewDot } from "@geas/ui/components/review-dot";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { ListCard, StatCard } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -37,6 +39,22 @@ const Badges = () => (
         {variant}
       </Badge>
     ))}
+  </Row>
+);
+
+const ReviewCells = () => (
+  <Row>
+    <span className="relative flex h-9 w-20 items-center justify-center border text-xs font-semibold">
+      SIM
+      <ReviewDot />
+      <NoteMark />
+    </span>
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <ReviewDot place="text" /> Para revisar
+    </span>
+    <span className="inline-flex items-center gap-1.5 num text-sm">
+      24/12/2026 <ReviewDot place="row" />
+    </span>
   </Row>
 );
 
@@ -228,6 +246,7 @@ export const LISTS: Demo[] = [
   { title: "Tabela com cor da pessoa", of: ["table", "section-card"], Example: ListTable },
   { title: "Indicadores e listas curtas", of: ["stat-card"], Example: Cards },
   { title: "Selos", of: ["badge"], Example: Badges },
+  { title: "Para revisar e observação", of: ["review-dot", "note-mark"], Example: ReviewCells },
   { title: "Ordenar arrastando", of: ["tree-drag"], Example: Reorder },
   { title: "Usuários e papéis", of: ["users-manager"], wide: true, Example: Users },
 ];

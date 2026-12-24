@@ -53,7 +53,11 @@ export async function ForecastScreen({
   const ownId = listed ? member.associateId : null;
   const mode = { canAdmin, ownId, today, revisions: Object.fromEntries(dated.map((s) => [s.id, s.date_revision])) };
   const people = forecastGroups.flatMap((group) =>
-    group.rows.map((row) => ({ id: row.associateId, name: row.fullName })),
+    group.rows.map((row) => ({
+      id: row.associateId,
+      name: row.fullName,
+      nickname: data.people.find((person) => person.id === row.associateId)?.nickname ?? null,
+    })),
   );
   const href = quick ? "/rapido/presenca" : "/presenca";
 

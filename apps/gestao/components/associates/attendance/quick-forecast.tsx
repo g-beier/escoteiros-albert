@@ -10,7 +10,7 @@ import type { ForecastResponse, ForecastSession } from "@/lib/server/associates/
 import { ForecastAnswer, ForecastButtons } from "./forecast-answer";
 import { forecastKey, useForecastAnswers } from "./use-forecast-answers";
 
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; nickname: string | null };
 type DatedSession = ForecastSession & { day: string };
 
 /** Previsão no celular: uma atividade por linha, Sim ou Não de um toque, gravado na hora. */
@@ -94,7 +94,7 @@ export function QuickForecast({
             id="forecast-person"
             value={personId}
             onValueChange={setPersonId}
-            options={people.map((p) => ({ value: p.id, label: p.name }))}
+            options={people.map((p) => ({ value: p.id, label: p.name, detail: p.nickname ?? undefined }))}
             placeholder="Buscar voluntário"
           />
         </div>

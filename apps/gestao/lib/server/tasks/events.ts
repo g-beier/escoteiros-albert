@@ -1,5 +1,6 @@
 import { isFillColor, type FillColor } from "@geas/ui/lib/fill-colors";
 import type { Db } from "@/lib/server/db";
+import { addDays, daysBetween } from "@/lib/tasks/dates";
 import { rows, rpc, run, where } from "@/lib/server/pg/db";
 import {
   isEventPendingField,
@@ -123,6 +124,24 @@ export type EventInput = {
   notes: string;
   sectionIds: string[];
 };
+
+/** O mesmo evento começando em `day`, com a mesma duração (sem partes nem alternativas); o resto fica como está. */
+export const onDay = (event: EventRow, day: string): EventInput => ({
+  id: event.id,
+  planId: event.planId,
+  organizerId: event.organizerId,
+  title: event.title,
+  short: event.short ?? "",
+  startsOn: day,
+  endsOn: event.endsOn && addDays(event.endsOn, daysBetween(event.startsOn, day)),
+  timeText: event.timeText ?? "",
+  location: event.location ?? "",
+  theme: event.theme ?? "",
+  registrationUntil: event.registrationUntil,
+  link: event.link ?? "",
+  notes: event.notes ?? "",
+  sectionIds: event.sectionIds,
+});
 
 export async function save(db: Db, groupId: string, e: EventInput, pending: EventPendingField[]): Promise<string> {
   // A data inicial e seu estado "a definir" precisam chegar juntos à Frequência.

@@ -8,6 +8,8 @@ import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
+import { NoteMark } from "@geas/ui/components/note-mark";
+import { ReviewDot } from "@geas/ui/components/review-dot";
 import { cn } from "@geas/ui/lib/utils";
 import { RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { reviewItems, setCheck } from "@/app/(acoes)/acoes/actions";
@@ -413,22 +415,10 @@ function Cell({
   ].filter(Boolean) as string[];
   const queuedNote = status.length ? ` (${status.join(", ")})` : "";
   const title = [check?.note, ...status].filter(Boolean).join(" · ") || undefined;
-  // canto marcado quando há observação (como o comentário da planilha)
   const noteMark = (
     <>
-      {check?.note && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-0 right-0 size-0 border-t-[6px] border-l-[6px] border-t-foreground/60 border-l-transparent"
-        />
-      )}
-      {/* para revisar: ponto no canto de baixo, como o "para revisar" das outras listas */}
-      {toReview && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute bottom-0.5 left-0.5 size-1.5 rounded-full bg-caution"
-        />
-      )}
+      {check?.note && <NoteMark />}
+      {toReview && <ReviewDot />}
     </>
   );
   const save = (value: CheckValue | null, nextDone: string, nextNote: string, close = true) => {
