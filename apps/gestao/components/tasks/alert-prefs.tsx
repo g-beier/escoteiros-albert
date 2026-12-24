@@ -10,9 +10,12 @@ import { OptionSelect } from "@geas/ui/components/option-controls";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { useActionToast } from "@geas/ui/lib/use-action-toast";
 import { saveAlertPrefs } from "@/app/(acoes)/acoes/actions";
-import { ALERT_SCOPES, ALERT_SCOPE_LABELS, type AlertPrefs } from "@/lib/tasks/model";
+import { ALERT_SCOPE_LABELS, type AlertPrefs } from "@/lib/tasks/model";
 
-/** Ajuste dos avisos das Ações no Início: quais ações (minhas, da minha área, todas) e quantos dias à frente. */
+/** "Todas" não é opção: é o que a visão "Grupo todo" mostra. */
+const OPTIONS = (["minhas", "area"] as const).map((scope) => ({ value: scope, label: ALERT_SCOPE_LABELS[scope] }));
+
+/** Ajuste dos avisos das Ações no Início: quais ações entram em "Meus avisos" e quantos dias à frente. */
 export function AlertPrefsButton({ prefs }: { prefs: AlertPrefs }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<string>(prefs.scope);
@@ -34,13 +37,8 @@ export function AlertPrefsButton({ prefs }: { prefs: AlertPrefs }) {
         <ActionForm action={action} result={state} className="grid gap-3">
           <input type="hidden" name="scope" value={scope} />
           <div className="grid gap-1.5">
-            <Label htmlFor="alert-scope">Ver avisos de</Label>
-            <OptionSelect
-              id="alert-scope"
-              value={scope}
-              onValueChange={setScope}
-              options={ALERT_SCOPES.map((s) => ({ value: s, label: ALERT_SCOPE_LABELS[s] }))}
-            />
+            <Label htmlFor="alert-scope">Em “Meus avisos”, ver</Label>
+            <OptionSelect id="alert-scope" value={scope} onValueChange={setScope} options={OPTIONS} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="alert-window">Dias à frente</Label>

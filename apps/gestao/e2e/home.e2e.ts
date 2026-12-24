@@ -161,6 +161,8 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
     const link = row.getByRole("link");
     const more = row.getByRole("button", { name: `Ações de ${displayedName}`, exact: true });
     const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
+    // o ponteiro ficou onde foi o último clique, que pode ser em cima desta linha
+    await page.mouse.move(0, 0);
     const normalBackground = await background();
     await link.hover();
     const hoverBackground = await background();
@@ -425,6 +427,105 @@ test("Início abre as pendências da DA com a diretoria filtrada", async ({ page
         home_alert_modules = ${literal(previousModules)}::text[]
       where group_id = ${literal(groupId)} and short = 'DA';
       delete from public.associates where id = ${literal(id)};
+    `);
+  }
+});
+
+test("calendário do Início abre o dia marcado e o gráfico leva aos lançamentos do mês", async ({ page }) => {
+  await createEntry(page, {
+    name: uniqueName("Gráfico"),
+    direction: "saida",
+    total: "10,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "Gráfico do Início",
+  });
+  const name = uniqueName("Calendário").toUpperCase();
+  // último dia do calendário: além do prazo da lista de aniversários
+  const lastDay = "(current_date + 27 - extract(dow from current_date)::int)";
+  const id = psql(`insert into public.associates(group_id, name, branch, birth_date)
+    select m.group_id, ${literal(name)}, 'escoteiro', (${lastDay} - interval '12 years')::date
+    from public.memberships m join auth.users u on u.id = m.user_id
+    where u.email = ${literal(E2E_ADMIN_EMAIL)} returning id;`);
+  try {
+    await page.goto("/?avisos=grupo");
+    const calendar = page.getByRole("region", { name: "Próximas semanas" });
+    await expect(calendar.getByRole("listitem")).toHaveCount(28);
+    const day = Number(psql(`select extract(day from ${lastDay});`));
+    await calendar.getByRole("button", { name: new RegExp(`, ${day} de `) }).click();
+    await page.getByRole("dialog").getByRole("link", { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/associados/${id}`));
+
+    await page.goto("/?avisos=grupo");
+    const chart = page.getByRole("region", { name: "Financeiro" }).getByRole("figure");
+    await chart.getByRole("link", { name: /^Fevereiro: receitas/ }).click();
+    await expect(page).toHaveURL(/de=\d{4}-02-01&ate=\d{4}-02-2[89]/);
+  } finally {
+    psql(`delete from public.associates where id = '${id}';`);
+  }
+});
+
+test("Início mostra o próximo sábado, o evento no calendário e a frequência por seção", async ({ page }) => {
+  const title = uniqueName("Acampamento");
+  const space = uniqueName("Salão");
+  const section = uniqueName("Alcateia frequência");
+  const label = uniqueName("Sábado").toUpperCase();
+  const groupId = psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+    where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
+  const saturday = "(current_date + 6 - extract(dow from current_date)::int)";
+  const plan = psql(`insert into public.task_plans(group_id, year, title, starts_on)
+    values (${literal(groupId)}, extract(year from current_date), 'E2E Início', date_trunc('year', current_date)::date)
+    on conflict (group_id, year) do nothing returning id;`);
+  try {
+    psql(`
+      insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on, location)
+      select p.group_id, p.id, o.id, ${literal(title)}, ${saturday}, 'Sede de teste'
+      from public.task_plans p join public.task_organizers o on o.group_id = p.group_id and o.name = 'GEAS'
+      where p.group_id = ${literal(groupId)} and p.year = extract(year from current_date);
+      with s as (insert into public.task_spaces(group_id, name) values (${literal(groupId)}, ${literal(space)}) returning id)
+      insert into public.task_space_bookings(group_id, space_id, booked_on, status)
+      select ${literal(groupId)}, id, ${saturday}, 'confirmado' from s;
+      insert into public.attendance_sessions(group_id, day, label) values (${literal(groupId)}, ${saturday}, ${literal(label)});
+    `);
+    psql(`
+      with s as (
+        insert into public.sections(group_id, name, branch) values (${literal(groupId)}, ${literal(section)}, 'lobinho')
+        returning id
+      ), a as (
+        insert into public.associates(group_id, name, branch, section_id, joined_on)
+        select ${literal(groupId)}, ${literal(section)}, 'lobinho', id, '2020-01-01' from s returning id, section_id
+      )
+      insert into public.attendance_youth_marks(group_id, associate_id, section_id, day, mark)
+      select ${literal(groupId)}, a.id, a.section_id, ${saturday} - 7 * n, case when n > 1 then 'ok' else 'f' end
+      from a, generate_series(1, 4) n;
+    `);
+    await page.goto("/?avisos=grupo");
+    const card = page.getByRole("region", { name: /^(Próximo sábado|Hoje, sábado)$/ });
+    await expect(card.getByRole("link", { name: title })).toBeVisible();
+    await expect(card).toContainText("Sede de teste");
+    await expect(card).toContainText(space);
+    await expect(card.getByRole("link", { name: /sem resposta/ }).first()).toHaveAttribute("href", "/presenca");
+
+    const day = Number(psql(`select extract(day from ${saturday});`));
+    const calendar = page.getByRole("region", { name: "Próximas semanas" });
+    await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: title })).toBeVisible();
+    // a previsão de presença é de cada um: não entra nos lembretes do grupo
+    await expect(page.getByRole("dialog")).not.toContainText(label);
+    await page.keyboard.press("Escape");
+
+    const presence = page.getByRole("region", { name: "Frequência por seção" });
+    await expect(presence.getByRole("listitem").filter({ hasText: section })).toContainText("75%");
+  } finally {
+    psql(`
+      delete from public.attendance_sessions where group_id = ${literal(groupId)} and label = ${literal(label)};
+      delete from public.associates where group_id = ${literal(groupId)} and name = ${literal(section)};
+      delete from public.sections where group_id = ${literal(groupId)} and name = ${literal(section)};
+      delete from public.task_space_bookings where space_id in
+        (select id from public.task_spaces where group_id = ${literal(groupId)} and name = ${literal(space)});
+      delete from public.task_spaces where group_id = ${literal(groupId)} and name = ${literal(space)};
+      delete from public.task_events where group_id = ${literal(groupId)} and title = ${literal(title)};
+      ${plan ? `delete from public.task_plans where id = ${literal(plan)};` : ""}
     `);
   }
 });

@@ -25,8 +25,10 @@ import {
 } from "@/lib/associates/controls";
 import { activeRelativeIds, linksByAssociate, relativeRows } from "@/lib/associates/relatives";
 import { lifeSummary, type Star } from "@/lib/associates/scout-life";
+import { calendarRange } from "@/lib/home-calendar";
 import type { Db } from "@/lib/server/db";
 import { rpc, value } from "@/lib/server/pg/db";
+import { daysBetween } from "@/lib/tasks/dates";
 import { list as listAssociates } from "./associates";
 import { items as listItems, statuses as listStatuses } from "./controls";
 import { listOf as functionsOf } from "./functions";
@@ -45,6 +47,8 @@ export type HomeExpiry = Expiry & {
 
 export type AssociatesOverview = {
   dates: UpcomingDate[];
+  /** As mesmas datas no prazo do calendário do Início, que vai além do da lista. */
+  calendarDates: UpcomingDate[];
   transitions: Transition[];
   /** Pendências da matriz de controle (mesma conta da tela Controle), por aba. */
   pending: Record<MatrixAudience, number>;
@@ -165,6 +169,7 @@ export async function overview(
 
   return {
     dates: upcomingDates(people, today),
+    calendarDates: calendarDates(people, today),
     transitions: transitions(people, today),
     pending: { jovem: pendingFor("jovem"), adulto: pendingFor("adulto") },
     expiries,
@@ -174,6 +179,11 @@ export async function overview(
     controlDirectorates,
     hiddenControlDirectorates,
   };
+}
+
+function calendarDates(people: Parameters<typeof upcomingDates>[0], today: string): UpcomingDate[] {
+  const { from, to } = calendarRange(today);
+  return upcomingDates(people, today, daysBetween(from, today), daysBetween(today, to));
 }
 
 /** Estrelas a entregar (aviso `STAR_NOTICE_DAYS` antes, até a entrega), das mais antigas para as mais novas. */
@@ -207,6 +217,7 @@ export async function sectionOverview(db: Db, groupId: string, today: string): P
   ]);
   return {
     dates: upcomingDates(people, today),
+    calendarDates: calendarDates(people, today),
     transitions: transitions(people, today),
     pending: { jovem: 0, adulto: 0 },
     expiries: [],
