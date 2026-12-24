@@ -209,7 +209,7 @@ export function DelegatedContextMenu({
         onTouchCancel={release}
         onContextMenu={(event) => {
           release();
-          if (event.timeStamp - heldAt.current < 1000) {
+          if (event.isTrusted && event.timeStamp - heldAt.current < 1000) {
             event.preventDefault();
             event.preventBaseUIHandler();
             return;
