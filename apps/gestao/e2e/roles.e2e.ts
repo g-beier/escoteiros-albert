@@ -110,11 +110,6 @@ test("chefe vê só o Inventário e os avisos da própria seção", async ({ bro
     await expect(stars).toContainText("1ª estrela");
     await expect(stars).not.toContainText(other, { ignoreCase: true });
     await expect(stars.getByRole("link")).toHaveCount(0);
-    const attention = page.getByRole("region", { name: "Precisa de atenção" });
-    await expect(attention.getByRole("link", { name: /estrela de atividade a entregar/ })).toHaveAttribute(
-      "href",
-      "/?avisos=grupo#stars-title",
-    );
   });
 
   await test.step("módulos sem acesso voltam para o Início, que explica o motivo", async () => {

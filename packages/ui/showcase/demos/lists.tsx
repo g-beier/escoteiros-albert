@@ -163,7 +163,7 @@ const Cards = () => (
   <div className="grid gap-3 sm:grid-cols-2">
     <StatCard label="Saldo em contas" value="R$ 4.320,00" tone="success" />
     <StatCard label="Mensalidades vencidas" value="7" tone="warning" href="/mensalidades" />
-    <ListCard title="Últimos lançamentos" titleId="v-ultimos" href="/lancamentos" linkLabel="Ver todos">
+    <ListCard title="Últimos lançamentos" titleId="v-ultimos" count={12} href="/lancamentos" linkLabel="Ver todos">
       <ul className="m-0 list-none p-0 text-sm">
         <li className="flex justify-between border-b px-4 py-2">
           Lona 4 × 6 <span className="num">R$ 180,00</span>

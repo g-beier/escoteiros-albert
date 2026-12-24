@@ -211,7 +211,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 - O corpo da página (`PageBody`) tem 16px de margem e 20px entre blocos. Larguras: inteira (listas), `narrow` (72rem, cadastros e perfis) e `compact` (42rem, uma coluna para as telas de celular).
 - O cabeçalho da página tem sempre a mesma ordem: migalhas (exceto no Início), título com abas ao lado, ações à direita (secundárias de contorno primeiro, no máximo uma primária por último), descrição e, por fim, as linhas de filtro.
 - Dentro dos cartões, o cabeçalho tem 16 × 10px, o corpo 12px e as células de tabela 12 × 6px. Formulários em grade de duas colunas usam `items-start`.
-- O Início é uma alvenaria de 3, 2 ou 1 colunas, e as listas vazias se juntam em um cartão "Sem novidades".
+- O Início tem quatro faixas na ordem de leitura: avisos por assunto ao lado da agenda, pessoas a acompanhar, números dos módulos e links úteis. Cada fato aparece uma vez; as listas mostram 5 linhas (3 no celular) e abrem o resto no lugar; as vazias viram uma linha "Sem novidades".
 - A faixa da barra de rolagem fica reservada (`scrollbar-gutter: stable`). Tabelas largas usam `scroll-x-reserved`.
 
 ## Elevation & Depth
