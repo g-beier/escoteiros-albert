@@ -1,4 +1,4 @@
-// Cores do plano de formação na tela, as mesmas da planilha (Doc 19): a do ramo, azul para dirigente e lilás para quem
+// Cores do plano de formação na tela, as mesmas da planilha (Doc 19): a do ramo, azul para dirigente e cinza para quem
 // tem mais de uma linha/ramo.
 import { FILL_COLOR_HEX } from "@/lib/fill-colors";
 import { BRANCH_COLORS, ROLE_COLORS } from "./reports";
@@ -8,10 +8,10 @@ function refColor({ line, branch }: LineRef): string {
   if (branch && branch !== "adulto") return BRANCH_COLORS[branch];
   return line === "dirigente" ? ROLE_COLORS.dirigente : FILL_COLOR_HEX.laranja;
 }
-/** A cor comum a todas; lilás quando há mais de uma; null sem nenhuma. */
+/** A cor comum a todas; cinza quando há mais de uma; null sem nenhuma. */
 function commonColor(refs: LineRef[]): string | null {
   const colors = new Set(refs.map(refColor));
-  return colors.size > 1 ? FILL_COLOR_HEX.lilas : ([...colors][0] ?? null);
+  return colors.size > 1 ? FILL_COLOR_HEX.cinza : ([...colors][0] ?? null);
 }
 
 /** Cor da pessoa pela situação. Só o ECF não conta como outra linha: a formação segue sendo a do ramo dela. */

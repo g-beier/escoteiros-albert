@@ -165,7 +165,8 @@ seguidas ou 5 no ano. O OK dado na grade faz as faltas até ali deixarem de cont
 - **Níveis**: escotista (por ramo) e dirigente têm Preliminar, Intermediário e Avançado; formador de adultos tem ECF
   (Encontro de Capacitação de Formadores), CNGA-1 e CNGA-2; programa educativo tem CNGPE-1 e CNGPE-2. A escolha é em
   duas partes: o nível e, só em Intermediário e Avançado, a linha/ramo (`LEVEL_STEPS`). O Preliminar a
-  concluir é um só para todas as linhas (`line` nula na necessidade).
+  concluir é um só para todas as linhas (`line` nula na necessidade). A ordem das necessidades é a escolhida no
+  diálogo do adulto (`training_needs.position`), nunca recalculada.
 - **Previsão**: não tem cadastro próprio. A necessidade guarda o mês (`training_needs.month`) e os cursos que a atendem
   (`training_need_events`, em ordem); o passo é deduzido (`planRows`): vários cursos em aberto = escolher, até o fim das
   inscrições (ou o início) do primeiro; um = o curso, com Inscrito e Realizado (`training_participations`); nenhum =

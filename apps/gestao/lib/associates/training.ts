@@ -59,15 +59,10 @@ export function parseLineKey(value: string): LineRef | null {
   return { line, branch: branch as ScoutBranch };
 }
 
-/** Lugar na ordem das listas: escotista pelos ramos, dirigente, formador, programa; o que não tem linha, no fim. */
-const refOrder = ({ line, branch }: { line: TrainingLineKind | null; branch: ScoutBranch | null }) =>
-  line ? TRAINING_LINES.indexOf(line) * 10 + (branch ? ALL_SCOUT_BRANCHES.indexOf(branch) : 0) : 100;
-const needOrder = (need: Pick<TrainingNeed, "line" | "branch" | "level">) =>
-  need.level && !need.line ? -1 : refOrder(need);
+/** Lugar na ordem das listas: escotista pelos ramos, dirigente, formador, programa. */
+const refOrder = ({ line, branch }: LineRef) =>
+  TRAINING_LINES.indexOf(line) * 10 + (branch ? ALL_SCOUT_BRANCHES.indexOf(branch) : 0);
 export const sortLines = <T extends LineRef>(lines: T[]): T[] => [...lines].sort((a, b) => refOrder(a) - refOrder(b));
-/** Preliminar primeiro; depois pela linha/ramo e, nela, pelo nível; os cursos em texto no fim, na ordem em que foram escritos. */
-export const sortNeeds = <T extends Pick<TrainingNeed, "line" | "branch" | "level">>(needs: T[]): T[] =>
-  [...needs].sort((a, b) => needOrder(a) - needOrder(b) || (a.level ?? 0) - (b.level ?? 0));
 
 /** Linhas/ramos possíveis na situação de um adulto (escotista sempre com ramo). */
 export const LINE_CHOICES: LineRef[] = [

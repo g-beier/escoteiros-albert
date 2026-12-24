@@ -81,6 +81,13 @@ test("o Editor registra APF, situação e necessidades de um adulto", async ({ p
   await dialog.getByRole("button", { name: "Necessidade", exact: true }).click();
   await pick(page, "Necessidade 4", "Preliminar");
   await expect(dialog.getByRole("combobox", { name: "Linha/ramo da necessidade 4" })).toHaveCount(0);
+  // a ordem é a escolhida: pela alça, arrastando ou com as setas, e continua ao reabrir
+  await dialog.getByRole("button", { name: "Mover necessidade 4", exact: true }).press("ArrowUp");
+  await expect(dialog.getByRole("combobox", { name: "Necessidade 3", exact: true })).toHaveValue("Preliminar");
+  await dialog
+    .getByRole("button", { name: "Mover necessidade 3", exact: true })
+    .dragTo(dialog.getByRole("combobox", { name: "Necessidade 1", exact: true }), { targetPosition: { x: 20, y: 2 } });
+  await expect(dialog.getByRole("combobox", { name: "Necessidade 1", exact: true })).toHaveValue("Preliminar");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -92,6 +99,10 @@ test("o Editor registra APF, situação e necessidades de um adulto", async ({ p
   await expect(row).toContainText("ECF");
   // a assessora ainda não tem o Preliminar
   await expect(row).toContainText("APF sem o Preliminar");
+  await page.getByRole("button", { name: `Editar o plano de ${upper(FIRST)}` }).click();
+  for (const [index, value] of ["Preliminar", COURSE, "Intermediário", "ECF"].entries())
+    await expect(dialog.getByRole("combobox", { name: `Necessidade ${index + 1}`, exact: true })).toHaveValue(value);
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
   // a busca da tela acha os assessorandos pelo apelido do APF
   await page.goto(`/associados/formacao/adultos?q=${NICKNAME}`);
   await expect(page.getByRole("row", { name: new RegExp(FIRST, "i") })).toBeVisible();
@@ -187,8 +198,18 @@ test("necessidade: escolher entre dois cursos, conferir a inscrição e ver no m
     await row.getByRole("button", { name: /^Mais ações/ }).click();
     await page.getByRole("menuitem", { name: "Planejar…" }).click({ timeout: 1500 });
   }).toPass();
-  for (const option of OPTIONS) await pick(page, "Cursos que atendem", option);
-  await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+  // marcar mantém a lista aberta com o que foi buscado: os dois saem da mesma busca
+  await pick(page, "Cursos que atendem", "E2E Curso Opção");
+  await expect(page.getByRole("combobox", { name: "Cursos que atendem" })).toHaveValue("E2E Curso Opção");
+  await page.getByRole("option", { name: new RegExp(OPTIONS[1]) }).click();
+  for (const option of OPTIONS)
+    await expect(page.getByRole("option", { name: new RegExp(option) })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("combobox", { name: "Cursos que atendem" })).toHaveValue("");
+  await page.getByRole("combobox", { name: "Cursos que atendem" }).click();
+  await expect(page.getByRole("option", { name: new RegExp(OPTIONS[0]) })).toBeVisible();
+  // com a lista ainda aberta (o resto da janela fica oculto só para o leitor de tela), um clique salva
+  await page.getByRole("button", { name: "Salvar", includeHidden: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   const choose = page.getByRole("row", { name: /Escolher o curso Intermediário Lobinho/ });

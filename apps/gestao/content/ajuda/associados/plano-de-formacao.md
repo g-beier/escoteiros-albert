@@ -21,9 +21,9 @@ Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo te
 
 Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
 
-Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
+Em **Adultos**, a cor é a do ramo; azul é dirigente e cinza é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
 
-Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em Intermediário e Avançado, escolha também a linha ou o ramo (o Preliminar é um só para todas); quando só uma linha da pessoa ainda não tem o nível, o app já a sugere.
+Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em Intermediário e Avançado, escolha também a linha ou o ramo (o Preliminar é um só para todas); quando só uma linha da pessoa ainda não tem o nível, o app já a sugere. Com mais de uma necessidade, arraste pela alça à esquerda para mudar a ordem (ou use ↑ e ↓ com ela em foco); as listas e o PDF seguem essa ordem dentro de cada nível.
 
 ## Planejar cursos e níveis
 

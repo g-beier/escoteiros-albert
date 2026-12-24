@@ -125,10 +125,15 @@ export function EventsTable({
                     text: value || (toDefine.has(field) ? `${PENDING_FIELD_LABELS[field]} a definir` : ""),
                   }))
                   .filter((d) => d.text);
+                // duas partes no mesmo local aparecem uma vez só
                 const locations = e.parts.length
-                  ? e.parts
-                      .filter((part) => part.location)
-                      .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`)
+                  ? [
+                      ...new Set(
+                        e.parts
+                          .filter((part) => part.location)
+                          .map((part) => `${PART_MODE_LABELS[part.mode]}: ${part.location}`),
+                      ),
+                    ]
                   : e.location
                     ? [e.location]
                     : [];

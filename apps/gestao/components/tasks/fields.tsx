@@ -1,7 +1,7 @@
 "use client";
 
 import { upperCaseName } from "@geas/ui/lib/text";
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useFieldError } from "@geas/ui/components/action-form";
 import {
   Combobox,
@@ -151,6 +151,8 @@ type PickOption = {
   detail?: string;
   /** No chip, quando outro que o rótulo (o apelido do adulto). */
   chip?: string;
+  /** Depois do nome no chip, nunca cortado (as datas do curso; só com `stacked`). */
+  chipDetail?: string;
   /** Também acha por isto, sem mostrar (o apelido do adulto). */
   keywords?: string;
 };
@@ -245,7 +247,8 @@ export function PickerOrder({ items, onChange }: { items: PickOption[]; onChange
 
 /**
  * Vários responsáveis num campo só (chips com busca): áreas e adultos misturados, na ordem escolhida. Cada escolha vai
- * no formulário como `name` repetido.
+ * no formulário como `name` repetido. `stacked`: textos longos (cursos), a busca em cima e um escolhido por linha
+ * embaixo; marcar mantém a lista aberta com o que foi buscado, para marcar vários.
  */
 export function MultiPicker({
   id,
@@ -253,6 +256,7 @@ export function MultiPicker({
   options,
   defaultValue = [],
   placeholder = "Buscar…",
+  stacked = false,
   onChange,
 }: {
   id: string;
@@ -260,12 +264,35 @@ export function MultiPicker({
   options: PickOption[];
   defaultValue?: string[];
   placeholder?: string;
+  stacked?: boolean;
   onChange?: (values: string[]) => void;
 }) {
   const anchor = useComboboxAnchor();
+  const input = useRef<HTMLInputElement>(null);
+  // a lista fica presa à linha da busca, na largura do campo: cada curso marcado cresce o campo sem mexer nela
+  const searchLine = useCallback(() => {
+    const field = anchor.current;
+    if (!field) return null;
+    return {
+      contextElement: field,
+      getBoundingClientRect: () => {
+        const box = field.getBoundingClientRect();
+        const line = input.current?.getBoundingClientRect() ?? box;
+        return new DOMRect(box.x, box.y, box.width, line.bottom - box.y);
+      },
+    };
+  }, [anchor]);
   const { clear } = useFieldError(name);
   const [selected, setSelected] = useState<PickOption[]>(() =>
     defaultValue.flatMap((v) => options.filter((o) => o.value === v)),
+  );
+  const search = (
+    <ComboboxChipsInput
+      ref={input}
+      id={id}
+      placeholder={selected.length && !stacked ? "" : placeholder}
+      className={cn(stacked && "min-h-5.5 basis-full", stacked && selected.length > 0 && "px-1")}
+    />
   );
   return (
     <>
@@ -276,6 +303,10 @@ export function MultiPicker({
         multiple
         items={options}
         value={selected}
+        // sem isto, marcar um item com a busca preenchida fecha a lista e apaga a busca
+        onOpenChange={(open, details) => {
+          if (stacked && !open && details.reason === "item-press") details.cancel();
+        }}
         onValueChange={(items) => {
           const next = (items as PickOption[]) ?? [];
           setSelected(next);
@@ -290,29 +321,44 @@ export function MultiPicker({
         isItemEqualToValue={(a: PickOption, b: PickOption) => a.value === b.value}
       >
         <ComboboxChips ref={anchor}>
+          {stacked && search}
           <ComboboxValue>
             {(values: PickOption[]) =>
               values.map((o) => (
                 <ComboboxChip
                   key={o.value}
-                  className="max-w-full min-w-0"
+                  className={cn("max-w-full min-w-0", stacked && "w-full justify-start")}
                   title={o.label}
                   aria-label={o.detail ? `${o.label} (${o.detail})` : o.label}
                 >
                   <span className="truncate">{o.chip ?? o.label}</span>
+                  {stacked && o.chipDetail && (
+                    <span className="mr-auto shrink-0 num text-[11px] font-normal text-muted-foreground">
+                      {o.chipDetail}
+                    </span>
+                  )}
                 </ComboboxChip>
               ))
             }
           </ComboboxValue>
-          <ComboboxChipsInput id={id} placeholder={selected.length ? "" : placeholder} />
+          {!stacked && search}
         </ComboboxChips>
-        <ComboboxContent anchor={anchor}>
+        <ComboboxContent anchor={stacked ? searchLine : anchor}>
           <ComboboxEmpty>Nada encontrado.</ComboboxEmpty>
           <ComboboxList>
             {(item: PickOption) => (
               <ComboboxItem key={item.value} value={item}>
-                {item.label}
-                {item.detail && <span className="ml-auto pl-3 text-muted-foreground">{item.detail}</span>}
+                {stacked ? (
+                  <span className="grid min-w-0 gap-0.5 py-0.5 leading-tight">
+                    <span>{item.label}</span>
+                    {item.detail && <span className="text-[11px] text-muted-foreground">{item.detail}</span>}
+                  </span>
+                ) : (
+                  <>
+                    {item.label}
+                    {item.detail && <span className="ml-auto pl-3 text-muted-foreground">{item.detail}</span>}
+                  </>
+                )}
               </ComboboxItem>
             )}
           </ComboboxList>
