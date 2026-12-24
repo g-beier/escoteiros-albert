@@ -25,7 +25,7 @@ import {
 import { ActionDialog, type FormAction } from "@/components/shell/action-dialog";
 import { catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { RowContextMenu } from "@/components/shell/row-actions";
-import { ColorSwatches } from "@/components/shell/color-swatches";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { adultOption, Field, MultiPicker, PickerOrder } from "@/components/tasks/fields";
 import { DIRECTORATES, directorateLabels } from "@/lib/associates/controls";
 import { HOME_ALERT_MODULES, HOME_ALERT_MODULE_LABELS } from "@/lib/tasks/home-alert-modules";

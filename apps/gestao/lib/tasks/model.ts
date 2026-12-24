@@ -160,15 +160,15 @@ export const personShortName = shortPersonName;
  * Cores das áreas (tons das planilhas do grupo; a seção usa a cor do ramo), na ordem do seletor: as dos ramos (lobinho,
  * escoteiro, sênior, pioneiro), depois azul, lilás, laranja e cinza.
  */
-// A paleta é compartilhada (lib/fill-colors.ts); os nomes daqui ficam para o código das Ações.
+// A paleta é compartilhada (@geas/ui/lib/fill-colors); os nomes daqui ficam para o código das Ações.
 export {
   FILL_COLORS as AREA_COLORS,
   FILL_COLOR_LABELS as AREA_COLOR_LABELS,
   FILL_COLOR_HEX as AREA_COLOR_FILL,
   isFillColor as isAreaColor,
   type FillColor as AreaColor,
-} from "@/lib/fill-colors";
-import type { FillColor as AreaColor } from "@/lib/fill-colors";
+} from "@geas/ui/lib/fill-colors";
+import type { FillColor as AreaColor } from "@geas/ui/lib/fill-colors";
 
 export const ALERT_SCOPES = ["minhas", "area", "todas"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];

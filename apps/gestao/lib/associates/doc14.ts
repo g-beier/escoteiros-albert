@@ -2,9 +2,9 @@
 // ramo/função (como nos outros documentos); e, à parte, quem não tem data de promessa registrada (para conferir se
 // fez a promessa ou não). Puro; o PDF fica em components/associates/reports/doc14-report.tsx.
 
-import { isFunctionActive, type AssociateFunction, type FunctionKind } from "./controls";
-import type { AssociateProfile, ScoutBranch, SectionItem } from "./model";
-import { personColor } from "./reports";
+import type { AssociateFunction } from "./controls";
+import type { AssociateProfile, SectionItem } from "./model";
+import { personColors } from "./reports";
 
 export const MONTH_NAMES = [
   "Janeiro",
@@ -44,19 +44,13 @@ export function shortPromiseDate(iso: string) {
 
 export function buildDoc14({ associates, functions, sections, today }: Doc14Input): Doc14 {
   const active = associates.filter((a) => a.active);
-  const sectionBranch = new Map(sections.map((s) => [s.id, s.branch]));
-  const kinds = new Map<string, FunctionKind[]>();
-  const scouterBranch = new Map<string, ScoutBranch>();
-  for (const fn of functions) {
-    if (!isFunctionActive(fn, today)) continue;
-    kinds.set(fn.associate_id, [...(kinds.get(fn.associate_id) ?? []), fn.kind]);
-    const branch = fn.kind === "escotista" && fn.section_id ? sectionBranch.get(fn.section_id) : undefined;
-    if (branch && !scouterBranch.has(fn.associate_id)) scouterBranch.set(fn.associate_id, branch);
-  }
+  const colorOf = personColors(functions, today, new Map(sections.map((s) => [s.id, s.branch])), {
+    singleBoard: true,
+  });
   const person = (a: AssociateProfile): Doc14Person => ({
     id: a.id,
     name: a.name,
-    color: personColor({ branch: a.branch, functions: kinds.get(a.id), scouterBranch: scouterBranch.get(a.id) }),
+    color: colorOf(a),
     ...(a.review_status === "para_revisar" ? { red: true } : {}),
   });
 

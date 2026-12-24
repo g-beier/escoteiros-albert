@@ -338,7 +338,7 @@ Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `
 
 **Add a write operation**: add the audited security-definer function and schema changes to `apps/gestao/db/init/schema.sql`; pgTAP in `db/tests/`; `npm run db:types --workspace=@geas/gestao`; wrapper in `lib/server/<module>/` via `rpc()`; action using `runAction(guard, ...)` + `revalidatePath`; add the table to `rls_direct_writes.test.sql` if new.
 
-**Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`.
+**Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`. Add an example in `packages/ui/showcase/demos/` (`npm run dev:ui`).
 
 **Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`can_edit_group`, `inventory_role_of`), `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
 

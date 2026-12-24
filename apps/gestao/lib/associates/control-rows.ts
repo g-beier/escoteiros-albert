@@ -5,8 +5,10 @@
 import {
   activeFunctionKinds,
   associateAudiences,
+  electedDirectors,
   FUNCTION_KINDS,
   functionKindLabels,
+  functionKindText,
   scouterSections,
   type AssociateFunction,
   type MatrixAudience,
@@ -14,6 +16,7 @@ import {
   type MatrixPerson,
 } from "./controls";
 import { branchLabels, type AssociateProfile } from "./model";
+import { personColors } from "./reports";
 import { activeRelativeIds, linksByAssociate, relativeHomes, relativeRows, type RelativeLink } from "./relatives";
 
 export type ControlBlocksInput = {
@@ -43,6 +46,8 @@ export function controlBlocks({
 }: ControlBlocksInput): { blocks: MatrixBlock[]; homes: Map<string, string> } {
   const kinds = activeFunctionKinds(functions, today);
   const scouterOf = scouterSections(functions, today);
+  const elected = electedDirectors(functions, today);
+  const colorOf = personColors(functions, today);
   const youthLinks = audience === "jovem" ? links : [];
   const linksOf = linksByAssociate(youthLinks);
   const activeAssociates = new Set(associates.filter((a) => a.active).map((a) => a.id));
@@ -59,7 +64,7 @@ export function controlBlocks({
                 .map((k) =>
                   k === "escotista" && scouterOf.has(a.id)
                     ? `${functionKindLabels[k]} (${scouterOf.get(a.id)!.join(", ")})`
-                    : functionKindLabels[k],
+                    : functionKindText(k, elected.has(a.id)),
                 )
                 .join(" · ")
             : "Sem função"
@@ -68,7 +73,15 @@ export function controlBlocks({
       const search = [a.name, a.nickname, branchLabels[a.branch], a.section, a.patrol, detail]
         .filter(Boolean)
         .join(" ");
-      return { id: a.id, name: a.name, active: a.active, audiences: associateAudiences(a.branch), detail, search };
+      return {
+        id: a.id,
+        name: a.name,
+        active: a.active,
+        audiences: associateAudiences(a.branch),
+        detail,
+        search,
+        color: colorOf(a),
+      };
     })
     .filter((p) => p.audiences.includes(audience) && include(p))
     .map((person) => ({

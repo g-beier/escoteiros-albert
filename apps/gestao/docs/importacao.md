@@ -495,7 +495,7 @@ código;família;ativa
 | `divisão` (ou `divisao`, `local`) | sim | texto (até 400) | Caminho da divisão, do mais geral ao mais específico, separado por ` › ` ou ` > `. | Almoxarifado › Estante 1 |
 | `descrição` (ou `descricao`) |  | texto (até 500) | Descrição da divisão. |  |
 | `ativa` |  | sim/não | Padrão: sim. | sim |
-| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima. | azul |
+| `cor` |  | texto (até 20) | Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = a da divisão de cima. | azul |
 
 Exemplo:
 
@@ -853,7 +853,7 @@ Região SC;Região;sim;não;não
 |---|---|---|---|---|
 | `sigla` | sim | texto (até 40) | Sigla da área. | DME |
 | `área` (ou `area`, `nome`) |  | texto (até 80) | Nome da área. Na criação, vazio = a sigla. | Diretoria de Métodos Educativos |
-| `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
+| `cor` |  | texto (até 20) | Cor: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza (vazio = do ramo, nas áreas de seção). | azul |
 | `seção` (ou `secao`) |  | texto (até 60) | Área de uma seção (criada pelo app com a seção): casa por ela. |  |
 | `membros` |  | texto (até 2000) | Adultos da área, separados por `;` (apelido ou nome). Nas áreas de seção, os membros são os escotistas dela; na Diretoria e em Escotistas, quem tem função ativa de dirigente ou de escotista: nelas esta coluna é ignorada. | Giba; Manu |
 | `diretorias do controle` (ou `diretorias`) |  | texto (até 400) | Diretorias do Controle que a área acompanha, separadas por `;`. | métodos educativos |
@@ -913,7 +913,7 @@ Salão;sim
 | `datas alternativas` (ou `data alternativa`) |  | texto (até 400) | Outras datas possíveis, separadas por `;` (`17/04/2027; 24/04/2027-25/04/2027`). Com elas, a data fica a definir. |  |
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
-| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
+| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
 
 Exemplo:
 

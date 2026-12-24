@@ -32,8 +32,8 @@ import {
 import { RowContextMenu } from "@/components/shell/row-actions";
 import { ActiveBadge, catalogActionGroups, CatalogRowActions, useCatalogCommand } from "@/components/shell/catalog-row";
 import { placeError, placeLocal } from "@/lib/inventory/locations";
-import { ColorSwatches } from "@/components/shell/color-swatches";
-import { FILL_COLOR_HEX, FILL_COLOR_LABELS } from "@/lib/fill-colors";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
+import { FILL_COLOR_HEX, FILL_COLOR_LABELS } from "@geas/ui/lib/fill-colors";
 
 import type { LocationItem } from "@/lib/inventory/model";
 import { ActionForm } from "@geas/ui/components/action-form";

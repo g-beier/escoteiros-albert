@@ -18,7 +18,7 @@ describe("controlBlocks", () => {
     expect(homes.get("pai")).toBe("bia");
     expect(homes.get("luana")).toBe("sol");
     const adults = controlBlocks({ ...controlInput, audience: "adulto" }).blocks;
-    expect(adults.find((b) => b.person.id === "ana")?.person.detail).toBe("Escotista · Diretor");
+    expect(adults.find((b) => b.person.id === "ana")?.person.detail).toBe("Escotista · Diretor eleito");
     expect(adults.every((b) => b.relatives.length === 0)).toBe(true);
   });
 
@@ -91,7 +91,7 @@ describe("Relatório de pendências", () => {
       ["Sem função", [[["Sara Sem Função", ["Ficha de aptidão (A verificar)"]]]]],
       ["-", []],
     ]);
-    expect(adults.blocks[0].families[0][0].detail).toBe("Diretor");
+    expect(adults.blocks[0].families[0][0].detail).toBe("Diretor nomeado");
   });
 
   it("diretorias ocultas ficam de fora", () => {

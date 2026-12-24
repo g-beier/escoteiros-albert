@@ -16,6 +16,7 @@ import { LifeBar, LifeLegend } from "@/components/associates/life/life-bar";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesQuery } from "@/lib/associates/list";
 import { SCOUT_BRANCHES, statusFilter, todayISO, type ScoutBranch } from "@/lib/associates/model";
+import { personColors } from "@/lib/associates/reports";
 import {
   expectedBranch,
   lifeBranchColor,
@@ -85,6 +86,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
   const status = statusFilter(params.situacao);
   const view = VIEWS.find((v) => v.value === params.ver);
 
+  const colorOf = personColors(functions, today);
   const functionsOf = Map.groupBy(functions, (fn) => fn.associate_id);
   const counted = all
     .filter((a) => (status === "todos" || (status === "ativos") === a.active) && matchesQuery(a.name, params.q))
@@ -194,6 +196,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                     today={today}
                     deliverable={member.associates.canReview ? summary.pending : null}
                     hasGaps={summary.hasGaps}
+                    color={colorOf(associate)}
                   >
                     <div className="min-w-0">
                       <Link

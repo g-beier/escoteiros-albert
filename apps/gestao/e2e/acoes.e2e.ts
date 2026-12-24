@@ -176,17 +176,17 @@ test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para
 test("linha do tempo, lista e PDF do mês", async ({ page, request }) => {
   await page.goto(`/acoes/linha-do-tempo?ano=${year}`);
   await expect(page.getByRole("table", { name: "Calendário" })).toContainText("E2E Acamp");
-  // cor do bloco: sem escolha, a do responsável (DME, azul); escolhida no evento, a escolhida (lilás)
+  // cor do bloco: sem escolha, a do responsável (DME, azul); escolhida no evento, a escolhida (areia)
   const blockColors = () =>
     page
       .getByRole("button", { name: /^E2E Acampamento de teste, / })
       .locator("..")
       .locator("[style*=background]")
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-  await expect.poll(blockColors).toContain("rgb(164, 200, 248)");
-  psql(`update public.task_events set color = 'lilas' where title = 'E2E Acampamento de teste';`);
+  await expect.poll(blockColors).toContain("rgb(153, 204, 255)");
+  psql(`update public.task_events set color = 'areia' where title = 'E2E Acampamento de teste';`);
   await page.reload();
-  await expect.poll(blockColors).toContain("rgb(217, 194, 247)");
+  await expect.poll(blockColors).toContain("rgb(216, 195, 160)");
   psql(`update public.task_events set color = null where title = 'E2E Acampamento de teste';`);
   await page.reload();
   // seletor de ano à direita; o cartão do evento abre no hover, com quem prepara, "Acompanhar ação", e "Ver evento" leva à linha dele

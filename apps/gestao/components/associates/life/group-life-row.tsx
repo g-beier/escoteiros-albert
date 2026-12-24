@@ -1,7 +1,9 @@
 "use client";
 
 import { upperCaseName } from "@geas/ui/lib/text";
+import { cn } from "@geas/ui/lib/utils";
 import { useState, type ReactNode } from "react";
+import { personBar } from "@geas/ui/lib/person-bar";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import type { Star } from "@/lib/associates/scout-life";
 import { StarDeliveryDialog } from "./life-notices";
@@ -12,6 +14,7 @@ export function GroupLifeRow({
   today,
   deliverable,
   hasGaps,
+  color,
   children,
 }: {
   id: string;
@@ -19,9 +22,12 @@ export function GroupLifeRow({
   today: string;
   deliverable: Star | null;
   hasGaps: boolean;
+  /** Cor da pessoa (`personColors`): barra à esquerda. */
+  color: string;
   children: ReactNode;
 }) {
   const [delivery, setDelivery] = useState<Star | null>(null);
+  const bar = personBar(color);
   const profile = `/associados/${id}`;
   const life = `${profile}/vida-escoteira`;
   const groups: RowActionGroups = [
@@ -38,7 +44,13 @@ export function GroupLifeRow({
       <RowContextMenu
         groups={groups}
         render={
-          <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b px-4 py-1 last:border-b-0 lg:grid-cols-[15rem_minmax(0,1fr)_10.5rem_auto]" />
+          <li
+            style={bar.style}
+            className={cn(
+              "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b px-4 py-1 last:rounded-b-xl last:border-b-0 lg:grid-cols-[15rem_minmax(0,1fr)_10.5rem_auto]",
+              bar.className,
+            )}
+          />
         }
       >
         {children}

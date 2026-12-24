@@ -8107,7 +8107,7 @@ begin
   select * into loc from public.inventory_locations where id = p_id for update;
   if loc.id is null then raise exception 'divisao_nao_encontrada'; end if;
   if not public.can_manage_inventory(loc.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
-  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+  if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
     raise exception 'cor_de_divisao_invalida';
   end if;
   if loc.color is not distinct from clean then return; end if;
@@ -12622,7 +12622,7 @@ CREATE TABLE public.task_events (
     outcome_at timestamp with time zone,
     import_code text,
     color text,
-    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
+    CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
     CONSTRAINT task_events_link CHECK ((char_length(link) <= 500)),
@@ -12978,7 +12978,7 @@ CREATE FUNCTION public.task_event_color_set(p_id uuid, p_color text) RETURNS voi
 -- salvar o evento ou reimportar o CSV sem a coluna não apaga a cor escolhida.
 declare clean text := nullif(trim(coalesce(p_color, '')), ''); e public.task_events%rowtype;
 begin
-  if clean is not null and clean <> all (array['azul', 'lilas', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+  if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
     raise exception 'cor_de_evento_invalida';
   end if;
   e := public.task_event_for_edit(p_id);
@@ -15336,7 +15336,7 @@ CREATE TABLE public.inventory_locations (
     "position" integer DEFAULT 0 NOT NULL,
     color text,
     CONSTRAINT inventory_locations_check CHECK (((parent_id IS NULL) OR (parent_id <> id))),
-    CONSTRAINT inventory_locations_color_check CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
+    CONSTRAINT inventory_locations_color_check CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT inventory_locations_description_check CHECK ((char_length(description) <= 300)),
     CONSTRAINT inventory_locations_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80)))
 );
@@ -16074,7 +16074,7 @@ CREATE TABLE public.task_areas (
     members_from text,
     member_order uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     CONSTRAINT task_areas_members_from CHECK (((members_from IS NULL) OR ((members_from = ANY (ARRAY['dirigente'::text, 'escotista'::text])) AND (section_id IS NULL)))),
-    CONSTRAINT task_areas_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
+    CONSTRAINT task_areas_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_areas_home_alert_modules_check CHECK (((array_position(home_alert_modules, NULL::text) IS NULL) AND (home_alert_modules <@ ARRAY['associados'::text, 'acoes'::text, 'financeiro'::text, 'inventario'::text, 'educativos'::text]))),
     CONSTRAINT task_areas_name CHECK (((char_length(name) >= 2) AND (char_length(name) <= 60))),
     CONSTRAINT task_areas_short CHECK (((char_length(short) >= 1) AND (char_length(short) <= 16)))
@@ -16119,7 +16119,7 @@ CREATE TABLE public.task_checks (
 CREATE TABLE public.task_display_settings (
     group_id uuid NOT NULL,
     group_row_color text DEFAULT 'azul'::text NOT NULL,
-    CONSTRAINT task_display_settings_group_row_color_check CHECK ((group_row_color = ANY (ARRAY['azul'::text, 'lilas'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text])))
+    CONSTRAINT task_display_settings_group_row_color_check CHECK ((group_row_color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text])))
 );
 
 

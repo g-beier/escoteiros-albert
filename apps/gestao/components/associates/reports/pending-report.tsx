@@ -38,6 +38,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0.6 * MM,
   },
   name: { width: NAME },
+  bar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 1.4 * MM },
   nameText: { fontSize: 8.5, fontWeight: 500 },
   detail: { fontSize: 6.5, color: MUTED_TEXT, marginTop: 0.3 * MM },
   items: { flex: 1 },
@@ -141,7 +142,14 @@ function PersonRow({ person }: { person: PendingPerson }) {
   const detail = !person.relative && person.detail ? person.detail : null;
   return (
     <View style={styles.person}>
-      <View style={[styles.cell, styles.name, person.relative ? { paddingLeft: 5 * MM } : {}]}>
+      <View
+        style={[
+          styles.cell,
+          styles.name,
+          person.relative ? { paddingLeft: 5 * MM } : person.color ? { paddingLeft: 3 * MM } : {},
+        ]}
+      >
+        {person.color && <View style={[styles.bar, { backgroundColor: person.color }]} />}
         <Text style={[styles.nameText, person.red ? { color: PENDING_RED } : {}]}>{name}</Text>
         {detail && <Text style={styles.detail}>{detail}</Text>}
       </View>
