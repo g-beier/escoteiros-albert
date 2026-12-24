@@ -53,6 +53,7 @@ test.beforeAll(() => {
 test.afterAll(() => {
   psql(`
     delete from public.memberships where user_id = (select id from auth.users where email = ${literal(VOLUNTEER)});
+    delete from public.task_events where title = ${literal(`Evento ${labels[2]}`)};
     delete from public.attendance_sessions where group_id = ${literal(gid)} and label in (${labels.map(literal).join(", ")});
     delete from public.associates where name in (${names.map(literal).join(", ")});`);
 });
@@ -134,6 +135,39 @@ test("celular: um toque responde, outro na mesma resposta limpa", async ({ brows
   await page.context().close();
 });
 
+test("celular: tocar numa célula da grade seleciona só ela, mesmo quando a barra muda de altura", async ({
+  browser,
+}) => {
+  // observação longa: a barra acima da grade cresce ao tocar nela e empurra a grade sob o dedo
+  psql(
+    `insert into public.attendance_adult_forecasts(session_id, associate_id, mark, note)
+       select s.id, a.id, 'sim', repeat('Chego mais tarde e saio mais cedo. ', 8)
+         from public.attendance_sessions s, public.associates a
+        where s.label = ${literal(labels[1])} and a.name = ${literal(bruno)}
+     on conflict (session_id, associate_id) do update set note = excluded.note;`,
+  );
+  const page = await pageAs(browser, VOLUNTEER, {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await page.goto(`/presenca?ano=${year}`);
+  await page.waitForLoadState("networkidle");
+  const selected = page.locator('[role=gridcell][aria-selected="true"]');
+  for (const label of [labels[1], labels[0], labels[1], labels[2], labels[1]]) {
+    const box = (await cell(page, "Bruno", label).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await expect(cell(page, "Bruno", label)).toHaveAttribute("aria-selected", "true");
+    await expect(selected).toHaveCount(1, { timeout: 1500 });
+    // a barra cresce embaixo: a grade não sai do lugar
+    expect(Math.abs((await cell(page, "Bruno", label).boundingBox())!.y - box.y)).toBeLessThan(2);
+  }
+  await page.context().close();
+});
+
 test("frequência dos adultos: Enter anota onde o adulto estava; trocar a marca mantém e Delete limpa", async ({
   page,
 }) => {
@@ -168,6 +202,84 @@ test("frequência dos adultos: Enter anota onde o adulto estava; trocar a marca 
   await cell(page, "Bruno", labels[0]).click();
   await page.keyboard.press("Delete");
   await expect.poll(marks).toBe("");
+});
+
+test("clique direito na data muda o dia; marcas, respostas e o evento vão junto", async ({ page }) => {
+  const [plain, linked] = [labels[0], labels[2]];
+  const dayOf = (label: string) =>
+    psql(
+      `select day from public.attendance_sessions where group_id = ${literal(gid)} and label = ${literal(label)};`,
+    ).trim();
+  // o terceiro lançamento passa a ser de um evento de dois dias, com uma presença já lançada em cada um dos dois
+  psql(`
+    begin;
+    select set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true)
+      from auth.users u where u.email = ${literal(E2E_ADMIN_EMAIL)};
+    set local role authenticated;
+    select public.task_plan_save(${literal(gid)}, null, ${year}, null, make_date(${year}, 1, 1), 'em_execucao', null)
+      where not exists (select 1 from public.task_plans where group_id = ${literal(gid)} and year = ${year});
+    select public.attendance_session_link(${literal(gid)}, public.task_event_save(${literal(gid)}, null,
+      (select id from public.task_plans where group_id = ${literal(gid)} and year = ${year}),
+      (select id from public.task_organizers where group_id = ${literal(gid)} and not external limit 1),
+      ${literal(`Evento ${linked}`)}, null, s.day, s.day + 1, '14h', 'Sede', null, null, null, null, '{}'), s.id)
+      from public.attendance_sessions s where s.group_id = ${literal(gid)} and s.label = ${literal(linked)};
+    select public.attendance_adult_set(${literal(gid)}, jsonb_agg(jsonb_build_object('session_id', s.id, 'associate_id', a.id)), 'sim')
+      from public.attendance_sessions s, public.associates a
+      where s.group_id = ${literal(gid)} and s.label in (${literal(plain)}, ${literal(linked)}) and a.name = ${literal(bruno)};
+    commit;`);
+
+  const change = async (path: string, label: string, day: string) => {
+    await page.goto(`${path}?ano=${year}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator('th[data-cell^="s:"]').filter({ hasText: label }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mudar a data…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Mudar a data" });
+    await dialog.getByLabel("Nova data").fill(day);
+    await dialog.getByRole("button", { name: "Mudar a data" }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => dayOf(label)).toBe(day);
+  };
+  await change("/presenca", plain, `${year}-12-27`);
+  // a linha foi para depois das outras: a seleção segue a atividade, sem passar para a vizinha
+  await expect(cell(page, "Bruno", plain)).toHaveAttribute("aria-selected", "true");
+  await expect(cell(page, "Bruno", linked)).toHaveAttribute("aria-selected", "false");
+  await change("/associados/frequencia/adultos", linked, `${year}-12-28`);
+
+  expect(
+    psql(`select starts_on || ' ' || ends_on || ' ' || time_text || ' ' || location from public.task_events
+           where title = ${literal(`Evento ${linked}`)};`).trim(),
+  ).toBe(`${year}-12-28 ${year}-12-29 14h Sede`);
+  for (const label of [plain, linked])
+    expect(
+      psql(`select m.mark || ' ' || f.mark || ' ' || f.review_status from public.attendance_sessions s
+              join public.attendance_adult_marks m on m.session_id = s.id
+              join public.attendance_adult_forecasts f on f.session_id = s.id and f.associate_id = m.associate_id
+             where s.label = ${literal(label)};`).trim(),
+    ).toBe("sim sim para_revisar");
+});
+
+test("celular: toque longo na data abre as ações dela, não um menu vazio", async ({ browser }) => {
+  const page = await pageAs(browser, E2E_ADMIN_EMAIL, {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await page.goto(`/presenca?ano=${year}`);
+  await page.waitForLoadState("networkidle");
+  const cdp = await page.context().newCDPSession(page);
+  for (const label of [labels[1], labels[0]]) {
+    const box = (await page.locator('th[data-cell^="s:"]').filter({ hasText: label }).boundingBox())!;
+    const touchPoints = [{ x: box.x + 30, y: box.y + 12 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await page.waitForTimeout(700);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.getByRole("menuitem", { name: "Mudar a data…" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Mudar a data" });
+    await expect(dialog.getByText(label)).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancelar" }).tap();
+    await expect(dialog).toBeHidden();
+  }
+  await page.context().close();
 });
 
 test("quem não tem seção nem área fica fora da previsão e não é cobrado no Início", async ({ browser, page }) => {

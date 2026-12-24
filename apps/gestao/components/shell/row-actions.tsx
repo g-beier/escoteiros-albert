@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, Fragment, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, Fragment, useState, type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { IconDots } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import {
@@ -94,6 +94,8 @@ export function RowActionsButton({
 }
 
 /** Campo ou link: o clique direito ali fica com o navegador (colar, nova aba…). */
+/** Tempo do toque longo, o mesmo da biblioteca. */
+const HOLD_MS = 500;
 const NATIVE_MENU = "input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
 
 /**
@@ -164,11 +166,55 @@ export function DelegatedContextMenu({
   children?: ReactNode;
 }) {
   const [groups, setGroups] = useState<RowAction[][]>([]);
+  // Toque longo: o da biblioteca abre o menu sem passar por `onContextMenu`, com as ações da célula anterior (ou vazio).
+  // Aqui ele vira um clique direito no mesmo ponto; onde o navegador já manda o dele (Android), vale o primeiro.
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const heldAt = useRef(-Infinity);
+  const held = useRef(false);
+  const release = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  useEffect(() => release, []);
   return (
     <ContextMenu>
       <ContextMenuTrigger
         render={render}
+        onTouchStart={(event) => {
+          event.preventBaseUIHandler();
+          release();
+          held.current = false;
+          if (event.touches.length !== 1) return;
+          const { clientX: x, clientY: y } = event.touches[0];
+          const target = event.target as Element;
+          const timer = setTimeout(() => {
+            hold.current = null;
+            held.current = true;
+            const init = { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y };
+            target.dispatchEvent(new MouseEvent("contextmenu", init));
+          }, HOLD_MS);
+          hold.current = { timer, x, y };
+        }}
+        onTouchMove={(event) => {
+          const touch = event.touches[0];
+          const from = hold.current;
+          if (from && (Math.abs(touch.clientX - from.x) > 10 || Math.abs(touch.clientY - from.y) > 10)) release();
+        }}
+        onTouchEnd={(event) => {
+          release();
+          // sem isto, o clique que o navegador emula ao soltar o dedo fecharia o menu recém-aberto
+          if (held.current && event.cancelable) event.preventDefault();
+          held.current = false;
+        }}
+        onTouchCancel={release}
         onContextMenu={(event) => {
+          release();
+          if (event.timeStamp - heldAt.current < 1000) {
+            event.preventDefault();
+            event.preventBaseUIHandler();
+            return;
+          }
+          if (!event.isTrusted) heldAt.current = event.timeStamp;
           const target = event.target as Element;
           const cell = target.closest(NATIVE_MENU) || selectedCopyText(target) ? null : target.closest(`[${attr}]`);
           const next = cell ? clean(groupsFor(cell.getAttribute(attr) ?? "")) : [];

@@ -12,6 +12,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
 } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
@@ -20,6 +21,7 @@ import { DragHandle, useTreeDrag } from "@geas/ui/components/tree-drag";
 import {
   IconAlertTriangle,
   IconCalendarPlus,
+  IconCalendarShare,
   IconChevronDown,
   IconEraser,
   IconMessage,
@@ -34,6 +36,7 @@ import { MarkButtons } from "./mark-buttons";
 import { MarkNote } from "./mark-note";
 import { SlidingPill } from "./sliding-pill";
 import { useGlide, useHeldKey } from "./use-grid-motion";
+import { SessionDateDialog } from "./session-date-dialog";
 import { confirmRemoveSession, removeSessionLabel } from "./session-remove";
 import type { SaveForecast } from "./use-forecast-answers";
 import { useFitHeight } from "@/components/shell/use-fit-height";
@@ -87,6 +90,8 @@ import {
 // que está selecionado e reúne as ações da seleção. Grava na hora; erro desfaz e avisa.
 
 type Pos = { r: number; c: number };
+
+const CHANGE_DATE = "Mudar a data…";
 
 export type ForecastMode = {
   ownId: string | null;
@@ -169,6 +174,7 @@ export function AttendanceGrid({
   specials,
   forecast,
   editableEventSessions,
+  canChangeDates = false,
 }: {
   kind: GridKind;
   columns: GridColumn[];
@@ -184,7 +190,10 @@ export function AttendanceGrid({
   /** Avisos que filtram (para revisar, com alerta de faltas), na barra de cima da grade. */
   specials?: React.ReactNode;
   forecast?: ForecastControl;
+  /** Lançamentos cujo evento este acesso pode alterar no Ações. */
   editableEventSessions?: string[];
+  /** Adultos: muda a data de lançamentos avulsos (Editor do Associados). */
+  canChangeDates?: boolean;
 }) {
   const flat = useMemo<FlatRow[]>(
     () =>
@@ -225,12 +234,24 @@ export function AttendanceGrid({
   // estado local das marcas; volta ao do servidor quando a página é revalidada (lançamentos, sem atividade)
   const [stored, setState] = useState(() => initState(groups));
   const [source, setSource] = useState(groups);
+  const [sourceColumns, setSourceColumns] = useState(columns);
   let state = stored;
   if (source !== groups) {
     // já neste render: o estado antigo tem outro tamanho
     state = initState(groups);
     setSource(groups);
+    setSourceColumns(columns);
     setState(state);
+    // a data de um lançamento mudou, ou outro entrou antes: a seleção segue o lançamento, nunca passa para o vizinho
+    const movedTo = (c: number) => {
+      const next = columns.findIndex((column) => column.key === sourceColumns[c]?.key);
+      return next < 0 ? c : next;
+    };
+    if (kind === "adultos" && activeState && movedTo(activeState.c) !== activeState.c) {
+      const c = movedTo(activeState.c);
+      setActive({ r: activeState.r, c });
+      setAnchor({ r: anchorState?.r ?? activeState.r, c });
+    }
     if (forecast && activeState) {
       // busca e filtros mudam as colunas: a seleção segue a pessoa, nunca passa sozinha para a vizinha
       const id = source.flatMap((group) => group.rows)[activeState.r]?.associateId;
@@ -239,8 +260,9 @@ export function AttendanceGrid({
         flat.findIndex(({ row }) => row.associateId === id),
       );
       if (r !== activeState.r) {
-        setActive({ r, c: activeState.c });
-        setAnchor({ r, c: activeState.c });
+        const c = movedTo(activeState.c);
+        setActive({ r, c });
+        setAnchor({ r, c });
       }
     }
   }
@@ -264,6 +286,11 @@ export function AttendanceGrid({
   const [pending, setPending] = useState(0);
   const [saved, setSaved] = useState(false);
   const dragging = useRef(false);
+  // onde o mouse ou o dedo apertou: a barra acima da grade muda de altura com a seleção e pode empurrar a grade, e a célula
+  // que passa para baixo do ponteiro parado não é um arrasto
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const pointerType = useRef("mouse");
+  const [changingDate, setChangingDate] = useState<GridColumn | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const noteTriggerId = `${gridId}-answer`;
@@ -594,12 +621,15 @@ export function AttendanceGrid({
     if (!pos) return;
     event.preventDefault();
     gridRef.current?.focus({ preventScroll: true });
-    dragging.current = true;
+    press.current = { x: event.clientX, y: event.clientY };
+    // com o dedo, arrastar rola a grade; só o mouse (ou a caneta) estende a seleção
+    dragging.current = pointerType.current !== "touch";
     setActive(pos);
     if (!event.shiftKey || !anchor) setAnchor(pos);
   };
   const onMouseOver = (event: MouseEvent) => {
     if (!dragging.current) return;
+    if (press.current?.x === event.clientX && press.current.y === event.clientY) return;
     const pos = posOf(event.target);
     if (pos) setActive(pos);
   };
@@ -700,7 +730,7 @@ export function AttendanceGrid({
   };
 
   const menuFor = (value: string): RowActionGroups => {
-    if (value.startsWith("s:")) return forecast ? [] : sessionMenu(Number(value.slice(2)));
+    if (value.startsWith("s:")) return sessionMenu(Number(value.slice(2)));
     const [r, c] = value.split(":").map(Number);
     const inside = rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
     const clicked = flat[r]?.row.cells[c];
@@ -795,10 +825,30 @@ export function AttendanceGrid({
     ];
   };
 
+  /** A data do avulso muda aqui; a do vinculado é a do evento, para quem pode alterar o evento no Ações. */
+  const canChangeDate = (column: GridColumn) =>
+    kind === "adultos" &&
+    !!column.day &&
+    (column.linked ? !!editableEventSessions?.includes(column.key) : canChangeDates);
+  const changeDateAction = (column: GridColumn) =>
+    canChangeDate(column) && {
+      label: (
+        <MenuMark
+          symbol={<IconCalendarShare className="mx-auto size-3.5 text-muted-foreground" />}
+          text={CHANGE_DATE}
+        />
+      ),
+      onSelect: () => setChangingDate(column),
+    };
+
   /** Clique direito na data de um lançamento de adultos: seleciona o lançamento e oferece as ações de um clique. */
   const sessionMenu = (c: number): RowActionGroups => {
     const column = columns[c];
-    if (!column || !canEdit) return [];
+    if (!column) return [];
+    if (forecast || !canEdit) {
+      if (canChangeDate(column)) selectColumns(c, c);
+      return [[changeDateAction(column)]];
+    }
     selectColumns(c, c);
     const marked = column.locked ? [] : flat.flatMap((_, r) => (state[r][c].mark ? [{ r, c }] : []));
     const review = marked.length > 0 && marked.every((p) => state[p.r][p.c].review);
@@ -815,6 +865,7 @@ export function AttendanceGrid({
         },
       ],
       [
+        changeDateAction(column),
         column.day && {
           label: (
             <MenuMark
@@ -852,6 +903,7 @@ export function AttendanceGrid({
 
   const selectedEvent = rect && rect.c0 === rect.c1 ? columns[rect.c0] : undefined;
   const editEvent = selectedEvent && editableEventSessions?.includes(selectedEvent.key);
+  const changeableDate = wholeColumn && canChangeDate(wholeColumn) ? wholeColumn : null;
   const busy = pending > 0;
   const status = forecast ? forecast.status : busy ? "Salvando…" : saved ? "Salvo" : "";
   // células que os botões da barra marcam: na previsão, só as que a pessoa pode responder
@@ -948,6 +1000,11 @@ export function AttendanceGrid({
               </Button>
             )}
             <SessionTools column={canEdit ? singleColumn : null} track={track}>
+              {changeableDate && (
+                <Button variant="outline" onClick={() => setChangingDate(changeableDate)}>
+                  {CHANGE_DATE}
+                </Button>
+              )}
               {editEvent && <SessionEventEditor key={selectedEvent.key} sessionId={selectedEvent.key} />}
             </SessionTools>
           </>
@@ -968,6 +1025,9 @@ export function AttendanceGrid({
             tabIndex={0}
             onKeyDown={onKeyDown}
             onBlur={hold.stop}
+            onPointerDown={(event: PointerEvent) => {
+              pointerType.current = event.pointerType;
+            }}
             onMouseDown={onMouseDown}
             onMouseOver={onMouseOver}
             onDoubleClick={
@@ -1057,6 +1117,12 @@ export function AttendanceGrid({
         )}
       </DelegatedContextMenu>
       <Legend kind={kind} forecast={!!forecast} canEdit={canEdit} />
+      {changingDate && (
+        <SessionDateDialog
+          session={{ ...changingDate, date: columnDateLabel(changingDate) }}
+          onClose={() => setChangingDate(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1515,7 +1581,7 @@ const Row = memo(function Row({
           isActive={c === activeCol}
           edges={c >= c0 && c <= c1 ? selEdge | (c === c0 ? EDGE_LEFT : 0) | (c === c1 ? EDGE_RIGHT : 0) : 0}
           className={cn(
-            "h-7 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)]",
+            "h-7 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)] max-sm:scroll-mb-48",
             YOUTH_COL,
             col.monthStart
               ? "shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]"
@@ -1859,7 +1925,7 @@ function AdultTable({
                       : 0
                   }
                   className={cn(
-                    "h-9",
+                    "h-9 max-sm:scroll-mb-48",
                     ADULT_COL,
                     forecast ? "scroll-mt-14 scroll-ml-44 sm:scroll-ml-56" : "scroll-mt-24 scroll-mr-18 scroll-ml-56",
                   )}
@@ -2029,8 +2095,12 @@ function CellBar({
     }
   }
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-3 py-1.5 text-xs">
-      <p className="m-0 min-w-0 py-0.5 break-words" aria-live="polite">
+    // no celular, presa embaixo: cresce com o texto da célula sem empurrar a grade sob o dedo
+    <div className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b px-3 py-1.5 text-xs max-sm:sticky max-sm:bottom-0 max-sm:z-40 max-sm:order-1 max-sm:border-t max-sm:border-b-0 max-sm:bg-card max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <p
+        className="m-0 min-w-0 py-0.5 break-words max-sm:max-h-[35dvh] max-sm:w-full max-sm:overflow-y-auto max-sm:text-sm"
+        aria-live="polite"
+      >
         {rect && rect.c0 === rect.c1 && columns[rect.c0]?.linked && (
           <span className="mr-1.5 inline-flex align-middle text-primary" title="Evento vinculado ao Ações">
             <IconLink className="size-3.5" aria-hidden />
@@ -2040,12 +2110,20 @@ function CellBar({
         {text}
         {hint && <span className="text-muted-foreground"> · {hint}</span>}
       </p>
-      <div className="flex flex-wrap items-center gap-1.5 empty:hidden pointer-coarse:[&_button]:h-11 pointer-coarse:[&_input]:h-11">
+      <div className="flex flex-wrap items-center gap-1.5 empty:hidden max-sm:order-1 max-sm:w-full max-sm:gap-2 max-sm:[&_[data-answer]]:flex-1 max-sm:[&_[data-answer]]:text-sm max-sm:[&_[data-slot=toggle-group]]:min-w-48 max-sm:[&_[data-slot=toggle-group]]:flex-1 pointer-coarse:[&_button]:h-11 pointer-coarse:[&_input]:h-11">
         {actions}
       </div>
       {/* avisos que filtram a grade: sempre à direita, no mesmo lugar */}
-      {specials && <div className="ml-auto flex flex-wrap items-center gap-1.5">{specials}</div>}
-      <span className={cn("w-16 shrink-0 text-right text-muted-foreground", !specials && "ml-auto")} role="status">
+      {specials && (
+        <div className="ml-auto flex flex-wrap items-center gap-1.5 max-sm:order-1 max-sm:ml-0">{specials}</div>
+      )}
+      <span
+        className={cn(
+          "w-16 shrink-0 text-right text-muted-foreground max-sm:order-2 max-sm:empty:hidden",
+          !specials && "ml-auto",
+        )}
+        role="status"
+      >
         {status}
       </span>
     </div>
@@ -2144,7 +2222,7 @@ function Legend({ kind, forecast, canEdit }: { kind: GridKind; forecast: boolean
       .map(([k]) => k.toUpperCase())
       .join(" ou ");
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-[11px] text-muted-foreground max-sm:order-2">
       {marks.map((mark) => (
         <span key={mark} className="inline-flex items-center gap-1.5">
           <span

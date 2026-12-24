@@ -8,6 +8,7 @@ import {
   isSaturday,
   isRollCallMark,
   isYouthMark,
+  longDay,
   ROLL_CALL_MARKS,
   type AdultMark,
   type RollCall,
@@ -16,7 +17,7 @@ import {
 import * as attendance from "@/lib/server/associates/attendance";
 import * as alerts from "@/lib/server/associates/attendance-alerts";
 import type { AdultCellRef, YouthCellRef } from "@/lib/server/associates/attendance";
-import { associatesEditorOrError, tasksWriterOrError } from "@/lib/server/session";
+import { associatesEditorOrError, memberOrError, tasksWriterOrError } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import * as eventsData from "@/lib/server/tasks/events";
@@ -260,6 +261,41 @@ export async function saveSession(id: string | null, day: string | null, label: 
     if (clean.length > 40) throw new InputError("O rótulo tem no máximo 40 caracteres.");
     await attendance.saveSession(db, groupId, id, day, clean || null);
     revalidateSessions();
+  });
+}
+
+/**
+ * Muda a data de um lançamento dos adultos; as marcas e as respostas da previsão são dele e vão junto (o banco deixa as
+ * respostas para revisar). O avulso muda aqui (Editor do Associados); o vinculado, pelo evento do Ações, que leva a mesma
+ * duração e traz o lançamento (`attendance_event_sync`). `from` = data que a tela mostrava.
+ */
+export async function changeSessionDate(_previous: ActionResult, data: FormData): Promise<ActionResult> {
+  return runAction(memberOrError, async (member) => {
+    const { db, groupId } = member;
+    const [id, from, day] = ["sessionId", "from", "day"].map((key) => String(data.get(key) ?? ""));
+    if (!UUID.test(id)) throw new InputError("Lançamento inválido. Recarregue a página.");
+    if (!DATE.test(day)) throw new InputError("Informe a nova data.", "day");
+    const session = await attendance.session(db, groupId, id);
+    if (!session) throw new InputError("Lançamento não encontrado. Recarregue a página.");
+    if (session.day !== from) throw new InputError("A data já mudou desde que você abriu a tela. Recarregue a página.");
+    if (day === from) throw new InputError("Escolha outra data.", "day");
+    if (session.event_id) {
+      const [editable] = await attendance.editableSessionEvents(member, [id]);
+      const event = editable ? await eventsData.get(db, groupId, session.event_id) : null;
+      if (!event) throw new InputError("Você não pode alterar este evento no Ações.");
+      if (event.parts.length || event.alternatives.length)
+        throw new InputError("Este evento tem partes ou datas alternativas. Mude as datas em “Editar evento…”.", "day");
+      if (day.slice(0, 4) !== from.slice(0, 4))
+        throw new InputError("Para levar o evento a outro ano, use “Editar evento…”.", "day");
+      await eventsData.save(db, groupId, eventsData.onDay(event, day), event.pendingFields);
+      revalidatePath("/acoes", "layout");
+    } else {
+      if (!member.associates.canReview)
+        throw new InputError("Só Editores do Associados mudam a data de um lançamento.");
+      await attendance.saveSession(db, groupId, id, day, session.label);
+    }
+    revalidateSessions();
+    return `Data mudada para ${longDay(day)}.`;
   });
 }
 

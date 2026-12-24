@@ -24,6 +24,7 @@ export function ForecastAttendance({
   year,
   startWithOwn,
   editableEventSessions,
+  canChangeDates,
 }: {
   columns: GridColumn[];
   /** Voluntários por seção ou área; as células vêm de `responses`. */
@@ -34,6 +35,8 @@ export function ForecastAttendance({
   startWithOwn: boolean;
   /** Atividades cujo evento este acesso pode editar no Ações (botão "Editar evento…"). */
   editableEventSessions: string[];
+  /** Editor do Associados: muda a data das atividades avulsas. */
+  canChangeDates: boolean;
 }) {
   const { answers, save, status } = useForecastAnswers(responses);
   const [query, setQuery] = useState("");
@@ -122,6 +125,7 @@ export function ForecastAttendance({
             caption={`Previsão de presença em ${year}`}
             forecast={{ ...mode, save, status }}
             editableEventSessions={editableEventSessions}
+            canChangeDates={canChangeDates}
           />
         ) : (
           <EmptyState title="Nenhum voluntário encontrado." description="Mude a busca ou desligue os filtros." />
