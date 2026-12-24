@@ -285,7 +285,7 @@ export function CheckGrid({
                   key={c.key}
                   scope="col"
                   className={cn(
-                    "w-24 max-w-24 min-w-24 border-0 bg-transparent px-1 py-1 text-center align-bottom text-xs leading-tight font-medium uppercase",
+                    "check-head",
                     !c.sub && "whitespace-nowrap",
                     c.current ? "text-foreground" : "text-muted-foreground",
                   )}
@@ -314,11 +314,7 @@ export function CheckGrid({
               {columns.map((c, i) => (
                 <td
                   key={c.key}
-                  className={cn(
-                    "relative w-24 max-w-24 min-w-24 border-0 border-b border-l border-foreground/30 p-0 text-center",
-                    r === 0 && "border-t",
-                    i === columns.length - 1 && "border-r",
-                  )}
+                  className={cn("check-box", r === 0 && "border-t", i === columns.length - 1 && "border-r")}
                   style={{ background: row.fill ?? c.fill ?? card.fill }}
                 >
                   {cellAt(r, i)}
@@ -332,21 +328,7 @@ export function CheckGrid({
   );
 }
 
-function Cell({
-  userId,
-  queued,
-  card,
-  period,
-  stageId,
-  sectionId,
-  associateId,
-  cell,
-  label,
-  canMark,
-  canReview,
-  today,
-  onSaved,
-}: {
+type CellProps = {
   canReview: boolean;
   today: string;
   onSaved?: () => void;
@@ -360,38 +342,12 @@ function Cell({
   cell: GridCellView;
   label: string;
   canMark: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+};
+
+/** O que a caixa mostra (texto, tom, avisos), igual parada ou com o editor montado. */
+function cellView({ queued, cell, today }: Pick<CellProps, "queued" | "cell" | "today">) {
   // a marca na fila (sem sinal) vale sobre a da tela até ser enviada
   const check: CheckState | null = queued ? queued.check : cell.check;
-  // rascunho do editor: marca, data e observação, gravadas sozinhas (com espera curta) e ao fechar
-  const [value, setValue] = useState<CheckValue | null>(check?.value ?? null);
-  const [doneOn, setDoneOn] = useState(check?.doneOn ?? "");
-  const [note, setNote] = useState(check?.note ?? "");
-  /** O último conteúdo enviado (ou o que a caixa tinha ao abrir): igual a ele, não se envia de novo. */
-  const [lastSent, setLastSent] = useState("");
-  const [sentOnce, setSentOnce] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushRef = useRef<() => void>(() => {});
-  const draftDone = value === "na" ? "" : doneOn;
-  const draftKey = JSON.stringify([value, draftDone, note.trim()]);
-  // NÃO com data futura: o banco recusa (só OK ou a data sozinha ficam previstas)
-  const dateError = value === "nao" && draftDone > today ? "NÃO não leva data futura." : null;
-  const unsaved = open && draftKey !== lastSent && !dateError;
-  /**
-   * Grava com debounce: a marca e a data depois de 300 ms (cliques seguidos viram um envio só), a observação 800 ms depois da
-   * última tecla. Fechar o editor grava na hora o que faltar. Cada gravação recarrega a tela do mês, por isso a espera.
-   */
-  useEffect(() => {
-    if (!open || !canMark || !unsaved) return;
-    const [, , sentNote] = JSON.parse(lastSent || '[null,"",""]') as [unknown, string, string];
-    timer.current = setTimeout(() => flushRef.current(), note.trim() !== sentNote ? 800 : 300);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
-    };
-  }, [open, canMark, unsaved, draftKey, note, lastSent]);
   // prevista = gravada com data futura; passado o dia, a confirmar (só a marca do servidor: a da fila ainda não foi)
   const server = queued ? null : cell.check;
   const planned = !!server?.planned;
@@ -399,7 +355,7 @@ function Cell({
   const confirmable = checkConfirmable(server, today);
   const toReview = !!server?.toReview;
   const tone = cn(
-    "block min-h-7 w-full px-1 py-1 num text-sm font-semibold whitespace-nowrap text-foreground",
+    "check-value",
     check?.value === "nao" && "text-destructive",
     planned && "font-normal italic",
     toConfirm && "text-attention-soft-foreground underline decoration-dotted underline-offset-2",
@@ -431,6 +387,129 @@ function Cell({
       )}
     </>
   );
+  return { check, server, planned, toConfirm, confirmable, toReview, tone, text, queuedNote, title, noteMark };
+}
+
+const cellLabel = (label: string, { text, check, queuedNote }: ReturnType<typeof cellView>) =>
+  `${label}: ${text || "sem marca"}${check?.note ? `, ${check.note}` : ""}${queuedNote}`;
+const CELL_BUTTON = "check-button";
+
+/**
+ * Uma caixa. Parada, é só um botão: o editor e o menu do clique direito são montados no primeiro uso, porque o ano inteiro
+ * tem mais de mil caixas e cada uma, mesmo fechada, custava dezenas de hooks no servidor e na hidratação.
+ */
+function Cell(props: CellProps) {
+  const { canMark, label } = props;
+  const [opened, setOpened] = useState<"editor" | { x: number; y: number } | null>(null);
+  const wrapper = useRef<HTMLSpanElement>(null);
+  // clique direito: com o menu já montado, repete o evento para ele abrir no mesmo ponto
+  useEffect(() => {
+    if (!opened || opened === "editor") return;
+    wrapper.current?.querySelector("button")?.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: opened.x,
+        clientY: opened.y,
+      }),
+    );
+  }, [opened]);
+  const view = cellView(props);
+  if (!canMark)
+    return (
+      <>
+        <span className={view.tone} title={view.title}>
+          {view.text}
+          {props.queued && <span className="sr-only">{view.queuedNote}</span>}
+        </span>
+        {view.noteMark}
+      </>
+    );
+  return (
+    <span
+      ref={wrapper}
+      className="contents"
+      onContextMenu={
+        opened
+          ? undefined
+          : (event) => {
+              event.preventDefault();
+              setOpened({ x: event.clientX, y: event.clientY });
+            }
+      }
+    >
+      {opened ? (
+        <CellEditor {...props} defaultOpen={opened === "editor"} />
+      ) : (
+        <>
+          {view.noteMark}
+          <button
+            type="button"
+            className={cn(view.tone, CELL_BUTTON)}
+            aria-label={cellLabel(label, view)}
+            aria-haspopup="dialog"
+            aria-expanded={false}
+            title={view.title}
+            onClick={() => setOpened("editor")}
+          >
+            {view.text || <span className="sr-only">Marcar</span>}
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
+
+function CellEditor({
+  userId,
+  queued,
+  card,
+  period,
+  stageId,
+  sectionId,
+  associateId,
+  cell,
+  label,
+  canMark,
+  canReview,
+  today,
+  onSaved,
+  defaultOpen,
+}: CellProps & { defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [pending, start] = useTransition();
+  const view = cellView({ queued, cell, today });
+  const { check, server, planned, confirmable, toReview, tone, text, title, noteMark } = view;
+  // rascunho do editor: marca, data e observação, gravadas sozinhas (com espera curta) e ao fechar
+  const [value, setValue] = useState<CheckValue | null>(check?.value ?? null);
+  const [doneOn, setDoneOn] = useState(check?.doneOn ?? "");
+  const [note, setNote] = useState(check?.note ?? "");
+  /** O último conteúdo enviado (ou o que a caixa tinha ao abrir): igual a ele, não se envia de novo. */
+  const [lastSent, setLastSent] = useState(() =>
+    JSON.stringify([check?.value ?? null, check?.doneOn ?? "", check?.note ?? ""]),
+  );
+  const [sentOnce, setSentOnce] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushRef = useRef<() => void>(() => {});
+  const draftDone = value === "na" ? "" : doneOn;
+  const draftKey = JSON.stringify([value, draftDone, note.trim()]);
+  // NÃO com data futura: o banco recusa (só OK ou a data sozinha ficam previstas)
+  const dateError = value === "nao" && draftDone > today ? "NÃO não leva data futura." : null;
+  const unsaved = open && draftKey !== lastSent && !dateError;
+  /**
+   * Grava com debounce: a marca e a data depois de 300 ms (cliques seguidos viram um envio só), a observação 800 ms depois da
+   * última tecla. Fechar o editor grava na hora o que faltar. Cada gravação recarrega a tela do mês, por isso a espera.
+   */
+  useEffect(() => {
+    if (!open || !canMark || !unsaved) return;
+    const [, , sentNote] = JSON.parse(lastSent || '[null,"",""]') as [unknown, string, string];
+    timer.current = setTimeout(() => flushRef.current(), note.trim() !== sentNote ? 800 : 300);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [open, canMark, unsaved, draftKey, note, lastSent]);
   const save = (value: CheckValue | null, nextDone: string, nextNote: string, close = true) => {
     const data = new FormData();
     data.set("taskId", card.task.id);
@@ -509,17 +588,6 @@ function Cell({
     flushRef.current = flush;
   });
 
-  if (!canMark)
-    return (
-      <>
-        <span className={tone} title={title}>
-          {text}
-          {queued && <span className="sr-only">{queuedNote}</span>}
-        </span>
-        {noteMark}
-      </>
-    );
-
   const id = `check-${card.task.id}-${period ?? stageId ?? "u"}-${sectionId ?? associateId ?? "g"}`;
   // clique direito: as marcas sem abrir o editor (data e observação continuam no clique normal)
   const quick: RowActionGroups = [
@@ -560,12 +628,8 @@ function Cell({
           render={
             <button
               type="button"
-              className={cn(
-                tone,
-                "cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ring",
-                pending && "opacity-50",
-              )}
-              aria-label={`${label}: ${text || "sem marca"}${check?.note ? `, ${check.note}` : ""}${queuedNote}`}
+              className={cn(tone, CELL_BUTTON, pending && "opacity-50")}
+              aria-label={cellLabel(label, view)}
               title={title}
             />
           }

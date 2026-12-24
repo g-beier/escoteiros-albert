@@ -1,6 +1,45 @@
 /* Tema, tokens e camada legacy compartilhados com os outros apps: packages/ui/src/theme.css. */
 @import "@geas/ui/theme.css";
 
+/*
+ * Peças que se repetem centenas ou milhares de vezes na mesma página: a lista de classes fica aqui, uma vez, e o elemento
+ * leva um nome curto (as classes repetidas eram metade do HTML do Acompanhamento e da Frequência). As exceções de cada
+ * célula (cor da marca, borda da ponta) continuam como utilitários no elemento e valem sobre estas.
+ */
+/* Botão ⋯ da linha: o mesmo desenho de `Button` ghost `icon-sm` (components/shell/row-actions.tsx). */
+@utility dots-button {
+  @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-xs/relaxed font-medium whitespace-nowrap transition-all outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background aria-expanded:bg-muted aria-expanded:text-foreground pointer-coarse:size-8;
+  & svg {
+    @apply pointer-events-none size-3 shrink-0;
+  }
+}
+/* Grade do acompanhamento das Ações (components/tasks/check-grid.tsx): cabeçalho, célula e botão da caixa. */
+@utility check-head {
+  @apply w-24 max-w-24 min-w-24 border-0 bg-transparent px-1 py-1 text-center align-bottom text-xs leading-tight font-medium uppercase;
+}
+@utility check-box {
+  @apply relative w-24 max-w-24 min-w-24 border-0 border-b border-l border-foreground/30 p-0 text-center;
+}
+@utility check-value {
+  @apply block min-h-7 w-full px-1 py-1 num text-sm font-semibold whitespace-nowrap text-foreground;
+}
+@utility check-button {
+  @apply cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ring;
+}
+/* Grade da Frequência (components/associates/attendance/attendance-grid.tsx): célula, coluna do sábado e símbolo. */
+@utility mark-cell {
+  @apply relative border-0 p-0 text-center text-[11px] font-semibold;
+}
+@utility mark-day {
+  @apply h-7 w-10 max-w-10 min-w-10 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)] shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)];
+}
+@utility mark-day-month {
+  @apply h-7 w-10 max-w-10 min-w-10 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)] shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)];
+}
+@utility mark-symbol {
+  @apply mx-auto flex h-5 w-8 items-center justify-center rounded-sm;
+}
+
 @layer base {
   body {
     -webkit-user-select: none;

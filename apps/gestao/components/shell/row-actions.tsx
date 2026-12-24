@@ -2,7 +2,6 @@
 
 import { cloneElement, Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { IconDots } from "@tabler/icons-react";
-import { Button } from "@geas/ui/components/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -65,7 +64,10 @@ function Items({ groups, kind }: { groups: RowActionGroups; kind: "dropdown" | "
   ));
 }
 
-/** Botão ⋯ com as ações da linha. */
+/**
+ * Botão ⋯ com as ações da linha. O menu só é montado no primeiro uso: numa lista longa são centenas de botões, e o menu
+ * fechado custava dezenas de hooks por linha no servidor e na hidratação.
+ */
 export function RowActionsButton({
   groups,
   label,
@@ -76,14 +78,33 @@ export function RowActionsButton({
   label: string;
   defaultOpen?: boolean;
 }) {
+  const [mounted, setMounted] = useState(Boolean(defaultOpen));
   if (!clean(groups).length) return null;
+  if (!mounted)
+    return (
+      <button
+        type="button"
+        className="dots-button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={false}
+        onClick={() => setMounted(true)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          setMounted(true);
+        }}
+      >
+        <IconDots />
+      </button>
+    );
   return (
-    <DropdownMenu defaultOpen={defaultOpen}>
+    <DropdownMenu defaultOpen>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label={label}>
+          <button type="button" className="dots-button" aria-label={label}>
             <IconDots />
-          </Button>
+          </button>
         }
       />
       <DropdownMenuContent align="end">

@@ -1194,7 +1194,7 @@ const MarkCell = memo(function MarkCell({
       aria-readonly={forecastReadonly || col.locked || undefined}
       title={value.note ?? undefined}
       className={cn(
-        "relative border-0 p-0 text-center text-[11px] font-semibold",
+        "mark-cell",
         className,
         data.off && "bg-[repeating-linear-gradient(135deg,var(--grid)_0_2px,transparent_2px_6px)]",
         forecastReadonly && "bg-muted/25",
@@ -1211,10 +1211,7 @@ const MarkCell = memo(function MarkCell({
       {!data.off &&
         (!col.locked || forecastReadonly !== undefined) &&
         (shown ? (
-          <span
-            className={cn("mx-auto flex h-5 w-8 items-center justify-center rounded-sm", MARK_TONE[shown])}
-            aria-hidden
-          >
+          <span className={cn("mark-symbol", MARK_TONE[shown])} aria-hidden>
             {MARK_TEXT[shown]}
           </span>
         ) : (
@@ -1514,13 +1511,7 @@ const Row = memo(function Row({
           selected={c >= c0 && c <= c1}
           isActive={c === activeCol}
           edges={c >= c0 && c <= c1 ? selEdge | (c === c0 ? EDGE_LEFT : 0) | (c === c1 ? EDGE_RIGHT : 0) : 0}
-          className={cn(
-            "h-7 scroll-mt-16 scroll-mr-36 scroll-ml-[calc(var(--name-w)+1rem)]",
-            YOUTH_COL,
-            col.monthStart
-              ? "shadow-[inset_2px_0_0_var(--grid-strong),inset_0_-1px_0_var(--grid)]"
-              : "shadow-[inset_1px_0_0_var(--grid),inset_0_-1px_0_var(--grid)]",
-          )}
+          className={col.monthStart ? "mark-day-month" : "mark-day"}
         />
       ))}
       <td
