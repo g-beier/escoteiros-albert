@@ -10,6 +10,9 @@ import { categoryLabel, sortCategories } from "@/lib/finance/categories";
 import { categorySellsItems } from "@/lib/finance/sales";
 import { registrationDraft } from "@/lib/finance/registration";
 import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
+import { todayISO } from "@/lib/associates/model";
+import { personColors } from "@/lib/associates/reports";
+import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
 
 export const metadata = { title: "Devedores · GEAS Financeiro" };
@@ -18,12 +21,17 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const { registro } = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const [{ debts, error }, associates, catalogs] = await Promise.all([
+  const [{ debts, error }, associates, catalogs, functions] = await Promise.all([
     fetchDebts(member.db, member.groupId),
     // só tesouraria/administração escolhe o associado; a consulta não recebe a lista
     member.finance.canReview ? listForPicker(member.db, member.groupId) : Promise.resolve([]),
     member.finance.canReview ? entryCatalogs(member.db, member.groupId) : Promise.resolve(null),
+    // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
+    member.finance.canReview && member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
   ]);
+  const colorOf = personColors(functions, todayISO());
+  const debtors = new Set(debts.map((d) => d.associateId));
+  const colors = Object.fromEntries(associates.filter((a) => debtors.has(a.id)).map((a) => [a.id, colorOf(a)]));
   // Rubricas de receita (023): toda dívida diz do que é (mensalidade, lojinha, atividade…).
   const byId = new Map((catalogs?.categories ?? []).map((c) => [c.id, c]));
   const categories = sortCategories(
@@ -66,6 +74,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           key={registration?.associateId}
           registration={registration}
           debts={debts}
+          colors={colors}
           canEdit={member.finance.canReview}
           categories={categories}
           sellIds={sellIds}

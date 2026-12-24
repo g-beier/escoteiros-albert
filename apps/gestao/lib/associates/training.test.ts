@@ -21,7 +21,6 @@ import {
   rowSearchText,
   situationLabel,
   sortLines,
-  sortNeeds,
   stepNeedKey,
   stepValue,
   suggestLine,
@@ -147,7 +146,7 @@ describe("situação e necessidades", () => {
         expect(trackValue(line(kind, null, completed, course))).toBe(value);
       }
   });
-  it("ordena por ramo, dirigente, formador e programa; cursos em texto no fim", () => {
+  it("ordena por ramo, dirigente, formador e programa", () => {
     const lines = [
       line("programa", null, 1),
       line("dirigente", null, 1),
@@ -162,15 +161,6 @@ describe("situação e necessidades", () => {
       "formador",
       "programa",
     ]);
-    const needs = [
-      need("texto b", { title: "EAD B" }),
-      need("cnga", { line: "formador", level: 2 }),
-      need("texto a", { title: "EAD A" }),
-      need("sen ava", { line: "escotista", branch: "senior", level: 3 }),
-      need("sen int", { line: "escotista", branch: "senior", level: 2 }),
-      need("lob ava", { line: "escotista", branch: "lobinho", level: 3 }),
-    ];
-    expect(sortNeeds(needs).map((n) => n.id)).toEqual(["lob ava", "sen int", "sen ava", "cnga", "texto b", "texto a"]);
   });
   it("recusa chaves inválidas", () => {
     expect(parseLineKey("dirigente:lobinho")).toBeNull();
@@ -206,7 +196,6 @@ describe("escolha do nível em duas partes", () => {
     const pre = need("pre", { level: 1 });
     expect(needLabel(pre)).toBe("PRE");
     expect(needColumn(pre)).toBe(1);
-    expect(sortNeeds([need("int", { line: "dirigente", level: 2 }), pre])[0]).toBe(pre);
   });
   it("Intermediário e Avançado pedem a linha/ramo; ECF e cursos nacionais, não", () => {
     expect(stepNeedKey("nivel:2", "")).toBe("");

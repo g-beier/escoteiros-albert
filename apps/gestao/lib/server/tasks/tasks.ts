@@ -1,6 +1,6 @@
 import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import type { Db } from "@/lib/server/db";
-import { isFillColor } from "@/lib/fill-colors";
+import { isFillColor } from "@geas/ui/lib/fill-colors";
 import { one, rows, rpc, where } from "@/lib/server/pg/db";
 import { toParts, type PartRow } from "@/lib/server/tasks/events";
 import {

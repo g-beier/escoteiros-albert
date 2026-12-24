@@ -1,5 +1,5 @@
 import { statusLabels as trainingStatusLabels } from "@/lib/associates/training";
-import { FILL_COLOR_LABELS } from "@/lib/fill-colors";
+import { FILL_COLOR_LABELS } from "@geas/ui/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { ENROLLMENT_CHECK_LABELS, enrollmentFlowLabels, enrollmentOriginLabels } from "@/lib/associates/enrollment";
 import { directorateLabels, statusLabels } from "@/lib/associates/controls";

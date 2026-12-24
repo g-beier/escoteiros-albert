@@ -1,7 +1,7 @@
 "use server";
 
 import { tasksListHref } from "@/lib/last-list";
-import { isFillColor } from "@/lib/fill-colors";
+import { isFillColor } from "@geas/ui/lib/fill-colors";
 import { isHomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { isDirectorate } from "@/lib/associates/controls";
 import { revalidatePath } from "next/cache";

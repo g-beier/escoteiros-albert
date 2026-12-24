@@ -90,7 +90,7 @@ export function ForecastTable({
           adults={adults}
           courses={courses}
           today={today}
-          firstNeeds={open.needIds}
+          courseNeeds={open.needIds}
           open
           onOpenChange={close}
         />

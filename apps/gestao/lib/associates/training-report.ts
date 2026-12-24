@@ -1,7 +1,7 @@
 import { shortPersonName, upperCaseName } from "@geas/ui/lib/text";
 import { formatCents, dateBR, monthYearBR } from "@/lib/format";
 import { monthTitle } from "@/lib/tasks/dates";
-import type { ScoutBranch } from "./model";
+import { refColor } from "./training-colors";
 import {
   courseDates,
   groupByAdvisor,
@@ -31,7 +31,7 @@ export type AdultReportRow = {
   name: string;
   /** Avisos do APF desta pessoa (sem "sem APF", que é a própria faixa). */
   issues: string[];
-  lines: { label: string; situation: string; branch: ScoutBranch | null }[];
+  lines: { label: string; situation: string; color: string }[];
   /** Preliminar, Intermediário, Avançado e outros (cursos), como nas colunas da planilha. */
   needs: ReportNeed[][];
 };
@@ -127,7 +127,7 @@ export function buildTrainingReport({
         id: adult.id,
         name: upperCaseName(adult.name),
         issues: issues.filter((issue) => !lacksAdvisor([issue])).map((issue) => issueLabels[issue]),
-        lines: adult.lines.map((l) => ({ label: lineLabel(l), situation: situationLabel(l), branch: l.branch })),
+        lines: adult.lines.map((l) => ({ label: lineLabel(l), situation: situationLabel(l), color: refColor(l) })),
         needs: [1, 2, 3, 0].map((column) =>
           adult.needs
             .filter((need) => needColumn(need) === column)

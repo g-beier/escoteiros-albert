@@ -33,11 +33,10 @@ import { BAND_GRAY, BRANCH_COLORS, ROLE_COLORS } from "@/lib/associates/reports"
 /** Coluna em branco de controle (e de contagem nos cabeçalhos). */
 const CHECK = 18 * MM;
 const NAME_FIT = 34;
-const BOARD_PURPLE = "#B1A3CF";
-const TOTALS_BLUE = "#BBDDFB";
-const OTHERS_ORANGE = ROLE_COLORS.honorifico;
+const BOARD_FILL = ROLE_COLORS.dirigente;
+const OTHERS_FILL = ROLE_COLORS.colaborador;
 /** Familiar que também é associado (inclusive escotista). */
-const ASSOCIATE_BLUE = TOTALS_BLUE;
+const ASSOCIATE_BLUE = "#BBDDFB";
 const SEE = 18 * MM;
 const YOUTH_SHARE = "42%";
 
@@ -226,7 +225,7 @@ function Totalization({ doc }: { doc: Doc10 }) {
         <View
           style={{
             minHeight: ROW_HEIGHT,
-            backgroundColor: TOTALS_BLUE,
+            backgroundColor: BAND_GRAY,
             borderBottomWidth: LINE,
             borderColor: "#000",
             justifyContent: "center",
@@ -382,11 +381,11 @@ export function Doc10Report({
           {/* totais, diretoria e outros: um bloco só, depois da última seção ou inteiro na página seguinte (sem caixa solta) */}
           <View wrap={false}>
             <TotalBox half rows={[["TOTAL ESCOTISTAS", doc.totalScouters]]} />
-            <TwoColumnList title="Diretoria" fill={BOARD_PURPLE} people={doc.board} />
+            <TwoColumnList title="Diretoria" fill={BOARD_FILL} people={doc.board} />
             <TotalBox half rows={[["TOTAL DIRETORES", doc.totalDirectors]]} />
             <Totalization doc={doc} />
             <TotalBox rows={[["TOTAL BÁSICO", doc.basic]]} />
-            <TwoColumnList title="Outros" fill={OTHERS_ORANGE} people={doc.others} />
+            <TwoColumnList title="Outros" fill={OTHERS_FILL} people={doc.others} />
             <TotalBox half rows={[["TOTAL OUTROS", doc.totalOthers]]} />
             <TotalBox
               rows={[

@@ -7,13 +7,13 @@ import {
   FILL_COLOR_HEX as AREA_COLOR_FILL,
   FILL_COLOR_LABELS as AREA_COLOR_LABELS,
   FILL_COLORS as AREA_COLORS,
-} from "@/lib/fill-colors";
+} from "@geas/ui/lib/fill-colors";
 
 /**
- * Cor (paleta de `lib/fill-colors.ts`: área das Ações, linha Grupo, divisão do Inventário) como amostras que se comportam como radio (setas mudam a escolha, Tab entra e sai
+ * Cor (paleta de `@geas/ui/lib/fill-colors`: área das Ações, linha Grupo, divisão do Inventário) como amostras que se comportam como radio (setas mudam a escolha, Tab entra e sai
  * do grupo), no celular, caixas de 44px em duas linhas que ocupam a largura toda; no computador, uma linha de círculos
- * de 24px, cabendo ao lado de outro campo. A ordem segue a dos ramos (amarelo, verde, grená, vermelho), depois azul, lilás, laranja e
- * cinza. `automatic` acrescenta, no início, um círculo de valor vazio ("Do ramo" nas áreas de seção, "Da divisão de
+ * de 24px, cabendo ao lado de outro campo. A ordem segue a dos ramos (amarelo, verde, grená, vermelho), depois azul, lilás, areia,
+ * laranja e cinza. `automatic` acrescenta, no início, um círculo de valor vazio ("Do ramo" nas áreas de seção, "Da divisão de
  * cima" nas divisões), pintado com a cor que vale sem escolha.
  */
 export function ColorSwatches({

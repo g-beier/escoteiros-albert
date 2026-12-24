@@ -27,7 +27,8 @@ export const courseOptions = (courses: TrainingCourse[], today: string, keep: st
       value: c.id,
       label: c.title,
       detail: [courseDates(c), c.location].filter(Boolean).join(" · "),
-      chip: `${shortTitle(c)} (${courseDates(c)})`,
+      chip: shortTitle(c),
+      chipDetail: courseDates(c),
       keywords: c.short ?? undefined,
     }));
 /** Deste mês até o fim do ano que vem, mais o já gravado. */
@@ -71,7 +72,7 @@ export function NeedMonthField({
       id={id}
       name={name}
       label={follow ? "Acompanhar desde" : "Mês"}
-      className="min-w-0 grid-cols-[minmax(0,1fr)]"
+      className="col-span-full min-w-0 grid-cols-[minmax(0,1fr)]"
       hint={
         follow
           ? chosen.some((c) => c.registrationUntil)
@@ -82,6 +83,7 @@ export function NeedMonthField({
     >
       <OptionSelect
         id={id}
+        className="sm:w-62"
         value={value}
         emptyLabel={auto ? `Automático (${monthYearBR(auto.from)})` : "Sem mês"}
         options={follow ? options.filter((o) => o.value <= monthOf(follow.limit)) : options}
@@ -142,6 +144,7 @@ export function PlanDialog({
           options={courseOptions(courses, today, linked)}
           defaultValue={linked}
           placeholder="Buscar curso…"
+          stacked
           onChange={setSelected}
         />
       </Field>

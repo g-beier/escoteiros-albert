@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { AssociateFunction, FunctionKind } from "./controls";
 import {
   BRANCH_COLORS,
   colorLegend,
   NO_COLOR,
+  ELECTED_COLOR,
   personColor,
+  personColors,
   reportBySlug,
   reportFilename,
   reportFooterName,
@@ -46,6 +49,37 @@ describe("relatórios", () => {
     expect(personColor({ branch: "adulto", functions: ["honorifico", "dirigente"] })).toBe(ROLE_COLORS.dirigente);
     expect(personColor({ branch: "adulto", functions: ["comissao_fiscal"] })).toBe(ROLE_COLORS.comissao_fiscal);
     expect(personColor({ branch: "adulto" })).toBe(NO_COLOR);
+    expect(personColor({ branch: "adulto", functions: ["dirigente"], elected: true })).toBe(ELECTED_COLOR);
+  });
+
+  it("cor de cada associado pelas funções ativas na data", () => {
+    const fn = (associate_id: string, kind: FunctionKind, extra: Partial<AssociateFunction> = {}) => ({
+      id: `${associate_id}-${kind}`,
+      associate_id,
+      kind,
+      title: null,
+      started_on: null,
+      ended_on: null,
+      section_id: null,
+      section: null,
+      ...extra,
+    });
+    const colorOf = personColors(
+      [
+        fn("eva", "dirigente", { elected: true }),
+        fn("rui", "dirigente"),
+        fn("ex", "dirigente", { elected: true, ended_on: "2026-01-01" }),
+        fn("ana", "dirigente", { elected: true }),
+        fn("ana", "escotista", { section_id: "s1", section_branch: "senior" }),
+      ],
+      "2026-12-23",
+    );
+    const adult = (id: string) => colorOf({ id, branch: "adulto" });
+    expect(adult("eva")).toBe(ELECTED_COLOR);
+    expect(adult("rui")).toBe(ROLE_COLORS.dirigente);
+    expect(adult("ex")).toBe(NO_COLOR);
+    expect(adult("ana")).toBe(BRANCH_COLORS.senior);
+    expect(colorOf({ id: "lia", branch: "filhote" })).toBe(BRANCH_COLORS.filhote);
   });
 
   it("divide em duas colunas pelo peso, na ordem", () => {

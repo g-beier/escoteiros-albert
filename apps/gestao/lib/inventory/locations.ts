@@ -1,4 +1,4 @@
-import type { FillColor } from "@/lib/fill-colors";
+import type { FillColor } from "@geas/ui/lib/fill-colors";
 import type { Option } from "@geas/ui/components/option-controls";
 
 // Divisões em árvore (inventory_location_paths), na ordem escolhida pelo gestor (034).

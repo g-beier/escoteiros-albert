@@ -20,7 +20,7 @@ import {
   responsibleOptions,
 } from "@/components/tasks/fields";
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
-import { ColorSwatches } from "@/components/shell/color-swatches";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {

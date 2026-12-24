@@ -4,6 +4,7 @@
 
 import type { AssociateFunction } from "./controls";
 import { SCOUT_BRANCHES, type AssociateProfile, type ScoutBranch } from "./model";
+import { personColors } from "./reports";
 import {
   expectedBranch,
   lifeBranchColor,
@@ -45,6 +46,7 @@ export function buildLifeReport({
   today: string;
 }): LifeReport {
   const functionsOf = Map.groupBy(functions, (fn) => fn.associate_id);
+  const colorOf = personColors(functions, today);
   const rows = associates
     .filter((a) => a.active)
     .flatMap((a): LifeReportRow[] => {
@@ -69,7 +71,8 @@ export function buildLifeReport({
         {
           id: a.id,
           name: a.name,
-          color: current ? lifeBranchColor(current) : "#FFFFFF",
+          // quem não conta hoje (honorífico, colaborador…) leva a cor da função
+          color: current ? lifeBranchColor(current) : colorOf(a),
           promiseDate: a.promise_date,
           stars: summary.byBranch,
           total: summary.years,

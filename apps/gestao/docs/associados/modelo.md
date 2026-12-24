@@ -165,7 +165,8 @@ seguidas ou 5 no ano. O OK dado na grade faz as faltas até ali deixarem de cont
 - **Níveis**: escotista (por ramo) e dirigente têm Preliminar, Intermediário e Avançado; formador de adultos tem ECF
   (Encontro de Capacitação de Formadores), CNGA-1 e CNGA-2; programa educativo tem CNGPE-1 e CNGPE-2. A escolha é em
   duas partes: o nível e, só em Intermediário e Avançado, a linha/ramo (`LEVEL_STEPS`). O Preliminar a
-  concluir é um só para todas as linhas (`line` nula na necessidade).
+  concluir é um só para todas as linhas (`line` nula na necessidade). A ordem das necessidades é a escolhida no
+  diálogo do adulto (`training_needs.position`), nunca recalculada.
 - **Previsão**: não tem cadastro próprio. A necessidade guarda o mês (`training_needs.month`) e os cursos que a atendem
   (`training_need_events`, em ordem); o passo é deduzido (`planRows`): vários cursos em aberto = escolher, até o fim das
   inscrições (ou o início) do primeiro; um = o curso, com Inscrito e Realizado (`training_participations`); nenhum =
@@ -200,8 +201,12 @@ Os documentos do grupo (Doc 10, 13, 14, 22…) saem em PDF pelo botão **Relató
 (diálogo), com um layout comum: A4
 retrato, fonte Outfit, cabeçalho (rosto do Albert Schweitzer, UEB/Região RS, nome do grupo, logo da WOSM e o título
 entre duas linhas roxas) e rodapé ("Documento N - Título" e "Atualizado em: mês/aa", data da emissão) em toda página.
-Cores: Lobinho amarelo, Escoteiro verde, Sênior rosa, Pioneiro `#FF8B8B`, Dirigente azul, Honorífico e Comissão
-fiscal laranja; o escotista leva a cor do ramo da sua seção. Disponíveis: **Doc 10 – Lista simples de efetivo**, **Doc 13 – Controle de idade dos jovens** (por seção, inclusive
+Cores (tons em `packages/ui/src/lib/fill-colors.ts`): Filhote laranja, Lobinho amarelo, Escoteiro verde, Sênior grená, Pioneiro
+vermelho, Diretor eleito azul forte, Diretor nomeado azul, Comissão fiscal azul claro, Honorífico lilás, outros adultos
+areia; o escotista leva a cor do ramo da sua seção. As telas mostram a mesma cor numa barra à esquerda do nome;
+familiares não têm cor, porque podem ser de jovens de vários ramos. No Doc 14a, diretoria e comissão fiscal têm um azul só;
+no Doc 14b, todo adulto que conta é azul e os demais levam a cor da função; no Doc 19, formador e programa usam a de
+outros adultos. Disponíveis: **Doc 10 – Lista simples de efetivo**, **Doc 13 – Controle de idade dos jovens** (por seção, inclusive
 as vazias, do mais novo ao mais velho: nascimento, idade em anos e meses e período de transição, em negrito quando já
 vigente) e **Doc 14a – Datas de promessa** (por mês da promessa, por dia,
 ano e nome, data curta "17/1/26" e cor do ramo ou função; na página seguinte, "Sem promessa": ativos sem data

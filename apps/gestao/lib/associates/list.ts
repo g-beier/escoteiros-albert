@@ -1,4 +1,4 @@
-import { FUNCTION_KINDS, functionKindLabels, type FunctionKind } from "./controls";
+import { FUNCTION_KINDS, functionKindText, type FunctionKind } from "./controls";
 import { ALL_SCOUT_BRANCHES, branchLabels, type AssociateProfile, type ScoutBranch } from "./model";
 
 // Lista de associados (/associados): uma tabela só. Cada linha traz os vínculos da pessoa separados (ramo, seções,
@@ -14,12 +14,15 @@ export type ListRow = {
   patrol: string | null;
   /** Funções ativas do adulto, na ordem de `FUNCTION_KINDS`. */
   functions: FunctionKind[];
+  /** Diretor eleito. */
+  elected: boolean;
 };
 
 export function listRows(
   associates: AssociateProfile[],
   kinds: Map<string, Set<FunctionKind>>,
   scouterOf: Map<string, string[]>,
+  elected: ReadonlySet<string> = new Set(),
 ): ListRow[] {
   return associates.map((associate) => {
     const own = kinds.get(associate.id);
@@ -34,6 +37,7 @@ export function listRows(
             : [],
       patrol: associate.branch === "adulto" ? null : associate.patrol,
       functions: own ? FUNCTION_KINDS.filter((kind) => own.has(kind)) : [],
+      elected: elected.has(associate.id),
     };
   });
 }
@@ -68,7 +72,7 @@ export const rowSearchText = (row: ListRow) =>
     branchLabels[row.branch],
     ...row.sections,
     row.patrol,
-    ...row.functions.map((kind) => functionKindLabels[kind]),
+    ...row.functions.map((kind) => functionKindText(kind, row.elected)),
   ]
     .filter(Boolean)
     .join(" ");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILL_COLOR_HEX } from "@/lib/fill-colors";
+import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { BRANCH_COLORS, ROLE_COLORS } from "./reports";
 import type { TrainingLine, TrainingNeed } from "./training";
 import { linesColor, needsColor } from "./training-colors";

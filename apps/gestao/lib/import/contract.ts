@@ -294,7 +294,7 @@ export const BOOKING_STATUS_CHOICES: readonly Choice[] = [
   { value: "confirmado", label: "confirmado", aliases: ["confirmada"] },
 ];
 
-/** Cores da paleta (`lib/fill-colors.ts`), pelo nome sem acento; o acento também vale. */
+/** Cores da paleta (`@geas/ui/lib/fill-colors`), pelo nome sem acento; o acento também vale. */
 export const FILL_COLOR_CHOICES: readonly Choice[] = [
   { value: "amarelo", label: "amarelo" },
   { value: "verde", label: "verde" },
@@ -302,6 +302,7 @@ export const FILL_COLOR_CHOICES: readonly Choice[] = [
   { value: "vermelho", label: "vermelho" },
   { value: "azul", label: "azul" },
   { value: "lilas", label: "lilas", aliases: ["lilás"] },
+  { value: "areia", label: "areia" },
   { value: "laranja", label: "laranja" },
   { value: "cinza", label: "cinza" },
 ];
@@ -1452,7 +1453,7 @@ export const FILES: readonly FileSpec[] = [
         key: "color",
         header: "cor",
         type: text(20),
-        help: "Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = a da divisão de cima.",
+        help: "Cor do título na folha de conferência: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = a da divisão de cima.",
         example: "azul",
       },
     ],
@@ -2881,7 +2882,7 @@ export const FILES: readonly FileSpec[] = [
         key: "color",
         header: "cor",
         type: text(20),
-        help: "Cor: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza (vazio = do ramo, nas áreas de seção).",
+        help: "Cor: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza (vazio = do ramo, nas áreas de seção).",
         example: "azul",
       },
       {
@@ -3101,7 +3102,7 @@ export const FILES: readonly FileSpec[] = [
         key: "color",
         header: "cor",
         type: list(FILL_COLOR_CHOICES),
-        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
+        help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
         example: "",
       },
     ],

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { isFillColor } from "@/lib/fill-colors";
+import { isFillColor } from "@geas/ui/lib/fill-colors";
 import type { DropPlace } from "@/lib/inventory/locations";
 import * as locations from "@/lib/server/inventory/locations";
 import { inventoryEditorOrError } from "@/lib/server/session";

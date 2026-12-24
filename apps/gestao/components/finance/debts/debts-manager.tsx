@@ -20,6 +20,7 @@ import {
 } from "@tabler/icons-react";
 import { createDebtLines } from "@/app/actions";
 import { deleteDebt, setDebtAgreement, updateDebtLine } from "@/app/(financeiro)/financeiro/mensalidades/actions";
+import { personBar } from "@geas/ui/lib/person-bar";
 import { SaleItemsEditor, itemDraftsTotal, type SaleItemDraft } from "@/components/finance/entries/sale-items";
 import { centsToInput, dateBR, money } from "@/lib/format";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
@@ -92,6 +93,7 @@ export function DebtsManager({
   sellIds,
   saleLots,
   registration,
+  colors = {},
 }: {
   debts: Debt[];
   canEdit: boolean;
@@ -100,6 +102,8 @@ export function DebtsManager({
   sellIds: string[];
   saleLots: SaleLot[];
   registration?: RegistrationDraft;
+  /** Cor de cada associado (`personColors`), só para quem vê os nomes. */
+  colors?: Record<string, string>;
 }) {
   const [showPaid, setShowPaid] = useState(false);
   const router = useRouter();
@@ -208,6 +212,7 @@ export function DebtsManager({
                   <Fragment key={group.key}>
                     <AccountRow
                       group={group}
+                      color={group.associateId ? colors[group.associateId] : undefined}
                       canEdit={canEdit}
                       open={expanded.has(group.key)}
                       onToggle={() => toggle(group.key)}
@@ -310,6 +315,7 @@ export function DebtsManager({
 /** Linha da conta (accordion): associado ou "Devedor N", quantas dívidas, acordo e totais; clicar abre as linhas. */
 function AccountRow({
   group,
+  color,
   canEdit,
   open,
   onToggle,
@@ -317,12 +323,14 @@ function AccountRow({
   onAgreement,
 }: {
   group: DebtorGroup;
+  color?: string;
   canEdit: boolean;
   open: boolean;
   onToggle: () => void;
   onAdd: () => void;
   onAgreement: () => void;
 }) {
+  const bar = personBar(color);
   const status: DebtStatus = group.openCents === 0 ? "quitada" : group.paidCents > 0 ? "parcial" : "aberta";
   const actions: RowActionGroups =
     canEdit && group.associateId
@@ -360,7 +368,7 @@ function AccountRow({
       groups={actions}
       render={<TableRow className={cn("bg-muted/40 hover:bg-muted", open && "bg-muted")} />}
     >
-      <TableHead scope="rowgroup" colSpan={2} className="h-auto p-0 font-normal">
+      <TableHead scope="rowgroup" colSpan={2} style={bar.style} className={cn("h-auto p-0 font-normal", bar.className)}>
         <button
           type="button"
           aria-expanded={open}

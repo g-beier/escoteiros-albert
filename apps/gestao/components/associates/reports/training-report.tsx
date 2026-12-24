@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { LINE, PENDING_RED } from "@/components/reports/blocks";
 import { MM, ReportDocument } from "@/components/reports/report-document";
-import { BAND_GRAY, BRANCH_COLORS } from "@/lib/associates/reports";
+import { BAND_GRAY } from "@/lib/associates/reports";
 import type { TrainingReport } from "@/lib/associates/training-report";
 
 // Doc 19 em PDF (conteúdo em lib/associates/training-report.ts): A4 paisagem, três partes: necessidades (por APF, com
@@ -37,9 +37,10 @@ const styles = StyleSheet.create({
   head: { fontSize: 8, fontWeight: 700, textTransform: "uppercase" },
   done: { fontSize: 8, color: MUTED_TEXT, textDecoration: "line-through" },
   right: { textAlign: "right" },
+  center: { textAlign: "center" },
 });
 
-type Column = { width?: number; flex?: number };
+type Column = { width?: number; flex?: number; center?: boolean };
 const box = (column: Column) => (column.width ? { width: column.width } : { flex: column.flex ?? 1 });
 
 function PdfCell({ column, fill, children }: { column: Column; fill?: string; children?: ReactNode }) {
@@ -50,7 +51,7 @@ function Head({ columns }: { columns: (Column & { label: string })[] }) {
     <View style={[styles.row, { marginTop: 0 }]} fixed>
       {columns.map((column) => (
         <PdfCell key={column.label} column={column}>
-          <Text style={styles.head}>{column.label}</Text>
+          <Text style={[styles.head, column.center ? styles.center : {}]}>{column.label}</Text>
         </PdfCell>
       ))}
     </View>
@@ -75,12 +76,12 @@ function BandRow({ title, info }: { title: string; info?: string | null }) {
 
 // Larguras fixas (267 mm no total): com flex, o cabeçalho e as linhas não se alinham quando o conteúdo difere.
 const ADULT_COLUMNS = [
-  { label: "Adulto", width: 62 * MM },
-  { label: "Linha/ramo e situação", width: 53 * MM },
-  { label: "Preliminar", width: 36 * MM },
-  { label: "Intermediário", width: 36 * MM },
-  { label: "Avançado", width: 36 * MM },
-  { label: "Outros", width: 44 * MM },
+  { label: "Adulto", width: 78 * MM },
+  { label: "Linha/ramo e situação", width: 63 * MM },
+  { label: "Preliminar", width: 28 * MM, center: true },
+  { label: "Intermediário", width: 28 * MM, center: true },
+  { label: "Avançado", width: 28 * MM, center: true },
+  { label: "Outros", width: 42 * MM, center: true },
 ];
 function AdultsPart({ doc }: { doc: TrainingReport }) {
   return (
@@ -104,17 +105,11 @@ function AdultsPart({ doc }: { doc: TrainingReport }) {
                   ))}
                 </PdfCell>
                 <View style={[box(ADULT_COLUMNS[1])]}>
-                  {(adult.lines.length ? adult.lines : [{ label: "", situation: "Sem registro", branch: null }]).map(
+                  {(adult.lines.length ? adult.lines : [{ label: "", situation: "Sem registro", color: "" }]).map(
                     (line, index) => (
                       <View
                         key={index}
-                        style={[
-                          styles.cell,
-                          { flexGrow: 1 },
-                          line.branch && line.branch !== "adulto"
-                            ? { backgroundColor: BRANCH_COLORS[line.branch] }
-                            : {},
-                        ]}
+                        style={[styles.cell, { flexGrow: 1 }, line.color ? { backgroundColor: line.color } : {}]}
                       >
                         {line.label !== "" && <Text style={styles.text}>{line.label}</Text>}
                         <Text style={line.label ? styles.strong : styles.small}>{line.situation}</Text>
@@ -125,7 +120,7 @@ function AdultsPart({ doc }: { doc: TrainingReport }) {
                 {adult.needs.map((needs, index) => (
                   <PdfCell key={index} column={ADULT_COLUMNS[index + 2]}>
                     {needs.map((need, position) => (
-                      <Text key={position} style={need.done ? styles.done : styles.text}>
+                      <Text key={position} style={[need.done ? styles.done : styles.text, styles.center]}>
                         {need.text}
                       </Text>
                     ))}

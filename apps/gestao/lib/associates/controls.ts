@@ -169,6 +169,18 @@ export function activeFunctionKinds(functions: AssociateFunction[], on: string):
   return kinds;
 }
 
+/** Diretores com função de eleito ativa (ids). */
+export const electedDirectors = (functions: AssociateFunction[], on: string): Set<string> =>
+  new Set(
+    functions
+      .filter((fn) => fn.kind === "dirigente" && fn.elected && isFunctionActive(fn, on))
+      .map((fn) => fn.associate_id),
+  );
+
+/** Nome do tipo de função; o do diretor diz se é eleito ou nomeado. */
+export const functionKindText = (kind: FunctionKind, elected: boolean) =>
+  kind === "dirigente" ? `${functionKindLabels.dirigente} ${elected ? "eleito" : "nomeado"}` : functionKindLabels[kind];
+
 /** Seções em que cada associado é escotista hoje (id → nomes, sem repetir, na ordem dos ramos). */
 export function scouterSections(functions: AssociateFunction[], on: string): Map<string, string[]> {
   const sections = new Map<string, Map<string, ScoutBranch | null | undefined>>();
@@ -463,6 +475,8 @@ export type MatrixPerson = {
   search?: string;
   relative?: boolean;
   relativeRole?: string;
+  /** Cor da pessoa (`personColor`); familiar não tem: pode ser de jovens de vários ramos. */
+  color?: string;
 };
 export type MatrixCell = { status: CellStatus; applies: boolean; row?: ControlStatusRow };
 

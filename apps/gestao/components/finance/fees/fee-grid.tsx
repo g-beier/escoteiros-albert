@@ -17,6 +17,7 @@ import {
   setFeeRecord,
   undoFeeSuggestions,
 } from "@/app/(financeiro)/financeiro/mensalidades/actions";
+import { personBar } from "@geas/ui/lib/person-bar";
 import { FilterOptionsProvider, type FilterOption } from "@/components/finance/entries/filter-options";
 import { MultiFilter } from "@/components/finance/entries/multi-filter";
 import { OptionSelect } from "@geas/ui/components/option-controls";
@@ -87,6 +88,7 @@ export function FeeGrid({
   splitsByAssociate,
   payers = {},
   siblingPrices = {},
+  colors = {},
   canEdit,
   canSeeAssociates = false,
   price,
@@ -102,6 +104,8 @@ export function FeeGrid({
   payers?: Record<string, FeePayer>;
   /** Valor com desconto de irmão por associado (070). */
   siblingPrices?: Record<string, SiblingPrice>;
+  /** Cor de cada associado (`personColors`): barra ao lado do nome. */
+  colors?: Record<string, string>;
   canEdit: boolean;
   /** Quem vê o Associados ganha "Ver associado" no menu da linha. */
   canSeeAssociates?: boolean;
@@ -518,6 +522,7 @@ export function FeeGrid({
               splitsByAssociate={splitsByAssociate}
               individualPrices={individualPrices}
               siblingPrices={siblingPrices}
+              colors={colors}
               received={amounts.byAssociate}
               balances={balances}
               onChange={change}
@@ -682,10 +687,11 @@ function FeeBody({
     splitsByAssociate: Record<string, FeeSplit[]>;
     individualPrices: Record<string, { monthlyCents: number; reason: string }>;
     siblingPrices: Record<string, SiblingPrice>;
+    colors: Record<string, string>;
     received: Record<string, number>;
     balances: Map<string, FeeBalance>;
   }) {
-  const { splitsByAssociate, individualPrices, siblingPrices, received, balances, onToggle, ...rest } = props;
+  const { splitsByAssociate, individualPrices, siblingPrices, colors, received, balances, onToggle, ...rest } = props;
   const virtual = lines.length >= VIRTUALIZE_FROM;
   // as linhas começam abaixo do cabeçalho fixo, dentro da área que rola
   const [headHeight, setHeadHeight] = useState(36);
@@ -750,6 +756,7 @@ function FeeBody({
             splits={splitsByAssociate[id] ?? NO_SPLITS}
             individualPrice={individualPrices[id]}
             siblingPrice={siblingPrices[id]}
+            color={colors[id]}
             receivedCents={received[id]}
             balance={balances.get(id)}
           />
@@ -826,6 +833,7 @@ type LineProps = Positioned & {
   splits: FeeSplit[];
   individualPrice?: { monthlyCents: number; reason: string };
   siblingPrice?: SiblingPrice;
+  color?: string;
   receivedCents?: number;
   balance?: FeeBalance;
   onChange: (row: FeeRow, month: number, value: CellChange) => Promise<void>;
@@ -846,11 +854,13 @@ const FeeLine = memo(function FeeLine({
   splits,
   individualPrice,
   siblingPrice,
+  color,
   receivedCents,
   balance,
   onChange,
   onAction,
 }: LineProps) {
+  const bar = personBar(color);
   const exempt = Boolean(row.exemption);
   const states = row.cells.map((cell, i) => optimistic[`${row.associate.id}:${FEE_MONTHS[i]}`] ?? cell.state);
   const paid = states.filter((state) => state === "pago").length;
@@ -866,7 +876,11 @@ const FeeLine = memo(function FeeLine({
     >
       <th
         scope="row"
-        className="sticky left-0 bg-card px-3 py-1.5 text-right tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent"
+        style={bar.style}
+        className={cn(
+          "sticky left-0 bg-card px-3 py-1.5 text-right tracking-normal normal-case group-hover/row:bg-accent group-has-[[aria-expanded=true]]/row:bg-accent",
+          bar.className,
+        )}
       >
         <span
           className={cn("block truncate text-sm font-semibold", exempt ? "text-muted-foreground" : "text-foreground")}

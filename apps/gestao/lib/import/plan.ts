@@ -1,5 +1,5 @@
 import { NEW_AREA_PREFIX } from "@/lib/import/task-responsibles";
-import { FILL_COLORS, isFillColor } from "@/lib/fill-colors";
+import { FILL_COLORS, isFillColor } from "@geas/ui/lib/fill-colors";
 import {
   planTaskAreas,
   planTaskBookings,

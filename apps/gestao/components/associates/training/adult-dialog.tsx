@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { IconCalendarEvent, IconPlus, IconX } from "@tabler/icons-react";
+import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { Checkbox } from "@geas/ui/components/checkbox";
 import { Label } from "@geas/ui/components/label";
 import { CreatableCombobox, OptionCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import { Textarea } from "@geas/ui/components/textarea";
+import { DROP_CLASS, DragHandle, useTreeDrag } from "@geas/ui/components/tree-drag";
 import { upperCaseName } from "@geas/ui/lib/text";
+import { cn } from "@geas/ui/lib/utils";
 import { saveTrainingAdult } from "@/app/(associados)/associados/formacao/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { Field, MultiPicker } from "@/components/tasks/fields";
@@ -69,8 +72,8 @@ const planSummary = ({ month, events }: NeedDraft) =>
 
 /**
  * Necessidades: um nível (e a linha/ramo, quando o nível tem mais de uma) ou o nome de um curso escrito à mão; "Já
- * realizado" risca, sem apagar. "Cursos e mês" abre com quais cursos ela é atendida e quando acompanhar. `lines` =
- * situação da pessoa, para sugerir a linha/ramo; `first` = ids das que vêm antes (as do curso que acabou de acontecer).
+ * realizado" risca, sem apagar. A ordem se muda pela alça (mouse, toque ou ↑/↓). "Cursos e mês" abre com quais cursos ela é atendida e quando acompanhar. `lines` =
+ * situação da pessoa, para sugerir a linha/ramo; `highlighted` = ids das do curso que acabou de acontecer.
  */
 function NeedsEditor({
   defaultValue,
@@ -78,18 +81,16 @@ function NeedsEditor({
   lines,
   courses,
   today,
-  first,
+  highlighted,
 }: {
   defaultValue: TrainingNeed[];
   titles: string[];
   lines: TrainingLine[];
   courses: TrainingCourse[];
   today: string;
-  first: string[];
+  highlighted: string[];
 }) {
-  const [needs, setNeeds] = useState<NeedDraft[]>(() =>
-    [...defaultValue].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).map(toDraft),
-  );
+  const [needs, setNeeds] = useState<NeedDraft[]>(() => defaultValue.map(toDraft));
   const [planning, setPlanning] = useState<string | null>(null);
   const update = (id: string, changes: Partial<NeedDraft>) =>
     setNeeds((list) => list.map((n) => (n.id === id ? { ...n, ...changes } : n)));
@@ -97,6 +98,22 @@ function NeedsEditor({
     ...LEVEL_STEPS.map(({ value, label, detail }) => ({ value, label, detail })),
     ...titles.map((title) => ({ value: `t:${title}`, label: title })),
   ];
+  const drag = useTreeDrag({
+    flat: true,
+    touch: true,
+    order: needs.map((n) => n.id),
+    labelOf: (id) => `necessidade ${needs.findIndex((n) => n.id === id) + 1}`,
+    // "Cursos e mês" aberto tem as próprias linhas: só outra necessidade é destino
+    dropError: (id, target) => (id !== target && needs.some((n) => n.id === target) ? null : ""),
+    onDrop: (id, target, place) =>
+      setNeeds((list) => {
+        const moving = list.find((n) => n.id === id);
+        if (!moving) return list;
+        const rest = list.filter((n) => n.id !== id);
+        const at = rest.findIndex((n) => n.id === target) + (place === "after" ? 1 : 0);
+        return rest.toSpliced(at, 0, moving);
+      }),
+  });
   return (
     <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0 sm:col-span-2">
       <legend className="mb-1.5 p-0 text-xs font-medium">Necessidades</legend>
@@ -116,101 +133,118 @@ function NeedsEditor({
           })),
         )}
       />
-      {needs.map((need, index) => (
-        <div
-          key={need.id}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-        >
-          <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <CreatableCombobox
-              aria-label={`Necessidade ${index + 1}`}
-              placeholder="Nível ou nome do curso"
-              createLabel="Usar"
-              className={stepOf(need.step)?.needsLine ? undefined : "sm:col-span-2"}
-              options={options}
-              value={need.step || (titles.includes(need.title) ? `t:${need.title}` : "")}
-              text={need.step || titles.includes(need.title) ? "" : need.title}
-              onChange={({ value, text }) =>
-                update(
-                  need.id,
-                  value.startsWith("t:")
-                    ? { step: "", line: "", title: value.slice(2) }
-                    : value
-                      ? { step: value, line: nextLine(lines, value, need.line), title: "" }
-                      : { step: "", line: "", title: text },
-                )
-              }
-            />
-            {stepOf(need.step)?.needsLine && (
-              <OptionSelect
-                aria-label={`Linha/ramo da necessidade ${index + 1}`}
-                placeholder="Linha/ramo"
-                value={need.line}
-                onValueChange={(line) => update(need.id, { line })}
-                options={LINE_OPTIONS}
-              />
+      {needs.map((need, index) => {
+        const drop = drag.dropFor(need.id);
+        return (
+          <div
+            key={need.id}
+            {...drag.rowProps(need.id)}
+            className={cn(
+              "flex items-start gap-1 rounded-md bg-popover",
+              drag.dragKey === need.id && "opacity-50",
+              drop && DROP_CLASS[drop],
             )}
-          </div>
-          <Label className="gap-1.5 text-xs font-normal whitespace-nowrap">
-            <Checkbox
-              checked={need.done}
-              onCheckedChange={(v) =>
-                update(need.id, { done: v === true, doneOn: v === true ? (need.doneOn ?? today) : null })
-              }
-              aria-label={`Necessidade ${index + 1} já realizada`}
-            />
-            Já realizado
-          </Label>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Remover necessidade ${index + 1}`}
-            onClick={() => setNeeds((list) => list.filter((n) => n.id !== need.id))}
           >
-            <IconX />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="col-span-full justify-self-start text-muted-foreground"
-            aria-expanded={planning === need.id}
-            aria-label={`Cursos e mês da necessidade ${index + 1}: ${planSummary(need)}`}
-            onClick={() => setPlanning((id) => (id === need.id ? null : need.id))}
-          >
-            <IconCalendarEvent data-icon="inline-start" /> {planSummary(need)}
-          </Button>
-          {planning === need.id && (
-            <div className="col-span-full grid items-start gap-2 rounded-md bg-muted p-2 sm:grid-cols-[minmax(0,1fr)_15.5rem]">
-              <Field
-                id={`need-courses-${need.id}`}
-                name="needCourse"
-                label="Cursos que atendem"
-                className="min-w-0 grid-cols-[minmax(0,1fr)]"
-              >
-                <MultiPicker
-                  id={`need-courses-${need.id}`}
-                  name="needCourse"
-                  options={courseOptions(courses, today, need.events)}
-                  defaultValue={need.events}
-                  placeholder="Buscar curso…"
-                  onChange={(events) => update(need.id, { events })}
+            {needs.length > 1 && (
+              <DragHandle id={need.id} {...drag.handleProps(need.id)} className="mt-1 ml-0 pointer-coarse:p-2" />
+            )}
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <CreatableCombobox
+                  aria-label={`Necessidade ${index + 1}`}
+                  placeholder="Nível ou nome do curso"
+                  createLabel="Usar"
+                  className={stepOf(need.step)?.needsLine ? undefined : "sm:col-span-2"}
+                  options={options}
+                  value={need.step || (titles.includes(need.title) ? `t:${need.title}` : "")}
+                  text={need.step || titles.includes(need.title) ? "" : need.title}
+                  onChange={({ value, text }) =>
+                    update(
+                      need.id,
+                      value.startsWith("t:")
+                        ? { step: "", line: "", title: value.slice(2) }
+                        : value
+                          ? { step: value, line: nextLine(lines, value, need.line), title: "" }
+                          : { step: "", line: "", title: text },
+                    )
+                  }
                 />
-              </Field>
-              <NeedMonthField
-                id={`need-month-${need.id}`}
-                name="needMonth"
-                month={need.month}
-                onChange={(month) => update(need.id, { month })}
-                courses={courses}
-                selected={need.events}
-                today={today}
-              />
+                {stepOf(need.step)?.needsLine && (
+                  <OptionSelect
+                    aria-label={`Linha/ramo da necessidade ${index + 1}`}
+                    placeholder="Linha/ramo"
+                    value={need.line}
+                    onValueChange={(line) => update(need.id, { line })}
+                    options={LINE_OPTIONS}
+                  />
+                )}
+              </div>
+              <Label className="gap-1.5 text-xs font-normal whitespace-nowrap">
+                <Checkbox
+                  checked={need.done}
+                  onCheckedChange={(v) =>
+                    update(need.id, { done: v === true, doneOn: v === true ? (need.doneOn ?? today) : null })
+                  }
+                  aria-label={`Necessidade ${index + 1} já realizada`}
+                />
+                Já realizado
+              </Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remover necessidade ${index + 1}`}
+                onClick={() => setNeeds((list) => list.filter((n) => n.id !== need.id))}
+              >
+                <IconX />
+              </Button>
+              <div className="col-span-full flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  aria-expanded={planning === need.id}
+                  aria-label={`Cursos e mês da necessidade ${index + 1}: ${planSummary(need)}`}
+                  onClick={() => setPlanning((id) => (id === need.id ? null : need.id))}
+                >
+                  <IconCalendarEvent data-icon="inline-start" /> {planSummary(need)}
+                </Button>
+                {highlighted.includes(need.id) && <Badge variant="secondary">Deste curso</Badge>}
+              </div>
+              {planning === need.id && (
+                <div className="col-span-full grid grid-cols-[minmax(0,1fr)] gap-3 rounded-md bg-muted p-2">
+                  <Field
+                    id={`need-courses-${need.id}`}
+                    name="needCourse"
+                    label="Cursos que atendem"
+                    className="min-w-0 grid-cols-[minmax(0,1fr)]"
+                  >
+                    <MultiPicker
+                      id={`need-courses-${need.id}`}
+                      name="needCourse"
+                      options={courseOptions(courses, today, need.events)}
+                      defaultValue={need.events}
+                      placeholder="Buscar curso…"
+                      stacked
+                      onChange={(events) => update(need.id, { events })}
+                    />
+                  </Field>
+                  <NeedMonthField
+                    id={`need-month-${need.id}`}
+                    name="needMonth"
+                    month={need.month}
+                    onChange={(month) => update(need.id, { month })}
+                    courses={courses}
+                    selected={need.events}
+                    today={today}
+                  />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      ))}
+          </div>
+        );
+      })}
       <Button
         type="button"
         variant="outline"
@@ -244,7 +278,7 @@ export function AdultDialog({
   adults,
   courses,
   today,
-  firstNeeds = [],
+  courseNeeds = [],
   open,
   onOpenChange,
 }: {
@@ -252,8 +286,8 @@ export function AdultDialog({
   adults: TrainingAdult[];
   courses: TrainingCourse[];
   today: string;
-  /** Necessidades que vêm antes na lista (as do curso que acabou de ser marcado). */
-  firstNeeds?: string[];
+  /** Necessidades do curso que acabou de ser marcado, destacadas na lista. */
+  courseNeeds?: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -308,7 +342,7 @@ export function AdultDialog({
         lines={lines}
         courses={courses}
         today={today}
-        first={firstNeeds}
+        highlighted={courseNeeds}
       />
       <Field id={id("notes")} name="notes" label="Observação" className="sm:col-span-2">
         <Textarea id={id("notes")} name="notes" rows={2} maxLength={500} defaultValue={adult?.notes ?? ""} />

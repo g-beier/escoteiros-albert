@@ -6,6 +6,7 @@ import { Link } from "@geas/ui/components/link";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { IconAlertTriangle, IconCalendarQuestion } from "@tabler/icons-react";
 import { AppHeader } from "@/components/associates/app-header";
+import { EmptyCoursesTable } from "@/components/associates/training/empty-courses-table";
 import { ForecastTable, LinkedDialog } from "@/components/associates/training/forecast-table";
 import { TrainingFilters } from "@/components/associates/training/training-filters";
 import { TrainingHeader } from "@/components/associates/training/training-header";
@@ -13,7 +14,6 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesQuery } from "@/lib/associates/list";
 import { todayISO } from "@/lib/associates/model";
 import {
-  courseDates,
   coursesWithoutPeople,
   FORECAST_GROUPINGS,
   forecastGrouping,
@@ -189,23 +189,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
               title="Cursos sem ninguém previsto"
               description="Escolha no evento, em Ações, quem vai se inscrever; as pessoas aparecem na lista acima."
             />
-            <ul className="m-0 list-none divide-y p-0 text-sm">
-              {empty.map((course) => (
-                <li key={course.id} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
-                  <span className="num text-muted-foreground">{courseDates(course, year)}</span>
-                  {member.tasks.canRead ? (
-                    <Link
-                      href={`/acoes/eventos?ano=${year}#evento-${course.id}`}
-                      className="underline underline-offset-2"
-                    >
-                      {course.title}
-                    </Link>
-                  ) : (
-                    course.title
-                  )}
-                </li>
-              ))}
-            </ul>
+            <EmptyCoursesTable courses={empty} year={year} today={today} canOpenEvent={member.tasks.canRead} />
           </SectionCard>
         )}
         <LinkedDialog row={planning} adult={updating} adults={adults} courses={courses} today={today} />

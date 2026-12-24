@@ -39,7 +39,7 @@ const DATA_CELL = "hidden border-l py-2 text-center lg:table-cell";
 
 /**
  * Adultos por APF, como na planilha (Doc 19): linhas/ramos com a situação ao lado, na cor do ramo (lilás = mais de
- * uma), e as necessidades por nível, só com a sigla. O lápis edita tudo num diálogo.
+ * uma), e as necessidades por nível, na ordem escolhida no diálogo, só com a sigla. O lápis edita tudo num diálogo.
  */
 export function AdultsTable({
   groups,

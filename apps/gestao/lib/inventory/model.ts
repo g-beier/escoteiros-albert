@@ -1,4 +1,4 @@
-import type { FillColor } from "@/lib/fill-colors";
+import type { FillColor } from "@geas/ui/lib/fill-colors";
 import type {
   Condition,
   MovementChannel,
