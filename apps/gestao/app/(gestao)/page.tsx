@@ -482,9 +482,9 @@ export default async function Home({
   ].filter((shortcut) => shortcut !== false);
 
   return (
-    <div className="shell">
+    <div className="shell flex min-h-dvh flex-col">
       <GestaoHeader current="/" member={member} />
-      <PageBody>
+      <PageBody className="flex-1">
         {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro (`shortcuts`) à direita ou,
           em tela menor, numa linha própria. */}
         <PageHeader
@@ -901,30 +901,30 @@ export default async function Home({
             )}
           </div>
         )}
-
-        <section aria-labelledby="links-title" className="mt-2 border-t pt-4">
-          <h2 id="links-title" className="m-0 px-1 text-xs font-semibold text-muted-foreground">
-            Links úteis
-          </h2>
-          <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-4 p-0 sm:flex sm:flex-wrap">
-            {USEFUL_LINKS.map((link) => (
-              <li key={link.href}>
-                <a
-                  href={link.href}
-                  title={link.description}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-1 py-1.5 text-sm hover:underline pointer-coarse:min-h-11"
-                >
-                  {link.label}
-                  <IconExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="sr-only">(abre em outra aba)</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
       </PageBody>
+      {/* Rodapé: no fim da janela quando a página é curta; senão, depois do conteúdo. */}
+      <footer aria-labelledby="links-title" className="mx-4 border-t pt-3 pb-4">
+        <h2 id="links-title" className="m-0 px-1 text-xs font-semibold text-muted-foreground">
+          Links úteis
+        </h2>
+        <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-4 p-0 sm:flex sm:flex-wrap">
+          {USEFUL_LINKS.map((link) => (
+            <li key={link.href}>
+              <a
+                href={link.href}
+                title={link.description}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-1 py-1.5 text-sm hover:underline pointer-coarse:min-h-11"
+              >
+                {link.label}
+                <IconExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="sr-only">(abre em outra aba)</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </footer>
     </div>
   );
 }
