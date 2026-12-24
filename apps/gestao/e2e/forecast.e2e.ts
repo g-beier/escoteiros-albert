@@ -119,6 +119,27 @@ test("administrador busca, desce para a grade e responde várias de uma vez", as
   expect(answers(bruno)).toEqual(labels.map((label) => `${label}=sim`));
 });
 
+test("a busca acha o voluntário também pelo apelido", async ({ page }) => {
+  const nickname = (value: string) =>
+    psql(
+      `update public.associates set nickname = ${value} where group_id = ${literal(gid)} and name = ${literal(bruno)};`,
+    );
+  nickname(literal("Zequé"));
+  try {
+    await page.goto(`/presenca?ano=${year}`);
+    await page.getByRole("searchbox", { name: "Buscar voluntário" }).fill("zeque");
+    await expect(cell(page, "Zequé", labels[0])).toBeVisible();
+    await expect(cell(page, "Ana", labels[0])).toHaveCount(0);
+
+    await page.goto(`/rapido/presenca?ano=${year}`);
+    await page.getByLabel("Voluntário", { exact: true }).fill("zeque");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("option")).toContainText(new RegExp(bruno, "i"));
+  } finally {
+    nickname("null");
+  }
+});
+
 test("celular: um toque responde, outro na mesma resposta limpa", async ({ browser }) => {
   const page = await pageAs(browser, VOLUNTEER);
   await page.setViewportSize({ width: 390, height: 844 });
