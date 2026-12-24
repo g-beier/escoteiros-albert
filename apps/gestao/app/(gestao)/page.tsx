@@ -1,5 +1,5 @@
 import { ClearParams } from "@/components/shell/clear-params";
-import { pendingForecasts } from "@/lib/server/associates/attendance-forecast";
+import { pendingForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -8,6 +8,7 @@ import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import type { ReactNode } from "react";
 import {
+  IconArrowRight,
   IconAward,
   IconExternalLink,
   IconCake,
@@ -75,6 +76,7 @@ type Alert = {
 };
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
 const HOME_STARS_LIMIT = 5;
+const FORECASTS_SHOWN = 3;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
@@ -227,7 +229,7 @@ export default async function Home({
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
-  const forecastPending = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : 0;
+  const forecasts = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : [];
   const unmarkedSaturdays = attendance.sections.reduce((sum, pending) => sum + pending.days.length, 0);
   const alerts: Alert[] = (
     [
@@ -532,9 +534,12 @@ export default async function Home({
         )}
 
         {/* Faixa 1: o que fazer (dois terços) e o que vem aí (um terço); no celular, nesta ordem. */}
-        <div className={cn("grid items-start gap-5", hasAgenda && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
-          <div className="grid gap-5">
+        <div className={cn("grid gap-5", hasAgenda && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+          <div className="flex min-w-0 flex-col gap-5">
+            {/* tarefa da própria pessoa: com algo a responder, vem antes de tudo */}
+            {forecasts.length > 0 && <ForecastCard pending={forecasts} />}
             <ListCard
+              className="flex-1"
               title="Precisa de atenção"
               titleId="attention-title"
               empty={
@@ -552,7 +557,13 @@ export default async function Home({
             >
               {alertGroups.length > 0 && (
                 <div className="@container px-2 pt-3 pb-1">
-                  <div className={cn("gap-x-4", alertGroups.length > 1 && "@xl:columns-2")}>
+                  <div
+                    className={cn(
+                      "gap-x-4",
+                      alertGroups.length > 1 && "@xl:columns-2",
+                      alertGroups.length > 2 && "@min-[54rem]:columns-3",
+                    )}
+                  >
                     {alertGroups.map((group, index) => (
                       <div key={group.title} className="mb-3 break-inside-avoid">
                         <h3
@@ -574,24 +585,11 @@ export default async function Home({
                 </div>
               )}
             </ListCard>
-            <Link
-              href={forecastPending > 0 ? "/presenca?minha=1" : "/presenca"}
-              className="flex items-center gap-3 surface px-4 py-2.5 text-sm hover:bg-muted"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Previsão de presença</span>
-                <span className="block text-xs text-muted-foreground">Responda se vai a cada atividade do grupo.</span>
-              </span>
-              {forecastPending > 0 && (
-                <Badge variant="caution" className="shrink-0">
-                  {forecastPending} sem resposta
-                </Badge>
-              )}
-            </Link>
+            {forecasts.length === 0 && <ForecastCard pending={forecasts} />}
           </div>
 
           {hasAgenda && (
-            <div className="grid gap-5">
+            <div className="flex min-w-0 flex-col gap-5 [&>*:last-child]:flex-1">
               {tasks && (
                 <ListCard
                   title="Ações: próximos prazos"
@@ -697,7 +695,7 @@ export default async function Home({
 
         {/* Faixa 2: pessoas a acompanhar, lado a lado. */}
         {followUps > 0 && (
-          <div className={cn("mt-3 grid items-start gap-5", FOLLOW_UP_GRID[followUps])}>
+          <div className={cn("mt-3 grid gap-5", FOLLOW_UP_GRID[followUps])}>
             {showRegistration && associates.expiries.length > 0 && (
               <ListCard
                 title="Vencimentos de registro"
@@ -938,6 +936,45 @@ const FOLLOW_UP_GRID: Record<number, string> = {
   3: "lg:grid-cols-3",
   4: "md:grid-cols-2 2xl:grid-cols-4",
 };
+
+/** Previsão de presença: com atividades a responder, cartão cheio na cor de ação; sem nenhuma, só o caminho. */
+function ForecastCard({ pending }: { pending: PendingForecast[] }) {
+  if (pending.length === 0)
+    return (
+      <Link href="/presenca" className="block surface px-4 py-2.5 text-sm hover:bg-muted">
+        <span className="block font-semibold">Previsão de presença</span>
+        <span className="block text-xs text-muted-foreground">Responda se vai a cada atividade do grupo.</span>
+      </Link>
+    );
+  const shown = pending.slice(0, FORECASTS_SHOWN);
+  return (
+    <Link
+      href="/presenca?minha=1"
+      className="group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+    >
+      <span className="min-w-56 flex-1">
+        <span className="block text-base font-semibold">Você vai?</span>
+        <span className="block">
+          {pending.length === 1
+            ? "1 atividade sem resposta na previsão de presença"
+            : `${pending.length} atividades sem resposta na previsão de presença`}
+        </span>
+        <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5">
+          {shown.map((session) => (
+            <span key={session.id}>
+              <span className="num font-semibold">{dayMonth(session.day)}</span> {session.label ?? "Atividade"}
+            </span>
+          ))}
+          {pending.length > shown.length && <span>e mais {pending.length - shown.length}</span>}
+        </span>
+      </span>
+      <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-card px-4 font-semibold text-primary group-hover:underline max-sm:w-full max-sm:justify-center pointer-coarse:min-h-11">
+        Responder
+        <IconArrowRight className="size-4" aria-hidden />
+      </span>
+    </Link>
+  );
+}
 
 /** Aviso: contagem, texto e, embaixo, o detalhe; sem `href` (quem não abre a tela) é só o texto. */
 function AlertRow({ alert }: { alert: Alert }) {

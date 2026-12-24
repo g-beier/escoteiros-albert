@@ -41,7 +41,7 @@ export function HomeList({
           aria-controls={id}
           onClick={() => setOpen(!open)}
           className={cn(
-            "w-full border-t px-4 py-2 text-left text-xs font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11",
+            "mt-auto w-full border-t px-4 py-2 text-left text-xs font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11",
             count <= VISIBLE && "sm:hidden",
           )}
         >
