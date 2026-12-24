@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absenceAlerts, absenceText, adultPending, youthPending } from "./attendance-alerts";
+import { absenceAlerts, absenceText, adultPending, sectionPresence, youthPending } from "./attendance-alerts";
 import type { GridCell, PersonHistory, SectionInfo, YouthBlock, YouthMark } from "./attendance";
 import type { GridColumn, GridGroup } from "./attendance-grid";
 
@@ -99,5 +99,72 @@ describe("adultPending", () => {
       { rows: [row(["sim", null, null]), row([null, "nao", null], [true, false, false])] },
     ] as unknown as GridGroup[];
     expect(adultPending(columns, groups, TODAY)).toEqual([{ day: "2026-04-11", label: null, blank: 1 }]);
+  });
+});
+
+describe("sectionPresence", () => {
+  it("compara os 4 sábados mais novos com os anteriores e pula os sem chamada", () => {
+    const [presence] = sectionPresence(
+      [
+        block([
+          ["Lobo Um", "ooo.off"],
+          ["Loba Dois", "oof.ojf"],
+        ]),
+      ],
+      DAYS,
+      TODAY,
+    );
+    expect(presence.days.map((d) => [d.day, d.percent])).toEqual([
+      ["2026-03-07", 100],
+      ["2026-03-14", 100],
+      ["2026-03-21", 50],
+      ["2026-04-04", 100],
+      ["2026-04-11", 0],
+      ["2026-04-18", 0],
+    ]);
+    // novos: 1/2, 2/2, 0/1, 0/2 = 3 de 7; anteriores: 4 de 4
+    expect(presence).toMatchObject({ percent: 43, change: -57 });
+  });
+
+  it("mostra até 16 sábados, mas compara só com os 4 anteriores", () => {
+    const start = Date.UTC(2026, 2, 7);
+    const days = Array.from({ length: 18 }, (_, i) => new Date(start + i * 7 * 86_400_000).toISOString().slice(0, 10));
+    const pattern = "f".repeat(10) + "oooo" + "oooo";
+    const [presence] = sectionPresence(
+      [
+        block(
+          [["Lobo Um", pattern]],
+          days.map(() => false),
+        ),
+      ],
+      days,
+      "2026-12-31",
+    );
+    expect(presence.days).toHaveLength(16);
+    expect(presence).toMatchObject({ percent: 100, change: 0 });
+  });
+
+  it("sem comparação com um só sábado anterior; sem marcas ou sem atividade, a seção não aparece", () => {
+    expect(sectionPresence([block([["Lobo Um", "ooooo.."]])], DAYS, TODAY)[0].change).toBeNull();
+    expect(sectionPresence([block([["Lobo Um", "...jj.."]])], DAYS, TODAY)).toEqual([]);
+    expect(
+      sectionPresence(
+        [
+          block(
+            [["Lobo Um", "ooooooo"]],
+            DAYS.map(() => true),
+          ),
+        ],
+        DAYS,
+        TODAY,
+      ),
+    ).toEqual([]);
+  });
+
+  it("não conta o histórico trazido de outra seção nem sábado futuro", () => {
+    const b = block([["Lobo Um", "ooooooo"]]);
+    b.rows[0].cells[0].sectionId = "outra";
+    const [presence] = sectionPresence([b], DAYS, "2026-03-21");
+    expect(presence.days.map((d) => d.day)).toEqual(["2026-03-14", "2026-03-21"]);
   });
 });

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { monthlyTotals, nextDay, recentListStart, recentWindowStart } from "./dashboard";
+import { axisTicks, monthlyTotals, nextDay, recentListStart, recentWindowStart } from "./dashboard";
+
+describe("axisTicks", () => {
+  it("sobe em passos redondos até cobrir o maior valor, com no máximo 4", () => {
+    expect(axisTicks(702_000)).toEqual([0, 200_000, 400_000, 600_000, 800_000]);
+    expect(axisTicks(100)).toEqual([0, 50, 100]);
+  });
+  it("sem valores, só o zero", () => {
+    expect(axisTicks(0)).toEqual([0]);
+  });
+});
 
 describe("recentWindowStart", () => {
   it("volta 7 dias", () => {

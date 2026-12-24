@@ -31,6 +31,14 @@ export function titleCasePt(text: string) {
 /** Capitaliza só o que está todo em maiúsculas; o resto fica como veio. */
 export const displayCase = (text: string) => (isShouting(text) ? titleCasePt(text) : text);
 
+/** Iniciais para avatar: a do primeiro e a do último nome ("Tropa Sênior" → "TS"); com um nome só, uma letra. */
+export function initials(name: string) {
+  const words = name.trim().split(/\s+/);
+  return [words[0], ...(words.length > 1 ? [words[words.length - 1]] : [])]
+    .map((word) => word.charAt(0).toLocaleUpperCase("pt-BR"))
+    .join("");
+}
+
 /** Caixa alta para nomes completos em fichas, listas e documentos. */
 export const upperCaseName = (name: string) => name.toLocaleUpperCase("pt-BR");
 

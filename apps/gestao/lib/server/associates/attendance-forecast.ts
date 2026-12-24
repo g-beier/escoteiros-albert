@@ -1,6 +1,6 @@
 import type { AssociateFunction } from "@/lib/associates/controls";
 import type { AreaMember, PersonHistory, SectionInfo, Session } from "@/lib/associates/attendance";
-import { forecastGrid } from "@/lib/associates/attendance-grid";
+import { forecastGrid, forecastTally, type ForecastTally } from "@/lib/associates/attendance-grid";
 import type { Db } from "@/lib/server/db";
 import { addDays } from "@/lib/tasks/dates";
 import { rpc } from "@/lib/server/pg/db";
@@ -33,21 +33,51 @@ export type PendingForecast = { id: string; day: string; label: string | null };
 /** Dias à frente cobrados no Início; o mesmo prazo de `attendance_forecast_pending`. */
 const PENDING_DAYS = 30;
 
-/** Atividades dos próximos 30 dias sem a resposta da pessoa, em ordem de data; vazia para quem não tem coluna. */
-export async function pendingForecasts(
+/** Quem vai a uma atividade, pela previsão. */
+export type ForecastAttendance = { id: string; label: string | null } & ForecastTally;
+
+/**
+ * Previsão no Início: `pending` = atividades dos próximos 30 dias sem a resposta da pessoa, em ordem de data (vazia para
+ * quem não tem coluna); `saturday` = quem vai às atividades do sábado pedido.
+ */
+export async function homeForecasts(
   db: Db,
   groupId: string,
+  associateId: string | null,
+  today: string,
+  saturday: string,
+): Promise<{ pending: PendingForecast[]; saturday: ForecastAttendance[] }> {
+  const hasPending = associateId
+    ? Boolean(await rpc(db, "attendance_forecast_pending", { p_group_id: groupId }))
+    : false;
+  const year = Number(today.slice(0, 4));
+  const years = new Set([Number(saturday.slice(0, 4))]);
+  if (hasPending) {
+    years.add(year);
+    // em dezembro as atividades podem já ser do ano seguinte
+    if (today.slice(5, 7) === "12") years.add(year + 1);
+  }
+  const data = await Promise.all(
+    [...years].map(async (y) => {
+      const loaded = await forecastData(db, groupId, y);
+      return { ...loaded, grid: forecastGrid(loaded, y, today) };
+    }),
+  );
+  // a mesma atividade pode vir nos dois anos
+  const going = new Map<string, ForecastAttendance>();
+  for (const { sessions, grid } of data)
+    for (const { id, day, label } of sessions)
+      if (day === saturday && !going.has(id)) going.set(id, { id, label, ...forecastTally(grid, id) });
+  return { pending: hasPending ? pendingOf(data, associateId!, today) : [], saturday: [...going.values()] };
+}
+
+function pendingOf(
+  data: (ForecastData & { grid: ReturnType<typeof forecastGrid> })[],
   associateId: string,
   today: string,
-): Promise<PendingForecast[]> {
-  const pending = await rpc(db, "attendance_forecast_pending", { p_group_id: groupId });
-  if (!pending) return [];
-  const year = Number(today.slice(0, 4));
-  // em dezembro as atividades podem já ser do ano seguinte
-  const years = today.slice(5, 7) === "12" ? [year, year + 1] : [year];
-  const data = await Promise.all(years.map(async (y) => ({ year: y, ...(await forecastData(db, groupId, y)) })));
+): PendingForecast[] {
   const hasColumn = data.some((d) =>
-    forecastGrid(d, d.year, today).groups.some((group) => group.rows.some((row) => row.associateId === associateId)),
+    d.grid.groups.some((group) => group.rows.some((row) => row.associateId === associateId)),
   );
   if (!hasColumn) return [];
   const answered = new Set(

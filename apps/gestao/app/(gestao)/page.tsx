@@ -1,5 +1,5 @@
 import { ClearParams } from "@/components/shell/clear-params";
-import { pendingForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
+import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -10,12 +10,16 @@ import type { ReactNode } from "react";
 import {
   IconArrowRight,
   IconAward,
-  IconExternalLink,
-  IconCake,
+  IconBox,
+  IconCalendarCheck,
+  IconChecklist,
   IconCircleCheck,
+  IconCoin,
+  IconExternalLink,
+  IconId,
   IconLock,
-  IconPlus,
-  IconStar,
+  IconListCheck,
+  IconUsers,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -30,8 +34,13 @@ import {
   attendanceAlerts,
   sectionAttendanceAlerts,
 } from "@/lib/server/associates/attendance-alerts";
+import { AlignBottoms } from "@/components/shell/align-bottoms";
+import { CreateMenu } from "@/components/shell/create-menu";
+import { DateTile } from "@/components/shell/date-tile";
 import { GestaoHeader } from "@/components/shell/gestao-header";
+import { HomeCalendar } from "@/components/shell/home-calendar";
 import { HomeList } from "@/components/shell/home-list";
+import { ChartSwatch, YearChart } from "@/components/finance/year-chart";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { STATUS_MODULES, type StatusModule } from "@/components/shell/status-page";
@@ -39,7 +48,9 @@ import { ALL_DATES, currentYear } from "@/lib/finance/filters";
 import { todayInSaoPaulo } from "@/lib/finance/fees";
 import { monthStart } from "@/lib/finance/receipts";
 import * as receiptsData from "@/lib/server/finance/receipts";
-import { dateBR, formatCents } from "@/lib/format";
+import { dateBR, formatCents, MONTHS_SHORT } from "@/lib/format";
+import { calendarDays, type CalendarItem } from "@/lib/home-calendar";
+import { addDays } from "@/lib/tasks/dates";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
 import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
 import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
@@ -58,6 +69,9 @@ import { open as openEnrollmentList } from "@/lib/server/associates/enrollment";
 import { enrollmentFlowLabels, pendingOf } from "@/lib/associates/enrollment";
 import { overview as tasksOverview } from "@/lib/server/tasks/home";
 import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
+import { SaturdayCard } from "@/components/tasks/saturday-card";
+import { SectionPresence } from "@/components/associates/section-presence";
+import { eventDays, nextSaturday } from "@/lib/tasks/home-agenda";
 import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 
@@ -66,6 +80,13 @@ type Module = Exclude<HomeAlertModule, "educativos"> | "acoes";
 const ALERT_GROUPS = ["Frequência", "Cadastro e formação", "Financeiro", "Inventário", "Ações"] as const;
 /** `urgent` = prazo vencido; `todo` = a fazer; `backlog` = volume que se resolve aos poucos. */
 const ALERT_TONES = { urgent: "destructive", todo: "caution", backlog: "muted" } as const;
+const ALERT_ICONS = {
+  Frequência: IconCalendarCheck,
+  "Cadastro e formação": IconId,
+  Financeiro: IconCoin,
+  Inventário: IconBox,
+  Ações: IconChecklist,
+} satisfies Record<(typeof ALERT_GROUPS)[number], unknown>;
 type Alert = {
   group: (typeof ALERT_GROUPS)[number];
   tone: keyof typeof ALERT_TONES;
@@ -76,13 +97,19 @@ type Alert = {
 };
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
 const HOME_STARS_LIMIT = 5;
+/** Estrela vencida há mais que isso é atraso antigo: no Início vira contagem quando a lista não cabe. */
+const STAR_LATE_DAYS = 30;
 const FORECASTS_SHOWN = 3;
+const LONG_DATE = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const longDate = (iso: string) => LONG_DATE.format(new Date(`${iso}T12:00:00Z`));
+const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS_SHORT[Number(iso.slice(5, 7)) - 1]}`;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
- * Início geral, em quatro faixas na ordem de leitura: o que precisa de atenção (avisos por assunto) ao lado da agenda
- * (previsão, prazos das Ações, aniversários); quem acompanhar (registros, inscrições, estrelas, transições); os números
- * dos módulos; e os links úteis. Cada fato aparece uma vez: o que tem lista própria na página não vira aviso.
+ * Início geral, em painel: à esquerda, o que precisa de atenção (avisos por assunto) e os números dos módulos; à direita,
+ * a agenda (calendário das próximas semanas, prazos das Ações, aniversários); embaixo, quem acompanhar (registros,
+ * inscrições, estrelas, transições) e os links úteis. O que tem lista própria na página não vira aviso; o calendário é
+ * outra leitura das mesmas datas, não uma lista a mais.
  */
 export default async function Home({
   searchParams,
@@ -119,6 +146,7 @@ export default async function Home({
     associatesReview,
     tasks,
     donationsWithoutReceipt,
+    openDebts,
   ] = await Promise.all([
     finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
     finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
@@ -131,11 +159,12 @@ export default async function Home({
       : sectionOverview(db, groupId, today),
     finance && member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
     showAssociateReview && member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
-    showTasks ? tasksOverview(member) : null,
+    showTasks ? tasksOverview(member, wholeGroup) : null,
     // ao fechar o mês, doação sem recibo vira pendência (o mês corrente só aparece na tela de recibos)
     finance && member.finance.canReview
       ? receiptsData.pendingBefore(db, groupId, monthStart(today))
       : Promise.resolve(0),
+    finance ? financeHome.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
   ]);
   // Frequência: a DME (área "educativos" nos avisos) vê todas as seções, os adultos e dá OK nas faltas; o escotista,
   // só as próprias seções (com ou sem acesso ao Associados).
@@ -170,7 +199,14 @@ export default async function Home({
   const showDates = associatesFull || associates.dates.length > 0;
   // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
   const openEnrollments = associatesFull ? await openEnrollmentList(db, groupId) : [];
-  const homeStars = associatesFull ? associates.stars.slice(0, HOME_STARS_LIMIT) : associates.stars;
+  // as que vencem agora primeiro, depois as atrasadas; se não couberem, as atrasadas ficam só na contagem
+  const starsLateBefore = addDays(today, -STAR_LATE_DAYS);
+  const currentStars = associates.stars.filter((s) => s.star.dueOn >= starsLateBefore);
+  const lateStars = associates.stars.filter((s) => s.star.dueOn < starsLateBefore);
+  const foldLateStars = associatesFull && associates.stars.length > HOME_STARS_LIMIT && lateStars.length > 0;
+  const homeStars = foldLateStars
+    ? currentStars.slice(0, HOME_STARS_LIMIT)
+    : [...currentStars, ...lateStars].slice(0, associatesFull ? HOME_STARS_LIMIT : undefined);
   const hiddenStars = associates.stars.length - homeStars.length;
   const passageCatalog =
     showEducationalAlerts && member.associates.canWrite && associates.transitions.length
@@ -229,7 +265,16 @@ export default async function Home({
     associates.sectionOnly && associates.sections.length > 0
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
-  const forecasts = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : [];
+  const saturday = nextSaturday(today);
+  const { pending: forecasts, saturday: saturdayAttendance } = await homeForecasts(
+    db,
+    groupId,
+    member.associateId,
+    today,
+    saturday,
+  );
+  // só o que é meu: a lista completa abre com o mesmo recorte
+  const mineFilter = tasks && tasks.prefs.scope !== "todas" ? "&minhas=1" : "";
   const unmarkedSaturdays = attendance.sections.reduce((sum, pending) => sum + pending.days.length, 0);
   const alerts: Alert[] = (
     [
@@ -385,7 +430,7 @@ export default async function Home({
               tone: "urgent",
               count: tasks.overview.late.length,
               label: plural(tasks.overview.late.length, "ação atrasada", "ações atrasadas"),
-              href: "/acoes/lista?situacao=atrasada",
+              href: `/acoes/lista?situacao=atrasada${mineFilter}`,
             },
             {
               group: "Ações",
@@ -455,7 +500,45 @@ export default async function Home({
   ];
 
   const upcoming = tasks?.overview.upcoming.slice(0, 8) ?? [];
-  const hasAgenda = tasks !== null || (showDates && associates.dates.length > 0);
+  const yearsLabel = (date: (typeof associates.dates)[number]) =>
+    date.kind === "aniversario"
+      ? `${date.years} anos`
+      : `${date.years} ${date.years === 1 ? "ano" : "anos"} de promessa`;
+  const beyondWindow = upcoming.some(({ days }) => (days ?? 0) > (tasks?.prefs.windowDays ?? 0));
+  const calendarEvents = eventDays(tasks?.events ?? []);
+  const eventsInCalendar = new Set(calendarEvents.map((event) => event.eventId));
+  // lembretes do grupo; a previsão de presença, que cada um responde por si, fica só no pé do calendário
+  const calendarItems: CalendarItem[] = [
+    ...calendarEvents.map(({ date, title, detail }) => ({ date, kind: detail, title, href: "/acoes/eventos" })),
+    ...(tasks?.calendar.registrations ?? []).map(({ event, days }) => ({
+      date: addDays(today, days),
+      kind: "Fim das inscrições",
+      title: shortTitle(event),
+      href: "/acoes/eventos",
+    })),
+    // a ação de um evento tem a data dele, que já está no calendário
+    ...(tasks?.calendar.upcoming ?? [])
+      .filter(({ task }) => task.kind !== "evento" || !task.eventId || !eventsInCalendar.has(task.eventId))
+      .map(({ task, days }) => ({
+        date: addDays(today, days ?? 0),
+        kind: TASK_KIND_LABELS[task.kind],
+        title: task.title,
+        href: `/acoes/${task.id}`,
+      })),
+    ...associates.calendarDates.map((date) => ({
+      date: date.on,
+      kind: `${date.kind === "aniversario" ? "Aniversário" : "Promessa"} · ${yearsLabel(date)}`,
+      title: upperCaseName(date.name),
+      href: associatesFull ? `/associados/${date.associateId}` : undefined,
+    })),
+    ...(showRegistration ? associates.expiries : []).map((expiry) => ({
+      date: expiry.validUntil,
+      kind: `Vencimento · ${expiry.item}`,
+      title: upperCaseName(expiry.name),
+      href: `/associados/${expiry.associateId}`,
+    })),
+  ];
+  const calendar = calendarDays(calendarItems, today);
   const followUps = [
     showRegistration && associates.expiries.length > 0,
     openEnrollments.length > 0,
@@ -474,12 +557,201 @@ export default async function Home({
           ? "Buscar associado"
           : null;
 
-  // atalhos de cadastro, conforme as permissões, todos secundários (o Registro rápido fica no cabeçalho)
-  const shortcuts = [
-    member.finance.canWrite && { href: "/financeiro/lancamentos/novo", label: "Novo lançamento", short: "Lançamento" },
-    member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", short: "Material" },
-    member.associates.canWrite && { href: "/associados/novo", label: "Novo associado", short: "Associado" },
-  ].filter((shortcut) => shortcut !== false);
+  // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
+  const destinations = [
+    member.tasks.canRead && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
+    member.associates.canRead && { href: "/associados", label: "Associados", icon: IconUsers },
+    member.associates.canRead && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
+    member.associates.canRead && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
+    member.finance.canRead && {
+      href: "/financeiro/lancamentos/movimentacoes",
+      label: "Lançamentos",
+      icon: IconCoin,
+    },
+    member.inventory.canRead && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
+  ].filter((destination) => destination !== false);
+  const createLinks = [
+    member.finance.canWrite && { href: "/financeiro/lancamentos/novo", label: "Novo lançamento", item: "Lançamento" },
+    member.associates.canWrite && { href: "/associados/novo", label: "Novo associado", item: "Associado" },
+    member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", item: "Material" },
+  ].filter((link) => link !== false);
+
+  // Pessoas a acompanhar e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
+  // sem o Financeiro, no lugar dele.
+  const bandCards = followUps + (inventory ? 1 : 0);
+  const people = bandCards > 0 && (
+    <div
+      className={cn(
+        "gap-5 [&>*]:break-inside-avoid [&>*:not(:last-child)]:mb-5",
+        finance
+          ? cn("md:columns-2", bandCards !== 2 && "lg:columns-3", followUps === 4 && "2xl:columns-4")
+          : bandCards > 1 && "md:columns-2",
+      )}
+    >
+      {showRegistration && associates.expiries.length > 0 && (
+        <ListCard
+          title="Vencimentos de registro"
+          titleId="expiries-title"
+          count={associates.expiries.length}
+          href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
+          linkLabel="Controle"
+        >
+          <HomeList count={associates.expiries.length}>
+            {associates.expiries.map((e) => (
+              <RegistrationExpiryRow
+                key={`${e.associateId}-${e.itemId}`}
+                expiry={e}
+                today={today}
+                canEditControl={member.associates.canWrite}
+                canLaunch={member.finance.canWrite}
+                canCreateDebt={member.finance.canReview}
+                canEffectuate={member.associates.canWrite}
+              >
+                <span className="min-w-40 flex-1">
+                  <span className="block truncate">{upperCaseName(e.name)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
+                  </span>
+                </span>
+                <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
+                  {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+                </Badge>
+              </RegistrationExpiryRow>
+            ))}
+          </HomeList>
+        </ListCard>
+      )}
+      {inventory && (
+        <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
+          {inventory.materials === 0 ? (
+            <EmptyState
+              className="py-6"
+              title="Nenhum material cadastrado ainda."
+              description={
+                member.inventory.canWrite
+                  ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
+                  : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+              }
+              action={
+                member.inventory.canWrite &&
+                member.inventory.canReview && (
+                  <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                    Importar planilha
+                  </Link>
+                )
+              }
+            />
+          ) : (
+            <div className="@container px-4 pt-3 pb-4">
+              {/* mínimo e validade já estão em "Precisa de atenção" */}
+              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+                <Figure label="Materiais" value={INTEGER.format(inventory.materials)} href="/inventario/materiais" />
+                <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+              </dl>
+            </div>
+          )}
+        </ModuleCard>
+      )}
+      {openEnrollments.length > 0 && (
+        <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
+          <HomeList count={openEnrollments.length}>
+            {openEnrollments.map((e) => {
+              const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
+              const due = [
+                ...pending.filter((p) => p.due).map((p) => p.due!),
+                ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
+              ].sort()[0];
+              return (
+                <li key={e.id} className="border-t first:border-t-0">
+                  <Link
+                    href={`/associados/inscricao/${e.id}`}
+                    className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{upperCaseName(e.name)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {enrollmentFlowLabels[e.flow]} ·{" "}
+                        {pending.length
+                          ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
+                          : "pronta para concluir"}
+                      </span>
+                    </span>
+                    {due && (
+                      <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
+                        até {dateBR(due).slice(0, 5)}
+                      </Badge>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </HomeList>
+        </ListCard>
+      )}
+      {showEducationalAlerts && associates.stars.length > 0 && (
+        <ListCard
+          title="Estrelas de atividade a entregar"
+          titleId="stars-title"
+          count={associates.stars.length}
+          href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
+          linkLabel={hiddenStars > 0 ? "Ver todas" : "Vida escoteira"}
+        >
+          <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
+            {homeStars.map((s) => (
+              <HomeAssociateAlertRow
+                key={s.associateId}
+                id={s.associateId}
+                name={upperCaseName(s.name)}
+                today={today}
+                canRead={associatesFull}
+                action={member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null}
+              >
+                <PersonLink
+                  href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+                >
+                  <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="min-w-40 flex-1">
+                    <span className="block truncate">{upperCaseName(s.name)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
+                    </span>
+                  </span>
+                  <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
+                    {s.star.dueOn <= today
+                      ? `a entregar desde ${dayMonth(s.star.dueOn)}`
+                      : `em ${dateBR(s.star.dueOn)}`}
+                  </Badge>
+                </PersonLink>
+              </HomeAssociateAlertRow>
+            ))}
+          </HomeList>
+          {foldLateStars && (
+            <Link
+              href="/associados/vida-escoteira?ver=entregar"
+              className="flex items-center gap-3 border-t px-4 py-2 text-sm first:border-t-0 hover:bg-muted focus-visible:bg-muted"
+            >
+              <Badge variant="caution" className="num">
+                {lateStars.length}
+              </Badge>
+              {lateStars.length === 1 ? "atrasada" : "atrasadas"} há mais de {STAR_LATE_DAYS} dias
+            </Link>
+          )}
+        </ListCard>
+      )}
+      {showEducationalAlerts && transitionRows.length > 0 && (
+        <ListCard
+          title="Transição de ramo"
+          titleId="transitions-title"
+          count={transitionRows.length}
+          href={associatesFull ? "/associados" : undefined}
+          linkLabel="Associados"
+        >
+          <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
+        </ListCard>
+      )}
+    </div>
+  );
 
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip">
@@ -488,38 +760,41 @@ export default async function Home({
         {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro (`shortcuts`) à direita ou,
           em tela menor, numa linha própria. */}
         <PageHeader
-          title="Início"
-          hideTitle
+          title={
+            <>
+              <span className="sr-only">Início: </span>
+              <span className="block text-2xl first-letter:uppercase">{longDate(today)}</span>
+            </>
+          }
           tabs={
             <>
               {scopeTabs}
-              {searchLabel && <GlobalSearch label={searchLabel} className="min-w-60 flex-1 sm:max-w-xl" />}
-              {shortcuts.length > 0 && (
-                // Até 1024px, linha própria com colunas iguais (no celular, ícone em cima e nome curto); depois, à direita
-                <nav
-                  aria-label="Cadastrar"
-                  className="grid w-full auto-cols-fr grid-flow-col gap-2 lg:ml-auto lg:flex lg:w-auto"
-                >
-                  {shortcuts.map((shortcut) => (
-                    <Link
-                      key={shortcut.href}
-                      href={shortcut.href}
-                      aria-label={shortcut.label}
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "lg" }),
-                        "max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1.5 max-sm:py-2.5 max-sm:pointer-coarse:h-auto",
-                      )}
-                    >
-                      <IconPlus data-icon="inline-start" className="max-sm:size-5" />
-                      <span className="sm:hidden">{shortcut.short}</span>
-                      <span className="max-sm:hidden">{shortcut.label}</span>
-                    </Link>
-                  ))}
-                </nav>
-              )}
+              <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
+                {searchLabel && <GlobalSearch label={searchLabel} className="min-w-0 flex-1 sm:max-w-xl" />}
+                <CreateMenu links={createLinks} />
+              </div>
             </>
           }
-        />
+        >
+          {destinations.length > 0 && (
+            // no celular, três por linha, com o ícone em cima; depois, uma linha de botões
+            <nav aria-label="Ir para" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+              {destinations.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                    "max-sm:h-full max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1 max-sm:py-2.5 max-sm:text-center max-sm:leading-tight max-sm:whitespace-normal max-sm:pointer-coarse:h-full",
+                  )}
+                >
+                  <Icon data-icon="inline-start" className="size-5 text-primary sm:size-4" aria-hidden />
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </PageHeader>
 
         {denied && (
           <Alert className="mb-5 px-3 py-2">
@@ -533,13 +808,11 @@ export default async function Home({
           </Alert>
         )}
 
-        {/* Faixa 1: o que fazer (dois terços) e o que vem aí (um terço); no celular, nesta ordem. */}
-        <div className={cn("grid gap-5", hasAgenda && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+        {/* O que fazer e, embaixo, os números dos módulos ; ao lado, na coluna estreita, o que vem aí. No código e no
+            celular, a agenda vem antes dos números. */}
+        <AlignBottoms className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]">
           <div className="flex min-w-0 flex-col gap-5">
-            {/* tarefa da própria pessoa: com algo a responder, vem antes de tudo */}
-            {forecasts.length > 0 && <ForecastCard pending={forecasts} />}
             <ListCard
-              className="flex-1"
               title="Precisa de atenção"
               titleId="attention-title"
               empty={
@@ -565,11 +838,12 @@ export default async function Home({
                     )}
                   >
                     {alertGroups.map((group, index) => (
-                      <div key={group.title} className="mb-3 break-inside-avoid">
+                      <div key={group.title} className="mb-4 break-inside-avoid">
                         <h3
                           id={`alerts-${index}`}
-                          className="m-0 px-2 pb-1 text-xs font-semibold text-muted-foreground"
+                          className="m-0 flex items-center gap-1.5 px-2 pb-1 text-sm font-semibold"
                         >
+                          <AlertGroupIcon group={group.title} />
                           {group.title}
                         </h3>
                         <ul aria-labelledby={`alerts-${index}`} className="m-0 list-none p-0">
@@ -585,321 +859,189 @@ export default async function Home({
                 </div>
               )}
             </ListCard>
-            {forecasts.length === 0 && <ForecastCard pending={forecasts} />}
           </div>
 
-          {hasAgenda && (
-            <div className="flex min-w-0 flex-col gap-5 [&>*:last-child]:flex-1">
-              {tasks && (
-                <ListCard
-                  title="Ações: próximos prazos"
-                  titleId="tasks-title"
-                  href="/acoes/mes"
-                  linkLabel="Acompanhar mês"
-                  description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias`}
-                  actions={<AlertPrefsButton prefs={tasks.prefs} />}
-                >
-                  {upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
-                    <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
-                  ) : (
-                    <HomeList count={tasks.overview.registrations.length + upcoming.length}>
-                      {tasks.overview.registrations.map(({ event, days }) => (
-                        <li key={`r-${event.id}`} className="border-t first:border-t-0">
-                          <Link
-                            href="/acoes/eventos"
-                            className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate">Inscrições: {shortTitle(event)}</span>
-                              <span className="block truncate text-xs text-muted-foreground">
-                                {event.organizerName}
-                              </span>
-                            </span>
-                            <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
-                              fecham {relativeDay(days)}
-                            </Badge>
-                          </Link>
-                        </li>
-                      ))}
-                      {upcoming.map(({ task, days }) => (
-                        <li key={task.id} className="border-t first:border-t-0">
-                          <Link
-                            href={`/acoes/${task.id}`}
-                            className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate">{task.title}</span>
-                              <span className="block truncate text-xs text-muted-foreground">
-                                {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
-                              </span>
-                            </span>
-                            <Badge variant={(days ?? 0) <= 7 ? "caution" : "info"} className="shrink-0">
-                              {relativeDay(days ?? 0)}
-                            </Badge>
-                          </Link>
-                        </li>
-                      ))}
-                    </HomeList>
-                  )}
-                </ListCard>
-              )}
-              {showDates && associates.dates.length > 0 && (
-                <ListCard
-                  title="Aniversários e promessas"
-                  titleId="dates-title"
-                  href={associatesFull ? "/associados" : undefined}
-                  linkLabel="Associados"
-                >
-                  <HomeList count={associates.dates.length}>
-                    {associates.dates.map((date) => (
-                      <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
-                        <PersonLink
-                          href={associatesFull ? `/associados/${date.associateId}` : undefined}
-                          className={cn(
-                            "flex items-center gap-3 px-4 py-2 text-sm",
-                            associatesFull && "hover:bg-muted",
-                            date.days < 0 && "text-muted-foreground",
-                          )}
+          <div className="flex min-w-0 flex-col gap-5 lg:row-span-2">
+            {(tasks || saturdayAttendance.length > 0) && (
+              <SaturdayCard
+                date={saturday}
+                today={today}
+                agenda={tasks?.saturday ?? null}
+                attendance={saturdayAttendance}
+              />
+            )}
+            <ListCard
+              title="Próximas semanas"
+              titleId="calendar-title"
+              description={`${shortDate(calendar[0].date)} a ${shortDate(calendar[calendar.length - 1].date)}`}
+            >
+              <HomeCalendar days={calendar} today={today} />
+              <ForecastLink pending={forecasts} />
+            </ListCard>
+            {tasks && (
+              <ListCard
+                title="Ações: próximos prazos"
+                titleId="tasks-title"
+                href="/acoes/mes"
+                linkLabel="Acompanhar mês"
+                description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias${beyondWindow ? " e avisos antecipados" : ""}`}
+                actions={<AlertPrefsButton prefs={{ ...tasks.prefs, scope: tasks.personalScope }} />}
+              >
+                {upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
+                  <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
+                ) : (
+                  <HomeList count={tasks.overview.registrations.length + upcoming.length}>
+                    {tasks.overview.registrations.map(({ event, days }) => (
+                      <li key={`r-${event.id}`} className="border-t first:border-t-0">
+                        <Link
+                          href="/acoes/eventos"
+                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
                         >
-                          {date.kind === "aniversario" ? (
-                            <IconCake className="size-4 shrink-0 text-primary" aria-hidden />
-                          ) : (
-                            <IconStar className="size-4 shrink-0 text-primary" aria-hidden />
-                          )}
+                          <DateTile iso={addDays(today, days)} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate">{upperCaseName(date.name)}</span>
+                            <span className="block truncate">Inscrições: {shortTitle(event)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>
+                          </span>
+                          <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
+                            fecham {relativeDay(days)}
+                          </Badge>
+                        </Link>
+                      </li>
+                    ))}
+                    {upcoming.map(({ task, days }) => (
+                      <li key={task.id} className="border-t first:border-t-0">
+                        <Link
+                          href={`/acoes/${task.id}`}
+                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                        >
+                          <DateTile iso={addDays(today, days ?? 0)} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{task.title}</span>
                             <span className="block truncate text-xs text-muted-foreground">
-                              {date.kind === "aniversario"
-                                ? `${date.years} anos`
-                                : `${date.years} ${date.years === 1 ? "ano" : "anos"} de promessa`}
+                              {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
                             </span>
                           </span>
-                          <span
-                            className={cn(
-                              "shrink-0 text-right num text-xs",
-                              date.days === 0 && "font-semibold text-primary",
-                            )}
-                          >
-                            <span className="block">{dayMonth(date.on)}</span>
-                            <span className="block">{relativeDay(date.days)}</span>
-                          </span>
-                        </PersonLink>
+                          <Badge variant={(days ?? 0) <= 7 ? "caution" : "info"} className="shrink-0">
+                            {relativeDay(days ?? 0)}
+                          </Badge>
+                        </Link>
                       </li>
                     ))}
                   </HomeList>
-                </ListCard>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Faixa 2: pessoas a acompanhar, lado a lado. */}
-        {followUps > 0 && (
-          <div className={cn("mt-3 grid gap-5", FOLLOW_UP_GRID[followUps])}>
-            {showRegistration && associates.expiries.length > 0 && (
-              <ListCard
-                title="Vencimentos de registro"
-                titleId="expiries-title"
-                count={associates.expiries.length}
-                href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
-                linkLabel="Controle"
-              >
-                <HomeList count={associates.expiries.length}>
-                  {associates.expiries.map((e) => (
-                    <RegistrationExpiryRow
-                      key={`${e.associateId}-${e.itemId}`}
-                      expiry={e}
-                      today={today}
-                      canEditControl={member.associates.canWrite}
-                      canLaunch={member.finance.canWrite}
-                      canCreateDebt={member.finance.canReview}
-                      canEffectuate={member.associates.canWrite}
-                    >
-                      <span className="min-w-40 flex-1">
-                        <span className="block truncate">{upperCaseName(e.name)}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
-                        </span>
-                      </span>
-                      <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
-                        {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
-                      </Badge>
-                    </RegistrationExpiryRow>
-                  ))}
-                </HomeList>
+                )}
               </ListCard>
             )}
-            {openEnrollments.length > 0 && (
-              <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
-                <HomeList count={openEnrollments.length}>
-                  {openEnrollments.map((e) => {
-                    const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
-                    const due = [
-                      ...pending.filter((p) => p.due).map((p) => p.due!),
-                      ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
-                    ].sort()[0];
-                    return (
-                      <li key={e.id} className="border-t first:border-t-0">
-                        <Link
-                          href={`/associados/inscricao/${e.id}`}
-                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate">{upperCaseName(e.name)}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {enrollmentFlowLabels[e.flow]} ·{" "}
-                              {pending.length
-                                ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
-                                : "pronta para concluir"}
-                            </span>
-                          </span>
-                          {due && (
-                            <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
-                              até {dateBR(due).slice(0, 5)}
-                            </Badge>
-                          )}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </HomeList>
-              </ListCard>
-            )}
-            {showEducationalAlerts && associates.stars.length > 0 && (
+            {showDates && associates.dates.length > 0 && (
               <ListCard
-                title="Estrelas de atividade a entregar"
-                titleId="stars-title"
-                count={associates.stars.length}
-                href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
-                linkLabel={hiddenStars > 0 ? "Ver todas" : "Vida escoteira"}
-              >
-                <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
-                  {homeStars.map((s) => (
-                    <HomeAssociateAlertRow
-                      key={s.associateId}
-                      id={s.associateId}
-                      name={upperCaseName(s.name)}
-                      today={today}
-                      canRead={associatesFull}
-                      action={
-                        member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null
-                      }
-                    >
-                      <PersonLink
-                        href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
-                        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
-                      >
-                        <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
-                        <span className="min-w-40 flex-1">
-                          <span className="block truncate">{upperCaseName(s.name)}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
-                          </span>
-                        </span>
-                        <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                          {s.star.dueOn <= today
-                            ? `a entregar desde ${dayMonth(s.star.dueOn)}`
-                            : `em ${dateBR(s.star.dueOn)}`}
-                        </Badge>
-                      </PersonLink>
-                    </HomeAssociateAlertRow>
-                  ))}
-                </HomeList>
-              </ListCard>
-            )}
-            {showEducationalAlerts && transitionRows.length > 0 && (
-              <ListCard
-                title="Transição de ramo"
-                titleId="transitions-title"
-                count={transitionRows.length}
+                title="Aniversários e promessas"
+                titleId="dates-title"
                 href={associatesFull ? "/associados" : undefined}
                 linkLabel="Associados"
               >
-                <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
+                <HomeList count={associates.dates.length}>
+                  {associates.dates.map((date) => (
+                    <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
+                      <PersonLink
+                        href={associatesFull ? `/associados/${date.associateId}` : undefined}
+                        className={cn(
+                          "flex items-center gap-3 px-4 py-2 text-sm",
+                          associatesFull && "hover:bg-muted",
+                          date.days < 0 && "text-muted-foreground",
+                        )}
+                      >
+                        <DateTile iso={date.on} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{upperCaseName(date.name)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {date.kind === "aniversario" ? `faz ${yearsLabel(date)}` : yearsLabel(date)}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 text-right num text-xs",
+                            date.days === 0 && "font-semibold text-primary",
+                          )}
+                        >
+                          {relativeDay(date.days)}
+                        </span>
+                      </PersonLink>
+                    </li>
+                  ))}
+                </HomeList>
               </ListCard>
             )}
           </div>
-        )}
+          {(finance || attendance.presence.length > 0 || people) && (
+            <div className="flex min-w-0 flex-col gap-5">
+              {attendance.presence.length > 0 && (
+                <ListCard
+                  title="Frequência por seção"
+                  titleId="presence-title"
+                  href={youthAttendanceHref}
+                  linkLabel="Frequência"
+                  description="Presença nos 4 últimos sábados com chamada, comparada com os 4 anteriores"
+                >
+                  <SectionPresence sections={attendance.presence} href={youthAttendanceHref} />
+                </ListCard>
+              )}
+              {finance && (
+                <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
+                  {financeEmpty ? (
+                    <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+                  ) : (
+                    <div className="@container flex flex-1 flex-col px-4 pt-3 pb-4">
+                      <div className="grid flex-1 grid-rows-[auto_1fr] gap-x-8 gap-y-5 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:grid-rows-1">
+                        <dl className="m-0 grid grid-cols-2 content-between items-end gap-x-4 gap-y-3 @2xl:grid-cols-1">
+                          <Figure
+                            label="Saldo nas contas hoje"
+                            value={formatCents(inAccounts)}
+                            negative={inAccounts < 0}
+                            large
+                          />
+                          <Figure
+                            label={`Resultado de ${year}`}
+                            value={formatCents(income - expense)}
+                            negative={income - expense < 0}
+                          />
+                          <Figure
+                            label={`Receitas em ${year}`}
+                            value={formatCents(income)}
+                            swatch={<ChartSwatch series="income" />}
+                          />
+                          <Figure
+                            label={`Despesas em ${year}`}
+                            value={formatCents(expense)}
+                            swatch={<ChartSwatch series="expense" />}
+                          />
+                          {openDebts.openCents > 0 && (
+                            <Figure
+                              label={`A receber de ${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`}
+                              value={formatCents(openDebts.openCents)}
+                              href="/financeiro/mensalidades/devedores"
+                            />
+                          )}
+                        </dl>
+                        <YearChart months={months} year={year} currentMonth={Number(today.slice(5, 7))} />
+                      </div>
+                    </div>
+                  )}
+                </ModuleCard>
+              )}
+              {!finance && people}
+            </div>
+          )}
+        </AlignBottoms>
+
+        {finance && people && <AlignBottoms>{people}</AlignBottoms>}
 
         {quiet.length > 0 && (
-          <p className="m-0 mt-3 flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
+          <p className="m-0 flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
             <IconCircleCheck className="size-4 shrink-0 text-success" aria-hidden />
             <span>
               Sem novidades: {quiet.map((item) => `${item.title.toLocaleLowerCase("pt-BR")} (${item.text})`).join("; ")}
               .
             </span>
           </p>
-        )}
-
-        {/* Faixa 3: números dos módulos, para consulta. */}
-        {(finance || inventory) && (
-          <div className={cn("mt-3 grid items-start gap-5", finance && inventory && "lg:grid-cols-2")}>
-            {finance && (
-              <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
-                {financeEmpty ? (
-                  <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
-                ) : (
-                  <Figures>
-                    <Figure
-                      label="Saldo nas contas hoje"
-                      value={formatCents(inAccounts)}
-                      tone={inAccounts < 0 ? "destructive" : "neutral"}
-                    />
-                    <Figure
-                      label={`Resultado de ${year}`}
-                      value={formatCents(income - expense)}
-                      tone={income - expense < 0 ? "destructive" : "neutral"}
-                    />
-                    <Figure label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
-                    <Figure label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
-                  </Figures>
-                )}
-              </ModuleCard>
-            )}
-            {inventory && (
-              <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
-                {inventory.materials === 0 ? (
-                  <EmptyState
-                    className="py-6"
-                    title="Nenhum material cadastrado ainda."
-                    description={
-                      member.inventory.canWrite
-                        ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
-                        : "Quando os materiais forem cadastrados, o resumo aparece aqui."
-                    }
-                    action={
-                      member.inventory.canWrite && (
-                        <>
-                          {member.inventory.canReview && (
-                            <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
-                              Importar planilha
-                            </Link>
-                          )}
-                        </>
-                      )
-                    }
-                  />
-                ) : (
-                  <Figures>
-                    <Figure label="Materiais" value={inventory.materials} href="/inventario/materiais" />
-                    <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-                    <Figure
-                      label="Abaixo do mínimo"
-                      value={inventory.belowMinimum}
-                      tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
-                      href={inventory.belowMinimum > 0 ? "/inventario/materiais?alerta=1" : undefined}
-                    />
-                    <Figure
-                      label="Lotes vencidos"
-                      value={inventory.expired}
-                      tone={inventory.expired > 0 ? "destructive" : "neutral"}
-                      href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
-                    />
-                  </Figures>
-                )}
-              </ModuleCard>
-            )}
-          </div>
         )}
       </PageBody>
       {/* Rodapé: no computador, uma linha sempre à vista no fim da janela, sobre o conteúdo; em tela menor, depois do conteúdo
@@ -933,59 +1075,54 @@ export default async function Home({
   );
 }
 
-/** Colunas da faixa "quem acompanhar", conforme quantas listas ela tem, sem deixar um cartão sozinho na linha. */
-const FOLLOW_UP_GRID: Record<number, string> = {
-  1: "",
-  2: "md:grid-cols-2",
-  3: "lg:grid-cols-3",
-  4: "md:grid-cols-2 2xl:grid-cols-4",
-};
-
-/** Previsão de presença: com atividades a responder, cartão cheio na cor de ação; sem nenhuma, só o caminho. */
-function ForecastCard({ pending }: { pending: PendingForecast[] }) {
+/** Previsão de presença, no pé do calendário: faixa roxa com o que falta responder; em dia, só o caminho. */
+function ForecastLink({ pending }: { pending: PendingForecast[] }) {
   if (pending.length === 0)
     return (
-      <Link href="/presenca" className="block surface px-4 py-2.5 text-sm hover:bg-muted">
-        <span className="block font-semibold">Previsão de presença</span>
-        <span className="block text-xs text-muted-foreground">Responda se vai a cada atividade do grupo.</span>
+      <Link
+        href="/presenca"
+        className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11"
+      >
+        Previsão de presença
+        <IconArrowRight className="size-4 shrink-0" aria-hidden />
       </Link>
     );
   const shown = pending.slice(0, FORECASTS_SHOWN);
   return (
     <Link
       href="/presenca?minha=1"
-      className="group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+      className="group flex items-center justify-between gap-3 bg-primary px-4 py-3 text-sm text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground focus-visible:outline-none focus-visible:ring-inset"
     >
-      <span className="min-w-56 flex-1">
-        <span className="block text-base font-semibold">Você vai?</span>
-        <span className="block">
+      <span className="min-w-0">
+        <span className="block text-base font-semibold group-hover:underline">Você vai?</span>
+        <span className="mb-1 block">
           {pending.length === 1
-            ? "1 atividade sem resposta na previsão de presença"
-            : `${pending.length} atividades sem resposta na previsão de presença`}
+            ? "1 atividade sem resposta na previsão"
+            : `${pending.length} atividades sem resposta na previsão`}
         </span>
-        <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5">
-          {shown.map((session) => (
-            <span key={session.id}>
-              <span className="num font-semibold">{dayMonth(session.day)}</span> {session.label ?? "Atividade"}
-            </span>
-          ))}
-          {pending.length > shown.length && <span>e mais {pending.length - shown.length}</span>}
-        </span>
+        {shown.map((session) => (
+          <span key={session.id} className="block truncate text-xs">
+            <span className="num font-semibold">{dayMonth(session.day)}</span> {session.label ?? "Atividade"}
+          </span>
+        ))}
+        {pending.length > shown.length && <span className="block text-xs">e mais {pending.length - shown.length}</span>}
       </span>
-      <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-card px-4 font-semibold text-primary group-hover:underline max-sm:w-full max-sm:justify-center pointer-coarse:min-h-11">
-        Responder
-        <IconArrowRight className="size-4" aria-hidden />
-      </span>
+      <IconArrowRight className="size-5 shrink-0" aria-hidden />
     </Link>
   );
 }
 
+function AlertGroupIcon({ group }: { group: Alert["group"] }) {
+  const Icon = ALERT_ICONS[group];
+  return <Icon className="size-4 shrink-0 text-primary" aria-hidden />;
+}
+
 /** Aviso: contagem, texto e, embaixo, o detalhe; sem `href` (quem não abre a tela) é só o texto. */
 function AlertRow({ alert }: { alert: Alert }) {
-  const className = "flex items-start gap-3 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-2.5";
+  const className = "flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm pointer-coarse:py-2";
   const body = (
     <>
-      <Badge variant={ALERT_TONES[alert.tone]} className="min-w-11 shrink-0 num font-bold">
+      <Badge variant={ALERT_TONES[alert.tone]} className="h-9 min-w-14 shrink-0 num text-lg font-semibold">
         {alert.count}
       </Badge>
       <span className="min-w-0 flex-1">
@@ -1033,41 +1170,33 @@ function ModuleCard({
   );
 }
 
-const FIGURE_TONES = {
-  neutral: "text-foreground",
-  success: "text-success",
-  destructive: "text-destructive",
-  warning: "text-caution",
-} as const;
+const INTEGER = new Intl.NumberFormat("pt-BR");
 
-/** Números de um módulo: uma linha de quatro ou, em cartão estreito, 2 × 2, separados por linhas finas. */
-function Figures({ children }: { children: ReactNode }) {
-  return (
-    <div className="@container">
-      <dl className="m-0 grid grid-cols-2 gap-px bg-border @xl:grid-cols-4">{children}</dl>
-    </div>
-  );
-}
-
+/** Número de um módulo; `swatch` liga o total à série do gráfico, `large` é o número principal do cartão. */
 function Figure({
   label,
   value,
-  tone = "neutral",
+  negative = false,
+  large = false,
+  swatch,
   href,
 }: {
   label: string;
   value: ReactNode;
-  tone?: keyof typeof FIGURE_TONES;
+  negative?: boolean;
+  large?: boolean;
+  swatch?: ReactNode;
   href?: string;
 }) {
   // `dl` só aceita `div` em volta de dt/dd: o link fica no rótulo e cobre a célula inteira (after:inset-0).
   return (
-    <div className={cn("relative grid content-start gap-0.5 bg-card px-4 py-2.5", href && "hover:bg-muted")}>
-      <dt className="text-xs text-muted-foreground">
+    <div className={"relative grid content-start gap-0.5"}>
+      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {swatch}
         {href ? (
           <Link
             href={href}
-            className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+            className="underline-offset-4 after:absolute after:-inset-1.5 after:rounded-lg hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {label}
           </Link>
@@ -1075,7 +1204,11 @@ function Figure({
           label
         )}
       </dt>
-      <dd className={cn("m-0 num text-lg font-bold", FIGURE_TONES[tone])}>{value}</dd>
+      <dd
+        className={cn("m-0 font-semibold", large ? "text-xl @md:text-3xl" : "text-xl", negative && "text-destructive")}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
