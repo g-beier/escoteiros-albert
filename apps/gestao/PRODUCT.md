@@ -63,7 +63,7 @@ cobre aquilo. Se cobrir, o Gestão só aponta para onde o dado está.
 
 - Módulos: Financeiro, Inventário e Associados, mais Início, Registro rápido, Importação e Usuários. O módulo Ações
   está em rascunho e não é prioridade.
-- Ainda não está em produção (dez. 2026). O destino é o Azure, no domínio `gestao.escoteirosalbert.com.br`.
+- No ar no Azure desde dez. 2026, em `app.escoteirosalbert.com.br`, ainda com dados fictícios; dados reais em 2027.
 - Todo dado do grupo é privado. Nenhuma página ou dado do grupo vai para cache compartilhado ou HTTP; o único cache
   no dispositivo são as telas de registro rápido.
 - Fora por ora: papel de Secretaria, empréstimos de material, registro na UEB e integrações financeiras.
