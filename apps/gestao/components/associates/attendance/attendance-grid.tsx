@@ -16,6 +16,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { Button } from "@geas/ui/components/button";
+import { NoteMark } from "@geas/ui/components/note-mark";
 import { ReviewDot } from "@geas/ui/components/review-dot";
 import { Input } from "@geas/ui/components/input";
 import { DragHandle, useTreeDrag } from "@geas/ui/components/tree-drag";
@@ -810,7 +811,9 @@ export function AttendanceGrid({
       [
         kind === "adultos" && cells.length === 1 && noteAction,
         withMark.length > 0 && {
-          label: <MenuMark symbol={<ReviewDot inline />} text={review ? "Marcar revisado" : "Marcar para revisar"} />,
+          label: (
+            <MenuMark symbol={<ReviewDot place="text" />} text={review ? "Marcar revisado" : "Marcar para revisar"} />
+          ),
           onSelect: () => applyReview(withMark, !review),
         },
       ],
@@ -849,7 +852,9 @@ export function AttendanceGrid({
     return [
       [
         marked.length > 0 && {
-          label: <MenuMark symbol={<ReviewDot inline />} text={review ? "Marcar revisado" : "Marcar para revisar"} />,
+          label: (
+            <MenuMark symbol={<ReviewDot place="text" />} text={review ? "Marcar revisado" : "Marcar para revisar"} />
+          ),
           onSelect: () => applyReview(marked, !review),
         },
       ],
@@ -1276,7 +1281,7 @@ const MarkCell = memo(function MarkCell({
           <span className="mx-auto block size-1 rounded-full bg-[var(--grid)]" aria-hidden />
         ))}
       {value.review && <ReviewDot />}
-      {value.note && <IconMessage className="absolute right-0.5 bottom-0.5 size-3 text-muted-foreground" aria-hidden />}
+      {value.note && <NoteMark />}
       {isActive ? (
         <span className="pointer-events-none absolute inset-0 rounded-[3px] ring-2 ring-primary ring-inset" />
       ) : (
@@ -2243,7 +2248,7 @@ function Legend({ kind, forecast, canEdit }: { kind: GridKind; forecast: boolean
         </span>
       )}
       <span className="inline-flex items-center gap-1.5">
-        <ReviewDot inline />
+        <ReviewDot place="text" />
         Para revisar
       </span>
       {canEdit && (

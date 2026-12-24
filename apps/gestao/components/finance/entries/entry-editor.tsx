@@ -314,7 +314,7 @@ export function EntryLink({
  * aparece ao sinalizar em lote, sem recarregar.
  */
 /**
- * Selo "Revisar" de um lançamento para revisar. `compact` = só o ponto no canto da célula, para colunas estreitas de largura fixa
+ * Selo "Revisar" de um lançamento para revisar. `compact` = só o ponto ao lado da data, para colunas estreitas de largura fixa
  * (a Data do Detalhamento quando a coluna Lançamento está escondida), onde o selo inteiro passaria por cima da
  * coluna seguinte.
  */
@@ -325,7 +325,7 @@ export function ReviewMark({ entryId, status, compact }: { entryId: string; stat
   if (compact)
     return (
       <>
-        <ReviewDot className="pointer-events-auto" title="Para revisar: abra o lançamento para ver o motivo" />
+        <ReviewDot place="row" className="ml-1.5" title="Para revisar: abra o lançamento para ver o motivo" />
         <span className="sr-only">Para revisar</span>
       </>
     );

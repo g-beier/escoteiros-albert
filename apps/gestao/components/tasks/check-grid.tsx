@@ -8,6 +8,7 @@ import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@geas/ui/components/popover";
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
+import { NoteMark } from "@geas/ui/components/note-mark";
 import { ReviewDot } from "@geas/ui/components/review-dot";
 import { cn } from "@geas/ui/lib/utils";
 import { RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
@@ -414,15 +415,9 @@ function Cell({
   ].filter(Boolean) as string[];
   const queuedNote = status.length ? ` (${status.join(", ")})` : "";
   const title = [check?.note, ...status].filter(Boolean).join(" · ") || undefined;
-  // canto de baixo marcado quando há observação; o de cima é do "para revisar"
   const noteMark = (
     <>
-      {check?.note && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute right-0 bottom-0 size-0 border-b-[6px] border-l-[6px] border-b-foreground/60 border-l-transparent"
-        />
-      )}
+      {check?.note && <NoteMark />}
       {toReview && <ReviewDot />}
     </>
   );
