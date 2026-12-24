@@ -173,7 +173,7 @@ test("frequência dos adultos: Enter anota onde o adulto estava; trocar a marca 
 test("quem não tem seção nem área fica fora da previsão e não é cobrado no Início", async ({ browser, page }) => {
   const own = await pageAs(browser, VOLUNTEER);
   await own.goto("/");
-  await expect(own.getByText(/sem sua previsão/)).toBeVisible();
+  await expect(own.getByText(/\d+ sem resposta/)).toBeVisible();
   psql(
     `delete from public.associate_functions where associate_id = (select id from public.associates where name = ${literal(ana)});`,
   );
@@ -185,6 +185,6 @@ test("quem não tem seção nem área fica fora da previsão e não é cobrado n
   await expect(own.getByText("A previsão lista os adultos de uma seção ou área.")).toBeVisible();
   await own.goto("/");
   await expect(own.getByRole("combobox").first()).toBeVisible();
-  await expect(own.getByText(/sem sua previsão/)).toHaveCount(0);
+  await expect(own.getByText(/\d+ sem resposta/)).toHaveCount(0);
   await own.context().close();
 });

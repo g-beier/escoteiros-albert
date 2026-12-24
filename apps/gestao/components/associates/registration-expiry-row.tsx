@@ -56,11 +56,11 @@ export function RegistrationExpiryRow({
         }
       >
         {!provisional && (canLaunch || canCreateDebt || canEditControl) ? (
-          <div className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-sm">{children}</div>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">{children}</div>
         ) : (
           <Link
             href={`/associados/${associateId}`}
-            className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-sm"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
           >
             {children}
           </Link>

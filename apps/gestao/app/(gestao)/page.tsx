@@ -30,6 +30,7 @@ import {
   sectionAttendanceAlerts,
 } from "@/lib/server/associates/attendance-alerts";
 import { GestaoHeader } from "@/components/shell/gestao-header";
+import { HomeList } from "@/components/shell/home-list";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { STATUS_MODULES, type StatusModule } from "@/components/shell/status-page";
@@ -60,14 +61,26 @@ import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 
 type Module = Exclude<HomeAlertModule, "educativos"> | "acoes";
-type Alert = { module: Module; count: number; label: string; href: string };
+/** Assunto do aviso: os grupos de "Precisa de atenção", nesta ordem. */
+const ALERT_GROUPS = ["Frequência", "Cadastro e formação", "Financeiro", "Inventário", "Ações"] as const;
+/** `urgent` = prazo vencido; `todo` = a fazer; `backlog` = volume que se resolve aos poucos. */
+const ALERT_TONES = { urgent: "destructive", todo: "caution", backlog: "muted" } as const;
+type Alert = {
+  group: (typeof ALERT_GROUPS)[number];
+  tone: keyof typeof ALERT_TONES;
+  count: number;
+  label: string;
+  detail?: string;
+  href?: string;
+};
 const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
-const HOME_ALERT_LIMIT = 5;
+const HOME_STARS_LIMIT = 5;
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
- * Início geral: o que precisa de atenção nos módulos (só o que tem algo a fazer), os vencimentos de registro, as datas e
- * transições dos associados e um cartão por módulo com os números principais. Os detalhes ficam no Resumo de cada módulo (/financeiro, /inventario).
+ * Início geral, em quatro faixas na ordem de leitura: o que precisa de atenção (avisos por assunto) ao lado da agenda
+ * (previsão, prazos das Ações, aniversários); quem acompanhar (registros, inscrições, estrelas, transições); os números
+ * dos módulos; e os links úteis. Cada fato aparece uma vez: o que tem lista própria na página não vira aviso.
  */
 export default async function Home({
   searchParams,
@@ -84,7 +97,6 @@ export default async function Home({
   const today = todayInSaoPaulo();
 
   const wholeGroup = avisos === "grupo";
-  const homeHref = wholeGroup ? "/?avisos=grupo" : "/";
   const personalModules = !wholeGroup && member.associateId ? await myHomeAlertModules(db, groupId) : [];
   const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
   const finance = member.finance.canRead && includesModule("financeiro");
@@ -140,7 +152,7 @@ export default async function Home({
       ? await trainingAlerts(db, groupId, today)
       : { withoutAdvisor: 0, late: 0, toReview: 0 };
   // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
-  const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : `${homeHref}#attention-title`;
+  const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : undefined;
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
@@ -156,12 +168,7 @@ export default async function Home({
   const showDates = associatesFull || associates.dates.length > 0;
   // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
   const openEnrollments = associatesFull ? await openEnrollmentList(db, groupId) : [];
-  const lateTransitions = showEducationalAlerts
-    ? associates.transitions.filter((t) => t.level === "critico").length
-    : 0;
-  const expired = associates.expiries.filter((e) => e.days < 0).length;
-  const expiring = associates.expiries.length - expired;
-  const homeStars = associatesFull ? associates.stars.slice(0, HOME_ALERT_LIMIT) : associates.stars;
+  const homeStars = associatesFull ? associates.stars.slice(0, HOME_STARS_LIMIT) : associates.stars;
   const hiddenStars = associates.stars.length - homeStars.length;
   const passageCatalog =
     showEducationalAlerts && member.associates.canWrite && associates.transitions.length
@@ -182,28 +189,29 @@ export default async function Home({
       >
         <PersonLink
           href={associatesFull ? `/associados/${transition.associateId}` : undefined}
-          className="block min-w-0 flex-1 px-4 py-2 text-sm"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
         >
-          <span className="block truncate">{upperCaseName(transition.name)}</span>
-          <span className="block text-xs text-muted-foreground">
-            {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
+          <span className="min-w-40 flex-1">
+            <span className="block truncate">{upperCaseName(transition.name)}</span>
+            <span className="block text-xs text-muted-foreground">
+              {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
+            </span>
           </span>
-          <Badge
-            variant={TRANSITION_BADGE[transition.level]}
-            className="mt-1 h-auto max-w-full text-left whitespace-normal"
-            title={`Até ${dateBR(transition.criticalOn)}`}
-          >
-            {transition.text}
+          <Badge variant={TRANSITION_BADGE[transition.level]} className="shrink-0" title={transition.text}>
+            {transition.level === "critico"
+              ? "passagem atrasada"
+              : transition.level === "iniciada"
+                ? "em transição"
+                : `passar até ${dateBR(transition.dueOn)}`}
           </Badge>
         </PersonLink>
       </HomeAssociateAlertRow>
     );
   });
-  const starsLate = showEducationalAlerts ? associates.stars.filter((s) => s.star.dueOn <= today).length : 0;
   const controlScope =
     associates.hiddenControlDirectorates.length > 0
-      ? ` · ${associates.controlDirectorates.map((directorate) => directorateLabels[directorate]).join(", ")}`
-      : "";
+      ? associates.controlDirectorates.map((directorate) => directorateLabels[directorate]).join(", ")
+      : undefined;
   const hiddenControlQuery = hiddenParam(associates.hiddenControlDirectorates);
   const controlFilter = hiddenControlQuery ? `&ocultar=${encodeURIComponent(hiddenControlQuery)}` : "";
   const scopeTabs = (
@@ -220,28 +228,26 @@ export default async function Home({
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
   const forecastPending = member.associateId ? await pendingForecasts(db, groupId, member.associateId, today) : 0;
+  const unmarkedSaturdays = attendance.sections.reduce((sum, pending) => sum + pending.days.length, 0);
   const alerts: Alert[] = (
     [
       {
-        module: "associados",
-        count: forecastPending,
-        label: plural(forecastPending, "atividade sem sua previsão", "atividades sem sua previsão"),
-        href: "/presenca?minha=1",
-      },
-      {
-        module: "financeiro",
+        group: "Financeiro",
+        tone: "todo",
         count: entriesReview,
         label: plural(entriesReview, "lançamento para revisar", "lançamentos para revisar"),
         href: REVIEW_HREF.financeiro,
       },
       {
-        module: "financeiro",
+        group: "Financeiro",
+        tone: "todo",
         count: pendingDocs,
         label: plural(pendingDocs, "lançamento sem documento na pasta", "lançamentos sem documento na pasta"),
         href: `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}`,
       },
       {
-        module: "financeiro",
+        group: "Financeiro",
+        tone: "todo",
         count: donationsWithoutReceipt,
         label: plural(
           donationsWithoutReceipt,
@@ -251,131 +257,117 @@ export default async function Home({
         href: "/financeiro/recibos#sem-recibo",
       },
       {
-        module: "financeiro",
+        group: "Financeiro",
+        tone: "urgent",
         count: overdue.length,
         label: plural(overdue.length, "associado com mensalidade atrasada", "associados com mensalidade atrasada"),
         href: "/financeiro/mensalidades/controle?atrasados=1",
       },
       {
-        module: "financeiro",
+        group: "Financeiro",
+        tone: "todo",
         count: openLines,
         label: plural(openLines, "linha do extrato a conciliar", "linhas do extrato a conciliar"),
         href: "/financeiro/extrato/conciliar",
       },
       {
-        module: "inventario",
+        group: "Inventário",
+        tone: "todo",
         count: inventory?.pendingReview ?? 0,
         label: plural(inventory?.pendingReview ?? 0, "movimentação para revisar", "movimentações para revisar"),
         href: "/inventario/movimentacoes?revisao=para_revisar",
       },
       {
-        module: "inventario",
+        group: "Inventário",
+        tone: "todo",
         count: inventory?.belowMinimum ?? 0,
         label: plural(inventory?.belowMinimum ?? 0, "material abaixo do mínimo", "materiais abaixo do mínimo"),
         href: "/inventario/materiais?alerta=1",
       },
       {
-        module: "inventario",
+        group: "Inventário",
+        tone: "urgent",
         count: inventory?.expired ?? 0,
         label: plural(inventory?.expired ?? 0, "lote vencido", "lotes vencidos"),
         href: "/inventario/materiais?validade=vencido",
       },
       {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "todo",
         count: associatesReview,
         label: plural(associatesReview, "cadastro para revisar", "cadastros para revisar"),
         href: REVIEW_HREF.associados,
       },
       {
-        module: "associados",
-        count: lateTransitions,
-        label: plural(
-          lateTransitions,
-          "jovem que já devia ter passado de ramo",
-          "jovens que já deviam ter passado de ramo",
-        ),
-        href: `${homeHref}#transitions-title`,
-      },
-      {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "backlog",
         count: showControl ? associates.pending.jovem : 0,
-        label:
-          plural(associates.pending.jovem, "pendência no controle dos jovens", "pendências no controle dos jovens") +
-          controlScope,
+        label: plural(
+          associates.pending.jovem,
+          "pendência no controle dos jovens",
+          "pendências no controle dos jovens",
+        ),
+        detail: controlScope,
         href: `/associados/controle?pendencias=1${controlFilter}`,
       },
       {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "backlog",
         count: showControl ? associates.pending.adulto : 0,
-        label:
-          plural(associates.pending.adulto, "pendência no controle dos adultos", "pendências no controle dos adultos") +
-          controlScope,
+        label: plural(
+          associates.pending.adulto,
+          "pendência no controle dos adultos",
+          "pendências no controle dos adultos",
+        ),
+        detail: controlScope,
         href: `/associados/controle?publico=adultos&pendencias=1${controlFilter}`,
       },
-      ...attendance.sections.map((pending) => ({
-        module: "associados" as const,
-        count: pending.days.length,
-        label: `${pending.section.name}: ${plural(pending.days.length, "sábado sem marca na frequência", "sábados sem marca na frequência")}`,
-        href: youthAttendanceHref,
-      })),
       {
-        module: "associados",
+        group: "Frequência",
+        tone: "todo",
+        count: unmarkedSaturdays,
+        label: plural(unmarkedSaturdays, "sábado sem marca", "sábados sem marca"),
+        detail: attendance.sections.map((pending) => `${pending.section.name} ${pending.days.length}`).join(" · "),
+        href: youthAttendanceHref,
+      },
+      {
+        group: "Frequência",
+        tone: "todo",
         count: attendance.adults.length,
-        label: plural(
-          attendance.adults.length,
-          "lançamento de adultos sem marca na frequência",
-          "lançamentos de adultos sem marca na frequência",
-        ),
+        label: plural(attendance.adults.length, "lançamento de adultos sem marca", "lançamentos de adultos sem marca"),
         href: "/associados/frequencia/adultos",
       },
       {
-        module: "associados",
+        group: "Frequência",
+        tone: "todo",
         count: attendance.absences.length,
-        label: plural(attendance.absences.length, "jovem com faltas na frequência", "jovens com faltas na frequência"),
+        label: plural(attendance.absences.length, "jovem com faltas a verificar", "jovens com faltas a verificar"),
         href: youthAttendanceHref,
       },
       {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "backlog",
         count: training.withoutAdvisor,
         label: plural(training.withoutAdvisor, "adulto sem APF", "adultos sem APF"),
         href: "/associados/formacao/adultos?apf=sem",
       },
       {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "todo",
         count: training.late,
         label: plural(training.late, "passo do plano de formação sem marca", "passos do plano de formação sem marca"),
         href: "/associados/formacao/previsao?aviso=marcar",
       },
       {
-        module: "associados",
+        group: "Cadastro e formação",
+        tone: "todo",
         count: training.toReview,
         label: plural(training.toReview, "inscrição em curso a conferir", "inscrições em cursos a conferir"),
         href: "/associados/formacao/previsao?aviso=conferir",
       },
       {
-        module: "associados",
-        count: starsLate,
-        label: plural(starsLate, "estrela de atividade a entregar", "estrelas de atividade a entregar"),
-        href: associatesFull ? "/associados/vida-escoteira?ver=entregar" : `${homeHref}#stars-title`,
-      },
-      {
-        module: "associados",
-        count: showRegistration ? expired : 0,
-        label: plural(expired, "registro vencido", "registros vencidos"),
-        href: `${homeHref}#expiries-title`,
-      },
-      {
-        module: "associados",
-        count: showRegistration ? expiring : 0,
-        label: plural(
-          expiring,
-          `registro vence nos próximos ${VALIDITY_WARNING_DAYS} dias`,
-          `registros vencem nos próximos ${VALIDITY_WARNING_DAYS} dias`,
-        ),
-        href: `${homeHref}#expiries-title`,
-      },
-      {
-        module: "inventario",
+        group: "Inventário",
+        tone: "todo",
         count: inventory?.expiringSoon ?? 0,
         label: plural(
           inventory?.expiringSoon ?? 0,
@@ -385,15 +377,17 @@ export default async function Home({
         href: "/inventario/materiais?validade=valido&ordem=validade",
       },
       ...(tasks
-        ? [
+        ? ([
             {
-              module: "acoes" as const,
+              group: "Ações",
+              tone: "urgent",
               count: tasks.overview.late.length,
               label: plural(tasks.overview.late.length, "ação atrasada", "ações atrasadas"),
               href: "/acoes/lista?situacao=atrasada",
             },
             {
-              module: "acoes" as const,
+              group: "Ações",
+              tone: "todo",
               count: tasks.overview.unmarked.length,
               label: plural(
                 tasks.overview.unmarked.length,
@@ -403,19 +397,15 @@ export default async function Home({
               href: "/acoes/mes",
             },
             {
-              module: "acoes" as const,
-              count: tasks.overview.registrations.length,
-              label: plural(tasks.overview.registrations.length, "inscrição fechando", "inscrições fechando"),
-              href: "/acoes/eventos",
-            },
-            {
-              module: "acoes" as const,
+              group: "Ações",
+              tone: "todo",
               count: tasks.review.toConfirm,
               label: plural(tasks.review.toConfirm, "data a confirmar nas Ações", "datas a confirmar nas Ações"),
               href: "/acoes/revisar",
             },
             {
-              module: "acoes" as const,
+              group: "Ações",
+              tone: "todo",
               count: tasks.review.toReview,
               label: plural(
                 tasks.review.toReview,
@@ -424,12 +414,19 @@ export default async function Home({
               ),
               href: "/acoes/revisar",
             },
-          ]
+          ] satisfies Alert[])
         : []),
     ] satisfies Alert[]
   ).filter((alert) => alert.count > 0);
+  const toneOrder = Object.keys(ALERT_TONES);
+  const alertGroups = ALERT_GROUPS.map((title) => ({
+    title,
+    alerts: alerts
+      .filter((alert) => alert.group === title)
+      .sort((a, b) => toneOrder.indexOf(a.tone) - toneOrder.indexOf(b.tone)),
+  })).filter((group) => group.alerts.length > 0);
 
-  // Listas vazias viram uma linha em "Sem novidades", em vez de uma caixa vazia cada.
+  // Listas vazias viram uma linha só, em vez de uma caixa vazia cada.
   const quiet = [
     ...(showRegistration && associates.expiries.length === 0
       ? [{ title: "Vencimentos de registro", text: `nada vence nos próximos ${VALIDITY_WARNING_DAYS} dias` }]
@@ -454,6 +451,15 @@ export default async function Home({
       ? [{ title: "Transição de ramo", text: `nenhum jovem em período de transição${scopeNote}` }]
       : []),
   ];
+
+  const upcoming = tasks?.overview.upcoming.slice(0, 8) ?? [];
+  const hasAgenda = tasks !== null || (showDates && associates.dates.length > 0);
+  const followUps = [
+    showRegistration && associates.expiries.length > 0,
+    openEnrollments.length > 0,
+    showEducationalAlerts && associates.stars.length > 0,
+    showEducationalAlerts && transitionRows.length > 0,
+  ].filter(Boolean).length;
 
   // Busca geral: cada lado só para quem vê o módulo.
   const searchScope = { materials: member.inventory.canRead, associates: member.associates.canRead };
@@ -525,389 +531,434 @@ export default async function Home({
           </Alert>
         )}
 
-        {/* Mosaico: cada cartão com a altura que precisa, encaixado na coluna (3 em tela larga, 2 no tablet, 1 no celular). */}
-        <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
-          <ListCard
-            title="Precisa de atenção"
-            titleId="attention-title"
-            empty={
-              <span className="inline-flex items-center gap-1.5 text-success">
-                <IconCircleCheck className="size-4" aria-hidden />
-                {wholeGroup
-                  ? "Nada pendente nos módulos."
-                  : personalModules.length === 0 && !showControl && !showTasks
-                    ? "Nenhum aviso disponível para suas áreas."
-                    : "Nenhuma pendência para as suas áreas."}
+        {/* Faixa 1: o que fazer (dois terços) e o que vem aí (um terço); no celular, nesta ordem. */}
+        <div className={cn("grid items-start gap-5", hasAgenda && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+          <div className="grid gap-5">
+            <ListCard
+              title="Precisa de atenção"
+              titleId="attention-title"
+              empty={
+                <span className="inline-flex items-center gap-1.5 text-success">
+                  <IconCircleCheck className="size-4 shrink-0" aria-hidden />
+                  {followUps > 0
+                    ? "Nada mais pendente além das listas desta página."
+                    : wholeGroup
+                      ? "Nada pendente nos módulos."
+                      : personalModules.length === 0 && !showControl && !showTasks
+                        ? "Nenhum aviso disponível para suas áreas."
+                        : "Nenhuma pendência para as suas áreas."}
+                </span>
+              }
+            >
+              {alertGroups.length > 0 && (
+                <div className="@container px-2 pt-3 pb-1">
+                  <div className={cn("gap-x-4", alertGroups.length > 1 && "@xl:columns-2")}>
+                    {alertGroups.map((group, index) => (
+                      <div key={group.title} className="mb-3 break-inside-avoid">
+                        <h3
+                          id={`alerts-${index}`}
+                          className="m-0 px-2 pb-1 text-xs font-semibold text-muted-foreground"
+                        >
+                          {group.title}
+                        </h3>
+                        <ul aria-labelledby={`alerts-${index}`} className="m-0 list-none p-0">
+                          {group.alerts.map((alert) => (
+                            <li key={alert.label}>
+                              <AlertRow alert={alert} />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </ListCard>
+            <Link
+              href={forecastPending > 0 ? "/presenca?minha=1" : "/presenca"}
+              className="flex items-center gap-3 surface px-4 py-2.5 text-sm hover:bg-muted"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Previsão de presença</span>
+                <span className="block text-xs text-muted-foreground">Responda se vai a cada atividade do grupo.</span>
               </span>
-            }
-          >
-            {alerts.length > 0 && (
-              <ul className="m-0 list-none p-0">
-                {alerts.map((alert) => (
-                  <li key={alert.label} className="border-t first:border-t-0">
-                    <Link href={alert.href} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted">
-                      <span className="w-11 shrink-0 rounded-full bg-caution-soft px-1 py-0.5 text-center num text-xs font-bold text-caution">
-                        {alert.count}
-                      </span>
-                      {/* Celular: o módulo vai para baixo do texto, que assim não quebra em duas linhas. */}
-                      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-                        <span className="min-w-0 sm:flex-1">{alert.label}</span>
-                        <span className="shrink-0 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                          {MODULE_LABEL[alert.module]}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ListCard>
-
-          {tasks && (
-            <ListCard
-              title="Ações: próximos prazos"
-              titleId="tasks-title"
-              href="/acoes/mes"
-              linkLabel="Acompanhar mês"
-              description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias`}
-              actions={<AlertPrefsButton prefs={tasks.prefs} />}
-            >
-              {tasks.overview.upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
-                <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
-              ) : (
-                <ul className="m-0 list-none p-0">
-                  {tasks.overview.registrations.map(({ event, days }) => (
-                    <li key={`r-${event.id}`} className="border-t first:border-t-0">
-                      <Link href="/acoes/eventos" className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">Inscrições: {shortTitle(event)}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>
-                        </span>
-                        <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
-                          fecham {relativeDay(days)}
-                        </Badge>
-                      </Link>
-                    </li>
-                  ))}
-                  {tasks.overview.upcoming.slice(0, 8).map(({ task, days }) => (
-                    <li key={task.id} className="border-t first:border-t-0">
-                      <Link
-                        href={`/acoes/${task.id}`}
-                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{task.title}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
-                          </span>
-                        </span>
-                        <Badge variant={(days ?? 0) <= 7 ? "caution" : "info"} className="shrink-0">
-                          {relativeDay(days ?? 0)}
-                        </Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+              {forecastPending > 0 && (
+                <Badge variant="caution" className="shrink-0">
+                  {forecastPending} sem resposta
+                </Badge>
               )}
-            </ListCard>
-          )}
+            </Link>
+          </div>
 
-          {showRegistration && associates.expiries.length > 0 && (
-            <ListCard
-              title="Vencimentos de registro"
-              titleId="expiries-title"
-              href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
-              linkLabel="Controle"
-            >
-              <ul className="m-0 list-none p-0">
-                {associates.expiries.map((e) => (
-                  <RegistrationExpiryRow
-                    key={`${e.associateId}-${e.itemId}`}
-                    expiry={e}
-                    today={today}
-                    canEditControl={member.associates.canWrite}
-                    canLaunch={member.finance.canWrite}
-                    canCreateDebt={member.finance.canReview}
-                    canEffectuate={member.associates.canWrite}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{upperCaseName(e.name)}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
-                      </span>
-                    </span>
-                    <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
-                      {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
-                    </Badge>
-                  </RegistrationExpiryRow>
-                ))}
-              </ul>
-            </ListCard>
-          )}
-
-          {openEnrollments.length > 0 && (
-            <ListCard title="Inscrições em andamento" titleId="enrollments-title">
-              <ul className="m-0 list-none p-0">
-                {openEnrollments.map((e) => {
-                  const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
-                  const due = [
-                    ...pending.filter((p) => p.due).map((p) => p.due!),
-                    ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
-                  ].sort()[0];
-                  return (
-                    <li key={e.id} className="border-t first:border-t-0">
-                      <Link
-                        href={`/associados/inscricao/${e.id}`}
-                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{upperCaseName(e.name)}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {enrollmentFlowLabels[e.flow]} ·{" "}
-                            {pending.length
-                              ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
-                              : "pronta para concluir"}
-                          </span>
-                        </span>
-                        {due && (
-                          <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
-                            até {dateBR(due).slice(0, 5)}
-                          </Badge>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </ListCard>
-          )}
-
-          {showEducationalAlerts && associates.stars.length > 0 && (
-            <ListCard
-              title="Estrelas de atividade a entregar"
-              titleId="stars-title"
-              href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
-              linkLabel={hiddenStars > 0 ? `Ver todas (${associates.stars.length})` : "Vida escoteira"}
-            >
-              <ul
-                className={cn("m-0 list-none p-0", !associatesFull && "max-h-64 overflow-y-auto")}
-                tabIndex={!associatesFull && homeStars.length > HOME_ALERT_LIMIT ? 0 : undefined}
-              >
-                {homeStars.map((s) => (
-                  <HomeAssociateAlertRow
-                    key={s.associateId}
-                    id={s.associateId}
-                    name={upperCaseName(s.name)}
-                    today={today}
-                    canRead={associatesFull}
-                    action={
-                      member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null
-                    }
-                  >
-                    <PersonLink
-                      href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
-                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
-                    >
-                      <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
-                      <span className="min-w-28 flex-1">
-                        <span className="block truncate">{upperCaseName(s.name)}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
-                        </span>
-                      </span>
-                      <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                        {s.star.dueOn <= today
-                          ? `a entregar desde ${dayMonth(s.star.dueOn)}`
-                          : `em ${dateBR(s.star.dueOn)}`}
-                      </Badge>
-                    </PersonLink>
-                  </HomeAssociateAlertRow>
-                ))}
-              </ul>
-            </ListCard>
-          )}
-
-          {showDates && associates.dates.length > 0 && (
-            <ListCard
-              title="Aniversários e promessas"
-              titleId="dates-title"
-              href={associatesFull ? "/associados" : undefined}
-              linkLabel="Associados"
-            >
-              <ul className="m-0 list-none p-0">
-                {associates.dates.map((date) => (
-                  <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
-                    <PersonLink
-                      href={associatesFull ? `/associados/${date.associateId}` : undefined}
-                      className={cn(
-                        "flex items-center gap-3 px-4 py-2 text-sm",
-                        associatesFull && "hover:bg-muted",
-                        date.days < 0 && "text-muted-foreground",
-                      )}
-                    >
-                      {date.kind === "aniversario" ? (
-                        <IconCake className="size-4 shrink-0 text-primary" aria-hidden />
-                      ) : (
-                        <IconStar className="size-4 shrink-0 text-primary" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{upperCaseName(date.name)}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {date.kind === "aniversario"
-                            ? `${date.years} anos`
-                            : `${date.years} ${date.years === 1 ? "ano" : "anos"} de promessa`}
-                        </span>
-                      </span>
-                      <span
-                        className={cn(
-                          "shrink-0 text-right num text-xs",
-                          date.days === 0 && "font-semibold text-primary",
-                        )}
-                      >
-                        <span className="block">{dayMonth(date.on)}</span>
-                        <span className="block">{relativeDay(date.days)}</span>
-                      </span>
-                    </PersonLink>
-                  </li>
-                ))}
-              </ul>
-            </ListCard>
-          )}
-
-          {showEducationalAlerts && transitionRows.length > 0 && (
-            <ListCard
-              title="Transição de ramo"
-              titleId="transitions-title"
-              href={associatesFull ? "/associados" : undefined}
-              linkLabel="Associados"
-            >
-              <ul className="m-0 list-none p-0">{transitionRows.slice(0, HOME_ALERT_LIMIT)}</ul>
-              {transitionRows.length > HOME_ALERT_LIMIT && (
-                <details className="border-t">
-                  <summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-primary">
-                    Ver mais {transitionRows.length - HOME_ALERT_LIMIT}
-                  </summary>
-                  <ul className="m-0 list-none border-t p-0">{transitionRows.slice(HOME_ALERT_LIMIT)}</ul>
-                </details>
-              )}
-            </ListCard>
-          )}
-          {quiet.length > 0 && (
-            <section aria-labelledby="quiet-title" className="overflow-hidden surface">
-              <h2 id="quiet-title" className="m-0 border-b px-4 py-2.5 text-sm font-semibold">
-                Sem novidades
-              </h2>
-              <ul className="m-0 list-none p-0">
-                {quiet.map((item) => (
-                  <li
-                    key={item.title}
-                    className="flex items-center gap-2.5 border-t px-4 py-2 text-xs first:border-t-0"
-                  >
-                    <IconCircleCheck className="size-4 shrink-0 text-success" aria-hidden />
-                    <span className="min-w-0">
-                      <strong className="font-semibold">{item.title}:</strong>{" "}
-                      <span className="text-muted-foreground">{item.text}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <ListCard title="Previsão de presença" titleId="forecast-title" href="/presenca" linkLabel="Abrir">
-            <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Responda se vai a cada atividade do grupo.</p>
-          </ListCard>
-          {finance && (
-            <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
-              {financeEmpty ? (
-                <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
-              ) : (
-                <Figures>
-                  <Figure
-                    label="Saldo nas contas hoje"
-                    value={formatCents(inAccounts)}
-                    tone={inAccounts < 0 ? "destructive" : "neutral"}
-                  />
-                  <Figure
-                    label={`Resultado de ${year}`}
-                    value={formatCents(income - expense)}
-                    tone={income - expense < 0 ? "destructive" : "neutral"}
-                  />
-                  <Figure label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
-                  <Figure label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
-                </Figures>
-              )}
-            </ModuleCard>
-          )}
-          {inventory && (
-            <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
-              {inventory.materials === 0 ? (
-                <EmptyState
-                  className="py-6"
-                  title="Nenhum material cadastrado ainda."
-                  description={
-                    member.inventory.canWrite
-                      ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
-                      : "Quando os materiais forem cadastrados, o resumo aparece aqui."
-                  }
-                  action={
-                    member.inventory.canWrite && (
-                      <>
-                        {member.inventory.canReview && (
-                          <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
-                            Importar planilha
+          {hasAgenda && (
+            <div className="grid gap-5">
+              {tasks && (
+                <ListCard
+                  title="Ações: próximos prazos"
+                  titleId="tasks-title"
+                  href="/acoes/mes"
+                  linkLabel="Acompanhar mês"
+                  description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias`}
+                  actions={<AlertPrefsButton prefs={tasks.prefs} />}
+                >
+                  {upcoming.length === 0 && tasks.overview.registrations.length === 0 ? (
+                    <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Nada nos próximos dias.</p>
+                  ) : (
+                    <HomeList count={tasks.overview.registrations.length + upcoming.length}>
+                      {tasks.overview.registrations.map(({ event, days }) => (
+                        <li key={`r-${event.id}`} className="border-t first:border-t-0">
+                          <Link
+                            href="/acoes/eventos"
+                            className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">Inscrições: {shortTitle(event)}</span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {event.organizerName}
+                              </span>
+                            </span>
+                            <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
+                              fecham {relativeDay(days)}
+                            </Badge>
                           </Link>
-                        )}
-                      </>
-                    )
-                  }
-                />
-              ) : (
-                <Figures>
-                  <Figure label="Materiais" value={inventory.materials} href="/inventario/materiais" />
-                  <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-                  <Figure
-                    label="Abaixo do mínimo"
-                    value={inventory.belowMinimum}
-                    tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
-                    href={inventory.belowMinimum > 0 ? "/inventario/materiais?alerta=1" : undefined}
-                  />
-                  <Figure
-                    label="Lotes vencidos"
-                    value={inventory.expired}
-                    tone={inventory.expired > 0 ? "destructive" : "neutral"}
-                    href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
-                  />
-                </Figures>
+                        </li>
+                      ))}
+                      {upcoming.map(({ task, days }) => (
+                        <li key={task.id} className="border-t first:border-t-0">
+                          <Link
+                            href={`/acoes/${task.id}`}
+                            className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{task.title}</span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
+                              </span>
+                            </span>
+                            <Badge variant={(days ?? 0) <= 7 ? "caution" : "info"} className="shrink-0">
+                              {relativeDay(days ?? 0)}
+                            </Badge>
+                          </Link>
+                        </li>
+                      ))}
+                    </HomeList>
+                  )}
+                </ListCard>
               )}
-            </ModuleCard>
+              {showDates && associates.dates.length > 0 && (
+                <ListCard
+                  title="Aniversários e promessas"
+                  titleId="dates-title"
+                  href={associatesFull ? "/associados" : undefined}
+                  linkLabel="Associados"
+                >
+                  <HomeList count={associates.dates.length}>
+                    {associates.dates.map((date) => (
+                      <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
+                        <PersonLink
+                          href={associatesFull ? `/associados/${date.associateId}` : undefined}
+                          className={cn(
+                            "flex items-center gap-3 px-4 py-2 text-sm",
+                            associatesFull && "hover:bg-muted",
+                            date.days < 0 && "text-muted-foreground",
+                          )}
+                        >
+                          {date.kind === "aniversario" ? (
+                            <IconCake className="size-4 shrink-0 text-primary" aria-hidden />
+                          ) : (
+                            <IconStar className="size-4 shrink-0 text-primary" aria-hidden />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{upperCaseName(date.name)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {date.kind === "aniversario"
+                                ? `${date.years} anos`
+                                : `${date.years} ${date.years === 1 ? "ano" : "anos"} de promessa`}
+                            </span>
+                          </span>
+                          <span
+                            className={cn(
+                              "shrink-0 text-right num text-xs",
+                              date.days === 0 && "font-semibold text-primary",
+                            )}
+                          >
+                            <span className="block">{dayMonth(date.on)}</span>
+                            <span className="block">{relativeDay(date.days)}</span>
+                          </span>
+                        </PersonLink>
+                      </li>
+                    ))}
+                  </HomeList>
+                </ListCard>
+              )}
+            </div>
           )}
-          <section aria-labelledby="links-title" className="overflow-hidden surface">
-            <h2 id="links-title" className="m-0 border-b px-4 py-2.5 text-sm font-semibold">
-              Links úteis
-            </h2>
-            <ul className="m-0 list-none p-0">
-              {USEFUL_LINKS.map((link) => (
-                <li key={link.href} className="border-t first:border-t-0">
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{link.label}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{link.description}</span>
-                    </span>
-                    <IconExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="sr-only">(abre em outra aba)</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
         </div>
+
+        {/* Faixa 2: pessoas a acompanhar, lado a lado. */}
+        {followUps > 0 && (
+          <div className={cn("mt-3 grid items-start gap-5", FOLLOW_UP_GRID[followUps])}>
+            {showRegistration && associates.expiries.length > 0 && (
+              <ListCard
+                title="Vencimentos de registro"
+                titleId="expiries-title"
+                count={associates.expiries.length}
+                href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
+                linkLabel="Controle"
+              >
+                <HomeList count={associates.expiries.length}>
+                  {associates.expiries.map((e) => (
+                    <RegistrationExpiryRow
+                      key={`${e.associateId}-${e.itemId}`}
+                      expiry={e}
+                      today={today}
+                      canEditControl={member.associates.canWrite}
+                      canLaunch={member.finance.canWrite}
+                      canCreateDebt={member.finance.canReview}
+                      canEffectuate={member.associates.canWrite}
+                    >
+                      <span className="min-w-40 flex-1">
+                        <span className="block truncate">{upperCaseName(e.name)}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {e.item} · <span className="num">{dateBR(e.validUntil)}</span>
+                        </span>
+                      </span>
+                      <Badge variant={e.days < 0 ? "destructive" : "caution"} className="shrink-0">
+                        {e.days < 0 ? `venceu ${relativeDay(e.days)}` : `vence ${relativeDay(e.days)}`}
+                      </Badge>
+                    </RegistrationExpiryRow>
+                  ))}
+                </HomeList>
+              </ListCard>
+            )}
+            {openEnrollments.length > 0 && (
+              <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
+                <HomeList count={openEnrollments.length}>
+                  {openEnrollments.map((e) => {
+                    const pending = pendingOf(e, { branch: e.branch, birth_date: e.birthDate }, today);
+                    const due = [
+                      ...pending.filter((p) => p.due).map((p) => p.due!),
+                      ...(e.provisionalDueOn ? [e.provisionalDueOn] : []),
+                    ].sort()[0];
+                    return (
+                      <li key={e.id} className="border-t first:border-t-0">
+                        <Link
+                          href={`/associados/inscricao/${e.id}`}
+                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:bg-muted"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{upperCaseName(e.name)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {enrollmentFlowLabels[e.flow]} ·{" "}
+                              {pending.length
+                                ? `${pending.length} ${pending.length === 1 ? "item" : "itens"} sem marcar`
+                                : "pronta para concluir"}
+                            </span>
+                          </span>
+                          {due && (
+                            <Badge variant={due < today ? "destructive" : "caution"} className="shrink-0 num">
+                              até {dateBR(due).slice(0, 5)}
+                            </Badge>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </HomeList>
+              </ListCard>
+            )}
+            {showEducationalAlerts && associates.stars.length > 0 && (
+              <ListCard
+                title="Estrelas de atividade a entregar"
+                titleId="stars-title"
+                count={associates.stars.length}
+                href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
+                linkLabel={hiddenStars > 0 ? "Ver todas" : "Vida escoteira"}
+              >
+                <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
+                  {homeStars.map((s) => (
+                    <HomeAssociateAlertRow
+                      key={s.associateId}
+                      id={s.associateId}
+                      name={upperCaseName(s.name)}
+                      today={today}
+                      canRead={associatesFull}
+                      action={
+                        member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null
+                      }
+                    >
+                      <PersonLink
+                        href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+                      >
+                        <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
+                        <span className="min-w-40 flex-1">
+                          <span className="block truncate">{upperCaseName(s.name)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {s.star.n}ª estrela{s.star.branch && ` · ${lifeBranchShort(s.star.branch)}`}
+                          </span>
+                        </span>
+                        <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
+                          {s.star.dueOn <= today
+                            ? `a entregar desde ${dayMonth(s.star.dueOn)}`
+                            : `em ${dateBR(s.star.dueOn)}`}
+                        </Badge>
+                      </PersonLink>
+                    </HomeAssociateAlertRow>
+                  ))}
+                </HomeList>
+              </ListCard>
+            )}
+            {showEducationalAlerts && transitionRows.length > 0 && (
+              <ListCard
+                title="Transição de ramo"
+                titleId="transitions-title"
+                count={transitionRows.length}
+                href={associatesFull ? "/associados" : undefined}
+                linkLabel="Associados"
+              >
+                <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
+              </ListCard>
+            )}
+          </div>
+        )}
+
+        {quiet.length > 0 && (
+          <p className="m-0 mt-3 flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
+            <IconCircleCheck className="size-4 shrink-0 text-success" aria-hidden />
+            <span>
+              Sem novidades: {quiet.map((item) => `${item.title.toLocaleLowerCase("pt-BR")} (${item.text})`).join("; ")}
+              .
+            </span>
+          </p>
+        )}
+
+        {/* Faixa 3: números dos módulos, para consulta. */}
+        {(finance || inventory) && (
+          <div className={cn("mt-3 grid items-start gap-5", finance && inventory && "lg:grid-cols-2")}>
+            {finance && (
+              <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
+                {financeEmpty ? (
+                  <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+                ) : (
+                  <Figures>
+                    <Figure
+                      label="Saldo nas contas hoje"
+                      value={formatCents(inAccounts)}
+                      tone={inAccounts < 0 ? "destructive" : "neutral"}
+                    />
+                    <Figure
+                      label={`Resultado de ${year}`}
+                      value={formatCents(income - expense)}
+                      tone={income - expense < 0 ? "destructive" : "neutral"}
+                    />
+                    <Figure label={`Receitas em ${year}`} value={formatCents(income)} tone="success" />
+                    <Figure label={`Despesas em ${year}`} value={formatCents(expense)} tone="destructive" />
+                  </Figures>
+                )}
+              </ModuleCard>
+            )}
+            {inventory && (
+              <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
+                {inventory.materials === 0 ? (
+                  <EmptyState
+                    className="py-6"
+                    title="Nenhum material cadastrado ainda."
+                    description={
+                      member.inventory.canWrite
+                        ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
+                        : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+                    }
+                    action={
+                      member.inventory.canWrite && (
+                        <>
+                          {member.inventory.canReview && (
+                            <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                              Importar planilha
+                            </Link>
+                          )}
+                        </>
+                      )
+                    }
+                  />
+                ) : (
+                  <Figures>
+                    <Figure label="Materiais" value={inventory.materials} href="/inventario/materiais" />
+                    <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+                    <Figure
+                      label="Abaixo do mínimo"
+                      value={inventory.belowMinimum}
+                      tone={inventory.belowMinimum > 0 ? "warning" : "neutral"}
+                      href={inventory.belowMinimum > 0 ? "/inventario/materiais?alerta=1" : undefined}
+                    />
+                    <Figure
+                      label="Lotes vencidos"
+                      value={inventory.expired}
+                      tone={inventory.expired > 0 ? "destructive" : "neutral"}
+                      href={inventory.expired > 0 ? "/inventario/materiais?validade=vencido" : undefined}
+                    />
+                  </Figures>
+                )}
+              </ModuleCard>
+            )}
+          </div>
+        )}
+
+        <section aria-labelledby="links-title" className="mt-2 border-t pt-4">
+          <h2 id="links-title" className="m-0 px-1 text-xs font-semibold text-muted-foreground">
+            Links úteis
+          </h2>
+          <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-4 p-0 sm:flex sm:flex-wrap">
+            {USEFUL_LINKS.map((link) => (
+              <li key={link.href}>
+                <a
+                  href={link.href}
+                  title={link.description}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-1 py-1.5 text-sm hover:underline pointer-coarse:min-h-11"
+                >
+                  {link.label}
+                  <IconExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="sr-only">(abre em outra aba)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       </PageBody>
     </div>
+  );
+}
+
+/** Colunas da faixa "quem acompanhar", conforme quantas listas ela tem, sem deixar um cartão sozinho na linha. */
+const FOLLOW_UP_GRID: Record<number, string> = {
+  1: "",
+  2: "md:grid-cols-2",
+  3: "lg:grid-cols-3",
+  4: "md:grid-cols-2 2xl:grid-cols-4",
+};
+
+/** Aviso: contagem, texto e, embaixo, o detalhe; sem `href` (quem não abre a tela) é só o texto. */
+function AlertRow({ alert }: { alert: Alert }) {
+  const className = "flex items-start gap-3 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-2.5";
+  const body = (
+    <>
+      <Badge variant={ALERT_TONES[alert.tone]} className="min-w-11 shrink-0 num font-bold">
+        {alert.count}
+      </Badge>
+      <span className="min-w-0 flex-1">
+        <span className="block">{alert.label}</span>
+        {alert.detail && <span className="block text-xs text-muted-foreground">{alert.detail}</span>}
+      </span>
+    </>
+  );
+  return alert.href ? (
+    <Link href={alert.href} className={cn(className, "hover:bg-muted")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
   );
 }
 
@@ -948,12 +999,12 @@ const FIGURE_TONES = {
   warning: "text-caution",
 } as const;
 
-/** Números de um módulo: grade 2 × 2 dentro do cartão, separada por linhas finas (sem cartão dentro de cartão). */
+/** Números de um módulo: uma linha de quatro ou, em cartão estreito, 2 × 2, separados por linhas finas. */
 function Figures({ children }: { children: ReactNode }) {
   return (
-    <dl className="m-0 grid grid-cols-2 [&>*]:border-b [&>*:nth-child(odd)]:border-r [&>*:nth-last-child(-n+2)]:border-b-0">
-      {children}
-    </dl>
+    <div className="@container">
+      <dl className="m-0 grid grid-cols-2 gap-px bg-border @xl:grid-cols-4">{children}</dl>
+    </div>
   );
 }
 
@@ -970,7 +1021,7 @@ function Figure({
 }) {
   // `dl` só aceita `div` em volta de dt/dd: o link fica no rótulo e cobre a célula inteira (after:inset-0).
   return (
-    <div className={cn("relative grid content-start gap-0.5 px-4 py-3", href && "hover:bg-muted")}>
+    <div className={cn("relative grid content-start gap-0.5 bg-card px-4 py-2.5", href && "hover:bg-muted")}>
       <dt className="text-xs text-muted-foreground">
         {href ? (
           <Link
@@ -983,7 +1034,7 @@ function Figure({
           label
         )}
       </dt>
-      <dd className={cn("m-0 num text-xl font-bold", FIGURE_TONES[tone])}>{value}</dd>
+      <dd className={cn("m-0 num text-lg font-bold", FIGURE_TONES[tone])}>{value}</dd>
     </div>
   );
 }

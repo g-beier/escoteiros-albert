@@ -151,8 +151,8 @@ test("inscrição provisória de um menor: grava cadastro, mãe e Controle, reto
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inscrições em andamento" })).toBeVisible();
   await page
+    .getByRole("region", { name: "Inscrições em andamento" })
     .getByRole("link", { name: new RegExp(youth, "i") })
-    .first()
     .click();
   await expect(page).toHaveURL(/\/associados\/inscricao\//);
   await expect(page.getByRole("heading", { name: "Conclusão" })).toBeVisible();

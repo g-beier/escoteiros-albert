@@ -50,7 +50,9 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
   await expect(page.getByRole("heading", { name: "Início" })).toBeAttached();
   const attention = page.getByRole("region", { name: "Precisa de atenção" });
   const docs = attention.getByRole("link", { name: /sem documento na pasta/ });
-  await expect(docs).toContainText("Financeiro");
+  await expect(
+    attention.getByRole("list", { name: "Financeiro" }).getByRole("link", { name: /sem documento/ }),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "Financeiro" })).toContainText("Saldo nas contas hoje");
   await expect(page.getByRole("region", { name: "Inventário" })).toContainText("Materiais");
   await page.screenshot({ path: process.env.SHOT_HOME ?? "test-results/inicio.png", fullPage: true });
@@ -76,6 +78,27 @@ test("Resumo do Financeiro mostra o saldo de cada conta e leva aos lançamentos 
   await page.screenshot({ path: process.env.SHOT_FINANCE ?? "test-results/resumo-financeiro.png", fullPage: true });
   await account.click();
   await expect(page).toHaveURL(/\/financeiro\/lancamentos\/movimentacoes\?conta=[0-9a-f-]{36}&de=/);
+});
+
+test("lista do Início mostra as primeiras linhas e abre o resto no lugar", async ({ page }) => {
+  const prefix = uniqueName("Lista do Início");
+  psql(`insert into public.associates(group_id, name, branch, birth_date)
+    select m.group_id, ${literal(prefix)} || ' ' || n, 'escoteiro', (current_date - interval '12 years')::date
+    from public.memberships m join auth.users u on u.id = m.user_id, generate_series(1, 6) n
+    where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
+  try {
+    await page.goto("/?avisos=grupo");
+    const dates = page.getByRole("region", { name: "Aniversários e promessas" });
+    await expect(dates.getByRole("listitem")).toHaveCount(5);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dates.getByRole("listitem")).toHaveCount(3);
+    await dates.getByRole("button", { name: /^Mostrar todos/ }).click();
+    await expect(dates.getByRole("listitem").filter({ hasText: new RegExp(prefix, "i") })).toHaveCount(6);
+    await dates.getByRole("button", { name: "Mostrar menos" }).click();
+    await expect(dates.getByRole("listitem")).toHaveCount(3);
+  } finally {
+    psql(`delete from public.associates where name like ${literal(`${prefix} %`)};`);
+  }
 });
 
 test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
