@@ -1,12 +1,13 @@
 import type { AssociateFunction } from "@/lib/associates/controls";
-import type { AreaMember, PersonHistory, SectionInfo, Session } from "@/lib/associates/attendance";
+import type { AdultMark, AreaMember, PersonHistory, SectionInfo, Session } from "@/lib/associates/attendance";
 import { forecastGrid, forecastTally, type ForecastTally } from "@/lib/associates/attendance-grid";
 import type { Db } from "@/lib/server/db";
 import { addDays } from "@/lib/tasks/dates";
 import { rpc } from "@/lib/server/pg/db";
 
 export type ForecastSession = Omit<Session, "day"> & { day: string | null; date_revision: number };
-export type ForecastMark = "sim" | "nao";
+/** SIM, NÃO ou "–" (não se aplica), sempre escolhido por quem responde. */
+export type ForecastMark = AdultMark;
 export type ForecastResponse = {
   session_id: string;
   associate_id: string;

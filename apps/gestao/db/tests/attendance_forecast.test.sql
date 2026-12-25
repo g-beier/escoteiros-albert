@@ -1,6 +1,6 @@
 -- pgTAP: vínculo com evento, remarcação, respostas e permissões da previsão.
 begin;
-select plan(30);
+select plan(33);
 \ir _fixture.psql
 
 insert into public.associates(group_id, name, branch) values (:'gid_a', 'Voluntário Previsão', 'adulto')
@@ -96,6 +96,12 @@ select is((select count(*)::int from jsonb_array_elements(public.attendance_fore
 select is(public.attendance_forecast_pending(:'gid_a'), 2, 'atividade sem resposta volta a ser pendência');
 select throws_like(format('select public.attendance_forecast_set(%L, %L, %L, %s, null, null)',
   :'gid_a', :'linked', :'other', :after_revision), 'sem_permissao_previsao', 'voluntário não limpa a resposta dos demais');
+
+select lives_ok(format('select public.attendance_forecast_set(%L, %L, %L, %s, %L, null)',
+  :'gid_a', :'linked', :'adult', :after_revision, 'na'), 'voluntário marca – na própria coluna');
+select is(public.attendance_forecast_pending(:'gid_a'), 1, '– é resposta: retira a pendência');
+select throws_like(format('select public.attendance_forecast_set(%L, %L, %L, %s, %L, null)',
+  :'gid_a', :'linked', :'adult', :after_revision, 'fj'), 'resposta_de_previsao_invalida', 'marca fora da lista é recusada');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select ok(jsonb_array_length(jsonb_path_query_array(public.attendance_forecast_data(:'gid_a', :event_year)->'areas',

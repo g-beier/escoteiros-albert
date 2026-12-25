@@ -33,7 +33,7 @@ import {
 } from "@tabler/icons-react";
 import type { AbsenceCount } from "@/lib/associates/attendance-alerts";
 import { AbsenceFlag } from "./absence-flag";
-import { ForecastAnswer, ForecastButtons } from "./forecast-answer";
+import { FORECAST_LABELS, ForecastAnswer, ForecastButtons } from "./forecast-answer";
 import { MarkButtons } from "./mark-buttons";
 import { MarkNote } from "./mark-note";
 import { SlidingPill } from "./sliding-pill";
@@ -130,7 +130,7 @@ const MARK_TONE: Record<AnyMark, string> = {
 /** Cor do símbolo sem o fundo da célula (menu de contexto, legenda em texto). */
 const MARK_TEXT_TONE: Record<AnyMark, string> = { ...MARK_TONE, averiguar: "text-caution" };
 
-const forecastMarkLabel = (mark: AnyMark) => (mark === "sim" ? "Vai participar" : "Não vai participar");
+const forecastMarkLabel = (mark: AnyMark) => FORECAST_LABELS[mark as ForecastMark];
 
 /** Primeira tecla que marca (O, F, J, ?, -; S, N): mostrada no menu para ensinar o atalho. */
 function shortcutOf(kind: GridKind, mark: AnyMark): string {
@@ -590,7 +590,7 @@ export function AttendanceGrid({
     const mark = keys[event.key.toLowerCase()];
     if (forecast) {
       const erase = event.key === "Delete" || event.key === "Backspace";
-      if (mark !== "sim" && mark !== "nao" && !erase) return;
+      if (!mark && !erase) return;
       event.preventDefault();
       const cells = forecastCells(selectedCells());
       if (event.repeat || !cells.length) return;
@@ -744,7 +744,7 @@ export function AttendanceGrid({
       if (!allowed.length) return [];
       const answered = allowed.some((p) => state[p.r][p.c].mark);
       return [
-        (["sim", "nao"] as const).map((mark) => ({
+        ADULT_MARKS.map((mark) => ({
           label: (
             <MenuMark
               symbol={<span className={MARK_TEXT_TONE[mark]}>{MARK_TEXT[mark]}</span>}
@@ -942,7 +942,7 @@ export function AttendanceGrid({
               (forecast ? (
                 <ForecastButtons
                   label={markLabel}
-                  mark={commonMark === "sim" || commonMark === "nao" ? commonMark : null}
+                  mark={commonMark as ForecastMark | null}
                   review={answerable.some(({ r, c }) => state[r][c].review)}
                   onMark={(mark) => void applyForecast(answerable, mark)}
                   onMouseDown={keepFocus}
@@ -2200,7 +2200,7 @@ function SessionTools({
 }
 
 function Legend({ kind, forecast, canEdit }: { kind: GridKind; forecast: boolean; canEdit: boolean }) {
-  const marks = (forecast ? ["sim", "nao"] : kind === "jovens" ? YOUTH_MARKS : ADULT_MARKS) as readonly AnyMark[];
+  const marks = (kind === "jovens" ? YOUTH_MARKS : ADULT_MARKS) as readonly AnyMark[];
   const keyOf = (mark: AnyMark) =>
     Object.entries(kind === "jovens" ? YOUTH_KEYS : ADULT_KEYS)
       .filter(([, m]) => m === mark)

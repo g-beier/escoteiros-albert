@@ -3,13 +3,17 @@
 import type { ComponentProps } from "react";
 import { MarkButtons } from "./mark-buttons";
 import { MarkNote } from "./mark-note";
+import { ADULT_MARKS } from "@/lib/associates/attendance";
 import type { ForecastMark } from "@/lib/server/associates/attendance-forecast";
 
-const ANSWERS = ["sim", "nao"] as const;
-const ANSWER_TITLES = { sim: "Vai participar", nao: "Não vai participar" };
+export const FORECAST_LABELS: Record<ForecastMark, string> = {
+  sim: "Vai participar",
+  nao: "Não vai participar",
+  na: "Não se aplica",
+};
 
 /**
- * SIM | NÃO de um clique. Clicar na resposta marcada limpa, menos quando ela está para revisar: aí confirma (a data
+ * SIM | NÃO | – de um clique. Clicar na resposta marcada limpa, menos quando ela está para revisar: aí confirma (a data
  * mudou e a resposta continua valendo).
  */
 export function ForecastButtons({
@@ -20,8 +24,8 @@ export function ForecastButtons({
 }: Omit<ComponentProps<typeof MarkButtons<ForecastMark>>, "marks" | "titles"> & { review?: boolean }) {
   return (
     <MarkButtons
-      marks={ANSWERS}
-      titles={ANSWER_TITLES}
+      marks={ADULT_MARKS}
+      titles={FORECAST_LABELS}
       mark={mark}
       onMark={(next) => onMark(next ?? (review ? mark : null))}
       {...props}
@@ -46,8 +50,8 @@ export function ForecastAnswer({
     <MarkNote
       {...props}
       question={own ? "Você vai participar?" : "Vai participar?"}
-      marks={ANSWERS}
-      titles={ANSWER_TITLES}
+      marks={ADULT_MARKS}
+      titles={FORECAST_LABELS}
       placeholder="Ex.: chego mais tarde"
       submitLabel={review ? "Confirmar" : "Salvar"}
       notice={

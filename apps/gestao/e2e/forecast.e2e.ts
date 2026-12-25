@@ -225,6 +225,25 @@ test("frequência dos adultos: Enter anota onde o adulto estava; trocar a marca 
   await expect.poll(marks).toBe("");
 });
 
+test("– é marcado à mão, na grade e no celular", async ({ browser }) => {
+  const page = await pageAs(browser, VOLUNTEER);
+  await page.goto(`/presenca?ano=${year}`);
+  await expect(page.getByRole("grid")).toBeFocused();
+  await cell(page, "Ana", labels[0]).click();
+  await page.keyboard.press("-");
+  await expect(cell(page, "Ana", labels[0])).toHaveAccessibleName(/: Não se aplica/);
+  await expect.poll(() => answers(ana)).toContain(`${labels[0]}=na`);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`/rapido/presenca?ano=${year}`);
+  const row = page.getByRole("listitem").filter({ hasText: labels[0] });
+  await expect(row.getByRole("button", { name: "–", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await row.getByRole("button", { name: "SIM", exact: true }).click();
+  await expect.poll(() => answers(ana)).toContain(`${labels[0]}=sim`);
+  await page.context().close();
+});
+
 test("clique direito na data muda o dia; marcas, respostas e o evento vão junto", async ({ page }) => {
   const [plain, linked] = [labels[0], labels[2]];
   const dayOf = (label: string) =>

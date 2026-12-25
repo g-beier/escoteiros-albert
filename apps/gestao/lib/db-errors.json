@@ -702,7 +702,7 @@
   "data_da_previsao_mudou": "A data da atividade mudou. Recarregue a tela e confira a nova data.",
   "previsao_passada": "O prazo para responder a esta atividade terminou.",
   "observacao_de_frequencia_longa": "Escreva até 500 caracteres na observação.",
-  "resposta_de_previsao_invalida": "Escolha Sim ou Não e escreva até 500 caracteres na observação.",
+  "resposta_de_previsao_invalida": "Escolha Sim, Não ou – e escreva até 500 caracteres na observação.",
   "frequencia_de_evento_ainda_indisponivel": "Defina a data da atividade para lançar frequência.",
   "sem_permissao_frequencia": "Sem permissão para lançar a frequência",
   "sem_permissao_para_alterar_as_configuracoes_de_mensalidade": "Sem permissão para alterar as configurações de mensalidade",
