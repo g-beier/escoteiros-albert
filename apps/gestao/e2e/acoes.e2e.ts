@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { currentYear, today } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
@@ -11,9 +12,8 @@ import { ensureInventoryMember, pageAs } from "./support/members";
 test.describe.configure({ mode: "serial" });
 
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
-const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
-const year = Number(today.slice(0, 4));
-const month = today.slice(0, 7);
+const year = currentYear();
+const month = today().slice(0, 7);
 const nextMonth = (() => {
   const d = new Date(`${month}-15T12:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + 1);

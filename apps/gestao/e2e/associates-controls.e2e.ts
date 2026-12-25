@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { currentYear } from "./support/dates";
 import { psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
@@ -200,7 +201,7 @@ test("adulto: na matriz de Adultos com ou sem função; a função o leva para E
   // itens que mostram um valor (Doc 22): o ano e a data curta aparecem na célula, situação ok pelo valor
   const valueCell = (name: string) =>
     page.getByRole("button", { name: new RegExp(`^Editar ${name}, ${adult}: `, "i") });
-  const year = String(new Date().getFullYear());
+  const year = String(currentYear());
   await valueCell("Ano-base do registro").click();
   const dialog2 = page.getByRole("dialog");
   await dialog2.getByLabel("Ano", { exact: true }).fill(year);

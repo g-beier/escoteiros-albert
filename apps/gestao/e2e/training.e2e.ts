@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { currentYear } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { ensureInventoryMember, pageAs } from "./support/members";
@@ -10,7 +11,7 @@ import { ensureInventoryMember, pageAs } from "./support/members";
 test.describe.configure({ mode: "serial" });
 
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
-const year = new Date().getUTCFullYear() - 4;
+const year = currentYear() - 4;
 const COURSE = "E2E Curso Intermediário";
 const OPTIONS = ["E2E Curso Opção A", "E2E Curso Opção B"] as const;
 const [ADVISOR, FIRST, SECOND] = ["E2E Formação Assessora", "E2E Formação Primeira", "E2E Formação Segundo"];

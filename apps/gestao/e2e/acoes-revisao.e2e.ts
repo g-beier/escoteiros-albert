@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { currentYear } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 
@@ -8,7 +9,7 @@ import { E2E_ADMIN_EMAIL } from "./support/env";
 test.describe.configure({ mode: "serial" });
 
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
-const year = new Date().getUTCFullYear() - 3;
+const year = currentYear() - 3;
 const EVENT = "E2E Evento a confirmar";
 const TASK = "E2E Ação planejada";
 

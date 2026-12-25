@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { currentYear, today } from "./support/dates";
 import { psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
@@ -16,8 +17,7 @@ let id = "";
 
 /** Anos completos desde a promessa (sem lacunas). */
 function yearsSince(iso: string) {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  return Number(today.slice(0, 4)) - Number(iso.slice(0, 4)) - (today.slice(5) < iso.slice(5) ? 1 : 0);
+  return currentYear() - Number(iso.slice(0, 4)) - (today().slice(5) < iso.slice(5) ? 1 : 0);
 }
 
 test.beforeAll(() => {

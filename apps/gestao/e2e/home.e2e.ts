@@ -324,14 +324,14 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     await openFromHome("Atualizar ano-base");
     const baseYear = page.getByRole("dialog", { name: "Ano-base do registro" });
     await expect(baseYear).toContainText(name, { ignoreCase: true });
-    await baseYear.getByLabel("Ano", { exact: true }).fill("2027");
+    await baseYear.getByLabel("Ano", { exact: true }).fill(String(selectedYear + 1));
     await baseYear.getByRole("button", { name: "Salvar situação" }).click();
     await expect(baseYear).toHaveCount(0);
     expect(
       psql(
         `select value_year from public.control_statuses where associate_id = ${literal(id)} and value_year is not null;`,
       ),
-    ).toBe("2027");
+    ).toBe(String(selectedYear + 1));
 
     psql(`update public.control_statuses set valid_until = current_date + 12
       where associate_id = ${literal(id)} and valid_until is not null;`);
@@ -514,8 +514,15 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
     await expect(page.getByRole("dialog")).not.toContainText(label);
     await page.keyboard.press("Escape");
 
+    // o cartão conta só os sábados do ano corrente: em janeiro, parte dos quatro ficou no ano anterior (falta só no último)
+    const held = Number(
+      psql(`select count(*) from generate_series(1, 4) n
+        where extract(year from ${saturday} - 7 * n) = extract(year from current_date);`),
+    );
     const presence = page.getByRole("region", { name: "Frequência por seção" });
-    await expect(presence.getByRole("listitem").filter({ hasText: section })).toContainText("3 de 4");
+    const presenceRow = presence.getByRole("listitem").filter({ hasText: section });
+    if (held > 0) await expect(presenceRow).toContainText(`${held - 1} de ${held}`);
+    else await expect(presenceRow).toHaveCount(0);
 
     // o evento do calendário abre a lista de Eventos com ele em destaque
     await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
