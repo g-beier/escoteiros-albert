@@ -23,7 +23,7 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(header.getByText(/próximos \d+ dias/)).toBeVisible();
-      await expect(header.getByRole("link", { name: "Acompanhar mês" })).toBeVisible();
+      await expect(header.getByRole("link", { name: "Acompanhamento" })).toBeVisible();
       await header.getByRole("button", { name: "Ajustar os avisos das Ações" }).click();
       await expect(page.getByLabel("Dias à frente")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -50,7 +50,9 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
   await expect(page.getByRole("heading", { name: "Início" })).toBeAttached();
   const attention = page.getByRole("region", { name: "Precisa de atenção" });
   const docs = attention.getByRole("link", { name: /sem documento na pasta/ });
-  await expect(docs).toContainText("Financeiro");
+  await expect(
+    attention.getByRole("list", { name: "Financeiro" }).getByRole("link", { name: /sem documento/ }),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "Financeiro" })).toContainText("Saldo nas contas hoje");
   await expect(page.getByRole("region", { name: "Inventário" })).toContainText("Materiais");
   await page.screenshot({ path: process.env.SHOT_HOME ?? "test-results/inicio.png", fullPage: true });
@@ -76,6 +78,27 @@ test("Resumo do Financeiro mostra o saldo de cada conta e leva aos lançamentos 
   await page.screenshot({ path: process.env.SHOT_FINANCE ?? "test-results/resumo-financeiro.png", fullPage: true });
   await account.click();
   await expect(page).toHaveURL(/\/financeiro\/lancamentos\/movimentacoes\?conta=[0-9a-f-]{36}&de=/);
+});
+
+test("lista do Início mostra as primeiras linhas e abre o resto no lugar", async ({ page }) => {
+  const prefix = uniqueName("Lista do Início");
+  psql(`insert into public.associates(group_id, name, branch, birth_date)
+    select m.group_id, ${literal(prefix)} || ' ' || n, 'escoteiro', (current_date - interval '12 years')::date
+    from public.memberships m join auth.users u on u.id = m.user_id, generate_series(1, 6) n
+    where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
+  try {
+    await page.goto("/?avisos=grupo");
+    const dates = page.getByRole("region", { name: "Aniversários e promessas" });
+    await expect(dates.getByRole("listitem")).toHaveCount(5);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dates.getByRole("listitem")).toHaveCount(3);
+    await dates.getByRole("button", { name: /^Mostrar todos/ }).click();
+    await expect(dates.getByRole("listitem").filter({ hasText: new RegExp(prefix, "i") })).toHaveCount(6);
+    await dates.getByRole("button", { name: "Mostrar menos" }).click();
+    await expect(dates.getByRole("listitem")).toHaveCount(3);
+  } finally {
+    psql(`delete from public.associates where name like ${literal(`${prefix} %`)};`);
+  }
 });
 
 test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
@@ -138,6 +161,8 @@ test("Início registra entrega e passagem pelos avisos", async ({ page }) => {
     const link = row.getByRole("link");
     const more = row.getByRole("button", { name: `Ações de ${displayedName}`, exact: true });
     const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
+    // o ponteiro ficou onde foi o último clique, que pode ser em cima desta linha
+    await page.mouse.move(0, 0);
     const normalBackground = await background();
     await link.hover();
     const hoverBackground = await background();
@@ -299,14 +324,14 @@ test("Vencimentos de registro usa as configurações do Financeiro e abre os con
     await openFromHome("Atualizar ano-base");
     const baseYear = page.getByRole("dialog", { name: "Ano-base do registro" });
     await expect(baseYear).toContainText(name, { ignoreCase: true });
-    await baseYear.getByLabel("Ano", { exact: true }).fill("2027");
+    await baseYear.getByLabel("Ano", { exact: true }).fill(String(selectedYear + 1));
     await baseYear.getByRole("button", { name: "Salvar situação" }).click();
     await expect(baseYear).toHaveCount(0);
     expect(
       psql(
         `select value_year from public.control_statuses where associate_id = ${literal(id)} and value_year is not null;`,
       ),
-    ).toBe("2027");
+    ).toBe(String(selectedYear + 1));
 
     psql(`update public.control_statuses set valid_until = current_date + 12
       where associate_id = ${literal(id)} and valid_until is not null;`);
@@ -402,6 +427,120 @@ test("Início abre as pendências da DA com a diretoria filtrada", async ({ page
         home_alert_modules = ${literal(previousModules)}::text[]
       where group_id = ${literal(groupId)} and short = 'DA';
       delete from public.associates where id = ${literal(id)};
+    `);
+  }
+});
+
+test("calendário do Início abre o dia marcado e o gráfico leva aos lançamentos do mês", async ({ page }) => {
+  await createEntry(page, {
+    name: uniqueName("Gráfico"),
+    direction: "saida",
+    total: "10,00",
+    account: E2E_ACCOUNTS[0],
+    category: "Telefone",
+    description: "Gráfico do Início",
+  });
+  const name = uniqueName("Calendário").toUpperCase();
+  // último dia do calendário: além do prazo da lista de aniversários
+  const lastDay = "(current_date + 27 - extract(dow from current_date)::int)";
+  const id = psql(`insert into public.associates(group_id, name, branch, birth_date)
+    select m.group_id, ${literal(name)}, 'escoteiro', (${lastDay} - interval '12 years')::date
+    from public.memberships m join auth.users u on u.id = m.user_id
+    where u.email = ${literal(E2E_ADMIN_EMAIL)} returning id;`);
+  try {
+    await page.goto("/?avisos=grupo");
+    const calendar = page.getByRole("region", { name: "Próximas semanas" });
+    await expect(calendar.getByRole("listitem")).toHaveCount(28);
+    const day = Number(psql(`select extract(day from ${lastDay});`));
+    await calendar.getByRole("button", { name: new RegExp(`, ${day} de `) }).click();
+    await page.getByRole("dialog").getByRole("link", { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/associados/${id}`));
+
+    await page.goto("/?avisos=grupo");
+    const chart = page.getByRole("region", { name: "Financeiro" }).getByRole("figure");
+    await chart.getByRole("link", { name: /^Fevereiro: receitas/ }).click();
+    await expect(page).toHaveURL(/de=\d{4}-02-01&ate=\d{4}-02-2[89]/);
+  } finally {
+    psql(`delete from public.associates where id = '${id}';`);
+  }
+});
+
+test("Início mostra o próximo sábado, o evento no calendário e a frequência por seção", async ({ page }) => {
+  const title = uniqueName("Acampamento");
+  const space = uniqueName("Salão");
+  const section = uniqueName("Alcateia frequência");
+  const label = uniqueName("Sábado").toUpperCase();
+  const groupId = psql(`select m.group_id from public.memberships m join auth.users u on u.id = m.user_id
+    where u.email = ${literal(E2E_ADMIN_EMAIL)};`);
+  const saturday = "(current_date + 6 - extract(dow from current_date)::int)";
+  const plan = psql(`insert into public.task_plans(group_id, year, title, starts_on)
+    values (${literal(groupId)}, extract(year from current_date), 'E2E Início', date_trunc('year', current_date)::date)
+    on conflict (group_id, year) do nothing returning id;`);
+  try {
+    psql(`
+      insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on, location)
+      select p.group_id, p.id, o.id, ${literal(title)}, ${saturday}, 'Sede de teste'
+      from public.task_plans p join public.task_organizers o on o.group_id = p.group_id and o.name = 'GEAS'
+      where p.group_id = ${literal(groupId)} and p.year = extract(year from current_date);
+      with s as (insert into public.task_spaces(group_id, name) values (${literal(groupId)}, ${literal(space)}) returning id)
+      insert into public.task_space_bookings(group_id, space_id, booked_on, status)
+      select ${literal(groupId)}, id, ${saturday}, 'confirmado' from s;
+      insert into public.attendance_sessions(group_id, day, label) values (${literal(groupId)}, ${saturday}, ${literal(label)});
+    `);
+    psql(`
+      with s as (
+        insert into public.sections(group_id, name, branch) values (${literal(groupId)}, ${literal(section)}, 'lobinho')
+        returning id
+      ), a as (
+        insert into public.associates(group_id, name, branch, section_id, joined_on)
+        select ${literal(groupId)}, ${literal(section)}, 'lobinho', id, '2020-01-01' from s returning id, section_id
+      )
+      insert into public.attendance_youth_marks(group_id, associate_id, section_id, day, mark)
+      select ${literal(groupId)}, a.id, a.section_id, ${saturday} - 7 * n, case when n > 1 then 'ok' else 'f' end
+      from a, generate_series(1, 4) n;
+    `);
+    await page.goto("/?avisos=grupo");
+    const card = page.getByRole("region", { name: /^(Próximo sábado|Hoje, sábado)$/ });
+    await expect(card.getByRole("link", { name: title })).toBeVisible();
+    await expect(card).toContainText("Sede de teste");
+    await expect(card).toContainText(space);
+    await expect(card.getByRole("link", { name: /sem resposta/ }).first()).toHaveAttribute("href", "/presenca");
+
+    const day = Number(psql(`select extract(day from ${saturday});`));
+    const calendar = page.getByRole("region", { name: "Próximas semanas" });
+    await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: title })).toBeVisible();
+    // a previsão de presença é de cada um: não entra nos lembretes do grupo
+    await expect(page.getByRole("dialog")).not.toContainText(label);
+    await page.keyboard.press("Escape");
+
+    // o cartão conta só os sábados do ano corrente: em janeiro, parte dos quatro ficou no ano anterior (falta só no último)
+    const held = Number(
+      psql(`select count(*) from generate_series(1, 4) n
+        where extract(year from ${saturday} - 7 * n) = extract(year from current_date);`),
+    );
+    const presence = page.getByRole("region", { name: "Frequência por seção" });
+    const presenceRow = presence.getByRole("listitem").filter({ hasText: section });
+    if (held > 0) await expect(presenceRow).toContainText(`${held - 1} de ${held}`);
+    else await expect(presenceRow).toHaveCount(0);
+
+    // o evento do calendário abre a lista de Eventos com ele em destaque
+    await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
+    await page.getByRole("dialog").getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
+    const row = page.getByRole("row").filter({ hasText: title });
+    await expect(row).toBeInViewport();
+    await expect(row).toHaveAttribute("aria-current", "true");
+  } finally {
+    psql(`
+      delete from public.attendance_sessions where group_id = ${literal(groupId)} and label = ${literal(label)};
+      delete from public.associates where group_id = ${literal(groupId)} and name = ${literal(section)};
+      delete from public.sections where group_id = ${literal(groupId)} and name = ${literal(section)};
+      delete from public.task_space_bookings where space_id in
+        (select id from public.task_spaces where group_id = ${literal(groupId)} and name = ${literal(space)});
+      delete from public.task_spaces where group_id = ${literal(groupId)} and name = ${literal(space)};
+      delete from public.task_events where group_id = ${literal(groupId)} and title = ${literal(title)};
+      ${plan ? `delete from public.task_plans where id = ${literal(plan)};` : ""}
     `);
   }
 });

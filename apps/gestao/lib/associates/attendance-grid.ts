@@ -251,6 +251,22 @@ export function forecastGrid(
   return { columns, groups: groups.filter((group) => group.key !== "outros") };
 }
 
+export type ForecastTally = { going: number; notGoing: number; unanswered: number };
+
+/** Respostas de uma atividade na previsão, cada pessoa contada uma vez (pode estar em mais de uma área). */
+export function forecastTally(grid: { columns: GridColumn[]; groups: GridGroup[] }, sessionId: string): ForecastTally {
+  const tally: ForecastTally = { going: 0, notGoing: 0, unanswered: 0 };
+  const index = grid.columns.findIndex((column) => column.key === sessionId);
+  const cells = new Map(grid.groups.flatMap((g) => g.rows.map((row) => [row.associateId, row.cells[index]] as const)));
+  for (const cell of cells.values()) {
+    if (!cell || cell.derived) continue;
+    if (cell.mark === "sim") tally.going++;
+    else if (cell.mark === "nao") tally.notGoing++;
+    else if (cell.mark === null) tally.unanswered++;
+  }
+  return tally;
+}
+
 /** Cookie (por aparelho) com as seções recolhidas na grade dos jovens: ids separados por vírgula. */
 export const COLLAPSED_SECTIONS_COOKIE = "assoc_freq_recolhidas";
 export const collapsedSectionsOf = (value: string | undefined) => (value ?? "").split(",").filter(Boolean);

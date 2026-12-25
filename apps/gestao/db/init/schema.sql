@@ -1797,11 +1797,16 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
       and (p_from is null or e.created_at >= p_from::timestamptz)
       and (p_to is null or e.created_at < (p_to + 1)::timestamptz)
       and (p_before is null or e.id < p_before)
-      and not (e.entity_type = 'associate' and e.entity_id ~ '^[0-9a-f-]{36}$' and public.associate_quarantined(e.entity_id::uuid))
+      -- em quarentena: a lista sai uma vez por consulta, nunca uma busca por evento
+      and not (e.entity_type = 'associate' and e.entity_id = any((select coalesce(array_agg(q.id::text), '{}') from public.associates q where q.deletion_due_on is not null)::text[]))
     order by e.id desc
     limit least(greatest(coalesce(p_limit, 50), 1), 200)
+  ),
+  -- o nome sai uma vez por autor da página, não por linha
+  actors as materialized (
+    select d.actor_id, public.audit_actor_label(p_group_id, d.actor_id) as label from (select distinct actor_id from page) d
   )
-  select e.id, e.created_at, e.action, e.entity_type, e.entity_id, e.actor_id, public.audit_actor_label(e.group_id, e.actor_id),
+  select e.id, e.created_at, e.action, e.entity_type, e.entity_id, e.actor_id, act.label,
     coalesce(cur.label,
       -- apagado (ou sem tabela própria): o nome gravado no próprio registro
       e.details->>'name', e.details->'after'->>'name', e.details->'before'->>'name',
@@ -1811,6 +1816,7 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
       where x.id::text = coalesce(e.details->'after'->>'item_id', e.details->'before'->>'item_id', e.details->>'item_id')) end,
     e.details
   from page e
+  left join actors act on act.actor_id is not distinct from e.actor_id
   left join lateral (select
       case when e.entity_id ~ '^[0-9a-f-]{36}$' then case e.entity_type
         when 'associate' then (select x.name from public.associates x where x.id = e.entity_id::uuid)
@@ -4500,8 +4506,8 @@ $$;
 
 CREATE FUNCTION public.entry_bank_moment(p_entry_id uuid) RETURNS TABLE(bank_time time without time zone, bank_seq bigint)
     LANGUAGE sql STABLE ROWS 1
-    SET search_path TO ''
     AS $$
+  -- sem `SET search_path` de propósito: com ele o Postgres não embute a função na view e a chama linha a linha
   -- hora e ordem no extrato da linha mais antiga vinculada ao lançamento (nada quando não está conciliado)
   select l.line_time, l.seq
   from public.reconciliation_links rl
@@ -8021,8 +8027,8 @@ $$;
 
 CREATE FUNCTION public.inventory_search_normalize(p_text text) RETURNS text
     LANGUAGE sql IMMUTABLE
-    SET search_path TO ''
     AS $$
+  -- sem `SET search_path` de propósito: assim o Postgres embute a expressão em vez de chamar a função linha a linha
   select lower(translate(coalesce(p_text, ''),
     'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ',
     'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn'));
@@ -13026,17 +13032,19 @@ $$;
 
 
 --
--- Name: task_people_json(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: task_people_rows(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.task_people_json(p_task_id uuid) RETURNS jsonb
+CREATE FUNCTION public.task_people_rows() RETURNS TABLE(task_id uuid, people jsonb)
     LANGUAGE sql STABLE SECURITY DEFINER
+    ROWS 100
     SET search_path TO ''
     AS $$
-  select coalesce(jsonb_agg(jsonb_build_object('associate_id', a.id, 'name', a.name, 'nickname', nullif(a.nickname, ''))
-    order by p.position), '[]')
+  select p.task_id, jsonb_agg(jsonb_build_object('associate_id', a.id, 'name', a.name, 'nickname', nullif(a.nickname, ''))
+    order by p.position)
   from public.task_people p join public.associates a on a.id = p.associate_id
-  where p.task_id = p_task_id and public.can_read_tasks(p.group_id) and a.deletion_due_on is null;
+  where p.group_id = any((select public.my_group_ids('read_tasks'))::uuid[]) and a.deletion_due_on is null
+  group by p.task_id;
 $$;
 
 
@@ -15065,55 +15073,6 @@ CREATE TABLE public.revenue_invoices (
 
 
 --
--- Name: entry_split_rows; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
- SELECT s.id AS split_id,
-    e.id AS entry_id,
-    e.group_id,
-    e.entry_date,
-    e.name AS entry_name,
-    e.account_id,
-    acc.name AS account_name,
-    acc.ledger_code AS account_ledger_code,
-    e.payment_method_id,
-    pm.name AS payment_method_name,
-    COALESCE(( SELECT ('NF '::text || i.number)
-           FROM public.revenue_invoices i
-          WHERE (i.id = s.revenue_invoice_id)), s.document) AS document,
-    ((s.revenue_invoice_id IS NOT NULL) OR s.document_filed) AS document_filed,
-    e.total_cents AS entry_total_cents,
-    s.amount_cents,
-    s.description,
-    s.category_id,
-    c.code AS category_code,
-    c.name AS category_name,
-    c.kind AS category_kind,
-    c.ledger_code AS category_ledger_code,
-    s.associate_id,
-    a.name AS associate_name,
-    x.external_ids,
-    (EXISTS ( SELECT 1
-           FROM public.reconciliation_links rl
-          WHERE (rl.ledger_entry_id = e.id))) AS reconciled,
-    e.outside_statement,
-    concat_ws(' '::text, e.name, s.description, array_to_string(x.external_ids, ' '::text), e.notes, a.name) AS search_text,
-    e.review_status,
-    s.revenue_invoice_id,
-    b.bank_time,
-    b.bank_seq
-   FROM (((((((public.entry_splits s
-     JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
-     JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
-     JOIN public.accounts acc ON ((acc.id = e.account_id)))
-     JOIN public.categories c ON ((c.id = s.category_id)))
-     LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
-     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
-     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
-
-
---
 -- Name: fee_adult_payers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16399,7 +16358,7 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     COALESCE(( SELECT jsonb_agg(jsonb_build_object('id', s.id, 'label', s.label, 'starts_on', s.starts_on, 'ends_on', s.ends_on) ORDER BY s."position") AS jsonb_agg
            FROM public.task_stages s
           WHERE (s.task_id = t.id)), '[]'::jsonb) AS stages,
-    public.task_people_json(t.id) AS people,
+    COALESCE(pe.people, '[]'::jsonb) AS people,
     COALESCE(( SELECT jsonb_agg(jsonb_build_object('kind', o.kind, 'code', o.indicator_code, 'label', o.label) ORDER BY o."position") AS jsonb_agg
            FROM public.task_origins o
           WHERE (o.task_id = t.id)), '[]'::jsonb) AS origins,
@@ -16427,11 +16386,12 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     e.theme AS event_theme,
     t.event_date_label,
     e.color AS event_color
-   FROM ((((public.tasks t
+   FROM (((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
      LEFT JOIN public.tasks_me() me(group_id, associate_id, areas) ON ((me.group_id = t.group_id)))
-     LEFT JOIN public.task_responsibles_rows() rs(task_id, responsibles) ON ((rs.task_id = t.id)));
+     LEFT JOIN public.task_responsibles_rows() rs(task_id, responsibles) ON ((rs.task_id = t.id)))
+     LEFT JOIN public.task_people_rows() pe(task_id, people) ON ((pe.task_id = t.id)));
 
 
 --
@@ -18347,30 +18307,93 @@ CREATE OR REPLACE VIEW public.ledger_entry_rows WITH (security_invoker='true') A
     acc.ledger_code AS account_ledger_code,
     e.payment_method_id,
     pm.name AS payment_method_name,
-    CASE WHEN count(s.document) = count(s.id) AND min(s.document) = max(s.document) THEN min(s.document) END AS document,
-    COALESCE(bool_and(((s.revenue_invoice_id IS NOT NULL) OR s.document_filed)) FILTER (WHERE (s.id IS NOT NULL)), e.document_filed) AS document_filed,
+    sp.document,
+    COALESCE(sp.document_filed, e.document_filed) AS document_filed,
     e.total_cents,
-    (count(s.id))::integer AS split_count,
-    COALESCE(array_agg(DISTINCT s.category_id) FILTER (WHERE (s.category_id IS NOT NULL)), '{}'::uuid[]) AS category_ids,
-    COALESCE(array_agg(DISTINCT s.associate_id) FILTER (WHERE (s.associate_id IS NOT NULL)), '{}'::uuid[]) AS associate_ids,
-    COALESCE(bool_or((s.associate_id IS NULL)), false) AS has_split_without_associate,
+    sp.split_count,
+    COALESCE(sp.category_ids, '{}'::uuid[]) AS category_ids,
+    COALESCE(sp.associate_ids, '{}'::uuid[]) AS associate_ids,
+    COALESCE(sp.has_split_without_associate, true) AS has_split_without_associate,
     x.external_ids,
     (EXISTS ( SELECT 1
            FROM public.reconciliation_links rl
           WHERE (rl.ledger_entry_id = e.id))) AS reconciled,
     e.outside_statement,
-    concat_ws(' '::text, e.name, string_agg(s.description, ' '::text), array_to_string(x.external_ids, ' '::text), e.notes, string_agg(DISTINCT a.name, ' '::text)) AS search_text,
+    concat_ws(' '::text, e.name, sp.descriptions, array_to_string(x.external_ids, ' '::text), e.notes, sp.associate_names) AS search_text,
     e.review_status,
     b.bank_time,
     b.bank_seq
-   FROM ((((((public.ledger_entries e
+   FROM (((((public.ledger_entries e
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
-     LEFT JOIN public.entry_splits s ON ((s.entry_id = e.id)))
+     LEFT JOIN LATERAL ( SELECT CASE WHEN count(s.document) = count(*) AND min(s.document) = max(s.document) THEN min(s.document) END AS document,
+            bool_and(((s.revenue_invoice_id IS NOT NULL) OR s.document_filed)) AS document_filed,
+            (count(*))::integer AS split_count,
+            array_agg(DISTINCT s.category_id) AS category_ids,
+            array_agg(DISTINCT s.associate_id) FILTER (WHERE (s.associate_id IS NOT NULL)) AS associate_ids,
+            bool_or((s.associate_id IS NULL)) AS has_split_without_associate,
+            string_agg(s.description, ' '::text) AS descriptions,
+            string_agg(DISTINCT a.name, ' '::text) AS associate_names
+           FROM (public.entry_splits s
+             LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
+          WHERE (s.entry_id = e.id)) sp ON (true))
+     LEFT JOIN LATERAL ( SELECT COALESCE(array_agg(DISTINCT l.external_id ORDER BY l.external_id) FILTER (WHERE (l.external_id IS NOT NULL)), '{}'::text[]) AS external_ids
+           FROM (public.reconciliation_links rl
+             JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
+          WHERE (rl.ledger_entry_id = e.id)) x ON (true))
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
+
+
+--
+-- Name: entry_split_rows; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
+ SELECT s.id AS split_id,
+    e.id AS entry_id,
+    e.group_id,
+    e.entry_date,
+    e.name AS entry_name,
+    e.account_id,
+    acc.name AS account_name,
+    acc.ledger_code AS account_ledger_code,
+    e.payment_method_id,
+    pm.name AS payment_method_name,
+    COALESCE(( SELECT ('NF '::text || i.number)
+           FROM public.revenue_invoices i
+          WHERE (i.id = s.revenue_invoice_id)), s.document) AS document,
+    ((s.revenue_invoice_id IS NOT NULL) OR s.document_filed) AS document_filed,
+    e.total_cents AS entry_total_cents,
+    s.amount_cents,
+    s.description,
+    s.category_id,
+    c.code AS category_code,
+    c.name AS category_name,
+    c.kind AS category_kind,
+    c.ledger_code AS category_ledger_code,
+    s.associate_id,
+    a.name AS associate_name,
+    x.external_ids,
+    (EXISTS ( SELECT 1
+           FROM public.reconciliation_links rl
+          WHERE (rl.ledger_entry_id = e.id))) AS reconciled,
+    e.outside_statement,
+    concat_ws(' '::text, e.name, s.description, array_to_string(x.external_ids, ' '::text), e.notes, a.name) AS search_text,
+    e.review_status,
+    s.revenue_invoice_id,
+    b.bank_time,
+    b.bank_seq
+   FROM (((((((public.entry_splits s
+     JOIN public.ledger_entries e ON ((e.id = s.entry_id)))
+     JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
+     JOIN public.accounts acc ON ((acc.id = e.account_id)))
+     JOIN public.categories c ON ((c.id = s.category_id)))
      LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
-     CROSS JOIN LATERAL ( SELECT public.entry_external_ids(e.id) AS external_ids) x)
-     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true))
-  GROUP BY e.id, pm.name, acc.name, acc.ledger_code, x.external_ids, b.bank_time, b.bank_seq;
+     LEFT JOIN LATERAL ( SELECT COALESCE(array_agg(DISTINCT l.external_id ORDER BY l.external_id) FILTER (WHERE (l.external_id IS NOT NULL)), '{}'::text[]) AS external_ids
+           FROM (public.reconciliation_links rl
+             JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
+          WHERE (rl.ledger_entry_id = e.id)) x ON (true))
+     LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
 
 
 --
@@ -24648,11 +24671,11 @@ GRANT ALL ON FUNCTION public.task_event_color_set(p_id uuid, p_color text) TO au
 
 
 --
--- Name: FUNCTION task_people_json(p_task_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION task_people_rows(); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.task_people_json(p_task_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.task_people_json(p_task_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.task_people_rows() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_people_rows() TO authenticated;
 
 
 --
@@ -27478,7 +27501,7 @@ alter table public.attendance_sessions
 CREATE TABLE public.attendance_adult_forecasts (
   session_id uuid not null references public.attendance_sessions(id) on delete cascade,
   associate_id uuid not null references public.associates(id) on delete cascade,
-  mark text not null check (mark in ('sim', 'nao')),
+  mark text not null check (mark in ('sim', 'nao', 'na')),
   note text check (char_length(note) <= 500),
   review_status text not null default 'revisado' check (review_status in ('revisado', 'para_revisar')),
   primary key (session_id, associate_id)
@@ -27618,7 +27641,7 @@ begin
     end if;
     return;
   end if;
-  if p_mark not in ('sim', 'nao') or char_length(clean_note) > 500 then
+  if p_mark not in ('sim', 'nao', 'na') or char_length(clean_note) > 500 then
     raise exception 'resposta_de_previsao_invalida';
   end if;
   insert into public.attendance_adult_forecasts as f (session_id, associate_id, mark, note)

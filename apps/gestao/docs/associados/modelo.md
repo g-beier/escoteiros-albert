@@ -129,7 +129,7 @@ consulta. A **previsão** (`/presenca`, tela comum) registra quem pretende ir; c
 | **Lançamento** | Uma linha da grade dos adultos: data e rótulo opcional, em maiúsculas. Pode haver vários na mesma data. | `attendance_sessions` |
 | **Marca dos adultos** | `SIM`, `NÃO` ou `–`; em branco = a confirmar. Aceita observação (até 500 caracteres). | `attendance_adult_marks` |
 | **Evento vinculado** | Lançamento criado de um evento do Ações, em "Eventos". Segue a data do evento; enquanto ela está a definir, a linha mostra "Data a definir" e não aceita marca nem resposta. | `attendance_sessions.event_id`, `attendance_session_link`, trigger `attendance_event_sync` |
-| **Previsão** | `SIM` ou `NÃO`, com observação, por lançamento e adulto; em branco = sem resposta. Nunca preenche nem sugere a frequência. | `attendance_adult_forecasts`, `attendance_forecast_set` |
+| **Previsão** | `SIM`, `NÃO` ou `–` (não se aplica), com observação, por lançamento e adulto; em branco = sem resposta. O `–` é marcado à mão, conta como resposta (sem pendência) e fica fora de "vão" e "não vão". Nada passa da previsão para a frequência, nem o contrário. | `attendance_adult_forecasts`, `attendance_forecast_set` |
 | **Para revisar (frequência)** | Marcado à mão na seleção; o padrão é revisado. | `attendance_review_set` |
 | **Para revisar (previsão)** | Quando a data do lançamento muda, cada resposta é mantida e fica para revisar. Responder de novo, igual ou diferente, retira o aviso. | `date_revision`, trigger `attendance_session_date_changed` |
 
@@ -141,6 +141,14 @@ Grades:
   abaixo do destaque configurado, e "Presentes" à direita, por lançamento.
 - **Previsão:** a grade dos adultos, sem percentual e sem "Outros adultos": quem não tem seção nem área não tem coluna
   nem recebe a pendência.
+
+**Mudar a data** de um lançamento dos adultos: clique direito (no celular, toque longo) na data ou no rótulo, ou o botão da
+barra com a linha selecionada. Só na frequência; a previsão acompanha. As marcas, as observações e as respostas são do lançamento e
+vão junto; as respostas ficam para revisar. O avulso é do Editor do Associados. No vinculado muda o evento do Ações, com a
+mesma duração, por quem pode alterar o evento; com partes, datas alternativas ou troca de ano, só em "Editar evento…".
+
+No celular, a barra da célula fica embaixo da grade e não desloca as linhas; tocar numa célula seleciona só ela (arrastar
+o dedo rola a grade).
 
 Quem responde à previsão: o adulto ligado ao acesso (`memberships.associate_id`), com qualquer papel; Administradores do
 Ações ou do Associados respondem por todos, também em lançamentos passados. Todos os usuários do grupo consultam. O

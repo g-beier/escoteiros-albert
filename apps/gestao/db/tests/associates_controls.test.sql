@@ -128,9 +128,9 @@ select id as whats from public.control_items where group_id = :'gid_a' and name 
 select id as insta from public.control_items where group_id = :'gid_a' and name = 'Instagram do GEAS' \gset
 select id as ppf from public.control_items where group_id = :'gid_a' and name = 'PPF' \gset
 
-select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', '2026-01-10', null, '  sem foto ')$$, :'edu', :'ficha'), 'marca ok');
+select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', current_date - 30, null, '  sem foto ')$$, :'edu', :'ficha'), 'marca ok');
 select is((select status || '|' || effective_status || '|' || valid_until || '|' || note from public.control_status_rows where associate_id = :'edu' and item_id = :'ficha'),
-  'ok|ok|2027-01-10|sem foto', 'validade calculada pelos meses do item');
+  'ok|ok|' || (current_date - 30 + interval '12 months')::date || '|sem foto', 'validade calculada pelos meses do item');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', '2024-01-10', null, null)$$, :'edu', :'ppf'), 'ok antigo');
 select is((select effective_status::text from public.control_status_rows where associate_id = :'edu' and item_id = :'ppf'), 'desatualizado', 'ok vencido conta como desatualizado');
 select lives_ok(format($$select public.control_status_set(%L, %L, 'ok', '2024-01-10', '2030-01-01', null)$$, :'edu', :'ppf'), 'validade informada');

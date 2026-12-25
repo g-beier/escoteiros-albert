@@ -51,7 +51,7 @@ Checks obrigatórios (nomes dos jobs; renomear um job exige atualizar o ruleset)
 | `SQL tests (pgTAP) and e2e (Playwright)` | `ci.yml` | Postgres + Azurite locais (Docker Compose), pgTAP, Playwright |
 | `Commit messages` | `commits.yml` | commitlint no título do PR (ou nos commits de um push na `main`) |
 
-Nada faz deploy a partir do GitHub: o site sobe por FTP manual; o banco ainda não está em produção.
+O site sobe por FTP manual. A Gestão está no ar no Azure e só recebe deploy pelo workflow manual "Deploy Gestão" (`deploy.yml`: `main`, CI verde e aprovação no ambiente `producao`). Nenhum deploy muda o banco: `db/changes/` é aplicado à mão (runbook em `apps/gestao/db/README.md`).
 
 ## Antes de abrir o PR
 

@@ -8,7 +8,7 @@ This is an npm-workspaces monorepo. Install dependencies from the repository roo
 - `apps/gestao` is the internal Next.js 16 App Router app. Its modules are Financeiro, Inventário, Associados, and Ações.
 - `packages/ui` (`@geas/ui`) is the shared UI package, consumed as TypeScript source without a build step.
 
-For route maps, data flows, and module-specific behavior, consult `docs/CODEBASE_MAP.md` and the relevant `apps/gestao/docs/` documents. `CLAUDE.md` contains detailed project conventions. Follow any closer-scoped `AGENTS.md`; in particular, before changing Next.js code, read the matching guides in `apps/gestao/node_modules/next/dist/docs/` because this installed Next version has breaking changes.
+For route maps, data flows, and module-specific behavior, consult `docs/CODEBASE_MAP.md` and the relevant `apps/gestao/docs/` documents. `CLAUDE.md` contains the general project conventions and `.claude/rules/*.md` the detailed ones per module: read the rule of the module you change. Follow any closer-scoped `AGENTS.md`; in particular, before changing Next.js code, read the matching guides in `apps/gestao/node_modules/next/dist/docs/` because this installed Next version has breaking changes.
 
 ## Commands
 

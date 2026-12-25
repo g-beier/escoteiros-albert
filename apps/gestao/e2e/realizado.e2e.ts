@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { currentYear } from "./support/dates";
 import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
 import { createEntry, showColumn, uniqueName } from "./support/entries";
@@ -51,6 +52,6 @@ test("Realizado mostra a rubrica no mês e detalha os rateios", async ({ page })
 
   // o seletor de ano troca o ano pela URL; o ano atual fica sem parâmetro
   await page.getByRole("combobox", { name: "Ano" }).click();
-  await page.getByRole("option", { name: String(new Date().getFullYear()) }).click();
+  await page.getByRole("option", { name: String(currentYear()) }).click();
   await expect(page).toHaveURL(/\/financeiro\/lancamentos\/realizado$/);
 });

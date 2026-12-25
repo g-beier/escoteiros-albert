@@ -7,6 +7,7 @@
 
 const ERROR_ATTR = "data-form-error";
 const INVALID_ATTR = "data-form-invalid";
+const SHIFT_ATTR = "data-form-error-shift";
 const CONTROLS =
   'input:not([type=hidden]), textarea, select, [data-slot="select-trigger"], [role="combobox"], [role="radiogroup"], [role="checkbox"], [role="radio"], button';
 
@@ -42,6 +43,31 @@ function findControl(
   return { control: named, box: null };
 }
 
+/**
+ * Numa linha alinhada pela base ou pelo centro (rótulos que quebram, botão ao lado), a mensagem abaixo de um campo o
+ * empurraria para cima, fora da linha dos vizinhos. Escreve a mensagem (`insert`) e desconta nos vizinhos a altura que
+ * ela somou, para todos ficarem onde estavam.
+ */
+function keepRowAligned(from: HTMLElement | null, form: HTMLElement, insert: () => void) {
+  let cell = from;
+  while (cell && cell !== form && !/end|center/.test(getComputedStyle(cell.parentElement!).alignItems))
+    cell = cell.parentElement;
+  if (!cell || cell === form) return insert();
+  const before = cell.getBoundingClientRect();
+  const neighbours = [...cell.parentElement!.children].filter((node): node is HTMLElement => {
+    if (node === cell || !(node instanceof HTMLElement)) return false;
+    const rect = node.getBoundingClientRect();
+    return rect.height > 0 && rect.top < before.bottom && rect.bottom > before.top;
+  });
+  insert();
+  const added = cell.getBoundingClientRect().height - before.height;
+  if (added <= 0) return;
+  for (const node of neighbours) {
+    node.setAttribute(SHIFT_ATTR, node.style.marginBottom);
+    node.style.marginBottom = `${added + (parseFloat(getComputedStyle(node).marginBottom) || 0)}px`;
+  }
+}
+
 /** Tira as marcas de erro deixadas por `markFieldError` neste formulário. */
 export function clearFieldErrors(form: HTMLElement | null) {
   if (!form) return;
@@ -52,6 +78,10 @@ export function clearFieldErrors(form: HTMLElement | null) {
     if (describedBy) control.setAttribute("aria-describedby", describedBy);
     else control.removeAttribute("aria-describedby");
     control.removeAttribute(INVALID_ATTR);
+  });
+  form.querySelectorAll<HTMLElement>(`[${SHIFT_ATTR}]`).forEach((node) => {
+    node.style.marginBottom = node.getAttribute(SHIFT_ATTR) ?? "";
+    node.removeAttribute(SHIFT_ATTR);
   });
 }
 
@@ -76,8 +106,11 @@ export function markFieldError(form: HTMLElement | null, field: string, message:
   note.setAttribute(ERROR_ATTR, "");
   note.className = "m-0 mt-1.5 text-xs font-medium text-destructive";
   note.textContent = message;
-  if (box) box.append(note);
-  else (control.closest('[data-slot="input-group"]') ?? control).insertAdjacentElement("afterend", note);
+  const anchor = control.closest<HTMLElement>('[data-slot="input-group"]') ?? control;
+  keepRowAligned(box ?? anchor.parentElement, form, () => {
+    if (box) box.append(note);
+    else anchor.insertAdjacentElement("afterend", note);
+  });
 
   // Some ao mexer no campo (digitar, escolher, clicar no seletor); Tab só passa por ele.
   const onKey = (event: KeyboardEvent) => {

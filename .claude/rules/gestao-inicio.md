@@ -1,0 +1,55 @@
+---
+paths:
+  - "apps/gestao/app/*/page.tsx"
+  - "apps/gestao/app/*/layout.tsx"
+  - "apps/gestao/app/*/busca/**"
+  - "apps/gestao/app/global-not-found.tsx"
+  - "apps/gestao/app/**/not-found.tsx"
+  - "apps/gestao/app/**/error.tsx"
+  - "apps/gestao/components/shell/global-search.tsx"
+  - "apps/gestao/components/shell/home-list.tsx"
+  - "apps/gestao/components/shell/home-calendar.tsx"
+  - "apps/gestao/components/shell/create-menu.tsx"
+  - "apps/gestao/components/shell/align-bottoms.tsx"
+  - "apps/gestao/components/finance/year-chart.tsx"
+  - "apps/gestao/lib/home-calendar.ts"
+  - "apps/gestao/lib/tasks/home-agenda.ts"
+  - "apps/gestao/components/tasks/saturday-card.tsx"
+  - "apps/gestao/components/associates/section-presence.tsx"
+  - "apps/gestao/components/shell/gestao-header.tsx"
+  - "apps/gestao/components/shell/root-layout.tsx"
+  - "apps/gestao/components/shell/status-page.tsx"
+  - "apps/gestao/components/shell/brand-mosaic.tsx"
+  - "apps/gestao/components/shell/error-screen.tsx"
+  - "apps/gestao/components/shell/setup-needed.tsx"
+  - "apps/gestao/lib/useful-links.ts"
+  - "apps/gestao/lib/server/search.ts"
+  - "apps/gestao/lib/server/**/home.ts"
+  - "apps/gestao/lib/server/inventory/overview.ts"
+  - "apps/gestao/lib/associates/alerts.ts"
+  - "apps/gestao/e2e/home.e2e.ts"
+  - "apps/gestao/e2e/search.e2e.ts"
+---
+
+# gestao › Início e layout
+
+- One route group per module (`app/(financeiro)/financeiro/...`), each with its own root layout (`RootHtml`, sets `data-app`): crossing modules is a full page load. Common screens are in `app/(gestao)`.
+- **Início** in DOM and phone order: date as title, scope, search, "Novo", links to the everyday screens ("Ir para": consulting and follow-up, never creation, which stays folded in `CreateMenu`); "Precisa de atenção", with branch transitions right below; next Saturday, calendar ("Próximas semanas"), deadlines and birthdays; attendance by section and Financeiro; people to follow up, with the small Inventário card among them; "Links úteis" footer. On desktop the figures sit under the alerts, in the wide column, and the band below uses CSS columns so short cards stack; without the Financeiro (default "Meus avisos" of who has no such area), the band takes that place. What has its own list on the page is not repeated as an alert; the calendar (`lib/home-calendar.ts`) is the one exception, another reading of the same dates: a new dated list also goes into `calendarItems`. Everything in it uses its own four-week range (`calendarRange`), never the shorter window of the matching card. It holds the group's reminders (events, actions, registration deadlines, birthdays, expiries), never what the user answers for themselves (pending attendance forecast, only in its foot).
+- The page guides the work: "Precisa de atenção", "Próximas semanas" and "Transição de ramo" lead. Ações, Financeiro and Inventário are only summaries (their pendencies are alerts); stars and registration expiries keep their colored date badges, but stay in the band below. "Transição de ramo" and "Frequência por seção" have too little content for the full width: side by side, one column each.
+- Transition badges follow the time left to the age limit (`transitionUrgency`): red up to 90 days or late, amber up to 180, blue beyond or already started.
+- Card header links carry the name the destination has in its module menu ("Controle de dados", "Vida escoteira", "Acompanhamento"); a card with no matching screen (transitions, birthdays) has no header link, its rows open each person.
+- Alerts are grouped by subject (`ALERT_GROUPS`) and toned by urgency: red = overdue, amber = to do, gray = volume. The subject with the most urgent alert comes first; ties keep the `ALERT_GROUPS` order.
+- White page and `surface` cards as everywhere (a tinted background was tried and refused): color comes from the four vivid brand colors as shapes, not from their soft steps. Charts stay purple, with orange for expenses (a darker purple for expenses and branch colors in the attendance bars were refused). Calendar in one hue, purple (vivid colors side by side were refused): today filled, days with an event or deadline outlined, birthdays/promises/expiries a dot (`CalendarItem.mark`, with a legend), Saturday a neutral band with purple numbers; the pending attendance forecast is its purple foot, not a card. Where the card is wide (one-column screens), the marked days are also listed beside it.
+- **Ações follow the page scope**: "Grupo todo" = all; "Meus avisos" = "Minhas" or "Minha área", the only choices in `AlertPrefsButton` (a stored `todas` reads as "Minha área"; an access without a linked adult sees all). Actions past the chosen window still show when their own "avisar N dias antes" says so, and the card says it.
+- **Events on Início** (`homeEvents`): the group's, plus external ones with an action; never commemorative or cancelled (the timeline's painting rule). An undecided date marks only its first day; an event over 7 days, only start and end.
+- **Próximo sábado** joins Ações (event, service section as an avatar in the header, supersábado, bookings) and the attendance forecast; today counts when it is Saturday. Whoever does not read Ações gets only the forecast.
+- **Frequência por seção** (`sectionPresence`): up to 16 Saturdays with roll call, a soft rule between months; the figure is the last 4 against the 4 before, same OK/(OK+F) and same scope as the attendance alerts. Under `PRESENCE_MIN_YOUTH` youth, only the count ("3 de 4"), no percentage or change.
+- Module cards never repeat a number already in "Precisa de atenção". Stars: the ones due now are listed, older than 30 days become a count when the list does not fit.
+- `AlignBottoms` wraps the columns of cards: when their ends differ by about a list row, the shorter one grows to match; bigger differences stay. Measured, because it depends on which cards each person sees.
+- `YearChart`: the year totals beside it are its legend (`ChartSwatch`), so amounts stay in text color; each month links to its entries (on touch, the first tap shows the amounts, the second opens).
+- Lists use `HomeList`; empty ones collapse into one "Sem novidades" line. Data in `lib/server/{finance,associates,tasks}/home.ts` and `lib/server/inventory/overview.ts`; people alerts in `lib/associates/alerts.ts`.
+- An escotista sees by default only the youth of their sections (`scouterSections`; `?avisos=grupo` = everyone); control pendencies and registration expiries stay group-wide.
+- **Search** (`GET /busca`): `searchAll` (`lib/server/search.ts`), shared with `/rapido`; each result type respects the module's read permission.
+- **Status screens** share `StatusPage`; every module has `not-found.tsx` and `error.tsx`. `notFound()` also answers screens the role does not open, so the text covers both. `error.tsx` uses Next's `retry`, not `reset`, so the server is asked again.
+- `requireModule` redirects to `/?sem-acesso=<module>`; `SetupNeeded` = signed in without any module.
+- Pre-consolidation finance URLs redirect in `next.config.ts`.

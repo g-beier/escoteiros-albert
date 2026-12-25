@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
 import type { ModuleRole } from "@geas/ui/lib/roles";
 import { ensureUser, literal, psql } from "./db";
 import { E2E_ADMIN_EMAIL } from "./env";
@@ -17,8 +17,8 @@ export async function ensureInventoryMember(email: string, inventoryRole: Module
 }
 
 /** Página numa sessão própria (sem a do administrador), já logada pelo login de teste. */
-export async function pageAs(browser: Browser, email: string): Promise<Page> {
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+export async function pageAs(browser: Browser, email: string, options: BrowserContextOptions = {}): Promise<Page> {
+  const context = await browser.newContext({ ...options, storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await loginAs(page, email);
   return page;

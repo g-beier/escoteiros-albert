@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayCase, shortPersonName, titleCasePt, upperCaseName } from "@geas/ui/lib/text";
+import { initials, displayCase, shortPersonName, titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 
 // Nomes fictícios.
 describe("displayCase (breadcrumbs)", () => {
@@ -19,6 +19,15 @@ it("formata nomes completos e apelidos para exibição", () => {
   expect(upperCaseName("João da Silva")).toBe("JOÃO DA SILVA");
   expect(titleCasePt("BIA DA LUZ")).toBe("Bia da Luz");
   expect(titleCasePt("ana-clara")).toBe("Ana-Clara");
+});
+
+it("iniciais: primeiro e último nome; um nome só, uma letra", () => {
+  expect(["Tropa Sênior", "Alcateia", "clã dos pioneiros", " Tropa  Élia "].map(initials)).toEqual([
+    "TS",
+    "A",
+    "CP",
+    "TÉ",
+  ]);
 });
 
 it("nome curto: apelido, senão o primeiro nome, só com as iniciais maiúsculas", () => {

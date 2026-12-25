@@ -209,7 +209,8 @@ export type FeeSuggestion = {
   integral?: boolean;
 };
 
-const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (cents: number) => BRL.format(cents / 100);
 
 /**
  * Rateios de mensalidade ainda sem caixinha viram sugestões, a partir do mês da data do lançamento (se estiver entre

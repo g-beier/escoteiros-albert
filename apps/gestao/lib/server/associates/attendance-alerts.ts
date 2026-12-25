@@ -1,9 +1,11 @@
 import {
   absenceAlerts,
   adultPending,
+  sectionPresence,
   youthPending,
   type AbsenceAlert,
   type SectionPending,
+  type SectionPresence,
   type SessionPending,
 } from "@/lib/associates/attendance-alerts";
 import {
@@ -30,9 +32,11 @@ export type AttendanceAlerts = {
   /** Só para a DME. */
   adults: SessionPending[];
   absences: AbsenceAlert[];
+  /** Presença nos últimos sábados, por seção. */
+  presence: SectionPresence[];
 };
 
-export const NO_ATTENDANCE_ALERTS: AttendanceAlerts = { sections: [], adults: [], absences: [] };
+export const NO_ATTENDANCE_ALERTS: AttendanceAlerts = { sections: [], adults: [], absences: [], presence: [] };
 
 type YouthData = {
   sections: SectionInfo[];
@@ -55,7 +59,11 @@ function youthAlerts(data: YouthData, year: number, today: string, sectionIds: S
     branchOrder: SCOUT_BRANCHES,
   }).filter((block) => !sectionIds || sectionIds.has(block.section.id));
   const acks = new Map(data.acks.map((a) => [a.associate_id, String(a.through_day).slice(0, 10)]));
-  return { sections: youthPending(blocks, days, today), absences: absenceAlerts(blocks, days, acks, today) };
+  return {
+    sections: youthPending(blocks, days, today),
+    absences: absenceAlerts(blocks, days, acks, today),
+    presence: sectionPresence(blocks, days, today),
+  };
 }
 
 /**

@@ -186,7 +186,7 @@ async function worker(page: Page) {
   });
 }
 
-/** Espera o worker pré-carregar as 4 telas do registro rápido, o mês das Ações e as marcas (hora e mês atual). */
+/** Espera o worker pré-carregar as telas do registro rápido, o mês das Ações e as marcas (hora e mês atual). */
 async function waitForCachedScreens(page: Page) {
   await expect
     .poll(
@@ -206,6 +206,7 @@ async function waitForCachedScreens(page: Page) {
         "/acoes/mes/<mês>",
         "/rapido",
         "/rapido/associado",
+        "/rapido/frequencia",
         "/rapido/inventario/novo",
         "/rapido/lancamento",
       ].sort(),
@@ -226,6 +227,7 @@ test("build de produção: as telas do registro rápido abrem sem sinal e saem d
     ["/rapido/lancamento", "Lançamento financeiro"],
     ["/rapido/inventario/novo", "Material novo"],
     ["/rapido/associado", "Associado novo"],
+    ["/rapido/frequencia", "Frequência"],
     ["/rapido?origem=app", "Registro rápido"],
   ]) {
     await page.goto(path);

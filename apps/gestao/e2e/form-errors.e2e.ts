@@ -15,6 +15,15 @@ async function expectFieldError(control: Locator, message: string) {
   expect(texts.join(" ")).toContain(message);
 }
 
+/** Os dois campos estão na mesma linha da tela. */
+async function expectSameRow(a: Locator, b: Locator) {
+  const middle = async (field: Locator) => {
+    const box = (await field.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  await expect.poll(async () => Math.abs((await middle(a)) - (await middle(b)))).toBeLessThan(2);
+}
+
 test("registro rápido de material: divisão sem escolha marca o campo e mantém o nome", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const name = uniqueName("Material sem divisão");
@@ -61,8 +70,18 @@ test("lançamento: conta sem escolha marca o campo no formulário e mantém o pr
   await page.getByRole("button", { name: "Salvar lançamento" }).click();
 
   await expectFieldError(account, "Escolha a conta.");
+  // a mensagem não tira a Conta da linha da Forma de pagamento
+  await expectSameRow(account, page.getByRole("combobox", { name: "Forma de pagamento" }));
   await expect(page.getByLabel("Nome do lançamento")).toHaveValue(name);
   await expect(split.getByLabel("Descrição")).toHaveValue("teste de erro");
+
+  await account.click();
+  await page.getByRole("option").filter({ hasNotText: "Escolha a conta" }).first().click();
+  await page.getByRole("button", { name: "Salvar lançamento" }).click();
+  const category = split.getByRole("combobox", { name: "Rubrica" });
+  await expect(category).toHaveAttribute("aria-invalid", "true");
+  await expectSameRow(category, split.getByLabel("Descrição"));
+  await expectSameRow(category, split.getByLabel(/^Valor/));
 });
 
 test("item de controle: sem público marca o grupo e mantém o nome", async ({ page }) => {
