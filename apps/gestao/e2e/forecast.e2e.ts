@@ -29,9 +29,9 @@ test.beforeAll(() => {
   gid = psql(
     `select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};`,
   );
-  // três datas seguidas no mesmo ano, mesmo no fim de dezembro
+  // três datas seguidas no mesmo ano, todas antes de 27/12: um teste adiante muda duas delas para 27 e 28/12
   const start =
-    "(case when extract(year from current_date + 3) = extract(year from current_date) then current_date + 1 else make_date(extract(year from current_date)::int + 1, 1, 10) end)";
+    "(case when current_date + 3 < make_date(extract(year from current_date)::int, 12, 27) then current_date + 1 else make_date(extract(year from current_date)::int + 1, 1, 10) end)";
   year = Number(psql(`select extract(year from ${start})::int;`));
   psql(`
     begin;
