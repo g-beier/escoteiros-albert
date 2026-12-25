@@ -8,13 +8,13 @@ const points = (change: number) => `${Math.abs(change)} ${Math.abs(change) === 1
 /**
  * Frequência por seção no Início: as seções em duas colunas quando há largura, cada uma com uma barra por sábado com
  * chamada (as escuras são os mais novos, que dão o percentual), um traço entre os meses e quanto mudou. Sem `href`, só o
- * texto.
+ * texto. Seção com poucos jovens mostra a contagem, sem percentual nem variação.
  */
 export function SectionPresence({ sections, href }: { sections: Presence[]; href?: string }) {
   return (
-    <div className="@container overflow-hidden">
+    <div className="@container flex flex-1 flex-col overflow-hidden">
       {/* -mt-px: a borda de cima da primeira linha de cada coluna fica sob a do cabeçalho */}
-      <ul className={cn("m-0 -mt-px grid list-none p-0", sections.length > 1 ? "@2xl:grid-cols-2" : "max-w-xl")}>
+      <ul className={cn("m-0 -mt-px grid flex-1 list-none p-0", sections.length > 1 ? "@2xl:grid-cols-2" : "max-w-xl")}>
         {sections.map((presence) => {
           const className = "flex h-full items-center gap-x-3 px-4 py-2.5 text-sm sm:gap-x-4";
           return (
@@ -43,7 +43,7 @@ function barVisibility(position: number) {
   return position === 8 ? "@max-sm:ml-0 @max-sm:border-l-0" : undefined;
 }
 
-function Row({ presence: { section, days, percent, change } }: { presence: Presence }) {
+function Row({ presence: { section, days, percent, tally, change } }: { presence: Presence }) {
   const recentFrom = days.length - PRESENCE_RECENT;
   const dropping = change !== null && change <= -PRESENCE_DROP;
   return (
@@ -51,11 +51,13 @@ function Row({ presence: { section, days, percent, change } }: { presence: Prese
       <span className="min-w-0 flex-1">
         <span className="block">{section.name}</span>
         <span className={cn("block text-xs text-muted-foreground", dropping && "font-semibold text-caution")}>
-          {change === null
-            ? "sem sábados anteriores para comparar"
-            : change === 0
-              ? "igual aos anteriores"
-              : `${change > 0 ? "subiu" : "caiu"} ${points(change)}`}
+          {tally
+            ? "presenças (poucos jovens)"
+            : change === null
+              ? "sem sábados anteriores para comparar"
+              : change === 0
+                ? "igual aos anteriores"
+                : `${change > 0 ? "subiu" : "caiu"} ${points(change)}`}
         </span>
       </span>
       <span aria-hidden className="flex h-9 shrink-0 items-stretch justify-end border-b">
@@ -83,7 +85,14 @@ function Row({ presence: { section, days, percent, change } }: { presence: Prese
       <span className="sr-only">
         Por sábado: {days.map((day) => `${dayMonth(day.day)}, ${day.percent}%`).join("; ")}. Nos mais novos:
       </span>
-      <span className="w-14 shrink-0 text-right num text-xl font-semibold">{percent}%</span>
+      <span
+        className={cn(
+          "min-w-14 shrink-0 text-right num font-semibold whitespace-nowrap",
+          tally ? "text-base" : "text-xl",
+        )}
+      >
+        {tally ? `${tally.present} de ${tally.counted}` : `${percent}%`}
+      </span>
     </>
   );
 }

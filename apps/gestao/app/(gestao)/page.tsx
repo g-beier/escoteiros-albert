@@ -6,7 +6,7 @@ import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
 import { Link } from "@geas/ui/components/link";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   IconArrowRight,
   IconAward,
@@ -52,7 +52,7 @@ import { dateBR, formatCents, MONTHS_SHORT } from "@/lib/format";
 import { calendarDays, type CalendarItem } from "@/lib/home-calendar";
 import { addDays } from "@/lib/tasks/dates";
 import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
-import { DATES_AFTER_DAYS, relativeDay, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
+import { DATES_AFTER_DAYS, relativeDay, transitionUrgency, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
 import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
@@ -95,7 +95,7 @@ type Alert = {
   detail?: string;
   href?: string;
 };
-const TRANSITION_BADGE = { critico: "destructive", aviso: "caution", iniciada: "info" } as const;
+const TRANSITION_BADGE = { urgent: "destructive", soon: "caution", later: "info" } as const;
 const HOME_STARS_LIMIT = 5;
 /** Estrela vencida há mais que isso é atraso antigo: no Início vira contagem quando a lista não cabe. */
 const STAR_LATE_DAYS = 30;
@@ -235,7 +235,11 @@ export default async function Home({
               {transition.label} · <span className="num">{ageYearsMonthsLabel(transition.age)}</span>
             </span>
           </span>
-          <Badge variant={TRANSITION_BADGE[transition.level]} className="shrink-0" title={transition.text}>
+          <Badge
+            variant={TRANSITION_BADGE[transitionUrgency(transition, today)]}
+            className="shrink-0"
+            title={transition.text}
+          >
             {transition.level === "critico"
               ? "passagem atrasada"
               : transition.level === "iniciada"
@@ -373,7 +377,7 @@ export default async function Home({
         group: "Frequência",
         tone: "todo",
         count: unmarkedSaturdays,
-        label: plural(unmarkedSaturdays, "sábado sem marca", "sábados sem marca"),
+        label: plural(unmarkedSaturdays, "frequência pendente dos jovens", "frequências pendentes dos jovens"),
         detail: attendance.sections.map((pending) => `${pending.section.name} ${pending.days.length}`).join(" · "),
         href: youthAttendanceHref,
       },
@@ -381,7 +385,7 @@ export default async function Home({
         group: "Frequência",
         tone: "todo",
         count: attendance.adults.length,
-        label: plural(attendance.adults.length, "lançamento de adultos sem marca", "lançamentos de adultos sem marca"),
+        label: plural(attendance.adults.length, "frequência pendente dos adultos", "frequências pendentes dos adultos"),
         href: "/associados/frequencia/adultos",
       },
       {
@@ -509,9 +513,16 @@ export default async function Home({
   const eventsInCalendar = new Set(calendarEvents.map((event) => event.eventId));
   // lembretes do grupo; a previsão de presença, que cada um responde por si, fica só no pé do calendário
   const calendarItems: CalendarItem[] = [
-    ...calendarEvents.map(({ date, title, detail }) => ({ date, kind: detail, title, href: "/acoes/eventos" })),
+    ...calendarEvents.map(({ date, title, detail }) => ({
+      date,
+      mark: "agenda" as const,
+      kind: detail,
+      title,
+      href: "/acoes/eventos",
+    })),
     ...(tasks?.calendar.registrations ?? []).map(({ event, days }) => ({
       date: addDays(today, days),
+      mark: "agenda" as const,
       kind: "Fim das inscrições",
       title: shortTitle(event),
       href: "/acoes/eventos",
@@ -521,29 +532,34 @@ export default async function Home({
       .filter(({ task }) => task.kind !== "evento" || !task.eventId || !eventsInCalendar.has(task.eventId))
       .map(({ task, days }) => ({
         date: addDays(today, days ?? 0),
+        mark: "agenda" as const,
         kind: TASK_KIND_LABELS[task.kind],
         title: task.title,
         href: `/acoes/${task.id}`,
       })),
     ...associates.calendarDates.map((date) => ({
       date: date.on,
+      mark: "lembrete" as const,
       kind: `${date.kind === "aniversario" ? "Aniversário" : "Promessa"} · ${yearsLabel(date)}`,
       title: upperCaseName(date.name),
       href: associatesFull ? `/associados/${date.associateId}` : undefined,
     })),
     ...(showRegistration ? associates.expiries : []).map((expiry) => ({
       date: expiry.validUntil,
+      mark: "lembrete" as const,
       kind: `Vencimento · ${expiry.item}`,
       title: upperCaseName(expiry.name),
       href: `/associados/${expiry.associateId}`,
     })),
   ];
   const calendar = calendarDays(calendarItems, today);
+  const showTransitions = showEducationalAlerts && transitionRows.length > 0;
+  const showPresence = attendance.presence.length > 0;
   const followUps = [
     showRegistration && associates.expiries.length > 0,
     openEnrollments.length > 0,
     showEducationalAlerts && associates.stars.length > 0,
-    showEducationalAlerts && transitionRows.length > 0,
+    showTransitions,
   ].filter(Boolean).length;
 
   // Busca geral: cada lado só para quem vê o módulo.
@@ -576,15 +592,21 @@ export default async function Home({
     member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", item: "Material" },
   ].filter((link) => link !== false);
 
-  // Pessoas a acompanhar e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
+  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
   // sem o Financeiro, no lugar dele.
-  const bandCards = followUps + (inventory ? 1 : 0);
+  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventory ? 1 : 0);
   const people = bandCards > 0 && (
     <div
       className={cn(
         "gap-5 [&>*]:break-inside-avoid [&>*:not(:last-child)]:mb-5",
         finance
-          ? cn("md:columns-2", bandCards !== 2 && "lg:columns-3", followUps === 4 && "2xl:columns-4")
+          ? cn(
+              "md:columns-2",
+              // três cartões: um por coluna (o equilíbrio das colunas CSS deixaria a última vazia)
+              bandCards === 3 && "lg:grid lg:grid-cols-3 lg:items-start lg:[&>*]:mb-0!",
+              bandCards > 3 && "lg:columns-3",
+              bandCards === 4 && "2xl:columns-4",
+            )
           : bandCards > 1 && "md:columns-2",
       )}
     >
@@ -594,7 +616,7 @@ export default async function Home({
           titleId="expiries-title"
           count={associates.expiries.length}
           href={`/associados/controle${hiddenControlQuery ? `?ocultar=${encodeURIComponent(hiddenControlQuery)}` : ""}`}
-          linkLabel="Controle"
+          linkLabel="Controle de dados"
         >
           <HomeList count={associates.expiries.length}>
             {associates.expiries.map((e) => (
@@ -694,7 +716,7 @@ export default async function Home({
           titleId="stars-title"
           count={associates.stars.length}
           href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
-          linkLabel={hiddenStars > 0 ? "Ver todas" : "Vida escoteira"}
+          linkLabel="Vida escoteira"
         >
           <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
             {homeStars.map((s) => (
@@ -718,9 +740,7 @@ export default async function Home({
                     </span>
                   </span>
                   <Badge variant={s.star.dueOn <= today ? "caution" : "info"} className="shrink-0">
-                    {s.star.dueOn <= today
-                      ? `a entregar desde ${dayMonth(s.star.dueOn)}`
-                      : `em ${dateBR(s.star.dueOn)}`}
+                    {s.star.dueOn <= today ? `desde ${dayMonth(s.star.dueOn)}` : `em ${dateBR(s.star.dueOn)}`}
                   </Badge>
                 </PersonLink>
               </HomeAssociateAlertRow>
@@ -739,19 +759,21 @@ export default async function Home({
           )}
         </ListCard>
       )}
-      {showEducationalAlerts && transitionRows.length > 0 && (
-        <ListCard
-          title="Transição de ramo"
-          titleId="transitions-title"
-          count={transitionRows.length}
-          href={associatesFull ? "/associados" : undefined}
-          linkLabel="Associados"
-        >
-          <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
-        </ListCard>
-      )}
     </div>
   );
+
+  // Linhas da coluna larga, que a agenda ocupa inteiras: avisos, transição e frequência (lado a lado em tela grande) e
+  // os números. A última fica com a sobra de altura.
+  const rowTemplate = (count: number) => [...Array<string>(count - 1).fill("auto"), "1fr"].join(" ");
+  const lastRow = finance || people ? 1 : 0;
+  const rows = 1 + Number(showTransitions) + Number(showPresence) + lastRow;
+  const rowsXl = 1 + Number(showTransitions || showPresence) + lastRow;
+  const gridRows = {
+    "--rows": rows,
+    "--rows-xl": rowsXl,
+    "--template": rowTemplate(rows),
+    "--template-xl": rowTemplate(rowsXl),
+  } as CSSProperties;
 
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip">
@@ -810,8 +832,11 @@ export default async function Home({
 
         {/* O que fazer e, embaixo, os números dos módulos ; ao lado, na coluna estreita, o que vem aí. No código e no
             celular, a agenda vem antes dos números. */}
-        <AlignBottoms className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]">
-          <div className="flex min-w-0 flex-col gap-5">
+        <AlignBottoms
+          className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-(--template) xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_23rem] xl:grid-rows-(--template-xl)"
+          style={gridRows}
+        >
+          <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
             <ListCard
               title="Precisa de atenção"
               titleId="attention-title"
@@ -861,7 +886,18 @@ export default async function Home({
             </ListCard>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-5 lg:row-span-2">
+          {showTransitions && (
+            <ListCard
+              title="Transição de ramo"
+              titleId="transitions-title"
+              count={transitionRows.length}
+              className={cn("min-w-0 self-stretch", !showPresence && "xl:col-span-2")}
+            >
+              <HomeList count={transitionRows.length}>{transitionRows}</HomeList>
+            </ListCard>
+          )}
+
+          <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-[1/span_var(--rows)] xl:col-start-3 xl:row-[1/span_var(--rows-xl)]">
             {(tasks || saturdayAttendance.length > 0) && (
               <SaturdayCard
                 date={saturday}
@@ -883,7 +919,7 @@ export default async function Home({
                 title="Ações: próximos prazos"
                 titleId="tasks-title"
                 href="/acoes/mes"
-                linkLabel="Acompanhar mês"
+                linkLabel="Acompanhamento"
                 description={`${ALERT_SCOPE_LABELS[tasks.prefs.scope]} · próximos ${tasks.prefs.windowDays} dias${beyondWindow ? " e avisos antecipados" : ""}`}
                 actions={<AlertPrefsButton prefs={{ ...tasks.prefs, scope: tasks.personalScope }} />}
               >
@@ -932,12 +968,7 @@ export default async function Home({
               </ListCard>
             )}
             {showDates && associates.dates.length > 0 && (
-              <ListCard
-                title="Aniversários e promessas"
-                titleId="dates-title"
-                href={associatesFull ? "/associados" : undefined}
-                linkLabel="Associados"
-              >
+              <ListCard title="Aniversários e promessas" titleId="dates-title">
                 <HomeList count={associates.dates.length}>
                   {associates.dates.map((date) => (
                     <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
@@ -971,19 +1002,21 @@ export default async function Home({
               </ListCard>
             )}
           </div>
-          {(finance || attendance.presence.length > 0 || people) && (
-            <div className="flex min-w-0 flex-col gap-5">
-              {attendance.presence.length > 0 && (
-                <ListCard
-                  title="Frequência por seção"
-                  titleId="presence-title"
-                  href={youthAttendanceHref}
-                  linkLabel="Frequência"
-                  description="Presença nos 4 últimos sábados com chamada, comparada com os 4 anteriores"
-                >
-                  <SectionPresence sections={attendance.presence} href={youthAttendanceHref} />
-                </ListCard>
-              )}
+          {showPresence && (
+            <ListCard
+              className={cn("min-w-0 self-stretch", !showTransitions && "xl:col-span-2")}
+              title="Frequência por seção"
+              titleId="presence-title"
+              href={youthAttendanceHref}
+              linkLabel="Frequência"
+              description="Presença nos 4 últimos sábados com chamada, comparada com os 4 anteriores"
+            >
+              <SectionPresence sections={attendance.presence} href={youthAttendanceHref} />
+            </ListCard>
+          )}
+
+          {(finance || people) && (
+            <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
               {finance && (
                 <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
                   {financeEmpty ? (

@@ -23,7 +23,7 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(header.getByText(/próximos \d+ dias/)).toBeVisible();
-      await expect(header.getByRole("link", { name: "Acompanhar mês" })).toBeVisible();
+      await expect(header.getByRole("link", { name: "Acompanhamento" })).toBeVisible();
       await header.getByRole("button", { name: "Ajustar os avisos das Ações" }).click();
       await expect(page.getByLabel("Dias à frente")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -515,7 +515,7 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
     await page.keyboard.press("Escape");
 
     const presence = page.getByRole("region", { name: "Frequência por seção" });
-    await expect(presence.getByRole("listitem").filter({ hasText: section })).toContainText("75%");
+    await expect(presence.getByRole("listitem").filter({ hasText: section })).toContainText("3 de 4");
   } finally {
     psql(`
       delete from public.attendance_sessions where group_id = ${literal(groupId)} and label = ${literal(label)};

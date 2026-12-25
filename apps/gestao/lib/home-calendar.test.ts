@@ -23,7 +23,7 @@ describe("calendarDays", () => {
   });
 
   it("junta os itens do mesmo dia e deixa de fora os que não cabem", () => {
-    const item = (date: string, title: string) => ({ date, title, kind: "Ação" });
+    const item = (date: string, title: string) => ({ date, title, kind: "Ação", mark: "agenda" as const });
     const days = calendarDays(
       [item("2026-12-26", "A"), item("2026-12-26", "B"), item("2027-01-17", "C")],
       "2026-12-24",

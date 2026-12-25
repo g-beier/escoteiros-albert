@@ -208,6 +208,21 @@ export function transitionWindow(
   };
 }
 
+/** Dias até a idade-limite em que a passagem ainda não começada fica urgente e em que passa a pedir atenção. */
+export const TRANSITION_URGENT_DAYS = 90;
+export const TRANSITION_SOON_DAYS = 180;
+
+/** Urgência da passagem pelo prazo: atrasada ou a até 90 dias, `urgent`; até 180, `soon`; além disso ou já iniciada, `later`. */
+export function transitionUrgency(
+  { level, dueOn }: Pick<Transition, "level" | "dueOn">,
+  today: string,
+): "urgent" | "soon" | "later" {
+  if (level === "critico") return "urgent";
+  if (level === "iniciada") return "later";
+  const days = Math.round((toTime(dueOn) - toTime(today)) / DAY);
+  return days <= TRANSITION_URGENT_DAYS ? "urgent" : days <= TRANSITION_SOON_DAYS ? "soon" : "later";
+}
+
 /** Situação da transição de um jovem ativo hoje, ou nula (fora da janela, adulto, desligado ou sem nascimento). */
 export function transitionOf(person: TransitionPerson, today: string, rules = TRANSITIONS): Transition | null {
   const span = person.active ? transitionWindow(person, rules) : null;

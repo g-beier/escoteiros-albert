@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { axisTicks, monthlyTotals, nextDay, recentListStart, recentWindowStart } from "./dashboard";
 
 describe("axisTicks", () => {
-  it("sobe em passos redondos até cobrir o maior valor, com no máximo 4", () => {
-    expect(axisTicks(702_000)).toEqual([0, 200_000, 400_000, 600_000, 800_000]);
-    expect(axisTicks(100)).toEqual([0, 50, 100]);
+  it("sobe em passos redondos até cobrir o maior valor, com no máximo 10", () => {
+    expect(axisTicks(867_865)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((thousand) => thousand * 100_000));
+    expect(axisTicks(1_100_000)).toEqual([0, 200_000, 400_000, 600_000, 800_000, 1_000_000, 1_200_000]);
+    expect(axisTicks(1_000)).toHaveLength(11);
+  });
+  it("nunca usa fração de centavo", () => {
+    expect(axisTicks(3)).toEqual([0, 1, 2, 3]);
   });
   it("sem valores, só o zero", () => {
     expect(axisTicks(0)).toEqual([0]);

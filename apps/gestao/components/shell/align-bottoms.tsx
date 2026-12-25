@@ -1,17 +1,23 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 /** Diferença, em px, que parece desleixo: cerca de uma linha de lista. Acima dela, o desnível se lê como proposital. */
 const SMALL_GAP = 64;
-/** O cartão com gráfico usa bem a altura a mais: o gráfico cresce. */
-const CHART_GAP = 200;
 
 /**
  * Colunas de cartões cujos fins quase coincidem: o último cartão da coluna mais curta cresce até alinhar com o da mais
  * longa. É medido, e não CSS, porque só vale para diferença pequena, e ela depende dos cartões que cada pessoa vê.
  */
-export function AlignBottoms({ className, children }: { className?: string; children: ReactNode }) {
+export function AlignBottoms({
+  className,
+  style,
+  children,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // sem dependências: os cartões podem mudar a cada render
   useLayoutEffect(() => {
@@ -29,8 +35,7 @@ export function AlignBottoms({ className, children }: { className?: string; chil
       const end = Math.max(...[...lasts.values()].map((last) => last.bottom));
       for (const { card, bottom, height } of lasts.values()) {
         const gap = end - bottom;
-        if (gap > 0 && gap <= (card.querySelector("figure") ? CHART_GAP : SMALL_GAP))
-          card.style.minHeight = `${height + gap}px`;
+        if (gap > 0 && gap <= SMALL_GAP) card.style.minHeight = `${height + gap}px`;
       }
     };
     align();
@@ -39,7 +44,7 @@ export function AlignBottoms({ className, children }: { className?: string; chil
     return () => observer.disconnect();
   });
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={className} style={style}>
       {children}
     </div>
   );
