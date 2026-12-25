@@ -54,7 +54,7 @@ export function SaturdayCard({
             <ul className="m-0 grid list-none gap-1.5 p-0">
               {agenda.events.map((event) => (
                 <li key={event.id}>
-                  <Link href="/acoes/eventos" className="font-semibold hover:underline">
+                  <Link href={event.href} className="font-semibold hover:underline">
                     {event.title}
                   </Link>
                   {event.detail && <span className="block text-xs text-muted-foreground">{event.detail}</span>}
