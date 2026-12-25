@@ -34,6 +34,6 @@ Rules: `apps/gestao/docs/associados/modelo.md` (Frequência); what is left: `app
 
 ## Previsão de presença (`/presenca`, `/rapido/presenca`)
 
-- Common screen in `app/(gestao)`, for every group user. Same sessions and grid as the adults' Frequência, but answers live in `attendance_adult_forecasts` and are **never** copied to the real attendance.
+- Common screen in `app/(gestao)`, for every group user. Same sessions and grid as the adults' Frequência, but answers live in `attendance_adult_forecasts` and are **never** copied to the real attendance, nor the other way: `–` (`na`) there is ambiguous (often just a blank day), so in the forecast it is always chosen by hand (`sim|nao|na`).
 - Each access answers its own column; Administradores of Ações or Associados answer for anyone and in past sessions. Reads and writes only through `attendance_forecast_*` (security definer).
 - A date change bumps `date_revision` and sets answers `para_revisar`; the set function refuses an outdated revision. Saving is optimistic (`useForecastAnswers`). Not in the offline queue nor in the CSV export.

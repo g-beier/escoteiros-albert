@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { InputError, runAction } from "@/lib/action";
+import { ADULT_MARKS } from "@/lib/associates/attendance";
 import { memberOrError } from "@/lib/server/session";
 import { setForecast, type ForecastMark } from "@/lib/server/associates/attendance-forecast";
 
@@ -15,7 +16,7 @@ export async function saveForecasts(cells: ForecastInput[], mark: ForecastMark |
   return runAction(memberOrError, async ({ db, groupId }) => {
     if (!Array.isArray(cells) || !cells.length || cells.length > MAX_CELLS)
       throw new InputError("Seleção inválida. Recarregue a página.");
-    if (mark !== null && mark !== "sim" && mark !== "nao") throw new InputError("Escolha Sim ou Não.");
+    if (mark !== null && !ADULT_MARKS.includes(mark)) throw new InputError("Escolha Sim, Não ou –.");
     for (const cell of cells) {
       if (
         !UUID.test(cell?.sessionId) ||

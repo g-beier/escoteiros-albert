@@ -129,7 +129,7 @@ consulta. A **previsão** (`/presenca`, tela comum) registra quem pretende ir; c
 | **Lançamento** | Uma linha da grade dos adultos: data e rótulo opcional, em maiúsculas. Pode haver vários na mesma data. | `attendance_sessions` |
 | **Marca dos adultos** | `SIM`, `NÃO` ou `–`; em branco = a confirmar. Aceita observação (até 500 caracteres). | `attendance_adult_marks` |
 | **Evento vinculado** | Lançamento criado de um evento do Ações, em "Eventos". Segue a data do evento; enquanto ela está a definir, a linha mostra "Data a definir" e não aceita marca nem resposta. | `attendance_sessions.event_id`, `attendance_session_link`, trigger `attendance_event_sync` |
-| **Previsão** | `SIM` ou `NÃO`, com observação, por lançamento e adulto; em branco = sem resposta. Nunca preenche nem sugere a frequência. | `attendance_adult_forecasts`, `attendance_forecast_set` |
+| **Previsão** | `SIM`, `NÃO` ou `–` (não se aplica), com observação, por lançamento e adulto; em branco = sem resposta. O `–` é marcado à mão, conta como resposta (sem pendência) e fica fora de "vão" e "não vão". Nada passa da previsão para a frequência, nem o contrário. | `attendance_adult_forecasts`, `attendance_forecast_set` |
 | **Para revisar (frequência)** | Marcado à mão na seleção; o padrão é revisado. | `attendance_review_set` |
 | **Para revisar (previsão)** | Quando a data do lançamento muda, cada resposta é mantida e fica para revisar. Responder de novo, igual ou diferente, retira o aviso. | `date_revision`, trigger `attendance_session_date_changed` |
 

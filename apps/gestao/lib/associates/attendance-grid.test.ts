@@ -15,13 +15,13 @@ describe("forecastTally", () => {
   const grid = {
     columns: [{ key: "antes" }, { key: "sabado" }] as GridColumn[],
     groups: [
-      { rows: [row("a", ["nao", "sim"]), row("b", ["sim", "nao"]), row("c", ["sim", null])] },
+      { rows: [row("a", ["nao", "sim"]), row("b", ["sim", "nao"]), row("c", ["sim", null]), row("e", ["sim", "na"])] },
       // a mesma pessoa em outra área e alguém que ainda não estava no grupo
       { rows: [row("a", ["nao", "sim"]), row("d", ["sim", "fora"])] },
     ] as GridGroup[],
   };
 
-  it("conta cada pessoa uma vez, só na atividade pedida", () => {
+  it("conta cada pessoa uma vez, só na atividade pedida; – não entra na conta", () => {
     expect(forecastTally(grid, "sabado")).toEqual({ going: 1, notGoing: 1, unanswered: 1 });
   });
 

@@ -27501,7 +27501,7 @@ alter table public.attendance_sessions
 CREATE TABLE public.attendance_adult_forecasts (
   session_id uuid not null references public.attendance_sessions(id) on delete cascade,
   associate_id uuid not null references public.associates(id) on delete cascade,
-  mark text not null check (mark in ('sim', 'nao')),
+  mark text not null check (mark in ('sim', 'nao', 'na')),
   note text check (char_length(note) <= 500),
   review_status text not null default 'revisado' check (review_status in ('revisado', 'para_revisar')),
   primary key (session_id, associate_id)
@@ -27641,7 +27641,7 @@ begin
     end if;
     return;
   end if;
-  if p_mark not in ('sim', 'nao') or char_length(clean_note) > 500 then
+  if p_mark not in ('sim', 'nao', 'na') or char_length(clean_note) > 500 then
     raise exception 'resposta_de_previsao_invalida';
   end if;
   insert into public.attendance_adult_forecasts as f (session_id, associate_id, mark, note)

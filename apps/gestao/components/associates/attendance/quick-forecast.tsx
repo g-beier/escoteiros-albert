@@ -13,7 +13,7 @@ import { forecastKey, useForecastAnswers } from "./use-forecast-answers";
 type Person = { id: string; name: string; nickname: string | null };
 type DatedSession = ForecastSession & { day: string };
 
-/** Previsão no celular: uma atividade por linha, Sim ou Não de um toque, gravado na hora. */
+/** Previsão no celular: uma atividade por linha, SIM, NÃO ou – de um toque, gravado na hora. */
 export function QuickForecast({
   sessions,
   people,
@@ -56,7 +56,7 @@ export function QuickForecast({
                 review={review}
                 onMark={(mark) => void save([cell], mark)}
                 className="shrink-0"
-                itemClassName="h-11 min-w-14 text-sm"
+                itemClassName="h-11 min-w-12 text-sm"
               />
             </div>
             {review && (
