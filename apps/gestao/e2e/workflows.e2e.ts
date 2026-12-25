@@ -117,7 +117,8 @@ test("importar lancamentos.csv, agrupar no Detalhamento e desagrupar", async ({ 
   await page.getByRole("button", { name: "Importar 2 linhas" }).click();
   await expect(page.getByText(/lancamentos\.csv: 2 novas/)).toBeVisible();
 
-  await page.goto("/financeiro/lancamentos/detalhamento");
+  // de=tudo: sem ele a lista começa em 1º de janeiro do ano atual, e os lançamentos do CSV têm data fixa
+  await page.goto("/financeiro/lancamentos/detalhamento?de=tudo");
   await search(page, tag);
   await showColumn(page, "Lançamento");
   const splits = page.getByRole("region", { name: "Detalhamento" }).getByRole("table");
@@ -141,7 +142,7 @@ test("importar lancamentos.csv, agrupar no Detalhamento e desagrupar", async ({ 
   await bar.getByRole("button", { name: "Desagrupar", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Desagrupar", exact: true }).click();
   await expect(page.getByText("1 lançamento novo, um por rateio.")).toBeVisible();
-  await page.goto("/financeiro/lancamentos/movimentacoes");
+  await page.goto("/financeiro/lancamentos/movimentacoes?de=tudo");
   await search(page, tag);
   await expect(
     entriesTable(page)

@@ -16,12 +16,7 @@ const mother = `${E2E_PREFIX} Mãe inscrição ${stamp}`;
 const visitor = `${E2E_PREFIX} Visitante ${stamp} Silva`;
 const former = `${E2E_PREFIX} Rui retorno ${stamp}`;
 const filler = `${E2E_PREFIX} Lotação ${stamp}`;
-const eightYearsAgo = () => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 8);
-  return d.toISOString().slice(0, 10);
-};
-const birth = eightYearsAgo();
+let birth = "";
 
 const asAdmin = (sql: string) =>
   psql(`
@@ -33,6 +28,7 @@ const asAdmin = (sql: string) =>
   commit;`);
 
 test.beforeAll(() => {
+  birth = psql("select (current_date - interval '8 years')::date;");
   const gid = psql(
     `select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};`,
   );

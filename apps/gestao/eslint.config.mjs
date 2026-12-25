@@ -53,6 +53,20 @@ export default defineConfig([
     ignores: ["components/**/reports/**"],
     rules: { "no-restricted-syntax": colorRules },
   },
+  {
+    // "hoje" dos testes: o CI roda em UTC, já amanhã entre 21h e 0h de Brasília
+    files: ["e2e/**/*.ts"],
+    ignores: ["e2e/support/dates.ts", "e2e/perf/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: "Use today()/currentYear() de e2e/support/dates (dia em São Paulo) ou current_date no psql().",
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     ".deploy/**",
