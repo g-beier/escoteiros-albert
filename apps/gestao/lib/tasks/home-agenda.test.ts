@@ -5,6 +5,7 @@ import type { Booking, EventRow } from "./model";
 const event = (over: Partial<EventRow>) =>
   ({
     id: "e1",
+    planYear: 2027,
     organizerId: "grupo",
     external: false,
     title: "Acampamento de teste",
@@ -55,6 +56,12 @@ describe("eventDays", () => {
     ]);
   });
 
+  it("leva ao evento, no ano do plano dele e não no da data", () => {
+    expect(eventDays([event({ startsOn: "2026-12-26", endsOn: null })])).toMatchObject([
+      { date: "2026-12-26", href: "/acoes/eventos?ano=2027#evento-e1" },
+    ]);
+  });
+
   it("com partes, marca as partes e não o intervalo entre elas", () => {
     const parts: EventRow["parts"] = [
       { mode: "ead", startsOn: "2027-01-05", endsOn: null, location: "" },
@@ -102,7 +109,14 @@ describe("saturdayAgenda", () => {
       date: "2027-01-16",
       serviceSection: { name: "Tropa", branch: "escoteiro" },
       superSaturday: true,
-      events: [{ id: "e1", title: "Acampamento de teste", detail: "Sede · horário a definir" }],
+      events: [
+        {
+          id: "e1",
+          title: "Acampamento de teste",
+          detail: "Sede · horário a definir",
+          href: "/acoes/eventos?ano=2027#evento-e1",
+        },
+      ],
       bookings: [{ id: "b1", space: "Salão", detail: "14:30–16:00 · Tropa · pedido" }],
     });
   });

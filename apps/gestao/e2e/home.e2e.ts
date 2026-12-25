@@ -516,6 +516,14 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
 
     const presence = page.getByRole("region", { name: "Frequência por seção" });
     await expect(presence.getByRole("listitem").filter({ hasText: section })).toContainText("3 de 4");
+
+    // o evento do calendário abre a lista de Eventos com ele em destaque
+    await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
+    await page.getByRole("dialog").getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(/\/acoes\/eventos\?ano=\d{4}#evento-/);
+    const row = page.getByRole("row").filter({ hasText: title });
+    await expect(row).toBeInViewport();
+    await expect(row).toHaveAttribute("aria-current", "true");
   } finally {
     psql(`
       delete from public.attendance_sessions where group_id = ${literal(groupId)} and label = ${literal(label)};

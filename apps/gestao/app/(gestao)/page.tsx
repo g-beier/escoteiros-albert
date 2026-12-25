@@ -71,7 +71,7 @@ import { overview as tasksOverview } from "@/lib/server/tasks/home";
 import { AlertPrefsButton } from "@/components/tasks/alert-prefs";
 import { SaturdayCard } from "@/components/tasks/saturday-card";
 import { SectionPresence } from "@/components/associates/section-presence";
-import { eventDays, nextSaturday } from "@/lib/tasks/home-agenda";
+import { eventDays, eventHref, nextSaturday } from "@/lib/tasks/home-agenda";
 import { ALERT_SCOPE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { responsiblesLabel, shortTitle } from "@/lib/tasks/labels";
 
@@ -516,19 +516,19 @@ export default async function Home({
   const eventsInCalendar = new Set(calendarEvents.map((event) => event.eventId));
   // lembretes do grupo; a previsão de presença, que cada um responde por si, fica só no pé do calendário
   const calendarItems: CalendarItem[] = [
-    ...calendarEvents.map(({ date, title, detail }) => ({
+    ...calendarEvents.map(({ date, title, detail, href }) => ({
       date,
       mark: "agenda" as const,
       kind: detail,
       title,
-      href: "/acoes/eventos",
+      href,
     })),
     ...(tasks?.calendar.registrations ?? []).map(({ event, days }) => ({
       date: addDays(today, days),
       mark: "agenda" as const,
       kind: "Fim das inscrições",
       title: shortTitle(event),
-      href: "/acoes/eventos",
+      href: eventHref(event),
     })),
     // a ação de um evento tem a data dele, que já está no calendário
     ...(tasks?.calendar.upcoming ?? [])
@@ -933,7 +933,7 @@ export default async function Home({
                     {tasks.overview.registrations.map(({ event, days }) => (
                       <li key={`r-${event.id}`} className="border-t first:border-t-0">
                         <Link
-                          href="/acoes/eventos"
+                          href={eventHref(event)}
                           className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
                         >
                           <DateTile iso={addDays(today, days)} />

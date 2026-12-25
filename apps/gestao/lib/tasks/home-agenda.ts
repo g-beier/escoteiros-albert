@@ -8,7 +8,11 @@ import { PART_MODE_LABELS, pendingLabel, type Booking, type EventRow, type Space
 /** Evento mais longo que isso marca só o começo e o fim, para não tomar o calendário. */
 const LONG_EVENT_DAYS = 7;
 
-export type EventDay = { eventId: string; date: string; title: string; detail: string };
+/** O evento em destaque na lista de Eventos, no ano do plano dele (na transição há dois planos abertos). */
+export const eventHref = (event: Pick<EventRow, "id" | "planYear">) =>
+  `/acoes/eventos?ano=${event.planYear}#evento-${event.id}`;
+
+export type EventDay = { eventId: string; date: string; title: string; detail: string; href: string };
 
 /**
  * Eventos que o Início mostra: os do grupo e os de fora que têm ação no plano (a regra de pintura da linha do tempo);
@@ -27,7 +31,13 @@ export function homeEvents(events: EventRow[], eventIdsWithTask: Set<string>, co
 export function eventDays(events: EventRow[]): EventDay[] {
   return events.flatMap((event) => {
     const title = shortTitle(event);
-    const day = (date: string, detail: string): EventDay => ({ eventId: event.id, date, title, detail });
+    const day = (date: string, detail: string): EventDay => ({
+      eventId: event.id,
+      date,
+      title,
+      detail,
+      href: eventHref(event),
+    });
     if (event.pendingFields.includes("data")) return [day(event.startsOn, "Evento · data a definir")];
     const spans = event.parts.length
       ? event.parts.map((part) => ({ ...part, detail: `Evento · ${PART_MODE_LABELS[part.mode]}` }))
@@ -47,7 +57,7 @@ export type SaturdayAgenda = {
   date: string;
   serviceSection: { name: string; branch: string } | null;
   superSaturday: boolean;
-  events: { id: string; title: string; detail: string | null }[];
+  events: { id: string; title: string; detail: string | null; href: string }[];
   bookings: { id: string; space: string; detail: string }[];
 };
 
@@ -84,6 +94,7 @@ export function saturdayAgenda(input: {
           ]
             .filter(Boolean)
             .join(" · ") || null,
+        href: eventHref(event),
       })),
     bookings: input.bookings
       .filter((booking) => booking.bookedOn === date)
