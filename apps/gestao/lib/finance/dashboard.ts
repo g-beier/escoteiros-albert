@@ -39,10 +39,16 @@ export function nextDay(day: string): string {
   return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
 }
 
-/** Marcas do eixo do gráfico anual (centavos), de zero até cobrir `max`: passos redondos (1, 2 ou 5 × 10ⁿ), até 4. */
+/** Máximo de passos do eixo: na altura mínima do gráfico (`YearChart`), os rótulos ainda não se encostam. */
+const AXIS_STEPS = 10;
+
+/**
+ * Marcas do eixo do gráfico anual (centavos), de zero até cobrir `max`: passos redondos (1, 2 ou 5 × 10ⁿ), o menor que
+ * caiba em `AXIS_STEPS`, para os meses de valor baixo também terem uma linha por perto.
+ */
 export function axisTicks(max: number): number[] {
   if (max <= 0) return [0];
-  const power = 10 ** Math.floor(Math.log10(max / 4));
-  const step = [1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate * 4 >= max)!;
+  const power = 10 ** Math.max(0, Math.floor(Math.log10(max / AXIS_STEPS)));
+  const step = [1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate * AXIS_STEPS >= max)!;
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, index) => index * step);
 }

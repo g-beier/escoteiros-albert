@@ -79,7 +79,7 @@ export function ListCard({
             </h2>
             {count !== undefined && <span className="ml-2 num text-xs text-muted-foreground">{count}</span>}
           </div>
-          {description && <p className="m-0 text-xs text-muted-foreground">{description}</p>}
+          {description && <p className="m-0 text-xs text-pretty text-muted-foreground">{description}</p>}
         </div>
         {(href || actions) && (
           <div className="flex shrink-0 items-center gap-2">

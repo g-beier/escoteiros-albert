@@ -122,8 +122,14 @@ describe("sectionPresence", () => {
       ["2026-04-11", 0],
       ["2026-04-18", 0],
     ]);
-    // novos: 1/2, 2/2, 0/1, 0/2 = 3 de 7; anteriores: 4 de 4
-    expect(presence).toMatchObject({ percent: 43, change: -57 });
+    // poucos jovens: só a contagem. Novos: 1/2, 2/2, 0/1, 0/2 = 3 de 7
+    expect(presence).toMatchObject({ percent: 43, tally: { present: 3, counted: 7 }, change: null });
+  });
+
+  it("com 5 jovens ou mais, dá o percentual e a variação", () => {
+    const rows = Array.from({ length: 5 }, (_, i): [string, string] => [`Lobo ${i}`, "ooo.off"]);
+    const [presence] = sectionPresence([block(rows)], DAYS, TODAY);
+    expect(presence).toMatchObject({ percent: 50, tally: null, change: -50 });
   });
 
   it("mostra até 16 sábados, mas compara só com os 4 anteriores", () => {
@@ -133,7 +139,7 @@ describe("sectionPresence", () => {
     const [presence] = sectionPresence(
       [
         block(
-          [["Lobo Um", pattern]],
+          Array.from({ length: 5 }, (_, i): [string, string] => [`Lobo ${i}`, pattern]),
           days.map(() => false),
         ),
       ],
@@ -145,7 +151,8 @@ describe("sectionPresence", () => {
   });
 
   it("sem comparação com um só sábado anterior; sem marcas ou sem atividade, a seção não aparece", () => {
-    expect(sectionPresence([block([["Lobo Um", "ooooo.."]])], DAYS, TODAY)[0].change).toBeNull();
+    const five = Array.from({ length: 5 }, (_, i): [string, string] => [`Lobo ${i}`, "ooooo.."]);
+    expect(sectionPresence([block(five)], DAYS, TODAY)[0]).toMatchObject({ tally: null, change: null });
     expect(sectionPresence([block([["Lobo Um", "...jj.."]])], DAYS, TODAY)).toEqual([]);
     expect(
       sectionPresence(

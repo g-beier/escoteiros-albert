@@ -10,6 +10,7 @@ import {
   scouterSections,
   transitionOf,
   transitionRules,
+  transitionUrgency,
   transitions,
   VALIDITY_WARNING_DAYS,
   transitionWindow,
@@ -314,5 +315,20 @@ describe("scouterSections", () => {
       { id: "a", name: "Sa" },
       { id: "b", name: "Sb" },
     ]);
+  });
+});
+
+describe("transitionUrgency", () => {
+  const today = "2026-12-25";
+  it("segue o prazo: urgente até 90 dias, atenção até 180, depois sem pressa", () => {
+    const at = (dueOn: string) => transitionUrgency({ level: "aviso", dueOn }, today);
+    expect(at("2027-03-25")).toBe("urgent"); // 90 dias
+    expect(at("2027-03-26")).toBe("soon");
+    expect(at("2027-06-23")).toBe("soon"); // 180 dias
+    expect(at("2027-06-24")).toBe("later");
+  });
+  it("atrasada é urgente; já iniciada, não", () => {
+    expect(transitionUrgency({ level: "critico", dueOn: "2026-12-01" }, today)).toBe("urgent");
+    expect(transitionUrgency({ level: "iniciada", dueOn: "2027-01-10" }, today)).toBe("later");
   });
 });

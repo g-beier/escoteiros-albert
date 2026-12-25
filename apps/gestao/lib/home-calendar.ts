@@ -9,11 +9,14 @@ export function calendarRange(today: string, weeks = CALENDAR_WEEKS) {
   return { from, to: addDays(from, weeks * 7 - 1) };
 }
 
+/** Como o item marca o dia: `agenda` (evento, prazo), contorno; `lembrete` (aniversário, promessa, vencimento), ponto. */
+export type CalendarMark = "agenda" | "lembrete";
+
 /**
  * O que marca um dia no calendário do Início: lembretes do grupo, nunca o que o próprio usuário tem a responder. Sem
  * `href`, é só texto (quem não abre a tela).
  */
-export type CalendarItem = { date: string; kind: string; title: string; href?: string };
+export type CalendarItem = { date: string; mark: CalendarMark; kind: string; title: string; href?: string };
 export type CalendarDay = { date: string; items: CalendarItem[] };
 
 /** Dias do calendário, do domingo desta semana ao último sábado, cada um com os itens que caem nele. */
