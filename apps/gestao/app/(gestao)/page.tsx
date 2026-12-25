@@ -470,12 +470,15 @@ export default async function Home({
     ] satisfies Alert[]
   ).filter((alert) => alert.count > 0);
   const toneOrder = Object.keys(ALERT_TONES);
+  // o assunto com o aviso mais urgente vem primeiro; no empate, a ordem de `ALERT_GROUPS`
   const alertGroups = ALERT_GROUPS.map((title) => ({
     title,
     alerts: alerts
       .filter((alert) => alert.group === title)
       .sort((a, b) => toneOrder.indexOf(a.tone) - toneOrder.indexOf(b.tone)),
-  })).filter((group) => group.alerts.length > 0);
+  }))
+    .filter((group) => group.alerts.length > 0)
+    .sort((a, b) => toneOrder.indexOf(a.alerts[0].tone) - toneOrder.indexOf(b.alerts[0].tone));
 
   // Listas vazias viram uma linha só, em vez de uma caixa vazia cada.
   const quiet = [
