@@ -60,7 +60,7 @@ Detailed rules live in one file per module and load by themselves when a file ma
 - `associados-frequencia.md`: `/associados/frequencia`, `/presenca`
 - `associados-formacao.md`: `/associados/formacao`, Doc 19
 - `relatorios.md`: `ReportDocument`, worker de PDF, cores de pessoas, Docs 10/13/14/22
-- `acoes.md`: ações, eventos, calendário, acompanhamento, espaços (código `tasks`)
+- `acoes.md`: ações, eventos, calendário, acompanhamento, `/espacos` (reserva de espaços; código `tasks`)
 - `ui.md`: componentes, layout de tela, formulários, tabelas, teclado, tema, parâmetros de URL
 
 ## gestao

@@ -565,7 +565,7 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>Espaço</TableHead>
-            <TableHead className="w-32">Pedir</TableHead>
+            <TableHead className="w-44">Pedir</TableHead>
             {canManage && (
               <TableHead className="w-24">
                 <span className="sr-only">Ações</span>
@@ -599,7 +599,27 @@ export function SpacesManager({ spaces, canManage }: { spaces: Space[]; canManag
                     <span className="font-medium">{s.name}</span>
                   </div>
                 </TableCell>
-                <TableCell>{s.needsRequest ? <Badge variant="caution">Pedir</Badge> : "—"}</TableCell>
+                <TableCell>
+                  {s.needsRequest ? (
+                    <span className="flex items-center gap-2">
+                      <Badge variant="caution">Pedir</Badge>
+                      {s.requestUrl ? (
+                        <a
+                          href={s.requestUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          Formulário
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">sem formulário</span>
+                      )}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
                 {canManage && (
                   <TableCell>
                     <CatalogRowActions name={s.name} groups={groups} onEdit={() => setEditing(s)} />
@@ -632,9 +652,28 @@ function SpaceDialog({ space, onClose }: { space: Space | null; onClose: () => v
       <div className="flex items-center gap-1.5 sm:col-span-2">
         <Checkbox id="space-needs" checked={needs} onCheckedChange={(v) => setNeeds(v === true)} />
         <Label htmlFor="space-needs" className="font-normal">
-          Precisa pedir (ex.: salão da comunidade, quadras do colégio)
+          Precisa pedir à Comunidade (ex.: salão, quadras do colégio)
         </Label>
       </div>
+      {needs && (
+        <Field
+          id="space-request-url"
+          name="requestUrl"
+          label="Formulário do pedido"
+          hint="Quem reserva abre este link para fazer o pedido."
+          className="sm:col-span-2"
+        >
+          <Input
+            id="space-request-url"
+            name="requestUrl"
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            defaultValue={space?.requestUrl ?? ""}
+            maxLength={500}
+          />
+        </Field>
+      )}
     </ActionDialog>
   );
 }

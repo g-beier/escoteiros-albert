@@ -1,5 +1,6 @@
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
+import { bookingsData, pendingBookings } from "@/lib/server/tasks/bookings";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -19,6 +20,7 @@ import {
   IconId,
   IconLock,
   IconListCheck,
+  IconMapPin,
   IconUsers,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
@@ -270,13 +272,11 @@ export default async function Home({
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
   const saturday = nextSaturday(today);
-  const { pending: forecasts, saturday: saturdayAttendance } = await homeForecasts(
-    db,
-    groupId,
-    member.associateId,
-    today,
-    saturday,
-  );
+  const [{ pending: forecasts, saturday: saturdayAttendance }, saturdaySpaces, bookingRequests] = await Promise.all([
+    homeForecasts(db, groupId, member.associateId, today, saturday),
+    bookingsData(db, groupId, { from: saturday, to: saturday }),
+    member.tasks.canReview ? pendingBookings(db, groupId, today) : { count: 0, day: null },
+  ]);
   // só o que é meu: a lista completa abre com o mesmo recorte
   const mineFilter = tasks && tasks.prefs.scope !== "todas" ? "&minhas=1" : "";
   const unmarkedSaturdays = attendance.sections.reduce((sum, pending) => sum + pending.days.length, 0);
@@ -426,6 +426,17 @@ export default async function Home({
           `lotes vencem nos próximos ${EXPIRY_WARNING_DAYS} dias`,
         ),
         href: "/inventario/materiais?validade=valido&ordem=validade",
+      },
+      {
+        group: "Ações",
+        tone: "todo",
+        count: bookingRequests.count,
+        label: plural(
+          bookingRequests.count,
+          "reserva de espaço aguardando confirmação",
+          "reservas de espaço aguardando confirmação",
+        ),
+        href: `/espacos?dia=${bookingRequests.day}`,
       },
       ...(tasks
         ? ([
@@ -578,6 +589,7 @@ export default async function Home({
 
   // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
   const destinations = [
+    { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
     member.tasks.canRead && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
     member.associates.canRead && { href: "/associados", label: "Associados", icon: IconUsers },
     member.associates.canRead && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
@@ -907,6 +919,7 @@ export default async function Home({
                 today={today}
                 agenda={tasks?.saturday ?? null}
                 attendance={saturdayAttendance}
+                bookingCount={saturdaySpaces.bookings.length}
               />
             )}
             <ListCard

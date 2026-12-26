@@ -503,7 +503,9 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
     const card = page.getByRole("region", { name: /^(Próximo sábado|Hoje, sábado)$/ });
     await expect(card.getByRole("link", { name: title })).toBeVisible();
     await expect(card).toContainText("Sede de teste");
-    await expect(card).toContainText(space);
+    await expect(card.getByRole("link", { name: "Reservar espaços" })).toBeVisible();
+    await expect(card).toContainText(/\d+ reservas?/);
+    await expect(card).not.toContainText(space);
     await expect(card.getByRole("link", { name: /sem resposta/ }).first()).toHaveAttribute("href", "/presenca");
 
     const day = Number(psql(`select extract(day from ${saturday});`));

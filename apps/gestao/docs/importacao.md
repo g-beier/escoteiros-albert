@@ -876,12 +876,13 @@ DME;Diretoria de Métodos Educativos;azul;;"Giba; Manu";métodos educativos;asso
 |---|---|---|---|---|
 | `espaço` (ou `espaco`, `nome`) | sim | texto (até 80) | Nome do espaço. | Salão |
 | `precisa pedido` (ou `pedido`, `precisa de pedido`) |  | sim/não | A reserva precisa ser confirmada. Na criação, vazio = não. | sim |
+| `formulário do pedido` (ou `formulario do pedido`, `link do pedido`) |  | texto (até 500) | Link do formulário em que se faz o pedido, começando com https://. | https://forms.gle/… |
 
 Exemplo:
 
 ```csv
-espaço;precisa pedido
-Salão;sim
+espaço;precisa pedido;formulário do pedido
+Salão;sim;https://forms.gle/exemplo
 ```
 
 ### `acoes-eventos.csv`: Ações: eventos do Programa de Grupo (aba Datas do Doc 04)
@@ -1000,13 +1001,13 @@ ação id;ano;código;ação;mês;etapa;seção;pessoa id;pessoa;nascimento;marc
 ### `acoes-reservas.csv`: Ações: reservas de espaços
 
 - **Uma linha por:** reserva.
-- **Identificação:** espaço + data + início + fim.
+- **Identificação:** espaço + data + início + fim (fora da sede, também seção e área).
 - **Reimportar:** Cria as reservas que faltam e atualiza a situação e a observação; nunca apaga.
 
 | Coluna | Obrigatória | Valores | O que é | Exemplo |
 |---|---|---|---|---|
-| `espaço` (ou `espaco`) | sim | texto (até 80) | Espaço (acoes-espacos.csv). | Salão |
-| `data` | sim | data dd/mm/aaaa | Dia da reserva. | 20/03/2027 |
+| `espaço` (ou `espaco`) | sim | texto (até 80) | Espaço (acoes-espacos.csv), ou "Fora da sede". | Salão |
+| `data` | sim | data dd/mm/aaaa | Dia da reserva (sempre um sábado). | 20/03/2027 |
 | `início` (ou `inicio`, `das`) |  | texto (até 5) | Hora de início (hh:mm). | 14:00 |
 | `fim` (ou `ate`) |  | texto (até 5) | Hora do fim (hh:mm). | 17:30 |
 | `evento id` (ou `evento_id`) |  | id do app | Id do evento da reserva (vem da exportação). |  |

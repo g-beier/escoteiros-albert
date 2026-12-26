@@ -22,6 +22,7 @@ import {
   type PlannedFile,
   type RowAction,
 } from "@/lib/import/plan";
+import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
 import { weekday } from "@/lib/tasks/dates";
 import { AREA_COLORS } from "@/lib/tasks/model";
 
@@ -221,6 +222,9 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
     const errors = [...row.errors];
     const name = str(v, "name") ?? "";
     if (seen.has(nameKey(name))) errors.push(`mesmo espaço da linha ${seen.get(nameKey(name))}`);
+    const requestUrl = str(v, "requestUrl") ?? null;
+    if (requestUrl && !/^https:\/\/\S+$/.test(requestUrl))
+      errors.push("formulário do pedido: use um endereço começando com https://");
     if (errors.length) {
       plan.rows.push(errorRow(row, name || `linha ${row.line}`, errors));
       continue;
@@ -232,10 +236,18 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
     const changes: Change[] = [];
     if (current && v.needsRequest !== undefined && current.needsRequest !== needsRequest)
       changes.push({ field: "precisa pedido", before: yesNo(current.needsRequest), after: yesNo(needsRequest) });
+    if (current && requestUrl && current.requestUrl !== requestUrl)
+      changes.push({ field: "formulário do pedido", before: current.requestUrl ?? "", after: requestUrl });
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
     plan.rows.push({ line: row.line, action, label: current?.name ?? name, changes, errors: [], warnings: [] });
     if (action !== "igual")
-      plan.payload.push({ line: row.line, id: current?.id ?? null, name: current?.name ?? name, needsRequest });
+      plan.payload.push({
+        line: row.line,
+        id: current?.id ?? null,
+        name: current?.name ?? name,
+        needsRequest,
+        requestUrl,
+      });
   }
   return plan;
 }
@@ -444,7 +456,8 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
     const errors = [...row.errors];
     const spaceName = str(v, "space") ?? "";
     const space = known.extra.spaces.find((entry) => nameKey(entry.name) === nameKey(spaceName));
-    if (spaceName && !space && !ctx.taskSpaces.has(nameKey(spaceName)))
+    const offsite = nameKey(spaceName) === nameKey(OFFSITE_LABEL);
+    if (spaceName && !offsite && !space && !ctx.taskSpaces.has(nameKey(spaceName)))
       errors.push(`espaço "${spaceName}" não existe (acoes-espacos.csv)`);
     const startsAt = str(v, "startsAt") ?? null;
     const endsAt = str(v, "endsAt") ?? null;
@@ -462,19 +475,26 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
     const area = areaShort ? known.extra.areas.find((entry) => nameKey(entry.short) === nameKey(areaShort)) : undefined;
     if (areaShort && !area && !ctx.taskAreas.has(nameKey(areaShort))) errors.push(`área "${areaShort}" não existe`);
     const date = str(v, "date") ?? "";
+    if (date && weekday(date) !== 6) errors.push("as reservas são só para os sábados");
     const label = `${spaceName} · ${showDate(date)}${startsAt ? ` ${startsAt}` : ""}`;
-    const key = [nameKey(spaceName), date, startsAt, endsAt].join("|");
+    // fora da sede não ocupa espaço: várias seções no mesmo horário
+    const who = offsite ? [nameKey(str(v, "section") ?? ""), nameKey(areaShort ?? "")] : [];
+    const key = [nameKey(spaceName), date, startsAt, endsAt, ...who].join("|");
     if (seen.has(key)) errors.push(`mesma reserva da linha ${seen.get(key)}`);
     if (errors.length) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
     }
     seen.set(key, row.line);
-    const current = space
-      ? known.extra.bookings.find(
-          (b) => b.spaceId === space.id && b.date === date && b.startsAt === startsAt && b.endsAt === endsAt,
-        )
-      : undefined;
+    const current = known.extra.bookings.find(
+      (b) =>
+        (offsite
+          ? !b.spaceId && b.sectionId === (section ? section.id : null) && b.areaId === (area?.id ?? null)
+          : !!space && b.spaceId === space.id) &&
+        b.date === date &&
+        b.startsAt === startsAt &&
+        b.endsAt === endsAt,
+    );
     const status = str(v, "status") ?? current?.status ?? "pedido";
     const notes = str(v, "notes") ?? current?.notes ?? null;
     const changes: Change[] = [];
@@ -493,7 +513,7 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
       plan.payload.push({
         line: row.line,
         id: current?.id ?? null,
-        space: space?.name ?? spaceName,
+        space: offsite ? OFFSITE_LABEL : (space?.name ?? spaceName),
         date,
         startsAt,
         endsAt,

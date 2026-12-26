@@ -337,7 +337,8 @@ export const AREA_MEMBERS_FROM_LABELS: Record<AreaMembersFrom, string> = {
 export const isAreaMembersFrom = (value: unknown): value is AreaMembersFrom =>
   (AREA_MEMBERS_FROM as readonly unknown[]).includes(value);
 
-export type Space = { id: string; name: string; needsRequest: boolean; position: number };
+/** `needsRequest`: espaço da Comunidade; a reserva aguarda confirmação e `requestUrl` é o formulário do pedido. */
+export type Space = { id: string; name: string; needsRequest: boolean; requestUrl: string | null; position: number };
 
 export type EventRow = {
   id: string;
@@ -436,7 +437,8 @@ export type SectionInfo = { id: string; name: string; branch: string; active: bo
 
 export type Booking = {
   id: string;
-  spaceId: string;
+  /** Nulo = "Fora da sede". */
+  spaceId: string | null;
   bookedOn: string;
   startsAt: string | null;
   endsAt: string | null;
@@ -445,7 +447,6 @@ export type Booking = {
   areaId: string | null;
   status: "pedido" | "confirmado";
   notes: string | null;
-  createdBy: string | null;
 };
 
 export type AlertPrefs = { scope: AlertScope; windowDays: number };

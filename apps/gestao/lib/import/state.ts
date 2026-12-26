@@ -289,10 +289,11 @@ export type StateTasksExtra = {
     directorates: string[];
     alerts: string[];
   }[];
-  spaces: { id: string; name: string; needsRequest: boolean }[];
+  spaces: { id: string; name: string; needsRequest: boolean; requestUrl: string | null }[];
   bookings: {
     id: string;
-    spaceId: string;
+    /** Nulo = "Fora da sede". */
+    spaceId: string | null;
     date: string;
     startsAt: string | null;
     endsAt: string | null;

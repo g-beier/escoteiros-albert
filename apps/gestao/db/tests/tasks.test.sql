@@ -2,7 +2,7 @@
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(67);
+select plan(68);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
@@ -133,12 +133,15 @@ select is((select count(*)::int from public.associates), 0, 'sem Associados, nã
 
 select id as quadra from public.task_spaces where group_id = :'gid_a' and name = 'Quadra' \gset
 select public.task_booking_save(:'gid_a', null, :'quadra', '2027-05-08', '14:30', '15:45', null, :'tropa', null, null) as reserva \gset
-select is((select status from public.task_space_bookings where id = :'reserva'), 'pedido', 'Colaborador pede a reserva');
-select throws_like(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:00', '16:00', null, null, null, null)$$,
-  :'gid_a', :'quadra'), '{"key": "o_espaco_ja_esta_reservado_nesse_horario"%', 'sem sobreposição');
-select lives_ok(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:45', '16:30', null, null, null, null)$$,
-  :'gid_a', :'quadra'), 'horário encostado vale');
-select throws_like(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'so_editores_das_acoes_podem_fazer_esta_alteracao', 'Colaborador não confirma');
+select id as salao from public.task_spaces where group_id = :'gid_a' and name = 'Salão' \gset
+select public.task_booking_save(:'gid_a', null, :'salao', '2027-05-08', '14:30', '15:45', null, :'tropa', null, null) as pedido \gset
+select is((select status from public.task_space_bookings where id = :'reserva'), 'confirmado', 'a reserva vale na hora');
+select is((select status from public.task_space_bookings where id = :'pedido'), 'pedido', 'espaço "pedir" fica como pedido');
+select throws_like(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:00', '16:00', null, %L, null, null)$$,
+  :'gid_a', :'quadra', :'tropa'), '{"key": "o_espaco_ja_esta_reservado_nesse_horario"%', 'sem sobreposição');
+select lives_ok(format($$select public.task_booking_save(%L, null, %L, '2027-05-08', '15:45', '16:30', null, %L, null, null)$$,
+  :'gid_a', :'quadra', :'tropa'), 'horário encostado vale');
+select throws_like(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'pedido'), 'so_editores_das_acoes_podem_fazer_esta_alteracao', 'Colaborador não confirma');
 
 -- ================================================================ consulta (Ações: Consulta pela migration? não: inserido sem papel)
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
@@ -154,7 +157,7 @@ select throws_like(format($$select public.task_check_set(%L, '2027-03-01', null,
 
 -- ================================================================ admin
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'reserva'), 'Editor confirma');
+select lives_ok(format($$select public.task_booking_set_status(%L, 'confirmado')$$, :'pedido'), 'Editor confirma');
 select ok(exists(select 1 from public.audit_events where entity_id = :'prep' and action = 'task.checked'), 'marca auditada');
 select public.task_save(:'gid_a', null, :'plano', 'sem_data', 'unica', 'Reservar ônibus', null, :'agg', null,
   null, null, '{3,4}', null, null, null, jsonb_build_array(jsonb_build_object('area_id', :'area_dme')), '[]') as onibus \gset

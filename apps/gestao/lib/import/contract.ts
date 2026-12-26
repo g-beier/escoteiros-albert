@@ -2948,8 +2948,19 @@ export const FILES: readonly FileSpec[] = [
         help: "A reserva precisa ser confirmada. Na criação, vazio = não.",
         example: "sim",
       },
+      {
+        key: "requestUrl",
+        header: "formulário do pedido",
+        aliases: ["formulario do pedido", "link do pedido"],
+        type: text(500),
+        help: "Link do formulário em que se faz o pedido, começando com https://.",
+        example: "https://forms.gle/…",
+      },
     ],
-    example: { header: ["espaço", "precisa pedido"], rows: [["Salão", "sim"]] },
+    example: {
+      header: ["espaço", "precisa pedido", "formulário do pedido"],
+      rows: [["Salão", "sim", "https://forms.gle/exemplo"]],
+    },
   },
   {
     kind: "acoes-eventos",
@@ -3680,7 +3691,7 @@ export const FILES: readonly FileSpec[] = [
     title: "Ações: reservas de espaços",
     module: "acoes",
     row: "reserva",
-    key: "espaço + data + início + fim",
+    key: "espaço + data + início + fim (fora da sede, também seção e área)",
     reimport: "Cria as reservas que faltam e atualiza a situação e a observação; nunca apaga.",
     columns: [
       {
@@ -3689,7 +3700,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["espaco"],
         type: text(80, 2),
         required: "sempre",
-        help: "Espaço (acoes-espacos.csv).",
+        help: 'Espaço (acoes-espacos.csv), ou "Fora da sede".',
         example: "Salão",
       },
       {
@@ -3697,7 +3708,7 @@ export const FILES: readonly FileSpec[] = [
         header: "data",
         type: { kind: "data" },
         required: "sempre",
-        help: "Dia da reserva.",
+        help: "Dia da reserva (sempre um sábado).",
         example: "20/03/2027",
       },
       {

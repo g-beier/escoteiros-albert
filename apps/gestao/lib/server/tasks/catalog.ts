@@ -241,12 +241,24 @@ export async function myHomeAlertModules(db: Db, groupId: string): Promise<HomeA
 }
 
 export async function spaces(db: Db, groupId: string): Promise<Space[]> {
-  const list = await rows<{ id: string; name: string; needs_request: boolean; position: number }>(
+  const list = await rows<{
+    id: string;
+    name: string;
+    needs_request: boolean;
+    request_url: string | null;
+    position: number;
+  }>(
     db,
     (sql) =>
-      sql`select id, name, needs_request, position from public.task_spaces where group_id = ${groupId} order by position, name`,
+      sql`select id, name, needs_request, request_url, position from public.task_spaces where group_id = ${groupId} order by position, name`,
   );
-  return list.map((s) => ({ id: s.id, name: s.name, needsRequest: s.needs_request, position: Number(s.position) }));
+  return list.map((s) => ({
+    id: s.id,
+    name: s.name,
+    needsRequest: s.needs_request,
+    requestUrl: s.request_url,
+    position: Number(s.position),
+  }));
 }
 
 /** Seções do grupo (abertas a todo membro), por ramo e nome. */
@@ -323,13 +335,15 @@ export const deleteArea = (db: Db, id: string) => rpc(db, "task_area_delete", { 
 export async function saveSpace(
   db: Db,
   groupId: string,
-  s: { id: string | null; name: string; needsRequest: boolean },
+  /** `requestUrl`: nulo = não muda; vazio = tira o link. */
+  s: { id: string | null; name: string; needsRequest: boolean; requestUrl: string | null },
 ) {
   return rpc(db, "task_space_save", {
     p_group_id: groupId,
     p_id: s.id,
     p_name: s.name,
     p_needs_request: s.needsRequest,
+    p_request_url: s.requestUrl,
   });
 }
 export const deleteSpace = (db: Db, id: string) => rpc(db, "task_space_delete", { p_id: id });

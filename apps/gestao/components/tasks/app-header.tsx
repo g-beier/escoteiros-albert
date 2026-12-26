@@ -4,7 +4,7 @@ import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { roleLabel, type Member } from "@/lib/server/session";
 
-/** Configurações do módulo (engrenagem): plano do ano, áreas, órgãos e espaços. */
+/** Configurações do módulo (engrenagem): plano do ano, áreas e órgãos. */
 export const TASKS_SETTINGS_HOME = "/acoes/configuracoes/plano";
 const isSettingsPath = (path: string) => path.startsWith("/acoes/configuracoes");
 
@@ -20,7 +20,6 @@ const isListPath = (path: string) =>
   path.startsWith("/acoes") &&
   !isSettingsPath(path) &&
   !path.startsWith("/acoes/relatorios") &&
-  !under("/acoes/espacos")(path) &&
   !MENU.some((item) => item.match(path));
 
 export function AppHeader({ current, member }: { current: string; member: Member }) {

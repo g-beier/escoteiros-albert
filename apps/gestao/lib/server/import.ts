@@ -262,7 +262,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           'sectionId', a.section_id, 'membersFrom', a.members_from, 'directorates', a.control_directorates, 'alerts', a.home_alert_modules,
           'members', coalesce((select jsonb_agg(m.associate_id order by m.position, m.associate_id) from public.task_area_members m where m.area_id = a.id), '[]'))
           order by a.position, a.short) from public.task_areas a where a.group_id = ${groupId}), '[]'),
-        'spaces', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'needsRequest', needs_request)
+        'spaces', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'needsRequest', needs_request, 'requestUrl', request_url)
           order by position, name) from public.task_spaces where group_id = ${groupId}), '[]'),
         'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'spaceId', space_id, 'date', booked_on,
           'startsAt', to_char(starts_at, 'HH24:MI'), 'endsAt', to_char(ends_at, 'HH24:MI'), 'eventId', event_id, 'sectionId', section_id,

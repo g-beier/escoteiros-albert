@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { eventDays, homeEvents, nextSaturday, saturdayAgenda } from "./home-agenda";
-import type { Booking, EventRow } from "./model";
+import type { EventRow } from "./model";
 
 const event = (over: Partial<EventRow>) =>
   ({
@@ -82,26 +82,10 @@ describe("saturdayAgenda", () => {
     expect(nextSaturday("2026-12-27")).toBe("2027-01-02");
   });
 
-  it("junta seção de serviço, supersábado, eventos e espaços do dia", () => {
-    const booking = (over: Partial<Booking>) =>
-      ({
-        id: "b1",
-        spaceId: "s1",
-        bookedOn: "2027-01-16",
-        startsAt: null,
-        endsAt: null,
-        sectionId: null,
-        status: "confirmado",
-        ...over,
-      }) as Booking;
+  it("junta seção de serviço, supersábado, e eventos do dia", () => {
     const agenda = saturdayAgenda({
       date: "2027-01-16",
       events: [event({ location: "Sede", pendingFields: ["horario"] }), event({ id: "e2", startsOn: "2027-01-17" })],
-      bookings: [
-        booking({ startsAt: "14:30", endsAt: "16:00", sectionId: "tropa", status: "pedido" }),
-        booking({ id: "b2", bookedOn: "2027-01-23" }),
-      ],
-      spaces: [{ id: "s1", name: "Salão", needsRequest: true, position: 0 }],
       sections: [{ id: "tropa", name: "Tropa", branch: "escoteiro" }],
       month: { serviceSectionId: "tropa", superSaturday: "2027-01-16" },
     });
@@ -117,7 +101,6 @@ describe("saturdayAgenda", () => {
           href: "/acoes/eventos?ano=2027#evento-e1",
         },
       ],
-      bookings: [{ id: "b1", space: "Salão", detail: "14:30–16:00 · Tropa · pedido" }],
     });
   });
 });

@@ -58,7 +58,7 @@ const extra: StateTasksExtra = {
       alerts: [],
     },
   ],
-  spaces: [{ id: "sp1", name: "Sede", needsRequest: true }],
+  spaces: [{ id: "sp1", name: "Sede", needsRequest: true, requestUrl: "https://forms.gle/exemplo" }],
   bookings: [
     {
       id: "b1",
@@ -71,6 +71,31 @@ const extra: StateTasksExtra = {
       areaId: "a1",
       status: "confirmado",
       notes: "Chave com a DME",
+    },
+    // fora da sede: quem reserva entra na chave, senão a segunda seria "mesma reserva"
+    {
+      id: "b2",
+      spaceId: null,
+      date: "2027-05-15",
+      startsAt: null,
+      endsAt: null,
+      eventId: null,
+      sectionId: "s1",
+      areaId: null,
+      status: "confirmado",
+      notes: null,
+    },
+    {
+      id: "b3",
+      spaceId: null,
+      date: "2027-05-15",
+      startsAt: null,
+      endsAt: null,
+      eventId: null,
+      sectionId: null,
+      areaId: "a1",
+      status: "confirmado",
+      notes: null,
     },
   ],
   checks: [
@@ -260,5 +285,9 @@ describe("exportar e reimportar as Ações inteiras", () => {
       area: "DME",
       status: "confirmado",
     });
+    expect(byName["acoes-reservas.csv"]!.payload.slice(1).map((row) => row.space)).toEqual([
+      "Fora da sede",
+      "Fora da sede",
+    ]);
   });
 });

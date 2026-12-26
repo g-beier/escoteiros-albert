@@ -1,28 +1,34 @@
 import type { ReactNode } from "react";
+import { IconMapPin } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
+import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { ListCard } from "@geas/ui/components/stat-card";
 import { MONTHS } from "@/lib/finance/export/period";
 import { ServiceSectionAvatar } from "@/components/tasks/service-section-avatar";
 import { BRANCH_COLORS, NO_COLOR } from "@/lib/associates/reports";
+import { bookingsHref } from "@/lib/tasks/bookings";
 import type { SaturdayAgenda } from "@/lib/tasks/home-agenda";
 
 type Attendance = { id: string; label: string | null; going: number; notGoing: number; unanswered: number };
 
 /**
- * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos, quem vai (previsão de presença) e espaços reservados. Quem não
- * vê as Ações (`agenda` nula) tem só a previsão.
+ * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos, quem vai (previsão de presença) e o
+ * atalho para reservar espaços. Quem não vê as Ações (`agenda` nula) tem só a previsão e o atalho.
  */
 export function SaturdayCard({
   date,
   today,
   agenda,
   attendance,
+  bookingCount,
 }: {
   date: string;
   today: string;
   agenda: SaturdayAgenda | null;
   attendance: Attendance[];
+  /** Só quantas: quem reservou o quê fica em /espacos. */
+  bookingCount: number;
 }) {
   const service = agenda?.serviceSection;
   return (
@@ -64,8 +70,8 @@ export function SaturdayCard({
           ) : (
             <p className="m-0 text-muted-foreground">Nenhum evento marcado.</p>
           ))}
-        <dl className="m-0 grid gap-2 empty:hidden">
-          {attendance.length > 0 && (
+        {attendance.length > 0 && (
+          <dl className="m-0 grid gap-2">
             <Fact label="Quem vai">
               {attendance.map((session) => (
                 <Link key={session.id} href="/presenca" className="block hover:underline">
@@ -77,17 +83,18 @@ export function SaturdayCard({
                 </Link>
               ))}
             </Fact>
+          </dl>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link href={bookingsHref(date)} className={buttonVariants({ variant: "outline" })}>
+            <IconMapPin aria-hidden /> Reservar espaços
+          </Link>
+          {bookingCount > 0 && (
+            <span className="num text-xs text-muted-foreground">
+              {bookingCount} {bookingCount === 1 ? "reserva" : "reservas"}
+            </span>
           )}
-          {agenda && agenda.bookings.length > 0 && (
-            <Fact label="Espaços reservados">
-              {agenda.bookings.map((booking) => (
-                <span key={booking.id} className="block">
-                  {booking.space} <span className="num text-muted-foreground">{booking.detail}</span>
-                </span>
-              ))}
-            </Fact>
-          )}
-        </dl>
+        </div>
       </div>
     </ListCard>
   );

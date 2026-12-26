@@ -4,7 +4,6 @@ import { addDays, daysBetween } from "@/lib/tasks/dates";
 import { rows, rpc, run, where } from "@/lib/server/pg/db";
 import {
   isEventPendingField,
-  type Booking,
   type DateOption,
   type EventPart,
   isPartMode,
@@ -13,7 +12,7 @@ import {
   type EventOutcome,
 } from "@/lib/tasks/model";
 
-// Eventos (do grupo e de outros órgãos) e reservas de espaço (032).
+// Eventos (do grupo e de outros órgãos) (032).
 
 type Raw = {
   id: string;
@@ -176,76 +175,6 @@ export const setParts = (db: Db, id: string, parts: EventPart[]) =>
 /** Cor do evento no Calendário (null = a do responsável). */
 export const setColor = (db: Db, id: string, color: FillColor | null) =>
   rpc(db, "task_event_color_set", { p_id: id, p_color: color ?? "" });
-
-// Reservas ------------------------------------------------------------------------------------------------------------
-
-export async function bookings(db: Db, groupId: string, range: { from: string; to: string }): Promise<Booking[]> {
-  const raw = await rows<{
-    id: string;
-    space_id: string;
-    booked_on: string;
-    starts_at: string | null;
-    ends_at: string | null;
-    event_id: string | null;
-    section_id: string | null;
-    area_id: string | null;
-    status: "pedido" | "confirmado";
-    notes: string | null;
-    created_by: string | null;
-  }>(
-    db,
-    (sql) => sql`
-    select id, space_id, booked_on, to_char(starts_at, 'HH24:MI') as starts_at, to_char(ends_at, 'HH24:MI') as ends_at,
-      event_id, section_id, area_id, status, notes, created_by
-    from public.task_space_bookings
-    where group_id = ${groupId} and booked_on between ${range.from} and ${range.to}
-    order by booked_on, starts_at nulls first`,
-  );
-  return raw.map((b) => ({
-    id: b.id,
-    spaceId: b.space_id,
-    bookedOn: b.booked_on,
-    startsAt: b.starts_at,
-    endsAt: b.ends_at,
-    eventId: b.event_id,
-    sectionId: b.section_id,
-    areaId: b.area_id,
-    status: b.status,
-    notes: b.notes,
-    createdBy: b.created_by,
-  }));
-}
-
-export type BookingInput = {
-  id: string | null;
-  spaceId: string;
-  bookedOn: string;
-  startsAt: string | null;
-  endsAt: string | null;
-  eventId: string | null;
-  sectionId: string | null;
-  areaId: string | null;
-  notes: string;
-};
-
-export async function saveBooking(db: Db, groupId: string, b: BookingInput) {
-  return rpc(db, "task_booking_save", {
-    p_group_id: groupId,
-    p_booking_id: b.id,
-    p_space_id: b.spaceId,
-    p_booked_on: b.bookedOn,
-    p_starts_at: b.startsAt,
-    p_ends_at: b.endsAt,
-    p_event_id: b.eventId,
-    p_section_id: b.sectionId,
-    p_area_id: b.areaId,
-    p_notes: b.notes,
-  });
-}
-
-export const setBookingStatus = (db: Db, id: string, status: "pedido" | "confirmado") =>
-  rpc(db, "task_booking_set_status", { p_booking_id: id, p_status: status });
-export const removeBooking = (db: Db, id: string) => rpc(db, "task_booking_delete", { p_booking_id: id });
 
 /** Realização do evento depois da data (050): realizado, cancelado ou de volta a previsto. */
 export async function setOutcome(db: Db, eventId: string, outcome: EventOutcome | null) {

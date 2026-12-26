@@ -1,4 +1,5 @@
 import { compareSections } from "@/lib/associates/model";
+import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
 import { stagesText } from "@/lib/tasks/stages";
 import {
   AUDIENCE_INITIAL_CHOICES,
@@ -962,7 +963,7 @@ export function taskAreasCsv(extra: StateTasksExtra, tasks: StateTasks, sections
 export function taskSpacesCsv(extra: StateTasksExtra): string {
   return writeImportCsv(
     header("acoes-espacos"),
-    extra.spaces.map((s) => [s.name, yesNo(s.needsRequest)]),
+    extra.spaces.map((s) => [s.name, yesNo(s.needsRequest), s.requestUrl]),
   );
 }
 
@@ -1009,7 +1010,7 @@ export function taskBookingsCsv(extra: StateTasksExtra, tasks: StateTasks, secti
   return writeImportCsv(
     header("acoes-reservas"),
     extra.bookings.map((b) => [
-      space.get(b.spaceId) ?? "",
+      b.spaceId ? (space.get(b.spaceId) ?? "") : OFFSITE_LABEL,
       showDate(b.date),
       b.startsAt,
       b.endsAt,

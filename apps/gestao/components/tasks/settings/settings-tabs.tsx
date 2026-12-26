@@ -1,13 +1,12 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
 import { TASKS_SETTINGS_HOME } from "@/components/tasks/app-header";
 
-export type SettingsTab = "plano" | "areas" | "orgaos" | "espacos" | "historico";
+export type SettingsTab = "plano" | "areas" | "orgaos" | "historico";
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   plano: "Plano do ano",
   areas: "Áreas",
   orgaos: "Órgãos",
-  espacos: "Espaços",
   historico: "Histórico",
 };
 
@@ -23,7 +22,7 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
 /** Configurações das Ações: todos veem; só o Editor altera. Histórico (067) só para o Editor. */
 export function SettingsTabs({ current, canReview = false }: { current: SettingsTab; canReview?: boolean }) {
   const tabs = (Object.keys(SETTINGS_LABELS) as SettingsTab[])
-    .filter((tab) => tab !== "espacos" && (tab !== "historico" || canReview))
+    .filter((tab) => tab !== "historico" || canReview)
     .map((tab) => ({
       href: `/acoes/configuracoes/${tab}`,
       label: SETTINGS_LABELS[tab],

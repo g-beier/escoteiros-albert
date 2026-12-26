@@ -35,12 +35,10 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
   const saturday = nextSaturday(today);
-  const [plans, saved, organizers, bookings, spaces, sections] = await Promise.all([
+  const [plans, saved, organizers, sections] = await Promise.all([
     catalog.plans(db, groupId),
     catalog.alertPrefs(db, groupId, member.user.id),
     catalog.organizers(db, groupId),
-    events.bookings(db, groupId, { from: saturday, to: saturday }),
-    catalog.spaces(db, groupId),
     catalog.sections(db, groupId),
   ]);
   const personalScope = saved.scope === "minhas" ? "minhas" : "area";
@@ -97,8 +95,6 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
     saturday: saturdayAgenda({
       date: saturday,
       events: shownEvents,
-      bookings,
-      spaces,
       sections,
       month: months.find((m) => m.month === saturdayMonth),
     }),

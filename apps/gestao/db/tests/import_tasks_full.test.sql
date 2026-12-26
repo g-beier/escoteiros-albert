@@ -19,7 +19,7 @@ select lives_ok(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', 
   {"kind":"acoes-areas","rows":[
     {"line":5,"id":null,"short":"AEX","name":"Área Exportada","color":"azul","members":["%2$s"],"directorates":[],"alerts":["acoes"]}
   ]},
-  {"kind":"acoes-espacos","rows":[{"line":2,"id":null,"name":"Sede Exportada","needsRequest":true}]},
+  {"kind":"acoes-espacos","rows":[{"line":2,"id":null,"name":"Sede Exportada","needsRequest":true,"requestUrl":"https://forms.gle/exemplo"}]},
   {"kind":"acoes-eventos","rows":[
     {"line":2,"id":null,"presetId":"00000000-0000-4000-8000-00000000e001","year":2025,"organizer":"Órgão Exportado","title":"Curso Exportado",
      "short":null,"starts_on":"2025-03-01","ends_on":"2025-04-12","section_ids":[],"import_code":"x01",
@@ -62,7 +62,8 @@ select is((select concat_ws('|', name, color, position) from public.task_areas w
   'Área Exportada|azul|3', 'área criada na posição da linha');
 select is((select count(*)::int from public.task_area_members m join public.task_areas a on a.id = m.area_id
   where a.short = 'AEX' and a.group_id = :'gid_a' and m.associate_id = :'adult'), 1, 'membro da área');
-select is((select needs_request from public.task_spaces where group_id = :'gid_a' and name = 'Sede Exportada'), true, 'espaço criado');
+select is((select concat_ws('|', needs_request, request_url) from public.task_spaces where group_id = :'gid_a' and name = 'Sede Exportada'),
+  't|https://forms.gle/exemplo', 'espaço criado, com o formulário do pedido');
 -- eventos
 select is((select title from public.task_events where id = '00000000-0000-4000-8000-00000000e001'), 'Curso Exportado', 'evento com o id do arquivo');
 select is((select count(*)::int from public.task_event_parts where event_id = '00000000-0000-4000-8000-00000000e001'), 2, 'partes do evento');

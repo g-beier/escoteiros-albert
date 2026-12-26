@@ -40,7 +40,7 @@ import {
 } from "@/lib/tasks/model";
 import { date, id, notes, optionalId, text } from "./form-data";
 
-// Ações (032). As regras (quem pode marcar, sobreposição de reservas, um plano por ano) ficam nas funções SQL, que
+// Ações (032). As regras (quem pode marcar, um plano por ano) ficam nas funções SQL, que
 // respondem em português; aqui só a leitura dos campos.
 
 function revalidate() {
@@ -48,6 +48,7 @@ function revalidate() {
   revalidatePath("/associados/frequencia/adultos");
   revalidatePath("/presenca");
   revalidatePath("/rapido/presenca");
+  revalidatePath("/espacos", "layout");
   revalidatePath("/");
 }
 
@@ -439,54 +440,6 @@ export async function deleteEvent(_previous: ActionResult, formData: FormData): 
   return result;
 }
 
-// Reservas -----------------------------------------------------------------------------------------------------------
-
-function time(data: FormData, key: string, label: string) {
-  const value = text(data, key);
-  if (!value) return null;
-  if (!/^\d{2}:\d{2}$/.test(value)) throw new InputError(`Confira ${label}.`, key);
-  return value;
-}
-
-export async function saveBooking(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksWriterOrError, async ({ db, groupId, tasks: permissions }) => {
-    const bookingId = optionalId(formData, "bookingId");
-    const spaceId = optionalId(formData, "spaceId");
-    if (!spaceId) throw new InputError("Escolha o espaço.", "spaceId");
-    await events.saveBooking(db, groupId, {
-      id: bookingId,
-      spaceId,
-      bookedOn: date(formData, "bookedOn", "a data", true),
-      startsAt: time(formData, "startsAt", "o início"),
-      endsAt: time(formData, "endsAt", "o fim"),
-      eventId: optionalId(formData, "eventId"),
-      sectionId: optionalId(formData, "sectionId"),
-      areaId: optionalId(formData, "areaId"),
-      notes: notes(formData, "notes", 300) ?? "",
-    });
-    revalidate();
-    if (bookingId) return "Reserva salva.";
-    return permissions.canReview ? "Reserva confirmada." : "Reserva pedida. Um Editor das Ações confirma.";
-  });
-}
-
-export async function setBookingStatus(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksEditorOrError, async ({ db }) => {
-    const status = text(formData, "status") === "confirmado" ? "confirmado" : "pedido";
-    await events.setBookingStatus(db, id(formData, "bookingId"), status);
-    revalidate();
-    return status === "confirmado" ? "Reserva confirmada." : "Reserva voltou para pedido.";
-  });
-}
-
-export async function deleteBooking(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksWriterOrError, async ({ db }) => {
-    await events.removeBooking(db, id(formData, "bookingId"));
-    revalidate();
-    return "Reserva cancelada.";
-  });
-}
-
 // Configurações ------------------------------------------------------------------------------------------------------
 
 export async function savePlan(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -665,10 +618,15 @@ export async function deleteArea(_previous: ActionResult, formData: FormData): P
 
 export async function saveSpace(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    // sem o campo (espaço que não precisa pedir), o link fica como está
+    const requestUrl = formData.has("requestUrl") ? text(formData, "requestUrl") : null;
+    if (requestUrl && (!/^https:\/\/\S+$/.test(requestUrl) || requestUrl.length > 500))
+      throw new InputError("Use um endereço começando com https://", "requestUrl");
     await catalog.saveSpace(db, groupId, {
       id: optionalId(formData, "spaceId"),
       name: required(formData, "name", "o nome", 60),
       needsRequest: flag(formData, "needsRequest"),
+      requestUrl,
     });
     revalidate();
     return "Espaço salvo.";

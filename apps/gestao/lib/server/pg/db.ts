@@ -29,10 +29,11 @@ export type { Fragment };
 
 function toDataError(error: unknown): Error {
   if (error instanceof DataError) return error;
-  // instanceof, nunca `name === "PostgresError"`: no build de produção o driver vai minificado e o nome da classe vira "f"
-  if (error instanceof postgres.PostgresError)
-    return new DataError(dbErrorText(error.message || "Erro no banco de dados."), error.code);
-  const pg = error as { message?: string; code?: string };
+  // Pelos campos que o servidor manda (`severity`, `code`), nunca pela classe: no build de produção o nome dela é minificado, e
+  // o pool (globalThis) pode ter sido criado por outro bundle, com outra cópia do driver, para a qual `instanceof` dá falso.
+  const pg = error as { message?: string; code?: string; severity?: string };
+  if (error instanceof postgres.PostgresError || (pg?.severity && pg.code))
+    return new DataError(dbErrorText(pg.message || "Erro no banco de dados."), pg.code);
   if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
     return new DataError("Banco de dados indisponível. Tente de novo em instantes.", pg.code);
   return error instanceof Error ? error : new Error(String(error));

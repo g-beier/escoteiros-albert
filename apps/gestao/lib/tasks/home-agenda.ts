@@ -1,9 +1,8 @@
 // Eventos das Ações no Início: os dias que eles marcam no calendário e o que há no próximo sábado.
 
-import { bookingTime } from "@/lib/tasks/bookings";
 import { addDays, daysBetween, weekday } from "@/lib/tasks/dates";
 import { shortTitle } from "@/lib/tasks/labels";
-import { PART_MODE_LABELS, pendingLabel, type Booking, type EventRow, type Space } from "@/lib/tasks/model";
+import { PART_MODE_LABELS, pendingLabel, type EventRow } from "@/lib/tasks/model";
 
 /** Evento mais longo que isso marca só o começo e o fim, para não tomar o calendário. */
 const LONG_EVENT_DAYS = 7;
@@ -58,7 +57,6 @@ export type SaturdayAgenda = {
   serviceSection: { name: string; branch: string } | null;
   superSaturday: boolean;
   events: { id: string; title: string; detail: string | null; href: string }[];
-  bookings: { id: string; space: string; detail: string }[];
 };
 
 const coversDay = (event: EventRow, date: string) =>
@@ -69,8 +67,6 @@ const coversDay = (event: EventRow, date: string) =>
 export function saturdayAgenda(input: {
   date: string;
   events: EventRow[];
-  bookings: Booking[];
-  spaces: Space[];
   sections: { id: string; name: string; branch: string }[];
   month: { serviceSectionId: string | null; superSaturday?: string | null } | undefined;
 }): SaturdayAgenda {
@@ -95,15 +91,6 @@ export function saturdayAgenda(input: {
             .filter(Boolean)
             .join(" · ") || null,
         href: eventHref(event),
-      })),
-    bookings: input.bookings
-      .filter((booking) => booking.bookedOn === date)
-      .map((booking) => ({
-        id: booking.id,
-        space: input.spaces.find((space) => space.id === booking.spaceId)?.name ?? "Espaço",
-        detail: [bookingTime(booking), sectionOf(booking.sectionId)?.name, booking.status === "pedido" && "pedido"]
-          .filter(Boolean)
-          .join(" · "),
       })),
   };
 }
