@@ -48,7 +48,7 @@ export function PendingDonations({
             Toda doação precisa de recibo, exceto doações de empresa.{" "}
             {canEdit &&
               !signatureReady &&
-              "Cadastre a assinatura do presidente em Configurações › Recibos para emitir."}{" "}
+              "Cadastre a assinatura do presidente em Configurações › Comprovantes para emitir."}{" "}
             {closed > 0 && (
               <>
                 {closed} de {closed === 1 ? "mês já fechado" : "meses já fechados"}.

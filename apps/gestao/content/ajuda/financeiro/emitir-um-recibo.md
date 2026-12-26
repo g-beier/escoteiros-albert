@@ -5,7 +5,7 @@ module: financeiro
 order: 7
 ---
 
-Os recibos emitidos e as pendências do ano ficam em [**Comprovantes**](/financeiro/recibos). Emitem e cancelam recibos o Editor e o Administrador do Financeiro.
+Os recibos emitidos e as pendências do ano ficam em [**Comprovantes**](/financeiro/comprovantes). Emitem e cancelam recibos o Editor e o Administrador do Financeiro.
 
 O recibo parte sempre de um lançamento. [Registre-o](registrar-um-lancamento.md) antes.
 
@@ -55,8 +55,8 @@ Em **Notas fiscais**, a tela compara o que entrou no mês com o que já tem docu
 
 ## Problemas comuns
 
-| Situação                                    | O que fazer                                                                                                                                        |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Emitir recibo** não aparece em uma doação | Falta a assinatura do presidente. O Administrador do Financeiro cadastra em [**Configurações › Comprovantes**](/financeiro/configuracoes/recibos). |
-| A doação não aparece como pendente          | A rubrica usada não está marcada como **Doação**. Veja [como configurar as rubricas](configurar-o-financeiro.md#rubricas).                         |
-| Não consigo excluir o lançamento            | Ele tem recibo válido. Cancele o recibo antes.                                                                                                     |
+| Situação                                    | O que fazer                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Emitir recibo** não aparece em uma doação | Falta a assinatura do presidente. O Administrador do Financeiro cadastra em [**Configurações › Comprovantes**](/financeiro/configuracoes/comprovantes). |
+| A doação não aparece como pendente          | A rubrica usada não está marcada como **Doação**. Veja [como configurar as rubricas](configurar-o-financeiro.md#rubricas).                              |
+| Não consigo excluir o lançamento            | Ele tem recibo válido. Cancele o recibo antes.                                                                                                          |

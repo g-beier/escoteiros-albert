@@ -330,7 +330,7 @@ export default async function FinanceSummary() {
                 <ListCard
                   title={`Notas fiscais pendentes (${pendingInvoiceGroups.length})`}
                   titleId="pending-invoices-title"
-                  href={`/financeiro/recibos?ano=${year}`}
+                  href={`/financeiro/comprovantes?ano=${year}`}
                   linkLabel="Controle"
                   className="xl:min-h-0"
                 >
@@ -342,7 +342,7 @@ export default async function FinanceSummary() {
                         className="col-span-3 grid grid-cols-subgrid border-t first:border-t-0"
                       >
                         <Link
-                          href={`/financeiro/recibos?ano=${year}#nota-${row.month}-${row.scopeId}`}
+                          href={`/financeiro/comprovantes?ano=${year}#nota-${row.month}-${row.scopeId}`}
                           className="col-span-3 grid grid-cols-subgrid items-baseline px-4 py-2 text-sm hover:bg-muted"
                         >
                           <span className="whitespace-nowrap text-muted-foreground">

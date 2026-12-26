@@ -71,7 +71,7 @@ export async function issueReceipt(_previous: ReceiptResult, formData: FormData)
           ? await receipts.issuePayment(db, { ...input, description: data.description })
           : await receipts.issue(db, input);
       revalidatePath(`/financeiro/lancamentos/${data.entryId}`);
-      revalidatePath("/financeiro/recibos");
+      revalidatePath("/financeiro/comprovantes");
       return "Recibo emitido.";
     },
   );
@@ -93,7 +93,7 @@ export async function cancelReceipt(_previous: ActionResult, formData: FormData)
       if (!parsed.success) throw zodInputError(parsed.error);
       await receipts.cancel(db, parsed.data.receiptId, parsed.data.reason);
       if (parsed.data.entryId) revalidatePath(`/financeiro/lancamentos/${parsed.data.entryId}`);
-      revalidatePath("/financeiro/recibos");
+      revalidatePath("/financeiro/comprovantes");
       return { success: "Recibo cancelado.", tone: "neutral" };
     },
   );
@@ -115,7 +115,7 @@ export async function waiveReceipt(_previous: ActionResult, formData: FormData):
       const { entryId, ...input } = parsed.data;
       await receipts.waive(db, entryId, input);
       revalidatePath(`/financeiro/lancamentos/${entryId}`);
-      revalidatePath("/financeiro/recibos");
+      revalidatePath("/financeiro/comprovantes");
       return "Recibo dispensado: doação de empresa.";
     },
   );
@@ -130,7 +130,7 @@ export async function removeReceiptWaiver(_previous: ActionResult, formData: For
       if (!entryId.success) throw new InputError("Lançamento inválido.");
       await receipts.removeWaiver(db, entryId.data);
       revalidatePath(`/financeiro/lancamentos/${entryId.data}`);
-      revalidatePath("/financeiro/recibos");
+      revalidatePath("/financeiro/comprovantes");
       return { success: "Dispensa desfeita: o lançamento volta a pedir recibo.", tone: "neutral" };
     },
   );
@@ -160,7 +160,7 @@ export async function saveReceiptSignature(_previous: ActionResult, formData: Fo
           throw new InputError("A assinatura precisa ser um arquivo PNG.", "signature");
       }
       await receipts.setSignature(db, groupId, { ...parsed.data, png });
-      revalidatePath("/financeiro/configuracoes/recibos");
+      revalidatePath("/financeiro/configuracoes/comprovantes");
       return "Assinatura dos recibos salva.";
     },
   );
@@ -177,8 +177,8 @@ export async function saveRevenueInvoiceGroup(_previous: ActionResult, formData:
       .safeParse({ ...Object.fromEntries(formData), categories: formData.getAll("categories") });
     if (!parsed.success) throw zodInputError(parsed.error);
     await saveInvoiceGroup(db, groupId, parsed.data);
-    revalidatePath("/financeiro/configuracoes/recibos");
-    revalidatePath("/financeiro/recibos");
+    revalidatePath("/financeiro/configuracoes/comprovantes");
+    revalidatePath("/financeiro/comprovantes");
     revalidatePath("/financeiro");
     return "Grupo de notas fiscais salvo.";
   });

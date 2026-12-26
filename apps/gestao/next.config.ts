@@ -45,6 +45,13 @@ const nextConfig: NextConfig = {
       { source: "/acoes/presenca", destination: "/presenca", permanent: true },
       { source: "/acoes/espacos", destination: "/espacos", permanent: true },
       { source: "/acoes/configuracoes/espacos", destination: "/espacos/configuracao", permanent: true },
+      // a tela Comprovantes e a aba dela nas Configurações se chamavam "recibos" na URL
+      { source: "/financeiro/recibos/:path*", destination: "/financeiro/comprovantes/:path*", permanent: true },
+      {
+        source: "/financeiro/configuracoes/recibos",
+        destination: "/financeiro/configuracoes/comprovantes",
+        permanent: true,
+      },
       { source: "/inventario/rapido/:path*", destination: "/rapido/inventario/:path*", permanent: true },
       {
         source: "/:area(lancamentos|extrato|mensalidades|configuracoes|exportar)/:path*",

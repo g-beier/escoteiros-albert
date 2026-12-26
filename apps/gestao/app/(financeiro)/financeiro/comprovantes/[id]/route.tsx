@@ -11,7 +11,7 @@ import { financeReaderOrError } from "@/lib/server/session";
 import { appUrl } from "@/lib/server/auth";
 
 /**
- * GET /financeiro/recibos/<id>[?baixar=1]: recibo de doação ou de pagamento em PDF (2ª via idêntica: a assinatura do
+ * GET /financeiro/comprovantes/<id>[?baixar=1]: recibo de doação ou de pagamento em PDF (2ª via idêntica: a assinatura do
  * presidente é a da emissão; cancelado sai marcado). Quem lê o Financeiro (RLS).
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -33,7 +33,7 @@ const TABS = {
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Defina os vencimentos e valores das mensalidades e os dados sugeridos nos lançamentos de registro.",
   site: "O que a página Transparência do site mostra das contas do grupo.",
-  recibos: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
+  comprovantes: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -59,9 +59,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     registry.settingsCatalogs(db, groupId),
     fetchFeeSettings(db, groupId),
     fetchFeePrices(db, groupId),
-    tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
+    tab === "comprovantes" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
     tab === "mensalidades" ? fetchRegistrationSettings(db, groupId) : null,
-    tab === "recibos" ? invoiceGroupSettings(db, groupId) : null,
+    tab === "comprovantes" ? invoiceGroupSettings(db, groupId) : null,
     tab === "site" ? site.financePublication(db, groupId) : null,
   ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
@@ -136,7 +136,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
             currentYear={currentYear()}
           />
         )}
-        {tab === "recibos" && invoiceGroups && (
+        {tab === "comprovantes" && invoiceGroups && (
           <div className="grid gap-4">
             <InvoiceGroupSettings {...invoiceGroups} />
             <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />

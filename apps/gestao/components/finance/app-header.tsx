@@ -22,9 +22,9 @@ const sections = [
     match: (path: string) => path.startsWith("/financeiro/mensalidades"),
   },
   {
-    href: "/financeiro/recibos",
+    href: "/financeiro/comprovantes",
     label: "Comprovantes",
-    match: (path: string) => path.startsWith("/financeiro/recibos"),
+    match: (path: string) => path.startsWith("/financeiro/comprovantes"),
   },
 ];
 

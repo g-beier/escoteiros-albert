@@ -47,6 +47,6 @@ Na mesma aba, **Registro escoteiro** guarda os valores sugeridos na inscrição 
 
 ## Assinatura dos recibos
 
-Em [**Comprovantes**](/financeiro/configuracoes/recibos), o Administrador do Financeiro informa o nome e o CPF do presidente e envia a imagem da assinatura. Sem ela, não dá para [emitir recibo de doação](emitir-um-recibo.md). Atualize quando a presidência mudar.
+Em [**Comprovantes**](/financeiro/configuracoes/comprovantes), o Administrador do Financeiro informa o nome e o CPF do presidente e envia a imagem da assinatura. Sem ela, não dá para [emitir recibo de doação](emitir-um-recibo.md). Atualize quando a presidência mudar.
 
 Na mesma aba, os **Grupos de rubricas para notas fiscais** definem quais receitas são somadas na conferência de notas em Comprovantes.

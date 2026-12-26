@@ -53,11 +53,11 @@ export default async function ReceiptsPage({
     (a, b) => b.receivedOn.localeCompare(a.receivedOn) || a.kind.localeCompare(b.kind) || b.number - a.number,
   );
   const openInvoices = totals.filter((row) => row.pendingCents !== 0).length;
-  const baseHref = year === thisYear ? "/financeiro/recibos" : `/financeiro/recibos?ano=${year}`;
+  const baseHref = year === thisYear ? "/financeiro/comprovantes" : `/financeiro/comprovantes?ano=${year}`;
 
   return (
     <div className="shell">
-      <AppHeader member={member} current="/financeiro/recibos" />
+      <AppHeader member={member} current="/financeiro/comprovantes" />
       <PageBody className="gap-4">
         <PageHeader
           title="Comprovantes"
@@ -67,7 +67,7 @@ export default async function ReceiptsPage({
               year={year}
               links={years.map((y) => ({
                 year: y,
-                href: y === thisYear ? "/financeiro/recibos" : `/financeiro/recibos?ano=${y}`,
+                href: y === thisYear ? "/financeiro/comprovantes" : `/financeiro/comprovantes?ano=${y}`,
               }))}
             />
           }

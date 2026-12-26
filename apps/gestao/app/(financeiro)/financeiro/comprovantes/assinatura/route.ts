@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/finance/export/route-helpers";
 import * as receipts from "@/lib/server/finance/receipts";
 import { financeEditorOrError } from "@/lib/server/session";
 
-/** GET /financeiro/recibos/assinatura: a imagem atual da assinatura do presidente (prévia em Configurações › Recibos). */
+/** GET /financeiro/comprovantes/assinatura: a imagem atual da assinatura do presidente (prévia em Configurações › Comprovantes). */
 export async function GET() {
   const member = await financeEditorOrError();
   if ("error" in member) return errorResponse(member.error, 403);

@@ -304,7 +304,7 @@ export default async function Home({
           "doação de mês fechado sem recibo",
           "doações de meses fechados sem recibo",
         ),
-        href: "/financeiro/recibos#sem-recibo",
+        href: "/financeiro/comprovantes#sem-recibo",
       },
       {
         group: "Financeiro",

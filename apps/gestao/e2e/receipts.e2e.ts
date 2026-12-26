@@ -4,9 +4,9 @@ import { cleanupE2eGroup, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
 
-// Recibos de doação (046, 048): assinatura do presidente em Configurações › Recibos, aviso de doação sem recibo
+// Recibos de doação (046, 048): assinatura do presidente em Configurações › Comprovantes, aviso de doação sem recibo
 // (rubrica de doação), emissão na página do lançamento, PDF, cancelamento, dispensa por CNPJ (doação de empresa) e a
-// lista /financeiro/recibos. Recibo de pagamento (062) numa despesa: emissão, número na observação, PDF e
+// lista /financeiro/comprovantes. Recibo de pagamento (062) numa despesa: emissão, número na observação, PDF e
 // cancelamento. Regras de numeração e permissão: db/tests/donation_receipts.test.sql e payment_receipts.test.sql.
 test.describe.configure({ mode: "serial" });
 
@@ -54,8 +54,8 @@ test.afterAll(() => {
 });
 
 test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ page }) => {
-  await test.step("assinatura do presidente em Configurações › Recibos", async () => {
-    await page.goto("/financeiro/configuracoes/recibos");
+  await test.step("assinatura do presidente em Configurações › Comprovantes", async () => {
+    await page.goto("/financeiro/configuracoes/comprovantes");
     await page.getByLabel("Nome do presidente").fill("Presidente Fictício");
     await page.getByLabel("CPF do presidente").fill("111.444.777-35");
     await page
@@ -113,7 +113,7 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
   });
 
   await test.step("doação de empresa: dispensa com CNPJ", async () => {
-    await page.goto("/financeiro/recibos");
+    await page.goto("/financeiro/comprovantes");
     const row = page
       .getByRole("region", { name: "Doações sem recibo" })
       .getByRole("row")
@@ -133,7 +133,7 @@ test("recibo de doação: assinatura, emissão, PDF e cancelamento", async ({ pa
   });
 
   await test.step("lista de recibos do ano", async () => {
-    await page.goto("/financeiro/recibos?ano=2026");
+    await page.goto("/financeiro/comprovantes?ano=2026");
     await expect(page.getByRole("row").filter({ hasText: "Doadora Fictícia" }).first()).toContainText(entryName);
     await expect(page.getByRole("region", { name: "Doações sem recibo" }).getByText(entryName)).toHaveCount(0);
   });
@@ -197,7 +197,7 @@ test("recibo de pagamento: emissão numa despesa, número na observação, PDF e
   });
 
   await test.step("lista de recibos do ano", async () => {
-    await page.goto(`/financeiro/recibos?ano=${number.split("/")[1]}`);
+    await page.goto(`/financeiro/comprovantes?ano=${number.split("/")[1]}`);
     await expect(
       page
         .getByRole("region", { name: /^Recibos emitidos em / })
@@ -245,7 +245,7 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
       .split("\n")
       .filter(Boolean);
 
-    await page.goto("/financeiro/configuracoes/recibos");
+    await page.goto("/financeiro/configuracoes/comprovantes");
     await page.getByRole("button", { name: "Novo grupo" }).click();
     const setup = page.getByRole("dialog");
     await setup.getByLabel("Nome do grupo").fill(groupName);
@@ -253,7 +253,7 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
     await setup.getByRole("button", { name: "Salvar grupo" }).click();
     await expect(setup).toBeHidden();
 
-    await page.goto(`/financeiro/recibos?ano=${referenceYear}`);
+    await page.goto(`/financeiro/comprovantes?ano=${referenceYear}`);
     await expect(page.getByRole("heading", { name: "Comprovantes", exact: true })).toBeVisible();
     const row = page.getByRole("row").filter({ hasText: groupName });
     await expect(row.getByRole("cell").nth(3)).toHaveText(/0,00/);
@@ -291,7 +291,7 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
     expect(
       (await docInputs.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).sort(),
     ).toEqual(["", invoiceNumber]);
-    await page.goto(`/financeiro/recibos?ano=${referenceYear}`);
+    await page.goto(`/financeiro/comprovantes?ano=${referenceYear}`);
 
     await expect(row.getByRole("cell").nth(3)).toHaveText(/85,00/);
     await expect(row.getByRole("cell").nth(4)).toHaveText(/40,00/);
@@ -309,10 +309,13 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
     const summaryRow = pendingCard.getByRole("link").filter({ hasText: groupName });
     await expect(summaryRow).toContainText("40,00");
     await expect(summaryRow).not.toContainText("85,00");
-    await expect(summaryRow).toHaveAttribute("href", new RegExp(`/financeiro/recibos\\?ano=${referenceYear}#nota-`));
+    await expect(summaryRow).toHaveAttribute(
+      "href",
+      new RegExp(`/financeiro/comprovantes\\?ano=${referenceYear}#nota-`),
+    );
     await expect(pendingCard.getByRole("link", { name: "Controle" })).toHaveAttribute(
       "href",
-      `/financeiro/recibos?ano=${referenceYear}`,
+      `/financeiro/comprovantes?ano=${referenceYear}`,
     );
   } finally {
     psql(`
