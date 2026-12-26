@@ -1,8 +1,8 @@
 ---
 title: Como reservar um espaço da sede
 summary: Reservar a quadra, o salão e os outros espaços para o sábado da seção, ou avisar que ela estará fora da sede.
-module: acoes
-order: 2
+module: geral
+order: 3
 ---
 
 As reservas ficam em [**Reserva de espaços**](/espacos), também no Início em **Reservar espaços**. Escotistas reservam para a sua seção, e dirigentes, para a Diretoria.

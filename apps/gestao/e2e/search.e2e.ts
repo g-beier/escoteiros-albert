@@ -111,5 +111,5 @@ test("busca do Início: artigo da Central de Ajuda pelo resumo", async ({ page }
   }).toPass();
   await expect(articles).toContainText("Como reservar um espaço da sede");
   await articles.click();
-  await expect(page).toHaveURL(/\/ajuda\/acoes\/reservar-um-espaco$/);
+  await expect(page).toHaveURL(/\/ajuda\/geral\/reservar-um-espaco$/);
 });

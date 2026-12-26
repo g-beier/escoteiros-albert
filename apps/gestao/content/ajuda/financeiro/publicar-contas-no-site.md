@@ -4,7 +4,7 @@ summary: Como escolher até que mês a página Transparência mostra as contas d
 module: financeiro
 owner: Administrador do Financeiro
 updated: 2026-12-22
-order: 4
+order: 9
 ---
 
 ## Objetivo

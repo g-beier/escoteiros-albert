@@ -1,0 +1,53 @@
+---
+title: Como cadastrar um evento
+summary: Pôr um evento no Calendário, acompanhar a preparação ou as inscrições e deixar datas em aberto.
+module: acoes
+order: 2
+---
+
+Cadastram eventos os Colaboradores e os Editores das Ações. O que um Colaborador grava fica para um Editor revisar.
+
+## Cadastrar
+
+1. Em [**Eventos**](/acoes/eventos), clique em **Novo**. O tipo **Evento** já vem escolhido.
+2. Escolha o **Órgão** que promove: o grupo, o Distrito, a Região. Para curso de formação de adultos, escolha **Cursos**.
+3. Preencha o **Nome do evento** e a **Data (ou início)**. Se durar mais de um dia, preencha também o **Fim**.
+4. Decida se o evento será acompanhado (veja abaixo).
+5. Clique em **Cadastrar evento**.
+
+Horário, local, seções, link e cor ficam em **Mais opções**.
+
+## Acompanhar a preparação ou as inscrições
+
+1. Marque **Acompanhar a preparação mês a mês**. Num evento de outro órgão, a opção é **Acompanhar as inscrições**.
+2. Preencha o **Nome do acompanhamento** e os **Responsáveis**.
+3. Confira o **Início do acompanhamento**. A sugestão é quatro meses antes do evento.
+4. Num evento de outro órgão ou num curso, escolha **Quem vai se inscrever** para ter uma linha por pessoa.
+
+O evento passa a aparecer no [**Acompanhamento**](/acoes/mes) todo mês, até acontecer. Sem acompanhamento, ele fica só no Calendário e em Eventos.
+
+Para começar a acompanhar um evento já cadastrado, abra o **⋯** dele em Eventos e escolha **Iniciar acompanhamento…**.
+
+## Quando a data não está certa
+
+- **Falta confirmar:** informe a data provável e marque **a definir**. Ela aparece em vermelho.
+- **Só a semana está definida:** informe o período em **Data** e **Fim** e marque **a definir**.
+- **Duas ou mais datas possíveis:** clique em **Data alternativa** e informe as outras. Quando decidir, clique em **Ficar com esta** na escolhida e salve.
+
+Tema, horário, local e responsáveis também podem ficar **a definir**. Em Eventos, o aviso **a definir** mostra só o que falta decidir.
+
+## Curso com parte a distância e presencial
+
+Em **Mais opções**, clique em **Parte** para cada etapa e escolha **EAD** ou **Presencial**, com as datas e o local. A data do evento é calculada pelas partes.
+
+## Mudar ou excluir
+
+No **⋯** do evento, em Eventos:
+
+- **Editar evento…** muda os dados e o acompanhamento.
+- **Excluir acompanhamento…** apaga as marcas e mantém o evento.
+- **Excluir evento…** tira o evento do Calendário.
+
+O Colaborador muda os eventos que cadastrou ou pelos quais responde. O Editor muda todos.
+
+Depois do evento, [confirme se ele aconteceu](revisar-e-confirmar-acoes.md). Para usar um espaço da sede, [faça a reserva](../geral/reservar-um-espaco.md): cadastrar o evento não reserva o lugar.

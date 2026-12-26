@@ -1,0 +1,47 @@
+---
+title: Como importar e exportar dados em planilha
+summary: Baixar os dados atuais, corrigir ou completar numa planilha e enviar de volta, conferindo antes o que muda.
+module: geral
+order: 6
+---
+
+A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Aparece para Editores do Associados, do Inventário e das Ações e para Administradores do Financeiro. Cada um importa só os arquivos dos seus módulos.
+
+Para o extrato do banco, siga [importar e conciliar o extrato do mês](../financeiro/conciliar-o-mes.md).
+
+## Baixar os dados
+
+- **Um arquivo:** em **Modelos e dados atuais**, abra o módulo e clique em **Dados atuais**.
+- **Tudo:** clique em **Exportar tudo (ZIP)**. Vêm os módulos que você pode ver.
+
+Os arquivos têm dados pessoais, inclusive de jovens. Guarde-os em lugar protegido, não envie por grupos de mensagem e apague-os depois de usar.
+
+O ZIP não traz usuários, extratos e conciliação, recibos, anexos, itens das vendas da Lojinha, plano de formação nem histórico de alterações.
+
+## Preparar a planilha
+
+1. Baixe os **Dados atuais** para corrigir o que já existe, ou o **Modelo** para começar do zero.
+2. Edite sem mudar os títulos das colunas nem a coluna **id**, que liga a linha ao cadastro.
+3. Salve em **CSV**.
+
+O **Contrato (.md)** explica cada coluna. Entregue-o junto com a planilha a quem for converter os dados.
+
+Uma célula vazia mantém o que já está no Gestão. Três casos são diferentes:
+
+- **Inventário:** os arquivos substituem o inventário inteiro. Envie todos juntos, com a lista completa. Depois que houver movimentações registradas no Gestão, essa importação não é mais aceita.
+- **Movimentações e vida escoteira dos associados:** as linhas de uma pessoa substituem as que ela já tem. Envie o histórico completo de cada pessoa que estiver no arquivo.
+- **Lançamentos:** o arquivo só cria lançamentos. Não corrige os que existem.
+
+## Importar
+
+1. Solte os arquivos em **Arquivos CSV** ou escolha-os no computador. Nada é gravado ainda.
+2. Se a tela pedir, indique as seções, rubricas ou responsáveis que ela não reconheceu.
+3. Confira cada arquivo: **Nova**, **Atualiza**, **Igual** ou **Erro**. Nas linhas que atualizam, o valor antigo aparece riscado ao lado do novo.
+4. Em **Erros**, leia o motivo. Use **Corrigir** quando o botão aparecer, ou ajuste a planilha e envie o arquivo de novo.
+5. Clique em **Importar**. O botão mostra quantas linhas entram.
+
+As linhas com erro ficam de fora.
+
+## Conferir
+
+Envie o mesmo arquivo de novo. Se tudo entrou, a tela mostra **Nada a importar**.

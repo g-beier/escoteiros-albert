@@ -33,4 +33,12 @@ A grade de acompanhamento organiza os registros por mês ou etapa e, conforme a 
 - [**Calendário**](/acoes/linha-do-tempo) mostra o ano por semanas e por órgão, com eventos do grupo e de outros níveis, períodos de preparação e ações do mês. Também indica a seção de serviço de cada mês e destaca o supersábado quando ele está definido. Os eventos e seus acompanhamentos podem ser abertos a partir do calendário.
 - [**Eventos**](/acoes/eventos) apresenta os eventos em ordem de data. É a visão para consultar os detalhes, filtrar por órgão e conferir prazos de inscrição e ações ligadas a cada evento.
 
-As [reservas de espaços da sede](/espacos) ficam numa tela comum, aberta a todos pelo Início: veja [como reservar um espaço](reservar-um-espaco.md). Em **Relatórios**, no Acompanhamento, estão os PDFs do mês, do calendário e das ações contínuas. As **Configurações** reúnem o plano do ano, a escala de serviço, as áreas, os órgãos e os espaços.
+Em **Relatórios**, no Acompanhamento, estão os PDFs do mês, do calendário e das ações contínuas. As **Configurações** reúnem o plano do ano, a escala de serviço, as áreas e os órgãos.
+
+## Guias do dia a dia
+
+1. [Cadastre um evento](cadastrar-um-evento.md) para colocá-lo no Calendário e acompanhar a preparação ou as inscrições.
+2. [Cadastre uma ação](cadastrar-uma-acao.md) para os compromissos sem dia marcado.
+3. [Registre o acompanhamento do mês](registrar-o-acompanhamento.md) nas ações pelas quais você responde.
+4. [Revise e confirme](revisar-e-confirmar-acoes.md) o que passou da data ou foi gravado por Colaboradores.
+5. [Prepare o plano do ano](preparar-o-plano-do-ano.md) com a escala de serviço, as áreas e os órgãos.

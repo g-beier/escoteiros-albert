@@ -1,0 +1,46 @@
+---
+title: Como cadastrar uma ação
+summary: Escolher o tipo certo, definir responsáveis e prazo e decidir como a ação será acompanhada.
+module: acoes
+order: 3
+---
+
+Cadastram ações os Colaboradores e os Editores das Ações. O que um Colaborador grava fica para um Editor revisar.
+
+## Escolher o tipo
+
+| A ação…                                              | Tipo                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| tem dia marcado                                      | **Evento**: veja [como cadastrar um evento](cadastrar-um-evento.md) |
+| precisa ser feita dentro de um mês, em qualquer dia  | **Ação do mês**                                                     |
+| se repete, e cada mês precisa de uma resposta        | **Contínua**                                                        |
+| pode ser feita ao longo do ano, uma vez ou em etapas | **Sem data fixa**                                                   |
+
+O [modelo de Ações](modelo-de-acoes.md) explica cada tipo com exemplos.
+
+## Cadastrar
+
+1. Em [**Acompanhamento**](/acoes/mes), clique em **Novo** e escolha o tipo.
+2. Escreva a **Descrição da ação**.
+3. Escolha os **Responsáveis**: áreas, pessoas ou a **Seção de serviço**, que muda conforme a escala do mês. Se ainda não souber, marque **a definir**.
+4. Diga quando:
+   - **Ação do mês:** escolha o **Mês**.
+   - **Contínua:** marque os **Meses da obrigação**.
+   - **Sem data fixa:** em **Como acompanhar**, escolha uma vez, por etapas ou mês a mês, e preencha os meses ou as etapas.
+5. Em **Acompanhar por**, escolha **Grupo (uma linha)**, **Por seção** ou **Por pessoa**.
+6. Em **Origem**, informe de onde veio a ação: o código do indicador, o calendário ou um documento.
+7. Clique no botão **Cadastrar**, no fim do formulário.
+
+Em **Mais opções**, você pode ligar a ação a um evento, escolher quantos dias antes o Início avisa e escrever uma observação.
+
+## Conferir
+
+Abra o Acompanhamento num mês em que a ação se aplica. Ela aparece no grupo do responsável.
+
+## Mudar ou excluir
+
+No **⋯** da ação, escolha **Editar…** ou **Excluir ação…**. Excluir apaga também todas as marcas, datas e observações.
+
+O Colaborador muda as ações que cadastrou ou pelas quais responde. O Editor muda todas.
+
+Agora é só [registrar o andamento](registrar-o-acompanhamento.md) a cada mês.
