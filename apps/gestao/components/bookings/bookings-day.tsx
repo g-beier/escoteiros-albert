@@ -252,15 +252,17 @@ export function BookingsDay({
             onKeyDown={moveFocus}
           >
             <div className="grid" style={columns}>
-              <span className="sticky left-0 z-20 border-b border-brand-purple/30 bg-brand-purple-soft" />
-              {spaces.map((space) => (
+              {/* a linha que separa os horários é da coluna fixa: acompanha a rolagem lateral */}
+              <span className="sticky left-0 z-20 border-r border-b border-r-brand-purple/20 border-b-brand-purple/30 bg-brand-purple-soft" />
+              {spaces.map((space, column) => (
                 <div
                   key={space.id}
                   className={cn(
-                    "flex flex-col justify-end border-b border-l px-2 pt-2.5 pb-2 leading-tight transition-colors",
+                    "flex flex-col justify-end border-b px-2 pt-2.5 pb-2 leading-tight transition-colors",
                     space.needsRequest
                       ? "border-b-caution-line border-l-caution-line/50 bg-caution-soft"
                       : "border-b-brand-purple/30 border-l-brand-purple/20 bg-brand-purple-soft",
+                    column > 0 && "border-l",
                     // a coluna em que se está reservando
                     preview?.spaceId === space.id &&
                       "border-b-primary bg-primary text-primary-foreground [&_*]:text-primary-foreground",
@@ -272,7 +274,7 @@ export function BookingsDay({
               ))}
             </div>
             <div className="relative grid" style={columns}>
-              <div className="sticky left-0 z-20 bg-card">
+              <div className="sticky left-0 z-20 border-r bg-card">
                 {slots.map((slot, row) => (
                   <div key={slot} className={cn("relative pr-2 text-right num text-muted-foreground", ROW)}>
                     {/* o rótulo fica sobre a linha da hora; o primeiro, embaixo dela, para não ser cortado */}
@@ -292,7 +294,7 @@ export function BookingsDay({
                   key={space.id}
                   role="group"
                   aria-label={space.name}
-                  className={cn("relative border-l", space.needsRequest && "bg-caution-soft/25")}
+                  className={cn("relative", column > 0 && "border-l", space.needsRequest && "bg-caution-soft/25")}
                 >
                   {slots.map((slot, row) => {
                     const key = slotKey(column, row);
