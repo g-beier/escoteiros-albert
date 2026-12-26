@@ -146,7 +146,7 @@ export const financeReaderOrError = (denied = "Sem acesso ao Financeiro.") => al
 /** Associados: quem vê o módulo (relatórios). */
 export const associatesReaderOrError = (denied = "Sem acesso ao Associados.") =>
   allowed((m) => m.associates.canRead, denied);
-/** Financeiro, Colaborador ou mais: lançamentos e comprovantes. */
+/** Financeiro, Colaborador ou mais: lançamentos e anexos. */
 export const financeWriterOrError = (denied = "Sem permissão para esta alteração.") =>
   allowed((m) => m.finance.canWrite, denied);
 /** Financeiro, Editor ou mais: revisão, cadastros, extrato, conciliação e mensalidades. */

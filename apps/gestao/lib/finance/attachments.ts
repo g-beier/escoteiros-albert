@@ -1,5 +1,5 @@
 /**
- * Anexos de comprovantes: regras compartilhadas entre o navegador (validação antes do envio),
+ * Anexos dos lançamentos: regras compartilhadas entre o navegador (validação antes do envio),
  * as Server Actions e a migration 027 (contêiner `comprovantes` do Blob, tipos e limite iguais aos daqui).
  */
 
@@ -72,7 +72,7 @@ export function cleanFileName(name: string) {
     .pop()!
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .trim();
-  return base.slice(0, 200) || "comprovante";
+  return base.slice(0, 200) || "anexo";
 }
 
 const sizeFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });

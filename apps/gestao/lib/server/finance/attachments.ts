@@ -11,7 +11,7 @@ import { DataError, type Db } from "@/lib/server/db";
 import { fileProperties, removeFiles, signedDownloadUrl, signedUploadUrl } from "@/lib/server/files";
 import { one, rows, rpc } from "@/lib/server/pg/db";
 
-// Comprovantes dos lançamentos (027): registro em entry_attachments pelas funções auditadas e arquivo no Blob.
+// Anexos dos lançamentos (027): registro em entry_attachments pelas funções auditadas e arquivo no Blob.
 
 export async function listForEntry(db: Db, entryId: string): Promise<Attachment[]> {
   return rows<Attachment>(
@@ -65,7 +65,7 @@ export async function remove(db: Db, attachmentId: string) {
   );
 }
 
-/** URL curta para abrir (ou baixar) um comprovante; `null` se o anexo não existe ou não é do lançamento. */
+/** URL curta para abrir (ou baixar) um anexo; `null` se o anexo não existe ou não é do lançamento. */
 export async function downloadUrl(
   db: Db,
   entryId: string,

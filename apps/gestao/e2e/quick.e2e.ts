@@ -36,16 +36,16 @@ test("lançamento rápido: entra para revisar e sai da lista ao revisar", async 
   await page.getByLabel("Valor", { exact: true }).fill("12,34");
   await page.getByLabel("Nome do lançamento").fill(name);
   await chooseOption(page, "Forma de pagamento", "PIX");
-  // comprovantes desligados por padrão (lib/features.ts): sem o campo de arquivo
+  // anexos desligados por padrão (lib/features.ts): sem o campo de arquivo
   if (ATTACHMENTS_ENABLED) {
-    await page.getByLabel("Comprovante (opcional)").setInputFiles({
+    await page.getByLabel("Anexo (opcional)").setInputFiles({
       name: "recibo-rapido.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
     });
     await expect(page.getByText("recibo-rapido.pdf")).toBeVisible();
   } else {
-    await expect(page.getByLabel("Comprovante (opcional)")).toHaveCount(0);
+    await expect(page.getByLabel("Anexo (opcional)")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByRole("status")).toContainText("Lançamento registrado. Fica para revisar.");
@@ -58,12 +58,12 @@ test("lançamento rápido: entra para revisar e sai da lista ao revisar", async 
   await expect(row).toContainText("12,34");
   await row.getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("combobox", { name: /Rubrica/ }).first()).toHaveValue(/Despesas/);
-  // o comprovante enviado pelo celular já está no lançamento
+  // o anexo enviado pelo celular já está no lançamento
   if (ATTACHMENTS_ENABLED)
     await expect(
-      page.getByRole("region", { name: "Comprovantes" }).getByRole("link", { name: "recibo-rapido.pdf", exact: true }),
+      page.getByRole("region", { name: "Anexos" }).getByRole("link", { name: "recibo-rapido.pdf", exact: true }),
     ).toBeVisible();
-  else await expect(page.getByRole("region", { name: "Comprovantes" })).toHaveCount(0);
+  else await expect(page.getByRole("region", { name: "Anexos" })).toHaveCount(0);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByText("Lançamento marcado como revisado.")).toBeVisible();
   await expect(page.getByRole("note")).toHaveCount(0);

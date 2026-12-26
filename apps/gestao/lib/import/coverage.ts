@@ -70,7 +70,7 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.donation_receipt_waivers": { status: "fora", reason: RECEIPTS },
   "public.entry_attachments": {
     status: "fora",
-    reason: "Comprovantes são arquivos no Blob Storage (recurso desligado).",
+    reason: "Os anexos são arquivos no Blob Storage (recurso desligado).",
   },
   "public.entry_sale_items": { status: "fora", reason: "Itens vendidos da Lojinha nos lançamentos ficam de fora." },
   "public.entry_sale_draws": {

@@ -197,9 +197,9 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
       return { title: "Conciliação desfeita", changes: reason ? [{ label: "Motivo", after: reason }] : [] };
     }
     case "ledger_entry.attachment_added":
-      return { title: "Comprovante anexado", changes: [{ label: "Arquivo", after: text(details.file_name) }] };
+      return { title: "Anexo adicionado", changes: [{ label: "Arquivo", after: text(details.file_name) }] };
     case "ledger_entry.attachment_removed":
-      return { title: "Comprovante removido", changes: [{ label: "Arquivo", before: text(details.file_name) }] };
+      return { title: "Anexo removido", changes: [{ label: "Arquivo", before: text(details.file_name) }] };
     case "ledger_entry.category_merged": {
       // rubrica excluída: os nomes vêm gravados no evento (a rubrica de origem não existe mais)
       const label = (value: unknown) => {

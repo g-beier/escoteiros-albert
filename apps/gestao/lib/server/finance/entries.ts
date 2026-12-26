@@ -169,7 +169,7 @@ async function withSplitReceiptActions(db: Db, groupId: string, list: SplitRow[]
 }
 
 /**
- * Quantos comprovantes cada lançamento da página tem (o clipe da lista). Uma consulta indexada
+ * Quantos anexos cada lançamento da página tem (o clipe da lista). Uma consulta indexada
  * por página, fora das visões, para não pesar na busca e na contagem de `ledger_entry_rows`.
  */
 async function withAttachmentCounts<T extends { entry_id: string }>(db: Db, list: T[]): Promise<T[]> {
@@ -395,7 +395,7 @@ export async function update(db: Db, entryId: string, input: EntryInput) {
   await rpc(db, "update_ledger_entry", { p_entry_id: entryId, ...entryArgs(input) });
 }
 
-/** Exclui o lançamento; os comprovantes saem em cascata e os arquivos são apagados depois (falha só no log). */
+/** Exclui o lançamento; os anexos saem em cascata e os arquivos são apagados depois (falha só no log). */
 export async function remove(db: Db, entryId: string) {
   const paths = await pathsForEntry(db, entryId);
   await rpc(db, "delete_ledger_entry", { p_entry_id: entryId });

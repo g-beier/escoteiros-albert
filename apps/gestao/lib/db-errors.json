@@ -321,7 +321,7 @@
   "funcao_nao_encontrada_ou_sem_permissao": "Função não encontrada ou sem permissão",
   "funcoes_csv_linha": "funcoes.csv, linha {1}: {2}",
   "grupo_de_notas_nao_encontrado": "Grupo de notas não encontrado.",
-  "ha_comprovante_num_lancamento_que_seria_agrupado_marque": "Há comprovante num lançamento que seria agrupado: marque primeiro um rateio do lançamento que tem o comprovante",
+  "ha_comprovante_num_lancamento_que_seria_agrupado_marque": "Há anexo num lançamento que seria agrupado: marque primeiro um rateio do lançamento que tem o anexo",
   "ha_familiares_informe_o_jovem": "há {1} familiares \"{2}\": informe o jovem",
   "ha_familiares_no_app": "há {1} familiares \"{2}\" no app",
   "ha_lancamento_conciliado_com_o_extrato_desfaca_a_conciliacao": "Há lançamento conciliado com o extrato: desfaça a conciliação antes de agrupar",

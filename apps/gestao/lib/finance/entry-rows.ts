@@ -18,7 +18,7 @@ export type LedgerRow = {
   reconciled?: boolean;
   /** IDs OFX (FITID) das linhas do extrato vinculadas; juntam o lançamento à movimentação do banco. */
   external_ids: string[];
-  /** Comprovantes anexados (entry_attachments); preenchido por fetchEntryPage. */
+  /** Anexos (entry_attachments); preenchido por fetchEntryPage. */
   attachment_count?: number;
   /** `para_revisar`: veio do registro rápido e ninguém conferiu ainda (049). */
   review_status?: string;

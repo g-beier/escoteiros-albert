@@ -184,8 +184,8 @@ export function EntryListProvider({
             <DialogHeader>
               <DialogTitle>Excluir lançamento?</DialogTitle>
               <DialogDescription>
-                O lançamento, todos os seus rateios e os comprovantes anexados serão excluídos. A exclusão fica
-                registrada na auditoria.
+                O lançamento, todos os seus rateios e os anexos serão excluídos. A exclusão fica registrada na
+                auditoria.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
