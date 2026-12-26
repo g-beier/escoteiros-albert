@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
     "/importar/contrato": ["./docs/importacao.md"],
     "/ajuda": HELP_CONTENT,
     "/ajuda/**": HELP_CONTENT,
+    // a busca do Início acha os artigos pelo título e pelo resumo
+    "/busca": HELP_CONTENT,
   },
   allowedDevOrigins: ["192.168.10.127", "127.0.0.1", "11.11.11.183"],
   // vários layouts raiz (um por módulo): o 404 de URL sem rota vem de app/global-not-found.tsx

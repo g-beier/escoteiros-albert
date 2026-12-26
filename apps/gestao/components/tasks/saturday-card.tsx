@@ -1,34 +1,28 @@
 import type { ReactNode } from "react";
-import { IconMapPin } from "@tabler/icons-react";
 import { Badge } from "@geas/ui/components/badge";
-import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { ListCard } from "@geas/ui/components/stat-card";
 import { MONTHS } from "@/lib/finance/export/period";
 import { ServiceSectionAvatar } from "@/components/tasks/service-section-avatar";
 import { BRANCH_COLORS, NO_COLOR } from "@/lib/associates/reports";
-import { bookingsHref } from "@/lib/tasks/bookings";
 import type { SaturdayAgenda } from "@/lib/tasks/home-agenda";
 
 type Attendance = { id: string; label: string | null; going: number; notGoing: number; unanswered: number };
 
 /**
- * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos, quem vai (previsão de presença) e o
- * atalho para reservar espaços. Quem não vê as Ações (`agenda` nula) tem só a previsão e o atalho.
+ * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos e quem vai (previsão de presença). Quem não
+ * vê as Ações (`agenda` nula) tem só a previsão.
  */
 export function SaturdayCard({
   date,
   today,
   agenda,
   attendance,
-  bookingCount,
 }: {
   date: string;
   today: string;
   agenda: SaturdayAgenda | null;
   attendance: Attendance[];
-  /** Só quantas: quem reservou o quê fica em /espacos. */
-  bookingCount: number;
 }) {
   const service = agenda?.serviceSection;
   return (
@@ -85,16 +79,6 @@ export function SaturdayCard({
             </Fact>
           </dl>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Link href={bookingsHref(date)} className={buttonVariants({ variant: "outline" })}>
-            <IconMapPin aria-hidden /> Reservar espaços
-          </Link>
-          {bookingCount > 0 && (
-            <span className="num text-xs text-muted-foreground">
-              {bookingCount} {bookingCount === 1 ? "reserva" : "reservas"}
-            </span>
-          )}
-        </div>
       </div>
     </ListCard>
   );

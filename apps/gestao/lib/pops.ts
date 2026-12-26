@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { normalizeSearch } from "@/lib/inventory/search";
 import { helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
 
 export { PROCEDURES_SECTION } from "@/lib/ajuda";
@@ -107,6 +108,20 @@ export function sortPops<T extends PopMeta>(pops: T[]): T[] {
       (a.code ?? "").localeCompare(b.code ?? "", "pt-BR", { numeric: true }) ||
       a.title.localeCompare(b.title, "pt-BR"),
   );
+}
+
+/** Busca do Início: artigos com todas as palavras (`searchTerms`) no título, código, seção ou resumo; os do título primeiro. */
+export function findHelpArticles<T extends PopMeta>(articles: T[], terms: string[]): T[] {
+  if (!terms.length) return [];
+  const has = (text: string) => {
+    const normalized = normalizeSearch(text);
+    return terms.every((term) => normalized.includes(term));
+  };
+  const title = (article: T) => `${article.code ?? ""} ${article.title}`;
+  const found = articles.filter((article) =>
+    has(`${title(article)} ${helpSectionLabel(helpSectionOf(article))} ${article.summary ?? ""}`),
+  );
+  return [...found.filter((article) => has(title(article))), ...found.filter((article) => !has(title(article)))];
 }
 
 type MdNode = { type: string; url?: string; children?: MdNode[] };

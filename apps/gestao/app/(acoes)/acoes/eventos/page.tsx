@@ -14,7 +14,8 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
-import { normalizeText } from "@/lib/text";
+import { searchTerms } from "@/lib/inventory/search";
+import { eventMatches } from "@/lib/tasks/search";
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
@@ -73,7 +74,7 @@ export default async function EventsPage({
     );
   }
   const query = typeof search.q === "string" ? search.q.trim() : "";
-  const terms = normalizeText(query).split(" ").filter(Boolean);
+  const terms = searchTerms(query);
   const requestedOrganizers = new Set(typeof search.orgao === "string" ? [search.orgao] : search.orgao);
   const organizerIds = ctx.organizers.filter(({ id }) => requestedOrganizers.has(id)).map(({ id }) => id);
   const from = isIsoDate(search.de) ? search.de : "";
@@ -109,11 +110,7 @@ export default async function EventsPage({
         if (!dates.some(({ startsOn, endsOn }) => (!from || (endsOn ?? startsOn) >= from) && (!to || startsOn <= to)))
           return false;
       }
-      if (!terms.length) return true;
-      const text = normalizeText(
-        [event.title, event.short, event.theme, event.location, ...event.parts.map((part) => part.location)].join(" "),
-      );
-      return terms.every((term) => text.includes(term));
+      return eventMatches(event, terms);
     })
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
     .map((e) => {

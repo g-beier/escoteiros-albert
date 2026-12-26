@@ -1,6 +1,6 @@
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
-import { bookingsData, pendingBookings } from "@/lib/server/tasks/bookings";
+import { pendingBookings } from "@/lib/server/tasks/bookings";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -272,9 +272,8 @@ export default async function Home({
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
   const saturday = nextSaturday(today);
-  const [{ pending: forecasts, saturday: saturdayAttendance }, saturdaySpaces, bookingRequests] = await Promise.all([
+  const [{ pending: forecasts, saturday: saturdayAttendance }, bookingRequests] = await Promise.all([
     homeForecasts(db, groupId, member.associateId, today, saturday),
-    bookingsData(db, groupId, { from: saturday, to: saturday }),
     member.tasks.canReview ? pendingBookings(db, groupId, today) : { count: 0, day: null },
   ]);
   // só o que é meu: a lista completa abre com o mesmo recorte
@@ -576,17 +575,6 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Busca geral: cada lado só para quem vê o módulo.
-  const searchScope = { materials: member.inventory.canRead, associates: member.associates.canRead };
-  const searchLabel =
-    searchScope.materials && searchScope.associates
-      ? "Buscar material ou associado"
-      : searchScope.materials
-        ? "Buscar material"
-        : searchScope.associates
-          ? "Buscar associado"
-          : null;
-
   // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
   const destinations = [
     { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
@@ -807,7 +795,7 @@ export default async function Home({
             <>
               {scopeTabs}
               <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
-                {searchLabel && <GlobalSearch label={searchLabel} className="min-w-0 flex-1 sm:max-w-xl" />}
+                <GlobalSearch className="min-w-0 flex-1 sm:max-w-xl" />
                 <CreateMenu links={createLinks} />
               </div>
             </>
@@ -919,7 +907,6 @@ export default async function Home({
                 today={today}
                 agenda={tasks?.saturday ?? null}
                 attendance={saturdayAttendance}
-                bookingCount={saturdaySpaces.bookings.length}
               />
             )}
             <ListCard
@@ -928,6 +915,7 @@ export default async function Home({
               description={`${shortDate(calendar[0].date)} a ${shortDate(calendar[calendar.length - 1].date)}`}
             >
               <HomeCalendar days={calendar} today={today} />
+              <FootLink href="/espacos">Reservar espaços</FootLink>
               <ForecastLink pending={forecasts} />
             </ListCard>
             {tasks && (
@@ -1124,18 +1112,20 @@ export default async function Home({
   );
 }
 
+/** Caminho no pé do calendário, em roxo. */
+const FootLink = ({ href, children }: { href: string; children: string }) => (
+  <Link
+    href={href}
+    className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11"
+  >
+    {children}
+    <IconArrowRight className="size-4 shrink-0" aria-hidden />
+  </Link>
+);
+
 /** Previsão de presença, no pé do calendário: faixa roxa com o que falta responder; em dia, só o caminho. */
 function ForecastLink({ pending }: { pending: PendingForecast[] }) {
-  if (pending.length === 0)
-    return (
-      <Link
-        href="/presenca"
-        className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11"
-      >
-        Previsão de presença
-        <IconArrowRight className="size-4 shrink-0" aria-hidden />
-      </Link>
-    );
+  if (pending.length === 0) return <FootLink href="/presenca">Previsão de presença</FootLink>;
   const shown = pending.slice(0, FORECASTS_SHOWN);
   return (
     <Link

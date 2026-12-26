@@ -1,7 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parsePop, helpHref, helpContentDirectory, renderPop, sortPops, HELP_SECTIONS, helpSectionOf } from "./pops";
+import {
+  findHelpArticles,
+  parsePop,
+  helpHref,
+  helpContentDirectory,
+  renderPop,
+  sortPops,
+  HELP_SECTIONS,
+  helpSectionOf,
+} from "./pops";
 import { helpArticlePath } from "./ajuda";
 
 const doc = (front: string, body = "Texto.") => `---\n${front}\n---\n${body}`;
@@ -24,6 +33,23 @@ describe("parsePop", () => {
     expect(() => parsePop("x", doc("title: T\nmodule: tesouraria"))).toThrow(/POP "x": module/);
     expect(() => parsePop("x", doc("title: T\nupdated: 4/12/2026"))).toThrow(/AAAA-MM-DD/);
     expect(() => parsePop("Com Espaço", doc("title: T"))).toThrow(/nome do arquivo/);
+  });
+});
+
+describe("findHelpArticles", () => {
+  const articles = [
+    parsePop("a", doc("title: Conciliar o mês\nsummary: Extrato do banco\nmodule: financeiro")),
+    parsePop("b", doc("title: Importar o extrato\nmodule: financeiro")),
+    parsePop("c", doc("title: Inscrição de jovens\ncode: POP 01")),
+  ];
+  const found = (...terms: string[]) => findHelpArticles(articles, terms).map(({ slug }) => slug);
+
+  it("procura no título, no resumo, na seção e no código; o título vem primeiro", () => {
+    expect(found("extrato")).toEqual(["b", "a"]);
+    expect(found("financeiro", "mes")).toEqual(["a"]);
+    expect(found("pop", "01")).toEqual(["c"]);
+    expect(found("extrato", "jovens")).toEqual([]);
+    expect(found()).toEqual([]);
   });
 });
 
