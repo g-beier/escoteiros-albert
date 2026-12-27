@@ -17,6 +17,8 @@ A frequência diz quem **foi**. Para dizer quem **pretende ir**, os adultos usam
 4. Para outra marca, como falta justificada, use os botões ao lado do nome ou arraste o nome: para a direita é presente, para a esquerda é falta.
 5. Toque em **Salvar**.
 
+![Chamada da Alcateia no celular, com dois presentes e uma falta.](imagens/frequencia-celular.webp "1. Escolha da seção. 2. Marca todos de uma vez. 3. Jovem desmarcado leva falta.")
+
 Sem sinal, a chamada fica guardada no aparelho e é enviada quando a internet voltar. Veja [como registrar pelo celular](../geral/registrar-pelo-celular.md).
 
 ## Lançar os jovens pelo computador
@@ -33,6 +35,8 @@ Sem sinal, a chamada fica guardada no aparelho e é enviada quando a internet vo
 | **–**  | `-`        | Não estava; não conta falta |
 
 Cada marca é salva na hora. O clique com o botão direito mostra as mesmas opções e **Limpar**.
+
+![Grade de frequência dos jovens, separada por seção, com as marcas de março e abril.](imagens/frequencia-jovens.webp "A célula com contorno está escolhida: digite a tecla ou use os botões do alto. O triângulo avisa de faltas seguidas.")
 
 ### Quando a seção não teve atividade
 
@@ -51,6 +55,8 @@ Abra [**Adultos**](/associados/frequencia/adultos). Primeiro inclua a atividade,
 3. Marque cada adulto com `S` (**SIM**), `N` (**NÃO**) ou `-` (**–**, não conta).
 
 Célula em branco quer dizer que ainda falta confirmar. O aviso **a confirmar** mostra só as atividades passadas com alguém sem marca.
+
+![Grade de frequência dos adultos, com uma linha por atividade e uma coluna por pessoa.](imagens/frequencia-adultos.webp "No Mutirão, falta confirmar duas pessoas.")
 
 Para mudar o dia, clique com o botão direito na data e escolha **Mudar a data…**. As marcas e as respostas da previsão vão junto. Se a atividade for um evento, ele também muda de data nas Ações.
 

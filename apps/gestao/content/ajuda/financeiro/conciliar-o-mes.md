@@ -36,6 +36,8 @@ mesmo do extrato. Quando a tela diz **O período fecha com o extrato**, o mês d
    - Se o Gestão avisar que **o arquivo parece ser de outro banco**, confira se escolheu a conta certa.
 4. No rodapé, confira a frase “Entram N linhas em …” e clique em **Importar N linhas**.
 
+![Conferência de um extrato com duas linhas novas e duas já importadas.](imagens/extrato-conferencia.webp "Duas linhas entram e duas são puladas. O saldo encaixa com o da conta.")
+
 Depois de importar, a tela abre a conciliação no período do arquivo.
 
 ### 2. Conciliar
@@ -53,6 +55,8 @@ Depois de importar, a tela abre a conciliação no período do arquivo.
      repetida)? No **⋯** da linha, **Ignorar…**.
    - O lançamento não passa pelo banco (dinheiro, por exemplo)? No **⋯** dele, **Não passa pelo banco**.
 4. Lançamentos **Sem conta (A definir)** podem ser vinculados a qualquer conta: ao vincular, passam para ela.
+
+![Conciliação do mês, com a situação do período, as sugestões e o que sobrou em duas colunas.](imagens/extrato-conciliar.webp "1. Quanto falta para fechar. 2. Aceita os pares do mesmo dia. 3. Linha do extrato sem lançamento; use Criar lançamento.")
 
 ### 3. Fechar o mês
 

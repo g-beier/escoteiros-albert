@@ -17,6 +17,8 @@ O Gestão guarda só a **situação** do item. O documento e os dados pessoais c
 
 A célula cinza quer dizer que o item não se aplica àquela pessoa.
 
+![Grade do Controle de dados, com uma linha por jovem e as colunas separadas por diretoria.](imagens/controle-grade.webp "1. Aviso de pendências. 2. Faixa da diretoria, que recolhe as colunas. 3. Ficha médica com a validade vencida.")
+
 ## Atualizar uma situação
 
 1. Clique na célula.
@@ -25,6 +27,8 @@ A célula cinza quer dizer que o item não se aplica àquela pessoa.
 4. Se precisar, escreva uma **Observação (opcional)** e clique em **Salvar situação**.
 
 Quando a validade passa, o item aparece como **Desatualizado**. **Apagar situação** deixa a célula sem registro.
+
+![Formulário da ficha médica de um jovem, com situação, data, validade e observação.](imagens/controle-celula.webp "A ficha venceu em 08/11/2026. Ao trocar a data, a validade é calculada de novo.")
 
 ## Preencher uma coluna inteira
 

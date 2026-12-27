@@ -12,4 +12,8 @@ Neste tutorial, você vai localizar um associado e entender de onde vem o tempo 
 3. Na **Linha do tempo**, localize a promessa pelo ano. Depois, em **Períodos**, encontre o intervalo que contém a data da promessa ou o primeiro que começa depois dela. Esse é o ponto a partir do qual existe atividade registrada para contar.
 4. Em **Estrelas de atividade**, confira a data, o ramo e a situação de uma estrela. Se ainda não houver uma estrela conquistada e houver uma previsão, confira **Próxima estrela** no cabeçalho.
 
+![Linhas do tempo do grupo, com uma faixa colorida por pessoa e a contagem de estrelas.](imagens/vida-faixas.webp "Cada cor é um ramo. O traço preto é hoje, e o trecho mais claro no começo é o tempo antes da promessa.")
+
+![Linha do tempo de uma jovem, com promessa, resumo da atividade e os anos em sequência.](imagens/vida-pessoa.webp "O cabeçalho resume. Abaixo, a contagem começa na promessa, em 15/08/2020, e a primeira estrela vem um ano depois.")
+
 Ao final, você consegue explicar como a data da promessa e os períodos registrados sustentam a contagem exibida. Se você tiver permissão de edição e um cadastro de treinamento, siga para [completar a linha do tempo](completar-historico-escoteiro.md).

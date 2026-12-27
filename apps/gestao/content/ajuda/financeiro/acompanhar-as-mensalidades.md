@@ -17,6 +17,10 @@ O dinheiro entra por um lançamento. A grade só mostra a situação do mês.
 
 A escolha é salva na hora.
 
+![Grade de mensalidades, com uma linha por jovem e uma coluna por mês.](imagens/mensalidades-grade.webp "1. Tracejado, pagamento a confirmar. 2. Mês atrasado.")
+
+![Situação da mensalidade de abril, com o pagamento encontrado já marcado.](imagens/mensalidades-situacao.webp "O pagamento de abril já vem marcado. Confira e escolha Pago.")
+
 ## Escolher a situação do mês
 
 | Situação     | Quando usar                                                                      |

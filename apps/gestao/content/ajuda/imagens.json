@@ -2,22 +2,14 @@
   "acoes/acompanhamento-celula.webp": {
     "width": 855,
     "height": 430,
-    "hash": "474a01f97b",
-    "sources": [
-      "components/tasks/task-card.tsx",
-      "components/tasks/check-grid.tsx",
-      "components/tasks/month-board.tsx"
-    ]
+    "hash": "42ac619f6e",
+    "sources": ["components/tasks/task-card.tsx", "components/tasks/check-grid.tsx", "components/tasks/month-board.tsx"]
   },
   "acoes/acompanhamento-pendencias.webp": {
     "width": 852,
     "height": 388,
     "hash": "38a2e0cb24",
-    "sources": [
-      "components/tasks/task-card.tsx",
-      "components/tasks/check-grid.tsx",
-      "components/tasks/month-board.tsx"
-    ]
+    "sources": ["components/tasks/task-card.tsx", "components/tasks/check-grid.tsx", "components/tasks/month-board.tsx"]
   },
   "acoes/calendario-acoes-do-mes.webp": {
     "width": 894,
@@ -33,7 +25,7 @@
   "acoes/calendario-cartao.webp": {
     "width": 392,
     "height": 315,
-    "hash": "e29601614e",
+    "hash": "1284d95fbd",
     "sources": [
       "components/tasks/timeline.tsx",
       "components/tasks/timeline-",
@@ -52,31 +44,136 @@
       "lib/tasks/timeline.ts"
     ]
   },
+  "associados/controle-celula.webp": {
+    "width": 576,
+    "height": 245,
+    "hash": "e75a2deadb",
+    "sources": ["components/associates/control-matrix.tsx", "components/associates/control-status-dialog.tsx"]
+  },
+  "associados/controle-grade.webp": {
+    "width": 996,
+    "height": 401,
+    "hash": "d561263bfa",
+    "sources": ["components/associates/control-matrix.tsx", "components/associates/control-status-dialog.tsx"]
+  },
+  "associados/formacao-previsao.webp": {
+    "width": 990,
+    "height": 273,
+    "hash": "09d5c70954",
+    "sources": ["components/associates/training/", "app/(associados)/associados/formacao/"]
+  },
+  "associados/formacao-trilha.webp": {
+    "width": 563,
+    "height": 117,
+    "hash": "33386769f9",
+    "sources": ["components/associates/training/", "app/(associados)/associados/formacao/"]
+  },
+  "associados/frequencia-adultos.webp": {
+    "width": 683,
+    "height": 220,
+    "hash": "15efc14b08",
+    "sources": ["components/associates/attendance/", "app/(associados)/associados/frequencia/"]
+  },
+  "associados/frequencia-celular.webp": {
+    "width": 382,
+    "height": 529,
+    "hash": "c724b8cbab",
+    "sources": ["components/associates/attendance/", "app/(gestao)/rapido/frequencia/"]
+  },
+  "associados/frequencia-jovens.webp": {
+    "width": 974,
+    "height": 544,
+    "hash": "ec18858440",
+    "sources": ["components/associates/attendance/", "app/(associados)/associados/frequencia/"]
+  },
+  "associados/vida-faixas.webp": {
+    "width": 1238,
+    "height": 370,
+    "hash": "bc9302f80a",
+    "sources": ["components/associates/life/", "app/(associados)/associados/vida-escoteira/"]
+  },
+  "associados/vida-pessoa.webp": {
+    "width": 992,
+    "height": 761,
+    "hash": "08ca709ea1",
+    "sources": ["components/associates/life/", "app/(associados)/associados/vida-escoteira/"]
+  },
+  "financeiro/extrato-conciliar.webp": {
+    "width": 1200,
+    "height": 622,
+    "hash": "2b5a5fc185",
+    "sources": ["components/finance/reconciliation/", "components/finance/import/"]
+  },
+  "financeiro/extrato-conferencia.webp": {
+    "width": 992,
+    "height": 547,
+    "hash": "d6c240d33c",
+    "sources": ["components/finance/reconciliation/", "components/finance/import/"]
+  },
+  "financeiro/lancamento-divida.webp": {
+    "width": 950,
+    "height": 118,
+    "hash": "9eb847c5d2",
+    "sources": ["components/finance/entries/", "app/(financeiro)/financeiro/lancamentos/novo/"]
+  },
+  "financeiro/lancamento-rateio.webp": {
+    "width": 950,
+    "height": 548,
+    "hash": "d5d4de6d96",
+    "sources": ["components/finance/entries/", "app/(financeiro)/financeiro/lancamentos/novo/"]
+  },
+  "financeiro/mensalidades-grade.webp": {
+    "width": 992,
+    "height": 462,
+    "hash": "a6ca8947bc",
+    "sources": ["components/finance/fees/"]
+  },
+  "financeiro/mensalidades-situacao.webp": {
+    "width": 320,
+    "height": 372,
+    "hash": "b4bcc6d1ea",
+    "sources": ["components/finance/fees/"]
+  },
   "geral/espacos-formulario.webp": {
     "width": 376,
     "height": 439,
     "hash": "e3ed48ed4c",
-    "sources": [
-      "components/bookings/",
-      "app/(gestao)/espacos/"
-    ]
+    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
   },
   "geral/espacos-horario.webp": {
     "width": 552,
     "height": 505,
     "hash": "3df85999b5",
-    "sources": [
-      "components/bookings/",
-      "app/(gestao)/espacos/"
-    ]
+    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
   },
   "geral/espacos-pedido.webp": {
     "width": 500,
     "height": 601,
     "hash": "4942bbf5d4",
-    "sources": [
-      "components/bookings/",
-      "app/(gestao)/espacos/"
-    ]
+    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
+  },
+  "geral/rapido-fila.webp": {
+    "width": 390,
+    "height": 244,
+    "hash": "0e018e7755",
+    "sources": ["app/(gestao)/rapido/", "components/shell/offline-queue.tsx"]
+  },
+  "geral/rapido-menu.webp": {
+    "width": 390,
+    "height": 583,
+    "hash": "53febd8f24",
+    "sources": ["app/(gestao)/rapido/", "components/shell/offline-queue.tsx"]
+  },
+  "inventario/lote-contagem.webp": {
+    "width": 576,
+    "height": 403,
+    "hash": "59bd59f223",
+    "sources": ["components/inventory/materials/", "app/(inventario)/inventario/materiais/"]
+  },
+  "inventario/lote-menu.webp": {
+    "width": 217,
+    "height": 243,
+    "hash": "36779c36a9",
+    "sources": ["components/inventory/materials/", "app/(inventario)/inventario/materiais/"]
   }
 }

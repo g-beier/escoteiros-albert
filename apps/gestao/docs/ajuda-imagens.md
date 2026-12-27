@@ -39,10 +39,10 @@ Sugestão: já tem imagens.
 
 ### [Como registrar pelo celular, mesmo sem internet](../content/ajuda/geral/registrar-pelo-celular.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Menu do Registro rápido
-- [ ] Fila sem internet
+- [x] Menu do Registro rápido
+- [x] Fila sem internet
 - [ ] Outra: 
 
 ### [Como dar, mudar ou tirar o acesso de uma pessoa](../content/ajuda/geral/dar-acesso-a-uma-pessoa.md)
@@ -159,10 +159,10 @@ Sugestão: não precisa.
 
 ### [Consulte uma trajetória escoteira](../content/ajuda/associados/consultar-trajetoria-escoteira.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Faixas do grupo
-- [ ] Linha do tempo de uma pessoa
+- [x] Faixas do grupo
+- [x] Linha do tempo de uma pessoa
 - [ ] Outra: 
 
 ### [Complete uma linha do tempo escoteira](../content/ajuda/associados/completar-historico-escoteiro.md)
@@ -213,27 +213,27 @@ Sugestão: não precisa.
 
 ### [Plano de formação de adultos](../content/ajuda/associados/plano-de-formacao.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Trilha de bolinhas
-- [ ] Previsão com Inscrito e Realizado
+- [x] Trilha de bolinhas
+- [x] Previsão com Inscrito e Realizado
 - [ ] Outra: 
 
 ### [Lançar a frequência](../content/ajuda/associados/lancar-a-frequencia.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Chamada no celular
-- [ ] Grade dos jovens
-- [ ] Grade dos adultos
+- [x] Chamada no celular
+- [x] Grade dos jovens
+- [x] Grade dos adultos
 - [ ] Outra: 
 
 ### [Acompanhar o Controle de dados](../content/ajuda/associados/acompanhar-o-controle-de-dados.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Grade com diretorias recolhidas
-- [ ] Célula aberta
+- [x] Grade com diretorias recolhidas
+- [x] Célula aberta
 - [ ] Outra: 
 
 ### [Organizar seções e equipes](../content/ajuda/associados/organizar-secoes-e-equipes.md)
@@ -259,10 +259,10 @@ Sugestão: não precisa.
 
 ### [Registrar um lançamento](../content/ajuda/financeiro/registrar-um-lancamento.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Rateio com "Valores conferem"
-- [ ] Linha de dívida
+- [x] Rateio com "Valores conferem"
+- [x] Linha de dívida
 - [ ] Outra: 
 
 ### [Sinalizar um lançamento para revisar](../content/ajuda/financeiro/sinalizar-lancamento-para-revisar.md)
@@ -273,19 +273,19 @@ Sugestão: não precisa.
 
 ### [Importar e conciliar o extrato do mês](../content/ajuda/financeiro/conciliar-o-mes.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Conferência do extrato
-- [ ] Duas colunas e Vincular
+- [x] Conferência do extrato
+- [x] Duas colunas e Vincular
 - [ ] Faixa "fecha com o extrato"
 - [ ] Outra: 
 
 ### [Acompanhar as mensalidades](../content/ajuda/financeiro/acompanhar-as-mensalidades.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Grade com mês tracejado
-- [ ] Menu da situação
+- [x] Grade com mês tracejado
+- [x] Menu da situação
 - [ ] Outra: 
 
 ### [Cobrar e receber uma dívida](../content/ajuda/financeiro/cobrar-e-receber-uma-divida.md)
@@ -344,10 +344,10 @@ Sugestão: uma basta.
 
 ### [Como registrar retiradas, baixas e correções](../content/ajuda/inventario/registrar-saida-de-material.md)
 
-Sugestão: ajudaria muito.
+Sugestão: já tem imagens.
 
-- [ ] Menu do lote
-- [ ] Corrigir contagem
+- [x] Menu do lote
+- [x] Corrigir contagem
 - [ ] Outra: 
 
 ### [Como registrar vendas da Lojinha](../content/ajuda/inventario/registrar-venda-da-lojinha.md)

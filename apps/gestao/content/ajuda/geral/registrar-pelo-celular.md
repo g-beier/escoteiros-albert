@@ -24,6 +24,8 @@ O ícone abre direto no Registro rápido.
 
 Para retirar um material, busque-o no alto da tela e toque em **Retirar**.
 
+![Tela do Registro rápido no celular, com a busca e a lista do que registrar.](imagens/rapido-menu.webp "1. Abre o Registro rápido de qualquer tela. 2. Busca de materiais e associados.")
+
 ## Antes de ir a um lugar sem sinal
 
 1. Ainda com internet, abra o Registro rápido.
@@ -45,5 +47,7 @@ Toque em **na fila** para ver cada registro. Se algum não foi aceito, leia o mo
 - **Tentar de novo:** envia outra vez.
 - **Enviar por cima:** aparece quando outra pessoa mudou o mesmo registro. O seu substitui o dela; confira antes.
 - **Descartar:** apaga o registro da fila. O que foi digitado se perde.
+
+![Fila aberta no celular, com uma chamada esperando conexão.](imagens/rapido-fila.webp "A chamada da Alcateia vai ser enviada quando a internet voltar.")
 
 Use o mesmo aparelho e a mesma conta: a fila não aparece em outro celular.

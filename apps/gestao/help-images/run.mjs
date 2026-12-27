@@ -45,7 +45,8 @@ try {
   await server.end();
   if (run("node", ["scripts/db.mjs", "init"]) !== 0) throw new Error("Não deu para criar o banco das imagens.");
   const sql = connect(DATABASE);
-  await sql.unsafe(readFileSync(resolve(root, "help-images/seed.sql"), "utf8"));
+  for (const file of ["seed.sql", "seed-modulos.sql"])
+    await sql.unsafe(readFileSync(resolve(root, "help-images", file), "utf8"));
   await sql.end();
   const guides = process.argv.slice(2);
   status = run("npx", [

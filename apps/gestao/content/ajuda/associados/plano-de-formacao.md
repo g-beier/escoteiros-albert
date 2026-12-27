@@ -19,6 +19,8 @@ Na situação, "nível PRE - curso INT" quer dizer nível Preliminar concluído 
 
 Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo tem uma trilha de bolinhas, do início ao último nível. Clique na bolinha até onde a pessoa chegou; as anteriores são marcadas junto.
 
+![Trilha de bolinhas da linha Escotista, ramo Escoteiro, marcada até o curso Avançado.](imagens/formacao-trilha.webp "Nível Intermediário concluído e curso Avançado feito: falta concluir o nível Avançado.")
+
 Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
 
 Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
@@ -46,6 +48,8 @@ O **?** ao lado do nome mostra os cursos, com data, local e prazo das inscriçõ
 1. **Inscrito**, quando a inscrição foi feita. A caixa fica cinza quando não há curso.
 2. **Realizado**, quando aconteceu. Para desfazer, clique de novo.
 3. **Não realizado…**, no menu da linha, com o motivo.
+
+![Previsão de formação do ano, agrupada por mês, com as caixas Inscrito e Realizado.](imagens/formacao-previsao.webp "1. Inscrito, já marcado. 2. Realizado, a marcar depois do curso. A caixa cinza é de quem ainda não tem curso.")
 
 A situação formativa não muda sozinha. Depois de marcar, use **Atualizar formação…** para abrir a trilha e as necessidades da pessoa. Fazer o curso de um nível não conclui o nível: a necessidade continua, agora como a conclusão dele.
 
