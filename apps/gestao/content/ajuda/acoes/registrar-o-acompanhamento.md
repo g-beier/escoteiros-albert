@@ -18,6 +18,8 @@ O Colaborador marca as ações pelas quais responde, diretamente ou por uma áre
 4. Se quiser, preencha **Feita em** e **Observação**.
 5. Clique em **Fechar**. A marca é salva sozinha.
 
+![Célula de abril aberta no acompanhamento de um evento, com as marcas, a data e a observação.](imagens/acompanhamento-celula.webp "1. Escolha a marca. 2. Informe a data, se quiser. 3. Feche: já está salvo.")
+
 No [Calendário](ler-o-calendario.md), clique no evento e em **Acompanhar ação**, ou direto numa das **Ações do mês**, para marcar sem sair da tela.
 
 Para apagar a marca, a data e a observação, clique em **Limpar**.
@@ -33,6 +35,8 @@ Informe a data futura em **Feita em**. A marca fica prevista. Quando o dia chega
 - **Atrasada**: o prazo passou e a ação não foi feita.
 - **Mês sem marca**: falta marcar um mês que já passou.
 - **Em aberto desde…**: não foi feita no mês previsto e continua aparecendo até ser feita.
+
+![Ações de uma área no Acompanhamento, com as etiquetas Atrasada, Mês sem marca e Em aberto desde fevereiro.](imagens/acompanhamento-pendencias.webp "As três etiquetas, ao lado do nome da ação.")
 
 Para ver todas as atrasadas do ano, abra [**Ações**](/acoes/lista) e escolha **Atrasada** em **Situação**.
 

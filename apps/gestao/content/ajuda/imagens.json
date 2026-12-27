@@ -1,0 +1,82 @@
+{
+  "acoes/acompanhamento-celula.webp": {
+    "width": 855,
+    "height": 430,
+    "hash": "474a01f97b",
+    "sources": [
+      "components/tasks/task-card.tsx",
+      "components/tasks/check-grid.tsx",
+      "components/tasks/month-board.tsx"
+    ]
+  },
+  "acoes/acompanhamento-pendencias.webp": {
+    "width": 852,
+    "height": 388,
+    "hash": "38a2e0cb24",
+    "sources": [
+      "components/tasks/task-card.tsx",
+      "components/tasks/check-grid.tsx",
+      "components/tasks/month-board.tsx"
+    ]
+  },
+  "acoes/calendario-acoes-do-mes.webp": {
+    "width": 894,
+    "height": 145,
+    "hash": "6f0c9bbed6",
+    "sources": [
+      "components/tasks/timeline.tsx",
+      "components/tasks/timeline-",
+      "app/(acoes)/acoes/calendario/",
+      "lib/tasks/timeline.ts"
+    ]
+  },
+  "acoes/calendario-cartao.webp": {
+    "width": 392,
+    "height": 315,
+    "hash": "e29601614e",
+    "sources": [
+      "components/tasks/timeline.tsx",
+      "components/tasks/timeline-",
+      "app/(acoes)/acoes/calendario/",
+      "lib/tasks/timeline.ts"
+    ]
+  },
+  "acoes/calendario-desenhos.webp": {
+    "width": 916,
+    "height": 223,
+    "hash": "b74803b03b",
+    "sources": [
+      "components/tasks/timeline.tsx",
+      "components/tasks/timeline-",
+      "app/(acoes)/acoes/calendario/",
+      "lib/tasks/timeline.ts"
+    ]
+  },
+  "geral/espacos-formulario.webp": {
+    "width": 376,
+    "height": 439,
+    "hash": "e3ed48ed4c",
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
+  },
+  "geral/espacos-horario.webp": {
+    "width": 552,
+    "height": 505,
+    "hash": "3df85999b5",
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
+  },
+  "geral/espacos-pedido.webp": {
+    "width": 500,
+    "height": 601,
+    "hash": "4942bbf5d4",
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
+  }
+}

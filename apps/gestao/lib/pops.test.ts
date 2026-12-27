@@ -5,6 +5,7 @@ import {
   findHelpArticles,
   parsePop,
   helpHref,
+  helpImageKey,
   helpContentDirectory,
   renderPop,
   sortPops,
@@ -12,6 +13,7 @@ import {
   helpSectionOf,
 } from "./pops";
 import { helpArticlePath } from "./ajuda";
+import helpImages from "@/content/ajuda/imagens.json";
 
 const doc = (front: string, body = "Texto.") => `---\n${front}\n---\n${body}`;
 
@@ -144,4 +146,48 @@ it("todos os artigos da Ajuda e seus links são válidos", () => {
       else expect(target, `${pop.slug} → ${target}`).not.toMatch(/\.md$/);
     }
   }
+});
+
+describe("imagens dos guias", () => {
+  const images = { "acoes/tela.webp": { width: 300, height: 200, hash: "abc", sources: [] } };
+
+  it("vira figura com legenda, tamanho e endereço da rota com sessão", () => {
+    const { html } = renderPop('![Tela com um evento.](imagens/tela.webp "Um evento.")', "acoes", images);
+    expect(html).toContain('<figure class="geas-prose__figure" style="max-width:300px">');
+    expect(html).toContain(
+      'src="/ajuda/imagens/acoes/tela.webp?v=abc" alt="Tela com um evento." width="300" height="200"',
+    );
+    expect(html).toContain("<figcaption>Um evento.</figcaption>");
+  });
+
+  it("não mostra imagem fora do catálogo nem de outro endereço", () => {
+    for (const url of ["imagens/outra.webp", "../geral/imagens/tela.webp", "https://example.org/tela.webp"])
+      expect(renderPop(`![x](${url})`, "acoes", images).html).not.toContain("<img");
+  });
+
+  // conferência leve, sem abrir navegador: quem refaz as imagens é `npm run ajuda:imagens`
+  it("artigos, catálogo e arquivos batem", () => {
+    const dir = path.join(__dirname, "..", "content", "ajuda");
+    const used = new Set<string>();
+    for (const section of HELP_SECTIONS.filter((s) => s !== "procedimentos"))
+      for (const name of fs.readdirSync(path.join(dir, section)).filter((file) => file.endsWith(".md")))
+        for (const [, alt, url] of fs
+          .readFileSync(path.join(dir, section, name), "utf8")
+          .matchAll(/!\[([^\]]*)\]\(([^\s)]+)/g)) {
+          const key = helpImageKey(url, section);
+          expect(alt.trim(), `${name}: ${url} sem descrição`).not.toBe("");
+          expect(key && key in helpImages, `${name}: ${url} fora do catálogo`).toBe(true);
+          used.add(key!);
+        }
+    expect([...used].sort()).toEqual(Object.keys(helpImages).sort());
+    for (const [key, { sources }] of Object.entries(helpImages)) {
+      const file = path.join(dir, key.replace("/", "/imagens/"));
+      expect(fs.statSync(file).size, `${key} passa de 150 KB`).toBeLessThan(150 * 1024);
+      for (const source of sources)
+        expect(
+          fs.existsSync(path.join(__dirname, "..", source)) || source.endsWith("timeline-"),
+          `${key}: ${source}`,
+        ).toBe(true);
+    }
+  });
 });

@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { normalizeSearch } from "@/lib/inventory/search";
-import { helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
+import { HELP_PATH, helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
 
 export { PROCEDURES_SECTION } from "@/lib/ajuda";
 import { parse as parseYaml } from "yaml";
@@ -152,6 +152,19 @@ function rewriteLinks(section: HelpSection) {
   };
 }
 
+/**
+ * Imagens dos guias (`content/ajuda/<módulo>/imagens/*.webp`), geradas por `npm run ajuda:imagens` com dados fictícios. O
+ * catálogo `content/ajuda/imagens.json` tem a chave "<módulo>/<arquivo>.webp" e, em `sources`, as telas fotografadas.
+ */
+export type HelpImage = { width: number; height: number; hash: string; sources: string[] };
+export type HelpImages = Record<string, HelpImage>;
+
+/** Chave do catálogo para o endereço escrito no Markdown ("imagens/x.webp"); nula para qualquer outro endereço. */
+export function helpImageKey(url: string, section: HelpSection): string | null {
+  const match = /^imagens\/([a-z0-9]+(?:-[a-z0-9]+)*\.webp)$/.exec(url);
+  return match && section !== PROCEDURES_SECTION ? `${section}/${match[1]}` : null;
+}
+
 export type PopTocItem = { id: string; text: string; depth: 2 | 3 };
 
 type HastNode = {
@@ -182,7 +195,47 @@ export function headingId(text: string): string {
  * índice" antes de cada seção a partir da segunda (só no celular, pelo CSS) e caixas do checklist só desenhadas
  * (o `<input disabled>` do GFM era lido como "caixa de seleção indisponível" e não marcava nada).
  */
-function decorate(toc: PopTocItem[]) {
+function figureOf(node: HastNode, section: HelpSection, images: HelpImages): HastNode | null | undefined {
+  const [image, ...others] = node.tagName === "p" ? (node.children ?? []) : [];
+  if (image?.tagName !== "img" || others.length) return undefined;
+  const key = helpImageKey(String(image.properties?.src ?? ""), section);
+  const data = key ? images[key] : undefined;
+  if (!data) return null;
+  const src = `${HELP_PATH}/imagens/${key}?v=${data.hash}`;
+  const caption = image.properties?.title;
+  return {
+    type: "element",
+    tagName: "figure",
+    properties: { className: ["geas-prose__figure"], style: `max-width:${data.width}px` },
+    children: [
+      {
+        type: "element",
+        tagName: "a",
+        properties: { href: src, title: "Ampliar", ariaHasPopup: "dialog" },
+        children: [
+          {
+            type: "element",
+            tagName: "img",
+            properties: { src, alt: image.properties?.alt, width: data.width, height: data.height, loading: "lazy" },
+            children: [],
+          },
+        ],
+      },
+      ...(caption
+        ? [
+            {
+              type: "element",
+              tagName: "figcaption",
+              properties: {},
+              children: [{ type: "text", value: String(caption) }],
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
+function decorate(toc: PopTocItem[], section: HelpSection, images: HelpImages) {
   return (tree: HastNode) => {
     const used = new Map<string, number>();
     const visit = (node: HastNode) => {
@@ -190,6 +243,12 @@ function decorate(toc: PopTocItem[]) {
       if (!children) return;
       const next: HastNode[] = [];
       for (const child of children) {
+        // imagem sozinha no parágrafo vira figura; fora do catálogo não aparece (lib/pops.test.ts acusa)
+        const figure = figureOf(child, section, images);
+        if (figure !== undefined) {
+          if (figure) next.push(figure);
+          continue;
+        }
         if (child.type === "element" && (child.tagName === "h2" || child.tagName === "h3")) {
           const text = hastText(child).trim();
           const base = headingId(text);
@@ -240,6 +299,7 @@ function decorate(toc: PopTocItem[]) {
 export function renderPop(
   body: string,
   section: HelpSection = PROCEDURES_SECTION,
+  images: HelpImages = {},
 ): { html: string; toc: PopTocItem[] } {
   const toc: PopTocItem[] = [];
   const html = String(
@@ -248,7 +308,7 @@ export function renderPop(
       .use(remarkGfm)
       .use(rewriteLinks, section)
       .use(remarkRehype)
-      .use(() => decorate(toc))
+      .use(() => decorate(toc, section, images))
       .use(rehypeStringify)
       .processSync(body),
   );
