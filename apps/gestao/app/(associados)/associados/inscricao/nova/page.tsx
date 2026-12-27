@@ -22,7 +22,7 @@ export default async function NewEnrollmentPage() {
     people(db, groupId),
     quarantinedNames(db, groupId),
     listRelatives(db, groupId),
-    member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+    member.can("controle:editar") ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
   ]);
   return (
     <div className="shell">
@@ -44,7 +44,7 @@ export default async function NewEnrollmentPage() {
           people={everyone}
           quarantined={quarantined}
           relatives={relatives}
-          canEditControl={member.associates.canReview}
+          canEditControl={member.can("controle:editar")}
           editors={editors}
         />
       </PageBody>

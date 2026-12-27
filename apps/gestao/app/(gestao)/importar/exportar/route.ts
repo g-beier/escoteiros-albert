@@ -13,7 +13,7 @@ export async function GET() {
   const member = await memberOrError();
   if ("error" in member) return new Response(member.error, { status: 403 });
   const kinds = EXPORTABLE.filter((kind) => canExport(member, fileSpec(kind).module));
-  if (!kinds.length) return new Response("Sem acesso a nenhum módulo.", { status: 403 });
+  if (!kinds.length) return new Response("Você não tem permissão para exportar dados.", { status: 403 });
   const source = new ExportSource(member.db, member.groupId);
   const files: Record<string, Uint8Array> = {};
   for (const kind of kinds) files[fileSpec(kind).file] = strToU8(await exportCsv(source, kind));

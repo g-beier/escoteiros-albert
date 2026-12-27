@@ -1,11 +1,17 @@
 # Permissões por escopo: proposta
 
-Situação: proposta, nada implementado. Quando for aprovada, substitui a seção 1 de `plano-go-live.md`.
+Situação: aprovada em 2026-12-27, etapa 1 feita. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
+
+O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
 Já decidido (2026-12-27):
 
 - Os modelos só preenchem as caixas. Cada pessoa tem a própria lista.
 - Dar acesso é uma permissão única, `usuarios:gerenciar`.
+- O escotista pode ver as fichas só da própria seção (`associados:ver-minha-secao`).
+- Quem só consulta o Financeiro não vê nomes de associados em Mensalidades.
+- Importar e exportar dados exigem permissão própria, inclusive as planilhas do Financeiro.
+- A Comissão Fiscal só consulta.
 
 ## O que a análise das telas mostrou
 
@@ -13,27 +19,27 @@ Foram percorridas as telas, as ações e as funções do banco. O problema é ma
 
 ### Dados que aparecem para quem não deveria
 
-| Onde | O que acontece hoje |
-| --- | --- |
-| Devedores | Esconde os nomes de quem tem Consulta e mostra "Devedor 3" |
-| Resumo do Financeiro e Mensalidades | Mostram **com nome** quem está com a mensalidade atrasada, para a mesma Consulta |
-| Lançamento que gerou uma dívida | O banco entrega o associado da dívida à Consulta |
-| Exportar | A tela só abre para quem importa, mas o endereço entrega à Consulta o ZIP com tudo o que ela lê: pessoas, familiares e dívidas **com nome** |
-| Lançamento conciliado | Mostra à Consulta o CPF ou CNPJ de quem pagou, vindo do extrato |
-| Cadastro, no banco | Quem lê o Financeiro lê a tabela inteira de associados: nascimento, apelido e observações |
+| Onde                                | O que acontece hoje                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Devedores                           | Esconde os nomes de quem tem Consulta e mostra "Devedor 3"                                                                                  |
+| Resumo do Financeiro e Mensalidades | Mostram **com nome** quem está com a mensalidade atrasada, para a mesma Consulta                                                            |
+| Lançamento que gerou uma dívida     | O banco entrega o associado da dívida à Consulta                                                                                            |
+| Exportar                            | A tela só abre para quem importa, mas o endereço entrega à Consulta o ZIP com tudo o que ela lê: pessoas, familiares e dívidas **com nome** |
+| Lançamento conciliado               | Mostra à Consulta o CPF ou CNPJ de quem pagou, vindo do extrato                                                                             |
+| Cadastro, no banco                  | Quem lê o Financeiro lê a tabela inteira de associados: nascimento, apelido e observações                                                   |
 
 O nome escondido em Devedores, portanto, não protege: a mesma pessoa o encontra em outras telas.
 
 ### Fluxos que param no meio
 
-| Fluxo | Onde para |
-| --- | --- |
-| **Controle de dados** | A tela e a Ajuda deixam o Colaborador marcar, mas o banco recusa: `control_status_set` exige Editor. Limpar a marca funciona. É um bug, confirmado em teste |
-| **Inscrição de jovem** | O Colaborador começa, mas os itens de controle pedem Editor e o pagamento pede o Financeiro |
-| **Desligamento** | O Colaborador desliga, mas só o Editor marca os acessos removidos |
-| **Reservar espaço ou responder presença** | Não exigem módulo nenhum, mas quem fica sem módulo sai do grupo. O chefe precisa ganhar Consulta em algo só para continuar entrando |
-| **Chefe de seção** | O Início mostra avisos dos jovens da seção dele. Para abrir a ficha de um, precisa ler o cadastro do grupo inteiro |
-| **Curso ou evento na frequência** | Lançar a data é do Associados; criar ou mudar o evento é das Ações |
+| Fluxo                                     | Onde para                                                                                                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Controle de dados**                     | A tela e a Ajuda deixam o Colaborador marcar, mas o banco recusa: `control_status_set` exige Editor. Limpar a marca funciona. É um bug, confirmado em teste |
+| **Inscrição de jovem**                    | O Colaborador começa, mas os itens de controle pedem Editor e o pagamento pede o Financeiro                                                                 |
+| **Desligamento**                          | O Colaborador desliga, mas só o Editor marca os acessos removidos                                                                                           |
+| **Reservar espaço ou responder presença** | Não exigem módulo nenhum, mas quem fica sem módulo sai do grupo. O chefe precisa ganhar Consulta em algo só para continuar entrando                         |
+| **Chefe de seção**                        | O Início mostra avisos dos jovens da seção dele. Para abrir a ficha de um, precisa ler o cadastro do grupo inteiro                                          |
+| **Curso ou evento na frequência**         | Lançar a data é do Associados; criar ou mudar o evento é das Ações                                                                                          |
 
 ### Tarefas de pessoas diferentes no mesmo nível
 
@@ -66,31 +72,31 @@ Ficar sem permissões deixa de tirar a pessoa do grupo. Remover o acesso passa a
 
 ### Financeiro
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `financeiro:ver-resumo` | Saldos, totais por rubrica e realizado, sem pessoas | | Consulta |
-| `financeiro:ver-lancamentos` **P** | Lançamentos, anexos, movimentações e exportação contábil | `ver-resumo` | Consulta |
-| `financeiro:lancar` | Criar, mudar e excluir lançamentos não revisados | `ver-lancamentos` | Colaborador |
-| `financeiro:revisar-lancamentos` | Revisar, excluir revisados e arquivar documentos | `lancar` | Editor |
-| `financeiro:editar-em-lote` | Mudar vários de uma vez, juntar e separar | `revisar-lancamentos` | Administrador |
-| `financeiro:configurar` | Contas, rubricas e formas de pagamento | `ver-resumo` | Editor |
-| `extrato:conciliar` **P** | Importar OFX, vincular, ignorar e criar a partir do extrato | `financeiro:lancar` | Editor |
-| `recibos:ver` **P** | Recibos emitidos, com o CPF de quem doou | `ver-resumo` | Consulta |
-| `recibos:emitir` **P** | Emitir, cancelar, dispensar e agrupar notas | `recibos:ver`, `ver-lancamentos` | Editor |
-| `recibos:configurar` | Assinatura dos recibos | `recibos:ver` | Administrador |
+| Permissão                          | Permite                                                     | Exige                            | Hoje          |
+| ---------------------------------- | ----------------------------------------------------------- | -------------------------------- | ------------- |
+| `financeiro:ver-resumo`            | Saldos, totais por rubrica e realizado, sem pessoas         |                                  | Consulta      |
+| `financeiro:ver-lancamentos` **P** | Lançamentos, anexos e movimentações                         | `ver-resumo`                     | Consulta      |
+| `financeiro:lancar`                | Criar, mudar e excluir lançamentos não revisados            | `ver-lancamentos`                | Colaborador   |
+| `financeiro:revisar-lancamentos`   | Revisar, excluir revisados e arquivar documentos            | `lancar`                         | Editor        |
+| `financeiro:editar-em-lote`        | Mudar vários de uma vez, juntar e separar                   | `revisar-lancamentos`            | Administrador |
+| `financeiro:configurar`            | Contas, rubricas e formas de pagamento                      | `ver-resumo`                     | Editor        |
+| `extrato:conciliar` **P**          | Importar OFX, vincular, ignorar e criar a partir do extrato | `financeiro:lancar`              | Editor        |
+| `recibos:ver` **P**                | Recibos emitidos, com o CPF de quem doou                    | `ver-resumo`                     | Consulta      |
+| `recibos:emitir` **P**             | Emitir, cancelar, dispensar e agrupar notas                 | `recibos:ver`, `ver-lancamentos` | Editor        |
+| `recibos:configurar`               | Assinatura dos recibos                                      | `recibos:ver`                    | Administrador |
 
 O CPF do extrato, na página do lançamento, aparece só para quem concilia ou emite recibos.
 
 ### Mensalidades e dívidas
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `mensalidades:ver` **P** | Grade por associado, atrasados no Resumo e cartão na ficha | | Consulta |
-| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual | `mensalidades:ver` | Editor |
-| `mensalidades:configurar` | Valor do ano, vencimento e valores do registro | | Editor |
-| `dividas:ver` | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome | | Consulta |
-| `dividas:ver-nomes` **P** | Quem deve, em todas as telas, relatórios e exportações | `dividas:ver` | Editor |
-| `dividas:editar` **P** | Corrigir, excluir e registrar acordo | `dividas:ver-nomes` | Editor |
+| Permissão                   | Permite                                                       | Exige               | Hoje     |
+| --------------------------- | ------------------------------------------------------------- | ------------------- | -------- |
+| `mensalidades:ver` **P**    | Grade por associado, atrasados no Resumo e cartão na ficha    |                     | Consulta |
+| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual                   | `mensalidades:ver`  | Editor   |
+| `mensalidades:configurar`   | Valor do ano, vencimento e valores do registro                |                     | Editor   |
+| `dividas:ver`               | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome |                     | Consulta |
+| `dividas:ver-nomes` **P**   | Quem deve, em todas as telas, relatórios e exportações        | `dividas:ver`       | Editor   |
+| `dividas:editar` **P**      | Corrigir, excluir e registrar acordo                          | `dividas:ver-nomes` | Editor   |
 
 - Sem `mensalidades:ver`, o Resumo mostra só a quantidade de atrasados.
 - Quem lança um pagamento escolhe a dívida de uma pessoa. Por isso, dívidas no formulário de lançamento pedem `dividas:ver-nomes`; sem ela, o lançamento é feito sem ligar à dívida.
@@ -98,85 +104,86 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 
 ### Associados
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `associados:ver-lista` **P** | Nome, ramo, seção, equipe e função | | Consulta |
-| `associados:ver-fichas` **P** | Nascimento, familiares, observações, passagens e vida escoteira | `ver-lista` | Consulta |
-| `associados:ver-minha-secao` **P** | Lista e fichas dos jovens das seções em que a pessoa atua | | não existe |
-| `associados:editar-cadastro` | Cadastrar e mudar dados, familiares e funções | `ver-fichas` | Colaborador |
-| `associados:movimentar` | Passagem, desligamento e reingresso | `ver-fichas` | Colaborador |
-| `associados:inscrever` | Assistente de inscrição e efetivação | `editar-cadastro` | Colaborador |
-| `associados:revisar-cadastro` | Revisar e editar em lote | `editar-cadastro` | Editor |
-| `associados:editar-vida-escoteira` | Linha do tempo e estrelas | `ver-fichas` | Editor |
-| `associados:excluir` | Excluir e restaurar cadastros | `revisar-cadastro` | Editor |
-| `associados:configurar` | Seções e equipes | `ver-lista` | Editor |
-| `controle:ver` **P** | Controle de dados | `associados:ver-lista` | Consulta |
-| `controle:editar` **P** | Marcar itens e acessos removidos | `controle:ver` | Colaborador ou Editor |
-| `controle:configurar` | Itens, validades e instruções | `controle:ver` | Editor |
+| Permissão                          | Permite                                                         | Exige                  | Hoje                  |
+| ---------------------------------- | --------------------------------------------------------------- | ---------------------- | --------------------- |
+| `associados:ver-lista` **P**       | Nome, ramo, seção, equipe e função                              |                        | Consulta              |
+| `associados:ver-fichas` **P**      | Nascimento, familiares, observações, passagens e vida escoteira | `ver-lista`            | Consulta              |
+| `associados:ver-minha-secao` **P** | Lista e fichas dos jovens das seções em que a pessoa atua       |                        | não existe            |
+| `associados:editar-cadastro`       | Cadastrar e mudar dados, familiares e funções                   | `ver-fichas`           | Colaborador           |
+| `associados:movimentar`            | Passagem, desligamento e reingresso                             | `ver-fichas`           | Colaborador           |
+| `associados:inscrever`             | Assistente de inscrição e efetivação                            | `editar-cadastro`      | Colaborador           |
+| `associados:revisar-cadastro`      | Revisar e editar em lote                                        | `editar-cadastro`      | Editor                |
+| `associados:editar-vida-escoteira` | Linha do tempo e estrelas                                       | `ver-fichas`           | Editor                |
+| `associados:excluir`               | Excluir e restaurar cadastros                                   | `revisar-cadastro`     | Editor                |
+| `associados:configurar`            | Seções e equipes                                                | `ver-lista`            | Editor                |
+| `controle:ver` **P**               | Controle de dados                                               | `associados:ver-lista` | Consulta              |
+| `controle:editar` **P**            | Marcar itens e acessos removidos                                | `controle:ver`         | Colaborador ou Editor |
+| `controle:configurar`              | Itens, validades e instruções                                   | `controle:ver`         | Editor                |
 
 ### Frequência, formação e presença
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `frequencia:ver` **P** | Grades de jovens e adultos | `associados:ver-lista` | Consulta |
-| `frequencia:lancar` | Chamada, faltas conferidas e datas | `frequencia:ver` | Editor |
-| `frequencia:configurar` | Períodos e regras | `frequencia:ver` | Editor |
-| `formacao:ver` **P** | Níveis, cursos e previsão dos adultos | | Consulta |
-| `formacao:editar` | Necessidades, inscrições e preços | `formacao:ver` | Editor |
-| `presenca:responder-por-outros` | Responder à previsão por outra pessoa | | Administrador |
+| Permissão                       | Permite                               | Exige                  | Hoje          |
+| ------------------------------- | ------------------------------------- | ---------------------- | ------------- |
+| `frequencia:ver` **P**          | Grades de jovens e adultos            | `associados:ver-lista` | Consulta      |
+| `frequencia:lancar`             | Chamada, faltas conferidas e datas    | `frequencia:ver`       | Editor        |
+| `frequencia:configurar`         | Períodos e regras                     | `frequencia:ver`       | Editor        |
+| `formacao:ver` **P**            | Níveis, cursos e previsão dos adultos |                        | Consulta      |
+| `formacao:editar`               | Necessidades, inscrições e preços     | `formacao:ver`         | Editor        |
+| `presenca:responder-por-outros` | Responder à previsão por outra pessoa |                        | Administrador |
 
 ### Ações e espaços
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `acoes:ver` | Calendário, acompanhamento e relatórios | | Consulta |
-| `acoes:marcar-minhas` | Marcar as ações pelas quais responde | `acoes:ver` | Colaborador |
-| `acoes:marcar-todas` | Marcar as de qualquer responsável e o resultado de eventos | `acoes:marcar-minhas` | Editor |
-| `acoes:criar` | Criar ações e eventos e mudar os seus | `acoes:ver` | Colaborador |
-| `acoes:editar-acoes` | Mudar e excluir qualquer ação | `acoes:criar` | Editor |
-| `acoes:editar-eventos` | Mudar e excluir qualquer evento | `acoes:criar` | Editor |
-| `acoes:revisar-acoes` | Revisar ações, eventos e marcas | `acoes:ver` | Editor |
-| `acoes:planejar` | Plano do ano, supersábados, local e seção de serviço | `acoes:ver` | Editor |
-| `acoes:configurar` | Áreas, órgãos, cores e ordem | `acoes:ver` | Editor |
-| `espacos:reservar-para-todos` | Reservar e mudar por qualquer seção, inclusive no passado | | Editor (Ações) |
-| `espacos:confirmar-reservas` | Confirmar os pedidos à Comunidade | | Editor (Ações) |
-| `espacos:configurar` | Espaços e formulários | | Editor (Ações) |
+| Permissão                     | Permite                                                    | Exige                 | Hoje           |
+| ----------------------------- | ---------------------------------------------------------- | --------------------- | -------------- |
+| `acoes:ver`                   | Calendário, acompanhamento e relatórios                    |                       | Consulta       |
+| `acoes:marcar-minhas`         | Marcar as ações pelas quais responde                       | `acoes:ver`           | Colaborador    |
+| `acoes:marcar-todas`          | Marcar as de qualquer responsável e o resultado de eventos | `acoes:marcar-minhas` | Editor         |
+| `acoes:criar`                 | Criar ações e eventos e mudar os seus                      | `acoes:ver`           | Colaborador    |
+| `acoes:editar-acoes`          | Mudar e excluir qualquer ação                              | `acoes:criar`         | Editor         |
+| `acoes:editar-eventos`        | Mudar e excluir qualquer evento                            | `acoes:criar`         | Editor         |
+| `acoes:revisar-acoes`         | Revisar ações, eventos e marcas                            | `acoes:ver`           | Editor         |
+| `acoes:planejar`              | Plano do ano, supersábados, local e seção de serviço       | `acoes:ver`           | Editor         |
+| `acoes:configurar`            | Áreas, órgãos, cores e ordem                               | `acoes:ver`           | Editor         |
+| `espacos:reservar-para-todos` | Reservar e mudar por qualquer seção, inclusive no passado  |                       | Editor (Ações) |
+| `espacos:confirmar-reservas`  | Confirmar os pedidos à Comunidade                          |                       | Editor (Ações) |
+| `espacos:configurar`          | Espaços e formulários                                      |                       | Editor (Ações) |
 
 ### Inventário
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `inventario:ver` | Materiais, movimentações e folha de conferência | | Consulta |
-| `inventario:movimentar` | Entradas, retiradas, transferências e baixas | `inventario:ver` | Colaborador |
-| `inventario:editar-materiais` | Cadastrar e mudar materiais | `inventario:movimentar` | Colaborador |
-| `inventario:revisar-movimentacoes` | Revisar movimentações | `inventario:ver` | Editor |
-| `inventario:configurar` | Divisões, famílias, variações, ordem e junção | `inventario:ver` | Editor |
-| `lojinha:definir-precos` | Pôr à venda e mudar o preço | `inventario:ver` | Editor |
+| Permissão                          | Permite                                         | Exige                   | Hoje        |
+| ---------------------------------- | ----------------------------------------------- | ----------------------- | ----------- |
+| `inventario:ver`                   | Materiais, movimentações e folha de conferência |                         | Consulta    |
+| `inventario:movimentar`            | Entradas, retiradas, transferências e baixas    | `inventario:ver`        | Colaborador |
+| `inventario:editar-materiais`      | Cadastrar e mudar materiais                     | `inventario:movimentar` | Colaborador |
+| `inventario:revisar-movimentacoes` | Revisar movimentações                           | `inventario:ver`        | Editor      |
+| `inventario:configurar`            | Divisões, famílias, variações, ordem e junção   | `inventario:ver`        | Editor      |
+| `lojinha:definir-precos`           | Pôr à venda e mudar o preço                     | `inventario:ver`        | Editor      |
 
 Vender na Lojinha continua sendo `financeiro:lancar`: a venda é um lançamento que baixa o estoque.
 
 ### Gestão
 
-| Permissão | Permite | Exige | Hoje |
-| --- | --- | --- | --- |
-| `usuarios:gerenciar` **P** | Dar e tirar permissões e ligar o acesso ao associado | | Administrador |
-| `historico:ver` **P** | Histórico dos escopos em que a pessoa revisa ou configura | | Editor |
-| `dados:exportar` **P** | Baixar planilhas do que a pessoa já vê | | Consulta |
-| `dados:importar` | Importar planilhas nos escopos que a pessoa configura | `dados:exportar` | Editor ou Administrador |
-| `site:publicar` | Contas e contagem de associados no site | | Administrador |
+| Permissão                  | Permite                                                            | Exige            | Hoje                       |
+| -------------------------- | ------------------------------------------------------------------ | ---------------- | -------------------------- |
+| `usuarios:gerenciar` **P** | Dar e tirar permissões e ligar o acesso ao associado               |                  | Administrador              |
+| `historico:ver` **P**      | Histórico dos escopos em que a pessoa revisa ou configura          |                  | Editor                     |
+| `dados:exportar` **P**     | Baixar planilhas do que a pessoa já vê, inclusive as do Financeiro |                  | Consulta                   |
+| `dados:importar`           | Importar planilhas nos escopos que a pessoa configura              | `dados:exportar` | Editor ou Administrador    |
+| `site:publicar-contas`     | Contas do ano no site                                              |                  | Administrador (Financeiro) |
+| `site:publicar-contagem`   | Contagem de associados no site                                     |                  | Administrador (Associados) |
 
 Exportar é separado de ver porque um arquivo com dados de menores sai do Gestão e não volta.
 
 ## Fluxos que cruzam escopos
 
-| Fluxo | Permissões | Quando falta uma |
-| --- | --- | --- |
-| Inscrever um jovem | `associados:inscrever` + `controle:editar` + `financeiro:lancar` | O passo aparece com o nome de quem pode fazê-lo, e a inscrição espera |
-| Desligar | `associados:movimentar` + `controle:editar` | O desligamento conclui; os acessos a remover viram pendência |
-| Conferir pendências ao desligar | `mensalidades:ver` + `dividas:ver-nomes` | Mostra a quem perguntar, sem dizer se há dívida |
-| Data de evento na frequência | `frequencia:lancar` + `acoes:criar` ou `acoes:editar-eventos` | A data avulsa continua possível |
-| Curso na previsão de formação | `formacao:editar` + `acoes:criar` | O curso entra sem evento |
-| Venda da Lojinha | `financeiro:lancar` | Não aparece |
+| Fluxo                           | Permissões                                                       | Quando falta uma                                                      |
+| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Inscrever um jovem              | `associados:inscrever` + `controle:editar` + `financeiro:lancar` | O passo aparece com o nome de quem pode fazê-lo, e a inscrição espera |
+| Desligar                        | `associados:movimentar` + `controle:editar`                      | O desligamento conclui; os acessos a remover viram pendência          |
+| Conferir pendências ao desligar | `mensalidades:ver` + `dividas:ver-nomes`                         | Mostra a quem perguntar, sem dizer se há dívida                       |
+| Data de evento na frequência    | `frequencia:lancar` + `acoes:criar` ou `acoes:editar-eventos`    | A data avulsa continua possível                                       |
+| Curso na previsão de formação   | `formacao:editar` + `acoes:criar`                                | O curso entra sem evento                                              |
+| Venda da Lojinha                | `financeiro:lancar`                                              | Não aparece                                                           |
 
 Hoje o app já diz os nomes dos Editores a quem pedir. A regra passa a ser "quem tem a permissão que falta".
 
@@ -200,24 +207,24 @@ A tabela atual, com uma coluna por módulo, não comporta esse modelo.
 
 Ponto de partida, para ajustar por pessoa.
 
-| Modelo | Preenche |
-| --- | --- |
-| **Tesouraria** | Todo o Financeiro, extrato, recibos, mensalidades e dívidas; `associados:ver-lista`, `acoes:ver`, `acoes:marcar-minhas` |
-| **Apoio à tesouraria** | `financeiro:lancar`, `mensalidades:ver` |
-| **Comissão Fiscal** | `financeiro:ver-lancamentos`, `recibos:ver`, `dividas:ver`, `historico:ver` |
-| **Secretaria (DA)** | Associados e controle completos, menos excluir; `dados:exportar`, `espacos:confirmar-reservas`, Ações como colaborador |
-| **Métodos Educativos (DME)** | Fichas, vida escoteira, frequência e formação completas; Ações completas |
-| **Chefe de seção** | `associados:ver-minha-secao`, `acoes:ver`, `acoes:marcar-minhas`, `acoes:criar`, `inventario:ver` |
-| **Almoxarifado** | Inventário completo, `lojinha:definir-precos` |
-| **Presidência** | Ver tudo, revisar e planejar Ações, `historico:ver` |
-| **Tudo** | Todas as permissões |
+| Modelo                       | Preenche                                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Tesouraria**               | Todo o Financeiro, extrato, recibos, mensalidades e dívidas; `associados:ver-lista`, `acoes:ver`, `acoes:marcar-minhas` |
+| **Apoio à tesouraria**       | `financeiro:lancar`, `mensalidades:ver`                                                                                 |
+| **Comissão Fiscal**          | `financeiro:ver-lancamentos`, `recibos:ver`, `dividas:ver`, `historico:ver`                                             |
+| **Secretaria (DA)**          | Associados e controle completos, menos excluir; `dados:exportar`, `espacos:confirmar-reservas`, Ações como colaborador  |
+| **Métodos Educativos (DME)** | Fichas, vida escoteira, frequência e formação completas; Ações completas                                                |
+| **Chefe de seção**           | `associados:ver-minha-secao`, `acoes:ver`, `acoes:marcar-minhas`, `acoes:criar`, `inventario:ver`                       |
+| **Almoxarifado**             | Inventário completo, `lojinha:definir-precos`                                                                           |
+| **Presidência**              | Ver tudo, revisar e planejar Ações, `historico:ver`                                                                     |
+| **Tudo**                     | Todas as permissões                                                                                                     |
 
 ## Conversão dos níveis atuais
 
 Cada nível vira a lista da coluna "Hoje", com quatro mudanças de propósito:
 
 1. Consulta do Financeiro deixa de ver nomes em Mensalidades: não recebe `mensalidades:ver`.
-2. Ninguém recebe `dados:exportar` só por ter Consulta; recebe quem hoje abre a tela Importar.
+2. Ninguém recebe `dados:exportar` só por ter Consulta; recebem os Editores e Administradores.
 3. A leitura do cadastro pelo Financeiro cai para nome, ramo, seção e situação.
 4. Só quem administra os quatro módulos recebe `usuarios:gerenciar`. Se ninguém administrar, a conversão para e avisa.
 
@@ -241,8 +248,8 @@ O Colaborador do Associados recebe `controle:editar`, o que resolve o bug do Con
 
 Cada etapa deixa o app funcionando.
 
-1. **Base.** Catálogo, tabela por pessoa, `has_permission`, dependências e conversão. Os testes de nível passam a consultar as permissões. Só mudam os itens da conversão que não dependem de tela.
-2. **Tela de Usuários.** Só com os escopos já separados; os demais continuam em níveis, e cada etapa seguinte troca mais um.
+1. **Base (feita).** Catálogo, lista por pessoa, `has_permission` e conversão automática a partir dos níveis. Já valem por permissão: importar, exportar e marcar o Controle de dados. A leitura da própria seção está pronta no banco, ainda sem tela.
+2. **Tela de Usuários.** Com a checagem das permissões exigidas. Só com os escopos já separados; os demais continuam em níveis, e cada etapa seguinte troca mais um.
 3. **Ações, espaços e presença.** O escopo mais simples e já com regra de "minhas".
 4. **Financeiro, mensalidades, dívidas e recibos.** Fecha a exposição de nomes e CPF.
 5. **Associados, controle, frequência e formação.** Inclui a leitura por seção.

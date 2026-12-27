@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { MODULE_ROLE_LABELS, isModuleRole, roleAtLeast, type ModuleRole, type RoleModule } from "@geas/ui/lib/roles";
 import { shortPersonName } from "@geas/ui/lib/text";
 import { currentUser, type SessionUser } from "@/lib/server/auth";
+import type { Permission } from "@/lib/permissions";
 import type { Db } from "@/lib/server/db";
 import { one, rows, userDb } from "@/lib/server/pg/db";
 
@@ -46,6 +47,8 @@ export type Member = {
   associates: ModulePermissions;
   /** Ações (Programa de Grupo, `/acoes`). */
   tasks: ModulePermissions;
+  /** Tem a permissão (lib/permissions.ts); o banco confere a mesma com `has_permission`. */
+  can: (permission: Permission) => boolean;
   /** Administra algum módulo: abre /usuarios. */
   managesUsers: boolean;
 };
@@ -68,17 +71,21 @@ export const getSession = cache(async (): Promise<Session> => {
     associates_role: string;
     tasks_role: string;
     associate_id: string | null;
+    permissions: string[];
   }>(
     db,
     (sql) => sql`
-    select group_id, finance_role, inventory_role, associates_role, tasks_role, associate_id
-    from public.memberships where user_id = ${user.id} order by created_at limit 1`,
+    select group_id, finance_role, inventory_role, associates_role, tasks_role, associate_id,
+      array(select p.permission from public.membership_permissions p
+        where p.group_id = m.group_id and p.user_id = m.user_id) as permissions
+    from public.memberships m where user_id = ${user.id} order by created_at limit 1`,
   );
   if (!data) return { user, member: null };
   const finance = permissionsOf(toRole(data.finance_role));
   const inventory = permissionsOf(toRole(data.inventory_role));
   const associates = permissionsOf(toRole(data.associates_role));
   const tasks = permissionsOf(toRole(data.tasks_role));
+  const permissions = new Set(data.permissions);
   return {
     user,
     member: {
@@ -90,6 +97,7 @@ export const getSession = cache(async (): Promise<Session> => {
       inventory,
       associates,
       tasks,
+      can: (permission) => permissions.has(permission),
       managesUsers: finance.canAdmin || inventory.canAdmin || associates.canAdmin || tasks.canAdmin,
     },
   };

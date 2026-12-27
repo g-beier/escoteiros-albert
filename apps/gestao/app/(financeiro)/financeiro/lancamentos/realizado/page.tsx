@@ -54,14 +54,16 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
                     y === thisYear ? "/financeiro/lancamentos/realizado" : `/financeiro/lancamentos/realizado?ano=${y}`,
                 }))}
               />
-              <Button
-                variant="outline"
-                size="lg"
-                nativeButton={false}
-                render={<a href={`/financeiro/exportar/realizado?ano=${year}`} download />}
-              >
-                <IconDownload /> Baixar planilha
-              </Button>
+              {member.can("dados:exportar") && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  nativeButton={false}
+                  render={<a href={`/financeiro/exportar/realizado?ano=${year}`} download />}
+                >
+                  <IconDownload /> Baixar planilha
+                </Button>
+              )}
             </>
           }
           description="Receitas e despesas por rubrica, mês a mês, pela data do lançamento. Rubricas pai somam as filhas; inativas aparecem só se tiveram movimento no ano."

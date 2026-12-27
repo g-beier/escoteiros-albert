@@ -10,11 +10,14 @@ import { pageSession } from "@/lib/server/session";
 /** Importação por CSV (docs/importacao.md): editores do Associados, do Inventário ou das Ações e administradores do Financeiro (o Editor do Financeiro importa extratos na tela do Extrato). */
 export default async function ImportPage() {
   const { member } = await pageSession();
-  if (
-    !member ||
-    !(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin || member.tasks.canReview)
-  )
-    notFound();
+  if (!member) notFound();
+  const modules = {
+    associados: imports.canImport(member, "associados"),
+    inventario: imports.canImport(member, "inventario"),
+    financeiro: imports.canImport(member, "financeiro"),
+    acoes: imports.canImport(member, "acoes"),
+  };
+  if (!Object.values(modules).some(Boolean)) notFound();
   const state = await imports.state(member.db, member.groupId);
   if (member.tasks.canReview) state.tasks = await imports.tasksState(member.db, member.groupId);
   return (
@@ -26,16 +29,7 @@ export default async function ImportPage() {
           crumbs={[{ label: "Administração" }, { label: "Importar dados" }]}
           description="Carregue planilhas convertidas para CSV no formato do contrato. Envie um ou mais arquivos, confira o que muda e importe; enviar de novo não duplica nada."
         />
-        <ImportBatch
-          state={state}
-          options={{ filhotes: FILHOTES_ENABLED, today: todayISO() }}
-          modules={{
-            associados: member.associates.canReview,
-            inventario: member.inventory.canReview,
-            financeiro: member.finance.canAdmin,
-            acoes: member.tasks.canReview,
-          }}
-        />
+        <ImportBatch state={state} options={{ filhotes: FILHOTES_ENABLED, today: todayISO() }} modules={modules} />
       </PageBody>
     </div>
   );

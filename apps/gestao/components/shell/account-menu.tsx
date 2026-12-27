@@ -7,8 +7,7 @@ import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
 
 /**
  * Telas de administração, comuns a todos os módulos, no menu da conta (e não nas Configurações de um módulo):
- * Usuários (quem administra algum módulo), Espaços da sede (Editor das Ações) e Importar (Editor do Associados, do Inventário ou das Ações,
- * Administrador do Financeiro; os mesmos que a tela /importar aceita).
+ * Usuários (quem administra algum módulo), Espaços da sede (Editor das Ações) e Importar (`dados:importar`).
  */
 export function adminLinks(member: Member, current: string): AdminLink[] {
   return [
@@ -16,7 +15,7 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
     ...(member.tasks.canReview
       ? [{ href: SPACES_ADMIN_PATH, label: "Espaços da sede", active: current.startsWith(SPACES_ADMIN_PATH) }]
       : []),
-    ...(member.associates.canReview || member.inventory.canReview || member.finance.canAdmin || member.tasks.canReview
+    ...(member.can("dados:importar")
       ? [{ href: "/importar", label: "Importar dados", active: current.startsWith("/importar") }]
       : []),
   ];

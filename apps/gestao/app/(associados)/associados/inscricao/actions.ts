@@ -25,7 +25,7 @@ import { date, familyRows, id, notes, optionalId, text } from "../form-data";
 
 // Assistente do POP 01 (/associados/inscricao): grava o cadastro com o que foi assinalado antes dele, assinala os
 // itens dos passos seguintes, datas, efetivação e conclusão. Colaborador+; o Controle de dados só muda quando quem
-// conduz é Editor (as funções control_status_* pedem Editor), senão fica só o andamento da inscrição.
+// conduz tem `controle:editar` (as funções control_status_* conferem), senão fica só o andamento da inscrição.
 
 const revalidate = () => {
   revalidatePath("/associados", "layout");
@@ -101,7 +101,7 @@ export async function enrollAssociate(_previous: ActionResult, formData: FormDat
     const capacityNote = notes(formData, "capacityNote", 300, "Autorização para exceder a vaga");
 
     const controls: ControlWrite[] = [];
-    if (member.associates.canReview) {
+    if (member.can("controle:editar")) {
       for (const check of draftChecks) {
         if (!checks.includes(check.key)) continue;
         const write = controlFor(check, checkNotes[check.key] ?? null, medicalDueOn, today, null);
@@ -162,7 +162,7 @@ export async function checkEnrollment(_previous: ActionResult, formData: FormDat
     const done = text(formData, "done") === "1";
     const note = check.note ? notes(formData, "note", 200, check.note) : null;
     const write =
-      done && member.associates.canReview
+      done && member.can("controle:editar")
         ? controlFor(check, note, enrollment.medicalDueOn, todayISO(), enrollment.welcomeOn)
         : null;
     await enrollments.check(member.db, {

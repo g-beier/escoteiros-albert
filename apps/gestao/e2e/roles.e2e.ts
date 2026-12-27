@@ -163,6 +163,20 @@ test("colaborador do Financeiro lança, mas o lançamento fica para revisar", as
     await expect(page).toHaveURL((url) => url.pathname === "/financeiro");
   });
 
+  await test.step("não importa nem exporta dados", async () => {
+    await page.goto("/financeiro/lancamentos/movimentacoes");
+    await expect(page.getByRole("link", { name: "Novo lançamento" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Exportar" })).toHaveCount(0);
+    for (const path of [
+      "/importar/exportar",
+      "/importar/exportar/lancamentos",
+      "/financeiro/exportar/realizado?ano=2026",
+      "/financeiro/exportar/fluxo?de=2026-01-01&ate=2026-01-31",
+    ])
+      expect((await page.request.get(path)).status(), path).toBe(403);
+    expect((await page.goto("/importar"))?.status()).toBe(404);
+  });
+
   await test.step("lança e o lançamento entra para revisar", async () => {
     await createEntry(page, {
       name,

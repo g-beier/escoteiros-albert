@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { financeReaderOrError } from "@/lib/server/session";
 import { XLSX_MIME } from "./xlsx";
 
-/** Cliente e grupo do usuário logado; quem vê o Financeiro pode exportar (é leitura, sob RLS). */
+/** Cliente e grupo do usuário logado; baixar exige `dados:exportar`, além de ver o Financeiro. */
 export async function exportContext() {
   const member = await financeReaderOrError();
   if ("error" in member) return { error: errorResponse(member.error, 403) };
+  if (!member.can("dados:exportar"))
+    return { error: errorResponse("Você não tem permissão para exportar dados.", 403) };
   return { db: member.db, groupId: member.groupId };
 }
 

@@ -2925,7 +2925,7 @@ CREATE FUNCTION public.control_status_clear(p_associate_id uuid, p_item_id uuid)
 declare associate_group uuid; before_state jsonb;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_write_associates(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if associate_group is null or not public.has_permission(associate_group, 'controle:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.control_status_snapshot(p_associate_id, p_item_id);
   if before_state is null then return; end if;
   delete from public.control_statuses where associate_id = p_associate_id and item_id = p_item_id;
@@ -2946,7 +2946,7 @@ CREATE FUNCTION public.control_status_clear_relative(p_relative_id uuid, p_item_
 declare relative_group uuid; before_state jsonb;
 begin
   select group_id into relative_group from public.relatives where id = p_relative_id;
-  if relative_group is null or not public.can_write_associates(relative_group) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
+  if relative_group is null or not public.has_permission(relative_group, 'controle:editar') then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.control_status_snapshot_relative(p_relative_id, p_item_id);
   if before_state is null then return; end if;
   delete from public.control_statuses where relative_id = p_relative_id and item_id = p_item_id;
@@ -2967,7 +2967,7 @@ CREATE FUNCTION public.control_status_set(p_associate_id uuid, p_item_id uuid, p
 declare a public.associates%rowtype; before_state jsonb; checked record; clean_note text := nullif(trim(coalesce(p_note, '')), '');
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'controle:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   select * into checked from public.control_status_check(a.group_id, p_item_id, case
     when a.branch = 'pioneiro' and not public.control_item_applies(p_item_id, 'jovem')
       then 'responsavel'::public.control_audience
@@ -2996,7 +2996,7 @@ CREATE FUNCTION public.control_status_set_relative(p_relative_id uuid, p_item_id
 declare r public.relatives%rowtype; before_state jsonb; checked record; clean_note text := nullif(trim(coalesce(p_note, '')), '');
 begin
   select * into r from public.relatives where id = p_relative_id;
-  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
+  if r.id is null or not public.has_permission(r.group_id, 'controle:editar') then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   select * into checked from public.control_status_check(r.group_id, p_item_id, 'responsavel', 'responsável', p_status, p_status_date, p_valid_until, clean_note, p_value_year);
   before_state := public.control_status_snapshot_relative(r.id, p_item_id);
   insert into public.control_statuses(group_id, relative_id, item_id, status, status_date, valid_until, value_year, note, updated_by, updated_at)
@@ -4907,6 +4907,7 @@ declare
   result jsonb := '{}'::jsonb;
   done jsonb;
 begin
+  if not public.has_permission(p_group_id, 'dados:importar') then raise exception 'sem_permissao_para_importar_dados'; end if;
   if p_files is null or jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) = 0 then raise exception 'nada_para_importar'; end if;
   -- A carga do inventário limpa uma vez por envio (import_inventory_wipe).
   perform set_config('geas.inventory_wiped', '', true);
@@ -28108,3 +28109,232 @@ $$;
 
 revoke all on function public.attendance_adult_note(uuid, uuid, uuid, text, text) from public;
 grant execute on function public.attendance_adult_note(uuid, uuid, uuid, text, text) to authenticated;
+
+-- Permissões por escopo (docs/permissoes.md): cada pessoa tem a própria lista de `escopo:ação`. Catálogo igual ao de
+-- lib/permissions.ts (lib/permissions.test.ts confere). `requires`: sem elas a permissão não faz sentido.
+create table public.permissions (
+  code text primary key check (code ~ '^[a-z]+:[a-z]+(-[a-z]+)*$'),
+  position smallint not null,
+  requires text[] not null default '{}'
+);
+alter table public.permissions enable row level security;
+create policy "signed in read permissions" on public.permissions for select using ((select auth.uid()) is not null);
+revoke insert, update, delete on table public.permissions from authenticated;
+grant select on table public.permissions to authenticated;
+
+insert into public.permissions(code, position, requires) values
+  ('financeiro:ver-resumo', 1, '{}'),
+  ('financeiro:ver-lancamentos', 2, '{financeiro:ver-resumo}'),
+  ('financeiro:lancar', 3, '{financeiro:ver-lancamentos}'),
+  ('financeiro:revisar-lancamentos', 4, '{financeiro:lancar}'),
+  ('financeiro:editar-em-lote', 5, '{financeiro:revisar-lancamentos}'),
+  ('financeiro:configurar', 6, '{financeiro:ver-resumo}'),
+  ('extrato:conciliar', 7, '{financeiro:lancar}'),
+  ('recibos:ver', 8, '{financeiro:ver-resumo}'),
+  ('recibos:emitir', 9, '{recibos:ver,financeiro:ver-lancamentos}'),
+  ('recibos:configurar', 10, '{recibos:ver}'),
+  ('mensalidades:ver', 11, '{}'),
+  ('mensalidades:editar', 12, '{mensalidades:ver}'),
+  ('mensalidades:configurar', 13, '{}'),
+  ('dividas:ver', 14, '{}'),
+  ('dividas:ver-nomes', 15, '{dividas:ver}'),
+  ('dividas:editar', 16, '{dividas:ver-nomes}'),
+  ('associados:ver-lista', 17, '{}'),
+  ('associados:ver-fichas', 18, '{associados:ver-lista}'),
+  ('associados:ver-minha-secao', 19, '{}'),
+  ('associados:editar-cadastro', 20, '{associados:ver-fichas}'),
+  ('associados:movimentar', 21, '{associados:ver-fichas}'),
+  ('associados:inscrever', 22, '{associados:editar-cadastro}'),
+  ('associados:revisar-cadastro', 23, '{associados:editar-cadastro}'),
+  ('associados:editar-vida-escoteira', 24, '{associados:ver-fichas}'),
+  ('associados:excluir', 25, '{associados:revisar-cadastro}'),
+  ('associados:configurar', 26, '{associados:ver-lista}'),
+  ('controle:ver', 27, '{associados:ver-lista}'),
+  ('controle:editar', 28, '{controle:ver}'),
+  ('controle:configurar', 29, '{controle:ver}'),
+  ('frequencia:ver', 30, '{associados:ver-lista}'),
+  ('frequencia:lancar', 31, '{frequencia:ver}'),
+  ('frequencia:configurar', 32, '{frequencia:ver}'),
+  ('formacao:ver', 33, '{}'),
+  ('formacao:editar', 34, '{formacao:ver}'),
+  ('presenca:responder-por-outros', 35, '{}'),
+  ('acoes:ver', 36, '{}'),
+  ('acoes:marcar-minhas', 37, '{acoes:ver}'),
+  ('acoes:marcar-todas', 38, '{acoes:marcar-minhas}'),
+  ('acoes:criar', 39, '{acoes:ver}'),
+  ('acoes:editar-acoes', 40, '{acoes:criar}'),
+  ('acoes:editar-eventos', 41, '{acoes:criar}'),
+  ('acoes:revisar-acoes', 42, '{acoes:ver}'),
+  ('acoes:planejar', 43, '{acoes:ver}'),
+  ('acoes:configurar', 44, '{acoes:ver}'),
+  ('espacos:reservar-para-todos', 45, '{}'),
+  ('espacos:confirmar-reservas', 46, '{}'),
+  ('espacos:configurar', 47, '{}'),
+  ('inventario:ver', 48, '{}'),
+  ('inventario:movimentar', 49, '{inventario:ver}'),
+  ('inventario:editar-materiais', 50, '{inventario:movimentar}'),
+  ('inventario:revisar-movimentacoes', 51, '{inventario:ver}'),
+  ('inventario:configurar', 52, '{inventario:ver}'),
+  ('lojinha:definir-precos', 53, '{inventario:ver}'),
+  ('usuarios:gerenciar', 54, '{}'),
+  ('historico:ver', 55, '{}'),
+  ('dados:exportar', 56, '{}'),
+  ('dados:importar', 57, '{dados:exportar}'),
+  ('site:publicar-contas', 58, '{}'),
+  ('site:publicar-contagem', 59, '{}');
+
+create table public.membership_permissions (
+  group_id uuid not null,
+  user_id uuid not null,
+  permission text not null references public.permissions(code) on update cascade on delete cascade,
+  primary key (group_id, user_id, permission),
+  foreign key (group_id, user_id) references public.memberships(group_id, user_id) on delete cascade
+);
+alter table public.membership_permissions enable row level security;
+create policy "members read membership permissions" on public.membership_permissions for select using (group_id = any ((select public.my_group_ids('member'::text))::uuid[]));
+revoke insert, update, delete on table public.membership_permissions from authenticated;
+grant select on table public.membership_permissions to authenticated;
+
+create function public.has_permission(p_group_id uuid, p_permission text) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select exists (select 1 from public.membership_permissions
+    where group_id = p_group_id and user_id = auth.uid() and permission = p_permission);
+$$;
+revoke all on function public.has_permission(uuid, text) from public;
+grant execute on function public.has_permission(uuid, text) to authenticated;
+
+-- O que cada nível dos módulos dá, enquanto os níveis existirem. "Minha seção" não vem de nível nenhum.
+create function public.permissions_of_roles(p_finance public.module_role, p_inventory public.module_role,
+  p_associates public.module_role, p_tasks public.module_role) returns text[]
+language sql stable set search_path to ''
+as $$
+  select coalesce(array_agg(distinct d.code), '{}') from (values
+    ('financeiro:ver-resumo', p_finance >= 'viewer'),
+    ('financeiro:ver-lancamentos', p_finance >= 'viewer'),
+    ('financeiro:lancar', p_finance >= 'contributor'),
+    ('financeiro:revisar-lancamentos', p_finance >= 'editor'),
+    ('financeiro:editar-em-lote', p_finance >= 'admin'),
+    ('financeiro:configurar', p_finance >= 'editor'),
+    ('extrato:conciliar', p_finance >= 'editor'),
+    ('recibos:ver', p_finance >= 'viewer'),
+    ('recibos:emitir', p_finance >= 'editor'),
+    ('recibos:configurar', p_finance >= 'admin'),
+    ('mensalidades:ver', p_finance >= 'contributor'),
+    ('mensalidades:editar', p_finance >= 'editor'),
+    ('mensalidades:configurar', p_finance >= 'editor'),
+    ('dividas:ver', p_finance >= 'viewer'),
+    ('dividas:ver-nomes', p_finance >= 'contributor'),
+    ('dividas:editar', p_finance >= 'editor'),
+    ('associados:ver-lista', p_associates >= 'viewer'),
+    ('associados:ver-fichas', p_associates >= 'viewer'),
+    ('associados:editar-cadastro', p_associates >= 'contributor'),
+    ('associados:movimentar', p_associates >= 'contributor'),
+    ('associados:inscrever', p_associates >= 'contributor'),
+    ('associados:revisar-cadastro', p_associates >= 'editor'),
+    ('associados:editar-vida-escoteira', p_associates >= 'editor'),
+    ('associados:excluir', p_associates >= 'editor'),
+    ('associados:configurar', p_associates >= 'editor'),
+    ('controle:ver', p_associates >= 'viewer'),
+    ('controle:editar', p_associates >= 'contributor'),
+    ('controle:configurar', p_associates >= 'editor'),
+    ('frequencia:ver', p_associates >= 'viewer'),
+    ('frequencia:lancar', p_associates >= 'editor'),
+    ('frequencia:configurar', p_associates >= 'editor'),
+    ('formacao:ver', p_associates >= 'viewer'),
+    ('formacao:editar', p_associates >= 'editor'),
+    ('presenca:responder-por-outros', p_associates >= 'admin'),
+    ('presenca:responder-por-outros', p_tasks >= 'admin'),
+    ('acoes:ver', p_tasks >= 'viewer'),
+    ('acoes:marcar-minhas', p_tasks >= 'contributor'),
+    ('acoes:marcar-todas', p_tasks >= 'editor'),
+    ('acoes:criar', p_tasks >= 'contributor'),
+    ('acoes:editar-acoes', p_tasks >= 'editor'),
+    ('acoes:editar-eventos', p_tasks >= 'editor'),
+    ('acoes:revisar-acoes', p_tasks >= 'editor'),
+    ('acoes:planejar', p_tasks >= 'editor'),
+    ('acoes:configurar', p_tasks >= 'editor'),
+    ('espacos:reservar-para-todos', p_tasks >= 'editor'),
+    ('espacos:confirmar-reservas', p_tasks >= 'editor'),
+    ('espacos:configurar', p_tasks >= 'editor'),
+    ('inventario:ver', p_inventory >= 'viewer'),
+    ('inventario:movimentar', p_inventory >= 'contributor'),
+    ('inventario:editar-materiais', p_inventory >= 'contributor'),
+    ('inventario:revisar-movimentacoes', p_inventory >= 'editor'),
+    ('inventario:configurar', p_inventory >= 'editor'),
+    ('lojinha:definir-precos', p_inventory >= 'editor'),
+    ('historico:ver', p_finance >= 'editor'),
+    ('historico:ver', p_inventory >= 'editor'),
+    ('historico:ver', p_associates >= 'editor'),
+    ('historico:ver', p_tasks >= 'editor'),
+    ('dados:exportar', p_finance >= 'editor'),
+    ('dados:exportar', p_inventory >= 'editor'),
+    ('dados:exportar', p_associates >= 'editor'),
+    ('dados:exportar', p_tasks >= 'editor'),
+    ('dados:importar', p_finance >= 'admin'),
+    ('dados:importar', p_inventory >= 'editor'),
+    ('dados:importar', p_associates >= 'editor'),
+    ('dados:importar', p_tasks >= 'editor'),
+    ('site:publicar-contas', p_finance >= 'admin'),
+    ('site:publicar-contagem', p_associates >= 'admin'),
+    ('usuarios:gerenciar', 'admin' = all (array[p_finance, p_inventory, p_associates, p_tasks]))
+  ) d(code, granted) where d.granted;
+$$;
+revoke all on function public.permissions_of_roles(public.module_role, public.module_role, public.module_role, public.module_role) from public;
+
+-- Mudou o nível, mudam as permissões que vêm dele; as que não vêm de nível nenhum ficam.
+create function public.membership_permissions_sync() returns trigger
+language plpgsql security definer set search_path to ''
+as $$
+declare
+  granted text[] := public.permissions_of_roles(new.finance_role, new.inventory_role, new.associates_role, new.tasks_role);
+begin
+  delete from public.membership_permissions
+  where group_id = new.group_id and user_id = new.user_id and permission <> all (granted)
+    and permission = any (public.permissions_of_roles('admin', 'admin', 'admin', 'admin'));
+  insert into public.membership_permissions(group_id, user_id, permission)
+  select new.group_id, new.user_id, code from unnest(granted) code
+  on conflict do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.membership_permissions_sync() from public;
+create trigger membership_permissions_sync
+  after insert or update of finance_role, inventory_role, associates_role, tasks_role on public.memberships
+  for each row execute function public.membership_permissions_sync();
+
+-- `associados:ver-minha-secao`: os jovens ativos das seções em que a pessoa é escotista hoje, e os familiares deles.
+-- Só leitura das fichas; frequência e controle de dados têm permissão própria.
+create function public.my_section_associate_ids() returns uuid[]
+language sql stable security definer set search_path to ''
+as $$
+  select coalesce(array_agg(distinct a.id), '{}')
+  from public.memberships m
+  join public.associates me on me.id = m.associate_id and me.active
+  join public.associate_functions f on f.associate_id = me.id and f.kind = 'escotista'
+    and (f.started_on is null or f.started_on <= (now() at time zone 'America/Sao_Paulo')::date)
+    and (f.ended_on is null or f.ended_on >= (now() at time zone 'America/Sao_Paulo')::date)
+  join public.associates a on a.section_id = f.section_id and a.group_id = m.group_id
+    and a.active and a.branch <> 'adulto' and a.deletion_due_on is null
+  where m.user_id = auth.uid() and public.has_permission(m.group_id, 'associados:ver-minha-secao');
+$$;
+create function public.my_section_relative_ids() returns uuid[]
+language sql stable security definer set search_path to ''
+as $$
+  select coalesce(array_agg(distinct l.relative_id), '{}')
+  from public.relative_links l where l.associate_id = any (public.my_section_associate_ids());
+$$;
+revoke all on function public.my_section_associate_ids() from public;
+revoke all on function public.my_section_relative_ids() from public;
+grant execute on function public.my_section_associate_ids() to authenticated;
+grant execute on function public.my_section_relative_ids() to authenticated;
+
+create policy "own section reads associates" on public.associates for select using (id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate moves" on public.associate_moves for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate movements" on public.associate_movements for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate life periods" on public.associate_life_periods for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate life events" on public.associate_life_events for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate life exclusions" on public.associate_life_exclusions for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads associate stars" on public.associate_stars for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads relative links" on public.relative_links for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
+create policy "own section reads relatives" on public.relatives for select using (id = any ((select public.my_section_relative_ids())::uuid[]));

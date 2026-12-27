@@ -29,6 +29,7 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 ## Session and login
 
 - `lib/server/session.ts` is the only file that reads `memberships`. `Member` has `finance`/`inventory`/`associates`/`tasks` as `ModulePermissions` (`canRead`, `canWrite` contributor+, `canReview` editor+, `canAdmin`). Every page, action and route starts with a guard: `pageMember`, `requireModule`, `<module>WriterOrError`, `<module>EditorOrError`, `<module>ReaderOrError`…
+- **Permissions per person** (`docs/permissoes.md`, being introduced in stages): catalog in `lib/permissions.ts`, mirrored in table `permissions` (a test compares; change both). Check with `member.can("escopo:acao")` in TS and `has_permission(group, 'escopo:acao')` in SQL. Until the roles go away, `membership_permissions_sync` rewrites what comes from the levels (`permissions_of_roles`) whenever a role changes.
 - Google OIDC only for e-mails registered in `/usuarios`. The cookie holds a random token and the database only its sha-256. `proxy.ts` only checks that the cookie exists and renews it: never queries. `/auth/e2e` works only with `E2E_LOGIN=1` on `next dev`.
 
 ## Error messages

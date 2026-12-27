@@ -151,13 +151,15 @@ export async function EntriesScreen({
                 }
                 actions={
                   <>
-                    <ExportMenu
-                      view={view}
-                      from={filters.from}
-                      to={filters.to}
-                      years={years}
-                      accounts={toOptions(accounts)}
-                    />
+                    {membership.can("dados:exportar") && (
+                      <ExportMenu
+                        view={view}
+                        from={filters.from}
+                        to={filters.to}
+                        years={years}
+                        accounts={toOptions(accounts)}
+                      />
+                    )}
                     {canWrite && <NewEntryButton returnHref={returnHref} />}
                   </>
                 }

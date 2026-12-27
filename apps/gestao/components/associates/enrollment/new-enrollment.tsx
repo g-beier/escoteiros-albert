@@ -124,7 +124,7 @@ export function NewEnrollmentWizard({
   people: Person[];
   quarantined: string[];
   relatives: Relative[];
-  /** Editor: o Controle de dados é atualizado junto. */
+  /** `controle:editar`: o Controle de dados é atualizado junto. */
   canEditControl: boolean;
   /** Editores do Associados (para quem não é). */
   editors: string[];

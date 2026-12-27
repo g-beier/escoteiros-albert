@@ -627,7 +627,7 @@ export default async function Home({
                 key={`${e.associateId}-${e.itemId}`}
                 expiry={e}
                 today={today}
-                canEditControl={member.associates.canWrite}
+                canEditControl={member.can("controle:editar")}
                 canLaunch={member.finance.canWrite}
                 canCreateDebt={member.finance.canReview}
                 canEffectuate={member.associates.canWrite}
@@ -658,8 +658,8 @@ export default async function Home({
                   : "Quando os materiais forem cadastrados, o resumo aparece aqui."
               }
               action={
-                member.inventory.canWrite &&
-                member.inventory.canReview && (
+                member.inventory.canReview &&
+                member.can("dados:importar") && (
                   <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
                     Importar planilha
                   </Link>

@@ -829,6 +829,11 @@ export type Tables = {
     bank_time: string | null;
     bank_seq: number | null;
   };
+  membership_permissions: {
+    group_id: string;
+    user_id: string;
+    permission: string;
+  };
   memberships: {
     group_id: string;
     user_id: string;
@@ -855,6 +860,11 @@ export type Tables = {
     active: boolean;
     created_at: string;
     default_account_id: string | null;
+  };
+  permissions: {
+    code: string;
+    position: number;
+    requires: string[];
   };
   planning_indicators: {
     code: string;
@@ -1607,6 +1617,7 @@ export type Functions = {
   finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
   flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
   group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; finance_role: Enums["module_role"]; inventory_role: Enums["module_role"]; associates_role: Enums["module_role"]; tasks_role: Enums["module_role"]; associate_id: string }[] };
+  has_permission: { Args: { p_group_id: string; p_permission: string }; Returns: boolean };
   ignore_statement_line: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
   import_accounts: { Args: { p_group_id: string; p_rows: Json }; Returns: Json };
@@ -1737,10 +1748,13 @@ export type Functions = {
   module_role_of: { Args: { p_group_id: string; p_module: string }; Returns: Enums["module_role"] };
   move_ledger_entries_account: { Args: { p_entry_ids: string[]; p_account_id: string }; Returns: Json };
   my_group_ids: { Args: { p_check: string }; Returns: string[] };
+  my_section_associate_ids: { Args: Record<string, never>; Returns: string[] };
+  my_section_relative_ids: { Args: Record<string, never>; Returns: string[] };
   next_category_position: { Args: { p_parent_id: string }; Returns: number };
   open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
   payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
+  permissions_of_roles: { Args: { p_finance: Enums["module_role"]; p_inventory: Enums["module_role"]; p_associates: Enums["module_role"]; p_tasks: Enums["module_role"] }; Returns: string[] };
   pioneer_init_controls: { Args: { p_associate_id: string; p_group_id: string }; Returns: undefined };
   preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
   public_associates: { Args: { p_group_name: string }; Returns: Json };

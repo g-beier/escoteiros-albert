@@ -119,7 +119,7 @@ select is((select count(distinct r.area_id)::int from public.task_responsibles r
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.import_batch(%L, %L::jsonb)$$, :'gid_a', jsonb_build_array(
   jsonb_build_object('kind', 'acoes', 'rows', jsonb_build_array(jsonb_build_object('line', 2, 'year', 2027))))),
-  'so_editores_das_acoes_importam_acoes', 'sem papel nas Ações, não importa');
+  'sem_permissao_para_importar_dados', 'sem papel nas Ações, não importa');
 
 select * from finish();
 rollback;

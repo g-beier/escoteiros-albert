@@ -725,6 +725,7 @@
   "sem_permissao_para_documentar_rateios": "Sem permissão para documentar rateios.",
   "sem_permissao_para_esta_alteracao": "Sem permissão para esta alteração",
   "sem_permissao_para_gerir_secoes": "Sem permissão para gerir seções",
+  "sem_permissao_para_importar_dados": "Você não tem permissão para importar dados",
   "sem_permissao_para_importar_no_associados": "Sem permissão para importar no Associados",
   "sem_permissao_para_importar_no_inventario": "Sem permissão para importar no Inventário",
   "sem_permissao_para_lancar_neste_grupo": "Sem permissão para lançar neste grupo",

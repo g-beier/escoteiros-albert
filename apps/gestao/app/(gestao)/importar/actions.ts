@@ -6,11 +6,11 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction, zodInputError } from "@/lib/action";
 import { todayISO } from "@/lib/associates/model";
 import { FILHOTES_ENABLED } from "@/lib/features";
-import { MODULE_NAMES, fileSpec, type Module } from "@/lib/import/contract";
+import { MODULE_NAMES, fileSpec } from "@/lib/import/contract";
 import { planBatch, planTotals } from "@/lib/import/plan";
 import { readImportFile, type ReadFile } from "@/lib/import/read";
 import * as imports from "@/lib/server/import";
-import { memberOrError, type Member } from "@/lib/server/session";
+import { memberOrError } from "@/lib/server/session";
 
 const filesSchema = z
   .array(
@@ -45,15 +45,6 @@ const responsibleChoicesSchema = z.record(
   }),
 );
 
-const canImport = (member: Member, module: Module) =>
-  module === "associados"
-    ? member.associates.canReview
-    : module === "inventario"
-      ? member.inventory.canReview
-      : module === "acoes"
-        ? member.tasks.canReview
-        : member.finance.canAdmin;
-
 /**
  * Grava um envio de CSVs (docs/importacao.md). O servidor lê e planeja de novo contra o estado atual (a pré-visualização
  * do navegador é só para conferir) e manda as linhas novas e alteradas para `import_batch`, numa transação só.
@@ -65,6 +56,7 @@ export async function importFiles(
   responsibleInput: unknown = {},
 ): Promise<ActionResult> {
   return runAction(memberOrError, async (member) => {
+    if (!member.can("dados:importar")) throw new InputError("Você não tem permissão para importar dados.");
     const parsed = filesSchema.safeParse(input);
     if (!parsed.success) throw zodInputError(parsed.error, "Arquivos inválidos.");
     const sectionChoices = sectionChoicesSchema.safeParse(choicesInput);
@@ -81,7 +73,7 @@ export async function importFiles(
       if (read.error || !read.file)
         throw new InputError(read.error ?? `${name}: não foi possível ler. Confira se é um CSV do contrato.`);
       const spec = fileSpec(read.file.kind);
-      if (!canImport(member, spec.module))
+      if (!imports.canImport(member, spec.module))
         throw new InputError(
           `${name}: só ${spec.module === "financeiro" ? "administradores" : "editores"} ${spec.module === "acoes" ? "das" : "do"} ${MODULE_NAMES[spec.module]} importam ${spec.file}.`,
         );

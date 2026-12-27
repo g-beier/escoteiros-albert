@@ -44,7 +44,7 @@ export default async function EnrollmentPage({
     associates.get(db, groupId, enrollment.associateId),
     controls.items(db, groupId),
     controls.statusesOf(db, enrollment.associateId),
-    member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+    member.can("controle:editar") ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
     member.finance.canWrite ? Promise.resolve([]) : moduleEditorNames(db, groupId, "finance"),
   ]);
   if (!profile) notFound();
@@ -102,7 +102,7 @@ export default async function EnrollmentPage({
             person={person}
             today={today}
             initialStep={passo === FINISH_STEP ? FINISH_STEP : passo && isEnrollmentStepId(passo) ? passo : null}
-            canEditControl={member.associates.canReview}
+            canEditControl={member.can("controle:editar")}
             editors={editors}
             finance={{
               canWrite: member.finance.canWrite,

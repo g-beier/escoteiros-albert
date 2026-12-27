@@ -698,8 +698,21 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
     taskBookingsCsv(await source.extra(), await source.tasks(), (await source.state()).sections),
 };
 
-/** Quem lê o módulo baixa os dados atuais dos arquivos dele. */
+/** Importar exige a permissão e poder gravar no módulo do arquivo; `import_batch` confere as duas. */
+export function canImport(member: Member, module: Module) {
+  if (!member.can("dados:importar")) return false;
+  return module === "inventario"
+    ? member.inventory.canReview
+    : module === "financeiro"
+      ? member.finance.canAdmin
+      : module === "acoes"
+        ? member.tasks.canReview
+        : member.associates.canReview;
+}
+
+/** Baixar é permissão à parte de ver: o arquivo sai do Gestão com tudo o que a pessoa lê, dados de menores inclusive. */
 export function canExport(member: Member, module: Module) {
+  if (!member.can("dados:exportar")) return false;
   return module === "inventario"
     ? member.inventory.canRead
     : module === "financeiro"
