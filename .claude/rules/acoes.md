@@ -41,7 +41,16 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 - `TaskCardView` + `CheckGrid` are shared by month, list, detail and calendar dialog (fetched on click by `loadTrackingCard`). Marks autosave with debounce, no success toast.
 - Names on cards: `personShortName`, mirrored in SQL `task_responsibles_json`.
-- **Timeline** (`timeline.ts`, own CSS grid, no chart library): one column per Saturday; each date goes to the nearest one (`saturdayOf`). The event block covers only its start column; commemorative events and external ones without an action are not painted; an event's color = its own, else first responsible, else first section, else azul.
+- **Timeline** (`timeline.ts`, own CSS grid, no chart library): one 190px column per Saturday (`WEEK_WIDTH`); each date goes to the nearest one (`saturdayOf`). The event block covers only its start week, one 12px line with ellipsis, all rows the same height: names never wrap nor invade other weeks. Only the PDF (`wideNames`) lets names grow to the left. Commemorative events and external ones without an action are not painted; an event's color = its own, else first responsible, else first section, else azul.
+  - Preparation = full-height faded band joined to the block, never a thin line (refused). Its text stays beside the label column and shrinks before the block through `--calendar-seen` (`timeline-scroll.tsx`).
+  - Undecided date = red date on a white label (`EventDays`), never dashed outlines, dots or red straight on the fill. Amber stays for "para revisar".
+  - **Holidays**: `task_events.holiday`, a mark on commemorative events (known dates suggested by `isKnownHoliday`, national + RS + Porto Alegre). `holidays.ts` greys only the "Sábado" header cell, never the column: dark for Friday to Monday, light for Tuesday/Thursday, none for Wednesday.
+  - **Place** of each Saturday (sede, extrassede, adultos): `task_plan_saturdays`, one row per Saturday of the plan.
+  - Past weeks stay in the grid; it opens at today with the previous week in sight.
+  - **One card for the whole screen** (`timeline-card.tsx`), opened by click only and anchored at the pointer; it closes on outside click, scroll or Esc. Never a popover per event nor open on hover: users ended up with several cards lost on screen.
+  - The registration deadline goes in the preparation band, or only in the card when there is no band; never a loose mark on the grid (the old "!" fell on top of other events).
+  - "Ações do mês" has only month dividers, not week ones, and only the month's actions; actions linked to events (with their days) appear just in the PDF, which has no card. `*` means supersábado and nothing else.
+  - Below `md` the grid gives way to `TimelineAgenda` (list by month), fed by the same items.
 - **Sticky** responsible bands and timeline labels need `overflow-clip` on ancestors, never `hidden`. In Plano de formação the offsets depend on the band's and title's fixed heights.
 - Deleting an evento card deletes only its tracking; the event stays. Plano do ano is one client draft saved at once.
 - Event outcome, dates and pending fields must read the same in screens and PDFs (`monthly.ts` serves both; timeline PDF is A3).

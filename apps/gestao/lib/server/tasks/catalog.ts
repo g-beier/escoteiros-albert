@@ -7,6 +7,7 @@ import {
   DEFAULT_ALERT_PREFS,
   isAreaColor,
   isAreaMembersFrom,
+  isSaturdayPlace,
   type Adult,
   type AlertPrefs,
   type AlertScope,
@@ -15,6 +16,7 @@ import {
   type Organizer,
   type PlanMonth,
   type PlanStatus,
+  type SaturdayPlace,
   type SectionInfo,
   type Space,
   type TaskPlan,
@@ -86,6 +88,20 @@ export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
     notes: m.notes,
     superSaturday: m.super_saturday,
   }));
+}
+
+/** Onde é a atividade de cada sábado do plano que tem local definido ("2027-02-27" → "extrassede"). */
+export async function saturdayPlaces(db: Db, planId: string): Promise<Record<string, SaturdayPlace>> {
+  const list = await rows<{ saturday: string; place: string }>(
+    db,
+    (sql) => sql`select saturday, place from public.task_plan_saturdays where plan_id = ${planId}`,
+  );
+  return Object.fromEntries(list.flatMap((s) => (isSaturdayPlace(s.place) ? [[s.saturday, s.place]] : [])));
+}
+
+/** Local de um sábado do plano (nulo tira). Só Editor. */
+export async function setSaturdayPlace(db: Db, planId: string, day: string, place: SaturdayPlace | null) {
+  await rpc(db, "task_plan_saturday_place_set", { p_plan_id: planId, p_day: day, p_place: place ?? "" });
 }
 
 /** Seção de serviço de cada mês de todos os planos do grupo (para o responsável "Seção de serviço"). */

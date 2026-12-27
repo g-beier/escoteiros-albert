@@ -1,6 +1,7 @@
 import { isFillColor, type FillColor } from "@geas/ui/lib/fill-colors";
 import type { Db } from "@/lib/server/db";
 import { addDays, daysBetween } from "@/lib/tasks/dates";
+import type { Holiday } from "@/lib/tasks/holidays";
 import { rows, rpc, run, where } from "@/lib/server/pg/db";
 import {
   isEventPendingField,
@@ -43,6 +44,7 @@ type Raw = {
   review_status: string;
   outcome: EventOutcome | null;
   color: string | null;
+  holiday: boolean;
 };
 
 export type PartRow = { mode: string; starts_on: string; ends_on: string | null; location: string };
@@ -80,6 +82,7 @@ const toEvent = (e: Raw): EventRow => ({
   toReview: e.review_status === "para_revisar",
   outcome: e.outcome,
   color: isFillColor(e.color) ? e.color : null,
+  holiday: e.holiday,
 });
 
 export async function list(
@@ -176,6 +179,22 @@ export const setParts = (db: Db, id: string, parts: EventPart[]) =>
 /** Cor do evento no Calendário (null = a do responsável). */
 export const setColor = (db: Db, id: string, color: FillColor | null) =>
   rpc(db, "task_event_color_set", { p_id: id, p_color: color ?? "" });
+
+/** Data especial marcada (ou não) como feriado. */
+export const setHoliday = (db: Db, id: string, on: boolean) =>
+  rpc(db, "task_event_holiday_set", { p_id: id, p_on: on });
+
+/** Feriados do período em qualquer plano: a margem do Calendário mostra o fim do ano anterior. */
+export async function holidays(db: Db, groupId: string, from: string, to: string): Promise<Holiday[]> {
+  const list = await rows<{ title: string; starts_on: string; ends_on: string | null }>(
+    db,
+    (sql) => sql`
+    select title, starts_on, ends_on from public.task_events
+    where group_id = ${groupId} and holiday and starts_on <= ${to} and coalesce(ends_on, starts_on) >= ${from}
+    order by starts_on`,
+  );
+  return list.map((h) => ({ title: h.title, startsOn: h.starts_on, endsOn: h.ends_on }));
+}
 
 // Reservas ------------------------------------------------------------------------------------------------------------
 

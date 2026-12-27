@@ -813,13 +813,14 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
 | `supersábado` (ou `supersabado`, `super sabado`) |  | data dd/mm/aaaa | Supersábado do mês: um sábado do próprio mês, destacado no Calendário. Opcional. | 13/03/2027 |
 | `observação do mês` (ou `observacao do mes`, `nota do mes`) |  | texto (até 500) | Observação do mês. |  |
+| `locais dos sábados` |  | texto (até 200) | Onde é a atividade de cada sábado do mês (dia:local), separados por `;`: sede, extrassede ou adultos. Vazio = não muda; preenchido, substitui os do mês. | 06:sede; 13:extrassede |
 
 Exemplo:
 
 ```csv
-ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês
-2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;
-2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário
+ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês;locais dos sábados
+2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
+2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário;
 ```
 
 ### `acoes-orgaos.csv`: Ações: órgãos (linhas da linha do tempo)
@@ -914,13 +915,14 @@ Salão;sim
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
 | `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
+| `feriado` |  | sim/não | Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo

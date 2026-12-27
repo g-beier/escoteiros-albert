@@ -293,6 +293,17 @@ export type TaskPlan = {
   notes: string | null;
 };
 
+/** Onde é a atividade de um sábado do plano (linha "Local" do Calendário). */
+export const SATURDAY_PLACES = ["sede", "extrassede", "adultos"] as const;
+export type SaturdayPlace = (typeof SATURDAY_PLACES)[number];
+export const SATURDAY_PLACE_LABELS: Record<SaturdayPlace, string> = {
+  sede: "Sede",
+  extrassede: "Extrassede",
+  adultos: "Adultos",
+};
+export const isSaturdayPlace = (value: unknown): value is SaturdayPlace =>
+  (SATURDAY_PLACES as readonly unknown[]).includes(value);
+
 export type PlanMonth = {
   month: string;
   serviceSectionId: string | null;
@@ -374,6 +385,8 @@ export type EventRow = {
   outcome: EventOutcome | null;
   /** Cor no Calendário escolhida no evento; null = a do responsável pela ação do evento. */
   color: AreaColor | null;
+  /** Data especial que é feriado: pinta de cinza o sábado próximo no Calendário. */
+  holiday: boolean;
 };
 
 export type EventOutcome = "realizado" | "cancelado";

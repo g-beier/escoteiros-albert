@@ -1150,6 +1150,7 @@ export type Tables = {
     review_status: string | null;
     outcome: string | null;
     color: string | null;
+    holiday: boolean | null;
   };
   task_event_sections: {
     event_id: string;
@@ -1183,6 +1184,7 @@ export type Tables = {
     outcome_at: string | null;
     import_code: string | null;
     color: string | null;
+    holiday: boolean;
   };
   task_organizers: {
     id: string;
@@ -1216,6 +1218,12 @@ export type Tables = {
     service_section_id: string | null;
     notes: string | null;
     super_saturday: string | null;
+  };
+  task_plan_saturdays: {
+    plan_id: string;
+    saturday: string;
+    group_id: string;
+    place: string;
   };
   task_plans: {
     id: string;
@@ -1822,6 +1830,7 @@ export type Functions = {
   task_event_color_set: { Args: { p_id: string; p_color: string }; Returns: undefined };
   task_event_delete: { Args: { p_event_id: string } | { p_event_id: string; p_delete_task_ids: string[] }; Returns: undefined };
   task_event_for_edit: { Args: { p_event_id: string }; Returns: Tables["task_events"] };
+  task_event_holiday_set: { Args: { p_id: string; p_on: boolean }; Returns: undefined };
   task_event_is_mine: { Args: { p_event_id: string }; Returns: boolean };
   task_event_outcome_set: { Args: { p_event_id: string; p_outcome: string }; Returns: undefined };
   task_event_parts_set: { Args: { p_event_id: string; p_parts: Json }; Returns: undefined };
@@ -1836,6 +1845,7 @@ export type Functions = {
   task_people_rows: { Args: Record<string, never>; Returns: { task_id: string; people: Json }[] };
   task_plan_month_save: { Args: { p_plan_id: string; p_month: string; p_service_section_id: string; p_notes: string; p_super_saturday: string }; Returns: undefined };
   task_plan_months_save: { Args: { p_plan_id: string; p_months: Json }; Returns: number };
+  task_plan_saturday_place_set: { Args: { p_plan_id: string; p_day: string; p_place: string }; Returns: undefined };
   task_plan_save: { Args: { p_group_id: string; p_plan_id: string; p_year: number; p_title: string; p_starts_on: string; p_status: string; p_notes: string }; Returns: string };
   task_plan_super_saturday_set: { Args: { p_plan_id: string; p_day: string; p_on: boolean }; Returns: undefined };
   task_responsibles_rows: { Args: Record<string, never>; Returns: { task_id: string; responsibles: Json }[] };

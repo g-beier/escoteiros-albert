@@ -37,7 +37,7 @@ import type {
   StateTasksExtra,
 } from "@/lib/import/state";
 import { showChoice, showDate } from "@/lib/import/plan";
-import { partText, pendingText, rangeText } from "@/lib/import/plan-tasks";
+import { partText, pendingText, placesText, rangeText } from "@/lib/import/plan-tasks";
 import { writeImportCsv } from "@/lib/import/read";
 import { nameKey } from "@/lib/import/values";
 import { SERVICE_REF } from "@/lib/tasks/model";
@@ -835,6 +835,7 @@ export function taskEventsCsv(tasks: StateTasks, sections: ExportSection[]): str
       pendingText(e.pendingFields ?? []),
       e.outcome ? showChoice(EVENT_OUTCOME_CHOICES, e.outcome) : "",
       e.color ?? "",
+      yesNo(e.holiday ?? false),
     ]),
   );
 }
@@ -913,7 +914,7 @@ export function taskPlanCsv(extra: StateTasksExtra, sections: ExportSection[]): 
   for (const plan of extra.plans) {
     const months = extra.months.filter((month) => month.year === plan.year);
     const planCells = [plan.title, showDate(plan.startsOn), showChoice(PLAN_STATUS_CHOICES, plan.status), plan.notes];
-    if (!months.length) rows.push([String(plan.year), ...planCells, "", "", "", ""]);
+    if (!months.length) rows.push([String(plan.year), ...planCells, "", "", "", "", ""]);
     months.forEach((month, index) =>
       rows.push([
         String(plan.year),
@@ -922,6 +923,7 @@ export function taskPlanCsv(extra: StateTasksExtra, sections: ExportSection[]): 
         month.serviceSectionId ? (sectionName.get(month.serviceSectionId) ?? "") : "",
         showDate(month.superSaturday),
         month.notes,
+        placesText(month.places ?? {}),
       ]),
     );
   }

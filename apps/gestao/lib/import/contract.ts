@@ -2776,6 +2776,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Observação do mês.",
         example: "",
       },
+      {
+        key: "places",
+        header: "locais dos sábados",
+        type: text(200),
+        help: "Onde é a atividade de cada sábado do mês (dia:local), separados por `;`: sede, extrassede ou adultos. Vazio = não muda; preenchido, substitui os do mês.",
+        example: "06:sede; 13:extrassede",
+      },
     ],
     example: {
       header: [
@@ -2788,6 +2795,7 @@ export const FILES: readonly FileSpec[] = [
         "seção de serviço",
         "supersábado",
         "observação do mês",
+        "locais dos sábados",
       ],
       rows: [
         [
@@ -2800,8 +2808,9 @@ export const FILES: readonly FileSpec[] = [
           "Alcateia Seeonee",
           "13/03/2027",
           "",
+          "06:sede; 13:extrassede",
         ],
-        ["2027", "", "", "", "", "04/2027", "Tropa Escoteira Gaivota", "", "Mês do aniversário"],
+        ["2027", "", "", "", "", "04/2027", "Tropa Escoteira Gaivota", "", "Mês do aniversário", ""],
       ],
     },
   },
@@ -3105,6 +3114,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
         example: "",
       },
+      {
+        key: "holiday",
+        header: "feriado",
+        type: { kind: "sim_nao" },
+        help: "Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3129,6 +3145,7 @@ export const FILES: readonly FileSpec[] = [
         "a definir",
         "resultado",
         "cor",
+        "feriado",
       ],
       rows: [
         [
@@ -3153,6 +3170,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3168,6 +3186,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "não",
           "08/02/2027",
+          "",
           "",
           "",
           "",

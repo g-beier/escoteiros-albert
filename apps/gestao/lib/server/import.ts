@@ -254,8 +254,14 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
         'plans', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'year', year, 'title', title, 'startsOn', starts_on,
           'status', status, 'notes', notes) order by year) from public.task_plans where group_id = ${groupId}), '[]'),
         'months', coalesce((select jsonb_agg(jsonb_build_object('year', p.year, 'month', m.month, 'serviceSectionId', m.service_section_id,
-          'notes', m.notes, 'superSaturday', m.super_saturday) order by m.month) from public.task_plan_months m join public.task_plans p on p.id = m.plan_id
-          where m.group_id = ${groupId}), '[]'),
+          'notes', m.notes, 'superSaturday', m.super_saturday, 'places', m.places) order by m.month) from (
+            -- um mês pode ter só os locais dos sábados, sem linha em task_plan_months
+            select coalesce(m.plan_id, s.plan_id) as plan_id, coalesce(m.month, s.month) as month, m.service_section_id, m.notes,
+              m.super_saturday, coalesce(s.places, '{}') as places
+            from (select * from public.task_plan_months where group_id = ${groupId}) m
+            full join (select plan_id, date_trunc('month', saturday)::date as month, jsonb_object_agg(saturday, place) as places
+              from public.task_plan_saturdays where group_id = ${groupId} group by 1, 2) s on s.plan_id = m.plan_id and s.month = m.month
+          ) m join public.task_plans p on p.id = m.plan_id), '[]'),
         'organizers', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'short', short, 'external', external,
           'commemorative', commemorative, 'courses', courses) order by position, name) from public.task_organizers where group_id = ${groupId}), '[]'),
         'areas', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'short', a.short, 'name', a.name, 'color', a.color,
@@ -278,7 +284,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
           order by starts_on, position) from public.task_event_parts where event_id = e.id), '[]'),
         'alternatives', coalesce((select jsonb_agg(jsonb_build_object('startsOn', starts_on, 'endsOn', ends_on) order by starts_on)
           from public.task_event_alternatives where event_id = e.id), '[]'),
-        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color))
+        'pendingFields', coalesce(to_jsonb(e.pending_fields), '[]'), 'outcome', e.outcome, 'color', e.color, 'holiday', e.holiday))
         from public.task_events e where e.group_id = ${groupId}), '{}') as events,
       coalesce((select jsonb_object_agg(t.id, coalesce(t.pending_fields, '{}')) from public.tasks t where t.group_id = ${groupId}), '{}') as pending`,
     ),

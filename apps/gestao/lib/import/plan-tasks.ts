@@ -15,6 +15,7 @@ import {
   type ResponsibleForm,
 } from "@/lib/import/task-responsibles";
 import { weekday } from "@/lib/tasks/dates";
+import { isKnownHoliday } from "@/lib/tasks/holidays";
 import { originsInput, parseOrigins } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
@@ -52,6 +53,12 @@ const isoOf = (text: string) => {
   return m ? `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}` : null;
 };
 const brDate = (iso: string) => iso.split("-").reverse().join("/");
+/** Locais dos sábados de um mês, como no CSV: "06:sede; 13:extrassede". */
+export const placesText = (places: Record<string, string>) =>
+  Object.entries(places)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, place]) => `${day.slice(8, 10)}:${place}`)
+    .join("; ");
 export const rangeText = (r: { startsOn: string; endsOn: string | null }) =>
   r.endsOn && r.endsOn !== r.startsOn ? `${brDate(r.startsOn)}-${brDate(r.endsOn)}` : brDate(r.startsOn);
 export const partText = (p: { mode: string; startsOn: string; endsOn: string | null; location: string | null }) =>
@@ -204,6 +211,7 @@ const EVENT_LABELS: Record<string, string> = {
   pending: "a definir",
   outcome: "resultado",
   color: "cor",
+  holiday: "feriado",
 };
 
 /**
@@ -278,6 +286,11 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
     }
     const pick = <T>(value: T | undefined, fallback: T | null | undefined) =>
       value !== undefined ? value : (fallback ?? null);
+    // data especial nova num feriado conhecido: já vem marcada, como no cadastro
+    const suggestedHoliday =
+      !current &&
+      (state.extra?.organizers.find((o) => o.name === organizer)?.commemorative ?? false) &&
+      isKnownHoliday(str(v, "startsOn") ?? "");
     const merged = {
       organizer,
       title,
@@ -298,6 +311,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
       pending: pendingText(pending ?? current?.pendingFields ?? []),
       outcome: str(v, "outcome") ?? current?.outcome ?? "",
       color: str(v, "color") ?? current?.color ?? "",
+      holiday: bool(v, "holiday") ?? current?.holiday ?? suggestedHoliday,
     };
     if (!merged.startsOn) {
       plan.rows.push(errorRow(row, label, ["informe o início"]));
@@ -316,6 +330,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
           pending: pendingText(current.pendingFields ?? []),
           outcome: current.outcome ?? "",
           color: current.color ?? "",
+          holiday: current.holiday ?? false,
         }
       : null;
     const changes = diff(before, merged, EVENT_LABELS);
@@ -358,6 +373,7 @@ export function planTaskEvents(file: ReadFile, ctx: Ctx): PlannedFile {
         ...(str(v, "color") !== undefined && str(v, "color") !== (current?.color ?? undefined)
           ? { color: str(v, "color") }
           : {}),
+        ...(merged.holiday !== (current?.holiday ?? false) ? { holiday: merged.holiday } : {}),
       });
   }
   return plan;

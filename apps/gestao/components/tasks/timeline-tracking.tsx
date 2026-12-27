@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { Button } from "@geas/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
 import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
 import { TaskCardView, TaskEditDialog, useDeleteTask, type TaskCard } from "@/components/tasks/task-card";
@@ -92,8 +93,12 @@ export function TimelineTracking({
                 onDelete={removing ? undefined : () => onDelete(card.task)}
               />
             </div>
+          ) : loaded && taskId ? (
+            <Button variant="outline" className="justify-self-start" disabled={loading} onClick={() => load(taskId)}>
+              {loading ? "Tentando…" : "Tentar de novo"}
+            </Button>
           ) : (
-            !loaded && <div aria-hidden className="h-40 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
+            <div aria-hidden className="h-40 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
           )}
         </DialogContent>
       </Dialog>

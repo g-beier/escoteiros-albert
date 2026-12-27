@@ -6,7 +6,7 @@ import { FilterToggle } from "@geas/ui/components/filter-bar";
 import { FilterChips, type FilterChip } from "@geas/ui/components/filter-chips";
 
 /** Troca parâmetros da URL da tela mantendo os outros (filtros vivem na query string). */
-function useQueryApply() {
+export function useQueryApply() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();

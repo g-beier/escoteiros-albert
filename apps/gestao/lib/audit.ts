@@ -17,6 +17,7 @@ import {
   CHECK_LABELS,
   PLAN_STATUS_LABELS,
   TASK_CADENCE_LABELS,
+  SATURDAY_PLACE_LABELS,
   TASK_KIND_LABELS,
   TASK_UNIT_LABELS,
 } from "@/lib/tasks/model";
@@ -229,6 +230,7 @@ const ACTION_TITLES: Record<string, string> = {
   "task_event.outcome": "Confirmou se aconteceu",
   "task_event.attendance": "Respondeu presença",
   "task_plan.month_saved": "Alterou meses do plano",
+  "task_plan.saturday_saved": "Alterou o local do sábado",
   "task_booking.status": "Mudou a situação da reserva",
   "task_group_row_color.saved": "Mudou a cor da linha do grupo",
   "task_area.member_order_saved": "Reordenou os membros da área",
@@ -314,6 +316,8 @@ const FIELD_LABELS: Record<string, string> = {
   date_text: "Data",
   event_date_label: "Data como na planilha",
   super_saturday: "Supersábado",
+  holiday: "Feriado",
+  place: "Local",
   service_section_id: "Seção de serviço",
   starts_on: "Início",
   ends_on: "Fim",
@@ -381,6 +385,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   // cor de área, de divisão e de evento (vazia: a automática)
   color: FILL_COLOR_LABELS,
   flow: enrollmentFlowLabels,
+  place: SATURDAY_PLACE_LABELS,
   modality: { provisorio: "Provisório", definitivo: "Definitivo" },
   key: ENROLLMENT_CHECK_LABELS,
   checks: ENROLLMENT_CHECK_LABELS,
