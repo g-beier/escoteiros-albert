@@ -12,4 +12,6 @@ Neste tutorial, você vai acompanhar uma entrega da lista do grupo até o histó
 3. Preencha **Data da entrega** e selecione **Registrar entrega**. A confirmação informa que o certificado foi entregue, e a pessoa sai da lista filtrada quando deixa de ter aviso.
 4. Abra a ficha individual pela busca em [**Associados**](/associados) e selecione a aba **Vida escoteira**. Em **Estrelas de atividade**, localize o mesmo número de estrela que apareceu na janela de entrega e confira a situação **entregue**.
 
+![Janela Entrega da 1ª estrela, com o nome do jovem e a data da entrega.](imagens/estrela-entrega.webp "Confira o nome e o número da estrela antes de confirmar.")
+
 Ao final, o certificado estará registrado no histórico. A [referência das ferramentas](ferramentas-da-vida-escoteira.md) explica a diferença entre completar uma estrela e registrar sua entrega.

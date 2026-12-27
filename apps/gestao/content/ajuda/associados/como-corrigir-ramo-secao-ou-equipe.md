@@ -23,4 +23,6 @@ Use a seleção da lista para trocar a seção ou a equipe de vários jovens do 
 2. Escolha **Alterar seção ou equipe**. A opção pede jovens do mesmo ramo.
 3. Escolha a seção e a equipe e selecione **Salvar alterações**.
 
+![Lista de associados com três jovens marcados e a barra de ações no pé da tela.](imagens/selecao-varios.webp "1. Marque as pessoas. 2. Escolha a alteração.")
+
 As alterações valem para todos os selecionados e, como na edição individual, não entram no histórico.

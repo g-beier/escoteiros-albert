@@ -31,6 +31,8 @@ As [**Rubricas**](/financeiro/configuracoes/rubricas) dizem para que foi o dinhe
 3. Nas receitas, marque **Venda** se a rubrica vende itens do Inventário e **Doação** se ela exige recibo.
 4. Clique em **Salvar alterações**. Antes disso, nada é gravado, e **Descartar** desfaz tudo.
 
+![Rubricas em árvore, com as rubricas do Programa dentro dela.](imagens/rubricas-arvore.webp "Os seis pontos à esquerda são a alça para arrastar. Na Lojinha, Venda está ligada.")
+
 **Cuidado ao excluir:** os rateios da rubrica excluída passam para a rubrica de cima, e isso não pode ser desfeito. Na dúvida, use **Inativar**.
 
 ## Valores das mensalidades

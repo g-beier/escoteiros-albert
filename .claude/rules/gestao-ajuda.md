@@ -18,7 +18,7 @@ paths:
 ## Images
 
 - `content/ajuda/<module>/imagens/*.webp` are generated, never drawn or pasted: `npm run ajuda:imagens [-- <slug>]` (from `apps/gestao`, infra running). It uses its own database (`geas_ajuda`, dropped afterwards), server and fixed date, so it never touches `geas` nor the open dev server. Run by hand; never in CI.
-- People and data come only from `help-images/seed.sql`, all fictitious. Never photograph the real database.
+- People and data come only from `help-images/seed.sql` (people, Ações, spaces) and `seed-modulos.sql` (other modules), all fictitious. The stock count sheet is a PDF and needs `pdftoppm` (poppler). Never photograph the real database.
 - In Markdown, alone in its paragraph: `![description](imagens/x.webp "Caption.")`. The numbers drawn by `shoot` are explained in the caption. The steps must stay complete without the image. POPs take no images.
 - One capture test per article, titled with its slug. `sources` lists the files whose change makes the pre-commit warn (it never blocks). Look at every regenerated image before committing.
 - `/ajuda/imagens/...` checks the session itself, because `proxy.ts` skips image extensions.

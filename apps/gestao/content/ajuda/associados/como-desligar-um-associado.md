@@ -15,4 +15,6 @@ Este guia mostra como registrar a saída de uma ou mais pessoas do grupo. O desl
 4. No passo **Financeiro**, confira as mensalidades atrasadas no ano e o saldo em aberto em Devedores. O desligamento não apaga essas pendências: elas continuam no Financeiro. Marque **Ciente** e selecione **Continuar**. O passo não aparece quando quem desliga lê o Financeiro e não há pendência. Quem não lê o Financeiro vê a quem perguntar.
 5. No passo **Confirmar o desligamento**, revise quem sai, a data, o motivo, quem sai junto e os acessos de cada pessoa. Selecione **Desligar**.
 
+![Passo Data e motivo do desligamento, com o motivo Mudou de cidade.](imagens/desligar-data.webp "1. Motivos comuns. 2. O que vai ficar A remover.")
+
 O assistente segue para o passo **Remover acessos**, com a mensagem de que o desligamento foi registrado. Continue em [como remover os acessos de quem saiu](como-remover-os-acessos-de-quem-saiu.md), agora ou depois.

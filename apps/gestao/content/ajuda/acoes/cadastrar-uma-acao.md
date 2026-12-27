@@ -31,6 +31,8 @@ O [modelo de Ações](modelo-de-acoes.md) explica cada tipo com exemplos.
 6. Em **Origem**, informe de onde veio a ação: o código do indicador, o calendário ou um documento.
 7. Clique no botão **Cadastrar**, no fim do formulário.
 
+![Formulário de uma ação contínua, com os doze meses marcados.](imagens/acao-formulario.webp "1. O tipo. 2. Os meses da obrigação. 3. Uma linha para o grupo, por seção ou por pessoa.")
+
 Em **Mais opções**, você pode ligar a ação a um evento, escolher quantos dias antes o Início avisa, dar um **Nome curto** para o Calendário e os PDFs e escrever uma observação. Na **Ação do mês**, também escolhe a **Cor no Calendário**; sem escolha, vale a cor do responsável.
 
 ## Conferir

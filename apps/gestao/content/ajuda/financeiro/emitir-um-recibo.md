@@ -19,6 +19,8 @@ Toda doação precisa de recibo, exceto a de empresa.
 4. Clique em **Emitir recibo**.
 5. Na lista de recibos, clique em **PDF** e envie o arquivo ao doador. Ele já sai com a assinatura do presidente.
 
+![Janela Emitir recibo de doação, com valor, data e forma de pagamento preenchidos.](imagens/recibo-doacao.webp "Valor, data e forma vêm do lançamento. Preencha o nome e o documento.")
+
 ## Registrar uma doação de empresa
 
 1. Em **Doações sem recibo**, abra o menu da linha e escolha **Doação de empresa…**.

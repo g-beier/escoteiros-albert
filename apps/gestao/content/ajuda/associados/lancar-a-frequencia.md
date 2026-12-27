@@ -56,7 +56,7 @@ Abra [**Adultos**](/associados/frequencia/adultos). Primeiro inclua a atividade,
 
 Célula em branco quer dizer que ainda falta confirmar. O aviso **a confirmar** mostra só as atividades passadas com alguém sem marca.
 
-![Grade de frequência dos adultos, com uma linha por atividade e uma coluna por pessoa.](imagens/frequencia-adultos.webp "No Mutirão, falta confirmar duas pessoas.")
+![Grade de frequência dos adultos, com uma linha por atividade e uma coluna por pessoa.](imagens/frequencia-adultos.webp "No Mutirão de 10 de abril, falta confirmar duas pessoas. Abaixo, as próximas atividades.")
 
 Para mudar o dia, clique com o botão direito na data e escolha **Mudar a data…**. As marcas e as respostas da previsão vão junto. Se a atividade for um evento, ele também muda de data nas Ações.
 

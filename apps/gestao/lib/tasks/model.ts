@@ -19,8 +19,8 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
 };
 
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
-  evento: "Tem data marcada. Vai para Datas e para o calendário; a preparação é acompanhada mês a mês até ele.",
-  mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Vai para Datas, no mês escolhido.",
+  evento: "Tem data marcada. Vai para Eventos e para o Calendário; a preparação é acompanhada mês a mês até ele.",
+  mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Aparece no Calendário, em Ações do mês.",
   sem_data: "Feita ao longo do ano: uma vez (nos meses marcados), ou por etapas, ou registrando cada ocorrência.",
   continua: "Obrigação dos meses escolhidos, marcada OK ou NÃO em cada um.",
 };

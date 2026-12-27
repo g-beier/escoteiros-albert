@@ -15,6 +15,8 @@ Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa 
 4. Depois de tirar o acesso, marque **Removido**. O registro grava na hora, com a data de hoje. Em **Por acesso**, **Marcar todos removidos** conclui o item para todos.
 5. Quando terminar, saia pelo botão do rodapé, **Voltar ao perfil** ou **Voltar aos Associados**.
 
+![Passo Remover acessos, com três acessos de uma pessoa e a instrução de cada um.](imagens/remover-acessos.webp "1. Abre o lugar onde se remove. 2. Marque depois de tirar o acesso.")
+
 Você pode parar a qualquer momento: o que faltar continua **A remover** no [Controle de dados](/associados/controle), com aviso na ficha e na lista. Se marcar **Removido** por engano, desmarque. O item volta a **A remover**, com a data do desligamento.
 
 As instruções e os links de cada item são definidos em [**Configurações › Itens**](/associados/configuracoes/itens), nos itens com **Remover no desligamento**.

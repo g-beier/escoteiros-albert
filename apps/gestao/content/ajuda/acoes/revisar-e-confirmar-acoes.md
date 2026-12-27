@@ -27,6 +27,8 @@ Só Editores revisam. Em **Para revisar** ficam as ações, os eventos e as marc
 2. Marque os que estão certos, ou use **Selecionar tudo**.
 3. Clique em **Aceitar**.
 
+![Tela Revisar e confirmar, com um evento que passou e uma ação para revisar.](imagens/revisar-listas.webp "1. Diga se o evento aconteceu. 2. Aceite os itens marcados. 3. Abra o item para ajustar.")
+
 Para rejeitar uma alteração, clique em **Desfazer** e escreva o motivo. O Gestão volta ao que estava antes, quando há dados suficientes para isso.
 
 ## Conferir

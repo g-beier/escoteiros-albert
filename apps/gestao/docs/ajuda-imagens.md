@@ -2,13 +2,12 @@
 
 Marque com `x` as imagens úteis, como em `[x]`. Apague as que não servem e escreva em **Outra** o que faltar. Se uma imagem for urgente, acrescente "primeiro".
 
-A avaliação ao lado de cada título é só uma sugestão. As ideias de imagem ainda não foram testadas na tela.
+A avaliação ao lado de cada título é só uma sugestão.
 
 | Sugestão | Guias |
 | --- | --- |
-| Já tem imagens | 3 |
-| Ajudaria muito | 9 |
-| Uma basta | 21 |
+| Já tem imagens | 32 |
+| Uma basta | 1 |
 | Não precisa | 21 |
 | **Total** | **54** |
 
@@ -16,16 +15,16 @@ A avaliação ao lado de cada título é só uma sugestão. As ideias de imagem 
 
 ### [Como entrar e encontrar o que fazer](../content/ajuda/geral/entrar-no-gestao.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Início
+- [x] Início
 - [ ] Outra: 
 
 ### [Como responder à previsão de presença](../content/ajuda/geral/responder-previsao-de-presenca.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Grade de respostas
+- [x] Grade de respostas
 - [ ] Outra: 
 
 ### [Como reservar um espaço da sede](../content/ajuda/geral/reservar-um-espaco.md)
@@ -47,16 +46,16 @@ Sugestão: já tem imagens.
 
 ### [Como dar, mudar ou tirar o acesso de uma pessoa](../content/ajuda/geral/dar-acesso-a-uma-pessoa.md)
 
-Sugestão: uma basta.
+Sugestão: uma basta, depois da nova tela de permissões.
 
 - [ ] Níveis de acesso por módulo
 - [ ] Outra: 
 
 ### [Como importar e exportar dados em planilha](../content/ajuda/geral/importar-e-exportar-dados.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Conferência antes de importar
+- [x] Conferência antes de importar
 - [ ] Outra: 
 
 ### [Escrever ou atualizar um procedimento (POP)](../content/ajuda/geral/como-escrever-um-pop.md)
@@ -81,16 +80,16 @@ Sugestão: não precisa.
 
 ### [Como cadastrar um evento](../content/ajuda/acoes/cadastrar-um-evento.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Formulário do evento
+- [x] Formulário do evento
 - [ ] Outra: 
 
 ### [Como cadastrar uma ação](../content/ajuda/acoes/cadastrar-uma-acao.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Formulário da ação
+- [x] Formulário da ação
 - [ ] Outra: 
 
 ### [Ler o Calendário](../content/ajuda/acoes/ler-o-calendario.md)
@@ -112,16 +111,16 @@ Sugestão: já tem imagens.
 
 ### [Como revisar e confirmar registros das Ações](../content/ajuda/acoes/revisar-e-confirmar-acoes.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Registros a revisar e a confirmar
+- [x] Registros a revisar e a confirmar
 - [ ] Outra: 
 
 ### [Preparar o plano do ano](../content/ajuda/acoes/preparar-o-plano-do-ano.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Tela do Plano do ano
+- [x] Tela do Plano do ano
 - [ ] Outra: 
 
 ## Associados
@@ -146,9 +145,9 @@ Sugestão: não precisa.
 
 ### [Como corrigir ramo, seção ou equipe](../content/ajuda/associados/como-corrigir-ramo-secao-ou-equipe.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Seleção de vários associados
+- [x] Seleção de vários associados
 - [ ] Outra: 
 
 ### [Como registrar uma passagem](../content/ajuda/associados/como-registrar-uma-passagem.md)
@@ -167,30 +166,30 @@ Sugestão: já tem imagens.
 
 ### [Complete uma linha do tempo escoteira](../content/ajuda/associados/completar-historico-escoteiro.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Formulário do histórico
+- [x] Formulário do histórico
 - [ ] Outra: 
 
 ### [Registre a entrega de um certificado de estrela](../content/ajuda/associados/registrar-entrega-de-estrela.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Registro da entrega
+- [x] Registro da entrega
 - [ ] Outra: 
 
 ### [Como desligar um associado](../content/ajuda/associados/como-desligar-um-associado.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Assistente de desligamento
+- [x] Assistente de desligamento
 - [ ] Outra: 
 
 ### [Como remover os acessos de quem saiu](../content/ajuda/associados/como-remover-os-acessos-de-quem-saiu.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Lista de acessos a remover
+- [x] Lista de acessos a remover
 - [ ] Outra: 
 
 ### [Como reingressar um associado](../content/ajuda/associados/como-reingressar-um-associado.md)
@@ -246,9 +245,9 @@ Sugestão: não precisa.
 
 ### [Apresentação](../content/ajuda/financeiro/visao-geral-financeiro.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Resumo do Financeiro
+- [x] Resumo do Financeiro
 - [ ] Outra: 
 
 ### [Modelo do Financeiro](../content/ajuda/financeiro/modelo-do-financeiro.md)
@@ -290,16 +289,16 @@ Sugestão: já tem imagens.
 
 ### [Cobrar e receber uma dívida](../content/ajuda/financeiro/cobrar-e-receber-uma-divida.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Dívida em aberto e recebimento
+- [x] Dívida em aberto e recebimento
 - [ ] Outra: 
 
 ### [Emitir recibos e conferir notas](../content/ajuda/financeiro/emitir-um-recibo.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Emissão do recibo
+- [x] Emissão do recibo
 - [ ] Outra: 
 
 ### [Exportar para planilha ou contabilidade](../content/ajuda/financeiro/exportar-para-planilha-ou-contabilidade.md)
@@ -316,9 +315,9 @@ Sugestão: não precisa.
 
 ### [Configurar o Financeiro](../content/ajuda/financeiro/configurar-o-financeiro.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Árvore de rubricas
+- [x] Árvore de rubricas
 - [ ] Outra: 
 
 ## Inventário
@@ -337,9 +336,9 @@ Sugestão: não precisa.
 
 ### [Como cadastrar materiais e registrar entradas](../content/ajuda/inventario/registrar-entrada-de-material.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Formulário de entrada
+- [x] Formulário de entrada
 - [ ] Outra: 
 
 ### [Como registrar retiradas, baixas e correções](../content/ajuda/inventario/registrar-saida-de-material.md)
@@ -352,16 +351,16 @@ Sugestão: já tem imagens.
 
 ### [Como registrar vendas da Lojinha](../content/ajuda/inventario/registrar-venda-da-lojinha.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Tela de venda
+- [x] Tela de venda
 - [ ] Outra: 
 
 ### [Conferir o estoque](../content/ajuda/inventario/conferir-o-estoque.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Folha de conferência
+- [x] Folha de conferência
 - [ ] Outra: 
 
 ### [Revisar as movimentações](../content/ajuda/inventario/revisar-as-movimentacoes.md)
@@ -372,9 +371,9 @@ Sugestão: não precisa.
 
 ### [Organizar divisões e materiais](../content/ajuda/inventario/organizar-divisoes-e-materiais.md)
 
-Sugestão: uma basta.
+Sugestão: já tem imagens.
 
-- [ ] Divisões e subdivisões
+- [x] Divisões e subdivisões
 - [ ] Outra: 
 
 ## Procedimentos (POP)

@@ -14,6 +14,8 @@ A conferência compara o que está guardado com o que o Gestão mostra em [**Mat
 
 A folha traz os materiais na ordem de cada divisão, com a quantidade e o estado registrados e espaço para anotar o que foi contado.
 
+![Alto da folha de conferência, com os materiais de cada divisão.](imagens/folha-conferencia.webp "Anote na coluna Contado. As linhas vazias servem para o que não está na lista.")
+
 ## Contar
 
 1. Anote a quantidade na coluna **Contado**, mesmo quando ela estiver certa.

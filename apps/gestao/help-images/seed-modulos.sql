@@ -102,6 +102,34 @@ begin
   insert into public.training_need_events(need_id, event_id, associate_id, group_id, position) values (need, ev, otavio, g, 0);
   insert into public.training_participations(event_id, associate_id, group_id, status) values (ev, otavio, g, 'inscrito') on conflict do nothing;
 
+  -- previsão de presença das próximas atividades: falta a resposta de Marina na segunda
+  insert into public.attendance_sessions(group_id, day, label) values (g, '2027-04-24', 'Reunião de adultos') returning id into e;
+  insert into public.attendance_adult_forecasts(session_id, associate_id, mark, note)
+    select e, id, case when name = 'Rafael Nunes' then 'nao' else 'sim' end, case when name = 'Otávio Ramos' then 'Chego às 15h' end
+    from public.associates where group_id = g and name in ('Beatriz Lemos', 'Rafael Nunes', 'Marina Prado', 'Otávio Ramos');
+  insert into public.attendance_sessions(group_id, day, label) values (g, '2027-05-08', 'Mutirão da sede') returning id into e;
+  insert into public.attendance_adult_forecasts(session_id, associate_id, mark)
+    select e, id, 'sim' from public.associates where group_id = g and name in ('Beatriz Lemos', 'Rafael Nunes');
+
+  -- quem saiu em março, com acessos a remover
+  insert into public.associates(group_id, name, branch, registration, joined_on, birth_date, active) values
+    (g, 'Sandro Vilar', 'adulto', 'definitivo', '2023-03-04', '1986-07-19', false) returning id into e;
+  insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason) values
+    (g, e, '2023-03-04', 'entrada', null), (g, e, '2027-03-31', 'saida', 'Mudou de cidade');
+  update public.control_items set removal_hint = 'Tirar da pasta compartilhada do grupo', removal_url = 'https://example.org/pasta'
+    where group_id = g and name = 'Google Drive';
+  update public.control_items set removal_hint = 'Um administrador do grupo de mensagens remove a pessoa' where group_id = g and name = 'WhatsApp GEAS Brothers';
+  insert into public.control_statuses(group_id, associate_id, item_id, status, status_date, updated_at)
+    select g, e, id, 'a_remover', '2027-03-31', '2027-03-31 15:00-03' from public.control_items
+    where group_id = g and name in ('Google Drive', 'Login no Paxtu', 'WhatsApp GEAS Brothers') on conflict do nothing;
+
+  -- a revisar e a confirmar: um evento que passou, uma ação e um evento gravados por Colaborador
+  insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on, color, review_status) values
+    (g, plan, (select id from public.task_organizers where group_id = g and short = 'GEAS'), 'Caminhada ecológica', '2027-03-20', 'verde', 'revisado');
+  insert into public.tasks(group_id, plan_id, kind, cadence, title, due_on, due_kind, review_status, created_by)
+    select g, plan, 'mes', 'unica', 'Renovar o seguro da sede', '2027-06-30', 'mes', 'para_revisar', id from auth.users where email = 'chefe@example.org' returning id into e;
+  insert into public.task_responsibles(task_id, group_id, area_id) select e, g, id from public.task_areas where group_id = g and short = 'DF';
+
   -- ================================================================ Financeiro
   select id into pix from public.payment_methods where group_id = g and name = 'PIX';
   select id into cat_mens from public.categories where group_id = g and code = '1.1';
@@ -126,6 +154,17 @@ begin
     'category_id', (select id from public.categories where group_id = g and code = '2.2.10'), 'amount_cents', -18640, 'description', 'Lanche da atividade')), conta);
   e := public.create_ledger_entry(g, '2027-04-12', 'Papelaria Aurora', pix, null, false, -4290, jsonb_build_array(jsonb_build_object(
     'category_id', (select id from public.categories where group_id = g and code = '2.1.10'), 'amount_cents', -4290, 'description', 'Canetas e fichas')), conta);
+  -- dívidas e uma doação sem recibo
+  insert into public.debts(group_id, associate_id, debt_date, amount_cents, description, category_id, created_by)
+    select g, a.id, d.day, d.cents, d.text, (select id from public.categories where group_id = g and code = d.code), u
+    from (values ('Bento Carvalho', date '2027-03-20', 6000, 'Inscrição no acampamento', '1.6.1'), ('Bento Carvalho', date '2027-04-03', 3500, 'Lenço', '1.7.4'),
+      ('Elisa Fontes', date '2027-03-20', 6000, 'Inscrição no acampamento', '1.6.1')) d(name, day, cents, text, code)
+    join public.associates a on a.group_id = g and a.name = d.name;
+  e := public.create_ledger_entry(g, '2027-03-18', 'Irene Machado', pix, null, false, 20000, jsonb_build_array(jsonb_build_object(
+    'category_id', (select id from public.categories where group_id = g and code = '1.8'), 'amount_cents', 20000, 'description', 'Doação para o acampamento')));
+  -- assinatura inventada (um rabisco), sem a qual não se emite recibo de doação
+  insert into public.donation_signatures(group_id, president_name, president_cpf, png)
+    values (g, 'Beatriz Lemos', '11144477735', decode('iVBORw0KGgoAAAANSUhEUgAAAKAAAAAoAgMAAAAEQhkLAAAADFBMVEVMaXEhITMhITIhITIc+0iiAAAABHRSTlMA9UygioZ0QAAAAAlwSFlzAAALEwAACxMBAJqcGAAAAVJJREFUOI3NVDFuhDAQHIyQ4kjuotwLKFM6tDwhDTkKFPkJlFfyiNNdkzb/4BEhScFDUkb2Gvti4LCUJlPcWetZdmYZAfwjsO9IYl51ccTPNxXFS+v0KYooFJooYt7heOX61hk4AcU6jw3P07EB8ivz9oO1qp1k6/sZOl7TiSuA92s8XgMfdBQ9kJRWEGaTFSDtEUCifNNvnH31XutsqZyFWlnjH6N3yOyrKQIeeOtvjSdLPIbEvHcUmvpF9Tok7ny/3g4wmkJqpXqMzgYy8/BXUlQGPBsr8+JoSXfLprny9dMFsQgn204ziaL4uGy6sApap99U2Mz0O/3pC1F6uUlo2nWeAEkqMv0jZqanTtnBxldovgwnY9qCODxMoezdApbAqsrmSgdy7sVDvlyoMUnZgk4SJWULI4V5GzukkZ+LXsZ9qXi1j+IBwyGSeBPJ+wt+AF+aO5G5GO2rAAAAAElFTkSuQmCC', 'base64'));
   -- extrato de abril: pares a sugerir, uma linha sem lançamento e um valor diferente
   perform public.import_statement_lines(conta, null, '{}'::jsonb, 'extrato-abril.ofx', '2027-04-01', '2027-04-13', 170000, 172780, (
     select jsonb_agg(jsonb_build_object('date', l.entry_date, 'amountCents', l.total_cents, 'description', 'PIX ' || upper(l.name), 'externalId', 'A' || l.id) order by l.entry_date)
@@ -147,4 +186,6 @@ begin
   for m in 1..4 loop
     perform public.inventory_add_unit(mat, loc, 'GEAS-001-000' || m, null, null, case m when 3 then 'manutencao' else 'bom' end::public.inventory_condition, 45000, '2025-02-10', 'compra', null, null, null);
   end loop;
+  mat := public.inventory_save_material(g, null, public.inventory_save_family(g, null, 'Lojinha', '003'), 'Lenço do grupo', 'lot', false, null, null);
+  perform public.inventory_add_lot(mat, (select id from public.inventory_locations where group_id = g and name = 'Sala dos chefes'), 20, 'novo', 1800, null, '2027-02-15', 'compra', null, null, null, null, true, 3500);
 end $$;

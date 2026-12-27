@@ -31,6 +31,8 @@ As vendas da Lojinha com itens vinculam o registro financeiro à baixa no estoqu
 - [**Mensalidades**](/financeiro/mensalidades/controle) mostra a situação de cada associado ao longo do ano. Em [**Devedores**](/financeiro/mensalidades/devedores) ficam as dívidas e os recebimentos vinculados a elas.
 - [**Comprovantes**](/financeiro/comprovantes) reúne as notas fiscais das receitas e os recibos de doação e de pagamento emitidos pelo grupo.
 
+![Resumo do Financeiro, com receitas, despesas, gráfico por mês e saldo das contas.](imagens/resumo.webp "O Resumo do ano. Mais abaixo, na tela, fica o que falta resolver.")
+
 ## Guias do Financeiro
 
 ### Dia a dia

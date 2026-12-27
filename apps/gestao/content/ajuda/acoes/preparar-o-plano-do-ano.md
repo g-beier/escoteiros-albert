@@ -23,6 +23,8 @@ Quando o plano começar a valer, mude a **Situação** para **Em execução** e 
 2. Se o mês tiver supersábado, escolha o dia. A lista mostra os eventos do grupo em cada sábado.
 3. Clique em **Salvar os meses**. Todos os meses alterados são salvos juntos.
 
+![Tabela Meses do plano, com a seção de serviço e o supersábado de abril e maio.](imagens/plano-meses.webp "Abril tem um evento no supersábado. Maio ainda não.")
+
 As ações da seção de serviço passam a mostrar a seção escalada em cada mês.
 
 Depois, para ajustar um mês ou dizer se a atividade de um sábado é na sede, extrassede ou de adultos, clique no sábado [no Calendário](ler-o-calendario.md#mudar-o-supersabado-o-local-e-a-secao-de-servico).

@@ -25,6 +25,8 @@ Nada entra no caixa agora. Mensalidades são anotadas de outro jeito: marque o m
 3. Se ela pagou só uma parte, diminua os valores ou remova linhas e ajuste o **Valor total**.
 4. Clique em **Receber**.
 
+![Conta de um associado aberta em Devedores, com duas dívidas e o menu.](imagens/devedores-conta.webp "1. Receber um pagamento. 2. Anotar um acordo.")
+
 O pagamento abate a dívida e a data aparece na linha, com o caminho para o lançamento. O que falta continua em aberto.
 
 ## Registrar um acordo

@@ -42,6 +42,8 @@ Uma célula vazia mantém o que já está no Gestão. Três casos são diferente
 
 As linhas com erro ficam de fora.
 
+![Conferência de um arquivo com duas pessoas novas e uma linha com erro.](imagens/importar-conferencia.webp "Duas linhas entram. A outra fica de fora até ser corrigida: falta o ramo.")
+
 ## Conferir
 
 Envie o mesmo arquivo de novo. Se tudo entrou, a tela mostra **Nada a importar**.

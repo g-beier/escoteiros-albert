@@ -180,7 +180,7 @@ export function TaskFields({
           id={id("dueMonth")}
           name="dueMonth"
           label="Mês"
-          hint="A ação vai para Datas, neste mês."
+          hint="A ação aparece neste mês no Acompanhamento e no Calendário."
           aside={
             <PendingToggle
               id={id("pending-date")}

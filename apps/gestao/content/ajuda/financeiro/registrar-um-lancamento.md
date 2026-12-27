@@ -29,7 +29,7 @@ Use quando um só pagamento cobre finalidades diferentes, como mensalidade e ins
 
 Só dá para salvar quando a soma do rateio é igual ao valor total.
 
-![Lançamento de R$ 75,00 dividido em mensalidade e inscrição no acampamento.](imagens/lancamento-rateio.webp "1. Valor que passou pela conta. 2. Nova linha do rateio. 3. A soma fecha, e já dá para salvar.")
+![Lançamento de R$ 75,00 dividido em mensalidade e inscrição no acampamento.](imagens/lancamento-rateio.webp "1. Valor que passou pela conta. 2. Uma linha para cada rubrica. 3. A soma fecha, e já dá para salvar.")
 
 ## Quando só parte foi paga
 

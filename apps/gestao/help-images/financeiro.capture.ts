@@ -42,7 +42,7 @@ test("registrar-um-lancamento: rateio e dívida", async ({ signIn }) => {
     around: [page.getByRole("group", { name: "Linha do extrato" }), matches],
     marks: [
       { at: page.getByText("Valor total", { exact: false }).last(), side: "left" },
-      { at: page.getByRole("button", { name: "Adicionar rubrica" }), side: "left" },
+      { at: page.getByText("Rateio por rubricas"), side: "right" },
       { at: matches, side: "left" },
     ],
     sources: ENTRY,
@@ -122,5 +122,76 @@ test("acompanhar-as-mensalidades: grade e situação do mês", async ({ signIn }
     around: [page.getByRole("dialog")],
     padding: 0,
     sources: FEES,
+  });
+});
+
+test("visao-geral-financeiro: Resumo", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 1000, height: 1100 });
+  await page.goto("/financeiro");
+  await shoot(page, "financeiro/resumo", {
+    around: [
+      page.getByRole("link", { name: "Novo lançamento" }),
+      page.getByText("Como foi o ano"),
+      page.getByText("Banco Exemplo"),
+    ],
+    padding: 36,
+    sources: ["app/(financeiro)/financeiro/page.tsx"],
+  });
+});
+
+test("cobrar-e-receber-uma-divida: conta aberta e menu", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/financeiro/mensalidades/devedores");
+  const table = page.getByRole("table", { name: "Contas a receber por associado" });
+  await table.getByRole("button", { name: /^BENTO CARVALHO/ }).click();
+  await table.getByRole("button", { name: "Ações de BENTO CARVALHO", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await shoot(page, "financeiro/devedores-conta", {
+    around: [
+      page.getByRole("heading", { name: "Devedores" }),
+      page.getByRole("button", { name: "Nova dívida" }),
+      table,
+      menu,
+    ],
+    marks: [
+      { at: menu.getByRole("menuitem", { name: "Receber…" }), side: "left" },
+      { at: menu.getByRole("menuitem", { name: "Acordo de pagamento…" }), side: "left" },
+    ],
+    sources: ["components/finance/debts/"],
+  });
+});
+
+test("emitir-um-recibo: recibo de doação", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await page.goto("/financeiro/comprovantes");
+  await page.getByRole("button", { name: "Emitir recibo…" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  await shoot(page, "financeiro/recibo-doacao", {
+    around: [dialog],
+    padding: 0,
+    sources: ["components/finance/receipts/"],
+  });
+});
+
+test("configurar-o-financeiro: árvore de rubricas", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 1000, height: 1100 });
+  await page.goto("/financeiro/configuracoes/rubricas");
+  const row = (code: string) =>
+    page
+      .getByRole("row")
+      .filter({ has: page.getByRole("group", { name: new RegExp(`^Usos de ${code.replace(".", "\\.")} `) }) });
+  await shoot(page, "financeiro/rubricas-arvore", {
+    around: [
+      page.getByRole("heading", { name: "Rubricas", exact: true }),
+      page.getByRole("button", { name: "Nova rubrica" }),
+      row("1.1"),
+      row("1.7"),
+    ],
+    sources: ["components/finance/categories-manager.tsx"],
   });
 });

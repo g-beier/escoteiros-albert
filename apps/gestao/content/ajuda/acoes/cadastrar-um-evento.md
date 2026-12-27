@@ -15,6 +15,8 @@ Cadastram eventos os Colaboradores e os Editores das Ações. O que um Colaborad
 4. Decida se o evento será acompanhado (veja abaixo).
 5. Clique em **Cadastrar evento**.
 
+![Formulário de um evento com a data marcada como a definir.](imagens/evento-formulario.webp "1. Data ainda sem confirmação. 2. Outra data possível. 3. Liga o acompanhamento mês a mês.")
+
 Horário, local, seções, link e cor ficam em **Mais opções**. Para um feriado, use o órgão **Datas especiais** e marque **Feriado**.
 
 ## Acompanhar a preparação ou as inscrições

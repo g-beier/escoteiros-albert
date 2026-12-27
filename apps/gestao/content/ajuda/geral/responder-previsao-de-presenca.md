@@ -18,6 +18,8 @@ A [**Previsão de presença**](/presenca) mostra quais adultos pretendem ir a ca
 
 A resposta é salva sozinha.
 
+![Grade da previsão, com uma linha por atividade e uma coluna por adulto.](imagens/presenca-respostas.webp "1. A célula a responder, na sua coluna. 2. Observação sobre a resposta.")
+
 ## Responder pelo celular
 
 1. Toque em **Registro rápido** e em **Previsão de presença**.

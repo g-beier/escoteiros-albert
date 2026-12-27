@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -84,6 +85,16 @@ export async function shoot(
   const png = await page.screenshot({ clip, animations: "disabled", caret: "hide" });
   await page.evaluate(() => document.querySelectorAll("[data-help-mark]").forEach((mark) => mark.remove()));
   await save(name, png, options.sources);
+}
+
+/** Alto da primeira página de um PDF, sem o branco em volta. Usa o `pdftoppm` (`brew install poppler`). */
+export async function savePdfTop(pdf: Buffer, name: `${string}/${string}`, sources: string[]) {
+  const page = execFileSync("pdftoppm", ["-png", "-r", "170", "-f", "1", "-l", "1", "-"], { input: pdf });
+  const { width, height } = await sharp(page).metadata();
+  const top = await sharp(page)
+    .extract({ left: 0, top: 0, width, height: Math.round(height * 0.45) })
+    .toBuffer();
+  await save(name, top, sources);
 }
 
 async function save(name: string, png: Buffer, sources: string[]) {

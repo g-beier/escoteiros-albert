@@ -18,6 +18,8 @@ A divisão é o lugar onde o material fica, como uma sala, um armário ou uma pr
 
 Para mudar de lugar ou de ordem, arraste pela alça. A divisão que já guardou material não pode ser excluída: use **Inativar**.
 
+![Divisões em árvore, com duas prateleiras dentro do Depósito.](imagens/divisoes-arvore.webp "Arraste pelos seis pontos à esquerda para mudar de lugar ou de ordem.")
+
 ## Criar uma família
 
 A família junta materiais do mesmo tipo, como todas as barracas. O código dela entra na etiqueta das peças.

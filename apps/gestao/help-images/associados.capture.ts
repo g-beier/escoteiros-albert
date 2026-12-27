@@ -123,3 +123,88 @@ test("consultar-trajetoria-escoteira: faixas e linha do tempo", async ({ signIn 
     sources: LIFE,
   });
 });
+
+test("como-corrigir-ramo-secao-ou-equipe: seleção de vários", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto("/associados?ramo=escoteiro");
+  for (const name of ["ALICE MOREIRA", "BENTO CARVALHO", "CLARA SIQUEIRA"])
+    await page.getByRole("checkbox", { name: `Selecionar ${name}` }).click();
+  const change = page.getByRole("button", { name: "Alterar seção ou equipe" });
+  await shoot(page, "associados/selecao-varios", {
+    around: [page.getByRole("table"), change, page.getByText("Desligar", { exact: true })],
+    marks: [
+      { at: page.getByRole("checkbox", { name: "Selecionar CLARA SIQUEIRA" }), side: "right" },
+      { at: change, side: "left" },
+    ],
+    sources: ["components/associates/bulk-edit.tsx", "app/(associados)/associados/page.tsx"],
+  });
+});
+
+test("completar-historico-escoteiro: incluir período", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/associados/vida-escoteira");
+  await page.getByRole("link", { name: "DAVI LACERDA" }).click();
+  await page.getByRole("button", { name: "Incluir período" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Incluir período" });
+  await dialog.getByLabel("Início").fill("2019-03-01");
+  await dialog.getByLabel("Fim (opcional)").fill("2022-03-01");
+  await shoot(page, "associados/vida-periodo", {
+    around: [dialog],
+    padding: 0,
+    sources: ["components/associates/life/life-editors.tsx"],
+  });
+});
+
+test("registrar-entrega-de-estrela: data da entrega", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/associados/vida-escoteira");
+  await page.getByRole("button", { name: "Ações de DAVI LACERDA" }).click();
+  await page.getByRole("menuitem", { name: "Registrar entrega…" }).click();
+  await shoot(page, "associados/estrela-entrega", {
+    around: [page.getByRole("dialog")],
+    padding: 0,
+    sources: ["components/associates/life/life-notices.tsx"],
+  });
+});
+
+test("como-desligar-um-associado: data e motivo", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 860, height: 900 });
+  await page.goto("/associados");
+  await page.getByRole("link", { name: "GAEL PIRES" }).first().click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Desligar" }).click();
+  await page.getByRole("button", { name: "Mudou de cidade" }).click();
+  const steps = page.getByRole("navigation", { name: "Passos do desligamento" });
+  const access = page.getByText(/^Ao desligar, \d+ acesso/);
+  await shoot(page, "associados/desligar-data", {
+    around: [steps, page.getByRole("button", { name: "Continuar" })],
+    marks: [
+      { at: page.getByRole("button", { name: "Foi para outro grupo" }), side: "right" },
+      { at: access, side: "end" },
+    ],
+    sources: ["components/associates/leave-wizard.tsx"],
+  });
+});
+
+test("como-remover-os-acessos-de-quem-saiu: lista de acessos", async ({ signIn }) => {
+  const page = await signIn("editora");
+  await page.setViewportSize({ width: 860, height: 1000 });
+  await page.goto("/associados/desligamento?pendentes=1");
+  const drive = page.getByRole("region", { name: "Google Drive" });
+  await shoot(page, "associados/remover-acessos", {
+    around: [
+      page.getByRole("heading", { name: "Remover acessos", level: 2 }),
+      page.getByRole("region", { name: "Login no Paxtu" }),
+      drive,
+    ],
+    marks: [
+      { at: drive.getByRole("link", { name: /^Abrir/ }), side: "left" },
+      { at: drive.getByRole("button", { name: /^Marcar removido/ }), side: "left" },
+    ],
+    sources: ["components/associates/leave-wizard.tsx"],
+  });
+});

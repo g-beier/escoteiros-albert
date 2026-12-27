@@ -1,15 +1,33 @@
 {
+  "acoes/acao-formulario.webp": {
+    "width": 576,
+    "height": 810,
+    "hash": "6d304091f6",
+    "sources": [
+      "components/tasks/event-dialog.tsx",
+      "components/tasks/task-dialog.tsx",
+      "components/tasks/kind-choice.tsx"
+    ]
+  },
   "acoes/acompanhamento-celula.webp": {
     "width": 855,
     "height": 430,
     "hash": "42ac619f6e",
-    "sources": ["components/tasks/task-card.tsx", "components/tasks/check-grid.tsx", "components/tasks/month-board.tsx"]
+    "sources": [
+      "components/tasks/task-card.tsx",
+      "components/tasks/check-grid.tsx",
+      "components/tasks/month-board.tsx"
+    ]
   },
   "acoes/acompanhamento-pendencias.webp": {
     "width": 852,
     "height": 388,
     "hash": "38a2e0cb24",
-    "sources": ["components/tasks/task-card.tsx", "components/tasks/check-grid.tsx", "components/tasks/month-board.tsx"]
+    "sources": [
+      "components/tasks/task-card.tsx",
+      "components/tasks/check-grid.tsx",
+      "components/tasks/month-board.tsx"
+    ]
   },
   "acoes/calendario-acoes-do-mes.webp": {
     "width": 894,
@@ -44,136 +62,361 @@
       "lib/tasks/timeline.ts"
     ]
   },
+  "acoes/evento-formulario.webp": {
+    "width": 576,
+    "height": 1218,
+    "hash": "3e08bd16f4",
+    "sources": [
+      "components/tasks/event-dialog.tsx",
+      "components/tasks/task-dialog.tsx",
+      "components/tasks/kind-choice.tsx"
+    ]
+  },
+  "acoes/plano-meses.webp": {
+    "width": 890,
+    "height": 437,
+    "hash": "7a4d7ed85d",
+    "sources": [
+      "components/tasks/settings/",
+      "app/(acoes)/acoes/configuracoes/plano/"
+    ]
+  },
+  "acoes/revisar-listas.webp": {
+    "width": 852,
+    "height": 341,
+    "hash": "ecbee94034",
+    "sources": [
+      "components/tasks/review-list.tsx",
+      "app/(acoes)/acoes/revisar/"
+    ]
+  },
   "associados/controle-celula.webp": {
     "width": 576,
     "height": 245,
     "hash": "e75a2deadb",
-    "sources": ["components/associates/control-matrix.tsx", "components/associates/control-status-dialog.tsx"]
+    "sources": [
+      "components/associates/control-matrix.tsx",
+      "components/associates/control-status-dialog.tsx"
+    ]
   },
   "associados/controle-grade.webp": {
     "width": 996,
     "height": 401,
     "hash": "d561263bfa",
-    "sources": ["components/associates/control-matrix.tsx", "components/associates/control-status-dialog.tsx"]
+    "sources": [
+      "components/associates/control-matrix.tsx",
+      "components/associates/control-status-dialog.tsx"
+    ]
+  },
+  "associados/desligar-data.webp": {
+    "width": 852,
+    "height": 500,
+    "hash": "867f85503b",
+    "sources": [
+      "components/associates/leave-wizard.tsx"
+    ]
+  },
+  "associados/estrela-entrega.webp": {
+    "width": 576,
+    "height": 207,
+    "hash": "655c7f5072",
+    "sources": [
+      "components/associates/life/life-notices.tsx"
+    ]
   },
   "associados/formacao-previsao.webp": {
     "width": 990,
     "height": 273,
     "hash": "09d5c70954",
-    "sources": ["components/associates/training/", "app/(associados)/associados/formacao/"]
+    "sources": [
+      "components/associates/training/",
+      "app/(associados)/associados/formacao/"
+    ]
   },
   "associados/formacao-trilha.webp": {
     "width": 563,
     "height": 117,
     "hash": "33386769f9",
-    "sources": ["components/associates/training/", "app/(associados)/associados/formacao/"]
+    "sources": [
+      "components/associates/training/",
+      "app/(associados)/associados/formacao/"
+    ]
   },
   "associados/frequencia-adultos.webp": {
     "width": 683,
-    "height": 220,
-    "hash": "15efc14b08",
-    "sources": ["components/associates/attendance/", "app/(associados)/associados/frequencia/"]
+    "height": 284,
+    "hash": "c4a8474d5f",
+    "sources": [
+      "components/associates/attendance/",
+      "app/(associados)/associados/frequencia/"
+    ]
   },
   "associados/frequencia-celular.webp": {
     "width": 382,
     "height": 529,
     "hash": "c724b8cbab",
-    "sources": ["components/associates/attendance/", "app/(gestao)/rapido/frequencia/"]
+    "sources": [
+      "components/associates/attendance/",
+      "app/(gestao)/rapido/frequencia/"
+    ]
   },
   "associados/frequencia-jovens.webp": {
     "width": 974,
     "height": 544,
     "hash": "ec18858440",
-    "sources": ["components/associates/attendance/", "app/(associados)/associados/frequencia/"]
+    "sources": [
+      "components/associates/attendance/",
+      "app/(associados)/associados/frequencia/"
+    ]
+  },
+  "associados/remover-acessos.webp": {
+    "width": 810,
+    "height": 486,
+    "hash": "0894c9511b",
+    "sources": [
+      "components/associates/leave-wizard.tsx"
+    ]
+  },
+  "associados/selecao-varios.webp": {
+    "width": 890,
+    "height": 467,
+    "hash": "3299db29e4",
+    "sources": [
+      "components/associates/bulk-edit.tsx",
+      "app/(associados)/associados/page.tsx"
+    ]
   },
   "associados/vida-faixas.webp": {
     "width": 1238,
     "height": 370,
     "hash": "bc9302f80a",
-    "sources": ["components/associates/life/", "app/(associados)/associados/vida-escoteira/"]
+    "sources": [
+      "components/associates/life/",
+      "app/(associados)/associados/vida-escoteira/"
+    ]
+  },
+  "associados/vida-periodo.webp": {
+    "width": 576,
+    "height": 314,
+    "hash": "6d6e8d756a",
+    "sources": [
+      "components/associates/life/life-editors.tsx"
+    ]
   },
   "associados/vida-pessoa.webp": {
     "width": 992,
     "height": 761,
     "hash": "08ca709ea1",
-    "sources": ["components/associates/life/", "app/(associados)/associados/vida-escoteira/"]
+    "sources": [
+      "components/associates/life/",
+      "app/(associados)/associados/vida-escoteira/"
+    ]
+  },
+  "financeiro/devedores-conta.webp": {
+    "width": 990,
+    "height": 333,
+    "hash": "82226879b7",
+    "sources": [
+      "components/finance/debts/"
+    ]
   },
   "financeiro/extrato-conciliar.webp": {
     "width": 1200,
     "height": 622,
     "hash": "2b5a5fc185",
-    "sources": ["components/finance/reconciliation/", "components/finance/import/"]
+    "sources": [
+      "components/finance/reconciliation/",
+      "components/finance/import/"
+    ]
   },
   "financeiro/extrato-conferencia.webp": {
     "width": 992,
     "height": 547,
     "hash": "d6c240d33c",
-    "sources": ["components/finance/reconciliation/", "components/finance/import/"]
+    "sources": [
+      "components/finance/reconciliation/",
+      "components/finance/import/"
+    ]
   },
   "financeiro/lancamento-divida.webp": {
     "width": 950,
     "height": 118,
     "hash": "9eb847c5d2",
-    "sources": ["components/finance/entries/", "app/(financeiro)/financeiro/lancamentos/novo/"]
+    "sources": [
+      "components/finance/entries/",
+      "app/(financeiro)/financeiro/lancamentos/novo/"
+    ]
   },
   "financeiro/lancamento-rateio.webp": {
     "width": 950,
     "height": 548,
-    "hash": "d5d4de6d96",
-    "sources": ["components/finance/entries/", "app/(financeiro)/financeiro/lancamentos/novo/"]
+    "hash": "f1e2b8f299",
+    "sources": [
+      "components/finance/entries/",
+      "app/(financeiro)/financeiro/lancamentos/novo/"
+    ]
   },
   "financeiro/mensalidades-grade.webp": {
     "width": 992,
     "height": 462,
     "hash": "a6ca8947bc",
-    "sources": ["components/finance/fees/"]
+    "sources": [
+      "components/finance/fees/"
+    ]
   },
   "financeiro/mensalidades-situacao.webp": {
     "width": 320,
     "height": 372,
     "hash": "b4bcc6d1ea",
-    "sources": ["components/finance/fees/"]
+    "sources": [
+      "components/finance/fees/"
+    ]
+  },
+  "financeiro/recibo-doacao.webp": {
+    "width": 576,
+    "height": 325,
+    "hash": "89ac82c813",
+    "sources": [
+      "components/finance/receipts/"
+    ]
+  },
+  "financeiro/resumo.webp": {
+    "width": 1000,
+    "height": 860,
+    "hash": "8bea783733",
+    "sources": [
+      "app/(financeiro)/financeiro/page.tsx"
+    ]
+  },
+  "financeiro/rubricas-arvore.webp": {
+    "width": 990,
+    "height": 760,
+    "hash": "f83c8ebbc0",
+    "sources": [
+      "components/finance/categories-manager.tsx"
+    ]
   },
   "geral/espacos-formulario.webp": {
     "width": 376,
     "height": 439,
     "hash": "e3ed48ed4c",
-    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
   },
   "geral/espacos-horario.webp": {
     "width": 552,
     "height": 505,
     "hash": "3df85999b5",
-    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
   },
   "geral/espacos-pedido.webp": {
     "width": 500,
     "height": 601,
     "hash": "4942bbf5d4",
-    "sources": ["components/bookings/", "app/(gestao)/espacos/"]
+    "sources": [
+      "components/bookings/",
+      "app/(gestao)/espacos/"
+    ]
+  },
+  "geral/importar-conferencia.webp": {
+    "width": 992,
+    "height": 277,
+    "hash": "e5b0b2149c",
+    "sources": [
+      "components/shell/import-batch.tsx",
+      "app/(gestao)/importar/"
+    ]
+  },
+  "geral/inicio.webp": {
+    "width": 992,
+    "height": 349,
+    "hash": "d78afb971d",
+    "sources": [
+      "app/(gestao)/page.tsx",
+      "components/shell/home-list.tsx",
+      "components/shell/global-search.tsx"
+    ]
+  },
+  "geral/presenca-respostas.webp": {
+    "width": 810,
+    "height": 297,
+    "hash": "eac28269c5",
+    "sources": [
+      "components/associates/attendance/forecast-screen.tsx",
+      "app/(gestao)/presenca/"
+    ]
   },
   "geral/rapido-fila.webp": {
     "width": 390,
     "height": 244,
     "hash": "0e018e7755",
-    "sources": ["app/(gestao)/rapido/", "components/shell/offline-queue.tsx"]
+    "sources": [
+      "app/(gestao)/rapido/",
+      "components/shell/offline-queue.tsx"
+    ]
   },
   "geral/rapido-menu.webp": {
     "width": 390,
     "height": 583,
     "hash": "53febd8f24",
-    "sources": ["app/(gestao)/rapido/", "components/shell/offline-queue.tsx"]
+    "sources": [
+      "app/(gestao)/rapido/",
+      "components/shell/offline-queue.tsx"
+    ]
+  },
+  "inventario/divisoes-arvore.webp": {
+    "width": 892,
+    "height": 270,
+    "hash": "ade6a4a114",
+    "sources": [
+      "components/inventory/locations/"
+    ]
+  },
+  "inventario/folha-conferencia.webp": {
+    "width": 703,
+    "height": 448,
+    "hash": "ab6fc3371d",
+    "sources": [
+      "components/inventory/reports/"
+    ]
   },
   "inventario/lote-contagem.webp": {
     "width": 576,
     "height": 403,
     "hash": "59bd59f223",
-    "sources": ["components/inventory/materials/", "app/(inventario)/inventario/materiais/"]
+    "sources": [
+      "components/inventory/materials/",
+      "app/(inventario)/inventario/materiais/"
+    ]
   },
   "inventario/lote-menu.webp": {
     "width": 217,
     "height": 243,
     "hash": "36779c36a9",
-    "sources": ["components/inventory/materials/", "app/(inventario)/inventario/materiais/"]
+    "sources": [
+      "components/inventory/materials/",
+      "app/(inventario)/inventario/materiais/"
+    ]
+  },
+  "inventario/material-novo.webp": {
+    "width": 898,
+    "height": 740,
+    "hash": "5c80ebc336",
+    "sources": [
+      "components/inventory/materials/material-form.tsx"
+    ]
+  },
+  "inventario/venda-itens.webp": {
+    "width": 950,
+    "height": 293,
+    "hash": "b2331fb99e",
+    "sources": [
+      "components/finance/entries/"
+    ]
   }
 }
