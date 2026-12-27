@@ -298,22 +298,15 @@ test("Comprovantes e Resumo reconhecem a nota em lote nos rateios selecionados",
     await expect(row.getByRole("button", { name: "Registrar nota emitida" })).toHaveCount(0);
 
     await page.goto("/financeiro");
-    const accountsCard = page.getByRole("region", { name: "Contas" });
-    const topStatCard = page.getByText("Saldo nas contas hoje", { exact: true }).locator("..");
-    const [accountsWidth, topStatWidth] = await Promise.all([
-      accountsCard.evaluate((element) => element.getBoundingClientRect().width),
-      topStatCard.evaluate((element) => element.getBoundingClientRect().width),
-    ]);
-    expect(accountsWidth).toBeGreaterThanOrEqual(topStatWidth);
-    const pendingCard = page.getByRole("region", { name: /Notas fiscais pendentes/ });
-    const summaryRow = pendingCard.getByRole("link").filter({ hasText: groupName });
+    const pendingBand = page.getByRole("region", { name: "O que falta resolver" });
+    const summaryRow = pendingBand.getByRole("link").filter({ hasText: groupName });
     await expect(summaryRow).toContainText("40,00");
     await expect(summaryRow).not.toContainText("85,00");
     await expect(summaryRow).toHaveAttribute(
       "href",
       new RegExp(`/financeiro/comprovantes\\?ano=${referenceYear}#nota-`),
     );
-    await expect(pendingCard.getByRole("link", { name: "Controle" })).toHaveAttribute(
+    await expect(pendingBand.getByRole("link", { name: /^Notas fiscais pendentes/ })).toHaveAttribute(
       "href",
       `/financeiro/comprovantes?ano=${referenceYear}`,
     );

@@ -72,7 +72,7 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
 test("Resumo do Financeiro mostra o saldo de cada conta e leva aos lançamentos dela", async ({ page }) => {
   await page.goto("/financeiro");
   await expect(page.getByRole("navigation", { name: "Caminho" })).toContainText("Financeiro");
-  const accounts = page.getByRole("region", { name: "Contas" });
+  const accounts = page.getByRole("region", { name: "Onde está o dinheiro" });
   const account = accounts.getByRole("link", { name: new RegExp(`^${E2E_ACCOUNTS[0]} -?R\\$`) });
   await expect(account).toContainText("R$");
   await page.screenshot({ path: process.env.SHOT_FINANCE ?? "test-results/resumo-financeiro.png", fullPage: true });

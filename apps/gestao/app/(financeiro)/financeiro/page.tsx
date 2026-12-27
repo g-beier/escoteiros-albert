@@ -1,15 +1,15 @@
 import { upperCaseName } from "@geas/ui/lib/text";
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
-import { IconFolderExclamation } from "@tabler/icons-react";
+import { IconChevronRight } from "@tabler/icons-react";
 import { buttonVariants } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
-import { ListCard, StatCard as Stat } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/finance/app-header";
 import { NewEntryButton } from "@/components/finance/entries/entry-editor";
-import { PAGE_BODY, PageHeader } from "@/components/finance/nav/page-header";
+import { PageBody, PageHeader } from "@/components/finance/nav/page-header";
+import { ChartSwatch, YearChart } from "@/components/finance/year-chart";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { MONTHS } from "@/lib/finance/export/period";
 import { ALL_DATES, currentYear } from "@/lib/finance/filters";
@@ -19,7 +19,12 @@ import * as home from "@/lib/server/finance/home";
 import { invoiceTotals } from "@/lib/server/finance/revenue-invoices";
 import { pageSession } from "@/lib/server/session";
 
-/** Resumo do Financeiro: o ano em números, saldo das contas, valores em aberto (Devedores), mês a mês, últimos lançamentos e mensalidades atrasadas. */
+/** Linhas de "Últimos lançamentos"; o resto fica em Movimentações. */
+const RECENT_SHOWN = 8;
+/** Nomes e notas listados embaixo de cada pendência; o resto fica na tela de controle. */
+const PENDING_SHOWN = 3;
+
+/** Resumo do Financeiro, para prestar contas: uma pergunta por faixa (como foi o ano, onde está o dinheiro, o que falta resolver). */
 export default async function FinanceSummary() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -32,7 +37,7 @@ export default async function FinanceSummary() {
     home.yearMonths(db, groupId, year),
     home.pendingDocuments(db, groupId),
     home.accountBalances(db, groupId, today),
-    home.recentEntries(db, groupId, today),
+    home.recentEntries(db, groupId, today, { minimum: RECENT_SHOWN, limit: RECENT_SHOWN }),
     home.overdueFees(db, groupId, year),
     home.openDebtTotals(db, groupId),
     invoiceTotals(db, groupId, year),
@@ -41,7 +46,7 @@ export default async function FinanceSummary() {
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
   const pendingInvoiceGroups = invoiceGroups.filter((row) => row.pendingCents > 0);
-  // Grupo começando: em vez de seis R$ 0,00, o primeiro passo.
+  // Grupo começando: em vez de zeros, o primeiro passo.
   const empty = recentRows.length === 0 && income === 0 && expense === 0 && inAccounts === 0;
   // meses até o atual, ou meses com movimento (se houver lançamentos futuros)
   const thisMonth = Number(today.slice(5, 7));
@@ -52,56 +57,13 @@ export default async function FinanceSummary() {
     balance: m.income - m.expense,
     accumulated: months.slice(0, i + 1).reduce((sum, x) => sum + x.income - x.expense, 0),
   }));
-  // No desktop largo, Contas e Mensalidades atrasadas dividem uma coluna; Mês a mês fica inteiro em outra.
   const yearRange = `de=${year}-01-01&ate=${year}-12-31`;
-  const overdueCard = (
-    <ListCard
-      title={overdue.length > 0 ? `Mensalidades atrasadas (${overdue.length})` : "Mensalidades atrasadas"}
-      titleId="overdue-title"
-      href="/financeiro/mensalidades/controle?atrasados=1"
-      linkLabel="Controle"
-      empty={`Nenhuma mensalidade atrasada em ${year}.`}
-    >
-      {overdue.length > 0 && (
-        <ul className="relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0">
-          {overdue.map(({ associate, overdue: count }) => (
-            <li key={associate.id} className="border-t first:border-t-0">
-              <Link
-                href={
-                  associate.section
-                    ? `/financeiro/mensalidades/controle?${new URLSearchParams({ secao: associate.section })}`
-                    : "/financeiro/mensalidades/controle"
-                }
-                className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {upperCaseName(associate.name)}
-                  {associate.section && <span className="text-muted-foreground"> · {associate.section}</span>}
-                </span>
-                <span
-                  className="min-w-7 shrink-0 rounded-full bg-destructive-soft px-2 py-0.5 text-center num font-semibold text-destructive"
-                  title={`${count} ${count === 1 ? "mês atrasado" : "meses atrasados"}`}
-                >
-                  {count} <span className="sr-only">{count === 1 ? "mês atrasado" : "meses atrasados"}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </ListCard>
-  );
+  const pendingInvoiceCents = pendingInvoiceGroups.reduce((sum, row) => sum + row.pendingCents, 0);
 
   return (
-    // Desktop largo: a tela cabe na janela, em vez de a página inteira rolar poucos pixels. As caixas mantêm a altura
-    // do conteúdo; só as listas longas rolam por dentro.
-    <div className={cn("shell", !empty && "xl:flex xl:h-dvh xl:flex-col xl:overflow-visible")}>
+    <div className="shell">
       <AppHeader member={member} current="/financeiro" />
-      <main
-        id="conteudo"
-        tabIndex={-1}
-        className={cn(PAGE_BODY, !empty && "xl:min-h-0 xl:flex-1", !empty && "xl:grid-rows-[auto_auto_minmax(0,1fr)]")}
-      >
+      <PageBody>
         <PageHeader
           title={`Resumo de ${year}`}
           crumbs={[{ label: `Resumo de ${year}` }]}
@@ -135,237 +97,325 @@ export default async function FinanceSummary() {
             />
           </section>
         ) : (
-          <section aria-label="Totais" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-            <Stat
-              label="Saldo nas contas hoje"
-              value={formatCents(inAccounts)}
-              tone={inAccounts < 0 ? "destructive" : "neutral"}
-            />
-            <Stat
-              label={`Receitas em ${year}`}
-              value={formatCents(income)}
-              tone="success"
-              href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
-            />
-            <Stat
-              label={`Despesas em ${year}`}
-              value={formatCents(expense)}
-              tone="destructive"
-              href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
-            />
-            <Stat
-              label={`Resultado de ${year}`}
-              value={formatCents(income - expense)}
-              tone={income - expense < 0 ? "destructive" : "neutral"}
-            />
-            <Stat
-              label={
-                openDebts.debtors > 0
-                  ? `Valores em aberto (${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"})`
-                  : "Valores em aberto"
-              }
-              value={formatCents(openDebts.openCents)}
-              tone={openDebts.openCents > 0 ? "warning" : "neutral"}
-              href="/financeiro/mensalidades/devedores"
-            />
-            <Stat
-              label="Documentos pendentes"
-              value={String(pendingDocs)}
-              tone={pendingDocs > 0 ? "warning" : "neutral"}
-              href={
-                pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined
-              }
-              icon={pendingDocs > 0 && <IconFolderExclamation className="size-5" aria-hidden />}
-            />
-          </section>
-        )}
-
-        {/* Sem movimento no ano, Mês a mês e Últimos lançamentos seriam só zeros: ficam as contas e as mensalidades. */}
-        <div
-          className={cn(
-            "grid items-start gap-5 lg:gap-x-3",
-            empty
-              ? "md:grid-cols-2"
-              : "lg:grid-cols-[minmax(calc(33.333333%_-_0.5rem),auto)_minmax(0,1fr)] xl:grid-cols-[minmax(calc(16.666667%_-_0.625rem),auto)_minmax(0,1fr)_minmax(0,1fr)]",
-          )}
-        >
-          <div
-            className="grid content-start gap-5 xl:flex xl:min-h-0 xl:flex-col"
-            // altura natural do cartão de Contas (cabeçalho + uma linha por conta): é a base do flex, e ele encolhe até
-            // CONTAS_MIN rolando por dentro quando a janela é baixa
-            style={{ "--accounts-height": `${43 + Math.max(accounts.length, 1) * 37}px` } as CSSProperties}
+          <Band
+            id="year-title"
+            title="Como foi o ano"
+            description="Receitas e despesas realizadas"
+            link={{ href: `/financeiro/lancamentos/realizado?ano=${year}`, label: "Realizado" }}
           >
-            <ListCard
-              title="Contas"
-              titleId="accounts-title"
-              className="xl:min-h-32 xl:flex-[0_1_var(--accounts-height)]"
-            >
-              {accounts.length === 0 ? (
-                <EmptyState
-                  title="Nenhuma conta ativa."
-                  action={
-                    canEdit && (
-                      <Link href="/financeiro/configuracoes/contas" className={buttonVariants({ variant: "outline" })}>
-                        Cadastrar conta
-                      </Link>
-                    )
-                  }
-                />
-              ) : (
-                <ul className="relative m-0 list-none overscroll-contain p-0 xl:min-h-0 xl:flex-1 xl:overflow-auto xl:[contain:size]">
-                  {accounts.map((account) => (
-                    <li key={account.id} className="border-t first:border-t-0">
-                      <Link
-                        href={`/financeiro/lancamentos/movimentacoes?conta=${account.id}&de=${ALL_DATES}`}
-                        className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
+            <ul className={FIGURES}>
+              <Figure
+                label={`Resultado de ${year}`}
+                value={formatCents(income - expense)}
+                negative={income < expense}
+              />
+              <Figure
+                label={`Receitas em ${year}`}
+                value={formatCents(income)}
+                swatch={<ChartSwatch series="income" />}
+                href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+              />
+              <Figure
+                label={`Despesas em ${year}`}
+                value={formatCents(expense)}
+                swatch={<ChartSwatch series="expense" />}
+                href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+              />
+            </ul>
+            <div className="@container mt-6">
+              <YearChart months={months} year={year} currentMonth={thisMonth} />
+            </div>
+            <details className="group mt-4">
+              <summary className="-ml-1 inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                <IconChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+                Valores mês a mês
+              </summary>
+              <div className="mt-2 overflow-hidden surface">
+                <Table className="w-auto min-w-full" aria-label="Mês a mês">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Mês</TableHead>
+                      <TableHead className="text-right">Receitas</TableHead>
+                      <TableHead className="text-right">Despesas</TableHead>
+                      <TableHead className="text-right">Saldo</TableHead>
+                      <TableHead className="text-right">Acumulado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {monthRows.map((m) => (
+                      <TableRow
+                        key={m.label}
+                        className={cn(m.income === 0 && m.expense === 0 && "text-muted-foreground")}
                       >
-                        <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                        {account.balanceCents === null ? (
-                          <span
-                            className="text-muted-foreground"
-                            title={account.openingDate ? `Saldo inicial em ${dateBR(account.openingDate)}` : undefined}
-                          >
-                            sem saldo
-                          </span>
-                        ) : (
-                          <span
-                            className={cn("shrink-0 num font-semibold", account.balanceCents < 0 && "text-destructive")}
-                          >
-                            {formatCents(account.balanceCents)}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </ListCard>
-
-            {!empty && overdueCard}
-          </div>
-
-          {!empty && (
-            <ListCard title="Mês a mês" titleId="monthly-title" className="xl:shrink-0">
-              <Table className="w-auto min-w-full" aria-labelledby="monthly-title">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Mês</TableHead>
-                    <TableHead className="text-right">Receitas</TableHead>
-                    <TableHead className="text-right">Despesas</TableHead>
-                    <TableHead className="text-right">Saldo</TableHead>
-                    <TableHead className="text-right">Acumulado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {monthRows.map((m) => {
-                    const quiet = m.income === 0 && m.expense === 0;
-                    return (
-                      <TableRow key={m.label} className={cn("h-8", quiet && "text-muted-foreground")}>
                         <TableCell>{m.label}</TableCell>
-                        <TableCell className={cn("text-right num", !quiet && "text-success")}>
-                          {formatCents(m.income)}
-                        </TableCell>
-                        <TableCell className={cn("text-right num", !quiet && "text-destructive")}>
-                          {formatCents(m.expense)}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            "text-right num",
-                            !quiet && "font-semibold",
-                            m.balance < 0 && "text-destructive",
-                          )}
-                        >
+                        <TableCell className="text-right num">{formatCents(m.income)}</TableCell>
+                        <TableCell className="text-right num">{formatCents(m.expense)}</TableCell>
+                        <TableCell className={cn("text-right num font-semibold", m.balance < 0 && "text-destructive")}>
                           {formatCents(m.balance)}
                         </TableCell>
-                        <TableCell
-                          className={cn(
-                            "text-right num text-muted-foreground",
-                            m.accumulated < 0 && "text-destructive",
-                          )}
-                        >
+                        <TableCell className={cn("text-right num", m.accumulated < 0 && "text-destructive")}>
                           {formatCents(m.accumulated)}
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </ListCard>
-          )}
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </details>
+          </Band>
+        )}
 
-          {/* No desktop, as listas rolam dentro dos cartões e não determinam a altura mínima da linha. */}
-          {!empty && (
-            <div className="grid gap-5 lg:max-xl:col-span-2">
-              <ListCard
-                title="Últimos lançamentos"
-                titleId="recent-title"
-                href="/financeiro/lancamentos/movimentacoes"
-                empty="Nenhum lançamento ainda."
-              >
-                {recentRows.length > 0 && (
-                  <ul className="relative m-0 max-h-96 list-none overflow-auto overscroll-contain p-0">
-                    {recentRows.map((r) => (
-                      <li key={r.entry_id} className="border-t first:border-t-0">
-                        <Link
-                          href={`/financeiro/lancamentos/${r.entry_id}`}
-                          className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted"
-                        >
-                          <span className="w-20 shrink-0 num text-muted-foreground">{dateBR(r.entry_date)}</span>
-                          <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                          <span
-                            className={cn(
-                              "shrink-0 num font-semibold",
-                              r.total_cents < 0 ? "text-destructive" : "text-success",
-                            )}
-                          >
-                            {formatCents(r.total_cents)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </ListCard>
-              {pendingInvoiceGroups.length > 0 && (
-                <ListCard
-                  title={`Notas fiscais pendentes (${pendingInvoiceGroups.length})`}
-                  titleId="pending-invoices-title"
-                  href={`/financeiro/comprovantes?ano=${year}`}
-                  linkLabel="Controle"
-                  className="xl:min-h-0"
-                >
-                  {/* colunas comuns a todas as linhas (subgrid): o mês ocupa a largura do mais longo, sem encostar no rótulo */}
-                  <ul className="relative m-0 grid max-h-40 list-none grid-cols-[max-content_minmax(0,1fr)_max-content] gap-x-3 overflow-auto overscroll-contain p-0">
-                    {pendingInvoiceGroups.map((row) => (
-                      <li
-                        key={`${row.month}:${row.scopeId}`}
-                        className="col-span-3 grid grid-cols-subgrid border-t first:border-t-0"
-                      >
-                        <Link
-                          href={`/financeiro/comprovantes?ano=${year}#nota-${row.month}-${row.scopeId}`}
-                          className="col-span-3 grid grid-cols-subgrid items-baseline px-4 py-2 text-sm hover:bg-muted"
-                        >
-                          <span className="whitespace-nowrap text-muted-foreground">
-                            {MONTHS[Number(row.month.slice(5, 7)) - 1]}
-                          </span>
-                          <span className="min-w-0 truncate" title={row.label}>
-                            {row.label}
-                          </span>
-                          <span className="text-right num font-semibold whitespace-nowrap text-caution">
-                            {formatCents(row.pendingCents)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </ListCard>
+        <Band id="accounts-title" title="Onde está o dinheiro" description="Saldo de cada conta hoje">
+          {accounts.length === 0 ? (
+            <p className="m-0 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+              Nenhuma conta ativa.
+              {canEdit && !empty && (
+                <Link href="/financeiro/configuracoes/contas" className={buttonVariants({ variant: "outline" })}>
+                  Cadastrar conta
+                </Link>
               )}
-            </div>
+            </p>
+          ) : (
+            <ul className={FIGURES}>
+              <Figure label="Total nas contas" value={formatCents(inAccounts)} negative={inAccounts < 0} />
+              {accounts.map((account) => (
+                <Figure
+                  key={account.id}
+                  label={account.name}
+                  value={account.balanceCents === null ? "sem saldo" : formatCents(account.balanceCents)}
+                  negative={(account.balanceCents ?? 0) < 0}
+                  quiet={account.balanceCents === null}
+                  detail={
+                    account.balanceCents === null &&
+                    account.openingDate &&
+                    `Saldo inicial em ${dateBR(account.openingDate)}`
+                  }
+                  href={`/financeiro/lancamentos/movimentacoes?conta=${account.id}&de=${ALL_DATES}`}
+                />
+              ))}
+            </ul>
           )}
+        </Band>
 
-          {empty && overdueCard}
-        </div>
-      </main>
+        <Band id="pending-title" title="O que falta resolver" description="Cobranças e documentos">
+          <ul className={cn(FIGURES, "max-sm:grid-cols-1")}>
+            <Figure
+              label="Mensalidades atrasadas"
+              value={
+                overdue.length > 0
+                  ? `${overdue.length} ${overdue.length === 1 ? "associado" : "associados"}`
+                  : "Nenhuma"
+              }
+              quiet={overdue.length === 0}
+              href="/financeiro/mensalidades/controle?atrasados=1"
+              count={overdue.length}
+            >
+              {overdue.slice(0, PENDING_SHOWN).map(({ associate, overdue: count }) => (
+                <PendingRow
+                  key={associate.id}
+                  href={
+                    associate.section
+                      ? `/financeiro/mensalidades/controle?${new URLSearchParams({ secao: associate.section })}`
+                      : "/financeiro/mensalidades/controle"
+                  }
+                  label={upperCaseName(associate.name)}
+                  value={`${count} ${count === 1 ? "mês" : "meses"}`}
+                />
+              ))}
+            </Figure>
+            <Figure
+              label="Valores em aberto"
+              value={openDebts.openCents > 0 ? formatCents(openDebts.openCents) : "Nenhum"}
+              quiet={openDebts.openCents === 0}
+              detail={
+                openDebts.debtors > 0 && `${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`
+              }
+              href="/financeiro/mensalidades/devedores"
+            />
+            <Figure
+              label="Documentos pendentes"
+              value={pendingDocs > 0 ? String(pendingDocs) : "Nenhum"}
+              quiet={pendingDocs === 0}
+              detail={pendingDocs > 0 && "Lançamentos sem documento na pasta"}
+              href={
+                pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined
+              }
+            />
+            <Figure
+              label="Notas fiscais pendentes"
+              value={pendingInvoiceGroups.length > 0 ? formatCents(pendingInvoiceCents) : "Nenhuma"}
+              quiet={pendingInvoiceGroups.length === 0}
+              count={pendingInvoiceGroups.length}
+              href={`/financeiro/comprovantes?ano=${year}`}
+            >
+              {pendingInvoiceGroups.slice(0, PENDING_SHOWN).map((row) => (
+                <PendingRow
+                  key={`${row.month}:${row.scopeId}`}
+                  href={`/financeiro/comprovantes?ano=${year}#nota-${row.month}-${row.scopeId}`}
+                  label={`${MONTHS[Number(row.month.slice(5, 7)) - 1].slice(0, 3)} · ${row.label}`}
+                  value={formatCents(row.pendingCents)}
+                />
+              ))}
+            </Figure>
+          </ul>
+        </Band>
+
+        {!empty && (
+          <Band
+            id="recent-title"
+            title="Últimos lançamentos"
+            link={{ href: "/financeiro/lancamentos/movimentacoes", label: "Ver todos" }}
+          >
+            {recentRows.length === 0 ? (
+              <p className="m-0 text-sm text-muted-foreground">Nenhum lançamento ainda.</p>
+            ) : (
+              <ul className="m-0 -my-2 list-none p-0">
+                {recentRows.map((r) => (
+                  <li key={r.entry_id} className="border-t first:border-t-0">
+                    <Link
+                      href={`/financeiro/lancamentos/${r.entry_id}`}
+                      className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+                    >
+                      <span className="w-20 shrink-0 num text-muted-foreground">{dateBR(r.entry_date)}</span>
+                      <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                      <span className={cn("shrink-0 num font-semibold", r.total_cents < 0 && "text-destructive")}>
+                        {formatCents(r.total_cents)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Band>
+        )}
+      </PageBody>
     </div>
+  );
+}
+
+/** As mesmas quatro colunas em todas as faixas, para os números alinharem de cima a baixo. */
+const FIGURES = "m-0 grid list-none grid-cols-2 gap-x-6 gap-y-5 p-0 lg:grid-cols-4";
+
+/** Faixa do Resumo: a pergunta à esquerda, a resposta à direita; em tela menor, uma embaixo da outra. */
+function Band({
+  id,
+  title,
+  description,
+  link,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  link?: { href: string; label: string };
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 border-t pt-5 pb-2 lg:grid-cols-[13rem_minmax(0,1fr)]"
+    >
+      <header className="flex items-start justify-between gap-3 lg:flex-col lg:justify-start lg:gap-1">
+        <div>
+          <h2 id={id} className="m-0 text-base font-semibold">
+            {title}
+          </h2>
+          {description && <p className="m-0 text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {link && (
+          <Link
+            href={link.href}
+            className="inline-flex shrink-0 items-center text-sm font-semibold text-primary hover:underline pointer-coarse:min-h-11"
+          >
+            {link.label}
+          </Link>
+        )}
+      </header>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+/** Número de uma faixa; com `href`, rótulo e valor são o link. `quiet` = nada a resolver; `children` = as primeiras linhas. */
+function Figure({
+  label,
+  value,
+  negative = false,
+  quiet = false,
+  swatch,
+  detail,
+  href,
+  children,
+  count = 0,
+}: {
+  label: string;
+  value: string;
+  negative?: boolean;
+  quiet?: boolean;
+  swatch?: ReactNode;
+  detail?: ReactNode;
+  href?: string;
+  children?: ReactNode[];
+  /** Total de linhas da pendência: o que não coube vira "mais N". */
+  count?: number;
+}) {
+  const body = (
+    <>
+      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        {swatch}
+        <span className="truncate" title={label}>
+          {label}
+        </span>
+      </span>{" "}
+      <span
+        className={cn(
+          "block num text-xl leading-7",
+          quiet ? "text-muted-foreground" : "font-semibold",
+          negative && "text-destructive",
+        )}
+      >
+        {value}
+      </span>
+      {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+    </>
+  );
+  return (
+    <li className="min-w-0">
+      {href ? (
+        <Link
+          href={href}
+          className="-mx-2 -my-1 block rounded-md px-2 py-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+      {children && children.length > 0 && (
+        <ul className="m-0 mt-2 list-none p-0">
+          {children}
+          {count > children.length && (
+            <li className="py-1 text-xs text-muted-foreground">mais {count - children.length}</li>
+          )}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** Uma das primeiras linhas de uma pendência. */
+function PendingRow({ href, label, value }: { href: string; label: string; value: string }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+      >
+        <span className="min-w-0 truncate" title={label}>
+          {label}
+        </span>
+        <span className="shrink-0 num text-muted-foreground">{value}</span>
+      </Link>
+    </li>
   );
 }
