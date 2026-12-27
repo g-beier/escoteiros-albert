@@ -2817,7 +2817,7 @@ export const FILES: readonly FileSpec[] = [
   {
     kind: "acoes-orgaos",
     file: "acoes-orgaos.csv",
-    title: "Ações: órgãos (linhas da linha do tempo)",
+    title: "Ações: órgãos (linhas do Calendário)",
     module: "acoes",
     row: "órgão",
     key: "nome do órgão",
@@ -2996,7 +2996,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["orgao", "linha"],
         type: text(60, 2),
         required: "criacao",
-        help: "Linha da linha do tempo: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora).",
+        help: "Linha do Calendário: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora).",
         example: "GEAS",
       },
       {
@@ -3013,7 +3013,7 @@ export const FILES: readonly FileSpec[] = [
         header: "nome curto",
         aliases: ["sigla"],
         type: text(24, 1),
-        help: "Na linha do tempo e nos PDFs.",
+        help: "No Calendário e nos PDFs.",
         example: "AGG",
       },
       {
@@ -3047,7 +3047,7 @@ export const FILES: readonly FileSpec[] = [
         header: "seções",
         aliases: ["secoes", "seção", "secao"],
         type: text(300, 1),
-        help: "Seções envolvidas (cor na linha do tempo), separadas por `;`, pelo nome cadastrado.",
+        help: "Seções envolvidas (cor no Calendário), separadas por `;`, pelo nome cadastrado.",
         example: "Alcateia; Tropa Escoteira",
       },
       {
@@ -3269,7 +3269,7 @@ export const FILES: readonly FileSpec[] = [
         header: "nome curto",
         aliases: ["sigla"],
         type: text(24, 1),
-        help: "Na linha do tempo e nos PDFs.",
+        help: "No Calendário e nos PDFs.",
         example: "",
       },
       {

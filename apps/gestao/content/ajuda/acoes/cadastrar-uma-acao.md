@@ -31,11 +31,11 @@ O [modelo de Ações](modelo-de-acoes.md) explica cada tipo com exemplos.
 6. Em **Origem**, informe de onde veio a ação: o código do indicador, o calendário ou um documento.
 7. Clique no botão **Cadastrar**, no fim do formulário.
 
-Em **Mais opções**, você pode ligar a ação a um evento, escolher quantos dias antes o Início avisa e escrever uma observação.
+Em **Mais opções**, você pode ligar a ação a um evento, escolher quantos dias antes o Início avisa, dar um **Nome curto** para o Calendário e os PDFs e escrever uma observação. Na **Ação do mês**, também escolhe a **Cor no Calendário**; sem escolha, vale a cor do responsável.
 
 ## Conferir
 
-Abra o Acompanhamento num mês em que a ação se aplica. Ela aparece no grupo do responsável.
+Abra o Acompanhamento num mês em que a ação se aplica. Ela aparece no grupo do responsável. A **Ação do mês** aparece também no fim do [Calendário](ler-o-calendario.md).
 
 ## Mudar ou excluir
 

@@ -823,7 +823,7 @@ ano;título;início do plano;situação;observação do plano;mês;seção de se
 2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário;
 ```
 
-### `acoes-orgaos.csv`: Ações: órgãos (linhas da linha do tempo)
+### `acoes-orgaos.csv`: Ações: órgãos (linhas do Calendário)
 
 - **Uma linha por:** órgão.
 - **Identificação:** nome do órgão.
@@ -897,15 +897,15 @@ Salão;sim;https://forms.gle/exemplo
 |---|---|---|---|---|
 | `id` |  | id do app | Id do evento no app (vem da exportação). |  |
 | `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo (o plano precisa existir em Ações › Configurações › Plano do ano). | 2027 |
-| `órgão` (ou `orgao`, `linha`) | ao criar | texto (até 60) | Linha da linha do tempo: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora). | GEAS |
+| `órgão` (ou `orgao`, `linha`) | ao criar | texto (até 60) | Linha do Calendário: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora). | GEAS |
 | `evento` (ou `nome`, `título`, `titulo`) | sim | texto (até 120) | Nome do evento. | Acampamento Geral de Grupo |
-| `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. | AGG |
+| `nome curto` (ou `sigla`) |  | texto (até 24) | No Calendário e nos PDFs. | AGG |
 | `início` (ou `inicio`, `data`) | sim | data dd/mm/aaaa | Data (ou primeiro dia). | 01/05/2027 |
 | `fim` |  | data dd/mm/aaaa | Último dia, se mais de um. | 02/05/2027 |
 | `horário` (ou `horario`) |  | texto (até 40) | Texto livre. |  |
 | `local` |  | texto (até 120) | Onde. | Sítio |
 | `tema` |  | texto (até 120) | Tema (CDE, atividade). |  |
-| `seções` (ou `secoes`, `seção`, `secao`) |  | texto (até 300) | Seções envolvidas (cor na linha do tempo), separadas por `;`, pelo nome cadastrado. | Alcateia; Tropa Escoteira |
+| `seções` (ou `secoes`, `seção`, `secao`) |  | texto (até 300) | Seções envolvidas (cor no Calendário), separadas por `;`, pelo nome cadastrado. | Alcateia; Tropa Escoteira |
 | `supersábado` (ou `supersabado`, `destaque`) |  | sim/não | O evento começa no supersábado do mês (o mesmo de `acoes-plano.csv`): `sim` faz da data do evento, que precisa ser um sábado, o supersábado do mês; `não` tira, se for ele. Vazio = mantém. | sim |
 | `inscrições até` (ou `inscricoes ate`, `inscrição`, `inscricao`) |  | data dd/mm/aaaa | Fim das inscrições (eventos de fora). |  |
 | `link` |  | texto (até 500) | Endereço da inscrição ou do evento (http…). |  |
@@ -938,7 +938,7 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `ano` (ou `plano`) | sim | inteiro 2000–2100 | Ano do Programa de Grupo. | 2027 |
 | `tipo` | sim | `evento`, `contínua`, `sem data fixa`, `ação do mês` | Define o bloco da página do mês e o que vale para acompanhamento e prazo. Evento = a ação do evento, mês a mês da preparação (ou das inscrições) até ele; `preparação` e `inscrição` também são lidos como evento. Ação do mês = feita dentro de um mês (`prazo` = o mês); `pontual` também é lido assim. Sem data fixa = uma vez (nos `meses` marcados, que fazem o papel do prazo), por etapas ou todo mês do ano. Contínua = todo mês do ano (os meses escolhidos), sem prazo. | evento |
 | `ação` (ou `acao`, `o que`, `título`, `titulo`) | sim | texto (até 160) | O que é a ação. | Acampamento Geral de Grupo |
-| `nome curto` (ou `sigla`) |  | texto (até 24) | Na linha do tempo e nos PDFs. |  |
+| `nome curto` (ou `sigla`) |  | texto (até 24) | No Calendário e nos PDFs. |  |
 | `evento` | se evento | texto (até 120) | Nome (ou nome curto) do evento do mesmo ano que a ação acompanha (pode vir em acoes-eventos.csv do mesmo envio). | AGG |
 | `responsáveis` (ou `responsaveis`, `responsável`, `responsavel`) | ao criar | texto (até 300) | Siglas das áreas e apelidos (ou nomes) dos adultos, separados por `;`: `Presidente; DME; chefias`. `seção de serviço` (ou `{SERVIÇO}`) = a seção de serviço de cada mês (Plano do ano); `a definir` (ou `a confirmar`) = responsável a definir. Texto que o app não reconhece (como na planilha: `DME e chefias de seção`) aparece na prévia para vincular a áreas e pessoas; o vínculo fica guardado para as próximas importações. | Presidente; DME; chefias |
 | `acompanhamento` |  | `mensal`, `todo mês do ano`, `por etapas`, `uma vez` | Colunas da grade. Vazio = o padrão do tipo (mensal para evento; uma vez para ação do mês e sem data fixa; todo mês do ano para contínua). `mensal` só vale para evento; `por etapas` e `todo mês do ano` em sem data fixa. |  |

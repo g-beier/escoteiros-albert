@@ -2,7 +2,7 @@
 title: Ler o Calendário
 summary: Entender os desenhos do Calendário, abrir um evento e encontrar prazos de inscrição e a preparação.
 module: acoes
-order: 2
+order: 4
 ---
 
 O [**Calendário**](/acoes/calendario) mostra o ano inteiro. Cada coluna é uma semana, identificada pelo sábado. Cada faixa é um órgão: o grupo, o distrito, a região. A semana de hoje aparece em roxo.
@@ -22,7 +22,7 @@ No alto de cada semana estão o mês, o sábado, o local da atividade e a seçã
 - **Sábado em roxo.** A semana de hoje.
 - **Local.** Sede, Extrassede ou Adultos.
 
-No fim da tela, **Ações do mês** mostra o que tem prazo no mês, sem data certa. Cada ação é uma célula na cor de quem responde por ela, com o nome curto e o responsável:
+No fim da tela, **Ações do mês** mostra o que tem prazo no mês, sem data certa. Cada ação é uma célula com o nome e o responsável. A cor é a de quem responde por ela, ou a que foi escolhida na própria ação:
 
 - **Cor cheia.** Ainda não foi marcada como feita.
 - **Riscada, com o visto.** Feita. As feitas vão para o fim do mês.
@@ -53,8 +53,12 @@ No celular, o Calendário vira uma lista por mês, com os meses anteriores recol
 
 ## Mudar o supersábado, o local e a seção de serviço
 
-Só o Editor e o Administrador das Ações alteram. Clique no número de um sábado para marcar o supersábado ou mudar o local e a seção de serviço. Também dá para clicar direto no local ou na seção. A escala do ano inteiro fica em [Preparar o plano do ano](preparar-o-plano-do-ano.md).
+Só o Editor e o Administrador das Ações alteram. Clique no número de um sábado para marcar o supersábado ou mudar o local e a seção de serviço. Também dá para clicar direto no local ou na seção. A seção vale para o mês inteiro. A escala do ano fica em [Preparar o plano do ano](preparar-o-plano-do-ano.md).
 
 ## Marcar um feriado
 
 Os feriados são eventos de **Datas especiais** com a opção **Feriado** marcada. Num evento novo, os feriados nacionais, do Rio Grande do Sul e de Porto Alegre já vêm marcados. Para mudar, abra o evento e use **Editar**.
+
+## Levar para uma reunião
+
+O Calendário também sai em PDF, uma página por semestre. Veja [como gerar os relatórios](registrar-o-acompanhamento.md#levar-para-uma-reuniao).

@@ -2,7 +2,7 @@
 title: Como registrar o acompanhamento do mês
 summary: Marcar o que foi feito, registrar datas e observações e encontrar o que está atrasado.
 module: acoes
-order: 4
+order: 5
 ---
 
 O Colaborador marca as ações pelas quais responde, diretamente ou por uma área. O Editor marca todas.
@@ -17,6 +17,8 @@ O Colaborador marca as ações pelas quais responde, diretamente ou por uma áre
    - **-----**: não se aplica.
 4. Se quiser, preencha **Feita em** e **Observação**.
 5. Clique em **Fechar**. A marca é salva sozinha.
+
+No [Calendário](ler-o-calendario.md), clique no evento e em **Acompanhar ação**, ou direto numa das **Ações do mês**, para marcar sem sair da tela.
 
 Para apagar a marca, a data e a observação, clique em **Limpar**.
 

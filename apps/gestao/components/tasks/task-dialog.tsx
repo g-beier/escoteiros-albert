@@ -121,7 +121,7 @@ export function TaskFields({
       .filter(Boolean)
       .join(" · "),
   }));
-  // ação de outro tipo ligada a um evento (asterisco na linha do tempo): aparece logo se já existe, senão em "Mais
+  // ação de outro tipo ligada a um evento (referência no PDF do Calendário): aparece logo se já existe, senão em "Mais
   // opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
   const showLink = !isEvent && (more || Boolean(task?.eventId || initialEventId));
   const sameKind = task?.kind === kind;
@@ -348,7 +348,7 @@ export function TaskFields({
           id={id("eventLink")}
           name="eventId"
           label="Evento ligado (opcional)"
-          hint="Com um indicador na origem, o evento ganha um asterisco na linha do tempo que remete a esta ação."
+          hint="Com um indicador na origem, a ação aparece no PDF do Calendário com os dias do evento."
           className="sm:col-span-2"
         >
           <OptionSelect

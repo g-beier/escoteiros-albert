@@ -37,6 +37,6 @@ Uma ação pode ter vários responsáveis. **Só as minhas** inclui ações atri
 
 O **órgão** identifica quem promove o evento e organiza as linhas do Calendário. Um curso de formação de adultos usa o órgão **Cursos**, mesmo quando é da Região: é o que o leva para o [plano de formação](../associados/plano-de-formacao.md). A DME pode ser a responsável pelo acompanhamento, e os inscritos, as pessoas acompanhadas. Um evento pode constar apenas no calendário ou ter preparação ou inscrições acompanhadas. O evento também pode ter prazo de inscrição, datas alternativas ou partes presenciais e a distância.
 
-A escala de serviço e o supersábado são referências do mês no plano.
+A escala de serviço e o supersábado são referências do mês no plano. O **local** (sede, extrassede ou adultos) é de cada sábado. O **feriado** é uma opção dos eventos de **Datas especiais** e deixa em cinza o sábado próximo no [Calendário](ler-o-calendario.md).
 
 Veja a [apresentação do módulo](visao-geral-acoes.md) para localizar cada visão no Gestão.

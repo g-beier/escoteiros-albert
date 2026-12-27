@@ -2,7 +2,7 @@
 title: Preparar o plano do ano
 summary: Crie o Programa de Grupo do próximo ano, escale as seções de serviço e confira áreas e órgãos.
 module: acoes
-order: 6
+order: 7
 ---
 
 O plano reúne as ações de um ano. Ele é criado em [**Configurações › Plano do ano**](/acoes/configuracoes/plano). Só o Editor e o Administrador das Ações alteram.
@@ -24,6 +24,8 @@ Quando o plano começar a valer, mude a **Situação** para **Em execução** e 
 3. Clique em **Salvar os meses**. Todos os meses alterados são salvos juntos.
 
 As ações da seção de serviço passam a mostrar a seção escalada em cada mês.
+
+Depois, para ajustar um mês ou dizer se a atividade de um sábado é na sede, extrassede ou de adultos, clique no sábado [no Calendário](ler-o-calendario.md#mudar-o-supersabado-o-local-e-a-secao-de-servico).
 
 ## Conferir as áreas
 

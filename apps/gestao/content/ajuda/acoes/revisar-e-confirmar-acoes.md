@@ -2,7 +2,7 @@
 title: Como revisar e confirmar registros das Ações
 summary: Confirmar o que passou da data e aceitar, corrigir ou desfazer o que os Colaboradores gravaram.
 module: acoes
-order: 5
+order: 6
 ---
 
 As pendências ficam em [**Revisar e confirmar**](/acoes/revisar). Chegue lá pelos avisos **a confirmar** e **para revisar**, no Acompanhamento, ou pelo Início.

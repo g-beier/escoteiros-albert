@@ -15,7 +15,7 @@ Cadastram eventos os Colaboradores e os Editores das Ações. O que um Colaborad
 4. Decida se o evento será acompanhado (veja abaixo).
 5. Clique em **Cadastrar evento**.
 
-Horário, local, seções, link e cor ficam em **Mais opções**.
+Horário, local, seções, link e cor ficam em **Mais opções**. Para um feriado, use o órgão **Datas especiais** e marque **Feriado**.
 
 ## Acompanhar a preparação ou as inscrições
 
@@ -24,7 +24,7 @@ Horário, local, seções, link e cor ficam em **Mais opções**.
 3. Confira o **Início do acompanhamento**. A sugestão é quatro meses antes do evento.
 4. Num evento de outro órgão ou num curso, escolha **Quem vai se inscrever** para ter uma linha por pessoa.
 
-O evento passa a aparecer no [**Acompanhamento**](/acoes/mes) todo mês, até acontecer. Sem acompanhamento, ele fica só no Calendário e em Eventos.
+O evento passa a aparecer no [**Acompanhamento**](/acoes/mes) todo mês, até acontecer. Sem acompanhamento, ele fica só no [Calendário](ler-o-calendario.md) e em Eventos.
 
 Para começar a acompanhar um evento já cadastrado, abra o **⋯** dele em Eventos e escolha **Iniciar acompanhamento…**.
 
