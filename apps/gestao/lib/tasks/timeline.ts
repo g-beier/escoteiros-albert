@@ -1,11 +1,21 @@
 // Linha do tempo (aba Datas do Doc 04): colunas = sábados (cada data vai para o sábado mais próximo), linhas = órgãos.
-// Cada evento ocupa da preparação (barra clara, com quem prepara) até o fim do evento; eventos que não se encostam
-// dividem a mesma faixa, como na planilha. O período começa com uma margem em novembro do ano anterior (a transição).
-// O mesmo cálculo desenha a tela e o PDF.
+// Cada evento ocupa só a semana em que começa, com a preparação (faixa desbotada) antes dele; eventos que não se
+// encostam dividem a mesma linha, como na planilha. O período começa com uma margem em novembro do ano anterior (a
+// transição). O mesmo cálculo desenha a tela (semanas largas, nome cortado com reticências) e o PDF (semanas estreitas,
+// `wideNames`: o nome avança para a esquerda).
 
-import { addDays, addMonths, calendarDays, monthOf, rangeDays, weekday } from "@/lib/tasks/dates";
+import { addDays, addMonths, dayMonth, monthOf, rangeDays, weekday } from "@/lib/tasks/dates";
 import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@geas/ui/lib/fill-colors";
-import { responsiblesLabel, sectionFill, shortTitle, taskFill } from "@/lib/tasks/labels";
+import {
+  originsInput,
+  originsLabel,
+  resolveService,
+  responsiblesLabel,
+  sectionFill,
+  shortTitle,
+  taskFill,
+  type ServiceResolver,
+} from "@/lib/tasks/labels";
 import {
   taskPendingFields,
   type DateOption,
@@ -14,8 +24,17 @@ import {
   type Organizer,
   type PendingField,
   type PlanMonth,
+  type Responsible,
   type TaskRow,
 } from "@/lib/tasks/model";
+import type { TaskState } from "@/lib/tasks/periods";
+
+/** Medidas da grade na tela (px): a semana, como na planilha do grupo, e a coluna dos órgãos. */
+export const WEEK_WIDTH = 190;
+export const LABEL_WIDTH = 150;
+
+/** Cookie com a última escolha de mostrar ou ocultar a preparação. */
+export const PREPARATION_COOKIE = "geas-calendar-preparation";
 
 export type TimelineColumn = { saturday: string; month: string };
 
@@ -81,12 +100,14 @@ export function columnOf(columns: TimelineColumn[], date: string): number | null
 export type TimelineItem = {
   id: string;
   eventId: string;
-  /** Nome no calendário: os dias quando não é só o sábado da coluna ("20-22 - AGG"), e o nome curto do evento. */
+  /** Nome no calendário: os dias e o nome curto do evento ("20-22 – AGG"). */
   label: string;
-  /** Os dias do rótulo ("29", "20-22", "29.4-20.5"), vazio para um dia no próprio sábado. */
+  /** Os dias do rótulo, sempre presentes ("13", "20-22", "29.4-20.5", "17 ou 18"). */
   days: string;
+  /** Nome curto (ou o nome, sem ele), sem os dias. */
+  name: string;
   /**
-   * Bloco colorido (e barra da preparação) ou só o texto: Datas especiais nunca são pintadas, nem eventos de outros
+   * Bloco colorido (e faixa da preparação) ou só o texto: Datas especiais nunca são pintadas, nem eventos de outros
    * órgãos sem ação (o grupo não terá inscritos), como na planilha.
    */
   painted: boolean;
@@ -96,10 +117,16 @@ export type TimelineItem = {
    */
   fill: string;
   title: string;
-  /** Quem prepara (nome curto), na barra clara. */
+  /** Quem responde pela preparação (nomes curtos), na faixa dela. */
   prepLabel: string | null;
+  /** Os responsáveis, para o cartão mostrar os nomes. */
+  responsibles: Responsible[];
   /** Início da preparação (data), para o cartão do evento. */
   prepStartsOn: string | null;
+  /** A faixa da preparação aparece: item pintado, com preparação começando semanas antes, e sem ocultá-la. */
+  hasPrep: boolean;
+  /** Origem da ação do evento ("127; calendário; Doc01"), para o cartão. */
+  origin: string;
   startsOn: string;
   endsOn: string | null;
   organizer: string;
@@ -112,60 +139,40 @@ export type TimelineItem = {
   prepTaskId: string | null;
   /** Datas alternativas do evento ("17 ou 24"), para o cartão. */
   alternatives: DateOption[];
-  /**
-   * Colunas (inclusive): início da preparação (ou do evento), início do evento e fim da peça (o fim do evento ou, com
-   * datas alternativas, o da última).
-   */
+  /** Colunas (inclusive): início da preparação (ou do evento), início do evento e fim da peça (partes e alternativas). */
   from: number;
   start: number;
   end: number;
   /** Partes EAD / Presencial (para o cartão). */
   parts: EventPart[];
-  /** Blocos das partes depois da primeira (a primeira é o bloco do evento, com o nome): coluna e texto. */
-  partSpans: { start: number; end: number; days: string; label: string; textStart: number }[];
-  /**
-   * Colunas realmente ocupadas, para encaixar nas faixas: o item pintado ocupa da preparação ao fim; o só texto, só os
-   * textos (os vãos ficam livres para outros eventos do mesmo órgão).
-   */
+  /** Blocos das partes depois da primeira (a primeira é o bloco do evento): a semana, o texto e onde ele começa. */
+  partSpans: { start: number; days: string; textStart: number }[];
+  /** Colunas realmente ocupadas, para encaixar nas linhas: os vãos ficam livres para outros eventos do mesmo órgão. */
   segments: [number, number][];
-  /**
-   * Fim do bloco colorido: a coluna do início ou, num curso com partes, a da última parte (a duração pintada). O nome
-   * fica sempre na coluna do início (`start`).
-   */
-  mainEnd: number;
-  /**
-   * Cada data alternativa em outras semanas: só o contorno tracejado, sem fundo, com os dias ("ou 23-24"). A que cai
-   * na coluna do início entra nos dias do nome ("17 ou 18").
-   */
-  alternativeSpans: { start: number; end: number; days: string }[];
-  /**
-   * Onde começa o nome do evento: o início dele ou, se o nome não cabe na coluna do início, antes, por cima da
-   * preparação (o nome fica alinhado à direita, na data; o bloco colorido fica só na coluna do início).
-   */
+  /** Datas alternativas em outras semanas: um bloco desbotado por semana ("ou 23-24"). A da semana do início vai nos
+   * dias do nome ("17 ou 18"). */
+  alternativeSpans: { start: number; days: string }[];
+  /** Onde começa o nome: a semana do evento ou, com `wideNames`, antes dela, por cima da preparação. */
   blockStart: number;
   /** Evento de outro órgão (a aba "Outros órgãos" em Eventos). */
   external: boolean;
   /** Já passou (tachado), exceto datas comemorativas. */
   struck: boolean;
-  /** Asteriscos que levam às ações do mês ligadas ao evento ("*", "**"…), ou vazio. */
-  mark: string;
-  /** Coluna do fim das inscrições, se cair no período. */
-  registration: number | null;
+  /** Prazo de inscrição ("inscr. até 3.1"), na faixa da preparação; vazio sem prazo ou depois que ele passou. */
+  registrationLabel: string;
   sectionIds: string[];
   /** Evento do supersábado do mês: o nome vai no destaque da linha dos sábados. */
   superSaturday: boolean;
-  /** Campos a definir do evento e da ação dele: só eles em vermelho (data = os dias e o bloco; responsável = quem
-   * prepara). */
+  /** Data especial marcada como feriado. */
+  holiday: boolean;
+  /** Campos a definir do evento e da ação dele: só eles em vermelho (data = os dias; responsável = quem prepara). */
   pending: PendingField[];
-  /** O evento começa antes do período (barra cortada à esquerda). */
-  clippedStart: boolean;
-  clippedEnd: boolean;
 };
 
 export type TimelineRow = { organizer: Organizer; lanes: TimelineItem[][] };
 
-/** Colunas que um nome ocupa (uma coluna de semana cabe uns 10 caracteres, como no Doc 04). */
-export const labelColumns = (label: string) => Math.max(1, Math.ceil(label.length / 10));
+/** Semanas que um nome ocupa no PDF (cada uma cabe uns 8 caracteres e meio; 2 de folga para as margens). */
+export const labelColumns = (label: string) => Math.max(1, Math.ceil((label.length + 2) / 8.5));
 
 /** Empacota em faixas: cada item entra na primeira faixa em que não encosta em outro. */
 export function packLanes<T extends { from: number; end: number; segments?: [number, number][] }>(items: T[]): T[][] {
@@ -196,10 +203,14 @@ export function timelineRows(input: {
   tasks: TaskRow[];
   /** Hoje (tachar o que passou); sem hoje, nada é tachado. */
   today?: string;
-  /** Asteriscos por evento (`monthNotes`). */
-  marks?: Map<string, string>;
   /** Ramo de uma seção (cor de áreas de seção e de seções); sem ele, azul. */
   branchOf?: (sectionId: string) => string | null;
+  /** Sem a faixa da preparação: cada evento ocupa só o próprio nome e os órgãos ficam com menos linhas. */
+  hidePreparation?: boolean;
+  /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
+  service?: ServiceResolver;
+  /** PDF: a semana é estreita, então o nome avança para a esquerda e conta no espaço do evento. */
+  wideNames?: boolean;
 }): TimelineRow[] {
   const branchOf = input.branchOf ?? (() => null);
   const { columns, organizers, events, tasks, today } = input;
@@ -221,73 +232,79 @@ export function timelineRows(input: {
     const endDate = options.reduce((max, o) => ((o.endsOn ?? o.startsOn) > max ? (o.endsOn ?? o.startsOn) : max), "");
     if (endDate < firstDay || e.startsOn > lastDay) continue;
     const start = clampColumn(e.startsOn);
-    // o bloco ocupa só a coluna do início; o fim vai no nome ("25-29 - CDE")
-    const mainEnd = start;
     const inPeriod = alternatives
       .filter((a) => (a.endsOn ?? a.startsOn) >= firstDay && a.startsOn <= lastDay)
-      .map((a) => ({ ...a, start: clampColumn(a.startsOn), end: clampColumn(a.startsOn) }));
-    // a alternativa na coluna do início vai nos dias do nome; as outras ganham contorno próprio
-    const together = inPeriod.filter((a) => a.start <= mainEnd);
-    // alternativas na mesma coluna (ou encostadas) viram um contorno só: "ou 27, 28, 29"
-    const alternativeSpans: { start: number; end: number; days: string }[] = [];
-    for (const a of inPeriod.filter((x) => x.start > mainEnd).sort((x, y) => x.start - y.start)) {
-      const last = alternativeSpans[alternativeSpans.length - 1];
+      .map((a) => ({ ...a, column: clampColumn(a.startsOn) }));
+    // a alternativa na semana do início vai nos dias do nome; as outras, uma por semana: "ou 27, 28, 29"
+    const together = inPeriod.filter((a) => a.column === start);
+    const alternativeSpans: TimelineItem["alternativeSpans"] = [];
+    for (const a of inPeriod.filter((x) => x.column > start).sort((x, y) => x.startsOn.localeCompare(y.startsOn))) {
+      const last = alternativeSpans.at(-1);
       const days = rangeDays(a.startsOn, a.endsOn);
-      if (last && a.start <= last.end) {
-        last.end = Math.max(last.end, a.end);
-        last.days += `, ${days}`;
-      } else alternativeSpans.push({ start: a.start, end: a.end, days: `ou ${days}` });
+      if (last?.start === a.column) last.days += `, ${days}`;
+      else alternativeSpans.push({ start: a.column, days: `ou ${days}` });
     }
-    // partes EAD / Presencial: um bloco por coluna de início, cada um com os dias e o nome curto, como um evento
-    // ("10-20 - CT Mística", "22-23 - CT Mística"); a modalidade fica no cartão e nas listas
-    const partGroups: { start: number; end: number; days: string }[] = [];
+    // partes EAD / Presencial: um bloco na semana em que cada uma começa; a modalidade fica no cartão e nas listas
+    const partGroups: { start: number; days: string }[] = [];
     for (const part of [...(e.parts ?? [])]
       .filter((x) => (x.endsOn ?? x.startsOn) >= firstDay && x.startsOn <= lastDay)
       .sort((x, y) => x.startsOn.localeCompare(y.startsOn))) {
       const column = clampColumn(part.startsOn);
       const days = rangeDays(part.startsOn, part.endsOn);
-      const last = partGroups[partGroups.length - 1];
-      if (last && column <= last.end) last.days += ` · ${days}`;
-      else partGroups.push({ start: column, end: column, days });
+      const last = partGroups.at(-1);
+      if (last?.start === column) last.days += ` · ${days}`;
+      else partGroups.push({ start: column, days });
     }
-    // o texto de cada parte avança para a esquerda, sem passar do bloco anterior
-    const partSpans = partGroups.slice(1).map((g, index) => {
-      const label = `${g.days} - ${shortTitle(e)}`;
-      const previous = partGroups[index].end;
-      return { ...g, label, textStart: Math.max(previous + 1, g.start - labelColumns(label) + 1) };
-    });
+    const name = shortTitle(e);
+    // só no PDF o texto avança para a esquerda; o de uma parte não passa do bloco anterior
+    const textStart = (column: number, text: string, min: number) =>
+      input.wideNames ? Math.min(column, Math.max(min, column - labelColumns(text) + 1)) : column;
+    const partSpans = partGroups.slice(1).map((g, index) => ({
+      ...g,
+      textStart: textStart(g.start, `${g.days} – ${name}`, partGroups[index].start + 1),
+    }));
     const prep = preps.get(e.id);
+    const responsibles = prep
+      ? input.service
+        ? resolveService(prep.responsibles, input.service(e.planId, monthOf(e.startsOn)))
+        : prep.responsibles
+      : [];
     const painted = !commemorative.has(e.organizerId) && !(e.external && !prep);
-    // com partes, a duração do curso é pintada da primeira à última parte; sem partes, só a semana do início
-    const blockEnd = painted && partGroups.length > 1 ? partGroups[partGroups.length - 1].end : mainEnd;
-    const end = Math.max(blockEnd, ...inPeriod.map((a) => a.end), ...partGroups.map((g) => g.end));
+    const end = Math.max(start, ...alternativeSpans.map((a) => a.start), ...partSpans.map((p) => p.start));
     const prepStart = prep?.startsOn && prep.startsOn < e.startsOn ? prep.startsOn : null;
-    const from = prepStart ? (columnOf(columns, prepStart < firstDay ? firstDay : prepStart) ?? start) : start;
-    // com alternativa, a data do evento sempre leva o dia (mesmo no sábado da coluna)
+    const prepColumn = prepStart
+      ? Math.min(start, columnOf(columns, prepStart < firstDay ? firstDay : prepStart) ?? start)
+      : start;
+    const hasPrep = painted && prepColumn < start && !input.hidePreparation;
+    const from = hasPrep ? prepColumn : start;
     const days = partGroups.length
       ? partGroups[0].days
-      : inPeriod.length
-        ? [e, ...together].map((o) => rangeDays(o.startsOn, o.endsOn)).join(" ou ")
-        : calendarDays(e.startsOn, e.endsOn);
-    const label = days ? `${days} - ${shortTitle(e)}` : shortTitle(e);
-    // o nome fica na coluna do início e avança para a esquerda quando não cabe
-    const blockStart = Math.min(start, Math.max(0, start - labelColumns(label) + 1));
+      : [e, ...together].map((o) => rangeDays(o.startsOn, o.endsOn)).join(" ou ");
+    const label = `${days} – ${name}`;
+    const registrationOpen = e.registrationUntil && !(today && e.registrationUntil < today);
+    const registrationLabel = registrationOpen ? `inscr. até ${dayMonth(e.registrationUntil!)}` : "";
+    const blockStart = textStart(start, registrationLabel ? `${registrationLabel} · ${label}` : label, 0);
+    const first = Math.min(from, blockStart);
     const item: TimelineItem = {
       id: e.id,
       eventId: e.id,
       label,
       days,
+      name,
       painted,
       fill: e.color
         ? AREA_COLOR_FILL[e.color]
-        : prep?.responsibles.length
-          ? taskFill(prep.responsibles, branchOf)
+        : responsibles.length
+          ? taskFill(responsibles, branchOf)
           : e.sectionIds.length
             ? sectionFill(branchOf(e.sectionIds[0]))
             : AREA_COLOR_FILL.azul,
       title: e.title,
-      prepLabel: prep ? responsiblesLabel(prep.responsibles) : null,
+      prepLabel: prep ? responsiblesLabel(responsibles) : null,
+      responsibles,
       prepStartsOn: prepStart,
+      hasPrep,
+      origin: prep ? originsInput(prep.origins) : "",
       startsOn: e.startsOn,
       endsOn: e.endsOn,
       organizer: e.organizerName,
@@ -298,35 +315,32 @@ export function timelineRows(input: {
       registrationUntil: e.registrationUntil,
       link: e.link,
       prepTaskId: prep?.id ?? null,
-      from: Math.min(from, start, blockStart),
+      from: first,
       start,
       end,
-      mainEnd: blockEnd,
       alternativeSpans,
       partSpans,
       blockStart,
-      segments: painted
-        ? [[Math.min(from, blockStart), end]]
-        : [
-            [blockStart, start],
-            ...partSpans.map((p): [number, number] => [p.textStart, p.end]),
-            ...alternativeSpans.map((a): [number, number] => [a.start, a.end]),
-          ],
+      segments: [
+        [first, start],
+        ...partSpans.map((p): [number, number] => [p.textStart, p.start]),
+        ...alternativeSpans.map((a): [number, number] => [a.start, a.start]),
+      ],
       external: e.external,
       struck: !!today && endDate < today && !commemorative.has(e.organizerId),
-      mark: input.marks?.get(e.id) ?? "",
-      registration: e.registrationUntil ? columnOf(columns, e.registrationUntil) : null,
+      registrationLabel,
       sectionIds: e.sectionIds,
       superSaturday: e.superSaturday,
+      holiday: e.holiday,
       pending: [...new Set<PendingField>([...e.pendingFields, ...(prep?.pendingFields ?? [])])],
-      clippedStart: e.startsOn < firstDay,
-      clippedEnd: endDate > lastDay,
     };
     items.set(e.organizerId, [...(items.get(e.organizerId) ?? []), item]);
   }
+  // na mesma semana, em ordem de dia
+  const byDay = (a: TimelineItem, b: TimelineItem) => a.startsOn.localeCompare(b.startsOn);
   return organizers
     .filter((o) => items.has(o.id))
-    .map((organizer) => ({ organizer, lanes: packLanes(items.get(organizer.id) ?? []) }));
+    .map((organizer) => ({ organizer, lanes: packLanes(items.get(organizer.id)!.sort(byDay)) }));
 }
 
 /**
@@ -368,77 +382,120 @@ export const monthStruck = (month: string, today: string) => month < monthOf(tod
 
 export type MonthNote = {
   taskId: string;
-  /** "*", "**"… quando a nota é de um evento do calendário; vazio nas ações do mês. */
-  mark: string;
+  /** Dias do evento, quando a nota é da ação ligada a um evento do calendário; vazio nas ações do mês. */
+  eventDays: string;
   title: string;
   /** "Resp.: DME e chefias". */
   responsible: string;
   /** Indicadores: "(127-128-129)". */
   origin: string;
+  /** Cor escolhida na ação do mês; sem ela, a do primeiro responsável, como nos cartões. */
+  fill: string;
+  /** Tachada: a ação do mês está feita; a ligada a um evento, o evento já passou. */
   struck: boolean;
+  /** Ação do mês cujo mês terminou sem ela estar feita. */
+  late: boolean;
   /** Campos a definir da ação (o responsável fica em vermelho). */
   pending: PendingField[];
 };
 
 /**
- * Faixa "Ações do mês" (rodapé de cada mês, como a planilha): as ações a fazer dentro do mês (prazo "no mês") e, para
- * os eventos do mês com ações ligadas que têm indicador, a referência com asteriscos ("*", "**"…). Devolve as notas
- * por mês (1º dia) e o asterisco de cada evento.
+ * Faixa "Ações do mês" (rodapé de cada mês, como a planilha): as ações a fazer dentro do mês (prazo "no mês") e, só com
+ * `eventReferences` (PDF, que não tem o cartão do evento), as ações com indicador ligadas aos eventos do mês, com os dias
+ * do evento na frente. Em cada mês, as feitas vão para o fim. Notas por mês (1º dia).
  */
 export function monthNotes(input: {
   months: string[];
   events: EventRow[];
   tasks: TaskRow[];
   today: string;
-  label: (task: TaskRow) => { responsible: string; origin: string };
-  done?: (task: TaskRow) => boolean;
-}): { notes: Map<string, MonthNote[]>; marks: Map<string, string> } {
+  /** Situação de uma ação (`taskState`): só a feita é tachada; a que passou do mês sem marca fica atrasada. */
+  state: (task: TaskRow) => TaskState;
+  branchOf?: (sectionId: string) => string | null;
+  /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
+  service?: ServiceResolver;
+  eventReferences?: boolean;
+}): Map<string, MonthNote[]> {
   const notes = new Map<string, MonthNote[]>();
-  const marks = new Map<string, string>();
   const inMonths = new Set(input.months);
+  const label = (t: TaskRow, month: string) => {
+    const responsibles = resolveService(t.responsibles, input.service?.(t.planId, month) ?? null);
+    return {
+      responsible: responsiblesLabel(responsibles),
+      origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
+      fill:
+        t.kind === "mes" && t.color ? AREA_COLOR_FILL[t.color] : taskFill(responsibles, input.branchOf ?? (() => null)),
+    };
+  };
   for (const month of input.months) notes.set(month, []);
   // eventos do mês com ações ligadas que têm indicador
   const byEvent = new Map<string, TaskRow[]>();
-  for (const t of input.tasks)
+  for (const t of input.eventReferences ? input.tasks : [])
     if (t.eventId && t.origins.some((o) => o.kind === "indicador"))
       byEvent.set(t.eventId, [...(byEvent.get(t.eventId) ?? []), t]);
-  const counter = new Map<string, number>();
   for (const e of [...input.events].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
     const month = monthOf(e.startsOn);
     const linked = byEvent.get(e.id);
     if (!linked || !inMonths.has(month)) continue;
-    const n = (counter.get(month) ?? 0) + 1;
-    counter.set(month, n);
-    const mark = "*".repeat(n);
-    marks.set(e.id, mark);
     for (const t of linked) {
-      const { responsible, origin } = input.label(t);
       notes.get(month)!.push({
         taskId: t.id,
-        mark,
+        eventDays: rangeDays(e.startsOn, e.endsOn),
         title: t.title === e.title ? shortTitle(e) : shortTitle(t),
-        responsible,
-        origin,
+        ...label(t, month),
         struck: (e.endsOn ?? e.startsOn) < input.today,
+        late: false,
         pending: [...taskPendingFields(t)],
       });
     }
   }
   // ações do mês (sem data fixa, dentro do mês)
+  const done: [string, MonthNote][] = [];
   for (const t of input.tasks) {
     if (t.dueKind !== "mes" || !t.dueOn) continue;
     const month = monthOf(t.dueOn);
     if (!inMonths.has(month)) continue;
-    const { responsible, origin } = input.label(t);
-    notes.get(month)!.push({
+    const state = input.state(t);
+    const note: MonthNote = {
       taskId: t.id,
-      mark: "",
+      eventDays: "",
       title: shortTitle(t),
-      responsible,
-      origin,
-      struck: t.dueOn < input.today || !!input.done?.(t),
+      ...label(t, month),
+      struck: state === "feita",
+      late: state === "atrasada",
       pending: [...taskPendingFields(t)],
-    });
+    };
+    if (note.struck) done.push([month, note]);
+    else notes.get(month)!.push(note);
   }
-  return { notes, marks };
+  for (const [month, note] of done) notes.get(month)!.push(note);
+  return notes;
+}
+
+/** Id da faixa "Ações do mês" em `?recolher=` (os outros são ids de órgãos). */
+export const NOTES_ROW = "acoes-do-mes";
+
+export type AgendaMonth = { month: string; items: TimelineItem[]; notes: MonthNote[]; serviceSectionId: string | null };
+
+/**
+ * O mesmo calendário em lista, mês a mês, para o celular: os eventos em ordem de data (o que começou antes do período
+ * entra no primeiro mês) e as ações do mês.
+ */
+export function agendaMonths(
+  columns: TimelineColumn[],
+  rows: TimelineRow[],
+  months: PlanMonth[],
+  notes: Map<string, MonthNote[]>,
+): AgendaMonth[] {
+  const items = rows
+    .flatMap((row) => row.lanes.flat())
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title, "pt-BR"));
+  const first = columns[0]?.month ?? "";
+  const monthOfItem = (item: TimelineItem) => (item.startsOn < first ? first : monthOf(item.startsOn));
+  return monthBands(columns, months).map(({ month, serviceSectionId }) => ({
+    month,
+    serviceSectionId,
+    items: items.filter((item) => monthOfItem(item) === month),
+    notes: notes.get(month) ?? [],
+  }));
 }

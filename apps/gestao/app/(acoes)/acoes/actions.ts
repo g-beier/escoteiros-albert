@@ -17,6 +17,8 @@ import { describeCheck, normalizeCheck, parseCheckBase, replayDecision } from "@
 import { weekday } from "@/lib/tasks/dates";
 import { parseOrigins } from "@/lib/tasks/labels";
 import {
+  isSaturdayPlace,
+  type SaturdayPlace,
   ALERT_SCOPES,
   DEFAULT_CADENCE,
   DEFAULT_UNIT,
@@ -185,7 +187,12 @@ function readStages(json: string): TaskStage[] {
 export async function saveTask(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(tasksWriterOrError, async ({ db, groupId }) => {
     const task = readTask(formData);
-    await tasks.save(db, groupId, task);
+    const taskId = await tasks.save(db, groupId, task);
+    // só a ação do mês manda o campo; sem ele, a cor fica como está
+    if (formData.has("color")) {
+      const color = text(formData, "color");
+      await tasks.setColor(db, taskId, isFillColor(color) ? color : null);
+    }
     revalidate();
     return task.id ? "Ação salva." : "Ação cadastrada.";
   });
@@ -375,6 +382,8 @@ export async function saveEvent(_previous: ActionResult, formData: FormData): Pr
       const color = text(formData, "color");
       await events.setColor(db, eventId, isFillColor(color) ? color : null);
     }
+    // "Feriado" só aparece nas datas especiais; sem o campo, a marca fica como está
+    if (formData.has("holidayField")) await events.setHoliday(db, eventId, text(formData, "holiday") === "on");
     await events.setAlternatives(db, eventId, alternatives);
     await events.setParts(db, eventId, parts);
     if (superSaturday !== null) await catalog.setSuperSaturday(db, event.planId, event.startsOn, superSaturday);
@@ -533,6 +542,23 @@ export async function setPlanSuperSaturday(planId: string, day: string, on: bool
     await catalog.setSuperSaturday(db, planId, day, on);
     revalidate();
     return on ? "Supersábado marcado." : "Supersábado desmarcado.";
+  });
+}
+
+/** Calendário, menu do sábado: onde é a atividade desse dia (nulo tira). */
+export async function setPlanSaturdayPlace(
+  planId: string,
+  day: string,
+  place: SaturdayPlace | null,
+): Promise<ActionResult> {
+  return runAction(tasksEditorOrError, async ({ db, groupId }) => {
+    if (!UUID.test(planId) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new InputError("Dia inválido.");
+    if (weekday(day) !== 6) throw new InputError("O local é de um sábado.");
+    if (place !== null && !isSaturdayPlace(place)) throw new InputError("Local inválido.");
+    await planMonthOrError(db, groupId, planId, `${day.slice(0, 8)}01`);
+    await catalog.setSaturdayPlace(db, planId, day, place);
+    revalidate();
+    return place ? "Local do sábado salvo." : "Local do sábado retirado.";
   });
 }
 

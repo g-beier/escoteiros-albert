@@ -178,6 +178,7 @@ export const COVERAGE: Record<string, Coverage> = {
   // ── Ações ────────────────────────────────────────────────────────────────────────────────────────────────────────
   "public.task_plans": { status: "exportado" },
   "public.task_plan_months": { status: "exportado" },
+  "public.task_plan_saturdays": { status: "exportado" },
   "public.task_organizers": { status: "exportado" },
   "public.task_areas": { status: "exportado" },
   "public.task_area_members": { status: "exportado" },

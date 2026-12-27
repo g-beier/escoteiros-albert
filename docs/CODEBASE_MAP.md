@@ -153,7 +153,7 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | `pageSession`; edits `associatesEditorOrError` | sections, control items (drag), CSV import |
 | `/espacos` | `app/(gestao)/espacos` | `pageSession` (any member); `task_bookings_data` / `task_booking_*` decide who books | Saturday space bookings: day grid and upcoming list |
 | `/espacos/configuracao` | `app/(gestao)/espacos/configuracao` | Ações Editor | Register the spaces (account menu › Administração) |
-| `/acoes/{mes/[aaaa-mm],lista,[id],linha-do-tempo,eventos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt |
+| `/acoes/{mes/[aaaa-mm],lista,[id],calendario,eventos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt |
 | `/presenca`, `/rapido/presenca` | `gst/presenca`, `gst/rapido/presenca` | `pageSession`; action `memberOrError` (SQL checks own column or module admin) | attendance forecast on the adults' sessions |
 | `/acoes/configuracoes/{plano,areas,orgaos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | Editor changes; PDFs `tasksReaderOrError` | |
 

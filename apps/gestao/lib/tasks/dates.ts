@@ -93,17 +93,6 @@ export function shortRange(start: string, end?: string | null, year?: number): s
 }
 
 /**
- * Dias que vão antes do nome do evento no calendário (a coluna é a semana, rotulada pelo sábado; o mês está no
- * cabeçalho): nada para um dia no próprio sábado; "29" para outro dia; "20-22" no mesmo mês; "29.4-20.5" quando cruza
- * o mês (e o ano: "30.12-2.1").
- */
-export function calendarDays(start: string, end?: string | null): string {
-  if (!end || end === start) return weekday(start) === 6 ? "" : day(start);
-  if (start.slice(0, 7) === end.slice(0, 7)) return `${day(start)}-${day(end)}`;
-  return `${dayMonth(start)}-${dayMonth(end)}`;
-}
-
-/**
  * Datas possíveis de um evento, como no Doc 04: "17 ou 24.4", "16-17 ou 23-24.1" no mesmo mês; "29.4 ou 6.5" entre
  * meses. Uma só: a de sempre (`shortRange`).
  */
@@ -130,4 +119,48 @@ export function saturdays(year: number): string[] {
   while (weekday(day) !== 6) day = addDays(day, 1);
   for (; day.startsWith(String(year)); day = addDays(day, 7)) out.push(day);
   return out;
+}
+
+const longNumber = (iso: string) => (iso.endsWith("-01") ? "1º" : day(iso));
+const longMonth = (iso: string, year?: number) =>
+  `${monthName(iso).toLowerCase()}${year !== undefined && Number(iso.slice(0, 4)) !== year ? ` de ${iso.slice(0, 4)}` : ""}`;
+
+/** "1º de dezembro", "19 de fevereiro"; com o ano, se for outro que não `year`. */
+export const longDay = (iso: string, year?: number) => `${longNumber(iso)} de ${longMonth(iso, year)}`;
+
+const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+/**
+ * Data de um evento por extenso, com as outras possíveis: "Sábado, 20 de fevereiro", "16 e 17 de janeiro", "25 a 29 de
+ * janeiro", "18 de março a 9 de abril", "13 ou 20 de março".
+ */
+export function longDates(options: { startsOn: string; endsOn: string | null }[], year?: number): string {
+  const [first] = options;
+  if (!first) return "";
+  if (options.length === 1 && (!first.endsOn || first.endsOn === first.startsOn))
+    return `${WEEKDAYS[weekday(first.startsOn)]}, ${longDay(first.startsOn, year)}`;
+  const days = ({ startsOn, endsOn }: (typeof options)[number]) =>
+    !endsOn || endsOn === startsOn
+      ? longNumber(startsOn)
+      : `${longNumber(startsOn)} ${daysBetween(startsOn, endsOn) === 1 ? "e" : "a"} ${longNumber(endsOn)}`;
+  const month = first.startsOn.slice(0, 7);
+  if (options.every((o) => o.startsOn.startsWith(month) && (o.endsOn ?? o.startsOn).startsWith(month)))
+    return `${options.map(days).join(" ou ")} de ${longMonth(first.startsOn, year)}`;
+  return options
+    .map((o) =>
+      o.endsOn && o.endsOn !== o.startsOn
+        ? `${longDay(o.startsOn, year)} a ${longDay(o.endsOn, year)}`
+        : longDay(o.startsOn, year),
+    )
+    .join(" ou ");
+}
+
+/** Distância até um evento: "já passou", "em andamento", "hoje", "amanhã", "em 5 dias", "em 3 semanas". */
+export function fromToday(today: string, start: string, end?: string | null): string {
+  if ((end ?? start) < today) return "já passou";
+  if (start < today) return "em andamento";
+  const days = daysBetween(today, start);
+  if (days === 0) return "hoje";
+  if (days === 1) return "amanhã";
+  return days < 14 ? `em ${days} dias` : `em ${Math.round(days / 7)} semanas`;
 }

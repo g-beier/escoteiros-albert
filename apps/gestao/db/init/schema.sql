@@ -6695,6 +6695,7 @@ begin
       end if;
       if r ? 'outcome' then perform public.task_event_outcome_set(v_saved, nullif(r->>'outcome', '')); end if;
       if r ? 'color' then perform public.task_event_color_set(v_saved, nullif(r->>'color', '')); end if;
+      if r ? 'holiday' then perform public.task_event_holiday_set(v_saved, (r->>'holiday')::boolean); end if;
       -- supersábado: é do mês do plano (Plano do ano); o evento só o liga ou desliga na data em que começa
       if r ? 'super_saturday' then
         perform public.task_plan_super_saturday_set(v_plan, (r->>'starts_on')::date, (r->>'super_saturday')::boolean);
@@ -6805,6 +6806,7 @@ declare
   m public.task_plan_months;
   plans int := 0;
   months int := 0;
+  d date;
 begin
   perform public.tasks_require_manage(p_group_id);
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -6823,6 +6825,18 @@ begin
           coalesce(public.import_task_section(p_group_id, r, 'service'), m.service_section_id),
           case when r ? 'notes' then r->>'notes' else m.notes end,
           case when r ? 'superSaturday' then (r->>'superSaturday')::date else m.super_saturday end);
+        -- a lista da linha substitui os locais do mês
+        if r ? 'places' then
+          for d in
+            select s::date from generate_series((r->>'month')::date, ((r->>'month')::date + interval '1 month - 1 day'), interval '1 day') s
+            where extract(isodow from s) = 6
+          loop
+            -- o plano pode começar no meio do mês; o que não veio na linha só é tirado se existir
+            if r->'places' ? d::text or exists (select 1 from public.task_plan_saturdays where plan_id = p.id and saturday = d) then
+              perform public.task_plan_saturday_place_set(p.id, d, r->'places'->>d::text);
+            end if;
+          end loop;
+        end if;
         months := months + 1;
       end if;
     exception when others then
@@ -7047,6 +7061,7 @@ begin
       if v_code is not null then
         update public.tasks set import_code = v_code where id = v_saved and import_code is distinct from v_code;
       end if;
+      if r ? 'color' then perform public.task_color_set(v_saved, nullif(r->>'color', '')); end if;
       perform public.import_set_id('tasks', null);
       if v_task is null then created := created + 1; else updated := updated + 1; end if;
     exception when others then
@@ -12717,6 +12732,7 @@ CREATE TABLE public.task_events (
     outcome_at timestamp with time zone,
     import_code text,
     color text,
+    holiday boolean DEFAULT false NOT NULL,
     CONSTRAINT task_events_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT task_events_dates CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
     CONSTRAINT task_events_import_code CHECK (((char_length(import_code) >= 1) AND (char_length(import_code) <= 40))),
@@ -12938,6 +12954,7 @@ CREATE TABLE public.tasks (
     reviewed_at timestamp with time zone,
     import_code text,
     event_date_label text CONSTRAINT tasks_event_date_label CHECK (char_length(event_date_label) <= 40),
+    color text CONSTRAINT tasks_color CHECK ((color = ANY (ARRAY['azul'::text, 'lilas'::text, 'areia'::text, 'laranja'::text, 'amarelo'::text, 'verde'::text, 'grena'::text, 'vermelho'::text, 'cinza'::text]))),
     CONSTRAINT tasks_date_text CHECK ((char_length(date_text) <= 120)),
     CONSTRAINT tasks_dates CHECK (((due_on IS NULL) OR (starts_on IS NULL) OR (due_on >= starts_on))),
     CONSTRAINT tasks_due_kind CHECK ((due_kind = ANY (ARRAY['dia'::text, 'ate'::text, 'mes'::text]))),
@@ -13062,6 +13079,30 @@ $$;
 
 
 --
+-- Name: task_color_set(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_color_set(p_id uuid, p_color text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Cor da ação do mês no Calendário; vazia = a do primeiro responsável. Função própria, como a do evento: salvar a ação ou
+-- reimportar o CSV sem a coluna não apaga a cor escolhida.
+declare clean text := nullif(trim(coalesce(p_color, '')), ''); t public.tasks%rowtype;
+begin
+  if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
+    raise exception 'cor_de_evento_invalida';
+  end if;
+  t := public.task_for_edit(p_id);
+  if t.color is not distinct from clean then return; end if;
+  update public.tasks set color = clean, updated_at = now() where id = t.id;
+  perform public.tasks_audit(t.group_id, 'task.updated', 'task', t.id,
+    jsonb_build_object('before', jsonb_build_object('color', t.color), 'after', jsonb_build_object('color', clean)));
+end;
+$$;
+
+
+--
 -- Name: task_event_color_set(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13081,6 +13122,27 @@ begin
   update public.task_events set color = clean, updated_at = now() where id = e.id;
   perform public.tasks_audit(e.group_id, 'task_event.updated', 'task_event', e.id,
     jsonb_build_object('before', jsonb_build_object('color', e.color), 'after', jsonb_build_object('color', clean)));
+end;
+$$;
+
+
+--
+-- Name: task_event_holiday_set(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_event_holiday_set(p_id uuid, p_on boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Feriado: o Calendário pinta de cinza o sábado próximo. Função própria, como a cor: salvar o evento ou reimportar o CSV
+-- sem a coluna não apaga a marca.
+declare v_on boolean := coalesce(p_on, false); e public.task_events%rowtype;
+begin
+  e := public.task_event_for_edit(p_id);
+  if e.holiday = v_on then return; end if;
+  update public.task_events set holiday = v_on, updated_at = now() where id = e.id;
+  perform public.tasks_audit(e.group_id, 'task_event.updated', 'task_event', e.id,
+    jsonb_build_object('before', jsonb_build_object('holiday', e.holiday), 'after', jsonb_build_object('holiday', v_on)));
 end;
 $$;
 
@@ -13187,6 +13249,41 @@ begin
     saved := saved + 1;
   end loop;
   return saved;
+end;
+$$;
+
+
+--
+-- Name: task_plan_saturday_place_set(uuid, date, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.task_plan_saturday_place_set(p_plan_id uuid, p_day date, p_place text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+-- Onde é a atividade de um sábado do plano (sede, extrassede ou só adultos); vazio tira.
+declare p public.task_plans%rowtype; v_place text := nullif(trim(coalesce(p_place, '')), ''); v_before text;
+begin
+  select * into p from public.task_plans where id = p_plan_id;
+  if p.id is null then raise exception 'plano_nao_encontrado'; end if;
+  perform public.tasks_require_manage(p.group_id);
+  if p_day is null or extract(isodow from p_day) <> 6 or p_day < date_trunc('month', p.starts_on)::date
+    or p_day > make_date(p.year, 12, 31) then
+    raise exception 'o_dia_deve_ser_um_sabado_do_plano';
+  end if;
+  if v_place is not null and v_place <> all (array['sede', 'extrassede', 'adultos']) then
+    raise exception 'local_do_sabado_invalido';
+  end if;
+  select place into v_before from public.task_plan_saturdays where plan_id = p.id and saturday = p_day;
+  if v_before is not distinct from v_place then return; end if;
+  if v_place is null then
+    delete from public.task_plan_saturdays where plan_id = p.id and saturday = p_day;
+  else
+    insert into public.task_plan_saturdays(plan_id, saturday, group_id, place) values (p.id, p_day, p.group_id, v_place)
+    on conflict (plan_id, saturday) do update set place = excluded.place;
+  end if;
+  perform public.tasks_audit(p.group_id, 'task_plan.saturday_saved', 'task_plan', p.id,
+    jsonb_build_object('day', p_day, 'before', jsonb_build_object('place', v_before), 'after', jsonb_build_object('place', v_place)));
 end;
 $$;
 
@@ -16274,6 +16371,20 @@ CREATE TABLE public.task_plan_months (
 
 
 --
+-- Name: task_plan_saturdays; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.task_plan_saturdays (
+    plan_id uuid NOT NULL,
+    saturday date NOT NULL,
+    group_id uuid NOT NULL,
+    place text NOT NULL,
+    CONSTRAINT task_plan_saturdays_day CHECK ((EXTRACT(isodow FROM saturday) = (6)::numeric)),
+    CONSTRAINT task_plan_saturdays_place CHECK ((place = ANY (ARRAY['sede'::text, 'extrassede'::text, 'adultos'::text])))
+);
+
+
+--
 -- Name: task_event_rows; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -16315,7 +16426,8 @@ CREATE VIEW public.task_event_rows WITH (security_invoker='true') AS
           WHERE (p_1.event_id = e.id)), '[]'::jsonb) AS parts,
     e.review_status,
     e.outcome,
-    e.color
+    e.color,
+    e.holiday
    FROM ((public.task_events e
      JOIN public.task_plans p ON ((p.id = e.plan_id)))
      JOIN public.task_organizers o ON ((o.id = e.organizer_id)));
@@ -16476,7 +16588,8 @@ CREATE VIEW public.task_rows WITH (security_invoker='true') AS
     t.review_status,
     e.theme AS event_theme,
     t.event_date_label,
-    e.color AS event_color
+    e.color AS event_color,
+    t.color
    FROM (((((public.tasks t
      JOIN public.task_plans p ON ((p.id = t.plan_id)))
      LEFT JOIN public.task_events e ON ((e.id = t.event_id)))
@@ -17371,6 +17484,14 @@ ALTER TABLE ONLY public.task_origins
 
 ALTER TABLE ONLY public.task_people
     ADD CONSTRAINT task_people_pkey PRIMARY KEY (task_id, associate_id);
+
+
+--
+-- Name: task_plan_saturdays task_plan_saturdays_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_plan_saturdays
+    ADD CONSTRAINT task_plan_saturdays_pkey PRIMARY KEY (plan_id, saturday);
 
 
 --
@@ -20485,6 +20606,22 @@ ALTER TABLE ONLY public.task_people
 
 
 --
+-- Name: task_plan_saturdays task_plan_saturdays_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_plan_saturdays
+    ADD CONSTRAINT task_plan_saturdays_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
+
+
+--
+-- Name: task_plan_saturdays task_plan_saturdays_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.task_plan_saturdays
+    ADD CONSTRAINT task_plan_saturdays_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.task_plans(id) ON DELETE CASCADE;
+
+
+--
 -- Name: task_plan_months task_plan_months_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -21562,6 +21699,12 @@ ALTER TABLE public.task_origins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.task_people ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: task_plan_saturdays; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.task_plan_saturdays ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: task_plan_months; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -21690,6 +21833,13 @@ CREATE POLICY "tasks readers read task_origins" ON public.task_origins FOR SELEC
 --
 
 CREATE POLICY "tasks readers read task_people" ON public.task_people FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
+
+
+--
+-- Name: task_plan_saturdays tasks readers read task_plan_saturdays; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "tasks readers read task_plan_saturdays" ON public.task_plan_saturdays FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -24759,6 +24909,14 @@ GRANT ALL ON FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_n
 
 
 --
+-- Name: FUNCTION task_color_set(p_id uuid, p_color text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.task_color_set(p_id uuid, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_color_set(p_id uuid, p_color text) TO authenticated;
+
+
+--
 -- Name: FUNCTION task_pending_set(p_kind text, p_id uuid, p_fields text[]); Type: ACL; Schema: public; Owner: -
 --
 
@@ -24790,6 +24948,22 @@ GRANT ALL ON FUNCTION public.task_plan_month_save(p_plan_id uuid, p_month date, 
 
 REVOKE ALL ON FUNCTION public.task_plan_months_save(p_plan_id uuid, p_months jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.task_plan_months_save(p_plan_id uuid, p_months jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION task_event_holiday_set(p_id uuid, p_on boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.task_event_holiday_set(p_id uuid, p_on boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_event_holiday_set(p_id uuid, p_on boolean) TO authenticated;
+
+
+--
+-- Name: FUNCTION task_plan_saturday_place_set(p_plan_id uuid, p_day date, p_place text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.task_plan_saturday_place_set(p_plan_id uuid, p_day date, p_place text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.task_plan_saturday_place_set(p_plan_id uuid, p_day date, p_place text) TO authenticated;
 
 
 --
@@ -25674,6 +25848,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_origins TO authenticated;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.task_people TO authenticated;
+
+
+--
+-- Name: TABLE task_plan_saturdays; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.task_plan_saturdays TO authenticated;
 
 
 --

@@ -171,6 +171,7 @@ const tasks: StateTasks = {
       dueKind: "mes",
       origins: "",
       datePending: true,
+      color: "lilas",
     },
   ],
   aliases: [],
@@ -275,6 +276,7 @@ describe("exportar e reimportar as Ações inteiras", () => {
     expect(byName["acoes.csv"]!.payload[0]).toMatchObject({
       presetId: TASK,
       date_pending: true,
+      color: "lilas",
       responsibles: [{ new_area: "DME" }],
     });
     expect(byName["acoes-acompanhamento.csv"]!.payload[0]).toMatchObject({ taskId: TASK, value: "ok", note: "Feita" });

@@ -22,9 +22,10 @@ import {
   type PlannedFile,
   type RowAction,
 } from "@/lib/import/plan";
+import { placesText } from "@/lib/import/plan-tasks";
 import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
-import { weekday } from "@/lib/tasks/dates";
-import { AREA_COLORS } from "@/lib/tasks/model";
+import { addDays, weekday } from "@/lib/tasks/dates";
+import { AREA_COLORS, isSaturdayPlace, type SaturdayPlace } from "@/lib/tasks/model";
 
 /**
  * Planos dos arquivos das Ações que completam acoes-eventos.csv e acoes.csv (exportar tudo → importar): plano do ano,
@@ -102,6 +103,26 @@ const adultLabel = (tasks: StateTasks, id: string) => {
   return adult ? (adult.nickname ?? adult.name) : id;
 };
 
+/** "06:sede; 13:extrassede" → sábados do mês com o local de cada um. */
+function parsePlaces(value: string, month: string | undefined, errors: string[]) {
+  const out: Record<string, SaturdayPlace> = {};
+  if (!month) {
+    errors.push("locais dos sábados precisam do mês");
+    return out;
+  }
+  for (const piece of value.split(";").map((p) => p.trim())) {
+    if (!piece) continue;
+    const [, day, place] = /^(\d{1,2})\s*:\s*(\S+)$/.exec(piece) ?? [];
+    const date = `${month.slice(0, 8)}${(day ?? "").padStart(2, "0")}`;
+    const key = place && nameKey(place);
+    if (!day || !isSaturdayPlace(key)) errors.push(`local "${piece}": use dia:sede, dia:extrassede ou dia:adultos`);
+    else if (addDays(date, 0) !== date || weekday(date) !== 6)
+      errors.push(`local "${piece}": o dia não é um sábado do mês`);
+    else out[date] = key;
+  }
+  return out;
+}
+
 // acoes-plano.csv -----------------------------------------------------------------------------------------------------
 
 export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -123,6 +144,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (superSaturday && !month) errors.push("supersábado precisa do mês");
     else if (superSaturday && month && (!superSaturday.startsWith(month.slice(0, 8)) || weekday(superSaturday) !== 6))
       errors.push("supersábado: um sábado do próprio mês");
+    const places = str(v, "places") !== undefined ? parsePlaces(str(v, "places")!, month, errors) : undefined;
     const label = month ? showDate(month).slice(3) : String(year ?? `linha ${row.line}`);
     if (errors.length || year === undefined) {
       plan.rows.push(errorRow(row, label, errors));
@@ -145,6 +167,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
       compare("seção de serviço", sectionNameOf(ctx, currentMonth?.serviceSectionId ?? null), service?.name);
       compare("supersábado", showDate(currentMonth?.superSaturday), superSaturday && showDate(superSaturday));
       compare("observação do mês", currentMonth?.notes ?? "", str(v, "notes"));
+      compare("locais dos sábados", placesText(currentMonth?.places ?? {}), places && placesText(places));
     }
     const action: RowAction =
       !current || (month && !currentMonth && changes.length) ? "nova" : changes.length ? "atualiza" : "igual";
@@ -163,6 +186,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
         ...(service ? (service.id ? { serviceId: service.id } : { service: service.name }) : {}),
         ...(superSaturday ? { superSaturday } : {}),
         ...(str(v, "notes") ? { notes: str(v, "notes") } : {}),
+        ...(places ? { places } : {}),
       });
   }
   return plan;

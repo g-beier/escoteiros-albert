@@ -223,6 +223,8 @@ export type StateTaskEvent = {
   outcome?: string | null;
   /** Cor no Calendário escolhida no evento (null = a do responsável). */
   color?: string | null;
+  /** Data especial marcada como feriado. */
+  holiday?: boolean;
 };
 export type StateTask = {
   id: string;
@@ -258,6 +260,8 @@ export type StateTask = {
   origins: string;
   /** Data marcada "a definir". */
   datePending?: boolean;
+  /** Cor no Calendário escolhida na ação do mês (null = a do responsável). */
+  color?: string | null;
 };
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {
@@ -268,6 +272,8 @@ export type StateTasksExtra = {
     serviceSectionId: string | null;
     notes: string | null;
     superSaturday?: string | null;
+    /** Local de cada sábado do mês que tem um. */
+    places?: Record<string, string>;
   }[];
   organizers: {
     id: string;

@@ -13,7 +13,7 @@ const isSettingsPath = (path: string) => path.startsWith("/acoes/configuracoes")
 const under = (prefix: string) => (path: string) => path === prefix || path.startsWith(`${prefix}/`);
 const MENU = [
   { href: "/acoes/mes", label: "Acompanhamento", match: under("/acoes/mes") },
-  { href: "/acoes/linha-do-tempo", label: "Calendário", match: under("/acoes/linha-do-tempo") },
+  { href: "/acoes/calendario", label: "Calendário", match: under("/acoes/calendario") },
   { href: "/acoes/eventos", label: "Eventos", match: under("/acoes/eventos") },
 ];
 const isListPath = (path: string) =>

@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
       { source: "/configuracoes/associados", destination: "/associados", permanent: true },
       // o registro rápido do inventário passou a ser comum aos módulos (/rapido)
       { source: "/inventario/rapido", destination: "/rapido", permanent: true },
+      { source: "/acoes/linha-do-tempo", destination: "/acoes/calendario", permanent: true },
       { source: "/acoes/presenca", destination: "/presenca", permanent: true },
       { source: "/acoes/espacos", destination: "/espacos", permanent: true },
       { source: "/acoes/configuracoes/espacos", destination: "/espacos/configuracao", permanent: true },

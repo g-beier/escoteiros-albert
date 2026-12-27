@@ -71,7 +71,7 @@ Financeiro).
 - **Célula vazia não muda nada** no que já está no app. Ao criar, vazia vale o padrão indicado. Para apagar um valor,
   use a tela normal do app.
 - **Pessoas são identificadas** pelo `id` (quando vier da exportação); senão pelo nome + nascimento; senão pelo nome,
-  se só existir uma pessoa com ele. Nome comparado sem acento, maiúsculas nem espaços repetidos: "José  da Silva" =
+  se só existir uma pessoa com ele. Nome comparado sem acento, maiúsculas nem espaços repetidos: "José da Silva" =
   "jose da silva". Se houver duas pessoas com o mesmo nome, informe o nascimento.
 - **Nomes de seção, patrulha, divisão e família** que não existem são criados; a pré-visualização mostra cada um como
   "nova seção…" para pegar erros de digitação antes de gravar.
@@ -82,13 +82,13 @@ Financeiro).
 
 Coloque em `import/input/` os arquivos exportados com estes nomes:
 
-| Módulo | Arquivos na pasta |
-|---|---|
-| Associados | `Doc 10.xlsx`, `Doc 13.xlsx`, `Doc 14.xlsx`, `Doc 22.xlsx` |
-| Vida Escoteira | `Linha do Tempo.xlsx` (aba Resgates) |
-| Inventário | `Doc 31.xlsx` |
-| Financeiro | `Movimentacao Financeira.csv` (exportação da aba Movimentação Financeira) |
-| Ações | `Doc 04 - CADASTRO 2027.csv` (aba CADASTRO do Doc 04 – Programa de Grupo, baixada como CSV) |
+| Módulo         | Arquivos na pasta                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Associados     | `Doc 10.xlsx`, `Doc 13.xlsx`, `Doc 14.xlsx`, `Doc 22.xlsx`                                  |
+| Vida Escoteira | `Linha do Tempo.xlsx` (aba Resgates)                                                        |
+| Inventário     | `Doc 31.xlsx`                                                                               |
+| Financeiro     | `Movimentacao Financeira.csv` (exportação da aba Movimentação Financeira)                   |
+| Ações          | `Doc 04 - CADASTRO 2027.csv` (aba CADASTRO do Doc 04 – Programa de Grupo, baixada como CSV) |
 
 Execute na raiz do repositório. O caminho de entrada é opcional e pode apontar para uma subpasta de `import/input/`.
 
@@ -129,16 +129,16 @@ escolhidos fora da tela vão em `import/input/acoes-responsaveis.json`: `{"<nome
 
 ## De onde vem cada arquivo
 
-| Planilha | Arquivos |
-|---|---|
-| Doc 10 – Lista simples de efetivo | `pessoas.csv` (nome, ramo, seção, registro definitivo/provisório), `funcoes.csv` (escotistas por seção, diretoria com eleitos em negrito, honoríficos, comissão fiscal), `responsaveis.csv` (familiares de cada jovem: `*` = não é responsável legal; "Ver X" = o mesmo familiar já listado no irmão X, repetir a linha com o jovem atual) |
-| Doc 13 – Controle de idade | `pessoas.csv` (nascimento) |
-| Doc 14a – Datas de promessa | `pessoas.csv` (promessa) |
-| Doc 22 – Controle de fluxo de dados pessoais | `controle.csv` (uma coluna por item; `NÃO`, `OK`, `DESAT.`, `ANTIGA`, `VER`, `TEM?`, `CONV.`, `XXX` são aceitos como estão; célula cinza = deixar vazia), `itens-controle.csv` só se houver coluna que não existe no app |
-| Linha do tempo (Vida Escoteira) | `vida-escoteira.csv`, gerado a partir da aba Resgates pelas regras acima |
-| Financeiro GEAS (aba Movimentação Financeira, baixada como CSV) | `lancamentos.csv`: `npm run finance:csv --workspace=@geas/gestao -- <planilha.csv> <pasta>` converte (conta pela forma de pagamento: PIX/boleto/depósito/cartão → Mercado Pago, "PIX - Cora" → Cora, dinheiro → Caixa, vazia → A definir); caixinhas e transferências entre contas próprias ficam de fora (não são lançamento). Uma linha vira um lançamento; agrupe no Detalhamento o que for um pagamento só |
-| Doc 04 – Programa de Grupo (aba CADASTRO, baixada como CSV) | `acoes-eventos.csv` + `acoes.csv`: `npm run tasks:csv --workspace=@geas/gestao -- <CADASTRO.csv> <pasta> [--ano 2027]` converte. Datas com Âmbito → evento (Grupo → GEAS, CML e entorno → Comunidade e entorno; fim lido da DATA) e, com meses de preparação, a ação do evento desde o 1º mês; Datas sem Âmbito (apoio de seção) → ação do mês ligada ao evento; Ações por mês → ação do mês (um mês) ou contínua (vários); Contínuas → contínua; Sem data fixa → por etapas (linhas do mesmo Código com Etapa, ou meses com intervalo) ou uma vez até o último mês; Por seção = Sim → todas as seções; título acima de 160 letras vai inteiro para a observação; Cor, Valor inicial e Responsável nominal ficam de fora |
-| Doc 31 – Inventário | `inventario-lotes.csv` (uma linha por material × divisão × condição; aba = divisão, subtítulo = subdivisão `Aba › Subtítulo`; colunas de quantidade por ano = `contagem AAAA`; estado em texto livre = `condição` + `observação`; validade escrita no estado vai para `validade`; "a adquirir" não entra), `inventario-pecas.csv` (aba BARRACAS: uma linha por barraca etiquetada). O script `apps/gestao/scripts/inventory/planilha-para-csv.ts` já faz essa conversão e confere o resultado com a mesma pré-visualização da tela (`npm run inventory:csv --workspace=@geas/gestao -- <planilha.xlsx> <pasta>`) |
+| Planilha                                                        | Arquivos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Doc 10 – Lista simples de efetivo                               | `pessoas.csv` (nome, ramo, seção, registro definitivo/provisório), `funcoes.csv` (escotistas por seção, diretoria com eleitos em negrito, honoríficos, comissão fiscal), `responsaveis.csv` (familiares de cada jovem: `*` = não é responsável legal; "Ver X" = o mesmo familiar já listado no irmão X, repetir a linha com o jovem atual)                                                                                                                                                                                                                                                                                                                                                                               |
+| Doc 13 – Controle de idade                                      | `pessoas.csv` (nascimento)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Doc 14a – Datas de promessa                                     | `pessoas.csv` (promessa)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Doc 22 – Controle de fluxo de dados pessoais                    | `controle.csv` (uma coluna por item; `NÃO`, `OK`, `DESAT.`, `ANTIGA`, `VER`, `TEM?`, `CONV.`, `XXX` são aceitos como estão; célula cinza = deixar vazia), `itens-controle.csv` só se houver coluna que não existe no app                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Linha do tempo (Vida Escoteira)                                 | `vida-escoteira.csv`, gerado a partir da aba Resgates pelas regras acima                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Financeiro GEAS (aba Movimentação Financeira, baixada como CSV) | `lancamentos.csv`: `npm run finance:csv --workspace=@geas/gestao -- <planilha.csv> <pasta>` converte (conta pela forma de pagamento: PIX/boleto/depósito/cartão → Mercado Pago, "PIX - Cora" → Cora, dinheiro → Caixa, vazia → A definir); caixinhas e transferências entre contas próprias ficam de fora (não são lançamento). Uma linha vira um lançamento; agrupe no Detalhamento o que for um pagamento só                                                                                                                                                                                                                                                                                                           |
+| Doc 04 – Programa de Grupo (aba CADASTRO, baixada como CSV)     | `acoes-eventos.csv` + `acoes.csv`: `npm run tasks:csv --workspace=@geas/gestao -- <CADASTRO.csv> <pasta> [--ano 2027]` converte. Datas com Âmbito → evento (Grupo → GEAS, CML e entorno → Comunidade e entorno; fim lido da DATA) e, com meses de preparação, a ação do evento desde o 1º mês; Datas sem Âmbito (apoio de seção) → ação do mês ligada ao evento; Ações por mês → ação do mês (um mês) ou contínua (vários); Contínuas → contínua; Sem data fixa → por etapas (linhas do mesmo Código com Etapa, ou meses com intervalo) ou uma vez até o último mês; Por seção = Sim → todas as seções; título acima de 160 letras vai inteiro para a observação; Cor, Valor inicial e Responsável nominal ficam de fora |
+| Doc 31 – Inventário                                             | `inventario-lotes.csv` (uma linha por material × divisão × condição; aba = divisão, subtítulo = subdivisão `Aba › Subtítulo`; colunas de quantidade por ano = `contagem AAAA`; estado em texto livre = `condição` + `observação`; validade escrita no estado vai para `validade`; "a adquirir" não entra), `inventario-pecas.csv` (aba BARRACAS: uma linha por barraca etiquetada). O script `apps/gestao/scripts/inventory/planilha-para-csv.ts` já faz essa conversão e confere o resultado com a mesma pré-visualização da tela (`npm run inventory:csv --workspace=@geas/gestao -- <planilha.xlsx> <pasta>`)                                                                                                         |
 
 Docs 10, 13, 14 e 22 de uma vez: `npm run associates:csv --workspace=@geas/gestao -- <pasta com os .xlsx> <pasta de saída>`
 (`apps/gestao/scripts/associates/planilhas-para-csv.ts`) gera `pessoas.csv`, `funcoes.csv`, `responsaveis.csv` e
@@ -813,13 +813,14 @@ id;lançamento;data;histórico;conta;forma de pagamento;documento;pasta;valor;ru
 | `seção de serviço` (ou `secao de servico`, `servico`) |  | texto (até 60) | Seção de serviço do mês (nome da seção). | Alcateia Seeonee |
 | `supersábado` (ou `supersabado`, `super sabado`) |  | data dd/mm/aaaa | Supersábado do mês: um sábado do próprio mês, destacado no Calendário. Opcional. | 13/03/2027 |
 | `observação do mês` (ou `observacao do mes`, `nota do mes`) |  | texto (até 500) | Observação do mês. |  |
+| `locais dos sábados` |  | texto (até 200) | Onde é a atividade de cada sábado do mês (dia:local), separados por `;`: sede, extrassede ou adultos. Vazio = não muda; preenchido, substitui os do mês. | 06:sede; 13:extrassede |
 
 Exemplo:
 
 ```csv
-ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês
-2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;
-2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário
+ano;título;início do plano;situação;observação do plano;mês;seção de serviço;supersábado;observação do mês;locais dos sábados
+2027;Programa de Grupo 2027;01/11/2026;em execução;;03/2027;Alcateia Seeonee;13/03/2027;;"06:sede; 13:extrassede"
+2027;;;;;04/2027;Tropa Escoteira Gaivota;;Mês do aniversário;
 ```
 
 ### `acoes-orgaos.csv`: Ações: órgãos (linhas da linha do tempo)
@@ -915,13 +916,14 @@ Salão;sim;https://forms.gle/exemplo
 | `a definir` |  | texto (até 100) | Campos ainda a definir, separados por `;`: data, horário, local, tema. Vazio = não muda; `nada` limpa. |  |
 | `resultado` |  | `realizado`, `cancelado` | Evento do grupo que já passou: realizado ou cancelado. |  |
 | `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento. |  |
+| `feriado` |  | sim/não | Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre. |  |
 
 Exemplo:
 
 ```csv
-id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor
-;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;
-;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;
+id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supersábado;inscrições até;link;observação;código;partes;datas alternativas;a definir;resultado;cor;feriado
+;2027;GEAS;Acampamento Geral de Grupo;AGG;01/05/2027;02/05/2027;;Sítio;;;sim;;;;;;;;;;
+;2027;Cursos;Curso Preliminar (EaD);CP EaD;25/03/2027;30/04/2027;;;;;não;08/02/2027;;;;;;;;;
 ```
 
 ### `acoes.csv`: Ações: ações do Programa de Grupo
@@ -957,15 +959,16 @@ id;ano;órgão;evento;nome curto;início;fim;horário;local;tema;seções;supers
 | `data do evento` |  | data dd/mm/aaaa | Início do evento, quando há mais de um evento com o mesmo nome no ano (ex.: dois Almoços). |  |
 | `código` (ou `codigo`, `cod`) |  | texto (até 40) | Código fixo da linha na planilha de origem (coluna Código do CADASTRO do Doc 04). Reimportar acha a ação pelo código mesmo com o nome mudado. |  |
 | `data a definir` |  | sim/não | A data da ação ainda está a definir (fica em vermelho). |  |
+| `cor` |  | `amarelo`, `verde`, `grena`, `vermelho`, `azul`, `lilas`, `areia`, `laranja`, `cinza` | Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável. |  |
 
 Exemplo:
 
 ```csv
-id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir
-;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;
-;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;
-;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;
-;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;
+id;ano;tipo;ação;nome curto;evento;responsáveis;acompanhamento;início;data;data em texto;data como na planilha;meses;seções;origem;avisar;observação;por;linha do grupo;etapas;pessoas;prazo;data do evento;código;data a definir;cor
+;2027;evento;Acampamento Geral de Grupo;;AGG;"Presidente; DME; chefias";;01/02/2027;;;;;;calendário;;;;;;;;;;;
+;2027;contínua;Organização digital dos comprovantes;;;DF;;;;Sempre;;"1;2;3;4;5;6;7;8;9;10;11;12";;118-120;;;;;;;;;;;
+;2027;sem data fixa;Avaliação da Pastelada;;;Diretoria;;;10/05/2027;Até 10.5;;;;124;;;;;;;até;;;;
+;2027;ação do mês;Revisão do plano;;;Diretoria;;;01/09/2027;;;;;;;;;;;;no mês;;;;
 ```
 
 ### `acoes-acompanhamento.csv`: Ações: acompanhamento (as marcas da grade de cada ação)
