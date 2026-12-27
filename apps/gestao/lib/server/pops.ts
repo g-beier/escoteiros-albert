@@ -11,11 +11,16 @@ import {
   renderPop,
   sortPops,
   SLUG,
+  type HelpImages,
   type Pop,
   type PopMeta,
   type PopTocItem,
   PROCEDURES_SECTION,
 } from "@/lib/pops";
+import helpImages from "@/content/ajuda/imagens.json";
+
+/** Catálogo das imagens dos guias (npm run ajuda:imagens). */
+const IMAGES: HelpImages = helpImages;
 
 /** Arquivos Markdown incluídos no deploy pelo outputFileTracingIncludes do Next.js. */
 const CONTENT_DIR = path.join(process.cwd(), "content");
@@ -82,5 +87,11 @@ export async function getHelpArticle(
     (segment === "pops" ? articles.find((item) => item.slug === slug) : undefined);
   if (!pop) return null;
   const { body, ...meta } = pop;
-  return { ...meta, ...renderPop(body, helpSectionOf(pop)) };
+  return { ...meta, ...renderPop(body, helpSectionOf(pop), IMAGES) };
+}
+
+/** Uma imagem dos guias; só as do catálogo, então o endereço nunca vira caminho de outro arquivo. */
+export async function getHelpImage(section: string, file: string): Promise<Buffer | null> {
+  if (!Object.hasOwn(IMAGES, `${section}/${file}`)) return null;
+  return fs.readFile(path.join(CONTENT_DIR, "ajuda", section, "imagens", file)).catch(() => null);
 }

@@ -13,6 +13,10 @@ As reservas ficam em [**Reserva de espaços**](/espacos), também no Início em 
 2. Clique num horário livre do espaço. Com o mouse, arraste para escolher a duração.
 3. Confira a seção e o horário e clique em **Reservar**.
 
+![Grade de horários do sábado, com reservas de duas seções e um horário livre destacado.](imagens/espacos-horario.webp "1. A data. 2. Um horário livre.")
+
+![Formulário Nova reserva, com a seção, o espaço, o início e o fim.](imagens/espacos-formulario.webp "Confira os dados antes de reservar.")
+
 Quem reserva primeiro fica com o espaço.
 
 ## Espaços da Comunidade
@@ -21,6 +25,8 @@ Os espaços com **(pedir)** são da Comunidade e precisam de um pedido antes.
 
 1. Ao reservar, clique em **Abrir formulário do pedido** e preencha-o com o mesmo espaço, dia e horário.
 2. De volta, marque **Já preenchi o formulário** e clique em **Reservar**.
+
+![Reserva de um espaço da Comunidade, com o link do formulário e a confirmação do pedido.](imagens/espacos-pedido.webp "1. Faça o pedido. 2. Confirme que já o fez. À esquerda, uma reserva tracejada aguarda resposta.")
 
 O horário fica guardado, com borda tracejada, até a Comunidade responder. Se mudar o horário depois, faça um novo pedido.
 

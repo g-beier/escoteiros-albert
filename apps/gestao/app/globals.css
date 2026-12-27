@@ -282,6 +282,27 @@
         min-width: 28rem;
       }
     }
+    & .geas-prose__figure {
+      margin: 0.9em 0 1.5em;
+      & a {
+        display: block;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 0.625rem;
+        cursor: zoom-in;
+      }
+      & img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      & figcaption {
+        margin-top: 0.5em;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.5;
+      }
+    }
     & hr {
       margin: 2em 0;
       border: 0;
@@ -443,7 +464,7 @@
         & :where(h2, h3) {
           break-after: avoid;
         }
-        & li {
+        & :where(li, .geas-prose__figure) {
           break-inside: avoid;
         }
       }
