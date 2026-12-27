@@ -20,7 +20,7 @@ Foram percorridas as telas, as ações e as funções do banco. O problema é ma
 | Lançamento que gerou uma dívida | O banco entrega o associado da dívida à Consulta |
 | Exportar | A tela só abre para quem importa, mas o endereço entrega à Consulta o ZIP com tudo o que ela lê: pessoas, familiares e dívidas **com nome** |
 | Lançamento conciliado | Mostra à Consulta o CPF ou CNPJ de quem pagou, vindo do extrato |
-| Cadastro, no banco | Quem lê o Financeiro lê a tabela inteira de associados: nascimento, observações e motivo de exclusão |
+| Cadastro, no banco | Quem lê o Financeiro lê a tabela inteira de associados: nascimento, apelido e observações |
 
 O nome escondido em Devedores, portanto, não protege: a mesma pessoa o encontra em outras telas.
 
@@ -110,7 +110,7 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 | `associados:editar-vida-escoteira` | Linha do tempo e estrelas | `ver-fichas` | Editor |
 | `associados:excluir` | Excluir e restaurar cadastros | `revisar-cadastro` | Editor |
 | `associados:configurar` | Seções e equipes | `ver-lista` | Editor |
-| `controle:ver` **P** | Controle de dados | `ver-lista` | Consulta |
+| `controle:ver` **P** | Controle de dados | `associados:ver-lista` | Consulta |
 | `controle:editar` **P** | Marcar itens e acessos removidos | `controle:ver` | Colaborador ou Editor |
 | `controle:configurar` | Itens, validades e instruções | `controle:ver` | Editor |
 
