@@ -345,6 +345,7 @@ export async function tasksState(db: Db, groupId: string): Promise<StateTasks> {
       dueKind: t.dueKind,
       origins: originsInput(t.origins),
       datePending: (taskPending[t.id] ?? []).includes("data"),
+      color: t.color,
     })),
     aliases: aliases.map((a) => ({
       key: a.source_key,

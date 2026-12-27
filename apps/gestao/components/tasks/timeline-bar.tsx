@@ -14,7 +14,8 @@ const GAP = 2;
  * Um evento na linha do tempo, como um botão só: a faixa desbotada da preparação, encostada no bloco do evento, que
  * ocupa só a semana em que ele começa. Tudo em uma linha de 12px: o nome que não cabe termina em reticências (inteiro na
  * faixa, no cartão e no `title`). O texto da faixa fica preso ao lado da coluna dos órgãos e encolhe antes de encostar no
- * evento (`--calendar-seen`, a parte da grade que já rolou, vem de `TimelineScroll`).
+ * evento (`--calendar-seen`, a parte da grade que já rolou, vem de `TimelineScroll`). A faixa cobre as divisas da grade e
+ * as redesenha por cima da cor, interrompidas só atrás do texto.
  */
 export function TimelineBar({
   item,
@@ -22,6 +23,7 @@ export function TimelineBar({
   gridColumn,
   gridRow,
   tabIndex,
+  monthStarts,
 }: {
   item: TimelineItem;
   year: number;
@@ -29,6 +31,8 @@ export function TimelineBar({
   gridColumn: string;
   gridRow: number;
   tabIndex: number;
+  /** Colunas em que começa um mês: a divisa delas é mais forte. */
+  monthStarts: number[];
 }) {
   const pendingDate = item.pending.includes("data");
   const pendingPrep = item.pending.includes("responsavel");
@@ -43,6 +47,8 @@ export function TimelineBar({
     left: x(column) + (joined ? 0 : GAP),
     width: WEEK_WIDTH - (joined ? GAP : 2 * GAP),
   });
+  // divisas dentro da faixa; a do evento já é a borda do bloco
+  const dividers = Array.from({ length: Math.max(0, item.start - item.from - 1) }, (_, i) => item.from + 1 + i);
   const bandEnd = item.start * WEEK_WIDTH;
   return (
     <EventCardButton
@@ -58,13 +64,27 @@ export function TimelineBar({
           className="pointer-events-auto absolute inset-y-0 left-0 rounded-l-md"
           style={{ width: x(item.start), background: fadedFill(item.fill) }}
         >
+          {dividers.map((column) => (
+            <span
+              key={column}
+              aria-hidden
+              className={cn(
+                "absolute inset-y-0 w-px",
+                monthStarts.includes(column) ? "bg-foreground/35" : "bg-foreground/15",
+              )}
+              style={{ left: x(column) }}
+            />
+          ))}
           <span
             data-event-band
             className={cn(
-              "sticky left-(--timeline-label) block w-max truncate px-2 leading-7 text-muted-foreground",
+              "sticky left-(--timeline-label) block w-max truncate rounded-md px-2 leading-7 text-muted-foreground",
               item.struck && "line-through",
             )}
-            style={{ maxWidth: `calc(${bandEnd}px - max(${item.from * WEEK_WIDTH}px, var(--calendar-seen, 0px)))` }}
+            style={{
+              background: fadedFill(item.fill),
+              maxWidth: `calc(${bandEnd}px - max(${item.from * WEEK_WIDTH}px, var(--calendar-seen, 0px)))`,
+            }}
           >
             <span className={cn(pendingPrep && "font-semibold text-destructive")}>{item.prepLabel}</span>
             {" · "}

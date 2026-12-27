@@ -234,6 +234,8 @@ export type TaskRow = {
   eventDateLabel?: string | null;
   /** Cor escolhida para o evento no Calendário: pinta também a grade de acompanhamento da ação dele. */
   eventColor?: AreaColor | null;
+  /** Cor escolhida na ação do mês para o Calendário; null = a do primeiro responsável. */
+  color?: AreaColor | null;
   months: number[];
   remindDays: number | null;
   notes: string | null;

@@ -260,6 +260,8 @@ export type StateTask = {
   origins: string;
   /** Data marcada "a definir". */
   datePending?: boolean;
+  /** Cor no Calendário escolhida na ação do mês (null = a do responsável). */
+  color?: string | null;
 };
 /** Complementos das Ações para exportar tudo e reimportar (plano, órgãos, áreas, espaços, marcas, presença). */
 export type StateTasksExtra = {

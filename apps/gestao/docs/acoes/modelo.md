@@ -55,7 +55,8 @@ com o aviso "Em aberto desde mar." (sem vermelho; no Início, em "mês passado s
 
 **Linha do tempo**: Datas especiais e eventos de outros órgãos sem ação (o grupo não terá inscritos) não são pintados, aparecem só como texto. O nome leva sempre os dias: "29 – Confraternização", "20-22 – Acampamento" e, cruzando o mês, "29.4-20.5 – Curso". Datas no formato da planilha em todo o módulo: sem zero à esquerda e com hífen ("4.4", "16-17.1", "Até 10.5"). O que já passou fica tachado (menos datas comemorativas), e o nome do mês também quando ele
 terminou. Eventos com ações ligadas que têm indicador ganham `*`, `**`… e a faixa **Ações do mês**, no rodapé, lista
-essas referências e as ações do mês.
+essas referências e as ações do mês. Cada ação do mês é uma célula na cor escolhida nela (`tasks.color`) ou, sem escolha, na do primeiro responsável, tachada só quando está
+feita (`taskState`); a que passou do mês sem marca fica **Atrasada**, sem tachado.
 
 **Indicadores**: o catálogo do gepack unificou alguns códigos (070 e 071 entraram no 069); os antigos ficam como
 apelidos (`merged_into`), para a origem guardar o código como a planilha escreve.

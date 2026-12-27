@@ -891,6 +891,7 @@ export function tasksCsv(tasks: StateTasks, sections: ExportSection[]): string {
         e && sameName && !(e.short && eventName === e.short) ? showDate(e.startsOn) : "",
         t.importCode,
         t.datePending ? "sim" : "",
+        t.color ?? "",
       ];
     }),
   );

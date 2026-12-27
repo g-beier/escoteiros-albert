@@ -24,6 +24,11 @@ const HEAD_H = 5 * MM;
 const HOLIDAY = "#C6C6CB";
 const HOLIDAY_BRIDGE = "#E7E7EA";
 
+/** Grade suave sob os eventos, como a de uma planilha: semanas e linhas claras, divisa de mês mais forte. */
+const GRID = "#D4D4DA";
+const GRID_MONTH = "#8A8A94";
+const GRID_W = 0.5;
+
 type Holidays = Map<string, { bridge: boolean; names: string[] }>;
 
 const styles = StyleSheet.create({
@@ -49,6 +54,9 @@ const styles = StyleSheet.create({
   dayText: { fontSize: 7 },
   placeText: { fontSize: 5.8 },
   lanes: { position: "relative", borderRightWidth: LINE, borderBottomWidth: LINE, borderColor: "#000" },
+  gridWeek: { position: "absolute", top: 0, bottom: 0, width: GRID_W, backgroundColor: GRID },
+  gridMonth: { position: "absolute", top: 0, bottom: 0, width: LINE, backgroundColor: GRID_MONTH },
+  gridLane: { position: "absolute", left: 0, right: 0, height: GRID_W, backgroundColor: GRID },
   bar: {
     position: "absolute",
     height: LANE_H - 1.2 * MM,
@@ -60,7 +68,9 @@ const styles = StyleSheet.create({
   prepText: { fontSize: 6.3 },
   // data a definir: vermelho numa etiqueta branca
   undecided: { color: PENDING, backgroundColor: "#FFFFFF" },
-  noteText: { fontSize: 6.5, marginBottom: 0.6 * MM },
+  // ação do mês: célula na cor de quem responde, como na tela
+  note: { alignSelf: "stretch", borderRadius: 1.2, marginBottom: 0.6 * MM, padding: 0.6 * MM },
+  noteText: { fontSize: 6.5 },
 });
 
 export type ProgramPage = {
@@ -91,6 +101,7 @@ function Page({
 }) {
   const colW = (width - LABEL_W - LINE) / page.columns.length;
   const spans = monthSpans(page.columns);
+  const monthStarts = new Set(spans.map((s) => s.start));
   const bands = monthBands(page.columns, months);
   const supers = superSaturdays(page.rows, months, page.columns);
   return (
@@ -170,6 +181,19 @@ function Page({
               <Text style={styles.labelText}>{row.organizer.name}</Text>
             </View>
             <View style={[styles.lanes, { width: colW * page.columns.length, height: lanes * LANE_H }]}>
+              {/* antes dos eventos: a faixa da preparação é translúcida e deixa a grade aparecer */}
+              {Array.from({ length: lanes - 1 }, (_, i) => (
+                <View key={`l${i}`} style={[styles.gridLane, { top: (i + 1) * LANE_H - GRID_W / 2 }]} />
+              ))}
+              {page.columns.slice(1).map((c, i) => {
+                // alinhada com a borda direita da célula do cabeçalho
+                const x = (i + 1) * colW - LINE;
+                return monthStarts.has(i + 1) ? (
+                  <View key={c.saturday} style={[styles.gridMonth, { left: x }]} />
+                ) : (
+                  <View key={c.saturday} style={[styles.gridWeek, { left: x + (LINE - GRID_W) / 2 }]} />
+                );
+              })}
               {row.lanes.flatMap((lane, li) =>
                 lane.flatMap((item) => {
                   const top = li * LANE_H + 0.6 * MM;
@@ -267,20 +291,22 @@ function Page({
               ]}
             >
               {(page.notes.get(s.month) ?? []).map((n, i) => (
-                <Text
-                  key={i}
-                  style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}
-                >
-                  {n.eventDays ? `${n.eventDays} – ` : ""}
-                  {n.title}
-                  {n.origin ? ` ${n.origin}` : ""}
-                  {n.responsible ? " Resp.: " : ""}
-                  {n.responsible ? (
-                    <Text style={n.pending.includes("responsavel") ? { color: PENDING, fontWeight: 700 } : {}}>
-                      {n.responsible}
+                <View key={i} style={[styles.note, { backgroundColor: n.struck ? `${n.fill}5C` : n.fill }]}>
+                  <Text style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}>
+                    <Text style={{ fontWeight: 700 }}>
+                      {n.eventDays ? `${n.eventDays} – ` : ""}
+                      {n.title}
                     </Text>
-                  ) : null}
-                </Text>
+                    {n.late ? <Text style={[styles.undecided, { fontWeight: 700 }]}> Atrasada </Text> : null}
+                    {n.origin ? ` ${n.origin}` : ""}
+                    {n.responsible ? " Resp.: " : ""}
+                    {n.responsible ? (
+                      <Text style={n.pending.includes("responsavel") ? [styles.undecided, { fontWeight: 700 }] : {}}>
+                        {n.responsible}
+                      </Text>
+                    ) : null}
+                  </Text>
+                </View>
               ))}
             </View>
           ))}
@@ -342,7 +368,8 @@ export function ProgramReport({
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
             Uma coluna por semana, com o sábado no topo · faixa clara = preparação e responsáveis, com o evento no fim ·
             o evento fica na semana em que começa · curso com partes = um bloco por parte · 20* = supersábado · sábado
-            em cinza = feriado próximo · vermelho = a definir
+            em cinza = feriado próximo · vermelho = a definir · ações do mês na cor do responsável, riscadas quando
+            feitas
           </Text>
         </View>
       ))}

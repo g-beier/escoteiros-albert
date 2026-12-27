@@ -1297,6 +1297,7 @@ export type Tables = {
     event_theme: string | null;
     event_date_label: string | null;
     event_color: string | null;
+    color: string | null;
   };
   task_sections: {
     task_id: string;
@@ -1362,6 +1363,7 @@ export type Tables = {
     reviewed_at: string | null;
     import_code: string | null;
     event_date_label: string | null;
+    color: string | null;
   };
   training_courses: {
     event_id: string;
@@ -1824,6 +1826,7 @@ export type Functions = {
   task_booking_set_status: { Args: { p_booking_id: string; p_status: string }; Returns: undefined };
   task_check_set: { Args: { p_task_id: string; p_period: string; p_section_id: string; p_value: string; p_done_on: string; p_note: string; p_associate_id?: string; p_stage_id?: string; p_quick?: boolean }; Returns: undefined };
   task_check_undo_review: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+  task_color_set: { Args: { p_id: string; p_color: string }; Returns: undefined };
   task_delete: { Args: { p_task_id: string }; Returns: undefined };
   task_edit_undo_review: { Args: { p_id: string; p_event: boolean; p_reason: string }; Returns: undefined };
   task_event_alternatives_set: { Args: { p_event_id: string; p_dates: Json }; Returns: undefined };

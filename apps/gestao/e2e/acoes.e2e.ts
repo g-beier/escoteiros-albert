@@ -343,6 +343,69 @@ test("o calendário tem um cartão só: abre no clique, troca, e fecha com o mes
   }
 });
 
+test("Ações do mês no Calendário: cor de quem responde e riscada só depois de feita", async ({ page }) => {
+  // título longo, como os da planilha: a célula não passa da divisa do mês
+  const title = `${uniqueName("Ação do mês")} com levantamento de vagas, funções e disponibilidade necessária por seção e área de gestão, com marcos de composição das equipes`;
+  const area = uniqueName("Área");
+  psql(`
+    insert into public.task_areas(group_id, name, short, color) values (${group}, ${literal(area)}, 'E2E Verde', 'verde');
+    with t as (
+      insert into public.tasks(group_id, plan_id, kind, cadence, title, due_kind, due_on)
+      select group_id, id, 'mes', 'unica', ${literal(title)}, 'mes', (date '${month}-01' + interval '1 month - 1 day')::date
+        from public.task_plans where group_id = ${group} and year = ${year}
+      returning id, group_id)
+    insert into public.task_responsibles(task_id, group_id, area_id)
+      select t.id, t.group_id, a.id from t join public.task_areas a on a.group_id = t.group_id and a.name = ${literal(area)};
+  `);
+  try {
+    await page.goto(`/acoes/calendario?ano=${year}`);
+    const calendar = page.getByRole("region", { name: "Calendário" });
+    const cell = (state: string) =>
+      calendar.getByRole("button", { name: new RegExp(`^Acompanhar ação: ${title}, ${state}, responsável: `) });
+    await expect(cell("a fazer")).toHaveCSS("background-color", "rgb(141, 227, 141)");
+    const [cellBox, monthBox] = await Promise.all([
+      cell("a fazer").boundingBox(),
+      calendar.locator("[data-month-notes]").filter({ hasText: title }).boundingBox(),
+    ]);
+    expect(cellBox!.x + cellBox!.width).toBeLessThanOrEqual(monthBox!.x + monthBox!.width);
+    await cell("a fazer").click();
+    const dialog = page.getByRole("dialog");
+    // o mesmo cartão do Acompanhamento, com Data e Origem em colunas
+    await expect(dialog.getByText("Origem", { exact: true }).first()).toBeVisible();
+    await dialog
+      .getByRole("button", { name: /: sem marca$/ })
+      .last()
+      .click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Salvo" })).toBeVisible();
+    await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
+    await page.goto(`/acoes/calendario?ano=${year}`);
+    await expect(cell("feita")).toBeVisible();
+    await expect(calendar.getByText(/^1 de \d+ feitas?/)).toBeVisible();
+    // a cor escolhida na ação vale no lugar da do responsável (feita: desbotada)
+    const before = await cell("feita").evaluate((element) => getComputedStyle(element).backgroundColor);
+    await cell("feita").click();
+    await dialog.getByRole("button", { name: /^Mais ações de / }).click();
+    await page.getByRole("menuitem", { name: "Editar…" }).click();
+    const edit = page.getByRole("dialog", { name: "Editar ação" });
+    await edit.getByRole("button", { name: "Mais opções" }).click();
+    await expect(edit.getByRole("radio", { name: "Do responsável" })).toBeChecked();
+    await edit.getByRole("radio", { name: "Lilás" }).check({ force: true });
+    await edit.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(edit).toHaveCount(0);
+    expect(psql(`select color from public.tasks where group_id = ${group} and title = ${literal(title)};`)).toContain(
+      "lilas",
+    );
+    await page.goto(`/acoes/calendario?ano=${year}`);
+    await expect(cell("feita")).not.toHaveCSS("background-color", before);
+  } finally {
+    psql(`
+      delete from public.tasks where group_id = ${group} and title = ${literal(title)};
+      delete from public.task_areas where group_id = ${group} and name = ${literal(area)};
+    `);
+  }
+});
+
 test("Editor marca o supersábado, o local e a seção de serviço pelo menu do sábado", async ({ page }) => {
   const SERVICE = uniqueName("Alcateia serviço");
   psql(`insert into public.sections(group_id, branch, name) values (${group}, 'lobinho', ${literal(SERVICE)});`);

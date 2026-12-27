@@ -3446,6 +3446,13 @@ export const FILES: readonly FileSpec[] = [
         help: "A data da ação ainda está a definir (fica em vermelho).",
         example: "",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: list(FILL_COLOR_CHOICES),
+        help: "Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3474,6 +3481,7 @@ export const FILES: readonly FileSpec[] = [
         "data do evento",
         "código",
         "data a definir",
+        "cor",
       ],
       rows: [
         [
@@ -3492,6 +3500,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "calendário",
+          "",
           "",
           "",
           "",
@@ -3529,6 +3538,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3556,6 +3566,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3580,6 +3591,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "no mês",
+          "",
           "",
           "",
           "",

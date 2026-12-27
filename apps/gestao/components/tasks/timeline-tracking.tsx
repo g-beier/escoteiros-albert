@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@geas/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@geas/ui/components/dialog";
 import { loadTrackingCard } from "@/app/(acoes)/acoes/actions";
@@ -120,6 +120,8 @@ export function TimelineTrackingButton({
   taskId,
   children,
   className,
+  style,
+  title,
   label,
   onOpen,
   returnFocus,
@@ -127,6 +129,8 @@ export function TimelineTrackingButton({
   taskId: string;
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
+  title?: string;
   label?: string;
   onOpen?: () => void;
   returnFocus?: () => HTMLButtonElement | null;
@@ -138,6 +142,8 @@ export function TimelineTrackingButton({
       aria-haspopup="dialog"
       aria-label={label}
       className={className}
+      style={style}
+      title={title}
       onClick={(event) => {
         open(taskId, returnFocus ? returnFocus() : event.currentTarget);
         onOpen?.();

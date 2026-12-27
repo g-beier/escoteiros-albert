@@ -411,6 +411,7 @@ const TASK_LABELS: Record<string, string> = {
   dueKind: "prazo",
   importCode: "código",
   datePending: "data a definir",
+  color: "cor",
 };
 
 const sameCode = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
@@ -636,6 +637,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
       dueKind,
       importCode: code && !sameCode(current?.importCode, code) ? code : (current?.importCode ?? code ?? null),
       datePending: bool(v, "datePending") ?? current?.datePending ?? false,
+      color: str(v, "color") ?? current?.color ?? "",
     };
     const before = current
       ? {
@@ -661,6 +663,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
           dueKind: current.dueKind,
           importCode: current.importCode,
           datePending: current.datePending ?? false,
+          color: current.color ?? "",
         }
       : null;
     const changes = diff(before, merged, TASK_LABELS);
@@ -701,6 +704,7 @@ export function planTasks(file: ReadFile, ctx: Ctx): PlannedFile {
         origins,
         ...(!current && id ? { presetId: id } : {}),
         ...(bool(v, "datePending") !== undefined ? { date_pending: merged.datePending } : {}),
+        ...(merged.color !== (current?.color ?? "") ? { color: merged.color } : {}),
       });
   }
   return plan;

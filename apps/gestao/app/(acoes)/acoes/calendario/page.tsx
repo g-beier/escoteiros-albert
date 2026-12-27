@@ -38,7 +38,7 @@ import {
 } from "@/lib/tasks/timeline";
 import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
 import { addDays } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
+import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
 
 type Period = "ano" | "1s" | "2s";
@@ -140,11 +140,9 @@ export default async function TimelinePage({
     events,
     tasks: visibleTasks,
     today: ctx.today,
-    label: (t) => ({
-      responsible: responsiblesLabel(t.responsibles),
-      origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
-    }),
-    done: (t) => taskState(t, index, plan, ctx.today) === "feita",
+    state: (t) => taskState(t, index, plan, ctx.today),
+    branchOf: ctx.branchOf,
+    service: ctx.service,
   });
   const rows = timelineRows({
     columns,

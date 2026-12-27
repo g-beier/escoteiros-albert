@@ -16,9 +16,9 @@ import {
   type TimelineRow,
   superSaturdays,
 } from "@/lib/tasks/timeline";
-import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
 import { TimelineDayMenu } from "@/components/tasks/timeline-day-menu";
+import { MonthNotes } from "@/components/tasks/timeline-notes";
 
 const LABEL = 1;
 const col = (index: number) => index + 2;
@@ -81,7 +81,8 @@ export function Timeline({
   const spans = monthSpans(columns);
   const service = new Map(monthBands(columns, months).map((b) => [b.month, b.serviceSectionId]));
   // divisa de mês: mais forte (a primeira coluna já encosta nos rótulos)
-  const line = (i: number) => (i > 0 && columns[i].month !== columns[i - 1].month ? MONTH_LINE : WEEK_LINE);
+  const monthStarts = spans.map((s) => s.start).filter((start) => start > 0);
+  const line = (i: number) => (monthStarts.includes(i) ? MONTH_LINE : WEEK_LINE);
   const supers = superSaturdays(rows, months, columns);
   // cada órgão ocupa uma linha da grade por faixa (recolhido, uma só)
   const heights = rows.map((row) => (collapsed(row.organizer.id) ? 1 : Math.max(1, row.lanes.length)));
@@ -239,6 +240,7 @@ export function Timeline({
                         gridColumn={`${col(item.from)} / ${col(item.end) + 1}`}
                         gridRow={first + laneIndex}
                         tabIndex={item.id === entry ? 0 : -1}
+                        monthStarts={monthStarts}
                       />
                     </li>
                   ))}
@@ -266,17 +268,11 @@ export function Timeline({
             {spans.map((s, i) => (
               <div
                 key={s.month}
-                className={cn("border-t border-t-foreground/35 px-2.5 py-1.5", i > 0 && MONTH_LINE)}
+                className={cn("min-w-0 border-t border-t-foreground/35 px-2.5 py-1.5", i > 0 && MONTH_LINE)}
                 data-month-notes
                 style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: notesLine }}
               >
-                {!notesClosed && (
-                  <div className="grid gap-1.5">
-                    {(notes.get(s.month) ?? []).map((n) => (
-                      <MonthNoteLine key={n.taskId} note={n} />
-                    ))}
-                  </div>
-                )}
+                <MonthNotes notes={notes.get(s.month) ?? []} closed={notesClosed} />
               </div>
             ))}
           </>
@@ -358,35 +354,6 @@ function RowLabel({
         </div>
       </div>
     </div>
-  );
-}
-
-/** Uma ação do mês: o título abre o acompanhamento; depois, a origem e quem responde. */
-export function MonthNoteLine({ note: n }: { note: MonthNote }) {
-  const pending = n.pending.includes("responsavel");
-  return (
-    <p className={cn("m-0 leading-snug", n.struck && "text-muted-foreground line-through")}>
-      <TimelineTrackingButton
-        taskId={n.taskId}
-        className={cn("text-left font-medium text-primary", n.struck ? "line-through" : "hover:underline")}
-        label={`Acompanhar ação: ${n.title}`}
-      >
-        {n.title}
-      </TimelineTrackingButton>
-      {n.origin ? ` ${n.origin}` : ""}
-      {n.responsible ? (
-        <span className="text-muted-foreground">
-          {" "}
-          Resp.:{" "}
-          <span
-            className={cn(pending && "font-semibold text-destructive")}
-            title={pending ? "Responsável a definir" : undefined}
-          >
-            {n.responsible}
-          </span>
-        </span>
-      ) : null}
-    </p>
   );
 }
 

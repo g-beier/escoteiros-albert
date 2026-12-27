@@ -13,7 +13,7 @@ O [**Calendário**](/acoes/calendario) mostra o ano inteiro. Cada coluna é uma 
 - **Faixa desbotada.** A preparação, encostada no evento: os responsáveis, o nome completo, a data e o prazo de inscrição, quando há.
 - **Data em vermelho na etiqueta branca.** A data ainda está a definir. Uma data alternativa em outra semana aparece como "ou 20".
 - **Só o texto, sem cor.** Datas especiais e eventos de outros órgãos que o grupo não acompanha.
-- **Riscado.** Já passou.
+- **Riscado.** O evento já passou.
 
 No alto de cada semana estão o mês, o sábado, o local da atividade e a seção de serviço:
 
@@ -22,7 +22,16 @@ No alto de cada semana estão o mês, o sábado, o local da atividade e a seçã
 - **Sábado em roxo.** A semana de hoje.
 - **Local.** Sede, Extrassede ou Adultos.
 
-No fim da tela, **Ações do mês** lista o que tem prazo no mês, sem data certa.
+No fim da tela, **Ações do mês** mostra o que tem prazo no mês, sem data certa. Cada ação é uma célula na cor de quem responde por ela, com o nome curto e o responsável:
+
+- **Cor cheia.** Ainda não foi marcada como feita.
+- **Riscada, com o visto.** Feita. As feitas vão para o fim do mês.
+- **Etiqueta "Atrasada".** O mês terminou e ela não foi marcada como feita.
+- **Responsável em vermelho.** Ainda está a definir.
+
+Acima das células aparece quantas já estão feitas. Clique em uma ação para registrar o andamento.
+
+Para dar outra cor a uma ação, clique nela, abra o menu **⋯**, escolha **Editar…** e, em **Mais opções**, mude **Cor no Calendário**. **Do responsável** volta à cor de quem responde.
 
 ## Abrir um evento
 

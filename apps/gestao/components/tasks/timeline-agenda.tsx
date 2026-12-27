@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { IconChevronRight } from "@tabler/icons-react";
 import { cn } from "@geas/ui/lib/utils";
-import { MonthNoteLine } from "@/components/tasks/timeline";
 import { EventCardButton } from "@/components/tasks/timeline-card";
+import { MonthNotes } from "@/components/tasks/timeline-notes";
 import { monthOf, monthTitle } from "@/lib/tasks/dates";
 import { eventDatesLabel } from "@/lib/tasks/labels";
 import type { AgendaMonth, TimelineItem } from "@/lib/tasks/timeline";
@@ -99,10 +99,8 @@ function Month({
       )}
       {notes.length > 0 && (
         <Disclosure label={`Ações do mês (${notes.length})`} className={cn(items.length > 0 && "border-t")}>
-          <div className="grid gap-3 px-3 pb-3 text-sm">
-            {notes.map((note) => (
-              <MonthNoteLine key={note.taskId} note={note} />
-            ))}
+          <div className="px-3 pb-3 text-sm">
+            <MonthNotes notes={notes} stacked />
           </div>
         </Disclosure>
       )}

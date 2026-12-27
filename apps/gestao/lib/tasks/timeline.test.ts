@@ -207,15 +207,18 @@ describe("tachado e ações do mês", () => {
         short,
         eventId,
         origins: [{ kind: "indicador", code: "127" }],
+        responsibles: [],
         dueKind: "dia",
         dueOn: null,
       }) as unknown as TaskRow;
     const monthTask = {
       id: "m",
+      kind: "mes",
       title: "Atualizar fichas médicas",
       short: "Fichas médicas",
       eventId: null,
       origins: [],
+      responsibles: [{ label: "DME", color: "verde", sectionId: null }],
       dueKind: "mes",
       dueOn: "2027-05-31",
     } as unknown as TaskRow;
@@ -229,7 +232,7 @@ describe("tachado e ações do mês", () => {
         { ...monthTask, id: "n", title: "Revisar inventário", short: null },
       ],
       today: "2027-05-12",
-      label: () => ({ responsible: "DME", origin: "(127)" }),
+      state: () => "em_dia" as const,
     };
     const lines = (eventReferences: boolean) =>
       monthNotes({ ...input, eventReferences })
@@ -242,6 +245,19 @@ describe("tachado e ações do mês", () => {
       ["", "Fichas médicas", false],
       ["", "Revisar inventário", false],
     ]);
+    // só a feita é tachada, e vai para o fim; a que passou do mês sem marca fica atrasada; a cor é a do responsável
+    const later = monthNotes({
+      ...input,
+      today: "2027-06-10",
+      state: (t) => (t.id === "m" ? "feita" : "atrasada"),
+    }).get("2027-05-01")!;
+    expect(later.map((n) => [n.title, n.struck, n.late, n.fill])).toEqual([
+      ["Revisar inventário", false, true, AREA_COLOR_FILL.verde],
+      ["Fichas médicas", true, false, AREA_COLOR_FILL.verde],
+    ]);
+    // a cor escolhida na ação vale no lugar da do responsável
+    const colored = monthNotes({ ...input, tasks: [{ ...monthTask, color: "lilas" }] }).get("2027-05-01")!;
+    expect(colored.map((n) => n.fill)).toEqual([AREA_COLOR_FILL.lilas]);
   });
 });
 

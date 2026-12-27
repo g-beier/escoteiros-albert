@@ -8,6 +8,7 @@ import { addDays, addMonths, dayMonth, monthOf, rangeDays, weekday } from "@/lib
 import { FILL_COLOR_HEX as AREA_COLOR_FILL } from "@geas/ui/lib/fill-colors";
 import {
   originsInput,
+  originsLabel,
   resolveService,
   responsiblesLabel,
   sectionFill,
@@ -26,6 +27,7 @@ import {
   type Responsible,
   type TaskRow,
 } from "@/lib/tasks/model";
+import type { TaskState } from "@/lib/tasks/periods";
 
 /** Medidas da grade na tela (px): a semana, como na planilha do grupo, e a coluna dos órgãos. */
 export const WEEK_WIDTH = 190;
@@ -387,7 +389,12 @@ export type MonthNote = {
   responsible: string;
   /** Indicadores: "(127-128-129)". */
   origin: string;
+  /** Cor escolhida na ação do mês; sem ela, a do primeiro responsável, como nos cartões. */
+  fill: string;
+  /** Tachada: a ação do mês está feita; a ligada a um evento, o evento já passou. */
   struck: boolean;
+  /** Ação do mês cujo mês terminou sem ela estar feita. */
+  late: boolean;
   /** Campos a definir da ação (o responsável fica em vermelho). */
   pending: PendingField[];
 };
@@ -395,19 +402,31 @@ export type MonthNote = {
 /**
  * Faixa "Ações do mês" (rodapé de cada mês, como a planilha): as ações a fazer dentro do mês (prazo "no mês") e, só com
  * `eventReferences` (PDF, que não tem o cartão do evento), as ações com indicador ligadas aos eventos do mês, com os dias
- * do evento na frente. Notas por mês (1º dia).
+ * do evento na frente. Em cada mês, as feitas vão para o fim. Notas por mês (1º dia).
  */
 export function monthNotes(input: {
   months: string[];
   events: EventRow[];
   tasks: TaskRow[];
   today: string;
-  label: (task: TaskRow) => { responsible: string; origin: string };
-  done?: (task: TaskRow) => boolean;
+  /** Situação de uma ação (`taskState`): só a feita é tachada; a que passou do mês sem marca fica atrasada. */
+  state: (task: TaskRow) => TaskState;
+  branchOf?: (sectionId: string) => string | null;
+  /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
+  service?: ServiceResolver;
   eventReferences?: boolean;
 }): Map<string, MonthNote[]> {
   const notes = new Map<string, MonthNote[]>();
   const inMonths = new Set(input.months);
+  const label = (t: TaskRow, month: string) => {
+    const responsibles = resolveService(t.responsibles, input.service?.(t.planId, month) ?? null);
+    return {
+      responsible: responsiblesLabel(responsibles),
+      origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
+      fill:
+        t.kind === "mes" && t.color ? AREA_COLOR_FILL[t.color] : taskFill(responsibles, input.branchOf ?? (() => null)),
+    };
+  };
   for (const month of input.months) notes.set(month, []);
   // eventos do mês com ações ligadas que têm indicador
   const byEvent = new Map<string, TaskRow[]>();
@@ -419,34 +438,37 @@ export function monthNotes(input: {
     const linked = byEvent.get(e.id);
     if (!linked || !inMonths.has(month)) continue;
     for (const t of linked) {
-      const { responsible, origin } = input.label(t);
       notes.get(month)!.push({
         taskId: t.id,
         eventDays: rangeDays(e.startsOn, e.endsOn),
         title: t.title === e.title ? shortTitle(e) : shortTitle(t),
-        responsible,
-        origin,
+        ...label(t, month),
         struck: (e.endsOn ?? e.startsOn) < input.today,
+        late: false,
         pending: [...taskPendingFields(t)],
       });
     }
   }
   // ações do mês (sem data fixa, dentro do mês)
+  const done: [string, MonthNote][] = [];
   for (const t of input.tasks) {
     if (t.dueKind !== "mes" || !t.dueOn) continue;
     const month = monthOf(t.dueOn);
     if (!inMonths.has(month)) continue;
-    const { responsible, origin } = input.label(t);
-    notes.get(month)!.push({
+    const state = input.state(t);
+    const note: MonthNote = {
       taskId: t.id,
       eventDays: "",
       title: shortTitle(t),
-      responsible,
-      origin,
-      struck: t.dueOn < input.today || !!input.done?.(t),
+      ...label(t, month),
+      struck: state === "feita",
+      late: state === "atrasada",
       pending: [...taskPendingFields(t)],
-    });
+    };
+    if (note.struck) done.push([month, note]);
+    else notes.get(month)!.push(note);
   }
+  for (const [month, note] of done) notes.get(month)!.push(note);
   return notes;
 }
 

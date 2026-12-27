@@ -15,7 +15,7 @@ import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { monthTitle, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
 import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
-import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
+import { sectionFill } from "@/lib/tasks/labels";
 import { monthBlocks, trainingGroup } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
@@ -106,11 +106,9 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
         events: ctx.events,
         tasks,
         today: ctx.today,
-        label: (t) => ({
-          responsible: responsiblesLabel(t.responsibles),
-          origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
-        }),
-        done: (t) => taskState(t, index, plan, ctx.today) === "feita",
+        state: (t) => taskState(t, index, plan, ctx.today),
+        branchOf: ctx.branchOf,
+        service: ctx.service,
         // o PDF não tem o cartão do evento: os indicadores vão no rodapé do mês
         eventReferences: true,
       });
