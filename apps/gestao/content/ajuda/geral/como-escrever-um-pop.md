@@ -39,5 +39,5 @@ aparecer. Ele entra no app na próxima publicação.
 
 ## Conferência
 
-O procedimento aparece em **menu da conta › Ajuda › Central de ajuda**, em **Procedimentos (POPs)**, com a data de revisão
+O procedimento aparece em **Menu › Central de ajuda**, em **Procedimentos (POPs)**, com a data de revisão
 atualizada.

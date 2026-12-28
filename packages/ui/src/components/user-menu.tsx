@@ -12,22 +12,19 @@ function initials(email: string) {
 }
 
 /**
- * Menu da conta: e-mail, o grupo "Ajuda" (para todos, como os Procedimentos), o grupo "Administração" (telas
- * comuns a todos os módulos, como Usuários e Importar; só os links que a pessoa pode abrir) e Sair. Fica destacado
- * quando a tela atual é uma desses grupos.
+ * Menu da conta: e-mail, o grupo "Administração" (telas comuns a todos os módulos, como Usuários e Importar; só os
+ * links que a pessoa pode abrir) e Sair. Fica destacado quando a tela atual é uma delas. A Ajuda fica no Menu.
  */
 export function UserMenu({
   email,
   logoutAction,
   adminLinks = [],
-  helpLinks = [],
 }: {
   email: string;
   logoutAction: () => Promise<void>;
   adminLinks?: AdminLink[];
-  helpLinks?: AdminLink[];
 }) {
-  const active = [...helpLinks, ...adminLinks].some((link) => link.active);
+  const active = adminLinks.some((link) => link.active);
   return (
     <HeaderPanel
       floating
@@ -41,7 +38,6 @@ export function UserMenu({
       {(close) => (
         <>
           <p className="geas-user-menu__identity">{email}</p>
-          <MenuGroup heading="Ajuda" links={helpLinks} close={close} />
           <MenuGroup heading="Administração" links={adminLinks} close={close} />
           <form action={logoutAction}>
             <button type="submit">Sair</button>

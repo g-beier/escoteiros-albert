@@ -1,7 +1,8 @@
 import { AppHeader, type AppNavItem, type GeasApp } from "@geas/ui";
 import { AppMenu } from "@geas/ui/components/app-menu";
-import { AccountLinks, AccountMenu, helpLinks } from "@/components/shell/account-menu";
+import { AccountLinks, AccountMenu } from "@/components/shell/account-menu";
 import { HeaderSearch } from "@/components/shell/header-search";
+import { HELP_PATH } from "@/lib/ajuda";
 import { COMMON_SCREENS, menuScreens, moduleMenus } from "@/lib/navigation";
 import type { Member } from "@/lib/server/session";
 
@@ -35,7 +36,8 @@ export function GestaoHeader({
 }) {
   const menus = moduleMenus(member, current);
   const here = menus.find((menu) => menu.app === module);
-  const common = [...COMMON_SCREENS, ...helpLinks(current).map(({ href, label }) => ({ href, label }))];
+  // a Ajuda, para todo membro: os guias dos módulos e os procedimentos do Grupo
+  const common = [...COMMON_SCREENS, { href: HELP_PATH, label: "Central de ajuda" }];
   return (
     <AppHeader
       title={here?.label ?? "Gestão"}

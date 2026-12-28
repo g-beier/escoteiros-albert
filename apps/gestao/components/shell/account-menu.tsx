@@ -2,7 +2,6 @@ import { UserMenu, type AdminLink } from "@geas/ui";
 import { Link } from "@geas/ui/components/link";
 import { logout } from "@/app/(gestao)/login/actions";
 import { OfflineQueue } from "@/components/shell/offline-queue";
-import { HELP_PATH } from "@/lib/ajuda";
 import type { Member } from "@/lib/server/session";
 import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
 
@@ -24,11 +23,6 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
   ];
 }
 
-/** Ajuda, para todo membro: os guias dos módulos e os procedimentos do Grupo. */
-export function helpLinks(current: string): AdminLink[] {
-  return [{ href: HELP_PATH, label: "Central de ajuda", active: current.startsWith(HELP_PATH) }];
-}
-
 /** A conta dentro do Menu, no celular (ali o menu da conta não aparece): e-mail, Administração e Sair. */
 export function AccountLinks({ member, current }: { member: Member; current: string }) {
   return (
@@ -47,19 +41,14 @@ export function AccountLinks({ member, current }: { member: Member; current: str
 }
 
 /**
- * Menu da conta de todos os cabeçalhos do Gestão: e-mail, Ajuda, Administração e Sair. Antes dele, a fila do registro
+ * Menu da conta de todos os cabeçalhos do Gestão: e-mail, Administração e Sair. Antes dele, a fila do registro
  * rápido sem sinal ("N na fila"), que só aparece com algo guardado e envia sozinha quando a conexão volta.
  */
 export function AccountMenu({ member, current }: { member: Member; current: string }) {
   return (
     <>
       <OfflineQueue userId={member.user.id} />
-      <UserMenu
-        email={member.user.email}
-        logoutAction={logout}
-        adminLinks={adminLinks(member, current)}
-        helpLinks={helpLinks(current)}
-      />
+      <UserMenu email={member.user.email} logoutAction={logout} adminLinks={adminLinks(member, current)} />
     </>
   );
 }

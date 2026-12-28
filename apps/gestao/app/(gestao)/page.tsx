@@ -778,7 +778,7 @@ export default async function Home({
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip">
       <GestaoHeader current="/" member={member} />
-      <PageBody className="flex-1 lg:[&_:is(a,button)]:scroll-mb-16">
+      <PageBody className="flex-1">
         {/* As telas ficam no Menu, e os cadastros, na tela de cada um: aqui, só o dia, os avisos e a busca. */}
         <PageHeader
           title={
@@ -1062,11 +1062,10 @@ export default async function Home({
           </p>
         )}
       </PageBody>
-      {/* Rodapé: no computador, uma linha sempre à vista no fim da janela, sobre o conteúdo; em tela menor, depois do conteúdo
-          (ou no fim da janela, se a página for curta). */}
+      {/* Rodapé no fim da página (ou da janela, se a página for curta). */}
       <footer
         aria-labelledby="links-title"
-        className="mx-4 border-t pt-3 pb-4 lg:sticky lg:bottom-0 lg:z-20 lg:mx-0 lg:flex lg:items-center lg:gap-4 lg:bg-background lg:px-4 lg:py-1.5"
+        className="mx-4 border-t pt-3 pb-4 lg:flex lg:items-center lg:gap-4 lg:py-3"
       >
         <h2 id="links-title" className="m-0 shrink-0 px-1 text-xs font-semibold text-muted-foreground">
           Links úteis
