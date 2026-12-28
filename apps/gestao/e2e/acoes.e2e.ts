@@ -122,6 +122,41 @@ test("Editor cria o plano, o evento com a ação dele e marca o mês", async ({ 
   }
 });
 
+test("navegador que diz estar sem rede, com ela funcionando: a marca grava direto e a fila sai", async ({
+  page,
+  context,
+}) => {
+  const value = () =>
+    psql(`
+      select coalesce(c.value, '') from public.task_checks c join public.tasks t on t.id = c.task_id
+      where t.group_id = ${group} and t.title = 'E2E Acampamento de teste' and c.period = '${month}-01';`);
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }));
+  await page.goto(`/acoes/mes/${month}`);
+  const card = page.getByRole("article", { name: "E2E Acampamento de teste" });
+  const mark = async (name: string) => {
+    await card.getByRole("button", { name: /, Local reservado/ }).click();
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  };
+  const queueButton = page.getByRole("button", { name: /na fila$/ });
+  await mark("NÃO");
+  await expect.poll(value).toBe("nao");
+  await expect(queueButton).toHaveCount(0);
+
+  // uma queda de verdade ainda enfileira, e a fila sai mesmo com o navegador dizendo que não há rede
+  await context.setOffline(true);
+  await mark("OK");
+  await expect(queueButton).toHaveText("1 na fila");
+  await context.setOffline(false);
+  await expect(page.getByText("1 registro da fila enviado.")).toBeVisible();
+  await expect.poll(value).toBe("ok");
+  // sem a revisão pendente que a fila deixa: o próximo teste parte de um OK comum
+  await mark("NÃO");
+  await expect.poll(value).toBe("nao");
+  await mark("OK");
+  await expect.poll(value).toBe("ok");
+});
+
 test("marca sem sinal vai para a fila; com a caixa mudada no servidor, pede para enviar por cima", async ({
   page,
   context,

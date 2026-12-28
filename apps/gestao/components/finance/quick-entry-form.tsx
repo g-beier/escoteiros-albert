@@ -121,7 +121,6 @@ export function QuickEntryForm({
     startTransition(async () => {
       setStep("Salvando…");
       const canQueue = offlineQueueAvailable();
-      if (canQueue && !navigator.onLine) return queue();
       let result: Awaited<ReturnType<typeof quickEntry>>;
       try {
         result = await quickEntry({ ...payload, clientKey });
