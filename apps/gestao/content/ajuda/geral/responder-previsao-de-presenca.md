@@ -45,7 +45,7 @@ A previsão diz quem pretende ir. Quem esteve de fato é registrado depois na Fr
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | A tela pede para vincular o seu acesso ao seu cadastro          | Peça a um administrador do Associados.                                                      |
 | A tela diz que a previsão lista os adultos de uma seção ou área | Peça ao Associados para registrar a sua função.                                             |
-| Falta uma atividade                                             | As atividades vêm da Frequência dos adultos. Peça a um Editor do Associados para incluí-la. |
+| Falta uma atividade                                             | As atividades vêm da Frequência dos adultos. Peça a quem lança a frequência para incluí-la. |
 
 ## Para quem responde por outras pessoas
 

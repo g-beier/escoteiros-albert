@@ -3,6 +3,8 @@ import { PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { IconBook } from "@tabler/icons-react";
+import { permittedReports } from "@/lib/associates/reports";
+import type { AssociatesViewer } from "@/lib/associates/access";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
 import { trainingYears } from "@/lib/associates/training";
@@ -13,6 +15,7 @@ type Tab = keyof typeof TABS;
 /** Cabeçalho da Formação: abas (o ano passa entre as duas que o têm), ano, critérios (Ajuda) e relatórios. */
 export function TrainingHeader({
   current,
+  member,
   year,
   today,
   search = {},
@@ -21,6 +24,7 @@ export function TrainingHeader({
   children,
 }: {
   current: Tab;
+  member: AssociatesViewer;
   /** Só nas telas com ano. */
   year?: number;
   today?: string;
@@ -61,6 +65,7 @@ export function TrainingHeader({
             <IconBook data-icon="inline-start" /> Critérios
           </Link>
           <ReportsDialog
+            reports={permittedReports(member)}
             context={year ? { "doc-19": { query: `ano=${year}`, note: `Nesta tela: ${year}.` } } : undefined}
           />
           {actions}

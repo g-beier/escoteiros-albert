@@ -18,7 +18,7 @@ import {
 import * as associates from "@/lib/server/associates/associates";
 import * as entries from "@/lib/server/finance/entries";
 import * as quick from "@/lib/server/inventory/quick";
-import { associatesWriterOrError, inventoryWriterOrError, permissionOrError } from "@/lib/server/session";
+import { inventoryWriterOrError, permissionOrError } from "@/lib/server/session";
 import * as submissions from "@/lib/server/submissions";
 
 // Registro rápido comum (/rapido, celular): validação aqui; gravação por inventory_quick (045),
@@ -261,37 +261,40 @@ async function recordAssociate(formData: FormData): Promise<ActionResult & { sav
   const clientKey = text(formData, "clientKey");
   if (clientKey && !UUID.test(clientKey)) return { error: "Envio inválido." };
   let savedId = "";
-  const result = await runAction(associatesWriterOrError, async ({ db, groupId }) => {
-    const sent = clientKey ? await submissions.previous(db, groupId, clientKey, "associado") : null;
-    if (sent) {
-      savedId = sent;
-      return;
-    }
-    const name = text(formData, "name");
-    if (name.length < 2 || name.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
-    const branch = text(formData, "branch");
-    if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
-    const optionalId = (key: string) => {
-      const value = optional(formData, key);
-      if (value && !UUID.test(value)) throw new InputError("Seção ou patrulha inválida. Recarregue a página.");
-      return value;
-    };
-    const notes = optional(formData, "notes");
-    if (notes && notes.length > 500) throw new InputError("Observações: no máximo 500 caracteres.");
-    savedId = await associates.createQuick(db, groupId, {
-      name,
-      branch,
-      sectionId: optionalId("sectionId"),
-      patrolId: optionalId("patrolId"),
-      notes,
-      birthDate: date(formData, "birthDate"),
-      promiseDate: date(formData, "promiseDate"),
-      joinedOn: date(formData, "joinedOn"),
-    });
-    if (clientKey) await submissions.remember(db, groupId, clientKey, "associado", savedId);
-    revalidatePath("/associados", "layout");
-    revalidatePath("/");
-  });
+  const result = await runAction(
+    () => permissionOrError("associados:editar-cadastro"),
+    async ({ db, groupId }) => {
+      const sent = clientKey ? await submissions.previous(db, groupId, clientKey, "associado") : null;
+      if (sent) {
+        savedId = sent;
+        return;
+      }
+      const name = text(formData, "name");
+      if (name.length < 2 || name.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
+      const branch = text(formData, "branch");
+      if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
+      const optionalId = (key: string) => {
+        const value = optional(formData, key);
+        if (value && !UUID.test(value)) throw new InputError("Seção ou patrulha inválida. Recarregue a página.");
+        return value;
+      };
+      const notes = optional(formData, "notes");
+      if (notes && notes.length > 500) throw new InputError("Observações: no máximo 500 caracteres.");
+      savedId = await associates.createQuick(db, groupId, {
+        name,
+        branch,
+        sectionId: optionalId("sectionId"),
+        patrolId: optionalId("patrolId"),
+        notes,
+        birthDate: date(formData, "birthDate"),
+        promiseDate: date(formData, "promiseDate"),
+        joinedOn: date(formData, "joinedOn"),
+      });
+      if (clientKey) await submissions.remember(db, groupId, clientKey, "associado", savedId);
+      revalidatePath("/associados", "layout");
+      revalidatePath("/");
+    },
+  );
   return result.error ? result : { savedId };
 }
 

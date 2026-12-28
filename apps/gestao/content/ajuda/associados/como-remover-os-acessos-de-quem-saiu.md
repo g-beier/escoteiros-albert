@@ -5,7 +5,7 @@ module: associados
 order: 9
 ---
 
-Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa tinha e marcando cada um como **Removido**. Ele pressupõe acesso de Editor ao módulo Associados. Um Colaborador vê o passo, mas a remoção fica com os Editores, cujos nomes aparecem na tela.
+Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa tinha e marcando cada um como **Removido**. Ele pressupõe a permissão de marcar o Controle de dados. Quem só desliga vê o passo, mas a remoção fica com quem cuida do controle, cujos nomes aparecem na tela.
 
 1. Abra o passo **Remover acessos**.
    - Logo depois de desligar, o assistente já está nele.

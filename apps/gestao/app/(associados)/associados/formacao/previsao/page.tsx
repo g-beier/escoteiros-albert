@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -47,11 +48,12 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("formacao:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const year = trainingYearOf(search.ano, today);
   const [adults, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
-  const canEdit = member.associates.canReview;
+  const canEdit = member.can("formacao:editar");
   const all = planRows(adults, courses, today);
   const rows = yearRows(all, year, today);
   const totals = statusTotals(rows);
@@ -87,6 +89,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
       <PageBody>
         <TrainingHeader
           current="previsao"
+          member={member}
           year={year}
           today={today}
           search={search}

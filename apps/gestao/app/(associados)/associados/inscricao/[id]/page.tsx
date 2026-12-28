@@ -20,7 +20,7 @@ import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as enrollments from "@/lib/server/associates/enrollment";
 import { activePaymentMethods, fetchRegistrationSettings } from "@/lib/server/finance/registration";
-import { moduleEditorNames, permissionHolderNames, pageSession } from "@/lib/server/session";
+import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +35,7 @@ export default async function EnrollmentPage({
   const [{ id }, { passo }] = await Promise.all([params, searchParams]);
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canRead) redirect("/");
+  if (!member.can("associados:ver-fichas")) redirect("/associados");
   if (!UUID.test(id)) notFound();
   const { db, groupId } = member;
   const enrollment = await enrollments.get(db, groupId, id);
@@ -45,7 +45,7 @@ export default async function EnrollmentPage({
     associates.get(db, groupId, enrollment.associateId),
     controls.items(db, groupId),
     controls.statusesOf(db, enrollment.associateId),
-    member.can("controle:editar") ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+    member.can("controle:editar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "controle:editar"),
     member.can("financeiro:lancar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "financeiro:lancar"),
   ]);
   if (!profile) notFound();
@@ -69,7 +69,7 @@ export default async function EnrollmentPage({
   const validity = validityItem
     ? { validUntil: validityRow?.valid_until ?? null, provisional: !validityRow || validityRow.note === "provisório" }
     : null;
-  const editable = !enrollment.finishedAt && person.active && member.associates.canWrite;
+  const editable = !enrollment.finishedAt && person.active && member.can("associados:inscrever");
   const title = enrollmentFlowLabels[enrollment.flow];
 
   return (

@@ -17,7 +17,7 @@ Um adulto com função ativa não pode sair de **Adulto**. Encerre a função an
 
 ## Corrija várias pessoas de uma vez
 
-Use a seleção da lista para trocar a seção ou a equipe de vários jovens do mesmo ramo, como numa reorganização de patrulhas. A alteração em lote é do Editor.
+Use a seleção da lista para trocar a seção ou a equipe de vários jovens do mesmo ramo, como numa reorganização de patrulhas. A alteração em lote é de quem revisa cadastros.
 
 1. Em [**Associados**](/associados), marque as pessoas na primeira coluna. A barra de ações aparece no pé da tela.
 2. Escolha **Alterar seção ou equipe**. A opção pede jovens do mesmo ramo.

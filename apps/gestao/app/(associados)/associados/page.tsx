@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -60,6 +61,14 @@ import * as associatesData from "@/lib/server/associates/associates";
 import * as sectionsData from "@/lib/server/associates/sections";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pendingRemovalIds } from "@/lib/server/associates/leaving";
+import {
+  associatesHref,
+  canLeaveMany,
+  canListAssociates,
+  canOpenLeaving,
+  canSeeRecords,
+} from "@/lib/associates/access";
+import { permittedReports } from "@/lib/associates/reports";
 import { pageSession } from "@/lib/server/session";
 import { ClearParams } from "@/components/shell/clear-params";
 import { RememberList } from "@/components/shell/last-list";
@@ -95,13 +104,16 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!canListAssociates(member)) redirect(associatesHref(member) ?? "/");
   const { db, groupId } = member;
+  // só com a lista: nome, ramo, seção, equipe e função
+  const seesRecords = canSeeRecords(member);
 
   const [all, functions, catalog, toRemove] = await Promise.all([
     associatesData.list(db, groupId),
     functionsData.list(db, groupId),
-    member.associates.canReview ? sectionsData.catalog(db, groupId) : null,
-    member.associates.canReview ? pendingRemovalIds(db, groupId) : [],
+    member.can("associados:revisar-cadastro") ? sectionsData.catalog(db, groupId) : null,
+    canOpenLeaving(member) && member.can("controle:editar") ? pendingRemovalIds(db, groupId) : [],
   ]);
   const today = todayISO();
   const branch = params.ramo && isScoutBranch(params.ramo) ? params.ramo : "";
@@ -207,10 +219,14 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           <TableHead className="max-lg:hidden" aria-sort={ariaSort("funcao")}>
             {head("funcao", "Função")}
           </TableHead>
-          <TableHead className="w-24 text-right max-md:pr-4">Idade</TableHead>
-          <TableHead className="w-28 pr-4 max-md:hidden" aria-sort={ariaSort("nascimento")}>
-            {head("nascimento", "Nasc.")}
-          </TableHead>
+          {seesRecords && (
+            <>
+              <TableHead className="w-24 text-right max-md:pr-4">Idade</TableHead>
+              <TableHead className="w-28 pr-4 max-md:hidden" aria-sort={ariaSort("nascimento")}>
+                {head("nascimento", "Nasc.")}
+              </TableHead>
+            </>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -221,6 +237,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
             color={colorOf(row.associate)}
             today={today}
             canBulk={canBulk}
+            showBirth={seesRecords}
           />
         ))}
       </TableBody>
@@ -245,6 +262,7 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
         key={[params.ramo, status, params.q, params.revisao, params.registro].join("|")}
         catalog={catalog}
         people={selectable}
+        canLeave={canLeaveMany(member)}
       >
         {table}
       </AssociateBulkEdit>
@@ -307,13 +325,13 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
           crumbs={[{ label: "Associados" }]}
           actions={
             <>
-              <ReportsDialog toReview={toReview} />
-              {member.associates.canWrite && (
+              <ReportsDialog reports={permittedReports(member)} toReview={toReview} />
+              {member.can("associados:inscrever") && (
                 <Link href="/associados/inscricao/nova" className={buttonVariants({ variant: "outline", size: "lg" })}>
                   <IconListCheck data-icon="inline-start" /> Inscrever jovem
                 </Link>
               )}
-              {member.associates.canWrite && (
+              {member.can("associados:editar-cadastro") && (
                 <Link href="/associados/novo" className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo associado
                 </Link>
@@ -365,11 +383,13 @@ function AssociateLine({
   color,
   today,
   canBulk,
+  showBirth,
 }: {
   row: ListRow;
   color: string;
   today: string;
   canBulk: boolean;
+  showBirth: boolean;
 }) {
   const bar = personBar(color);
   const { associate } = row;
@@ -421,15 +441,19 @@ function AssociateLine({
       <Muted className="max-sm:hidden" text={sectionText(row)} />
       <Muted className="max-lg:hidden" text={row.patrol ?? ""} />
       <Muted className="max-lg:hidden" text={functionText(row)} />
-      <TableCell className="py-0 text-right num max-md:pr-4">
-        <span className="flex min-h-7 items-center justify-end gap-1.5">
-          <TransitionIndicator associate={associate} today={today} />
-          {ageLabel(ageInYears(associate.birth_date, today))}
-        </span>
-      </TableCell>
-      <TableCell className="pr-4 num max-md:hidden">
-        {associate.birth_date ? dateBR(associate.birth_date) : "—"}
-      </TableCell>
+      {showBirth && (
+        <>
+          <TableCell className="py-0 text-right num max-md:pr-4">
+            <span className="flex min-h-7 items-center justify-end gap-1.5">
+              <TransitionIndicator associate={associate} today={today} />
+              {ageLabel(ageInYears(associate.birth_date, today))}
+            </span>
+          </TableCell>
+          <TableCell className="pr-4 num max-md:hidden">
+            {associate.birth_date ? dateBR(associate.birth_date) : "—"}
+          </TableCell>
+        </>
+      )}
     </TableRow>
   );
 }

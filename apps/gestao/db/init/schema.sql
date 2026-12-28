@@ -773,7 +773,7 @@ declare
   current_state jsonb;
 begin
   select * into a from public.associates where id = p_id for update;
-  if not found or not public.can_manage_associates(a.group_id) or a.review_status <> 'para_revisar' then
+  if not found or not public.has_permission(a.group_id, 'associados:revisar-cadastro') or a.review_status <> 'para_revisar' then
     raise exception 'cadastro_fora_da_revisao_ou_sem_permissao';
   end if;
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
@@ -813,7 +813,7 @@ CREATE FUNCTION public.associates_add_function(p_associate_id uuid, p_kind publi
 declare a public.associates%rowtype; new_id uuid; clean_title text := nullif(regexp_replace(trim(coalesce(p_title, '')), '\s+', ' ', 'g'), '');
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:editar-cadastro') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch <> 'adulto' then raise exception 'so_adultos_tem_funcao'; end if;
   if not a.active then raise exception 'associado_desligado_reingresse_antes_de_adicionar_funcao'; end if;
   if p_kind is null then raise exception 'escolha_o_tipo_da_funcao'; end if;
@@ -846,7 +846,7 @@ declare
   changed_count integer := 0;
   selected_branch public.scout_branch;
 begin
-  if not public.can_manage_associates(p_group_id) then
+  if not public.has_permission(p_group_id, 'associados:revisar-cadastro') then
     raise exception 'so_editores_podem_editar_associados_em_lote';
   end if;
   if coalesce(cardinality(p_ids), 0) = 0 then raise exception 'selecione_pelo_menos_um_associado'; end if;
@@ -903,7 +903,7 @@ CREATE FUNCTION public.associates_cancel_deletion(p_associate_id uuid) RETURNS v
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:excluir') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.deletion_due_on is null then raise exception 'este_associado_nao_esta_na_lista_de_exclusao'; end if;
   update public.associates set deletion_due_on = null, deletion_requested_at = null, deletion_requested_by = null, deletion_reason = null,
     updated_at = now()
@@ -1009,7 +1009,7 @@ CREATE FUNCTION public.associates_contributor_review() RETURNS trigger
     SET search_path TO ''
     AS $$
 begin
-  if public.associates_role_of(new.group_id) = 'contributor' then
+  if public.associates_writes_for_review(new.group_id) then
     new.review_status := 'para_revisar';
     new.reviewed_by := null;
     new.reviewed_at := null;
@@ -1031,7 +1031,7 @@ declare r record; target_group uuid; targets uuid[];
 begin
   r := coalesce(new, old);
   target_group := r.group_id;
-  if public.associates_role_of(target_group) <> 'contributor' then return null; end if;
+  if not public.associates_writes_for_review(target_group) then return null; end if;
   if tg_table_name = 'relatives' then
     targets := array(select l.associate_id from public.relative_links l where l.relative_id = r.id);
   elsif tg_table_name = 'control_statuses' and r.associate_id is null then
@@ -1059,7 +1059,7 @@ declare
   entry public.associate_movements%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then
+  if a.id is null or not public.has_permission(a.group_id, 'associados:revisar-cadastro') then
     raise exception 'associado_nao_encontrado_ou_sem_permissao';
   end if;
   if p_date is null then raise exception 'informe_a_data_de_entrada'; end if;
@@ -1097,7 +1097,7 @@ CREATE FUNCTION public.associates_create(p_group_id uuid, p_name text, p_branch 
     AS $$
 declare new_id uuid; clean_name text;
 begin
-  if not public.can_write_associates(p_group_id) then raise exception 'sem_permissao_para_cadastrar_associados_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'associados:editar-cadastro') then raise exception 'sem_permissao_para_cadastrar_associados_neste_grupo'; end if;
   clean_name := public.associates_check_details(p_name, p_birth_date, p_promise_date, p_joined_on, p_notes);
   perform public.associates_check_placement(p_group_id, p_branch, p_section_id, p_patrol_id);
   insert into public.associates(group_id, name, branch, section_id, patrol_id, active, birth_date, promise_date, joined_on, notes)
@@ -1143,7 +1143,7 @@ CREATE FUNCTION public.associates_delete_function(p_function_id uuid) RETURNS vo
 declare f public.associate_functions%rowtype; before_state jsonb;
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
+  if f.id is null or not public.has_permission(f.group_id, 'associados:editar-cadastro') then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
   before_state := public.associate_function_snapshot(f.id);
   delete from public.associate_functions where id = f.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -1173,7 +1173,7 @@ CREATE FUNCTION public.associates_end_function(p_function_id uuid, p_ended_on da
 declare f public.associate_functions%rowtype;
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
+  if f.id is null or not public.has_permission(f.group_id, 'associados:editar-cadastro') then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
   if f.ended_on is not null then raise exception 'a_funcao_ja_esta_encerrada'; end if;
   if p_ended_on is null then raise exception 'informe_a_data_de_termino'; end if;
   if p_ended_on > current_date then raise exception 'o_termino_da_funcao_nao_pode_ser_futuro'; end if;
@@ -1253,7 +1253,7 @@ CREATE FUNCTION public.associates_leave(p_associate_id uuid, p_date date, p_reas
 declare a public.associates%rowtype; last_entry date; to_remove int;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:movimentar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if not a.active then raise exception 'o_associado_ja_esta_desligado'; end if;
   if p_date is null then raise exception 'informe_a_data_do_desligamento'; end if;
   if p_date > current_date then raise exception 'a_data_do_desligamento_nao_pode_ser_futura'; end if;
@@ -1285,7 +1285,7 @@ CREATE FUNCTION public.associates_move(p_associate_id uuid, p_date date, p_branc
 declare a public.associates%rowtype; new_id uuid; next_branch public.scout_branch;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:movimentar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch = 'adulto' then raise exception 'passagem_e_so_de_jovens'; end if;
   if not a.active then raise exception 'associado_desligado_reingresse_antes_da_passagem'; end if;
   if p_date is null then raise exception 'informe_a_data_da_passagem'; end if;
@@ -1319,7 +1319,7 @@ CREATE FUNCTION public.associates_my_control_directorates(p_group_id uuid) RETUR
   select coalesce(array_agg(distinct d.directorate order by d.directorate), '{}'::public.directorate[])
   from public.task_areas a
   cross join lateral unnest(a.control_directorates) d(directorate)
-  where public.can_read_associates(p_group_id) and a.group_id = p_group_id
+  where public.has_permission(p_group_id, 'controle:ver') and a.group_id = p_group_id
     and a.id = any((select public.tasks_my_areas(p_group_id))::uuid[]);
 $$;
 
@@ -1381,7 +1381,7 @@ CREATE FUNCTION public.associates_quarantine(p_group_id uuid) RETURNS TABLE(id u
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao'; end if;
+  if not public.has_permission(p_group_id, 'associados:excluir') then raise exception 'sem_permissao'; end if;
   return query
     select a.id, a.name, a.branch, a.active, a.deletion_due_on, a.deletion_requested_at, u.email::text, a.deletion_reason
     from public.associates a left join auth.users u on u.id = a.deletion_requested_by
@@ -1416,7 +1416,7 @@ CREATE FUNCTION public.associates_rejoin(p_associate_id uuid, p_date date, p_rea
 declare a public.associates%rowtype; last_exit date;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not (public.has_permission(a.group_id, 'associados:movimentar') or public.has_permission(a.group_id, 'associados:inscrever')) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.active then raise exception 'o_associado_ja_esta_ativo'; end if;
   if p_date is null then raise exception 'informe_a_data_do_reingresso'; end if;
   if p_date > current_date then raise exception 'a_data_do_reingresso_nao_pode_ser_futura'; end if;
@@ -1444,7 +1444,7 @@ CREATE FUNCTION public.associates_request_deletion(p_associate_id uuid, p_reason
 declare a public.associates%rowtype; clean_reason text := nullif(regexp_replace(trim(coalesce(p_reason, '')), '\s+', ' ', 'g'), ''); due date;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:excluir') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.deletion_due_on is not null then raise exception 'a_exclusao_deste_associado_ja_foi_pedida'; end if;
   if clean_reason is null then raise exception 'informe_o_motivo_da_exclusao'; end if;
   if char_length(clean_reason) > 200 then raise exception 'motivo_no_maximo_200_caracteres'; end if;
@@ -1476,7 +1476,7 @@ CREATE FUNCTION public.associates_review(p_group_id uuid, p_associate_ids uuid[]
     AS $$
 declare done_id uuid; total integer := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_revisar_associados_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'associados:revisar-cadastro') then raise exception 'sem_permissao_para_revisar_associados_neste_grupo'; end if;
   for done_id in
     update public.associates set review_status = 'revisado', reviewed_by = auth.uid(), reviewed_at = now()
     where group_id = p_group_id and id = any(p_associate_ids) and review_status = 'para_revisar'
@@ -1560,7 +1560,7 @@ CREATE FUNCTION public.associates_seed_control_items(p_group_id uuid) RETURNS in
     AS $$
 declare created int;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'controle:configurar') then raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo'; end if;
   created := public.control_items_seed(p_group_id);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (p_group_id, auth.uid(), 'control_items.seeded', 'control_item', p_group_id::text, jsonb_build_object('created', created));
@@ -1580,7 +1580,7 @@ CREATE FUNCTION public.associates_set_transition(p_associate_id uuid, p_date dat
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:movimentar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch = 'adulto' then raise exception 'adultos_nao_tem_transicao_de_ramo'; end if;
   if not a.active then raise exception 'o_associado_esta_desligado'; end if;
   if p_date > (now() at time zone 'America/Sao_Paulo')::date then raise exception 'a_data_de_inicio_nao_pode_ser_no_futuro'; end if;
@@ -1653,7 +1653,7 @@ CREATE FUNCTION public.associates_update(p_associate_id uuid, p_name text, p_bir
 declare a public.associates%rowtype; before_state jsonb; clean_name text; clean_nickname text := nullif(trim(coalesce(p_nickname, '')), '');
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:editar-cadastro') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   clean_name := public.associates_check_details(p_name, p_birth_date, p_promise_date, p_joined_on, p_notes);
   if p_registration is null then raise exception 'escolha_o_registro_provisorio_ou_definitivo'; end if;
   if char_length(clean_nickname) > 8 then raise exception 'apelido_no_maximo_8_caracteres'; end if;
@@ -1691,7 +1691,7 @@ declare f public.associate_functions%rowtype; a public.associates%rowtype; befor
   clean_title text := nullif(regexp_replace(trim(coalesce(p_title, '')), '\s+', ' ', 'g'), '');
 begin
   select * into f from public.associate_functions where id = p_function_id for update;
-  if f.id is null or not public.can_write_associates(f.group_id) then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
+  if f.id is null or not public.has_permission(f.group_id, 'associados:editar-cadastro') then raise exception 'funcao_nao_encontrada_ou_sem_permissao'; end if;
   select * into a from public.associates where id = f.associate_id;
   if a.branch <> 'adulto' then raise exception 'so_adultos_tem_funcao'; end if;
   if p_kind is null then raise exception 'escolha_o_tipo_da_funcao'; end if;
@@ -1994,17 +1994,6 @@ CREATE FUNCTION public.can_edit_inventory(p_group_id uuid) RETURNS boolean
 $$;
 
 
---
--- Name: can_manage_associates(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_manage_associates(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.associates_role_of(p_group_id) >= 'editor';
-$$;
-
 
 --
 -- Name: can_manage_inventory(uuid); Type: FUNCTION; Schema: public; Owner: -
@@ -2034,6 +2023,45 @@ CREATE FUNCTION public.can_import_tasks(p_group_id uuid) RETURNS boolean
 $$;
 
 
+-- Grava no Associados sem revisar: o que fizer fica para revisar. Fora do app (manutenção) grava direto.
+CREATE FUNCTION public.associates_writes_for_review(p_group_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select auth.uid() is not null and not public.has_permission(p_group_id, 'associados:revisar-cadastro')
+    and (public.has_permission(p_group_id, 'associados:editar-cadastro') or public.has_permission(p_group_id, 'associados:movimentar')
+      or public.has_permission(p_group_id, 'controle:editar'));
+$$;
+REVOKE ALL ON FUNCTION public.associates_writes_for_review(p_group_id uuid) FROM PUBLIC;
+
+-- Planilhas do Associados: gravam cadastro, movimentações, seções, vida escoteira, controle e frequência, já revisados.
+CREATE FUNCTION public.can_import_associates(p_group_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select bool_and(public.has_permission(p_group_id, code)) from unnest(array['associados:revisar-cadastro', 'associados:movimentar',
+    'associados:configurar', 'associados:editar-vida-escoteira', 'controle:editar', 'controle:configurar', 'frequencia:lancar',
+    'frequencia:configurar']) code;
+$$;
+REVOKE ALL ON FUNCTION public.can_import_associates(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_import_associates(p_group_id uuid) TO authenticated;
+
+
+create function public.my_section_associate_ids() returns uuid[]
+language sql stable security definer set search_path to ''
+as $$
+  select coalesce(array_agg(distinct a.id), '{}')
+  from public.memberships m
+  join public.associates me on me.id = m.associate_id and me.active
+  join public.associate_functions f on f.associate_id = me.id and f.kind = 'escotista'
+    and (f.started_on is null or f.started_on <= (now() at time zone 'America/Sao_Paulo')::date)
+    and (f.ended_on is null or f.ended_on >= (now() at time zone 'America/Sao_Paulo')::date)
+  join public.associates a on a.section_id = f.section_id and a.group_id = m.group_id
+    and a.active and a.branch <> 'adulto' and a.deletion_due_on is null
+  where m.user_id = auth.uid() and public.has_permission(m.group_id, 'associados:ver-minha-secao');
+$$;
+
+
 --
 -- Name: can_read_associates(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -2042,7 +2070,7 @@ CREATE FUNCTION public.can_read_associates(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.associates_role_of(p_group_id) >= 'viewer';
+  select public.has_permission(p_group_id, 'associados:ver-fichas');
 $$;
 
 
@@ -2072,7 +2100,10 @@ CREATE FUNCTION public.can_read_audit(p_group_id uuid, p_module text) RETURNS bo
       and public.can_read_finance(p_group_id) and public.has_permission(p_group_id, 'mensalidades:ver')
       and public.has_permission(p_group_id, 'dividas:ver-nomes')
     when 'inventario' then public.can_manage_inventory(p_group_id)
-    when 'associados' then public.can_manage_associates(p_group_id)
+    when 'associados' then (public.has_permission(p_group_id, 'associados:revisar-cadastro') or public.has_permission(p_group_id, 'associados:configurar'))
+      -- a auditoria do módulo traz fichas, Controle de dados, frequência e formação com nome
+      and public.can_read_associates(p_group_id) and public.has_permission(p_group_id, 'controle:ver')
+      and public.has_permission(p_group_id, 'frequencia:ver') and public.has_permission(p_group_id, 'formacao:ver')
     when 'acoes' then (public.has_permission(p_group_id, 'acoes:revisar-acoes') or public.has_permission(p_group_id, 'acoes:configurar'))
     else public.is_any_module_admin(p_group_id)
   end;
@@ -2114,17 +2145,6 @@ CREATE FUNCTION public.can_read_tasks(p_group_id uuid) RETURNS boolean
   select public.has_permission(p_group_id, 'acoes:ver');
 $$;
 
-
---
--- Name: can_write_associates(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_write_associates(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.associates_role_of(p_group_id) >= 'contributor';
-$$;
 
 
 --
@@ -2302,7 +2322,7 @@ CREATE FUNCTION public.client_submission_allowed(p_group_id uuid, p_kind text) R
     when 'lancamento' then public.has_permission(p_group_id, 'financeiro:lancar')
     when 'retirada' then public.can_edit_inventory(p_group_id)
     when 'material' then public.can_edit_inventory(p_group_id)
-    when 'associado' then public.can_write_associates(p_group_id)
+    when 'associado' then public.has_permission(p_group_id, 'associados:editar-cadastro')
     else false end;
 $$;
 
@@ -2476,7 +2496,7 @@ DECLARE
   new_id uuid;
   clean_name text;
 BEGIN
-  IF NOT public.can_manage_associates(p_group_id) THEN
+  IF NOT public.has_permission(p_group_id, 'controle:configurar') THEN
     raise exception 'sem_permissao_para_alterar_itens_de_controle_neste_grupo';
   END IF;
   clean_name := public.control_item_check(p_group_id, NULL, p_name, p_kind, p_directorate, p_audiences, p_validity_months);
@@ -2526,7 +2546,7 @@ CREATE FUNCTION public.control_item_place(p_item_id uuid, p_position integer, p_
 declare item public.control_items%rowtype; target_dir public.directorate; total int; target int; old_position int;
 begin
   select * into item from public.control_items where id = p_item_id for update;
-  if item.id is null or not public.can_manage_associates(item.group_id) then raise exception 'item_nao_encontrado_ou_sem_permissao'; end if;
+  if item.id is null or not public.has_permission(item.group_id, 'controle:configurar') then raise exception 'item_nao_encontrado_ou_sem_permissao'; end if;
   if p_position is null then raise exception 'informe_a_posicao'; end if;
   target_dir := coalesce(p_directorate, item.directorate);
   perform public.control_items_renumber(item.group_id, item.directorate);
@@ -2632,7 +2652,7 @@ DECLARE
   created int := 0;
 BEGIN
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id FOR UPDATE;
-  IF item.id IS NULL OR NOT public.can_manage_associates(item.group_id) THEN
+  IF item.id IS NULL OR NOT public.has_permission(item.group_id, 'controle:configurar') THEN
     raise exception 'item_nao_encontrado_ou_sem_permissao';
   END IF;
   clean_name := public.control_item_check(
@@ -3031,7 +3051,7 @@ BEGIN
 
   SELECT * INTO item FROM public.control_items WHERE id = p_item_id FOR UPDATE;
   IF NOT FOUND OR NOT item.active THEN raise exception 'item_de_controle_nao_encontrado_ou_inativo'; END IF;
-  IF NOT public.can_manage_associates(item.group_id) THEN
+  IF NOT public.has_permission(item.group_id, 'controle:configurar') THEN
     raise exception 'sem_permissao_para_padronizar_o_controle';
   END IF;
   IF p_status = 'nao' AND NOT item.allow_no THEN
@@ -3467,7 +3487,7 @@ declare section_group uuid; section_branch public.scout_branch; new_id uuid;
   clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id, branch into section_group, section_branch from public.sections where id = p_section_id;
-  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if section_group is null or not public.has_permission(section_group, 'associados:configurar') then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
   if section_branch not in ('lobinho', 'escoteiro', 'senior') then raise exception 'esta_secao_nao_se_divide_em_equipes'; end if;
   if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_equipe_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.patrols where section_id = p_section_id and lower(name) = lower(clean_name)) then
@@ -3535,7 +3555,7 @@ CREATE FUNCTION public.create_section(p_group_id uuid, p_branch public.scout_bra
     AS $$
 declare new_id uuid; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_alterar_secoes_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'associados:configurar') then raise exception 'sem_permissao_para_alterar_secoes_neste_grupo'; end if;
   if p_branch is null then raise exception 'escolha_o_ramo_da_secao'; end if;
   if p_branch = 'adulto' then raise exception 'adultos_nao_tem_secao_sao_so_o_ramo'; end if;
   if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_secao_com_2_a_60_caracteres'; end if;
@@ -4229,7 +4249,7 @@ CREATE FUNCTION public.enrollment_check(p_id uuid, p_key text, p_done boolean, p
 declare e public.associate_enrollments%rowtype; clean_note text := nullif(btrim(p_note), '');
 begin
   select * into e from public.associate_enrollments where id = p_id for update;
-  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'associados:inscrever') then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   perform public.enrollment_check_key(p_key);
   if char_length(clean_note) > 200 then raise exception 'observacao_do_item_no_maximo_200_caracteres'; end if;
@@ -4267,7 +4287,7 @@ declare
   owed jsonb := '[]'::jsonb;
 begin
   select * into e from public.associate_enrollments where id = p_id;
-  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'associados:inscrever') then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
   if not public.has_permission(e.group_id, 'financeiro:lancar') then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   if p_entry_date is null then raise exception 'informe_a_data'; end if;
@@ -4327,7 +4347,7 @@ CREATE FUNCTION public.enrollment_finish(p_id uuid, p_outcome text) RETURNS void
 declare e public.associate_enrollments%rowtype;
 begin
   select * into e from public.associate_enrollments where id = p_id for update;
-  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'associados:inscrever') then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   if p_outcome not in ('concluida', 'desistencia') then raise exception 'item_da_inscricao_invalido'; end if;
   update public.associate_enrollments set finished_at = now(), finished_by = auth.uid(), outcome = p_outcome where id = e.id;
@@ -4350,7 +4370,7 @@ CREATE FUNCTION public.enrollment_make_definitive(p_id uuid) RETURNS void
 declare e public.associate_enrollments%rowtype; a public.associates%rowtype; before_state jsonb;
 begin
   select * into e from public.associate_enrollments where id = p_id for update;
-  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'associados:inscrever') then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   select * into a from public.associates where id = e.associate_id for update;
   if not a.active then raise exception 'associado_desligado_reingresse_antes'; end if;
@@ -4377,7 +4397,7 @@ CREATE FUNCTION public.enrollment_set(p_id uuid, p_fields jsonb) RETURNS void
 declare e public.associate_enrollments%rowtype; before_state jsonb; after_state jsonb;
 begin
   select * into e from public.associate_enrollments where id = p_id for update;
-  if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'associados:inscrever') then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   before_state := public.enrollment_snapshot(e.id);
   perform public.enrollment_apply_fields(e.id, p_fields);
@@ -4415,7 +4435,7 @@ CREATE FUNCTION public.enrollment_start(p_associate_id uuid, p_flow text, p_moda
 declare a public.associates%rowtype; new_id uuid; key text; marks jsonb := '{}'::jsonb;
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:inscrever') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch = 'adulto' then raise exception 'a_inscricao_pelo_assistente_e_so_de_jovens'; end if;
   if p_flow not in ('inscricao', 'efetivacao') or p_modality not in ('provisorio', 'definitivo')
     or coalesce(p_origin, 'novo') not in ('novo', 'transferencia', 'retorno') then raise exception 'item_da_inscricao_invalido'; end if;
@@ -5033,7 +5053,7 @@ DECLARE
   created int := 0;
   updated int := 0;
 BEGIN
-  IF NOT public.can_manage_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
+  IF NOT public.can_import_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
     line := (r->>'line')::int;
     BEGIN
@@ -5143,7 +5163,7 @@ DECLARE
   cells int := 0;
   people int := 0;
 BEGIN
-  IF NOT public.can_manage_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
+  IF NOT public.can_import_associates(p_group_id) THEN raise exception 'sem_permissao_para_importar_no_associados'; END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
     line := (r->>'line')::int;
     BEGIN
@@ -5485,7 +5505,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -5917,7 +5937,7 @@ declare
   old record;
   people int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -6071,7 +6091,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -6198,7 +6218,7 @@ declare
   created int := 0;
   updated int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -6316,7 +6336,7 @@ declare
   current_name text;
   changed int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     line := (r->>'line')::int;
     begin
@@ -8590,7 +8610,7 @@ CREATE FUNCTION public.life_associate_for_edit(p_associate_id uuid) RETURNS publ
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then
+  if a.id is null or not public.has_permission(a.group_id, 'associados:editar-vida-escoteira') then
     raise exception 'associado_nao_encontrado_ou_sem_permissao';
   end if;
   return a;
@@ -9292,6 +9312,13 @@ CREATE FUNCTION public.my_group_ids(p_check text) RETURNS uuid[]
     when 'read_spaces' then public.can_read_tasks(m.group_id) or public.has_permission(m.group_id, 'espacos:configurar')
       or public.has_permission(m.group_id, 'espacos:confirmar-reservas') or public.has_permission(m.group_id, 'espacos:reservar-para-todos')
     when 'read_associates' then public.can_read_associates(m.group_id)
+    when 'list_associates' then public.has_permission(m.group_id, 'associados:ver-lista')
+    when 'read_functions' then public.has_permission(m.group_id, 'associados:ver-lista') or public.has_permission(m.group_id, 'formacao:ver')
+    when 'read_people_dates' then public.can_read_associates(m.group_id) or public.has_permission(m.group_id, 'frequencia:ver')
+    when 'read_relatives' then public.can_read_associates(m.group_id) or public.has_permission(m.group_id, 'controle:ver')
+    when 'read_controls' then public.has_permission(m.group_id, 'controle:ver')
+    when 'read_attendance' then public.has_permission(m.group_id, 'frequencia:ver')
+    when 'read_training' then public.has_permission(m.group_id, 'formacao:ver')
     when 'read_inventory' then public.can_read_inventory(m.group_id)
     when 'open_finance' then public.can_open_finance(m.group_id)
     when 'finance_summary' then public.has_permission(m.group_id, 'financeiro:ver-resumo')
@@ -9629,18 +9656,19 @@ $$;
 --
 
 CREATE FUNCTION public.associate_provisional_due_on(p_associate_id uuid) RETURNS date
-    LANGUAGE sql STABLE
+    LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
   -- Prazo do registro provisório: "Validade do registro" (gravada na entrada com a nota "provisório", editável no
-  -- Controle de dados); sem ela, a última entrada + 30 dias; sem entrada, a criação + 30. Com o RLS de quem lê.
+  -- Controle de dados); sem ela, a última entrada + 30 dias; sem entrada, a criação + 30. Só a data, para quem vê a pessoa.
   select coalesce(
     (select max(s.valid_until) from public.control_statuses s join public.control_items i on i.id = s.item_id
       where s.associate_id = p_associate_id and i.active and i.value_kind = 'data'
         and lower(trim(i.name)) = 'validade do registro'),
     (select max(m.movement_date) from public.associate_movements m
       where m.associate_id = p_associate_id and m.kind = 'entrada') + 30,
-    (select (a.created_at at time zone 'America/Sao_Paulo')::date + 30 from public.associates a where a.id = p_associate_id));
+    (select (a.created_at at time zone 'America/Sao_Paulo')::date + 30 from public.associates a where a.id = p_associate_id))
+  where exists (select 1 from public.associate_rows r where r.id = p_associate_id);
 $$;
 
 
@@ -9786,7 +9814,7 @@ declare snapshot jsonb;
 declare snapshot_item_id uuid;
 begin
   select * into review from public.registration_renewal_reviews where id = p_id for update;
-  if not found or not public.can_manage_associates(review.group_id) then
+  if not found or not public.has_permission(review.group_id, 'associados:revisar-cadastro') then
     raise exception 'renovacao_nao_encontrada_ou_sem_permissao';
   end if;
   if review.decision is not null then raise exception 'esta_renovacao_ja_foi_revisada'; end if;
@@ -9943,7 +9971,7 @@ CREATE FUNCTION public.relatives_check_associate(p_associate_id uuid) RETURNS uu
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_write_associates(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'associados:editar-cadastro') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch = 'adulto' then raise exception 'so_jovens_tem_familiares'; end if;
   return a.group_id;
 end;
@@ -10071,7 +10099,7 @@ CREATE FUNCTION public.relatives_rename(p_relative_id uuid, p_name text, p_relat
 declare r public.relatives%rowtype; clean_name text;
 begin
   select * into r from public.relatives where id = p_relative_id for update;
-  if r.id is null or not public.can_write_associates(r.group_id) then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
+  if r.id is null or not public.has_permission(r.group_id, 'associados:editar-cadastro') then raise exception 'familiar_nao_encontrado_ou_sem_permissao'; end if;
   clean_name := public.relatives_check_details(r.group_id, p_name, p_relative_associate_id, p_notes);
   if exists (select 1 from public.relative_links where relative_id = r.id and associate_id = p_relative_associate_id) then
     raise exception 'o_jovem_nao_pode_ser_familiar_de_si_mesmo';
@@ -10100,7 +10128,7 @@ declare
   before_state jsonb;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
+  if l.id is null or not public.has_permission(l.group_id, 'associados:editar-cadastro') then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   if l.financial and not exists (
     select 1 from public.associates where id = l.associate_id and branch = 'pioneiro'
   ) then return; end if;
@@ -10127,7 +10155,7 @@ CREATE FUNCTION public.relatives_unlink(p_link_id uuid) RETURNS void
 declare l public.relative_links%rowtype; before_state jsonb; removed boolean := false;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
+  if l.id is null or not public.has_permission(l.group_id, 'associados:editar-cadastro') then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   before_state := public.relative_link_snapshot(l.id);
   delete from public.relative_links where id = l.id;
   if not exists (select 1 from public.relative_links where relative_id = l.relative_id)
@@ -10154,7 +10182,7 @@ CREATE FUNCTION public.relatives_update_link(p_link_id uuid, p_kinship public.re
 declare l public.relative_links%rowtype; clean_note text; before_state jsonb;
 begin
   select * into l from public.relative_links where id = p_link_id for update;
-  if l.id is null or not public.can_write_associates(l.group_id) then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
+  if l.id is null or not public.has_permission(l.group_id, 'associados:editar-cadastro') then raise exception 'vinculo_nao_encontrado_ou_sem_permissao'; end if;
   clean_note := public.relatives_check_kinship(p_kinship, p_kinship_note);
   before_state := public.relative_link_snapshot(l.id);
   update public.relative_links set kinship = p_kinship, kinship_note = clean_note, legal = coalesce(p_legal, false), financial = coalesce(p_financial, false)
@@ -10725,7 +10753,7 @@ declare
 begin
   if p_functions not in ('ambas', 'anterior') then raise exception 'escolha_o_que_fazer_com_as_funcoes_repetidas'; end if;
   select * into origin from public.sections where id = p_section_id;
-  if origin.id is null or not public.can_manage_associates(origin.group_id) then
+  if origin.id is null or not public.has_permission(origin.group_id, 'associados:configurar') then
     raise exception 'secao_nao_encontrada_ou_sem_permissao';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('section_delete:' || origin.group_id::text, 0));
@@ -10831,7 +10859,7 @@ CREATE FUNCTION public.section_delete_preview(p_group_id uuid) RETURNS jsonb
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_gerir_secoes'; end if;
+  if not public.has_permission(p_group_id, 'associados:configurar') then raise exception 'sem_permissao_para_gerir_secoes'; end if;
   return jsonb_build_object(
     'links', coalesce((select jsonb_object_agg(s.id, public.section_link_counts(s.id))
                        from public.sections s where s.group_id = p_group_id), '{}'::jsonb),
@@ -14194,7 +14222,7 @@ CREATE FUNCTION public.update_patrol(p_patrol_id uuid, p_name text, p_active boo
 declare patrol_group uuid; patrol_section uuid; before_state jsonb; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id, section_id into patrol_group, patrol_section from public.patrols where id = p_patrol_id;
-  if patrol_group is null or not public.can_manage_associates(patrol_group) then raise exception 'patrulha_nao_encontrada_ou_sem_permissao'; end if;
+  if patrol_group is null or not public.has_permission(patrol_group, 'associados:configurar') then raise exception 'patrulha_nao_encontrada_ou_sem_permissao'; end if;
   if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_patrulha_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.patrols where section_id = patrol_section and lower(name) = lower(clean_name) and id <> p_patrol_id) then
     raise exception '%', public.err('ja_existe_a_patrulha_nesta_secao', jsonb_build_array(clean_name));
@@ -14243,7 +14271,7 @@ CREATE FUNCTION public.update_section(p_section_id uuid, p_name text, p_active b
 declare section_group uuid; before_state jsonb; clean_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
 begin
   select group_id into section_group from public.sections where id = p_section_id;
-  if section_group is null or not public.can_manage_associates(section_group) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if section_group is null or not public.has_permission(section_group, 'associados:configurar') then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
   if char_length(clean_name) not between 2 and 60 then raise exception 'informe_um_nome_de_secao_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.sections where group_id = section_group and lower(name) = lower(clean_name) and id <> p_section_id) then
     raise exception '%', public.err('ja_existe_a_secao', jsonb_build_array(clean_name));
@@ -14571,29 +14599,6 @@ CREATE TABLE public.sections (
 
 
 --
--- Name: associate_function_rows; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.associate_function_rows WITH (security_invoker='true') AS
- SELECT f.id,
-    f.group_id,
-    f.associate_id,
-    a.name AS associate_name,
-    f.kind,
-    f.title,
-    f.started_on,
-    f.ended_on,
-    ((f.ended_on IS NULL) OR (f.ended_on > CURRENT_DATE)) AS active,
-    f.created_at,
-    f.section_id,
-    s.name AS section,
-    f.elected
-   FROM ((public.associate_functions f
-     JOIN public.associates a ON ((a.id = f.associate_id)))
-     LEFT JOIN public.sections s ON ((s.id = f.section_id)));
-
-
---
 -- Name: associate_life_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -14710,55 +14715,68 @@ CREATE TABLE public.patrols (
 -- Name: associate_rows; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE VIEW public.associate_rows WITH (security_invoker='true') AS
- SELECT a.id,
-    a.group_id,
-    a.name,
-    a.branch,
-    a.active,
-    a.section_id,
-    s.name AS section,
-    a.patrol_id,
-    p.name AS patrol,
-    a.created_at,
-    a.updated_at
-   FROM ((public.associates a
-     LEFT JOIN public.sections s ON ((s.id = a.section_id)))
-     LEFT JOIN public.patrols p ON ((p.id = a.patrol_id)));
+CREATE VIEW public.associate_rows WITH (security_barrier='true') AS
+ SELECT a.id, a.group_id, a.name, a.branch, a.active, a.section_id, s.name AS section, a.patrol_id, p.name AS patrol,
+    a.created_at, a.updated_at
+   FROM public.associates a
+     LEFT JOIN public.sections s ON s.id = a.section_id
+     LEFT JOIN public.patrols p ON p.id = a.patrol_id
+  WHERE a.deletion_due_on IS NULL
+    AND (a.group_id = ANY ((SELECT public.my_group_ids('list_associates'::text))::uuid[])
+      OR (a.branch = 'adulto'::public.scout_branch AND a.group_id = ANY ((SELECT public.my_group_ids('read_training'::text))::uuid[]))
+      OR a.id = ANY ((SELECT public.my_section_associate_ids())::uuid[]));
 
 
 --
 -- Name: associate_profile_rows; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE VIEW public.associate_profile_rows WITH (security_invoker='true') AS
- SELECT r.id,
-    r.group_id,
-    r.name,
-    r.branch,
-    r.active,
-    r.section_id,
-    r.section,
-    r.patrol_id,
-    r.patrol,
-    r.created_at,
-    r.updated_at,
-    a.birth_date,
-    a.promise_date,
-    a.joined_on,
-    a.notes,
-        CASE
-            WHEN r.active THEN NULL::date
-            ELSE ( SELECT max(m.movement_date) AS max
-               FROM public.associate_movements m
-              WHERE ((m.associate_id = r.id) AND (m.kind = 'saida'::public.associate_movement_kind)))
-        END AS left_on,
-    a.review_status,
-    a.transition_started_on,
-    a.registration,
-    a.nickname
-   FROM (public.associate_rows r
-     JOIN public.associates a ON ((a.id = r.id)));
+CREATE VIEW public.associate_profile_rows WITH (security_barrier='true') AS
+ SELECT r.id, r.group_id, r.name, r.branch, r.active, r.section_id, r.section, r.patrol_id, r.patrol, r.created_at, r.updated_at,
+    CASE WHEN r.full_ THEN r.birth_date END AS birth_date,
+    CASE WHEN r.full_ THEN r.promise_date END AS promise_date,
+    CASE WHEN r.dates_ THEN r.joined_on END AS joined_on,
+    CASE WHEN r.full_ THEN r.notes END AS notes,
+    CASE WHEN r.dates_ AND NOT r.active THEN ( SELECT max(m.movement_date) FROM public.associate_movements m
+      WHERE m.associate_id = r.id AND m.kind = 'saida'::public.associate_movement_kind) END AS left_on,
+    CASE WHEN r.full_ THEN r.review_status END AS review_status,
+    CASE WHEN r.dates_ THEN r.transition_started_on END AS transition_started_on,
+    r.registration, r.nickname
+   FROM ( SELECT a.*, s.name AS section, p.name AS patrol,
+            a.group_id = ANY ((SELECT public.my_group_ids('read_associates'::text))::uuid[])
+              OR a.id = ANY ((SELECT public.my_section_associate_ids())::uuid[]) AS full_,
+            a.group_id = ANY ((SELECT public.my_group_ids('read_people_dates'::text))::uuid[])
+              OR a.id = ANY ((SELECT public.my_section_associate_ids())::uuid[]) AS dates_
+           FROM public.associates a
+             LEFT JOIN public.sections s ON s.id = a.section_id
+             LEFT JOIN public.patrols p ON p.id = a.patrol_id
+          WHERE a.deletion_due_on IS NULL
+    AND (a.group_id = ANY ((SELECT public.my_group_ids('list_associates'::text))::uuid[])
+      OR (a.branch = 'adulto'::public.scout_branch AND a.group_id = ANY ((SELECT public.my_group_ids('read_training'::text))::uuid[]))
+      OR a.id = ANY ((SELECT public.my_section_associate_ids())::uuid[]))) r;
+
+
+--
+-- Name: associate_function_rows; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.associate_function_rows WITH (security_invoker='true') AS
+ SELECT f.id,
+    f.group_id,
+    f.associate_id,
+    a.name AS associate_name,
+    f.kind,
+    f.title,
+    f.started_on,
+    f.ended_on,
+    ((f.ended_on IS NULL) OR (f.ended_on > CURRENT_DATE)) AS active,
+    f.created_at,
+    f.section_id,
+    s.name AS section,
+    f.elected
+   FROM ((public.associate_functions f
+     JOIN public.associate_rows a ON ((a.id = f.associate_id)))
+     LEFT JOIN public.sections s ON ((s.id = f.section_id)));
 
 
 --
@@ -21203,21 +21221,21 @@ CREATE POLICY "members read accounts" ON public.accounts FOR SELECT USING ((grou
 -- Name: associate_functions members read associate functions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate functions" ON public.associate_functions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read associate functions" ON public.associate_functions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_functions'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_movements members read associate movements; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate movements" ON public.associate_movements FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read associate movements" ON public.associate_movements FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_people_dates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: associate_moves members read associate moves; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read associate moves" ON public.associate_moves FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read associate moves" ON public.associate_moves FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_people_dates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
@@ -21238,21 +21256,21 @@ CREATE POLICY "members read categories" ON public.categories FOR SELECT USING ((
 -- Name: control_item_audiences members read control item audiences; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control item audiences" ON public.control_item_audiences FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read control item audiences" ON public.control_item_audiences FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_controls'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: control_items members read control items; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control items" ON public.control_items FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read control items" ON public.control_items FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_controls'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: control_statuses members read control statuses; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read control statuses" ON public.control_statuses FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read control statuses" ON public.control_statuses FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_controls'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
@@ -21440,14 +21458,14 @@ CREATE POLICY "members read reconciliation rejections" ON public.reconciliation_
 -- Name: relative_links members read relative links; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read relative links" ON public.relative_links FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read relative links" ON public.relative_links FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_relatives'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: relatives members read relatives; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read relatives" ON public.relatives FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read relatives" ON public.relatives FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_relatives'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -22374,14 +22392,6 @@ GRANT ALL ON FUNCTION public.can_edit_inventory(p_group_id uuid) TO authenticate
 
 
 --
--- Name: FUNCTION can_manage_associates(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_manage_associates(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_manage_associates(p_group_id uuid) TO authenticated;
-
-
---
 -- Name: FUNCTION can_manage_inventory(p_group_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -22443,14 +22453,6 @@ GRANT ALL ON FUNCTION public.can_read_inventory(p_group_id uuid) TO authenticate
 
 REVOKE ALL ON FUNCTION public.can_read_tasks(p_group_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_read_tasks(p_group_id uuid) TO authenticated;
-
-
---
--- Name: FUNCTION can_write_associates(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_write_associates(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_write_associates(p_group_id uuid) TO authenticated;
 
 
 --
@@ -25999,13 +26001,13 @@ ALTER TABLE public.attendance_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance_adult_marks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "associates readers read youth attendance" ON public.attendance_youth_marks FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read section off days" ON public.attendance_section_off FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "associates readers read attendance sessions" ON public.attendance_sessions FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])));
 CREATE POLICY "associates readers read adult attendance" ON public.attendance_adult_marks FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 
 GRANT SELECT ON TABLE public.attendance_youth_marks TO authenticated;
 GRANT SELECT ON TABLE public.attendance_section_off TO authenticated;
@@ -26024,7 +26026,7 @@ CREATE FUNCTION public.attendance_youth_set(p_group_id uuid, p_cells jsonb, p_ma
     AS $$
 declare changed integer := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_mark is not null and p_mark not in ('ok', 'f', 'fj', 'averiguar', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
   if jsonb_typeof(p_cells) <> 'array' or jsonb_array_length(p_cells) = 0 or jsonb_array_length(p_cells) > 5000 then
     raise exception 'celulas_de_frequencia_invalidas';
@@ -26074,7 +26076,7 @@ CREATE FUNCTION public.attendance_section_off_set(p_section_id uuid, p_day date,
 declare s public.sections%rowtype; changed integer;
 begin
   select * into s from public.sections where id = p_section_id;
-  if s.id is null or not public.can_manage_associates(s.group_id) then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
+  if s.id is null or not public.has_permission(s.group_id, 'frequencia:lancar') then raise exception 'secao_nao_encontrada_ou_sem_permissao'; end if;
   if p_day is null or extract(isodow from p_day) <> 6 then raise exception 'frequencia_so_aos_sabados'; end if;
   if p_off then
     insert into public.attendance_section_off (group_id, section_id, day, created_by)
@@ -26102,7 +26104,7 @@ CREATE FUNCTION public.attendance_adult_set(p_group_id uuid, p_cells jsonb, p_ma
     AS $$
 declare changed integer := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_mark is not null and p_mark not in ('sim', 'nao', 'na') then raise exception 'marca_de_frequencia_invalida'; end if;
   if jsonb_typeof(p_cells) <> 'array' or jsonb_array_length(p_cells) = 0 or jsonb_array_length(p_cells) > 5000 then
     raise exception 'celulas_de_frequencia_invalidas';
@@ -26151,7 +26153,7 @@ CREATE FUNCTION public.attendance_session_save(p_group_id uuid, p_id uuid, p_day
 -- rótulo sempre em maiúsculas ("CDE", "REUNIÃO DE CHEFIA"): tela, importação e PDF iguais
 declare s public.attendance_sessions%rowtype; clean_label text := nullif(upper(trim(coalesce(p_label, ''))), ''); new_id uuid;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_day is null then raise exception 'informe_a_data'; end if;
   if char_length(clean_label) > 40 then raise exception 'rotulo_do_lancamento_longo'; end if;
   if p_id is null then
@@ -26191,7 +26193,7 @@ CREATE FUNCTION public.attendance_session_delete(p_id uuid) RETURNS void
 declare s public.attendance_sessions%rowtype; marks integer;
 begin
   select * into s from public.attendance_sessions where id = p_id;
-  if s.id is null or not public.can_manage_associates(s.group_id) then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
+  if s.id is null or not public.has_permission(s.group_id, 'frequencia:lancar') then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
   select count(*) into marks from public.attendance_adult_marks where session_id = s.id;
   delete from public.attendance_sessions where id = s.id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -26213,7 +26215,7 @@ CREATE FUNCTION public.attendance_session_move(p_group_id uuid, p_id uuid, p_tar
     AS $$
 declare s public.attendance_sessions%rowtype; t public.attendance_sessions%rowtype; ids uuid[]; at integer; next_pos integer;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   select * into s from public.attendance_sessions where id = p_id and group_id = p_group_id for update;
   select * into t from public.attendance_sessions where id = p_target and group_id = p_group_id;
   if s.id is null or t.id is null then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
@@ -26249,7 +26251,7 @@ CREATE FUNCTION public.attendance_review_set(p_group_id uuid, p_youth jsonb, p_a
     AS $$
 declare youth integer := 0; adult integer := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_status not in ('para_revisar', 'revisado') then raise exception 'situacao_de_revisao_invalida'; end if;
   update public.attendance_youth_marks m set review_status = p_status
     from jsonb_array_elements(coalesce(p_youth, '[]'::jsonb)) c
@@ -26285,11 +26287,11 @@ CREATE FUNCTION public.attendance_adult_areas(p_group_id uuid) RETURNS TABLE(are
   select a.id, a.name, a.short, a.position, a.color, m.associate_id, null::text, null::uuid, m.position, null::uuid[]
   from public.task_areas a
   join public.task_area_members m on m.area_id = a.id
-  where public.can_read_associates(p_group_id) and a.group_id = p_group_id and a.section_id is null and a.members_from is null
+  where public.has_permission(p_group_id, 'frequencia:ver') and a.group_id = p_group_id and a.section_id is null and a.members_from is null
   union all
   select a.id, a.name, a.short, a.position, a.color, null::uuid, a.members_from, a.section_id, null::integer, a.member_order
   from public.task_areas a
-  where public.can_read_associates(p_group_id) and a.group_id = p_group_id
+  where public.has_permission(p_group_id, 'frequencia:ver') and a.group_id = p_group_id
     and (a.members_from is not null or a.section_id is not null)
   order by 4, 2;
 $$;
@@ -26324,7 +26326,7 @@ declare
   r jsonb; v_section uuid; v_day date; v_person uuid; v_mark text;
   cells jsonb := '{}'::jsonb; chunk jsonb; marks int := 0; off int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       v_section := public.import_task_section(p_group_id, r);
@@ -26373,7 +26375,7 @@ declare
   before_state jsonb;
   people int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       person := public.import_cited_associate(p_group_id, r);
@@ -26412,7 +26414,7 @@ declare
   r jsonb;
   done int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_para_importar_no_associados'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       if r ? 'starts' then
@@ -26441,7 +26443,7 @@ declare
   r jsonb; v_session uuid; v_day date; v_label text; v_person uuid; v_mark text;
   cells jsonb := '{}'::jsonb; notes jsonb := '[]'::jsonb; chunk jsonb; marks int := 0; created int := 0;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.can_import_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       v_day := (r->>'date')::date;
@@ -26612,7 +26614,7 @@ CREATE OR REPLACE FUNCTION public.control_item_delete(p_item_id uuid) RETURNS in
 declare item public.control_items%rowtype; removed int := 0;
 begin
   select * into item from public.control_items where id = p_item_id for update;
-  if item.id is null or not public.can_manage_associates(item.group_id) then
+  if item.id is null or not public.has_permission(item.group_id, 'controle:configurar') then
     raise exception 'item_nao_encontrado_ou_sem_permissao';
   end if;
   select count(*) into removed from public.control_statuses where item_id = item.id;
@@ -26651,7 +26653,7 @@ ALTER TABLE ONLY public.attendance_periods
     ADD CONSTRAINT attendance_periods_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_periods ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read attendance periods" ON public.attendance_periods FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.attendance_periods TO authenticated;
 
 --
@@ -26665,7 +26667,7 @@ CREATE FUNCTION public.attendance_period_set(p_group_id uuid, p_year integer, p_
     AS $$
 declare old public.attendance_periods%rowtype;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:configurar') then raise exception 'sem_permissao_frequencia'; end if;
   if (p_starts_on is null) <> (p_ends_on is null)
      or (p_starts_on is not null and (p_starts_on > p_ends_on
        or extract(year from p_starts_on) <> p_year or extract(year from p_ends_on) <> p_year)) then
@@ -26712,7 +26714,7 @@ ALTER TABLE ONLY public.attendance_settings
     ADD CONSTRAINT attendance_settings_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_settings ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read attendance settings" ON public.attendance_settings FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.attendance_settings TO authenticated;
 
 --
@@ -26725,7 +26727,7 @@ CREATE FUNCTION public.attendance_settings_set(p_group_id uuid, p_adult_highligh
     AS $$
 declare old integer;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:configurar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_adult_highlight_pct is not null and (p_adult_highlight_pct < 1 or p_adult_highlight_pct > 100) then
     raise exception 'percentual_de_frequencia_invalido';
   end if;
@@ -26766,7 +26768,7 @@ ALTER TABLE ONLY public.attendance_absence_acks
     ADD CONSTRAINT attendance_absence_acks_associate_id_fkey FOREIGN KEY (associate_id) REFERENCES public.associates(id) ON DELETE CASCADE;
 ALTER TABLE public.attendance_absence_acks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read absence acks" ON public.attendance_absence_acks FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_attendance'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 GRANT SELECT ON TABLE public.attendance_absence_acks TO authenticated;
 
 --
@@ -26780,7 +26782,7 @@ CREATE FUNCTION public.attendance_absence_ack(p_group_id uuid, p_associate_id uu
     AS $$
 declare old date;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if p_through_day is null or not exists (
     select 1 from public.associates a where a.id = p_associate_id and a.group_id = p_group_id and a.deletion_due_on is null
   ) then
@@ -26977,17 +26979,17 @@ ALTER TABLE public.training_courses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_participations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.training_need_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "associates readers read training profiles" ON public.training_profiles FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training lines" ON public.training_lines FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training needs" ON public.training_needs FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training participations" ON public.training_participations FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training need events" ON public.training_need_events FOR SELECT
-  USING (((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
+  USING (((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])) AND (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[])))));
 CREATE POLICY "associates readers read training courses" ON public.training_courses FOR SELECT
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
+  USING ((group_id = ANY (( SELECT public.my_group_ids('read_training'::text) AS my_group_ids)::uuid[])));
 GRANT SELECT ON TABLE public.training_profiles, public.training_lines, public.training_needs, public.training_courses,
   public.training_participations, public.training_need_events TO authenticated;
 
@@ -27013,7 +27015,7 @@ CREATE FUNCTION public.training_adult_for_edit(p_associate_id uuid) RETURNS publ
 declare a public.associates%rowtype;
 begin
   select * into a from public.associates where id = p_associate_id for update;
-  if a.id is null or not public.can_manage_associates(a.group_id) then raise exception 'sem_permissao_formacao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'formacao:editar') then raise exception 'sem_permissao_formacao'; end if;
   if a.branch <> 'adulto' or a.deletion_due_on is not null then raise exception 'formacao_so_de_adultos'; end if;
   return a;
 end;
@@ -27171,7 +27173,7 @@ CREATE FUNCTION public.training_course_price_set(p_event_id uuid, p_price_cents 
 declare e public.task_events%rowtype; before integer;
 begin
   e := public.training_course_event(p_event_id);
-  if e.id is null or not public.can_manage_associates(e.group_id) then raise exception 'sem_permissao_formacao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'formacao:editar') then raise exception 'sem_permissao_formacao'; end if;
   if p_price_cents < 0 or p_price_cents > 100000000 then raise exception 'curso_de_formacao_invalido'; end if;
   select price_cents into before from public.training_courses where event_id = e.id for update;
   if before is not distinct from p_price_cents then return; end if;
@@ -27200,7 +27202,7 @@ CREATE FUNCTION public.training_participation_set(p_event_id uuid, p_associate_i
 declare e public.task_events%rowtype; old public.training_participations%rowtype; why text := nullif(trim(coalesce(p_reason, '')), '');
 begin
   e := public.training_course_event(p_event_id);
-  if e.id is null or not public.can_manage_associates(e.group_id) then raise exception 'sem_permissao_formacao'; end if;
+  if e.id is null or not public.has_permission(e.group_id, 'formacao:editar') then raise exception 'sem_permissao_formacao'; end if;
   if p_status is null or p_status <> all (array['previsto', 'inscrito', 'realizado', 'nao_realizado']) then
     raise exception 'situacao_de_curso_invalida';
   end if;
@@ -27380,7 +27382,7 @@ CREATE FUNCTION public.training_year(p_group_id uuid, p_year integer) RETURNS js
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select case when public.can_read_associates(p_group_id) then public.training_courses_of(p_group_id, p_year) else '[]'::jsonb end;
+  select case when public.has_permission(p_group_id, 'formacao:ver') then public.training_courses_of(p_group_id, p_year) else '[]'::jsonb end;
 $$;
 REVOKE ALL ON FUNCTION public.training_year(p_group_id uuid, p_year integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.training_year(p_group_id uuid, p_year integer) TO authenticated;
@@ -27391,7 +27393,7 @@ CREATE FUNCTION public.training_board(p_group_id uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select case when public.can_read_tasks(p_group_id) or public.can_read_associates(p_group_id) then jsonb_build_object(
+  select case when public.can_read_tasks(p_group_id) or public.has_permission(p_group_id, 'formacao:ver') then jsonb_build_object(
     'people', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'nickname', nullif(a.nickname, ''),
         'lines', coalesce((select jsonb_agg(jsonb_build_object('line', l.line, 'branch', l.branch, 'completed', l.completed, 'course', l.course) order by l.position)
           from public.training_lines l where l.associate_id = a.id), '[]'::jsonb),
@@ -27665,6 +27667,20 @@ $$;
 REVOKE ALL ON FUNCTION public.finance_publication_set(p_group_id uuid, p_until date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.finance_publication_set(p_group_id uuid, p_until date) TO authenticated;
 
+-- Só os dois números, para quem publica a contagem no site (não lê associado nenhum).
+CREATE FUNCTION public.associates_publication_counts(p_group_id uuid) RETURNS TABLE(youth integer, adults integer)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select (count(*) filter (where a.branch <> 'adulto'))::int, (count(*) filter (where a.branch = 'adulto'))::int
+  from public.associates a
+  where a.group_id = p_group_id and a.active and a.deletion_due_on is null
+    and public.has_permission(p_group_id, 'site:publicar-contagem');
+$$;
+REVOKE ALL ON FUNCTION public.associates_publication_counts(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.associates_publication_counts(p_group_id uuid) TO authenticated;
+
+
 -- Contagem de associados no site, ligada ou desligada.
 CREATE FUNCTION public.associates_publication_set(p_group_id uuid, p_enabled boolean) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -27672,7 +27688,7 @@ CREATE FUNCTION public.associates_publication_set(p_group_id uuid, p_enabled boo
     AS $$
 declare old boolean;
 begin
-  if not coalesce(public.associates_role_of(p_group_id) >= 'admin', false) then
+  if not public.has_permission(p_group_id, 'site:publicar-contagem') then
     raise exception 'so_o_administrador_do_associados_publica_a_contagem';
   end if;
   select associates_count into old from public.site_publication where group_id = p_group_id for update;
@@ -27772,7 +27788,7 @@ as $$
   from public.task_events e
   join public.task_plans p on p.id = e.plan_id
   left join public.attendance_sessions s on s.event_id = e.id
-  where public.can_manage_associates(p_group_id) and e.group_id = p_group_id
+  where public.has_permission(p_group_id, 'frequencia:lancar') and e.group_id = p_group_id
     and (p.year = p_year or extract(year from e.starts_on) = p_year)
   order by e.starts_on, e.title, e.id;
 $$;
@@ -27789,7 +27805,7 @@ declare
   plan_year integer;
   event_label text;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   select * into event from public.task_events where id = p_event_id and group_id = p_group_id for update;
   if not found then raise exception 'evento_de_frequencia_nao_encontrado'; end if;
   select id into linked_id from public.attendance_sessions where event_id = event.id;
@@ -27946,9 +27962,9 @@ as $$
     join public.attendance_sessions s on s.id = p.id
   ), adults as (
     select a.id, a.name, a.nickname, a.active, a.branch, a.section_id, a.joined_on, a.transition_started_on,
-      p.left_on, '[]'::jsonb as moves, '[]'::jsonb as movements
+      case when a.active then null else (select max(m.movement_date) from public.associate_movements m
+        where m.associate_id = a.id and m.kind = 'saida') end as left_on, '[]'::jsonb as moves, '[]'::jsonb as movements
     from public.associates a
-    join public.associate_profile_rows p on p.id = a.id
     cross join enabled
     where enabled.ok and a.group_id = p_group_id and a.branch = 'adulto' and a.deletion_due_on is null
   )
@@ -27960,7 +27976,7 @@ as $$
     'functions', coalesce((select jsonb_agg(jsonb_build_object(
       'associate_id', f.associate_id, 'kind', f.kind, 'section_id', f.section_id,
       'started_on', f.started_on, 'ended_on', f.ended_on))
-      from public.associate_function_rows f join adults a on a.id = f.associate_id), '[]'),
+      from public.associate_functions f join adults a on a.id = f.associate_id), '[]'),
     'sections', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'branch', s.branch, 'active', s.active))
       from public.sections s, enabled where enabled.ok and s.group_id = p_group_id), '[]'),
     'areas', coalesce((select jsonb_agg(jsonb_build_object('area_id', a.id, 'name', a.name, 'short', a.short,
@@ -28006,7 +28022,7 @@ CREATE OR REPLACE FUNCTION public.attendance_session_save(p_group_id uuid, p_id 
 -- rótulo sempre em maiúsculas ("CDE", "REUNIÃO DE CHEFIA"): tela, importação e PDF iguais
 declare s public.attendance_sessions%rowtype; clean_label text := nullif(upper(trim(coalesce(p_label, ''))), ''); new_id uuid;
 begin
-  if not public.can_manage_associates(p_group_id) then raise exception 'sem_permissao_frequencia'; end if;
+  if not public.has_permission(p_group_id, 'frequencia:lancar') then raise exception 'sem_permissao_frequencia'; end if;
   if char_length(clean_label) > 40 then raise exception 'rotulo_do_lancamento_longo'; end if;
   if p_id is null then
     if p_day is null then raise exception 'informe_a_data'; end if;
@@ -28309,7 +28325,10 @@ as $$
     'financeiro:editar-em-lote', 'financeiro:configurar', 'extrato:conciliar', 'recibos:ver', 'recibos:emitir', 'recibos:configurar',
     'mensalidades:ver', 'mensalidades:editar', 'mensalidades:configurar', 'dividas:ver', 'dividas:ver-nomes', 'dividas:editar',
     'site:publicar-contas',
-    'controle:editar', 'presenca:responder-por-outros',
+    'associados:ver-lista', 'associados:ver-fichas', 'associados:ver-minha-secao', 'associados:editar-cadastro', 'associados:movimentar',
+    'associados:inscrever', 'associados:revisar-cadastro', 'associados:editar-vida-escoteira', 'associados:excluir', 'associados:configurar',
+    'controle:ver', 'controle:editar', 'controle:configurar', 'frequencia:ver', 'frequencia:lancar', 'frequencia:configurar',
+    'formacao:ver', 'formacao:editar', 'site:publicar-contagem', 'presenca:responder-por-outros',
     'acoes:ver', 'acoes:marcar-minhas', 'acoes:marcar-todas', 'acoes:criar', 'acoes:editar-acoes', 'acoes:editar-eventos',
     'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
     'espacos:reservar-para-todos', 'espacos:confirmar-reservas', 'espacos:configurar',
@@ -28364,19 +28383,6 @@ grant execute on function public.admin_set_permissions(uuid, uuid, text[], text[
 
 -- `associados:ver-minha-secao`: os jovens ativos das seções em que a pessoa é escotista hoje, e os familiares deles.
 -- Só leitura das fichas; frequência e controle de dados têm permissão própria.
-create function public.my_section_associate_ids() returns uuid[]
-language sql stable security definer set search_path to ''
-as $$
-  select coalesce(array_agg(distinct a.id), '{}')
-  from public.memberships m
-  join public.associates me on me.id = m.associate_id and me.active
-  join public.associate_functions f on f.associate_id = me.id and f.kind = 'escotista'
-    and (f.started_on is null or f.started_on <= (now() at time zone 'America/Sao_Paulo')::date)
-    and (f.ended_on is null or f.ended_on >= (now() at time zone 'America/Sao_Paulo')::date)
-  join public.associates a on a.section_id = f.section_id and a.group_id = m.group_id
-    and a.active and a.branch <> 'adulto' and a.deletion_due_on is null
-  where m.user_id = auth.uid() and public.has_permission(m.group_id, 'associados:ver-minha-secao');
-$$;
 create function public.my_section_relative_ids() returns uuid[]
 language sql stable security definer set search_path to ''
 as $$

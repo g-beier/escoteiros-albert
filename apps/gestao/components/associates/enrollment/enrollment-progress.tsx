@@ -301,8 +301,9 @@ export function EnrollmentProgress({
               />
               {!canEditControl && current.checks.some((c) => c.control) && (
                 <p className="m-0 text-xs text-muted-foreground">
-                  Quem atualiza o Controle de dados é {editors.length ? editors.join(", ") : "um Editor do Associados"};
-                  aqui fica o registro do que foi feito.
+                  Quem atualiza o Controle de dados é{" "}
+                  {editors.length ? editors.join(", ") : "quem tem permissão no Controle de dados"}; aqui fica o
+                  registro do que foi feito.
                 </p>
               )}
             </StepBody>

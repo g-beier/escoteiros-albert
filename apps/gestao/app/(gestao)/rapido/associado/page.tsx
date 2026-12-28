@@ -14,7 +14,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function QuickAssociate() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canWrite) redirect("/rapido");
+  if (!member.can("associados:editar-cadastro")) redirect("/rapido");
   const catalog = await sections.catalog(member.db, member.groupId);
   return (
     <div className="shell">

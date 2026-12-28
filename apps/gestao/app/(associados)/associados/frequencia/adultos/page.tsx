@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody } from "@geas/ui";
 import { SectionCard } from "@geas/ui/components/section-card";
@@ -20,18 +21,19 @@ import * as sectionsData from "@/lib/server/associates/sections";
 import { pageSession } from "@/lib/server/session";
 
 /**
- * Frequência dos adultos (071): colunas = lançamentos do Editor (data + rótulo, vários na mesma data), linhas =
+ * Frequência dos adultos (071): colunas = lançamentos (data + rótulo, vários na mesma data), linhas =
  * escotistas por seção e os demais adultos pela primeira área das Ações; percentual SIM / (SIM + NÃO) no ano.
  */
 export default async function AdultAttendancePage({ searchParams }: { searchParams: Promise<AttendanceSearch> }) {
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("frequencia:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const year = attendanceYear(search, today);
 
-  const canEdit = member.associates.canReview;
+  const canEdit = member.can("frequencia:lancar");
   const [catalog, people, functions, data, settings, events] = await Promise.all([
     sectionsData.catalog(db, groupId),
     attendance.histories(db, groupId),
@@ -78,6 +80,7 @@ export default async function AdultAttendancePage({ searchParams }: { searchPara
       <PageBody>
         <AttendanceHeader
           current="adultos"
+          member={member}
           search={search}
           year={year}
           today={today}

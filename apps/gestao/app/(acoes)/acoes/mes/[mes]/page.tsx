@@ -207,8 +207,8 @@ export default async function MonthPage({
                   key={month}
                   rows={training}
                   month={month}
-                  canMark={member.associates.canReview}
-                  canOpenTraining={member.associates.canRead}
+                  canMark={member.can("formacao:editar")}
+                  canOpenTraining={member.can("formacao:ver")}
                   userId={member.user.id}
                 />
               ) : undefined

@@ -21,7 +21,7 @@ paths:
 
 ## Registro rápido (`/rapido`)
 
-- Phone screens shared by the modules: `PageBody width="compact"`, forms with `QUICK_FIELDS` (44px fields, 16px text). Each module's contributors see their actions; youth attendance is Associados Editor only.
+- Phone screens shared by the modules: `PageBody width="compact"`, forms with `QUICK_FIELDS` (44px fields, 16px text). Each module's contributors see their actions; youth attendance needs `frequencia:lancar`.
 - Everything enters for real and stays `para_revisar`; each module reviews in its own list.
 - Quick entry has no rubrica: booked on root `1`/`2` by the sign, classified by the reviewer. Inventory writes only through `inventory_quick`.
 - Quick attendance: gesture thresholds in `lib/associates/swipe.ts`; `saveRollCall` writes only changes with each cell's `base` and refuses with `conflict` when the grid changed meanwhile.

@@ -31,7 +31,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
     seesNames ? listForPicker(member.db, member.groupId) : Promise.resolve([]),
     seesNames ? entryCatalogs(member.db, member.groupId) : Promise.resolve(null),
     // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
-    seesNames && member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
+    seesNames && member.can("associados:ver-lista") ? functionsData.list(member.db, member.groupId) : [],
   ]);
   const colorOf = personColors(functions, todayISO());
   const debtors = new Set(debts.map((d) => d.associateId));

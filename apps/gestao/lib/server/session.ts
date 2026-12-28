@@ -1,3 +1,4 @@
+import { canOpenAssociates } from "@/lib/associates/access";
 import { canOpenFinance } from "@/lib/finance/access";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -128,7 +129,7 @@ export type ModuleAccess = { financeiro: boolean; inventario: boolean; associado
 export const moduleAccess = (member: Member | null): ModuleAccess => ({
   financeiro: member ? canOpenFinance(member) : false,
   inventario: member?.inventory.canRead ?? false,
-  associados: member?.associates.canRead ?? false,
+  associados: member ? canOpenAssociates(member) : false,
   acoes: member?.can("acoes:ver") ?? false,
 });
 
@@ -155,9 +156,6 @@ async function allowed(test: (member: Member) => boolean, denied: string): Promi
   return test(member) ? member : { error: denied };
 }
 
-/** Associados: quem vê o módulo (relatórios). */
-export const associatesReaderOrError = (denied = "Sem acesso ao Associados.") =>
-  allowed((m) => m.associates.canRead, denied);
 /** Inventário: quem vê o módulo (PDF de conferência). */
 export const inventoryReaderOrError = (denied = "Sem acesso ao Inventário.") =>
   allowed((m) => m.inventory.canRead, denied);
@@ -167,18 +165,6 @@ export const inventoryWriterOrError = (denied = "Sem permissão para esta altera
 /** Inventário, Editor ou mais: revisão, divisões, famílias e contagens. */
 export const inventoryEditorOrError = (denied = "Só Editores do Inventário podem fazer esta alteração.") =>
   allowed((m) => m.inventory.canReview, denied);
-/** Associados, Colaborador ou mais: cadastro, funções, passagens, controle e responsáveis. */
-export const associatesWriterOrError = (denied = "Sem permissão para esta alteração.") =>
-  allowed((m) => m.associates.canWrite, denied);
-/** Marca o Controle de dados. */
-export const controlEditorOrError = (denied = "Sem permissão para alterar o controle de dados.") =>
-  allowed((m) => m.can("controle:editar"), denied);
-/** Associados, Editor ou mais: revisão, seções, itens de controle e importação. */
-export const associatesEditorOrError = (denied = "Só Editores do Associados podem fazer esta alteração.") =>
-  allowed((m) => m.associates.canReview, denied);
-/** Associados, Administrador: contagem publicada no site. */
-export const associatesAdminOrError = (denied = "Só o Administrador do Associados publica a contagem.") =>
-  allowed((m) => m.associates.canAdmin, denied);
 /** Quem tem a permissão. */
 export const permissionOrError = (permission: Permission, denied = "Você não tem permissão para esta alteração.") =>
   allowed((m) => m.can(permission), denied);
@@ -199,41 +185,16 @@ async function required(guard: Promise<Guard>): Promise<Member> {
   return member;
 }
 
-export const requireAssociatesEditor = (denied?: string) => required(associatesEditorOrError(denied));
-export const requireAssociatesWriter = (denied?: string) => required(associatesWriterOrError(denied));
 export const requireUsersAdmin = () => required(usersAdminOrError());
 
-/**
- * Nomes (apelido, senão o nome) de quem é Editor ou Administrador de um módulo e tem o acesso ligado a um associado:
- * a quem pedir, por exemplo, para conferir a tesouraria ou marcar os acessos removidos. Só os associados que quem
- * pergunta pode ler (RLS do Associados); quem não tem associado ligado fica de fora.
- */
-export async function moduleEditorNames(db: Db, groupId: string, module: RoleModule): Promise<string[]> {
-  const column = {
-    finance: "finance_role",
-    inventory: "inventory_role",
-    associates: "associates_role",
-    tasks: "tasks_role",
-  }[module];
-  const list = await rows<{ name: string; nickname: string | null }>(
-    db,
-    (sql) => sql`
-    select a.name, a.nickname
-    from public.memberships m join public.associates a on a.id = m.associate_id
-    where m.group_id = ${groupId} and m.${sql(column)}::text in ('editor', 'admin') and a.active
-    order by a.name`,
-  );
-  return [...new Set(list.map((row) => shortPersonName(row.name, row.nickname)))];
-}
-
-/** Nomes (curtos) de quem tem a permissão, para dizer a quem pedir o passo que falta. */
+/** Nomes (curtos) de quem tem a permissão, para dizer a quem pedir o passo que falta; só para quem vê a lista. */
 export async function permissionHolderNames(db: Db, groupId: string, permission: Permission): Promise<string[]> {
   const list = await rows<{ name: string; nickname: string | null }>(
     db,
     (sql) => sql`
     select a.name, a.nickname
     from public.membership_permissions p join public.memberships m on m.group_id = p.group_id and m.user_id = p.user_id
-      join public.associates a on a.id = m.associate_id
+      join public.associate_rows a on a.id = m.associate_id
     where p.group_id = ${groupId} and p.permission = ${permission} and a.active
     order by a.name`,
   );

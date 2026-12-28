@@ -3,6 +3,7 @@
 
 import { FILL_COLOR_HEX, NO_COLOR, PERSON_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { MONTHS_SHORT } from "@/lib/format";
+import type { Permission } from "@/lib/permissions";
 import { isFunctionActive, type AssociateFunction, type FunctionKind } from "./controls";
 import type { ScoutBranch } from "./model";
 
@@ -15,6 +16,8 @@ export type ReportInfo = {
   description: string;
   /** Bloco no diálogo de relatórios. */
   group: ReportGroup;
+  /** Quem pode gerar. */
+  permission: Permission;
 };
 
 /** Blocos do diálogo de relatórios, nesta ordem. */
@@ -26,6 +29,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-10",
     group: "Cadastro",
+    permission: "associados:ver-fichas",
     number: "10",
     title: "Lista simples de efetivo",
     description:
@@ -34,6 +38,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-13",
     group: "Cadastro",
+    permission: "associados:ver-fichas",
     number: "13",
     title: "Controle de idade dos jovens",
     description: "Jovens de cada seção por ordem de idade, com o período de transição de ramo.",
@@ -41,6 +46,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-14a",
     group: "Cadastro",
+    permission: "associados:ver-fichas",
     number: "14a",
     title: "Datas de promessa",
     description: "Datas de promessa dos associados, organizadas por mês.",
@@ -48,6 +54,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-14b",
     group: "Cadastro",
+    permission: "associados:ver-fichas",
     number: "14b",
     title: "Vida escoteira",
     description: "Contagem dos anos de atividade para a entrega das estrelas.",
@@ -55,6 +62,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-22",
     group: "Controle de dados",
+    permission: "controle:ver",
     number: "22",
     title: "Controle de dados",
     description: "Controle do fluxo de dados pessoais dos associados do grupo.",
@@ -62,6 +70,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "pendencias",
     group: "Controle de dados",
+    permission: "controle:ver",
     number: null,
     title: "Relatório de pendências",
     description:
@@ -70,6 +79,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "frequencia-jovens",
     group: "Frequência",
+    permission: "frequencia:ver",
     number: "12",
     title: "Controle de frequência dos jovens",
     description: "Controle de frequência nos sábados de atividade previstos.",
@@ -77,6 +87,7 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "frequencia-adultos",
     group: "Frequência",
+    permission: "frequencia:ver",
     number: "45",
     title: "Controle de frequência de adultos",
     description: "Controle de frequência dos adultos, nos termos do Regulamento de Grupo.",
@@ -84,12 +95,17 @@ export const REPORTS: ReportInfo[] = [
   {
     slug: "doc-19",
     group: "Formação",
+    permission: "formacao:ver",
     number: "19",
     title: "Plano de formação de adultos",
     description:
       "Situação formativa e necessidades por APF, previsão de cursos e ações do ano e investimento, com o custeio.",
   },
 ];
+
+/** Relatórios que a pessoa pode gerar (slugs), para o diálogo. */
+export const permittedReports = ({ can }: { can: (permission: Permission) => boolean }) =>
+  REPORTS.filter((report) => can(report.permission)).map((report) => report.slug);
 
 export const reportBySlug = (slug: string) => REPORTS.find((report) => report.slug === slug) ?? null;
 

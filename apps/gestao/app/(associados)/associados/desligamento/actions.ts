@@ -8,11 +8,11 @@ import { dateBR } from "@/lib/format";
 import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import { latestEntry } from "@/lib/server/associates/leaving";
-import { associatesEditorOrError, associatesWriterOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 import { date, ids, notes } from "../form-data";
 
-// Assistente de desligamento (/associados/desligamento): grava a saída (uma pessoa: Colaborador+, pela função de
-// sempre; várias: Editor, numa transação só) e marca cada acesso removido (Editor, situação do item de controle).
+// Assistente de desligamento (/associados/desligamento): grava a saída (uma pessoa: `associados:movimentar`; várias: também
+// `associados:revisar-cadastro`, numa transação só) e marca cada acesso removido (`controle:editar`).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,23 +28,24 @@ const revalidate = () => {
  */
 export async function leaveAssociates(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const people = ids(formData, "associateId");
-  const guard =
-    people.length > 1
-      ? () => associatesEditorOrError("Desligar vários de uma vez é para o Editor do Associados.")
-      : () => associatesWriterOrError();
-  return runAction(guard, async ({ db, groupId }) => {
-    if (!people.length) throw new InputError("Escolha quem desligar.");
-    const day = date(formData, "date", "a data do desligamento", true);
-    if (day > todayISO()) throw new InputError("A data do desligamento não pode ser futura.", "date");
-    const entry = await latestEntry(db, groupId, people);
-    if (entry && day < entry)
-      throw new InputError(`O desligamento não pode ser antes da última entrada (${dateBR(entry)}).`, "date");
-    const reason = notes(formData, "reason", 120, "Motivo");
-    if (people.length === 1) await associates.leave(db, people[0]!, day, reason);
-    else await associates.bulkEdit(db, groupId, people, { operation: "leave", date: day, reason });
-    revalidate();
-    return {};
-  });
+  return runAction(
+    () => permissionOrError("associados:movimentar"),
+    async ({ db, groupId, can }) => {
+      if (people.length > 1 && !can("associados:revisar-cadastro"))
+        throw new InputError("Desligar vários de uma vez é para quem revisa cadastros. Desligue um por vez.");
+      if (!people.length) throw new InputError("Escolha quem desligar.");
+      const day = date(formData, "date", "a data do desligamento", true);
+      if (day > todayISO()) throw new InputError("A data do desligamento não pode ser futura.", "date");
+      const entry = await latestEntry(db, groupId, people);
+      if (entry && day < entry)
+        throw new InputError(`O desligamento não pode ser antes da última entrada (${dateBR(entry)}).`, "date");
+      const reason = notes(formData, "reason", 120, "Motivo");
+      if (people.length === 1) await associates.leave(db, people[0]!, day, reason);
+      else await associates.bulkEdit(db, groupId, people, { operation: "leave", date: day, reason });
+      revalidate();
+      return {};
+    },
+  );
 }
 
 /** Um acesso de uma pessoa, no passo "Remover acessos". */
@@ -64,7 +65,7 @@ export type AccessMark = {
  */
 export async function setAccessesRemoved(marks: AccessMark[], removed: boolean): Promise<ActionResult> {
   return runAction(
-    () => associatesEditorOrError("Marcar acessos removidos é para o Editor do Associados."),
+    () => permissionOrError("controle:editar", "Você não tem permissão para marcar acessos removidos."),
     async ({ db }) => {
       if (!Array.isArray(marks) || !marks.length || marks.length > 500)
         throw new InputError("Registro inválido. Recarregue a página.");

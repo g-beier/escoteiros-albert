@@ -7,11 +7,11 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { pageSession } from "@/lib/server/session";
 import { associatesPublication } from "@/lib/server/site";
 
-/** Configurações › Site: contagem de associados na página Transparência. Editor vê; só o Administrador muda. */
+/** Configurações › Site: contagem de associados na página Transparência. */
 export default async function SiteSettingsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canReview) notFound();
+  if (!member.can("site:publicar-contagem")) notFound();
   const publication = await associatesPublication(member.db, member.groupId);
   return (
     <div className="shell">
@@ -19,10 +19,10 @@ export default async function SiteSettingsPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="site" canReview />}
+          tabs={<SettingsTabs current="site" member={member} />}
           crumbs={settingsCrumbs("site")}
         />
-        <AssociatesPublicationForm {...publication} canEdit={member.associates.canAdmin} />
+        <AssociatesPublicationForm {...publication} />
       </PageBody>
     </div>
   );

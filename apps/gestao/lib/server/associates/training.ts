@@ -43,7 +43,7 @@ export async function adults(db: Db, groupId: string, today: string): Promise<Tr
               and (f.ended_on is null or f.ended_on > ${today})) as acting,
             p.associate_id is not null as registered, p.advisor_id, p.notes,
             coalesce(p.updated_at::text, '') as version
-          from public.associates a left join public.training_profiles p on p.associate_id = a.id
+          from public.associate_profile_rows a left join public.training_profiles p on p.associate_id = a.id
           where a.group_id = ${groupId} and a.branch = 'adulto' order by a.name limit 10000`,
       sql`select associate_id, line, branch, completed, course from public.training_lines
           where group_id = ${groupId} order by position limit 100000`,

@@ -77,8 +77,7 @@ export async function associatesPublication(db: Db, groupId: string) {
     db,
     (sql) => sql`
       select coalesce((select associates_count from public.site_publication where group_id = ${groupId}), false) as enabled,
-        (count(*) filter (where branch <> 'adulto'))::int as youth, (count(*) filter (where branch = 'adulto'))::int as adults
-      from public.associates where group_id = ${groupId} and active`,
+        youth, adults from public.associates_publication_counts(${groupId})`,
   );
   return row ?? { enabled: false, youth: 0, adults: 0 };
 }

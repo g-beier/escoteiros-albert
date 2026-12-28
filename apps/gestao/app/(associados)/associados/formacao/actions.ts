@@ -14,10 +14,10 @@ import {
 } from "@/lib/associates/training";
 import { parseMoneyToCents } from "@/lib/money";
 import * as training from "@/lib/server/associates/training";
-import { associatesEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 import { id, ids, notes, optionalId, text } from "../form-data";
 
-// Plano de formação (Doc 19): só o Editor do Associados grava; as regras ficam nas funções SQL training_*.
+// Plano de formação (Doc 19): só quem tem `formacao:editar` grava; as regras ficam nas funções SQL training_*.
 
 function revalidate() {
   revalidatePath("/associados", "layout");
@@ -75,58 +75,70 @@ function readNeeds(data: FormData): training.NeedInput[] {
 }
 
 export async function saveTrainingAdult(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    const associateId = optionalId(formData, "associateId");
-    if (!associateId) throw new InputError("Escolha o adulto.", "associateId");
-    await training.saveAdult(db, associateId, {
-      advisorId: optionalId(formData, "advisorId"),
-      notes: notes(formData, "notes", 500, "Observação"),
-      lines: readLines(formData),
-      needs: readNeeds(formData),
-      version: text(formData, "version"),
-    });
-    revalidate();
-    return "Plano de formação salvo.";
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const associateId = optionalId(formData, "associateId");
+      if (!associateId) throw new InputError("Escolha o adulto.", "associateId");
+      await training.saveAdult(db, associateId, {
+        advisorId: optionalId(formData, "advisorId"),
+        notes: notes(formData, "notes", 500, "Observação"),
+        lines: readLines(formData),
+        needs: readNeeds(formData),
+        version: text(formData, "version"),
+      });
+      revalidate();
+      return "Plano de formação salvo.";
+    },
+  );
 }
 
 export async function removeTrainingAdult(associateId: string): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    const data = new FormData();
-    data.set("associateId", associateId);
-    await training.removeAdult(db, id(data, "associateId"));
-    revalidate();
-    return { success: "Registros do plano apagados.", tone: "neutral" };
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const data = new FormData();
+      data.set("associateId", associateId);
+      await training.removeAdult(db, id(data, "associateId"));
+      revalidate();
+      return { success: "Registros do plano apagados.", tone: "neutral" };
+    },
+  );
 }
 
 /** Não realizado, com o motivo (as outras situações são as caixas, em `markTraining`). */
 export async function setTrainingNotDone(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    const reason = notes(formData, "reason", 300, "Motivo");
-    if (!reason) throw new InputError("Informe por que não foi realizado.", "reason");
-    await training.setStatus(db, {
-      eventId: id(formData, "eventId"),
-      associateId: id(formData, "associateId"),
-      status: "nao_realizado",
-      reason,
-    });
-    revalidate();
-    return { success: "Situação salva.", tone: "neutral" };
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const reason = notes(formData, "reason", 300, "Motivo");
+      if (!reason) throw new InputError("Informe por que não foi realizado.", "reason");
+      await training.setStatus(db, {
+        eventId: id(formData, "eventId"),
+        associateId: id(formData, "associateId"),
+        status: "nao_realizado",
+        reason,
+      });
+      revalidate();
+      return { success: "Situação salva.", tone: "neutral" };
+    },
+  );
 }
 
 export async function setTrainingFunded(formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    await training.setFunded(
-      db,
-      id(formData, "eventId"),
-      id(formData, "associateId"),
-      text(formData, "funded") === "on",
-    );
-    revalidate();
-    return { success: "Custeio salvo.", tone: "neutral" };
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      await training.setFunded(
+        db,
+        id(formData, "eventId"),
+        id(formData, "associateId"),
+        text(formData, "funded") === "on",
+      );
+      revalidate();
+      return { success: "Custeio salvo.", tone: "neutral" };
+    },
+  );
 }
 
 /**
@@ -138,30 +150,33 @@ export async function markTraining(
   formData: FormData,
 ): Promise<ActionResult & { conflict?: boolean }> {
   let conflict = false;
-  const result = await runAction(associatesEditorOrError, async ({ db }) => {
-    const kind = MARK_KINDS.find((k) => k === text(formData, "kind"));
-    if (!kind) throw new InputError("Marca inválida. Recarregue a página.");
-    const mark: TrainingMark = {
-      kind,
-      associateId: id(formData, "associateId"),
-      eventId: kind === "curso" ? id(formData, "eventId") : "",
-      needId: kind === "curso" ? "" : id(formData, "needId"),
-      value: text(formData, "value"),
-      base: text(formData, "base"),
-    };
-    const done = { success: "Marcado.", tone: "neutral" as const };
-    if (text(formData, "force") !== "1") {
-      const decision = markDecision(mark, await training.currentMark(db, mark));
-      if (decision === "conflito") conflict = true;
-      if (decision !== "gravar") {
-        revalidate();
-        return conflict ? { error: "Esta linha mudou desde que você abriu a tela." } : done;
+  const result = await runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const kind = MARK_KINDS.find((k) => k === text(formData, "kind"));
+      if (!kind) throw new InputError("Marca inválida. Recarregue a página.");
+      const mark: TrainingMark = {
+        kind,
+        associateId: id(formData, "associateId"),
+        eventId: kind === "curso" ? id(formData, "eventId") : "",
+        needId: kind === "curso" ? "" : id(formData, "needId"),
+        value: text(formData, "value"),
+        base: text(formData, "base"),
+      };
+      const done = { success: "Marcado.", tone: "neutral" as const };
+      if (text(formData, "force") !== "1") {
+        const decision = markDecision(mark, await training.currentMark(db, mark));
+        if (decision === "conflito") conflict = true;
+        if (decision !== "gravar") {
+          revalidate();
+          return conflict ? { error: "Esta linha mudou desde que você abriu a tela." } : done;
+        }
       }
-    }
-    await training.setMark(db, mark);
-    revalidate();
-    return done;
-  });
+      await training.setMark(db, mark);
+      revalidate();
+      return done;
+    },
+  );
   return conflict ? { ...result, conflict } : result;
 }
 
@@ -174,30 +189,39 @@ function month(value: string): string | null {
 
 /** Os cursos que atendem a uma necessidade e o mês em que acompanhar. */
 export async function planTraining(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    await training.planNeed(db, id(formData, "needId"), ids(formData, "eventId"), month(text(formData, "month")));
-    revalidate();
-    return "Planejamento salvo.";
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      await training.planNeed(db, id(formData, "needId"), ids(formData, "eventId"), month(text(formData, "month")));
+      revalidate();
+      return "Planejamento salvo.";
+    },
+  );
 }
 
 /** "Está certo assim": tira o aviso de inscrição de um curso escolhido (`needId` repetido). */
 export async function acceptTrainingIssue(formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    const eventId = id(formData, "eventId");
-    for (const needId of ids(formData, "needId")) await training.reviewNeed(db, needId, eventId);
-    revalidate();
-    return { success: "Aviso conferido.", tone: "neutral" };
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const eventId = id(formData, "eventId");
+      for (const needId of ids(formData, "needId")) await training.reviewNeed(db, needId, eventId);
+      revalidate();
+      return { success: "Aviso conferido.", tone: "neutral" };
+    },
+  );
 }
 
 export async function saveTrainingPrice(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(associatesEditorOrError, async ({ db }) => {
-    const value = text(formData, "price");
-    const cents = value ? parseMoneyToCents(value) : null;
-    if (value && (cents === null || cents < 0)) throw new InputError("Confira o valor.", "price");
-    await training.setPrice(db, id(formData, "eventId"), cents);
-    revalidate();
-    return "Valor salvo.";
-  });
+  return runAction(
+    () => permissionOrError("formacao:editar"),
+    async ({ db }) => {
+      const value = text(formData, "price");
+      const cents = value ? parseMoneyToCents(value) : null;
+      if (value && (cents === null || cents < 0)) throw new InputError("Confira o valor.", "price");
+      await training.setPrice(db, id(formData, "eventId"), cents);
+      revalidate();
+      return "Valor salvo.";
+    },
+  );
 }

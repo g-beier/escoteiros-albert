@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { SectionCard } from "@geas/ui/components/section-card";
@@ -15,6 +16,7 @@ export default async function TrainingInvestmentPage({ searchParams }: { searchP
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("formacao:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const year = trainingYearOf(search.ano, today);
@@ -34,6 +36,7 @@ export default async function TrainingInvestmentPage({ searchParams }: { searchP
       <PageBody>
         <TrainingHeader
           current="investimento"
+          member={member}
           year={year}
           today={today}
           search={search}
@@ -45,7 +48,7 @@ export default async function TrainingInvestmentPage({ searchParams }: { searchP
         />
         <SectionCard aria-label={`Investimento em ${year}`}>
           {data.courses.length ? (
-            <InvestmentTable data={data} checks={checks} year={year} canEdit={member.associates.canReview} />
+            <InvestmentTable data={data} checks={checks} year={year} canEdit={member.can("formacao:editar")} />
           ) : (
             <EmptyState
               title={`Nenhum curso em ${year}.`}

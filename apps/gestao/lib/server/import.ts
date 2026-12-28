@@ -1,3 +1,4 @@
+import { canExportAssociates, canImportAssociates } from "@/lib/associates/access";
 import { canExportFinance, canImportFinance } from "@/lib/finance/access";
 import type { ImportState, StateTaskEvent, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import * as taskCatalog from "@/lib/server/tasks/catalog";
@@ -728,7 +729,7 @@ export function canImport(member: Member, module: Module) {
       ? canImportFinance(member)
       : module === "acoes"
         ? IMPORT_TASKS.every(member.can)
-        : member.associates.canReview;
+        : canImportAssociates(member);
 }
 
 /** Baixar é permissão à parte de ver: o arquivo sai do Gestão com tudo o que a pessoa lê, dados de menores inclusive. */
@@ -740,5 +741,5 @@ export function canExport(member: Member, module: Module) {
       ? canExportFinance(member)
       : module === "acoes"
         ? member.can("acoes:ver")
-        : member.associates.canRead;
+        : canExportAssociates(member);
 }

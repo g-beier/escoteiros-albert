@@ -1,6 +1,6 @@
 # Permissões por escopo: proposta
 
-Situação: aprovada em 2026-12-27, etapas 1 a 4 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
+Situação: aprovada em 2026-12-27, etapas 1 a 5 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
 
 O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
@@ -256,7 +256,13 @@ Cada etapa deixa o app funcionando.
    - Pendências no desligamento pedem `mensalidades:ver` e `dividas:ver-nomes`; sem elas, a tela diz a quem perguntar.
    - Histórico do Financeiro pede revisar ou configurar, mais ver lançamentos, mensalidades e quem deve (até `historico:ver`, na etapa 6).
    - Importar as planilhas do Financeiro pede `editar-em-lote`, `configurar`, `mensalidades:editar`, `mensalidades:configurar` e `dividas:editar`; baixar os CSV pede ver lançamentos, mensalidades e quem deve.
-5. **Associados, controle, frequência e formação.** Inclui a leitura por seção.
+5. **Associados, controle, frequência e formação (feita).** Menu, abas, relatórios e telas mostram só o permitido.
+   - Quem só vê a lista recebe nome, ramo, seção, equipe, função, apelido, registro (com o prazo do provisório) e situação; o banco deixa nascimento, promessa, observações e revisão em branco. A ficha abre reduzida.
+   - `associados:ver-minha-secao` abre o módulo como "Minha seção", só com os jovens dela e só para leitura.
+   - A formação traz o nome dos adultos, sem a lista. O controle traz os responsáveis dos jovens. A frequência traz entrada e saída.
+   - Desligar vários pede `movimentar` e `revisar-cadastro`; marcar acesso removido pede `controle:editar`, não mais Editor. Padronizar uma coluna pede `controle:configurar`. Corrigir a data de entrada pede `revisar-cadastro`.
+   - Histórico do Associados pede revisar ou configurar, mais ver fichas, controle, frequência e formação (até `historico:ver`, na etapa 6).
+   - Importar pede revisar, movimentar, configurar, vida escoteira, e mudar e configurar controle e frequência; baixar os CSV pede ver fichas, controle e frequência.
 6. **Inventário, histórico, exportação, importação e site.**
 7. **Limpeza.** Saem os níveis, as colunas `*_role` e os textos que falam em Consulta, Colaborador e Editor.
 

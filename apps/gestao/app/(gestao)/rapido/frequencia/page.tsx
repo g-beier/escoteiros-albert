@@ -25,7 +25,7 @@ function lastSaturday(today: string) {
 
 /**
  * Frequência pelo registro rápido (071): uma seção e um sábado por vez, a chamada em caixas de marcar. Para quem lança
- * a frequência (Editor do Associados). `?secao=` e `?sabado=` escolhem; abre no último sábado.
+ * a frequência. `?secao=` e `?sabado=` escolhem; abre no último sábado.
  */
 export default async function QuickAttendancePage({
   searchParams,
@@ -35,7 +35,7 @@ export default async function QuickAttendancePage({
   const { secao, sabado } = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canReview) redirect("/rapido");
+  if (!member.can("frequencia:lancar")) redirect("/rapido");
   const { db, groupId } = member;
   const today = todayISO();
   const latest = lastSaturday(today);

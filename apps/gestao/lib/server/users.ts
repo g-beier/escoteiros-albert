@@ -35,7 +35,7 @@ export async function linkableAssociates(db: Db, groupId: string): Promise<{ val
   const adults = await rows<{ id: string; name: string; active: boolean }>(
     db,
     (sql) => sql`
-    select id, name, active from public.associates where group_id = ${groupId} and branch = 'adulto' order by active desc, name`,
+    select id, name, active from public.associate_rows where group_id = ${groupId} and branch = 'adulto' order by active desc, name`,
   );
   return adults.map((a) => ({
     value: a.id,

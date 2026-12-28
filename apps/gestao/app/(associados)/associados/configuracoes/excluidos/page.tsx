@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/associates/app-header";
 import { QuarantineList } from "@/components/associates/quarantine-list";
@@ -8,11 +8,11 @@ import { DELETION_DAYS, todayISO } from "@/lib/associates/model";
 import * as associates from "@/lib/server/associates/associates";
 import { pageSession } from "@/lib/server/session";
 
-/** Associados em quarentena (018): pedidos de exclusão ainda reversíveis. Só Editor do Associados. */
+/** Associados em quarentena (018): pedidos de exclusão ainda reversíveis. */
 export default async function DeletedAssociatesPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canReview) redirect("/associados/configuracoes/secoes");
+  if (!member.can("associados:excluir")) notFound();
   const list = await associates.quarantine(member.db, member.groupId);
 
   return (
@@ -21,7 +21,7 @@ export default async function DeletedAssociatesPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="excluidos" canReview />}
+          tabs={<SettingsTabs current="excluidos" member={member} />}
           crumbs={settingsCrumbs("excluidos")}
           description={`Cadastros com exclusão pedida: não aparecem em nenhuma tela e são apagados de vez ${DELETION_DAYS} dias depois do pedido, com funções, controle e vida escoteira. Até lá, dá para restaurar.`}
         />

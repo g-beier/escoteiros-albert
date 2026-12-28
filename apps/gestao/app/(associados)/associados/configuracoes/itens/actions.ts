@@ -13,13 +13,13 @@ import {
   type ItemAudience,
 } from "@/lib/associates/controls";
 import * as controls from "@/lib/server/associates/controls";
-import { associatesEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 import { id, text } from "../../form-data";
 
 // Itens de controle (041): inativar mantém o histórico; excluir (2026-12-16) apaga o item com as situações registradas
 // nele. Nome único no grupo: conferido na função SQL.
 
-const editor = () => associatesEditorOrError("Sem permissão para configurar os itens de controle.");
+const editor = () => permissionOrError("controle:configurar", "Sem permissão para configurar os itens de controle.");
 
 function itemInput(data: FormData): controls.ItemInput {
   const name = text(data, "name");

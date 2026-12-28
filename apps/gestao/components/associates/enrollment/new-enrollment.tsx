@@ -126,7 +126,7 @@ export function NewEnrollmentWizard({
   relatives: Relative[];
   /** `controle:editar`: o Controle de dados é atualizado junto. */
   canEditControl: boolean;
-  /** Editores do Associados (para quem não é). */
+  /** Quem edita o Controle de dados (para quem não edita). */
   editors: string[];
 }) {
   const today = useToday(serverToday);
@@ -376,8 +376,8 @@ export function NewEnrollmentWizard({
                 <Alert>
                   <IconInfoCircle aria-hidden />
                   <AlertDescription>
-                    Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a um Editor para
-                    restaurá-lo em vez de cadastrar de novo.
+                    Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a quem exclui
+                    cadastros para restaurá-lo em vez de cadastrar de novo.
                   </AlertDescription>
                 </Alert>
               )}

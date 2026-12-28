@@ -5,7 +5,7 @@ module: associados
 order: 15
 ---
 
-O [**Controle de dados**](/associados/controle) mostra uma linha por pessoa e uma coluna por item, como ficha médica ou grupo de mensagens. Atualizam a situação o Colaborador, o Editor e o Administrador de Associados.
+O [**Controle de dados**](/associados/controle) mostra uma linha por pessoa e uma coluna por item, como ficha médica ou grupo de mensagens. Atualiza a situação quem tem a permissão de marcar o Controle de dados.
 
 O Gestão guarda só a **situação** do item. O documento e os dados pessoais continuam no Paxtu.
 
@@ -32,7 +32,7 @@ Quando a validade passa, o item aparece como **Desatualizado**. **Apagar situaç
 
 ## Preencher uma coluna inteira
 
-Só para Editor e Administrador. Use quando todos têm a mesma situação.
+Só para quem configura o Controle de dados. Use quando todos têm a mesma situação.
 
 1. Filtre as pessoas que devem mudar.
 2. Clique com o botão direito em uma célula da coluna e escolha **Padronizar coluna…**.
@@ -46,7 +46,7 @@ Clique em **Relatórios** e abra o PDF. As diretorias recolhidas na tela ficam f
 
 ## Mudar os itens acompanhados
 
-Só para Editor e Administrador, em [**Configurações › Itens de controle**](/associados/configuracoes/itens).
+Só para quem configura o Controle de dados, em [**Configurações › Itens de controle**](/associados/configuracoes/itens).
 
 1. Clique em **Novo item**.
 2. Preencha o **Nome**, a **Diretoria** e o **Tipo** e marque a quem ele se aplica.
