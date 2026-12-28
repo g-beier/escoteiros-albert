@@ -1,6 +1,14 @@
 import { formatCents } from "@/lib/format";
-import type { Movement } from "./model";
-import { CONDITION_LABELS, TRACKING_LABELS, WRITE_OFF_LABELS, type Condition, type Tracking } from "./vocabulary";
+import type { Movement, MovementListRow } from "./model";
+import {
+  CONDITION_LABELS,
+  MOVEMENT_LABELS,
+  TRACKING_LABELS,
+  WRITE_OFF_LABELS,
+  type Condition,
+  type MovementKind,
+  type Tracking,
+} from "./vocabulary";
 
 // Detalhe de um movimento (Movimentações e histórico do material): o que mudou, de → para, como nas condições.
 
@@ -120,4 +128,45 @@ export function signedQuantity(row: Pick<Movement, "kind" | "quantity" | "detail
   const change = row.kind === "ajuste" ? adjustment(row.details) : null;
   if (change) return change.delta > 0 ? `+${change.delta}` : change.delta < 0 ? `−${Math.abs(change.delta)}` : "0";
   return row.quantity == null ? null : String(row.quantity);
+}
+
+/** Etiqueta da peça; a de uma entrada recusada, que saiu do cadastro, fica nos detalhes. */
+export const movementUnit = (row: Pick<MovementListRow, "unit_id" | "lot_id" | "unit_label" | "details">) =>
+  row.unit_label ?? (!row.lot_id && typeof row.details.tag === "string" ? row.details.tag : null);
+
+/** "Correção de entrada", "Recusa de baixa": movimento gravado pela revisão de outro. */
+export function answerLabel(details: Record<string, unknown>): string | null {
+  const answers = details.answers as { kind?: MovementKind; outcome?: string } | undefined;
+  if (!answers?.kind) return null;
+  return `${answers.outcome === "recusada" ? "Recusa" : "Correção"} de ${MOVEMENT_LABELS[answers.kind].toLowerCase()}`;
+}
+
+/** O movimento numa frase: quantas, de onde para onde, condição, motivo da baixa, contagem antes e depois. */
+export function describeMovement(
+  row: Detailed &
+    Pick<
+      MovementListRow,
+      "quantity" | "from_location_id" | "to_location_id" | "item_location_id" | "unit_id" | "lot_id"
+    >,
+  pathOf: Map<string, string>,
+  /** Sem as unidades onde há uma coluna para elas. */
+  { units: withUnits = true } = {},
+): string {
+  const where = (id: string | null) => (id ? (pathOf.get(id) ?? "divisão removida") : null);
+  const units = withUnits && row.lot_id && row.quantity != null ? `${row.quantity} un. ` : "";
+  const lower = (value: Condition | null) => condition(value).toLowerCase();
+  switch (row.kind) {
+    case "entrada":
+      return `${units}em ${where(row.to_location_id)}${row.to_condition ? `, ${lower(row.to_condition)}` : ""}`;
+    case "transferencia":
+      return `${units}${units ? "de " : ""}${where(row.from_location_id)} → ${where(row.to_location_id)}`;
+    case "condicao":
+      return `${units}${lower(row.from_condition)} → ${lower(row.to_condition)}${row.item_location_id ? `, em ${where(row.item_location_id)}` : ""}`;
+    case "ajuste":
+      return `Contagem ${movementDetail(row) || "ajustada"}${row.item_location_id ? `, em ${where(row.item_location_id)}` : ""}`;
+    case "baixa":
+      return `${row.write_off_reason ? WRITE_OFF_LABELS[row.write_off_reason] : "Baixa"} ${units && `de ${units}`}${row.from_location_id ? `em ${where(row.from_location_id)}` : ""}`.trim();
+    case "edicao":
+      return movementDetail(row);
+  }
 }

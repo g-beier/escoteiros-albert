@@ -149,7 +149,7 @@ Nenhuma precisa de **Ver as Ações**.
 | **Configurar**                | Manter divisões e famílias, ordenar materiais e juntar cadastros repetidos.    | Ver o inventário |
 | **Definir preços da Lojinha** | Pôr materiais à venda e mudar o preço.                                         | Ver o inventário |
 
-- **Desfazer uma movimentação** pede **Revisar** e **Movimentar**, porque mexe no estoque.
+- **Corrigir ou recusar uma movimentação** pede **Revisar** e **Movimentar**, porque mexe no estoque.
 - O que vem do [registro pelo celular](registrar-pelo-celular.md) fica para revisar, mesmo de quem revisa.
 
 ## Gestão

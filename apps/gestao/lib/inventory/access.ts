@@ -42,8 +42,8 @@ export function permittedSettings({ can }: InventoryViewer): SettingsTab[] {
 /** Histórico do módulo (`can_read_audit`). */
 export const canReadInventoryHistory = ({ can }: InventoryViewer) => can("historico:ver") && can("inventario:ver");
 
-/** Desfazer uma movimentação por revisar mexe no estoque (`inventory_undo_review`). */
-export const canUndoMovement = ({ can }: InventoryViewer) =>
+/** Corrigir ou recusar uma movimentação por revisar mexe no estoque (`inventory_correct_movement`, `inventory_undo_review`). */
+export const canAnswerMovement = ({ can }: InventoryViewer) =>
   can("inventario:revisar-movimentacoes") && can("inventario:movimentar");
 
 /** Planilhas do Inventário (`can_import_inventory`): trocam o inventário inteiro, já revisado e com os preços. */

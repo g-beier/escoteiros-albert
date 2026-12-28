@@ -266,7 +266,7 @@ Cada etapa deixa o app funcionando.
    - Importar pede revisar, movimentar, configurar, vida escoteira, e mudar e configurar controle e frequência; baixar os CSV pede ver fichas, controle e frequência.
 6. **Inventário, histórico, exportação, importação e site (feita).** Todas as permissões do catálogo já se ajustam em `/usuarios/<id>`.
    - Movimentar, mudar o cadastro, revisar, configurar e definir preços da Lojinha são independentes nas telas, na edição em massa e no banco. Quem só define preços põe à venda sem movimentar nem mudar a ordem das variações.
-   - Desfazer uma movimentação pede revisar e movimentar. Converter em peças pede `editar-materiais`; juntar materiais pede `configurar`.
+   - Corrigir ou recusar uma movimentação pede revisar e movimentar. Converter em peças pede `editar-materiais`; juntar materiais pede `configurar`.
    - Configurações do Inventário deixou de abrir para quem só vê: divisões e famílias pedem `configurar`.
    - Histórico: `historico:ver` abre o dos módulos que a pessoa vê, sem pedir revisar ou configurar. O banco decide evento a evento:
 
