@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { financeHref } from "@/lib/finance/access";
 import { upperCaseName } from "@geas/ui/lib/text";
 import type { ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
@@ -29,18 +31,24 @@ export default async function FinanceSummary() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
-  const canEdit = member.finance.canWrite;
+  if (!member.can("financeiro:ver-resumo")) redirect(financeHref(member) ?? "/");
+  const canEdit = member.can("financeiro:lancar");
+  const configures = member.can("financeiro:configurar");
+  const seesEntries = member.can("financeiro:ver-lancamentos");
+  const seesFees = member.can("mensalidades:ver");
+  const seesDebts = member.can("dividas:ver");
+  const seesInvoices = seesEntries && member.can("recibos:ver");
   const year = currentYear();
   const today = todayInSaoPaulo();
 
   const [months, pendingDocs, accounts, recentRows, overdue, openDebts, invoiceGroups] = await Promise.all([
     home.yearMonths(db, groupId, year),
-    home.pendingDocuments(db, groupId),
+    seesEntries ? home.pendingDocuments(db, groupId) : 0,
     home.accountBalances(db, groupId, today),
-    home.recentEntries(db, groupId, today, { minimum: RECENT_SHOWN, limit: RECENT_SHOWN }),
+    seesEntries ? home.recentEntries(db, groupId, today, { minimum: RECENT_SHOWN, limit: RECENT_SHOWN }) : [],
     home.overdueFees(db, groupId, year),
-    home.openDebtTotals(db, groupId),
-    invoiceTotals(db, groupId, year),
+    seesDebts ? home.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
+    seesInvoices ? invoiceTotals(db, groupId, year) : [],
   ]);
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
@@ -81,18 +89,17 @@ export default async function FinanceSummary() {
                   : "Comece pelas contas do grupo (banco, caixa). Depois os lançamentos entram nelas e os totais do ano aparecem aqui."
               }
               action={
-                canEdit &&
-                (accounts.length ? (
-                  member.finance.canReview && (
-                    <Link href="/financeiro/extrato/importar" className={buttonVariants({ variant: "outline" })}>
-                      Importar extrato
-                    </Link>
-                  )
-                ) : (
-                  <Link href="/financeiro/configuracoes/contas" className={buttonVariants()}>
-                    Cadastrar conta
-                  </Link>
-                ))
+                accounts.length
+                  ? member.can("extrato:conciliar") && (
+                      <Link href="/financeiro/extrato/importar" className={buttonVariants({ variant: "outline" })}>
+                        Importar extrato
+                      </Link>
+                    )
+                  : configures && (
+                      <Link href="/financeiro/configuracoes/contas" className={buttonVariants()}>
+                        Cadastrar conta
+                      </Link>
+                    )
               }
             />
           </section>
@@ -113,13 +120,13 @@ export default async function FinanceSummary() {
                 label={`Receitas em ${year}`}
                 value={formatCents(income)}
                 swatch={<ChartSwatch series="income" />}
-                href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+                href={seesEntries ? `/financeiro/lancamentos/detalhamento?${yearRange}` : undefined}
               />
               <Figure
                 label={`Despesas em ${year}`}
                 value={formatCents(expense)}
                 swatch={<ChartSwatch series="expense" />}
-                href={`/financeiro/lancamentos/detalhamento?${yearRange}`}
+                href={seesEntries ? `/financeiro/lancamentos/detalhamento?${yearRange}` : undefined}
               />
             </ul>
             <div className="@container mt-6">
@@ -169,7 +176,7 @@ export default async function FinanceSummary() {
           {accounts.length === 0 ? (
             <p className="m-0 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               Nenhuma conta ativa.
-              {canEdit && !empty && (
+              {configures && !empty && (
                 <Link href="/financeiro/configuracoes/contas" className={buttonVariants({ variant: "outline" })}>
                   Cadastrar conta
                 </Link>
@@ -190,7 +197,11 @@ export default async function FinanceSummary() {
                     account.openingDate &&
                     `Saldo inicial em ${dateBR(account.openingDate)}`
                   }
-                  href={`/financeiro/lancamentos/movimentacoes?conta=${account.id}&de=${ALL_DATES}`}
+                  href={
+                    seesEntries
+                      ? `/financeiro/lancamentos/movimentacoes?conta=${account.id}&de=${ALL_DATES}`
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -207,10 +218,10 @@ export default async function FinanceSummary() {
                   : "Nenhuma"
               }
               quiet={overdue.length === 0}
-              href="/financeiro/mensalidades/controle?atrasados=1"
-              count={overdue.length}
+              href={seesFees ? "/financeiro/mensalidades/controle?atrasados=1" : undefined}
+              count={seesFees ? overdue.length : 0}
             >
-              {overdue.slice(0, PENDING_SHOWN).map(({ associate, overdue: count }) => (
+              {(seesFees ? overdue : []).slice(0, PENDING_SHOWN).map(({ associate, overdue: count }) => (
                 <PendingRow
                   key={associate.id}
                   href={
@@ -223,44 +234,50 @@ export default async function FinanceSummary() {
                 />
               ))}
             </Figure>
-            <Figure
-              label="Valores em aberto"
-              value={openDebts.openCents > 0 ? formatCents(openDebts.openCents) : "Nenhum"}
-              quiet={openDebts.openCents === 0}
-              detail={
-                openDebts.debtors > 0 && `${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`
-              }
-              href="/financeiro/mensalidades/devedores"
-            />
-            <Figure
-              label="Documentos pendentes"
-              value={pendingDocs > 0 ? String(pendingDocs) : "Nenhum"}
-              quiet={pendingDocs === 0}
-              detail={pendingDocs > 0 && "Lançamentos sem documento na pasta"}
-              href={
-                pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined
-              }
-            />
-            <Figure
-              label="Notas fiscais pendentes"
-              value={pendingInvoiceGroups.length > 0 ? formatCents(pendingInvoiceCents) : "Nenhuma"}
-              quiet={pendingInvoiceGroups.length === 0}
-              count={pendingInvoiceGroups.length}
-              href={`/financeiro/comprovantes?ano=${year}`}
-            >
-              {pendingInvoiceGroups.slice(0, PENDING_SHOWN).map((row) => (
-                <PendingRow
-                  key={`${row.month}:${row.scopeId}`}
-                  href={`/financeiro/comprovantes?ano=${year}#nota-${row.month}-${row.scopeId}`}
-                  label={`${MONTHS[Number(row.month.slice(5, 7)) - 1].slice(0, 3)} · ${row.label}`}
-                  value={formatCents(row.pendingCents)}
-                />
-              ))}
-            </Figure>
+            {seesDebts && (
+              <Figure
+                label="Valores em aberto"
+                value={openDebts.openCents > 0 ? formatCents(openDebts.openCents) : "Nenhum"}
+                quiet={openDebts.openCents === 0}
+                detail={
+                  openDebts.debtors > 0 && `${openDebts.debtors} ${openDebts.debtors === 1 ? "devedor" : "devedores"}`
+                }
+                href="/financeiro/mensalidades/devedores"
+              />
+            )}
+            {seesEntries && (
+              <Figure
+                label="Documentos pendentes"
+                value={pendingDocs > 0 ? String(pendingDocs) : "Nenhum"}
+                quiet={pendingDocs === 0}
+                detail={pendingDocs > 0 && "Lançamentos sem documento na pasta"}
+                href={
+                  pendingDocs > 0 ? `/financeiro/lancamentos/movimentacoes?pasta=pendente&de=${ALL_DATES}` : undefined
+                }
+              />
+            )}
+            {seesInvoices && (
+              <Figure
+                label="Notas fiscais pendentes"
+                value={pendingInvoiceGroups.length > 0 ? formatCents(pendingInvoiceCents) : "Nenhuma"}
+                quiet={pendingInvoiceGroups.length === 0}
+                count={pendingInvoiceGroups.length}
+                href={`/financeiro/comprovantes?ano=${year}`}
+              >
+                {pendingInvoiceGroups.slice(0, PENDING_SHOWN).map((row) => (
+                  <PendingRow
+                    key={`${row.month}:${row.scopeId}`}
+                    href={`/financeiro/comprovantes?ano=${year}#nota-${row.month}-${row.scopeId}`}
+                    label={`${MONTHS[Number(row.month.slice(5, 7)) - 1].slice(0, 3)} · ${row.label}`}
+                    value={formatCents(row.pendingCents)}
+                  />
+                ))}
+              </Figure>
+            )}
           </ul>
         </Band>
 
-        {!empty && (
+        {!empty && seesEntries && (
           <Band
             id="recent-title"
             title="Últimos lançamentos"

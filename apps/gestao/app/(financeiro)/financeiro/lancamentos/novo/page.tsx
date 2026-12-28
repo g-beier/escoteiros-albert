@@ -18,6 +18,7 @@ import { statementLine, type StatementLine } from "@/lib/server/finance/statemen
 import { receivable } from "@/lib/server/finance/debts";
 import { registrationDraft } from "@/lib/finance/registration";
 import { fetchRegistrationSettings } from "@/lib/server/finance/registration";
+import { canReceiveDebts } from "@/lib/finance/access";
 import { loadEntryContext } from "../context";
 
 export const metadata = { title: "Novo lançamento · GEAS Financeiro" };
@@ -46,12 +47,12 @@ export default async function NewEntryPage({
   let line: StatementLine | null = null;
   if (linha && UUID.test(linha)) {
     line = await statementLine(db, linha);
-    if (!line) notFound();
+    if (!line || !member.can("extrato:conciliar")) notFound();
   }
   // "Receber" em Devedores (024): `receber` = associado; um rateio ligado a cada linha em aberto (ou só a `divida`).
   let receive: DebtReceivePrefill | undefined;
   if (receber && UUID.test(receber) && !line) {
-    if (!member.finance.canReview) notFound();
+    if (!canReceiveDebts(member)) notFound();
     receive =
       (await receivable(db, member.groupId, receber, divida && UUID.test(divida) ? divida : undefined)) ?? undefined;
     if (!receive) notFound();
@@ -163,6 +164,7 @@ export default async function NewEntryPage({
         ) : (
           <SectionCard className="p-5">
             <EntryForm
+              canOwe={canReceiveDebts(member)}
               entry={null}
               catalogs={catalogs}
               canEdit

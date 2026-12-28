@@ -99,7 +99,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     pendingRegistrationReview(db, id),
     enrollmentsData.ofAssociate(db, groupId, id),
     // mensalidades do ano, só para ver (quem lê o Financeiro); a grade do grupo é a mesma conta da tela de Mensalidades
-    member.finance.canRead ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
+    member.can("mensalidades:ver") ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
     youth
       ? Promise.resolve(null)
       : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),
@@ -317,7 +317,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           <RegistrationReview
             review={renewalReview}
             canReview={member.associates.canReview}
-            canReadEntry={member.finance.canRead}
+            canReadEntry={member.can("financeiro:ver-lancamentos")}
           />
         )}
 

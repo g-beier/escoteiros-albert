@@ -2,7 +2,7 @@
 title: Importar e conciliar o extrato do mês
 summary: Trazer o extrato OFX do banco e ligar cada linha ao lançamento, até o mês fechar com o saldo do banco.
 module: financeiro
-owner: Tesouraria (Editor ou Administrador do Financeiro)
+owner: Tesouraria (quem concilia o extrato)
 execution: Uma vez por mês, por conta bancária, depois que o banco fecha o mês
 updated: 2026-12-18
 order: 4
@@ -15,7 +15,7 @@ mesmo do extrato. Quando a tela diz **O período fecha com o extrato**, o mês d
 
 ## O que precisa
 
-- Acesso ao Financeiro como Editor ou Administrador.
+- Permissão de conciliar o extrato.
 - O extrato do mês em **OFX**. No site ou aplicativo do banco, procure “Exportar extrato” e escolha OFX (às vezes
   aparece como Money ou Quicken).
 - Na primeira vez de cada conta: o saldo da conta no dia anterior ao primeiro extrato, para cadastrar em

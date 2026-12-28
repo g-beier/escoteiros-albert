@@ -3,6 +3,7 @@ import { IconHelpCircle } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
+import { permittedSettings, type FinanceViewer, type SettingsTab } from "@/lib/finance/access";
 
 export { PageBody, SectionTabs } from "@geas/ui";
 
@@ -57,7 +58,8 @@ export function ExtratoTabs({ current, accountId }: { current: "conciliar" | "im
 export type FeeTab = "controle" | "devedores";
 
 /** Área de Mensalidades: o controle do ano e as anotações de dívidas. */
-export function FeeTabs({ current }: { current: FeeTab }) {
+export function FeeTabs({ current, member }: { current: FeeTab; member: FinanceViewer }) {
+  if (!member.can("mensalidades:ver") || !member.can("dividas:ver")) return null;
   return (
     <SectionTabs
       label="Mensalidades"
@@ -72,13 +74,12 @@ export function FeeTabs({ current }: { current: FeeTab }) {
 /** Caminho das telas de Mensalidades: Início › Mensalidades › Controle/Devedores. */
 export function feeCrumbs(current: FeeTab): Crumb[] {
   return [
-    { label: "Mensalidades", href: "/financeiro/mensalidades/controle" },
+    { label: "Mensalidades", href: "/financeiro/mensalidades" },
     { label: current === "controle" ? "Controle" : "Devedores" },
   ];
 }
 
-export type SettingsTab =
-  "contas" | "rubricas" | "formas" | "perfis" | "mensalidades" | "comprovantes" | "site" | "historico";
+export type { SettingsTab };
 
 export const SETTINGS_LABELS: Record<SettingsTab, string> = {
   contas: "Contas",
@@ -104,9 +105,9 @@ export function extratoCrumbs(current: "conciliar" | "importar"): Crumb[] {
   ];
 }
 
-/** Configurações: cadastros do Financeiro, só para tesouraria e administração. Associados e seções são do módulo Associados. */
-export function SettingsTabs({ current }: { current: SettingsTab }) {
-  const tabs: Tab[] = (Object.keys(SETTINGS_LABELS) as SettingsTab[]).map((tab) => ({
+/** Configurações: só as abas que a pessoa pode mudar. Associados e seções são do módulo Associados. */
+export function SettingsTabs({ current, member }: { current: SettingsTab; member: FinanceViewer }) {
+  const tabs: Tab[] = permittedSettings(member).map((tab) => ({
     href: `/financeiro/configuracoes/${tab}`,
     label: SETTINGS_LABELS[tab],
     active: tab === current,

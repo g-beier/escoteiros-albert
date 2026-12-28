@@ -8,7 +8,7 @@ import { cnpjValid, cpfDigits, cpfValid, documentValid, PAYMENT_KINDS, paymentRe
 import { parseMoneyToCents } from "@/lib/money";
 import * as receipts from "@/lib/server/finance/receipts";
 import { saveInvoiceGroup } from "@/lib/server/finance/revenue-invoices";
-import { financeAdminOrError, financeEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 export type ReceiptResult = ActionResult & { receiptId?: string };
 
@@ -48,11 +48,11 @@ const issueSchema = z
     path: ["description"],
   });
 
-/** Emite o recibo de doação (lançamento de receita) ou de pagamento (despesa) (Editor do Financeiro). */
+/** Emite o recibo de doação (lançamento de receita) ou de pagamento (despesa). */
 export async function issueReceipt(_previous: ReceiptResult, formData: FormData): Promise<ReceiptResult> {
   let receiptId: string | undefined;
   const result = await runAction(
-    () => financeEditorOrError("Só Editores do Financeiro emitem recibos."),
+    () => permissionOrError("recibos:emitir", "Você não tem permissão para emitir recibos."),
     async ({ db }) => {
       const parsed = issueSchema.safeParse(Object.fromEntries(formData));
       if (!parsed.success) throw zodInputError(parsed.error);
@@ -81,7 +81,7 @@ export async function issueReceipt(_previous: ReceiptResult, formData: FormData)
 /** Cancela um recibo com motivo (o número não volta). */
 export async function cancelReceipt(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => financeEditorOrError("Só Editores do Financeiro cancelam recibos."),
+    () => permissionOrError("recibos:emitir", "Você não tem permissão para cancelar recibos."),
     async ({ db }) => {
       const parsed = z
         .object({
@@ -99,10 +99,10 @@ export async function cancelReceipt(_previous: ActionResult, formData: FormData)
   );
 }
 
-/** Dispensa o recibo: doação de empresa, registrada com nome e CNPJ (Editor do Financeiro). */
+/** Dispensa o recibo: doação de empresa, registrada com nome e CNPJ. */
 export async function waiveReceipt(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => financeEditorOrError("Só Editores do Financeiro dispensam recibos."),
+    () => permissionOrError("recibos:emitir", "Você não tem permissão para dispensar recibos."),
     async ({ db }) => {
       const parsed = z
         .object({
@@ -124,7 +124,7 @@ export async function waiveReceipt(_previous: ActionResult, formData: FormData):
 /** Desfaz a dispensa: o lançamento volta a pedir recibo. */
 export async function removeReceiptWaiver(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => financeEditorOrError("Só Editores do Financeiro mexem na dispensa de recibo."),
+    () => permissionOrError("recibos:emitir", "Você não tem permissão para mudar a dispensa de recibo."),
     async ({ db }) => {
       const entryId = z.uuid().safeParse(formData.get("entryId"));
       if (!entryId.success) throw new InputError("Lançamento inválido.");
@@ -139,10 +139,10 @@ export async function removeReceiptWaiver(_previous: ActionResult, formData: For
 const MAX_SIGNATURE_BYTES = 1024 * 1024;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** Nome, CPF e assinatura (PNG) do presidente nos recibos (Administrador do Financeiro). */
+/** Nome, CPF e assinatura (PNG) do presidente nos recibos. */
 export async function saveReceiptSignature(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => financeAdminOrError("Só o Administrador do Financeiro troca a assinatura dos recibos."),
+    () => permissionOrError("recibos:configurar", "Você não tem permissão para trocar a assinatura dos recibos."),
     async ({ db, groupId }) => {
       const parsed = z
         .object({
@@ -167,19 +167,22 @@ export async function saveReceiptSignature(_previous: ActionResult, formData: Fo
 }
 
 export async function saveRevenueInvoiceGroup(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(financeEditorOrError, async ({ db, groupId }) => {
-    const parsed = z
-      .object({
-        id: z.union([z.uuid(), z.literal("").transform(() => null)]),
-        name: z.string().trim().min(2, "Informe o nome do grupo.").max(100),
-        categories: z.array(z.uuid()),
-      })
-      .safeParse({ ...Object.fromEntries(formData), categories: formData.getAll("categories") });
-    if (!parsed.success) throw zodInputError(parsed.error);
-    await saveInvoiceGroup(db, groupId, parsed.data);
-    revalidatePath("/financeiro/configuracoes/comprovantes");
-    revalidatePath("/financeiro/comprovantes");
-    revalidatePath("/financeiro");
-    return "Grupo de notas fiscais salvo.";
-  });
+  return runAction(
+    () => permissionOrError("recibos:emitir"),
+    async ({ db, groupId }) => {
+      const parsed = z
+        .object({
+          id: z.union([z.uuid(), z.literal("").transform(() => null)]),
+          name: z.string().trim().min(2, "Informe o nome do grupo.").max(100),
+          categories: z.array(z.uuid()),
+        })
+        .safeParse({ ...Object.fromEntries(formData), categories: formData.getAll("categories") });
+      if (!parsed.success) throw zodInputError(parsed.error);
+      await saveInvoiceGroup(db, groupId, parsed.data);
+      revalidatePath("/financeiro/configuracoes/comprovantes");
+      revalidatePath("/financeiro/comprovantes");
+      revalidatePath("/financeiro");
+      return "Grupo de notas fiscais salvo.";
+    },
+  );
 }

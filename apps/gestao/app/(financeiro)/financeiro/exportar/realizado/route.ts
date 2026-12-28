@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const year = Number(request.nextUrl.searchParams.get("ano"));
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return errorResponse("Ano inválido.");
 
-  const context = await exportContext();
+  const context = await exportContext("financeiro:ver-resumo");
   if (context.error) return context.error;
   try {
     const model = await fetchRealizedModel(context.db, context.groupId, year);

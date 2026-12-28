@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/finance/app-header";
 import { FeeGrid } from "@/components/finance/fees/fee-grid";
 import { FeeTabs, feeCrumbs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
@@ -20,6 +21,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("mensalidades:ver")) notFound();
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
@@ -78,7 +80,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
       <PageBody className="md:flex md:min-h-0 md:flex-1 md:flex-col">
         <PageHeader
           title="Mensalidades"
-          tabs={<FeeTabs current="controle" />}
+          tabs={<FeeTabs current="controle" member={member} />}
           crumbs={feeCrumbs("controle")}
           actions={
             <YearSelect
@@ -91,7 +93,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
               Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, o mês sem pagamento
               registrado fica atrasado. Pagamentos lançados na rubrica de mensalidade com o associado aparecem como
               sugestão.
-              {member.finance.canReview && " Regra e rubrica em Configurações › Mensalidades."}
+              {member.can("mensalidades:configurar") && " Regra e rubrica em Configurações › Mensalidades."}
             </>
           }
         />
@@ -108,7 +110,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           payers={data.payers}
           siblingPrices={data.siblingPrices}
           colors={colors}
-          canEdit={member.finance.canReview}
+          canEdit={member.can("mensalidades:editar")}
           canSeeAssociates={member.associates.canRead}
           price={data.price}
           individualPrices={data.individualPrices}

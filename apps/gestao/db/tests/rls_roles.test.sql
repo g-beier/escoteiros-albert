@@ -1,4 +1,4 @@
--- pgTAP: papéis dentro do mesmo grupo (A). Consulta lê tudo e não escreve nada; tesouraria escreve
+-- pgTAP: papéis dentro do mesmo grupo (A). Consulta lê (sem extrato nem mensalidades por pessoa) e não escreve nada; tesouraria escreve
 -- lançamentos, cadastros, extrato e associados (estes só pelas funções auditadas), mas não administra usuários nem lê a auditoria;
 -- administração faz tudo, inclusive papéis e remoções. Rode com `npm run test:db` (pg_prove no container, `scripts/db.mjs test`).
 begin;
@@ -19,15 +19,13 @@ select ok(exists(select 1 from public.ledger_entry_rows where entry_id = :'entry
 select ok(exists(select 1 from public.entry_split_rows where entry_id = :'entry_a'), 'consulta lê entry_split_rows');
 select ok(exists(select 1 from public.entry_attachments where id = :'attach_a'), 'consulta lê entry_attachments');
 select ok(public.can_read_attachment_object(:'path_a'), 'consulta pode abrir o arquivo do comprovante');
-select ok(exists(select 1 from public.import_profiles where id = :'profile_a'), 'consulta lê import_profiles');
-select ok(exists(select 1 from public.statement_imports where id = :'import_a'), 'consulta lê statement_imports');
+select ok(not exists(select 1 from public.import_profiles), 'consulta não lê import_profiles');
+select ok(not exists(select 1 from public.statement_imports), 'consulta não lê statement_imports');
 select ok(exists(select 1 from public.reconciliation_links where statement_line_id = :'line_a'), 'consulta lê reconciliation_links');
 select ok(exists(select 1 from public.fee_settings where group_id = :'gid_a')
   and exists(select 1 from public.fee_year_settings where group_id = :'gid_a')
-  and exists(select 1 from public.fee_records where id = :'fee_rec_a')
-  and exists(select 1 from public.fee_record_splits where fee_record_id = :'fee_rec_a')
-  and exists(select 1 from public.fee_exemptions where associate_id = :'assoc_a')
-  and exists(select 1 from public.fee_associate_prices where associate_id = :'assoc_a'), 'consulta lê fee_*');
+  and not exists(select 1 from public.fee_records) and not exists(select 1 from public.fee_record_splits)
+  and not exists(select 1 from public.fee_exemptions) and not exists(select 1 from public.fee_associate_prices), 'consulta lê as regras de mensalidade, não quem paga');
 select ok((select count(*) from public.ledger_entry_history(:'entry_a')) > 0, 'consulta lê o histórico do lançamento');
 select is((select count(*)::int from public.audit_events), 0, 'consulta não lê audit_events');
 

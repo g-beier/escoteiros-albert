@@ -26,23 +26,6 @@ import {
 } from "@/lib/finance/fees";
 
 type SettingsRow = { due_rule: DueRule; due_day: number; category_id: string | null };
-type RecordRow = {
-  associate_id: string;
-  month: number;
-  status: FeeRecord["status"];
-  note: string | null;
-  fee_record_splits: { split_id: string }[];
-};
-type SplitRow = {
-  split_id: string;
-  associate_id: string;
-  entry_id: string;
-  entry_date: string;
-  amount_cents: number;
-  description: string;
-  linked_periods: number[];
-};
-
 export async function fetchFeeSettings(db: Db, groupId: string): Promise<FeeSettings> {
   const row = await one<SettingsRow>(
     db,
@@ -97,90 +80,81 @@ export type FeeYear = {
   error?: string;
 };
 
-/** Tudo o que a grade de um ano precisa: configurações, associados, registros, isenções e rateios de mensalidade. */
+type FeeYearData = {
+  individual: { associate_id: string; monthly_cents: number; reason: string }[];
+  movements: {
+    id: string;
+    associate_id: string;
+    movement_date: string;
+    kind: AssociateMovement["kind"];
+    reason: string | null;
+  }[];
+  associates: (FeeAssociate & { birth_date: string | null })[];
+  records: {
+    associate_id: string;
+    month: number;
+    status: FeeRecord["status"];
+    note: string | null;
+    split_ids: string[];
+  }[];
+  exemptions: { associate_id: string; reason: string }[];
+  splits: {
+    split_id: string;
+    associate_id: string;
+    entry_id: string | null;
+    entry_date: string;
+    amount_cents: number;
+    description: string;
+    linked_periods: number[];
+  }[];
+  payers: {
+    associate_id: string;
+    relative_id: string;
+    relative_name: string | null;
+    relative_associate_id: string | null;
+  }[];
+  adult_payers: string[];
+};
+
+const NO_FEES: FeeYearData = {
+  individual: [],
+  movements: [],
+  associates: [],
+  records: [],
+  exemptions: [],
+  splits: [],
+  payers: [],
+  adult_payers: [],
+};
+
+/**
+ * Tudo o que a grade de um ano precisa: configurações, associados, registros, isenções e rateios de mensalidade
+ * (`fee_year_data`). Sem `mensalidades:ver`, o banco devolve os mesmos números sem dizer de quem: só serve para contar.
+ */
 export async function fetchFeeYear(db: Db, groupId: string, year: number, today = todayInSaoPaulo()): Promise<FeeYear> {
-  const [settings, prices, lists] = await Promise.all([
+  const [settings, prices, { data, error }] = await Promise.all([
     fetchFeeSettings(db, groupId),
     fetchFeePrices(db, groupId),
-    run(db, async (sql) => {
-      const [individual, movements, associates, records, exemptions, splits, financial, adultPayers] =
-        await Promise.all([
-          sql`select associate_id, monthly_cents, reason from public.fee_associate_prices
-            where group_id = ${groupId} and year = ${year} order by associate_id`,
-          sql`select id, associate_id, movement_date, kind, reason from public.associate_movements
-            where group_id = ${groupId} order by movement_date, id`,
-          sql`select r.id, r.name, r.branch, r.section, r.patrol, r.active, a.birth_date,
-              a.registration::text as registration, a.definitive_on::text as "definitiveOn"
-            from public.associate_rows r join public.associates a on a.id = r.id
-            where r.group_id = ${groupId} order by r.name, r.id`,
-          sql`select r.associate_id, r.month, r.status, r.note,
-              coalesce((select json_agg(json_build_object('split_id', s.split_id)) from public.fee_record_splits s where s.fee_record_id = r.id), '[]') as fee_record_splits
-            from public.fee_records r where r.group_id = ${groupId} and r.year = ${year} order by r.associate_id, r.month`,
-          sql`select associate_id, reason from public.fee_exemptions where group_id = ${groupId} and year = ${year} order by associate_id`,
-          sql`select split_id, associate_id, entry_id, entry_date, amount_cents, description, linked_periods from public.fee_split_candidates
-            where group_id = ${groupId} and entry_date >= ${`${year - 1}-01-01`} and entry_date <= ${`${year + 1}-12-31`}
-            order by entry_date, split_id`,
-          sql`select associate_id, relative_id, relative_name, relative_associate_id from public.relative_link_rows
-            where group_id = ${groupId} and financial order by relative_name, associate_id`,
-          sql`select associate_id from public.fee_adult_payers where group_id = ${groupId} and year = ${year}`,
-        ]);
-      return {
-        individual: {
-          data: [...individual] as unknown as { associate_id: string; monthly_cents: number; reason: string }[],
-        },
-        movements: {
-          data: [...movements] as unknown as {
-            id: string;
-            associate_id: string;
-            movement_date: string;
-            kind: AssociateMovement["kind"];
-            reason: string | null;
-          }[],
-        },
-        associates: { data: [...associates] as unknown as (FeeAssociate & { birth_date: string | null })[] },
-        records: { data: [...records] as unknown as RecordRow[] },
-        exemptions: { data: [...exemptions] as unknown as { associate_id: string; reason: string }[] },
-        splits: { data: [...splits] as unknown as SplitRow[] },
-        financial: {
-          data: [...financial] as unknown as {
-            associate_id: string;
-            relative_id: string;
-            relative_name: string;
-            relative_associate_id: string | null;
-          }[],
-        },
-        adultPayers: { data: [...adultPayers] as unknown as { associate_id: string }[] },
-      };
-    })
-      .then((data) => ({ ...data, error: undefined as string | undefined }))
-      .catch((error: Error) => ({
-        individual: { data: [] },
-        movements: { data: [] },
-        associates: { data: [] },
-        records: { data: [] },
-        exemptions: { data: [] },
-        splits: { data: [] },
-        financial: { data: [] },
-        adultPayers: { data: [] },
-        error: error.message,
-      })),
+    one<{ data: FeeYearData | null }>(db, (sql) => sql`select public.fee_year_data(${groupId}, ${year}) as data`)
+      .then((row) => ({ data: row?.data ?? NO_FEES, error: undefined as string | undefined }))
+      .catch((failure: Error) => ({ data: NO_FEES, error: failure.message })),
   ]);
-  const { individual, movements, associates, records, exemptions, splits, financial, adultPayers, error } = lists;
-  const feeRecords: FeeRecord[] = records.data.map((r) => ({
+  const { individual, movements, associates, records, exemptions, splits, payers: financial, adult_payers } = data;
+  const feeRecords: FeeRecord[] = records.map((r) => ({
     associateId: r.associate_id,
     month: r.month,
     status: r.status,
     note: r.note,
-    splitIds: r.fee_record_splits.map((s) => s.split_id),
+    splitIds: r.split_ids,
   }));
-  const feeSplits: FeeSplit[] = splits.data.map((s) => ({
+  const feeSplits: FeeSplit[] = splits.map((s) => ({
     splitId: s.split_id,
     associateId: s.associate_id,
     entryId: s.entry_id,
     entryDate: s.entry_date,
     amountCents: Number(s.amount_cents),
     description: s.description,
-    linkedPeriods: s.linked_periods ?? [],
+    linkedPeriods: s.linked_periods,
   }));
   // no ano: lançados no ano ou já ligados a uma caixinha do ano
   const relevant = feeSplits.filter(
@@ -188,27 +162,27 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
   );
   const price = prices[year] ?? null;
   const individualPrices: FeeYear["individualPrices"] = {};
-  for (const row of individual.data)
+  for (const row of individual)
     individualPrices[row.associate_id] = { monthlyCents: Number(row.monthly_cents), reason: row.reason };
   const payers = feePayers(
-    financial.data.map((l) => ({
+    financial.map((l) => ({
       associateId: l.associate_id,
       relativeId: l.relative_id,
-      relativeName: l.relative_name,
+      relativeName: l.relative_name ?? "",
       relativeAssociateId: l.relative_associate_id,
     })),
   );
-  for (const associate of associates.data) {
+  for (const associate of associates) {
     if (associate.branch === "pioneiro") payers[associate.id] ??= { key: associate.id, name: associate.name };
   }
   // adulto é isento por padrão (070), a não ser que tenha escolhido pagar no ano
   const fees: FeeExemption[] = withAdultExemptions(
-    associates.data,
-    exemptions.data.map((e) => ({ associateId: e.associate_id, reason: e.reason })),
-    new Set(adultPayers.data.map((p) => p.associate_id)),
+    associates,
+    exemptions.map((e) => ({ associateId: e.associate_id, reason: e.reason })),
+    new Set(adult_payers),
   );
   const siblings = siblingPrices(
-    associates.data.map((a) => ({ ...a, birthDate: a.birth_date })),
+    associates.map((a) => ({ ...a, birthDate: a.birth_date })),
     payers,
     fees,
     price,
@@ -225,18 +199,19 @@ export async function fetchFeeYear(db: Db, groupId: string, year: number, today 
     individualPrices,
     suggestions,
     splitsByAssociate,
-    payers,
+    // o nome do familiar só vem para quem lê as fichas; sem ele, o agrupamento serve apenas ao desconto de irmãos
+    payers: Object.fromEntries(Object.entries(payers).filter(([, payer]) => payer.name)),
     siblingPrices: siblings,
     error,
     rows: buildFeeRows({
       year,
       today,
       settings,
-      associates: associates.data,
+      associates,
       records: feeRecords,
       exemptions: fees,
       suggestions,
-      movements: movements.data.map((m) => ({
+      movements: movements.map((m) => ({
         id: m.id,
         associateId: m.associate_id,
         date: m.movement_date,
@@ -266,8 +241,8 @@ export async function fetchFeeYears(db: Db, groupId: string) {
       (select max(year) from public.fee_records where group_id = ${groupId}) as r2,
       (select min(year) from public.fee_year_settings where group_id = ${groupId}) as s1,
       (select max(year) from public.fee_year_settings where group_id = ${groupId}) as s2,
-      (select min(entry_date) from public.ledger_entries where group_id = ${groupId}) as e1,
-      (select max(entry_date) from public.ledger_entries where group_id = ${groupId}) as e2`,
+      (select first_date from public.finance_entry_range(${groupId})) as e1,
+      (select last_date from public.finance_entry_range(${groupId})) as e2`,
   );
   const years = [edges?.r1, edges?.r2, edges?.s1, edges?.s2, edges?.e1?.slice(0, 4), edges?.e2?.slice(0, 4)]
     .filter((value) => value !== undefined && value !== null)

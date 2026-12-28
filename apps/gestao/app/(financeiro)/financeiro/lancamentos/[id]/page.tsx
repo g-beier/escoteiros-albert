@@ -288,6 +288,10 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
       </div>
     );
   }
+  // paga ou gera dívida: sem ver quem deve, a pessoa abre o lançamento, mas não o muda (o banco também recusa)
+  const canOwe = member.can("dividas:ver-nomes");
+  const owes = (entry.debtLines?.length ?? 0) > 0 || entry.splits.some((split) => split.debtId);
+  const canChange = canEdit && (canOwe || !owes);
   const paymentMethodName = catalogs.paymentMethods.find((m) => m.id === entry.paymentMethodId)?.name ?? "";
   const history = describeHistory(auditRows, historyNames(catalogs));
   const edited = entry.updatedAt.slice(0, 19) !== entry.createdAt.slice(0, 19);
@@ -302,7 +306,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
             { label: "Lançamentos", render: <LastListLink scope="lancamentos">Lançamentos</LastListLink> },
             { label: entry.name },
           ]}
-          actions={!entry.toReview && member.finance.canWrite ? <FlagReviewButton entryId={id} /> : undefined}
+          actions={!entry.toReview && canEdit ? <FlagReviewButton entryId={id} /> : undefined}
           description={
             <>
               <span className="num">{dateBR(entry.date)}</span> ·{" "}
@@ -317,12 +321,17 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
               {entry.splits.length} {entry.splits.length === 1 ? "rubrica" : "rubricas"}
               {" · "}criado em {dateTime.format(new Date(entry.createdAt))}
               {edited && <> · alterado em {dateTime.format(new Date(entry.updatedAt))}</>}
-              {!canEdit && " · somente consulta"}
+              {!canEdit && " · você pode ver, mas não alterar"}
+              {canEdit && !canChange && " · ligado a dívida: só muda quem pode ver quem deve"}
             </>
           }
         />
         {entry.toReview && (
-          <ReviewEntryNotice entryId={id} note={entry.reviewNote} canEdit={member.finance.canReview} />
+          <ReviewEntryNotice
+            entryId={id}
+            note={entry.reviewNote}
+            canEdit={member.can("financeiro:revisar-lancamentos")}
+          />
         )}
         {statementLines.length > 0 && <StatementLines lines={statementLines} />}
         <SectionCard id="corrigir-lancamento" className="p-5">
@@ -331,23 +340,26 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
             key={entry.updatedAt}
             entry={entry}
             catalogs={catalogs}
-            canEdit={canEdit}
+            canEdit={canChange}
+            canOwe={canOwe}
             backHref="/financeiro/lancamentos/movimentacoes"
             rememberScope="lancamentos"
           />
         </SectionCard>
-        <EntryReceipts
-          entryId={id}
-          kind={receiptKindOf(entry.totalCents)}
-          receipts={receipts}
-          canEdit={member.finance.canReview}
-          defaults={receiptDefaults(entry, paymentMethodName, receipts)}
-          signatureReady={signature !== null}
-          canSetSignature={member.finance.canAdmin}
-          waiver={waiver}
-          pending={pendingDonation}
-          party={receiptParty(statementLines)}
-        />
+        {member.can("recibos:ver") && (
+          <EntryReceipts
+            entryId={id}
+            kind={receiptKindOf(entry.totalCents)}
+            receipts={receipts}
+            canEdit={member.can("recibos:emitir")}
+            defaults={receiptDefaults(entry, paymentMethodName, receipts)}
+            signatureReady={signature !== null}
+            canSetSignature={member.can("recibos:configurar")}
+            waiver={waiver}
+            pending={pendingDonation}
+            party={receiptParty(statementLines)}
+          />
+        )}
         {ATTACHMENTS_ENABLED && <EntryAttachments entryId={id} attachments={attachments} canEdit={canEdit} />}
         <History items={history} />
       </PageBody>

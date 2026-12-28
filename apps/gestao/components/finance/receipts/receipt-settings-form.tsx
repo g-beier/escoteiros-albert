@@ -103,7 +103,7 @@ export function ReceiptSettingsForm({ signature, canEdit }: { signature: Receipt
             </Button>
           </div>
         ) : (
-          <p className="m-0 text-xs text-muted-foreground">Só o Administrador do Financeiro troca a assinatura.</p>
+          <p className="m-0 text-xs text-muted-foreground">Você pode ver, mas não trocar a assinatura.</p>
         )}
       </ActionForm>
     </SectionCard>

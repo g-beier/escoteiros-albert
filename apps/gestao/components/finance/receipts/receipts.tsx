@@ -539,7 +539,7 @@ export function EntryReceipts({
                 .
               </>
             ) : (
-              "Antes do primeiro recibo, o Administrador do Financeiro cadastra a assinatura do presidente em Configurações › Comprovantes."
+              "Antes do primeiro recibo, é preciso cadastrar a assinatura do presidente em Configurações › Comprovantes. Peça a quem configura os recibos."
             )
           ) : (
             "Recibo para o doador, com nome, CPF ou CNPJ e a assinatura do presidente."

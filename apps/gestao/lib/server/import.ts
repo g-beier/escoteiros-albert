@@ -1,3 +1,4 @@
+import { canExportFinance, canImportFinance } from "@/lib/finance/access";
 import type { ImportState, StateTaskEvent, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import * as taskCatalog from "@/lib/server/tasks/catalog";
 import * as taskEvents from "@/lib/server/tasks/events";
@@ -105,7 +106,13 @@ export async function state(db: Db, groupId: string): Promise<ImportState> {
             registration::text as registration, joined_on as joined, promise_date as promise, active,
             case when active then null else left_on end as left, notes, transition_started_on as "transitionStarted",
             (select a.definitive_on from public.associates a where a.id = associate_profile_rows.id) as "definitiveOn"
-          from public.associate_profile_rows where group_id = ${groupId} order by name limit 20000`,
+          from public.associate_profile_rows where group_id = ${groupId}
+          union all
+          -- quem importa o Financeiro sem ler o Associados: só o que basta para achar a pessoa pelo nome ou pelo id
+          select f.id, f.name, null, null, f.branch::text, f.section_id, f.patrol_id, null, null, null, f.active, null, null, null, null
+          from public.finance_associate_rows f where f.group_id = ${groupId}
+            and not exists (select 1 from public.associates a where a.id = f.id)
+          order by name limit 20000`,
       sql`select id, associate_id as "associateId", kind::text as kind, title, section_id as "sectionId", started_on as started,
             ended_on as ended, elected
           from public.associate_functions where group_id = ${groupId} limit 20000`,
@@ -546,9 +553,10 @@ export async function exportFeePeople(db: Db, groupId: string) {
       union select associate_id, year from public.fee_exemptions where group_id = ${groupId}
       union select associate_id, year from public.fee_adult_payers where group_id = ${groupId}
     )
-    select x.id as person_id, x.name as person, x.birth_date::text as birth_date, k.year, p.monthly_cents::int as price_cents, p.reason as price_reason, e.reason as exemption,
+    select x.id as person_id, x.name as person, b.birth_date::text as birth_date, k.year, p.monthly_cents::int as price_cents, p.reason as price_reason, e.reason as exemption,
       (ap.associate_id is not null) as adult_pays
-    from keys k join public.associates x on x.id = k.associate_id
+    from keys k join public.finance_associate_rows x on x.id = k.associate_id
+    left join public.associates b on b.id = x.id
     left join public.fee_associate_prices p on p.associate_id = k.associate_id and p.year = k.year
     left join public.fee_exemptions e on e.associate_id = k.associate_id and e.year = k.year
     left join public.fee_adult_payers ap on ap.associate_id = k.associate_id and ap.year = k.year
@@ -560,9 +568,10 @@ export async function exportFeeRecords(db: Db, groupId: string) {
   return rows<FeeRecordExport>(
     db,
     (sql) => sql`
-    select x.id as person_id, x.name as person, x.birth_date::text as birth_date, r.year, r.month,
+    select x.id as person_id, x.name as person, b.birth_date::text as birth_date, r.year, r.month,
       case when exists (select 1 from public.debts d where d.fee_record_id = r.id) then 'nao_pago' else r.status::text end as status, r.note
-    from public.fee_records r join public.associates x on x.id = r.associate_id
+    from public.fee_records r join public.finance_associate_rows x on x.id = r.associate_id
+    left join public.associates b on b.id = x.id
     where r.group_id = ${groupId} order by r.year, x.name, x.id, r.month limit 100000`,
   );
 }
@@ -571,10 +580,11 @@ export async function exportDebts(db: Db, groupId: string) {
   return rows<DebtExport>(
     db,
     (sql) => sql`
-    select d.id, x.id as person_id, x.name as person, x.birth_date::text as birth_date, d.debt_date::text as debt_date, c.code as category_code, d.amount_cents::int as amount_cents,
+    select d.id, x.id as person_id, x.name as person, b.birth_date::text as birth_date, d.debt_date::text as debt_date, c.code as category_code, d.amount_cents::int as amount_cents,
       d.description, (select make_date(r.year, r.month, 1)::text from public.fee_records r where r.id = d.fee_record_id) as fee_month,
       case when row_number() over (partition by d.associate_id order by d.debt_date, d.created_at, d.id) = 1 then da.agreement end as agreement
-    from public.debts d join public.associates x on x.id = d.associate_id join public.categories c on c.id = d.category_id
+    from public.debts d join public.finance_associate_rows x on x.id = d.associate_id
+    left join public.associates b on b.id = x.id join public.categories c on c.id = d.category_id
     left join public.debt_accounts da on da.associate_id = d.associate_id
     where d.group_id = ${groupId} and d.origin_entry_id is null order by d.debt_date, d.created_at, d.id limit 100000`,
   );
@@ -607,7 +617,7 @@ export async function exportEntries(db: Db, groupId: string) {
       l.associate_id, l.is_debt, l.debt_id, l.pays_debt, l.fee_months
     from lines l join public.ledger_entries e on e.id = l.entry_id join public.accounts a on a.id = e.account_id
     join public.payment_methods p on p.id = e.payment_method_id join public.categories c on c.id = l.category_id
-    left join public.associates x on x.id = l.associate_id
+    left join public.finance_associate_rows x on x.id = l.associate_id
     where e.group_id = ${groupId}
     -- Só dados que voltam iguais (os ids dos rateios e o created_at não voltam): a mesma ordem depois de importar.
     order by e.entry_date, e.id, l.kind_order, public.category_code_key(c.code), l.amount_cents desc, l.description, l.associate_id
@@ -715,7 +725,7 @@ export function canImport(member: Member, module: Module) {
   return module === "inventario"
     ? member.inventory.canReview
     : module === "financeiro"
-      ? member.finance.canAdmin
+      ? canImportFinance(member)
       : module === "acoes"
         ? IMPORT_TASKS.every(member.can)
         : member.associates.canReview;
@@ -727,7 +737,7 @@ export function canExport(member: Member, module: Module) {
   return module === "inventario"
     ? member.inventory.canRead
     : module === "financeiro"
-      ? member.finance.canRead
+      ? canExportFinance(member)
       : module === "acoes"
         ? member.can("acoes:ver")
         : member.associates.canRead;

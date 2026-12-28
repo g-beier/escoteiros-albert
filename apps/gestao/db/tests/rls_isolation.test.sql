@@ -5,8 +5,8 @@ begin;
 select plan(69);
 \ir _fixture.psql
 
--- Controle: a consulta do grupo A enxerga os dados (os "zero" abaixo não são vazios por acaso).
-select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
+-- Controle: a tesouraria do grupo A enxerga os dados (os "zero" abaixo não são vazios por acaso).
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select ok((select count(*) from public.ledger_entries where group_id = :'gid_a') = 1
   and (select count(*) from public.entry_splits where entry_id = :'entry_a') = 1
   and (select count(*) from public.statement_lines where group_id = :'gid_a') = 2

@@ -5,9 +5,9 @@ module: financeiro
 order: 6
 ---
 
-As dívidas ficam em [**Devedores**](/financeiro/mensalidades/devedores), reunidas na conta de cada associado. Só o Editor e o Administrador do Financeiro alteram essa tela.
+As dívidas ficam em [**Devedores**](/financeiro/mensalidades/devedores), reunidas na conta de cada associado. Corrige, exclui e anota acordo quem tem a permissão de editar dívidas.
 
-Quem tem acesso de Consulta vê os valores e as descrições, mas não vê os nomes. Por isso, **não escreva o nome da pessoa** na descrição nem no acordo.
+Quem não tem a permissão **Ver quem deve** vê os valores e as descrições, mas não vê os nomes. Por isso, **não escreva o nome da pessoa** na descrição nem no acordo.
 
 ## Anotar uma dívida
 

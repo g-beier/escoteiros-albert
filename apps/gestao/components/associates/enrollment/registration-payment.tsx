@@ -18,6 +18,8 @@ import type { RegistrationLaunch } from "@/lib/server/associates/enrollment";
 /** O que o passo Pagamento sabe do Financeiro (vazio para quem não lança nele). */
 export type EnrollmentFinance = {
   canWrite: boolean;
+  /** Vê quem deve: pode anotar o que ficou devendo. */
+  canOwe: boolean;
   /** Quem lança no Financeiro, para quem não lança. */
   contacts: string[];
   methods: { id: string; name: string }[];
@@ -79,7 +81,7 @@ export function RegistrationPayment({
   const changePaid = (text: string, cents: number | null) => {
     setPaid(text);
     setPaidCents(cents);
-    if (!owedTyped && price) {
+    if (finance.canOwe && !owedTyped && price) {
       const rest = Math.max(price - (cents ?? 0), 0);
       setOwed(rest ? centsToInput(rest) : "");
     }
@@ -91,7 +93,7 @@ export function RegistrationPayment({
       data.set("enrollmentId", enrollmentId);
       data.set("date", date);
       data.set("paid", paid);
-      data.set("owed", owed);
+      data.set("owed", finance.canOwe ? owed : "");
       data.set("paymentMethodId", method);
       if (checkKey) data.set("checkKey", checkKey);
       const result = await registrationPayment({}, data);
@@ -150,17 +152,19 @@ export function RegistrationPayment({
             disabled={!paidCents}
           />
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="reg-pay-owed">Fica devendo</Label>
-          <MoneyInput
-            id="reg-pay-owed"
-            value={owed}
-            onValueChange={(text) => {
-              setOwed(text);
-              setOwedTyped(true);
-            }}
-          />
-        </div>
+        {finance.canOwe && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="reg-pay-owed">Fica devendo</Label>
+            <MoneyInput
+              id="reg-pay-owed"
+              value={owed}
+              onValueChange={(text) => {
+                setOwed(text);
+                setOwedTyped(true);
+              }}
+            />
+          </div>
+        )}
       </div>
       <div>
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={submit}>

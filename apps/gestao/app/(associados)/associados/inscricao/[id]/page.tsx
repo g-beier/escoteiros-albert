@@ -1,3 +1,4 @@
+import { canReceiveDebts } from "@/lib/finance/access";
 import { notFound, redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -19,7 +20,7 @@ import * as associates from "@/lib/server/associates/associates";
 import * as controls from "@/lib/server/associates/controls";
 import * as enrollments from "@/lib/server/associates/enrollment";
 import { activePaymentMethods, fetchRegistrationSettings } from "@/lib/server/finance/registration";
-import { moduleEditorNames, pageSession } from "@/lib/server/session";
+import { moduleEditorNames, permissionHolderNames, pageSession } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,11 +46,11 @@ export default async function EnrollmentPage({
     controls.items(db, groupId),
     controls.statusesOf(db, enrollment.associateId),
     member.can("controle:editar") ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
-    member.finance.canWrite ? Promise.resolve([]) : moduleEditorNames(db, groupId, "finance"),
+    member.can("financeiro:lancar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "financeiro:lancar"),
   ]);
   if (!profile) notFound();
   // passo Pagamento: quem lança no Financeiro anota ali mesmo o pagamento e a dívida do registro
-  const [settings, methods, launches] = member.finance.canWrite
+  const [settings, methods, launches] = member.can("financeiro:lancar")
     ? await Promise.all([
         fetchRegistrationSettings(db, groupId),
         activePaymentMethods(db, groupId),
@@ -105,7 +106,8 @@ export default async function EnrollmentPage({
             canEditControl={member.can("controle:editar")}
             editors={editors}
             finance={{
-              canWrite: member.finance.canWrite,
+              canWrite: member.can("financeiro:lancar"),
+              canOwe: canReceiveDebts(member),
               contacts: financeContacts,
               methods,
               priceCents:

@@ -17,7 +17,7 @@ export async function entryCatalogs(db: Db, groupId: string): Promise<Catalogs> 
     const [categories, paymentMethods, associates, accounts, saleLots] = await Promise.all([
       sql`select id, name, active, code, kind, parent_id, sells_items from public.categories where group_id = ${groupId}`,
       sql`select id, name, active, default_account_id from public.payment_methods where group_id = ${groupId} order by name`,
-      sql`select id, name, active from public.associates where group_id = ${groupId} order by name`,
+      sql`select id, name, active from public.finance_associate_rows where group_id = ${groupId} order by name`,
       sql`select id, name, active from public.accounts where group_id = ${groupId} order by name`,
       // Lojinha (021): lotes à venda, legíveis por quem lê o Financeiro mesmo sem acesso ao Inventário
       sql`select id, material_id, material_name, variant, location_path, for_sale, sale_price_cents::int as sale_price_cents, quantity
@@ -46,15 +46,15 @@ export type PaymentMethodItem = {
 export async function settingsCatalogs(db: Db, groupId: string) {
   return run(db, async (sql) => {
     const [categories, paymentMethods, accounts] = await Promise.all([
-      sql`select c.id, c.name, c.active, c.code, c.kind, c.parent_id, c.ledger_code, c.sells_items, c.transfer, c.donation,
-            (select count(*) from public.entry_splits s where s.category_id = c.id) as usage
+      sql`with usage as materialized (select * from public.finance_usage(${groupId})) select c.id, c.name, c.active, c.code, c.kind, c.parent_id, c.ledger_code, c.sells_items, c.transfer, c.donation,
+            coalesce((select uses from usage where kind = 'rubrica' and usage.id = c.id), 0) as usage
           from public.categories c where c.group_id = ${groupId}`,
-      sql`select p.id, p.name, p.active, p.default_account_id,
-            (select count(*) from public.ledger_entries e where e.payment_method_id = p.id) as usage
+      sql`with usage as materialized (select * from public.finance_usage(${groupId})) select p.id, p.name, p.active, p.default_account_id,
+            coalesce((select uses from usage where kind = 'forma' and usage.id = p.id), 0) as usage
           from public.payment_methods p where p.group_id = ${groupId} order by p.active desc, p.name`,
-      sql`select a.id, a.name, a.kind, a.bank, a.branch, a.number, a.opening_balance_cents, a.opening_date, a.active, a.ledger_code,
-            (select count(*) from public.ledger_entries e where e.account_id = a.id) as usage,
-            (select count(*) from public.statement_lines l where l.account_id = a.id) as statements
+      sql`with usage as materialized (select * from public.finance_usage(${groupId})) select a.id, a.name, a.kind, a.bank, a.branch, a.number, a.opening_balance_cents, a.opening_date, a.active, a.ledger_code,
+            coalesce((select uses from usage where kind = 'conta' and usage.id = a.id), 0) as usage,
+            coalesce((select uses from usage where kind = 'extrato' and usage.id = a.id), 0) as statements
           from public.accounts a where a.group_id = ${groupId} order by a.active desc, a.name`,
     ]);
     return {

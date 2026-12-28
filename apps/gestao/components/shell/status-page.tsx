@@ -114,7 +114,7 @@ export function ModuleNotFound({ module }: { module: StatusModule }) {
       description={
         <>
           O registro pode ter sido excluído, o endereço pode estar incompleto ou esta tela pode não estar liberada para
-          o seu papel {info.of}. Se você chegou aqui por um link do Gestão, avise um administrador {info.of}.
+          você. Se você chegou aqui por um link do Gestão, avise um administrador {info.of}.
         </>
       }
       actions={

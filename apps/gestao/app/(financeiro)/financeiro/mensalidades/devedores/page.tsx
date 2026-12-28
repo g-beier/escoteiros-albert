@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { canCreateDebts, canReceiveDebts } from "@/lib/finance/access";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { AppHeader } from "@/components/finance/app-header";
 import { DebtsManager } from "@/components/finance/debts/debts-manager";
@@ -21,13 +23,15 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const { registro } = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("dividas:ver")) notFound();
+  const seesNames = member.can("dividas:ver-nomes");
   const [{ debts, error }, associates, catalogs, functions] = await Promise.all([
     fetchDebts(member.db, member.groupId),
-    // só tesouraria/administração escolhe o associado; a consulta não recebe a lista
-    member.finance.canReview ? listForPicker(member.db, member.groupId) : Promise.resolve([]),
-    member.finance.canReview ? entryCatalogs(member.db, member.groupId) : Promise.resolve(null),
+    // quem não vê quem deve não recebe a lista de associados
+    seesNames ? listForPicker(member.db, member.groupId) : Promise.resolve([]),
+    seesNames ? entryCatalogs(member.db, member.groupId) : Promise.resolve(null),
     // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
-    member.finance.canReview && member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
+    seesNames && member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
   ]);
   const colorOf = personColors(functions, todayISO());
   const debtors = new Set(debts.map((d) => d.associateId));
@@ -57,12 +61,12 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
       <PageBody>
         <PageHeader
           title="Mensalidades"
-          tabs={<FeeTabs current="devedores" />}
+          tabs={<FeeTabs current="devedores" member={member} />}
           crumbs={feeCrumbs("devedores")}
           description={
-            member.finance.canReview
-              ? "A conta a receber de cada associado: tudo o que ele deve, linha a linha, cada uma na sua rubrica (mensalidade, lojinha, atividades…). Pagamentos parciais abatem as linhas pelos rateios ligados a elas (use “Receber…”). Quem tem acesso de Consulta vê os valores, mas não os nomes."
-              : "Dívidas em aberto do grupo. Seu acesso é de Consulta: os nomes dos associados não aparecem."
+            seesNames
+              ? "A conta a receber de cada associado: tudo o que ele deve, linha a linha, cada uma na sua rubrica (mensalidade, lojinha, atividades…). Pagamentos parciais abatem as linhas pelos rateios ligados a elas (use “Receber…”). Quem não pode ver quem deve vê os valores, mas não os nomes."
+              : "Dívidas em aberto do grupo. Você pode ver os valores, mas não os nomes dos associados."
           }
         />
         {error && (
@@ -75,7 +79,9 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           registration={registration}
           debts={debts}
           colors={colors}
-          canEdit={member.finance.canReview}
+          canEdit={member.can("dividas:editar")}
+          canCreate={canCreateDebts(member)}
+          canReceive={canReceiveDebts(member)}
           categories={categories}
           sellIds={sellIds}
           saleLots={catalogs?.saleLots ?? []}

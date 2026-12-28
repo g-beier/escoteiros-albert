@@ -171,10 +171,10 @@ do $$ begin
 exception when raise_exception then if sqlerrm not like '%so_adultos%' then raise; end if;
 end $$;
 
-\echo '--- consulta lê, não grava'
+\echo '--- consulta não vê quem deve nem grava'
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', true);
 do $$ begin
-  if (select count(*) from public.fee_records) <> 4 then raise exception 'FALHOU: consulta deveria ler'; end if;
+  if (select count(*) from public.fee_records) <> 0 then raise exception 'FALHOU: consulta viu mensalidades'; end if;
   perform public.set_fee_exemption((select id from public.associates where name = 'Ana'), 2026, 'x x');
   raise exception 'FALHOU: consulta gravou';
 exception when raise_exception then if sqlerrm not like '%sem_permissao%' then raise; end if;

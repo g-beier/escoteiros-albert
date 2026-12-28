@@ -4,7 +4,7 @@
 -- escotista, pelo associado ligado ao acesso, com as estrelas de atividade deles (026).
 -- Rode com `npm run test:db`.
 begin;
-select plan(66);
+select plan(67);
 \ir _fixture.psql
 
 -- Chefe: sem Financeiro, sem Associados, Colaborador no Inventário.
@@ -116,7 +116,8 @@ select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.admin_set_module_role(:'gid_a', '00000000-0000-0000-0000-00000000f0a3', 'associates', 'none');
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select ok(exists(select 1 from public.ledger_entries where id = :'entry_a'), 'consulta sem Associados continua lendo o Financeiro');
-select ok(exists(select 1 from public.associates where id = :'chefe'), 'consulta sem Associados lê associates pelo Financeiro (027)');
+select ok(exists(select 1 from public.finance_associate_rows where id = :'chefe') and not exists(select 1 from public.associates),
+  'consulta sem Associados lê só o nome, pela visão do Financeiro');
 select is((select count(*)::int from public.associate_functions), 0, 'mas não lê as tabelas do Associados');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
@@ -144,7 +145,10 @@ select public.associates_create(:'gid_a', 'Adulto Revisado', 'adulto', null, nul
 select tests.login('00000000-0000-0000-0000-00000000f0a7') \gset
 select throws_like(format($$select public.delete_ledger_entry(%L)$$, :'entry_a'), 'lancamento_ja_revisado_peca_a_um_editor_do_financeiro_para',
   'colaborador não apaga lançamento revisado');
-select lives_ok(format($$select public.set_entry_document_filed(%L, true)$$, :'entry_a'), 'colaborador mexe em lançamento revisado');
+select throws_like(format($$select public.set_entry_document_filed(%L, true)$$, :'entry_a'), 'lancamento_nao_encontrado_ou_sem_permissao', 'colaborador não arquiva o documento');
+select lives_ok(format($$select public.update_ledger_entry(%L, '2026-03-10', 'Mudado', %L, null, false, 3000,
+  '[{"category_id":"%s","amount_cents":3000,"description":"mensalidade","associate_id":"%s"}]', %L)$$, :'entry_a', :'pix_a', :'cat_a', :'assoc_a', :'acc_a'),
+  'colaborador mexe em lançamento revisado');
 select is((select review_status from public.ledger_entries where id = :'entry_a'), 'para_revisar', 'que volta a ficar para revisar');
 select public.create_ledger_entry(:'gid_a', '2026-03-20', 'Colaborador', :'pix_a', null, false, 100,
   jsonb_build_array(jsonb_build_object('category_id', :'cat_a', 'amount_cents', 100, 'description', 'material')), :'acc_a') as entry_c \gset

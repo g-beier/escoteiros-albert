@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import { pageMember } from "@/lib/server/session";
 
-/** Mensalidades abre na aba Controle, mantendo os filtros (ano, seção, atrasados). */
+/** Mensalidades abre na primeira aba permitida, mantendo os filtros (ano, seção, atrasados). */
 export default async function FeesPage({
   searchParams,
 }: {
@@ -9,5 +10,7 @@ export default async function FeesPage({
   const query = new URLSearchParams(
     Object.entries(await searchParams).flatMap(([key, value]) => [value ?? []].flat().map((v) => [key, v])),
   ).toString();
-  redirect(`/financeiro/mensalidades/controle${query ? `?${query}` : ""}`);
+  const { can } = await pageMember();
+  const tab = can("mensalidades:ver") ? "controle" : "devedores";
+  redirect(`/financeiro/mensalidades/${tab}${query ? `?${query}` : ""}`);
 }

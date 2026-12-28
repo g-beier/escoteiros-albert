@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Link } from "@geas/ui/components/link";
 import { AppHeader } from "@/components/finance/app-header";
 import { RecentImports } from "@/components/finance/import/recent-imports";
@@ -31,13 +32,13 @@ export default async function ImportPage({
   const { user, member: membership } = await pageSession();
   if (!membership) return <SetupNeeded email={user.email} />;
   const { db, groupId } = membership;
-  const canEdit = membership.finance.canReview;
+  if (!membership.can("extrato:conciliar")) notFound();
 
   const [accountRows, { profiles }, lastProfiles] = await Promise.all([
     // Caixa (dinheiro) não tem extrato bancário: fica fora do import OFX
     importAccounts(db, groupId),
-    canEdit ? fetchImportProfiles(db, groupId) : Promise.resolve({ profiles: [] }),
-    canEdit ? fetchLastProfileByAccount(db, groupId) : Promise.resolve({} as Record<string, string>),
+    fetchImportProfiles(db, groupId),
+    fetchLastProfileByAccount(db, groupId),
   ]);
   // "A definir" é só um destino provisório de lançamentos antigos; não recebe extrato.
   const accounts = (accountRows as ImportAccount[]).filter((account) => account.name !== PLACEHOLDER_ACCOUNT_NAME);
@@ -59,19 +60,7 @@ export default async function ImportPage({
           description="Traga o extrato OFX do banco para o Gestão. Você confere as linhas antes de gravar; depois, concilia com os lançamentos."
         />
         <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5", NARROW_CONTENT)}>
-          {!canEdit && (
-            <SectionCard>
-              <p className="m-0 p-5 text-sm text-muted-foreground">
-                Só Editores e Administradores do Financeiro importam extratos. A situação de cada conta, com o que falta
-                conciliar, fica em{" "}
-                <Link href="/financeiro/extrato/conciliar" className="underline">
-                  Conciliar
-                </Link>
-                .
-              </p>
-            </SectionCard>
-          )}
-          {canEdit && accounts.length === 0 && (
+          {accounts.length === 0 && (
             <SectionCard>
               <p className="m-0 p-5 text-sm text-muted-foreground">
                 Nenhuma conta ativa. Cadastre a conta do banco em{" "}
@@ -82,7 +71,7 @@ export default async function ImportPage({
               </p>
             </SectionCard>
           )}
-          {canEdit && accounts.length > 0 && (
+          {accounts.length > 0 && (
             <StatementImporter
               accounts={accounts}
               profiles={profiles}
@@ -96,7 +85,7 @@ export default async function ImportPage({
               accountName={accountName}
               rows={recent.rows}
               error={recent.error}
-              canEdit={canEdit}
+              canEdit
             />
           )}
         </div>

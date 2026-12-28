@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
+import { permittedSettings } from "@/lib/finance/access";
 import { pageMember } from "@/lib/server/session";
 
-/** Configurações abre em Contas. Consulta não tem configurações no Financeiro (associados e seções ficam em /associados). */
+/** Configurações abre na primeira aba que a pessoa pode mudar. */
 export default async function SettingsIndexPage() {
-  const {
-    finance: { canReview },
-  } = await pageMember();
-  redirect(canReview ? "/financeiro/configuracoes/contas" : "/financeiro");
+  const [first] = permittedSettings(await pageMember());
+  redirect(first ? `/financeiro/configuracoes/${first}` : "/financeiro");
 }

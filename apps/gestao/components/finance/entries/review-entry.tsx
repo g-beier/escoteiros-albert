@@ -12,8 +12,8 @@ import { Label } from "@geas/ui/components/label";
 import { Textarea } from "@geas/ui/components/textarea";
 
 /**
- * Aviso no lançamento para revisar: veio do registro rápido ou de um Colaborador (conferir e completar), ou alguém o
- * sinalizou com um motivo (065). O Editor marca como revisado.
+ * Aviso no lançamento para revisar: veio do registro rápido ou de quem lança sem revisar (conferir e completar), ou alguém o
+ * sinalizou com um motivo (065). Quem revisa marca como revisado.
  */
 export function ReviewEntryNotice({
   entryId,
@@ -74,8 +74,8 @@ export function ReviewEntryNotice({
 }
 
 /**
- * Diálogo "Sinalizar para revisar": motivo obrigatório; o lançamento (ou os selecionados, no lote do Administrador)
- * volta a ficar para revisar até um Editor marcar revisado.
+ * Diálogo "Sinalizar para revisar": motivo obrigatório; o lançamento (ou os selecionados, no lote)
+ * volta a ficar para revisar até alguém marcar revisado.
  */
 export function FlagReviewDialog({
   entryIds,
@@ -96,8 +96,8 @@ export function FlagReviewDialog({
       title={many ? `Sinalizar ${entryIds.length} lançamentos para revisar` : "Sinalizar para revisar"}
       description={
         many
-          ? "Os lançamentos voltam a ficar para revisar, com este motivo, até um Editor do Financeiro marcar como revisados."
-          : "O lançamento volta a ficar para revisar, com este motivo, até um Editor do Financeiro marcar como revisado."
+          ? "Os lançamentos voltam a ficar para revisar, com este motivo, até alguém que revisa marcar como revisados."
+          : "O lançamento volta a ficar para revisar, com este motivo, até alguém que revisa marcar como revisado."
       }
       submitLabel="Sinalizar"
       hidden={{}}
@@ -128,7 +128,7 @@ export function FlagReviewDialog({
   );
 }
 
-/** Botão do lançamento (Colaborador ou mais) que abre o diálogo de sinalizar. */
+/** Botão do lançamento que abre o diálogo de sinalizar. */
 export function FlagReviewButton({ entryId }: { entryId: string }) {
   const [open, setOpen] = useState(false);
   return (

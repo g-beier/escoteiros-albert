@@ -264,7 +264,7 @@ sequenceDiagram
     Pg-->>B: HTML (client manager gets data + canEdit)
 
     B->>Pg: form submit → Server Action
-    Pg->>S: runAction(guard) e.g. financeEditorOrError
+    Pg->>S: runAction(guard) e.g. permissionOrError("financeiro:lancar")
     Pg->>D: write(db, ...)
     D->>DB: rpc(audited SQL function)
     DB-->>D: ok / raise (pt-BR message → DataError)
@@ -309,11 +309,11 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 - Deleting an entry or changing its total/account dissolves its reconciliation link set (`ledger_entry_reconciliation_guard`).
 - Views can only append columns with `create or replace`; reordering requires drop + recreate (014, 017).
 - Migrations 004 and 032 were destructive (dev data only).
-- `debt_rows` nulls associate data for non-editors; never add client joins that reveal debtors.
+- `debt_rows` nulls associate data without `dividas:ver-nomes`; never add client joins that reveal debtors.
 - Mirrors to keep in sync with SQL: ledger-code mask (014 ↔ `lib/finance/ledger-code.ts`), `placeError` (037), attachment container/path (027), transparency JSON (`lib/finance/export/transparency.ts` ↔ `apps/institucional/src/utils/financial-reports.ts`), `fromRpc*` shapes.
 
 **App**
-- `createEntry`/`updateEntry`/`deleteEntry` guard only `memberOrError`; the SQL function enforces the role. Export routes allow any member.
+- `createEntry`/`updateEntry`/`deleteEntry` guard only `memberOrError`; the SQL function enforces the permission. Export routes need `dados:exportar` plus the permission to see the data.
 - Unauthorized: finance/users use `notFound()`, inventory uses `redirect`.
 - `redirect()` must be called after `runAction` returns (`saveMaterial`); `runAction` rethrows non-domain errors.
 - `revalidatePath("/", "layout")` after any finance write.
@@ -341,7 +341,7 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 
 **Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`. Add an example in `packages/ui/showcase/demos/` (`npm run dev:ui`).
 
-**Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`can_edit_group`, `inventory_role_of`), `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
+**Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`has_permission`, `inventory_role_of`), `lib/permissions.ts`, `lib/{finance,tasks}/access.ts`, `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
 
 **Change auth**: `lib/server/auth.ts`, `proxy.ts`, `app/(gestao)/login/`, `app/(gestao)/auth/{google,callback,e2e}/route.ts`, `db/init/schema.sql` (schema `auth`).
 

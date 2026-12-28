@@ -598,6 +598,16 @@ export type Tables = {
     sibling_discount_pct: number;
     sibling_discount_from: number;
   };
+  finance_associate_rows: {
+    id: string | null;
+    group_id: string | null;
+    name: string | null;
+    branch: Enums["scout_branch"] | null;
+    active: boolean | null;
+    section_id: string | null;
+    section: string | null;
+    patrol_id: string | null;
+  };
   groups: {
     id: string;
     name: string;
@@ -1043,6 +1053,14 @@ export type Tables = {
     duplicate_count: number;
     opening_balance_cents: number | null;
     closing_balance_cents: number | null;
+  };
+  statement_line_refs: {
+    id: string | null;
+    group_id: string | null;
+    external_id: string | null;
+    line_date: string | null;
+    line_time: string | null;
+    seq: number | null;
   };
   statement_lines: {
     id: string;
@@ -1513,22 +1531,23 @@ export type Functions = {
   bulk_ids: { Args: { p_ids: string[]; p_what: string }; Returns: string[] };
   bulk_lock_entries: { Args: { p_group_id: string; p_entry_ids: string[] }; Returns: undefined };
   bulk_snapshots: { Args: { p_entry_ids: string[] }; Returns: Json };
-  can_admin_finance: { Args: { p_group_id: string }; Returns: boolean };
+  can_create_debts: { Args: { p_group_id: string }; Returns: boolean };
   can_delete_attachment_object: { Args: { p_name: string }; Returns: boolean };
-  can_edit_group: { Args: { requested_group_id: string }; Returns: boolean };
   can_edit_inventory: { Args: { p_group_id: string }; Returns: boolean };
+  can_import_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_import_tasks: { Args: { p_group_id: string }; Returns: boolean };
   can_manage_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_manage_inventory: { Args: { p_group_id: string }; Returns: boolean };
+  can_open_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_read_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_read_attachment_object: { Args: { p_name: string }; Returns: boolean };
   can_read_audit: { Args: { p_group_id: string; p_module: string }; Returns: boolean };
   can_read_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_read_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_read_tasks: { Args: { p_group_id: string }; Returns: boolean };
+  can_see_statement_documents: { Args: { p_group_id: string }; Returns: boolean };
   can_write_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_write_attachment_object: { Args: { p_name: string }; Returns: boolean };
-  can_write_finance: { Args: { p_group_id: string }; Returns: boolean };
   category_code_key: { Args: { p_code: string }; Returns: number[] };
   category_sells_items: { Args: { p_category_id: string }; Returns: boolean };
   category_snapshot: { Args: { p_category_id: string }; Returns: Json };
@@ -1607,15 +1626,20 @@ export type Functions = {
   entry_bank_moment: { Args: { p_entry_id: string }; Returns: { bank_time: string; bank_seq: number }[] };
   entry_debt_lines: { Args: { p_entry_id: string }; Returns: { id: string; category_id: string; description: string; associate_id: string; amount_cents: number; paid_cents: number }[] };
   entry_external_ids: { Args: { p_entry_id: string }; Returns: string[] };
+  entry_statement_lines: { Args: { p_entry_id: string }; Returns: { statement_line_id: string; line_date: string; line_time: string; line_description: string; line_kind: string; line_counterparty: string; line_amount_cents: number; line_external_id: string; line_trn_type: string }[] };
+  entry_touches_debts: { Args: { p_entry_id: string; p_splits: Json }; Returns: boolean };
   err: { Args: { p_key: string; p_args?: Json }; Returns: string };
   fallback_account: { Args: { p_group_id: string }; Returns: string };
   fee_category_ids: { Args: { p_group_id: string }; Returns: string[] };
   fee_month_cents: { Args: { p_associate_id: string; p_year: number }; Returns: number };
   fee_record_snapshot: { Args: { p_record_id: string }; Returns: Json };
   fee_sibling_rank: { Args: { p_associate_id: string; p_year: number }; Returns: number };
+  fee_year_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
+  finance_entry_range: { Args: { p_group_id: string }; Returns: { first_date: string; last_date: string }[] };
   finance_publication_set: { Args: { p_group_id: string; p_until: string }; Returns: undefined };
   finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
+  finance_usage: { Args: { p_group_id: string }; Returns: { kind: string; id: string; uses: number }[] };
   flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
   group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; finance_role: Enums["module_role"]; inventory_role: Enums["module_role"]; associates_role: Enums["module_role"]; tasks_role: Enums["module_role"]; associate_id: string }[] };
   has_permission: { Args: { p_group_id: string; p_permission: string }; Returns: boolean };
@@ -1744,6 +1768,7 @@ export type Functions = {
   life_star_set_branch: { Args: { p_associate_id: string; p_star: number; p_branch: Enums["scout_branch"] }; Returns: undefined };
   life_today: { Args: Record<string, never>; Returns: string };
   link_reconciliation: { Args: { p_statement_line_ids: string[]; p_ledger_entry_ids: string[] }; Returns: string };
+  mask_cpf: { Args: { p_text: string }; Returns: string };
   members_drop_if_empty: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
   merge_ledger_entries: { Args: { p_group_id: string; p_split_ids: string[]; p_entry: Json }; Returns: string };
   module_role_of: { Args: { p_group_id: string; p_module: string }; Returns: Enums["module_role"] };

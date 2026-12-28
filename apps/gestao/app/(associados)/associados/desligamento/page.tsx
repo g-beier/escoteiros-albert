@@ -10,7 +10,7 @@ import { LastListLink } from "@/components/shell/last-list";
 import { MAX_LEAVING } from "@/lib/associates/leaving";
 import { todayISO } from "@/lib/associates/model";
 import { leaveContext, leavePendencies, pendingRemovalIds } from "@/lib/server/associates/leaving";
-import { moduleEditorNames, pageSession } from "@/lib/server/session";
+import { moduleEditorNames, permissionHolderNames, pageSession } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,11 +40,13 @@ export default async function LeavePage({
   const today = todayISO();
   const { people, groups } = await leaveContext(db, groupId, ids);
   const active = people.filter((p) => p.active).map((p) => p.id);
+  // só quem vê mensalidades e quem deve; os demais sabem a quem perguntar, sem saber se há dívida
+  const seesPendencies = member.can("mensalidades:ver") && member.can("dividas:ver-nomes");
   const [pendencies, financeContacts, removers] = await Promise.all([
-    member.finance.canRead && active.length
+    seesPendencies && active.length
       ? leavePendencies(db, groupId, active, Number(today.slice(0, 4)))
       : Promise.resolve([]),
-    !member.finance.canRead && active.length ? moduleEditorNames(db, groupId, "finance") : Promise.resolve([]),
+    !seesPendencies && active.length ? permissionHolderNames(db, groupId, "dividas:ver-nomes") : Promise.resolve([]),
     member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
   ]);
   const single = people.length === 1 ? people[0]! : null;
@@ -68,7 +70,7 @@ export default async function LeavePage({
             people={people}
             groups={groups}
             pendencies={pendencies}
-            canReadFinance={member.finance.canRead}
+            canReadFinance={seesPendencies}
             canRemove={member.associates.canReview}
             financeContacts={financeContacts}
             removers={removers}

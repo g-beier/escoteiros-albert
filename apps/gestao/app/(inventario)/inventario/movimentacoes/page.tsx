@@ -195,7 +195,7 @@ export default async function Movements({
                           </TableCell>
                           <TableCell className="whitespace-normal">
                             <Detail row={m} dash={dash} />
-                            {member.finance.canRead && saleLink(m) && (
+                            {member.can("financeiro:ver-lancamentos") && saleLink(m) && (
                               <>
                                 {" "}
                                 ·{" "}

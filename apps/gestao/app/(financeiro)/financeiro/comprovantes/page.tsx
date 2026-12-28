@@ -27,7 +27,10 @@ export default async function ReceiptsPage({
   searchParams: Promise<{ ano?: string; notas?: string }>;
 }) {
   const member = await pageMember();
-  if (!member.finance.canRead) notFound();
+  if (!member.can("recibos:ver")) notFound();
+  const canIssue = member.can("recibos:emitir");
+  // notas e doações sem recibo são lidas dos lançamentos
+  const seesEntries = member.can("financeiro:ver-lancamentos");
   const { db, groupId } = member;
   const thisYear = currentYear();
   const params = await searchParams;
@@ -37,7 +40,7 @@ export default async function ReceiptsPage({
     receipts.listForYear(db, groupId, year),
     receipts.years(db, groupId),
     receipts.pending(db, groupId),
-    member.finance.canReview ? receipts.currentSignature(db, groupId) : null,
+    canIssue ? receipts.currentSignature(db, groupId) : null,
     invoiceTotals(db, groupId, year),
     invoicesForYear(db, groupId, year),
     invoiceYears(db, groupId),
@@ -93,17 +96,19 @@ export default async function ReceiptsPage({
           <PendingDonations
             items={pending}
             today={todayInSaoPaulo()}
-            canEdit={member.finance.canReview}
+            canEdit={canIssue}
             signatureReady={signature !== null}
           />
         )}
-        <RevenueInvoices
-          year={year}
-          totals={totals}
-          invoices={invoices}
-          showAll={params.notas === "todas"}
-          baseHref={baseHref}
-        />
+        {seesEntries && (
+          <RevenueInvoices
+            year={year}
+            totals={totals}
+            invoices={invoices}
+            showAll={params.notas === "todas"}
+            baseHref={baseHref}
+          />
+        )}
         <SectionCard aria-labelledby="recibos-emitidos">
           <SectionHeader
             title={`Recibos emitidos em ${year}`}
@@ -124,8 +129,8 @@ export default async function ReceiptsPage({
           />
           {issued.length > 0 ? (
             <ReceiptsTable
-              receipts={issued}
-              canEdit={member.finance.canReview}
+              receipts={seesEntries ? issued : issued.map((receipt) => ({ ...receipt, entryId: null }))}
+              canEdit={canIssue}
               showEntry
               caption={`Recibos emitidos em ${year}`}
             />

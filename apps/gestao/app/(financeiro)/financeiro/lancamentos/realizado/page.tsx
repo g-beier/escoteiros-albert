@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "@/components/finance/app-header";
 import { EntryViewTabs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
@@ -17,6 +18,8 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("financeiro:ver-resumo")) notFound();
+  const seesEntries = member.can("financeiro:ver-lancamentos");
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
@@ -41,9 +44,12 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
       <AppHeader member={member} current="/financeiro/lancamentos/realizado" />
       <PageBody className="md:flex md:min-h-0 md:flex-1 md:flex-col">
         <PageHeader
-          title="Lançamentos"
-          crumbs={[{ label: "Lançamentos", href: "/financeiro/lancamentos" }, { label: `Realizado ${year}` }]}
-          tabs={<EntryViewTabs current="realizado" />}
+          title={seesEntries ? "Lançamentos" : "Realizado"}
+          crumbs={[
+            ...(seesEntries ? [{ label: "Lançamentos", href: "/financeiro/lancamentos" }] : []),
+            { label: `Realizado ${year}` },
+          ]}
+          tabs={seesEntries ? <EntryViewTabs current="realizado" /> : undefined}
           actions={
             <>
               <YearSelect
@@ -73,7 +79,7 @@ export default async function RealizedPage({ searchParams }: { searchParams: Pro
             Não foi possível carregar o Realizado: {error}
           </p>
         )}
-        {model && <RealizedTable key={year} model={model} />}
+        {model && <RealizedTable linked={seesEntries} key={year} model={model} />}
       </PageBody>
     </div>
   );

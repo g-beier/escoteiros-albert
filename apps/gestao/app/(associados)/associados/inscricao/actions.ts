@@ -185,7 +185,7 @@ export async function checkEnrollment(_previous: ActionResult, formData: FormDat
  */
 export async function registrationPayment(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(associatesWriterOrError, async (member) => {
-    if (!member.finance.canWrite) throw new InputError("Só quem lança no Financeiro anota o pagamento.");
+    if (!member.can("financeiro:lancar")) throw new InputError("Só quem lança no Financeiro anota o pagamento.");
     const enrollment = await load(member, id(formData, "enrollmentId"));
     const entryDate = date(formData, "date", "a data", true);
     if (entryDate > todayISO()) throw new InputError("A data do pagamento não pode ser futura.", "date");
@@ -198,6 +198,8 @@ export async function registrationPayment(_previous: ActionResult, formData: For
     };
     const paidCents = money("paid");
     const owedCents = money("owed");
+    if (owedCents && !member.can("dividas:ver-nomes"))
+      throw new InputError("Só quem pode ver quem deve anota a dívida.", "owed");
     if (!paidCents && !owedCents) throw new InputError("Informe quanto foi pago ou quanto ficou devendo.", "paid");
     const paymentMethodId = paidCents ? optionalId(formData, "paymentMethodId") : null;
     if (paidCents && !paymentMethodId) throw new InputError("Escolha a forma de pagamento.", "paymentMethodId");
