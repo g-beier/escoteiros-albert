@@ -118,7 +118,7 @@ function Track() {
 export const NAVIGATION: Demo[] = [
   {
     title: "Cabeçalho do app e da página",
-    of: ["shell", "app-menu", "header-panel", "section-tabs-menu"],
+    of: ["shell", "app-menu", "user-menu", "header-panel", "section-tabs-menu"],
     wide: true,
     Example: Header,
   },

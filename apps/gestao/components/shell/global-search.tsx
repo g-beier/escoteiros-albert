@@ -185,7 +185,7 @@ export function GlobalSearch({
                 if (!items.length) return null;
                 return (
                   <li key={group.kind} role="presentation">
-                    <p className="sticky top-0 m-0 bg-popover px-3 pt-2 pb-1 text-[11px] font-semibold text-muted-foreground">
+                    <p className="sticky top-0 m-0 bg-popover px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
                       {group.title}
                     </p>
                     <ul role="group" aria-label={group.title} className="m-0 list-none p-0">

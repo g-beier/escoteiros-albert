@@ -33,3 +33,20 @@ for (const [browserName, device] of [
     }
   });
 }
+
+test("menu da conta: Esc devolve o foco ao botão; clicar fora fecha", async ({ page }) => {
+  await page.goto("/financeiro");
+  const button = page.getByRole("button", { name: /: conta de / });
+  const logout = page.getByRole("button", { name: "Sair", exact: true });
+
+  await button.click();
+  await expect(logout).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(logout).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await expect(logout).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(logout).toBeHidden();
+});

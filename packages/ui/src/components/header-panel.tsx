@@ -6,22 +6,29 @@ import { usePathname } from "next/navigation";
 import { cn } from "@geas/ui/lib/utils";
 
 /**
- * Botão do cabeçalho que abre um painel na largura da tela, logo abaixo da barra (Menu, Buscar). Igual com mouse,
+ * Botão do cabeçalho que abre um painel na largura da tela, logo abaixo da barra (Menu, Buscar), ou, com `floating`,
+ * um menu preso ao botão, sem escurecer a página (conta). Igual com mouse,
  * toque e teclado: abre e fecha no clique; Esc, clicar fora, sair com Tab ou navegar fecha. O painel vem logo depois
  * do botão no DOM, então o Tab entra nele. O conteúdo só existe aberto.
  */
 export function HeaderPanel({
   className,
   buttonClassName,
+  panelClassName = "geas-header__panel",
+  floating = false,
   label,
+  title,
   button,
   onOpen,
   children,
 }: {
   className?: string;
   buttonClassName?: string;
+  panelClassName?: string;
+  floating?: boolean;
   /** Nome para leitor de tela, quando o do botão não basta (some no celular). */
   label?: string;
+  title?: string;
   button: (open: boolean) => ReactNode;
   onOpen?: () => void;
   children: (close: () => void) => ReactNode;
@@ -75,6 +82,7 @@ export function HeaderPanel({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={label}
+        title={title}
         onClick={() => {
           if (!open) onOpen?.();
           setOpen(!open);
@@ -84,10 +92,10 @@ export function HeaderPanel({
       </button>
       {open && (
         <>
-          <div id={panelId} className="geas-header__panel">
+          <div id={panelId} className={panelClassName}>
             {children(() => setOpen(false))}
           </div>
-          {createPortal(<div className="geas-header__scrim" aria-hidden />, document.body)}
+          {!floating && createPortal(<div className="geas-header__scrim" aria-hidden />, document.body)}
         </>
       )}
     </div>

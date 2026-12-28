@@ -113,10 +113,10 @@ graph TB
 
 | File | Purpose |
 |------|---------|
-| `src/shell.tsx` | `AppBrand` (logo), `AppHeader` (bar with Menu, search, quick entry and account; second line with the module areas from 1024px), `UserMenu`, `PageHeader` (prepends Início crumb), `PageBody`, `SectionTabs` |
+| `src/shell.tsx` | `AppBrand` (logo), `AppHeader` (bar with Menu, search, quick entry and account; second line with the module areas from 1024px), `PageHeader` (prepends Início crumb), `PageBody`, `SectionTabs` |
 | `src/theme.css` | layer order `theme, base, legacy, components, utilities`; tokens; `--app` accent per `html[data-app]` (purple; inventario = dark orange); `surface` and `num` utilities; legacy global `table {min-width:720px}` |
 | `src/shell.css` | `.geas-*` classes for brand, header, Menu, breadcrumbs |
-| `components/app-menu.tsx`, `header-panel.tsx` | Menu with every module (columns; accordion below 1024px); full-width panel opened by a header button |
+| `components/app-menu.tsx`, `user-menu.tsx`, `header-panel.tsx` | Menu with every module (columns; accordion below 1024px); account menu; the panel both open from a header button (`floating` = small menu under the button) |
 | `components/option-controls.tsx` | `OptionSelect`, `OptionCombobox` — string value, `""` = unset, **no `name`**: forms add a hidden input |
 | `components/tree-drag.tsx` | `useTreeDrag({dropError, onDrop})`, `DragHandle`, `DROP_CLASS`; HTML5 DnD only (no touch) |
 | `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatCard`, `ListCard` |

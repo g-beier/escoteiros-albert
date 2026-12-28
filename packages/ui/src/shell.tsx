@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { IconBolt, IconSettings } from "@tabler/icons-react";
 import { cn } from "./lib/utils";
 import { SectionTabsMenu } from "./components/section-tabs-menu";
+
+export { UserMenu, type AdminLink } from "./components/user-menu";
 import { displayCase } from "@geas/ui/lib/text";
 
 /** Módulo atual; "gestao" = telas comuns (Início, Usuários), sem módulo. */
@@ -75,7 +77,12 @@ export function AppHeader({
       {hasNav && (
         <nav className="geas-header__nav" aria-label="Navegação principal">
           {navigation.map((item) => (
-            <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined}>
+            <Link
+              key={item.href}
+              href={item.href}
+              data-label={item.label}
+              aria-current={item.active ? "page" : undefined}
+            >
               {item.label}
             </Link>
           ))}
@@ -92,65 +99,6 @@ export function AppHeader({
         </nav>
       )}
     </header>
-  );
-}
-
-export function userInitials(email: string) {
-  const parts = (email.split("@")[0] ?? "").split(/[._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
-}
-
-export type AdminLink = { href: string; label: string; active?: boolean };
-
-/**
- * Menu da conta: e-mail, o grupo "Ajuda" (para todos, como os Procedimentos), o grupo "Administração" (telas
- * comuns a todos os módulos, como Usuários e Importar; só os links que a pessoa pode abrir) e Sair. Fica destacado
- * quando a tela atual é uma desses grupos.
- */
-export function UserMenu({
-  email,
-  logoutAction,
-  adminLinks = [],
-  helpLinks = [],
-}: {
-  email: string;
-  logoutAction: () => Promise<void>;
-  adminLinks?: AdminLink[];
-  helpLinks?: AdminLink[];
-}) {
-  const active = [...helpLinks, ...adminLinks].some((link) => link.active);
-  return (
-    <details className="geas-user-menu" data-active={active || undefined}>
-      <summary aria-label={`${userInitials(email)}: conta de ${email}`} title={email}>
-        <span>{userInitials(email)}</span>
-      </summary>
-      <div className="geas-user-menu__content">
-        <div className="geas-user-menu__identity">
-          <strong>{email}</strong>
-        </div>
-        <MenuGroup id="geas-user-menu-help" heading="Ajuda" links={helpLinks} />
-        <MenuGroup id="geas-user-menu-admin" heading="Administração" links={adminLinks} />
-        <form action={logoutAction}>
-          <button type="submit">Sair</button>
-        </form>
-      </div>
-    </details>
-  );
-}
-
-function MenuGroup({ id, heading, links }: { id: string; heading: string; links: AdminLink[] }) {
-  if (links.length === 0) return null;
-  return (
-    <div role="group" aria-labelledby={id} className="geas-user-menu__group">
-      <span id={id} className="geas-user-menu__heading">
-        {heading}
-      </span>
-      {links.map((link) => (
-        <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}>
-          {link.label}
-        </Link>
-      ))}
-    </div>
   );
 }
 

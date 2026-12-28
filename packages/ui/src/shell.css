@@ -66,6 +66,20 @@
   white-space: nowrap;
   transition: box-shadow 140ms ease;
 }
+/* reserva a largura do negrito: a linha não anda quando a área atual muda */
+.geas-header__nav > a[data-label] {
+  display: grid;
+  gap: 0;
+  align-content: center;
+  justify-items: center;
+}
+.geas-header__nav > a[data-label]::after {
+  height: 0;
+  overflow: hidden;
+  content: attr(data-label) / "";
+  font-weight: 700;
+  visibility: hidden;
+}
 .geas-header__nav > a:hover {
   box-shadow: inset 0 -2px 0 var(--input);
 }
@@ -115,32 +129,33 @@
 .geas-user-menu {
   position: relative;
 }
-.geas-user-menu summary {
+.geas-user-menu__button {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   place-items: center;
+  border: 0;
   border-radius: 999px;
+  background: transparent;
+  font-family: var(--geas-font);
   cursor: pointer;
-  list-style: none;
 }
-.geas-user-menu summary::-webkit-details-marker {
-  display: none;
-}
-.geas-user-menu summary > span {
+.geas-user-menu__button > span {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   place-items: center;
   border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
-.geas-user-menu[data-active] summary,
-.geas-user-menu summary:hover {
-  background: var(--muted);
+.geas-user-menu__button--active,
+.geas-user-menu__button:hover,
+.geas-user-menu__button[aria-expanded="true"] {
+  background: var(--line);
 }
 .geas-user-menu__content {
   position: absolute;
@@ -148,6 +163,8 @@
   right: 0;
   z-index: 60;
   min-width: 224px;
+  max-width: 320px;
+  padding-bottom: 4px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -155,49 +172,47 @@
   box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
 }
 .geas-user-menu__identity {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-}
-.geas-user-menu__identity strong {
+  margin: 0;
+  padding: 10px 14px;
   overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  color: var(--gray);
   font-size: 13px;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .geas-user-menu__group {
   display: grid;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
 .geas-user-menu__heading {
-  padding: 8px 12px 2px;
+  padding: 10px 14px 2px;
   color: var(--gray);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.geas-user-menu__group > a[aria-current] {
-  color: var(--gray);
+  font-size: 12px;
+  font-weight: 600;
 }
 .geas-user-menu__group > a,
-.geas-user-menu__content > a,
 .geas-user-menu__content button {
   display: flex;
   width: 100%;
-  padding: 9px 12px;
+  padding: 9px 14px;
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 600 13px/1.2 var(--geas-font);
+  font: 500 14px/1.3 var(--geas-font);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 .geas-user-menu__group > a:hover,
-.geas-user-menu__content > a:hover,
 .geas-user-menu__content button:hover {
   background: var(--muted);
+}
+.geas-user-menu__group > a[aria-current="page"] {
+  background: var(--purple-soft);
+  font-weight: 600;
 }
 /* minmax(0,1fr): a coluna não cresce até o min-content do conteúdo (ex.: mosaico em colunas com nomes longos) e a
    página nunca fica mais larga que a tela; conteúdo largo rola dentro do próprio contêiner. */
@@ -322,7 +337,8 @@
 }
 .geas-header__panel {
   position: absolute;
-  top: 100%;
+  /* abaixo da linha da barra, sem cobri-la; o recorte tira a sombra de cima dela */
+  top: calc(100% + 1px);
   right: 0;
   left: 0;
   max-height: calc(100dvh - 60px);
@@ -331,6 +347,7 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   box-shadow: 0 10px 28px rgb(42 42 45 / 0.14);
+  clip-path: inset(0 0 -40px);
 }
 /* No <body>, abaixo do cabeçalho: escurece a página com um painel aberto. */
 .geas-header__scrim {
@@ -485,6 +502,25 @@
   font-size: 14px;
 }
 
+/* Tablet deitado: o painel é o do computador, com alvo de dedo. */
+@media (pointer: coarse) and (min-width: 1024px) {
+  .geas-menu__link,
+  .geas-menu__common a,
+  .geas-menu a.geas-menu__review,
+  .geas-user-menu__group > a,
+  .geas-user-menu__content button {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.25em;
+  }
+  .geas-menu__settings,
+  .geas-user-menu__button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 @media (max-width: 1023px) {
   .geas-header__nav,
   .geas-header .geas-user-menu {
@@ -598,7 +634,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    padding: 0 8px 8px;
+    padding: 6px 8px 8px;
   }
   .geas-menu__subs a {
     display: flex;
@@ -619,6 +655,7 @@
   }
   .geas-menu a.geas-menu__review {
     display: flex;
+    gap: 0.25em;
     min-height: 44px;
     align-items: center;
     padding: 0 14px;
