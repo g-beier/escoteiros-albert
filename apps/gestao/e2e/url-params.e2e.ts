@@ -10,6 +10,8 @@ const group = `(select m.group_id from public.memberships m join auth.users u on
 let id = "";
 const debtor = uniqueName("Devedora");
 const event = uniqueName("Evento recolhido");
+/** Programa de Grupo criado aqui, só quando nenhum outro teste deixou um. */
+let plan = "";
 
 test.beforeAll(() => {
   id = psql(
@@ -19,6 +21,12 @@ test.beforeAll(() => {
   psql(
     `insert into public.associates(group_id, name, branch, registration) values (${group}, ${literal(debtor)}, 'escoteiro', 'definitivo');`,
   );
+  plan = psql(`
+    insert into public.task_plans(group_id, year, title, starts_on)
+    select g.id, extract(year from current_date), 'E2E parâmetros', date_trunc('year', current_date)::date
+      from (select ${group} as id) g
+     where not exists (select 1 from public.task_plans p where p.group_id = g.id)
+    returning id;`);
   // um evento em cada um de dois órgãos: o Calendário tem linhas para recolher
   psql(`
     insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on)
@@ -30,6 +38,7 @@ test.beforeAll(() => {
 test.afterAll(() => {
   psql(`delete from public.associates where id = ${literal(id)} or name = ${literal(debtor)};`);
   psql(`delete from public.task_events where group_id = ${group} and title = ${literal(event)};`);
+  if (plan) psql(`delete from public.task_plans where id = ${literal(plan)};`);
 });
 
 test("o perfil volta para a lista de Associados com os filtros", async ({ page }) => {

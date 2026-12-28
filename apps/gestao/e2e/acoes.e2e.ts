@@ -282,6 +282,8 @@ test("o calendário mantém as linhas do cabeçalho durante a rolagem", async ({
     await page.setViewportSize({ width, height: 600 });
     await page.goto(`/acoes/calendario?ano=${year}`);
     const calendar = page.getByRole("region", { name: "Calendário" });
+    // só rola depois que a página abriu na posição inicial (hoje ou a guardada), que trocaria a rolagem do teste
+    await expect(page.locator("[data-calendar-grid]")).toHaveAttribute("style", /--calendar-seen/);
     const organizer = calendar.locator("[data-row-label]").first();
     // Dá altura à faixa do evento do cenário para exercitar a rolagem vertical.
     await organizer.evaluate((element) => {
