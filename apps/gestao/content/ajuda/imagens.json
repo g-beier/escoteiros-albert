@@ -335,7 +335,7 @@
   "geral/inicio.webp": {
     "width": 992,
     "height": 309,
-    "hash": "fa4076fa0f",
+    "hash": "b328ae4a0a",
     "sources": [
       "app/(gestao)/page.tsx",
       "components/shell/home-list.tsx",

@@ -122,7 +122,7 @@ export function GlobalSearch({
         aria-autocomplete="list"
         aria-activedescendant={visible && hits.length ? optionId(active) : undefined}
         autoFocus={inline}
-        placeholder={inline ? "Pessoa, evento, material ou tela" : "Buscar…"}
+        placeholder="Pessoa, evento, material ou tela"
         autoComplete="off"
         enterKeyHint="search"
         value={query}

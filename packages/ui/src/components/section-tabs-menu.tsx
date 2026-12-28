@@ -27,7 +27,7 @@ export function SectionTabsMenu({ tabs, label, className }: { tabs: Tab[]; label
             <button
               type="button"
               aria-label={`${label}: ${current?.label ?? "escolher"}`}
-              className="inline-flex max-w-full items-center gap-1 rounded-full bg-foreground py-1 pr-2 pl-3 text-xs font-semibold text-background"
+              className="touch-target inline-flex max-w-full items-center gap-1 rounded-full bg-foreground py-1 pr-2 pl-3 text-xs font-semibold text-background"
             />
           }
         >

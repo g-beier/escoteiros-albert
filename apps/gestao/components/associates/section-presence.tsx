@@ -7,8 +7,8 @@ const points = (change: number) => `${Math.abs(change)} ${Math.abs(change) === 1
 
 /**
  * Frequência por seção no Início: as seções em duas colunas quando há largura, cada uma com uma barra por sábado com
- * chamada (as escuras são os mais novos, que dão o percentual), um traço entre os meses e quanto mudou. Sem `href`, só o
- * texto. Seção com poucos jovens mostra a contagem, sem percentual nem variação.
+ * chamada (as escuras são os mais novos, que dão o percentual), um traço entre os meses, quanto mudou e o último
+ * sábado. Sem `href`, só o texto. Seção com poucos jovens mostra a contagem, sem percentual nem variação.
  */
 export function SectionPresence({ sections, href }: { sections: Presence[]; href?: string }) {
   return (
@@ -45,6 +45,7 @@ function barVisibility(position: number) {
 
 function Row({ presence: { section, days, percent, tally, change } }: { presence: Presence }) {
   const recentFrom = days.length - PRESENCE_RECENT;
+  const last = days[days.length - 1];
   const dropping = change !== null && change <= -PRESENCE_DROP;
   return (
     <>
@@ -87,11 +88,15 @@ function Row({ presence: { section, days, percent, tally, change } }: { presence
       </span>
       <span
         className={cn(
-          "min-w-14 shrink-0 text-right num font-semibold whitespace-nowrap",
+          "min-w-20 shrink-0 text-right num font-semibold whitespace-nowrap",
           tally ? "text-base" : "text-xl",
         )}
       >
         {tally ? `${tally.present} de ${tally.counted}` : `${percent}%`}
+        {/* a média dos quatro sábados esconderia uma queda só no último */}
+        <span className="block text-xs font-normal text-muted-foreground">
+          último: {tally ? `${last.present} de ${last.counted}` : `${last.percent}%`}
+        </span>
       </span>
     </>
   );

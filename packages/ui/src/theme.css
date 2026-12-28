@@ -246,6 +246,22 @@
   background-size: 6px 100%;
 }
 
+/* No toque, a área que responde tem ao menos 44px, sem mudar o desenho (links e botões pequenos). */
+@utility touch-target {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 /* Superfície dos cartões (seções, indicadores, listas, tabelas): fundo do cartão e borda suave, a mesma em todos.
    Divisórias internas (cabeçalho, linhas) continuam com `border-b`. */
 @utility surface {

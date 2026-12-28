@@ -581,9 +581,48 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
-  // sem o Financeiro, no lugar dele.
-  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventory ? 1 : 0);
+  // Resumo do Inventário: embaixo do Financeiro ou, sem ele, entre as pessoas a acompanhar.
+  const inventoryCard = inventory && (
+    <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
+      {inventory.materials === 0 ? (
+        <EmptyState
+          className="py-6"
+          title="Nenhum material cadastrado ainda."
+          description={
+            member.can("inventario:editar-materiais")
+              ? "Cadastre o primeiro material ou carregue a planilha do inventário."
+              : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+          }
+          action={
+            member.can("inventario:editar-materiais") && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {canImportInventory(member) && member.can("dados:importar") && (
+                  <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                    Importar planilha
+                  </Link>
+                )}
+                <Link href="/inventario/materiais/novo" className={buttonVariants()}>
+                  Novo material
+                </Link>
+              </div>
+            )
+          }
+        />
+      ) : (
+        <div className="@container px-4 pt-3 pb-4">
+          {/* mínimo e validade já estão em "Precisa de atenção" */}
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+            <Figure label="Materiais" value={INTEGER.format(inventory.materials)} href="/inventario/materiais" />
+            <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+          </dl>
+        </div>
+      )}
+    </ModuleCard>
+  );
+
+  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos), em colunas que empilham os cartões curtos:
+  // faixa inteira embaixo do painel ou, sem o Financeiro, no lugar dele.
+  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventoryCard && !finance ? 1 : 0);
   const people = bandCards > 0 && (
     <div
       className={cn(
@@ -593,8 +632,6 @@ export default async function Home({
               "md:columns-2",
               // três cartões: um por coluna (o equilíbrio das colunas CSS deixaria a última vazia)
               bandCards === 3 && "lg:grid lg:grid-cols-3 lg:items-start lg:[&>*]:mb-0!",
-              bandCards > 3 && "lg:columns-3",
-              bandCards === 4 && "2xl:columns-4",
             )
           : bandCards > 1 && "md:columns-2",
       )}
@@ -632,37 +669,7 @@ export default async function Home({
           </HomeList>
         </ListCard>
       )}
-      {inventory && (
-        <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
-          {inventory.materials === 0 ? (
-            <EmptyState
-              className="py-6"
-              title="Nenhum material cadastrado ainda."
-              description={
-                member.can("inventario:editar-materiais")
-                  ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
-                  : "Quando os materiais forem cadastrados, o resumo aparece aqui."
-              }
-              action={
-                canImportInventory(member) &&
-                member.can("dados:importar") && (
-                  <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
-                    Importar planilha
-                  </Link>
-                )
-              }
-            />
-          ) : (
-            <div className="@container px-4 pt-3 pb-4">
-              {/* mínimo e validade já estão em "Precisa de atenção" */}
-              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
-                <Figure label="Materiais" value={INTEGER.format(inventory.materials)} href="/inventario/materiais" />
-                <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-              </dl>
-            </div>
-          )}
-        </ModuleCard>
-      )}
+      {!finance && inventoryCard}
       {openEnrollments.length > 0 && (
         <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
           <HomeList count={openEnrollments.length}>
@@ -784,7 +791,8 @@ export default async function Home({
             <>
               {scopeTabs}
               <GlobalSearch
-                className="min-w-60 flex-1 max-sm:basis-full sm:max-w-xl"
+                // em tela grande, termina junto da coluna larga (a agenda, ao lado, tem 23rem e 1.25rem de vão)
+                className="min-w-60 flex-1 max-sm:basis-full xl:mr-[24.25rem]"
                 screens={menuScreens(moduleMenus(member, "/"), COMMON_SCREENS)}
               />
             </>
@@ -908,7 +916,7 @@ export default async function Home({
                         >
                           <DateTile iso={addDays(today, days)} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate">Inscrições: {shortTitle(event)}</span>
+                            <span className="line-clamp-2">Inscrições: {shortTitle(event)}</span>
                             <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>
                           </span>
                           <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
@@ -925,7 +933,7 @@ export default async function Home({
                         >
                           <DateTile iso={addDays(today, days ?? 0)} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate">{task.title}</span>
+                            <span className="line-clamp-2">{task.title}</span>
                             <span className="block truncate text-xs text-muted-foreground">
                               {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
                             </span>
@@ -1037,7 +1045,7 @@ export default async function Home({
                   )}
                 </ModuleCard>
               )}
-              {!finance && people}
+              {finance ? inventoryCard : people}
             </div>
           )}
         </AlignBottoms>

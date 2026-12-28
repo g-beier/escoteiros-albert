@@ -33,6 +33,7 @@ Build screens from `@geas/ui`: no hand-rolled CSS classes, no app-local copies o
 - **Toggle vs checkbox**: one-click filter/mode = `Toggle variant="outline"`; choice applied at once = `ToggleGroup`; checkbox only for bulk selection, multi-select lists and boolean form fields. Overriding the pressed background also requires the pressed text color.
 - **Row actions**: described once in `row-actions.tsx`, shown in ⋯ and on right-click. A context menu is never the only path. Big grids use one `DelegatedContextMenu`.
 - **Grid cells**: "para revisar" = `ReviewDot` (cell `relative`), note = `NoteMark`; lists with room use the "Revisar" badge.
+- **Touch**: a link or button drawn smaller than 44px takes `touch-target` (invisible area, only on touch), never a bigger drawing; not in dense grids, where the areas would overlap.
 - **Drag to order**: `useTreeDrag` + `DragHandle` (keyboard included); no visible up/down arrows.
 - **Names** (`@geas/ui/lib/text`): stored as typed, cased only on display. Full name = `upperCaseName` everywhere, never the CSS `uppercase`; short name = `shortPersonName`; breadcrumb = `titleCasePt`.
 - **Copiable text**: the app is `user-select: none`; mark with `data-copy` (on a link also `draggable={false}`), never on grids with drag selection.

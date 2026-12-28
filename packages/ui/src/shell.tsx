@@ -248,7 +248,7 @@ export function SectionTabs({ tabs, label }: { tabs: Tab[]; label: string }) {
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold no-underline transition-colors",
+              "touch-target rounded-full px-3 py-1 text-xs font-semibold no-underline transition-colors",
               tab.active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
             )}
           >

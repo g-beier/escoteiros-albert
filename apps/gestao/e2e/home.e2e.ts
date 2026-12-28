@@ -524,8 +524,10 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
     );
     const presence = page.getByRole("region", { name: "Frequência por seção" });
     const presenceRow = presence.getByRole("listitem").filter({ hasText: section });
-    if (held > 0) await expect(presenceRow).toContainText(`${held - 1} de ${held}`);
-    else await expect(presenceRow).toHaveCount(0);
+    if (held > 0) {
+      await expect(presenceRow).toContainText(`${held - 1} de ${held}`);
+      await expect(presenceRow).toContainText("último: 0 de 1");
+    } else await expect(presenceRow).toHaveCount(0);
 
     // o evento do calendário abre a lista de Eventos com ele em destaque
     await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
