@@ -39,6 +39,7 @@ export function continuousMatrix(input: {
   checks: TaskCheck[];
   year: number;
   branchOf: (id: string) => string | null;
+  scouterBranchOf: (associateId: string) => string | null;
 }) {
   const columns = Array.from({ length: 12 }, (_, i) => {
     const month = `${input.year}-${String(i + 1).padStart(2, "0")}-01`;
@@ -54,7 +55,7 @@ export function continuousMatrix(input: {
   const lines = input.tasks
     .filter((t) => t.cadence === "continua")
     .map((t) => {
-      const fill = taskFill(t.responsibles, input.branchOf);
+      const fill = taskFill(t.responsibles, input.branchOf, input.scouterBranchOf);
       const cells: Record<string, { text: string; fill?: string }> = {};
       for (const c of columns) {
         const tracked = t.months.includes(Number(c.key.slice(5, 7)));

@@ -1,6 +1,7 @@
 // Nomes curtos ("resumir nomes"): a sigla da área, o apelido do adulto, o nome curto da ação ou do evento.
 
 import {
+  type Adult,
   AREA_COLOR_FILL,
   type Area,
   type AreaColor,
@@ -131,13 +132,33 @@ export function sectionFill(branch: string | null | undefined): string {
   return AREA_COLOR_FILL.azul;
 }
 
-/** Cor do cartão de uma ação: a do primeiro responsável. */
+/** Ramo de cada escotista: o da primeira seção ativa em que atua; sem seção, null. */
+export function scouterBranches(
+  adults: Pick<Adult, "id" | "scouterSectionIds">[],
+  sections: { id: string; branch: string | null; active: boolean }[],
+): (associateId: string) => string | null {
+  const active = sections.filter((section) => section.active);
+  const branches = new Map(
+    adults.map((adult) => [
+      adult.id,
+      active.find((section) => adult.scouterSectionIds.includes(section.id))?.branch ?? null,
+    ]),
+  );
+  return (associateId) => branches.get(associateId) ?? null;
+}
+
+/**
+ * Cor do cartão de uma ação: a do primeiro responsável. Área: a cor escolhida ou a do ramo da seção; escotista: a do
+ * ramo em que atua; os demais (dirigente, sem seção), azul.
+ */
 export function taskFill(
-  responsibles: Pick<Responsible, "color" | "sectionId">[],
+  responsibles: Pick<Responsible, "color" | "sectionId" | "associateId">[],
   branchOf: (sectionId: string) => string | null,
+  scouterBranchOf: (associateId: string) => string | null,
 ) {
   const first = responsibles[0];
   if (!first) return AREA_COLOR_FILL.azul;
+  if (first.associateId) return sectionFill(scouterBranchOf(first.associateId));
   return areaFill(first.color, first.sectionId ? branchOf(first.sectionId) : null);
 }
 

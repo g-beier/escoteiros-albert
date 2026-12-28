@@ -1,5 +1,5 @@
 import { canImportInventory } from "@/lib/inventory/access";
-import { associatesListLabel, canListAssociates, canSeeRecords } from "@/lib/associates/access";
+import { canSeeRecords } from "@/lib/associates/access";
 import { canCreateDebts } from "@/lib/finance/access";
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
@@ -22,9 +22,6 @@ import {
   IconExternalLink,
   IconId,
   IconLock,
-  IconListCheck,
-  IconMapPin,
-  IconUsers,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -40,7 +37,6 @@ import {
   sectionAttendanceAlerts,
 } from "@/lib/server/associates/attendance-alerts";
 import { AlignBottoms } from "@/components/shell/align-bottoms";
-import { CreateMenu } from "@/components/shell/create-menu";
 import { DateTile } from "@/components/shell/date-tile";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { HomeCalendar } from "@/components/shell/home-calendar";
@@ -62,6 +58,7 @@ import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { homeAssociates } from "@/lib/server/associates/home";
 import { alerts as trainingAlerts } from "@/lib/server/associates/training";
+import { COMMON_SCREENS, menuScreens, moduleMenus } from "@/lib/navigation";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
 import { catalog as associateCatalog } from "@/lib/server/associates/sections";
@@ -584,41 +581,48 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
-  const destinations = [
-    { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
-    member.can("acoes:ver") && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
-    canListAssociates(member) && { href: "/associados", label: associatesListLabel(member), icon: IconUsers },
-    seesControls && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
-    seesAttendance && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
-    member.can("financeiro:ver-lancamentos") && {
-      href: "/financeiro/lancamentos/movimentacoes",
-      label: "Lançamentos",
-      icon: IconCoin,
-    },
-    member.can("inventario:ver") && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
-  ].filter((destination) => destination !== false);
-  const createLinks = [
-    member.can("financeiro:lancar") && {
-      href: "/financeiro/lancamentos/novo",
-      label: "Novo lançamento",
-      item: "Lançamento",
-    },
-    member.can("associados:editar-cadastro") && {
-      href: "/associados/novo",
-      label: "Novo associado",
-      item: "Associado",
-    },
-    member.can("inventario:editar-materiais") && {
-      href: "/inventario/materiais/novo",
-      label: "Novo material",
-      item: "Material",
-    },
-  ].filter((link) => link !== false);
+  // Resumo do Inventário: embaixo do Financeiro ou, sem ele, entre as pessoas a acompanhar.
+  const inventoryCard = inventory && (
+    <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
+      {inventory.materials === 0 ? (
+        <EmptyState
+          className="py-6"
+          title="Nenhum material cadastrado ainda."
+          description={
+            member.can("inventario:editar-materiais")
+              ? "Cadastre o primeiro material ou carregue a planilha do inventário."
+              : "Quando os materiais forem cadastrados, o resumo aparece aqui."
+          }
+          action={
+            member.can("inventario:editar-materiais") && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {canImportInventory(member) && member.can("dados:importar") && (
+                  <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+                    Importar planilha
+                  </Link>
+                )}
+                <Link href="/inventario/materiais/novo" className={buttonVariants()}>
+                  Novo material
+                </Link>
+              </div>
+            )
+          }
+        />
+      ) : (
+        <div className="@container px-4 pt-3 pb-4">
+          {/* mínimo e validade já estão em "Precisa de atenção" */}
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+            <Figure label="Materiais" value={INTEGER.format(inventory.materials)} href="/inventario/materiais" />
+            <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
+          </dl>
+        </div>
+      )}
+    </ModuleCard>
+  );
 
-  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
-  // sem o Financeiro, no lugar dele.
-  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventory ? 1 : 0);
+  // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos), em colunas que empilham os cartões curtos:
+  // faixa inteira embaixo do painel ou, sem o Financeiro, no lugar dele.
+  const bandCards = followUps - (showTransitions ? 1 : 0) + (inventoryCard && !finance ? 1 : 0);
   const people = bandCards > 0 && (
     <div
       className={cn(
@@ -628,8 +632,6 @@ export default async function Home({
               "md:columns-2",
               // três cartões: um por coluna (o equilíbrio das colunas CSS deixaria a última vazia)
               bandCards === 3 && "lg:grid lg:grid-cols-3 lg:items-start lg:[&>*]:mb-0!",
-              bandCards > 3 && "lg:columns-3",
-              bandCards === 4 && "2xl:columns-4",
             )
           : bandCards > 1 && "md:columns-2",
       )}
@@ -667,37 +669,7 @@ export default async function Home({
           </HomeList>
         </ListCard>
       )}
-      {inventory && (
-        <ModuleCard module="inventario" href="/inventario/materiais" linkLabel="Materiais">
-          {inventory.materials === 0 ? (
-            <EmptyState
-              className="py-6"
-              title="Nenhum material cadastrado ainda."
-              description={
-                member.can("inventario:editar-materiais")
-                  ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
-                  : "Quando os materiais forem cadastrados, o resumo aparece aqui."
-              }
-              action={
-                canImportInventory(member) &&
-                member.can("dados:importar") && (
-                  <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
-                    Importar planilha
-                  </Link>
-                )
-              }
-            />
-          ) : (
-            <div className="@container px-4 pt-3 pb-4">
-              {/* mínimo e validade já estão em "Precisa de atenção" */}
-              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
-                <Figure label="Materiais" value={INTEGER.format(inventory.materials)} href="/inventario/materiais" />
-                <Figure label="Valor estimado" value={formatCents(inventory.estimatedValueCents)} />
-              </dl>
-            </div>
-          )}
-        </ModuleCard>
-      )}
+      {!finance && inventoryCard}
       {openEnrollments.length > 0 && (
         <ListCard title="Inscrições em andamento" titleId="enrollments-title" count={openEnrollments.length}>
           <HomeList count={openEnrollments.length}>
@@ -806,9 +778,8 @@ export default async function Home({
   return (
     <div className="shell flex min-h-dvh flex-col overflow-clip">
       <GestaoHeader current="/" member={member} />
-      <PageBody className="flex-1 lg:[&_:is(a,button)]:scroll-mb-16">
-        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro (`shortcuts`) à direita ou,
-          em tela menor, numa linha própria. */}
+      <PageBody className="flex-1">
+        {/* As telas ficam no Menu, e os cadastros, na tela de cada um: aqui, só o dia, os avisos e a busca. */}
         <PageHeader
           title={
             <>
@@ -819,32 +790,14 @@ export default async function Home({
           tabs={
             <>
               {scopeTabs}
-              <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
-                <GlobalSearch className="min-w-0 flex-1 sm:max-w-xl" />
-                <CreateMenu links={createLinks} />
-              </div>
+              <GlobalSearch
+                // em tela grande, termina junto da coluna larga (a agenda, ao lado, tem 23rem e 1.25rem de vão)
+                className="min-w-60 flex-1 max-sm:basis-full xl:mr-[24.25rem]"
+                screens={menuScreens(moduleMenus(member, "/"), COMMON_SCREENS)}
+              />
             </>
           }
-        >
-          {destinations.length > 0 && (
-            // no celular, três por linha, com o ícone em cima; depois, uma linha de botões
-            <nav aria-label="Ir para" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {destinations.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "lg" }),
-                    "max-sm:h-full max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1 max-sm:py-2.5 max-sm:text-center max-sm:leading-tight max-sm:whitespace-normal max-sm:pointer-coarse:h-full",
-                  )}
-                >
-                  <Icon data-icon="inline-start" className="size-5 text-primary sm:size-4" aria-hidden />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </PageHeader>
+        />
 
         {denied && (
           <Alert className="mb-5 px-3 py-2">
@@ -963,7 +916,7 @@ export default async function Home({
                         >
                           <DateTile iso={addDays(today, days)} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate">Inscrições: {shortTitle(event)}</span>
+                            <span className="line-clamp-2">Inscrições: {shortTitle(event)}</span>
                             <span className="block truncate text-xs text-muted-foreground">{event.organizerName}</span>
                           </span>
                           <Badge variant={days <= 3 ? "destructive" : "caution"} className="shrink-0">
@@ -980,7 +933,7 @@ export default async function Home({
                         >
                           <DateTile iso={addDays(today, days ?? 0)} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate">{task.title}</span>
+                            <span className="line-clamp-2">{task.title}</span>
                             <span className="block truncate text-xs text-muted-foreground">
                               {TASK_KIND_LABELS[task.kind]} · {responsiblesLabel(task.responsibles)}
                             </span>
@@ -1092,7 +1045,7 @@ export default async function Home({
                   )}
                 </ModuleCard>
               )}
-              {!finance && people}
+              {finance ? inventoryCard : people}
             </div>
           )}
         </AlignBottoms>
@@ -1109,11 +1062,10 @@ export default async function Home({
           </p>
         )}
       </PageBody>
-      {/* Rodapé: no computador, uma linha sempre à vista no fim da janela, sobre o conteúdo; em tela menor, depois do conteúdo
-          (ou no fim da janela, se a página for curta). */}
+      {/* Rodapé no fim da página (ou da janela, se a página for curta). */}
       <footer
         aria-labelledby="links-title"
-        className="mx-4 border-t pt-3 pb-4 lg:sticky lg:bottom-0 lg:z-20 lg:mx-0 lg:flex lg:items-center lg:gap-4 lg:bg-background lg:px-4 lg:py-1.5"
+        className="mx-4 border-t pt-3 pb-4 lg:flex lg:items-center lg:gap-4 lg:py-3"
       >
         <h2 id="links-title" className="m-0 shrink-0 px-1 text-xs font-semibold text-muted-foreground">
           Links úteis
@@ -1302,7 +1254,12 @@ function FinanceFirstStep({
     <EmptyState
       className="py-6"
       title="Ainda não há lançamentos neste ano."
-      description="Registre a primeira receita ou despesa em Novo lançamento; o saldo e o resultado aparecem aqui."
+      description="Registre a primeira receita ou despesa; o saldo e o resultado aparecem aqui."
+      action={
+        <Link href="/financeiro/lancamentos/novo" className={buttonVariants()}>
+          Novo lançamento
+        </Link>
+      }
     />
   ) : (
     <EmptyState

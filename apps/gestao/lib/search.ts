@@ -1,4 +1,4 @@
-export type SearchKind = "associado" | "evento" | "acao" | "material" | "ajuda";
+export type SearchKind = "associado" | "evento" | "acao" | "material" | "tela" | "ajuda";
 
 /** Resultado da busca geral do Início (GET /busca?q=), já no formato da lista: só o que a tela mostra. */
 export type SearchHit = {
@@ -7,7 +7,7 @@ export type SearchHit = {
   href: string;
   title: string;
   /** Linha de baixo: ramo/seção do associado, data e órgão do evento, prazo e responsáveis da ação, estoque do material,
-   * seção e resumo do artigo da Ajuda. */
+   * módulo da tela, seção e resumo do artigo da Ajuda. */
   detail: string;
   /** Destaque de atenção na linha de baixo (material abaixo do mínimo). */
   warn?: boolean;

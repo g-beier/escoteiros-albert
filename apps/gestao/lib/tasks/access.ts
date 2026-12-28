@@ -23,6 +23,13 @@ export const canEditEvent = (viewer: TaskViewer, event: Owned) =>
 
 export type SettingsTab = "plano" | "areas" | "orgaos" | "historico";
 
+export const SETTINGS_LABELS: Record<SettingsTab, string> = {
+  plano: "Plano do ano",
+  areas: "Áreas",
+  orgaos: "Órgãos",
+  historico: "Histórico",
+};
+
 /** Abas das Configurações das Ações que a pessoa abre; vazio = sem a engrenagem. */
 export function permittedSettings({ can }: Pick<TaskViewer, "can">): SettingsTab[] {
   const configures = can("acoes:configurar");

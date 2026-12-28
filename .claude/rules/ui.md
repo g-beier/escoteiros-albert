@@ -21,7 +21,8 @@ Build screens from `@geas/ui`: no hand-rolled CSS classes, no app-local copies o
 - **URL, cookie or state**: what changes _which data_ appears, or is worth sending as a link, lives in the query string (filters, search, period, sort, tabs); changing the year keeps the other filters. How each person likes to _see_ it and should last (group by, folded rows, hidden columns) is a cookie read by the server, through `lib/view-cookies.ts`, never person ids or names in it. Passing state stays in the component. A grouping in the URL (a link) wins over the cookie until the person picks another. Controle de dados' `ocultar` stays in the URL: it changes the count and the PDF. One-off notices (`?feito=`) render `ClearParams`.
 - Empty lists: `EmptyState`, with a different title when filters hide everything. Badges mark only what differs from the usual; the ordinary state is plain text or nothing.
 - Settings cards: `SectionHeader` + `SectionCount` + create button. Wizards: `@geas/ui/components/wizard`.
-- `AppHeader` controls must fit from 320px (`header-mobile.e2e.ts`).
+- `AppHeader` controls must fit from 320px (`header-mobile.e2e.ts`). Anything opened from the header bar is a `HeaderPanel`.
+- The Menu, the second header line and the screen search all read `apps/gestao/lib/navigation.ts`: a new area, tab or settings page goes there with its permission, never in a header component. Counts in the Menu come from `/menu/pendencias` when it opens, never from the page render.
 
 ## Components
 
@@ -32,6 +33,7 @@ Build screens from `@geas/ui`: no hand-rolled CSS classes, no app-local copies o
 - **Toggle vs checkbox**: one-click filter/mode = `Toggle variant="outline"`; choice applied at once = `ToggleGroup`; checkbox only for bulk selection, multi-select lists and boolean form fields. Overriding the pressed background also requires the pressed text color.
 - **Row actions**: described once in `row-actions.tsx`, shown in ⋯ and on right-click. A context menu is never the only path. Big grids use one `DelegatedContextMenu`.
 - **Grid cells**: "para revisar" = `ReviewDot` (cell `relative`), note = `NoteMark`; lists with room use the "Revisar" badge.
+- **Touch**: a link or button drawn smaller than 44px takes `touch-target` (invisible area, only on touch), never a bigger drawing; not in dense grids, where the areas would overlap.
 - **Drag to order**: `useTreeDrag` + `DragHandle` (keyboard included); no visible up/down arrows.
 - **Names** (`@geas/ui/lib/text`): stored as typed, cased only on display. Full name = `upperCaseName` everywhere, never the CSS `uppercase`; short name = `shortPersonName`; breadcrumb = `titleCasePt`.
 - **Copiable text**: the app is `user-select: none`; mark with `data-copy` (on a link also `draggable={false}`), never on grids with drag selection.

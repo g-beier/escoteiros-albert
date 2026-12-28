@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   resolveService,
   responsiblesLabel,
+  scouterBranches,
+  sectionFill,
   serviceResolver,
   shortTitle,
   taskDateLabel,
   taskEventContext,
+  taskFill,
 } from "@/lib/tasks/labels";
-import { parseResponsibleRef, responsibleRef, SERVICE_REF, type Responsible } from "@/lib/tasks/model";
+import { AREA_COLOR_FILL, parseResponsibleRef, responsibleRef, SERVICE_REF, type Responsible } from "@/lib/tasks/model";
 
 const resp = (over: Partial<Responsible>): Responsible => ({
   associateId: null,
@@ -103,5 +106,37 @@ describe("responsável seção de serviço", () => {
     const uuid = "00000000-0000-4000-8000-0000000000a1";
     expect(parseResponsibleRef(responsibleRef({ ...dme, areaId: uuid }))).toEqual({ areaId: uuid });
     expect(parseResponsibleRef("r:x")).toBeNull();
+  });
+});
+
+describe("cor da ação", () => {
+  const scouterBranchOf = scouterBranches(
+    [
+      { id: "chefe", scouterSectionIds: ["s-tropa"] },
+      { id: "antigo", scouterSectionIds: ["s-fechada"] },
+      { id: "dirigente", scouterSectionIds: [] },
+    ],
+    [
+      { id: "s-fechada", branch: "lobinho", active: false },
+      { id: "s-tropa", branch: "escoteiro", active: true },
+    ],
+  );
+  const person = (associateId: string) => resp({ associateId });
+  const fill = (...responsibles: Responsible[]) =>
+    taskFill(responsibles, (id) => (id === "s-cla" ? "pioneiro" : null), scouterBranchOf);
+
+  it("escotista em primeiro leva a cor do ramo em que atua", () => {
+    expect(fill(person("chefe"), dme)).toBe(sectionFill("escoteiro"));
+    expect(fill(person("chefe"))).not.toBe(AREA_COLOR_FILL.azul);
+  });
+
+  it("dirigente e quem só atuou em seção inativa ficam em azul", () => {
+    for (const id of ["dirigente", "antigo", "desconhecido"]) expect(fill(person(id))).toBe(AREA_COLOR_FILL.azul);
+  });
+
+  it("vale só o primeiro responsável; a área segue a cor escolhida ou o ramo da seção", () => {
+    expect(fill(dme, person("chefe"))).toBe(AREA_COLOR_FILL.azul);
+    expect(fill(resp({ areaId: "a2", sectionId: "s-cla" }), person("chefe"))).toBe(sectionFill("pioneiro"));
+    expect(fill(resp({ areaId: "a2", sectionId: "s-cla", color: "lilas" }))).toBe(AREA_COLOR_FILL.lilas);
   });
 });

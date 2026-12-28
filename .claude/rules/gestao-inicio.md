@@ -9,7 +9,6 @@ paths:
   - "apps/gestao/components/shell/global-search.tsx"
   - "apps/gestao/components/shell/home-list.tsx"
   - "apps/gestao/components/shell/home-calendar.tsx"
-  - "apps/gestao/components/shell/create-menu.tsx"
   - "apps/gestao/components/shell/align-bottoms.tsx"
   - "apps/gestao/components/finance/year-chart.tsx"
   - "apps/gestao/lib/home-calendar.ts"
@@ -17,6 +16,9 @@ paths:
   - "apps/gestao/components/tasks/saturday-card.tsx"
   - "apps/gestao/components/associates/section-presence.tsx"
   - "apps/gestao/components/shell/gestao-header.tsx"
+  - "apps/gestao/components/shell/header-search.tsx"
+  - "apps/gestao/lib/navigation*.ts"
+  - "apps/gestao/app/*/menu/**"
   - "apps/gestao/components/shell/root-layout.tsx"
   - "apps/gestao/components/shell/status-page.tsx"
   - "apps/gestao/components/shell/brand-mosaic.tsx"
@@ -34,7 +36,7 @@ paths:
 # gestao › Início e layout
 
 - One route group per module (`app/(financeiro)/financeiro/...`), each with its own root layout (`RootHtml`, sets `data-app`): crossing modules is a full page load. Common screens are in `app/(gestao)`.
-- **Início** in DOM and phone order: date as title, scope, search, "Novo", links to the everyday screens ("Ir para": consulting and follow-up, never creation, which stays folded in `CreateMenu`); "Precisa de atenção", with branch transitions right below; next Saturday, calendar ("Próximas semanas"), deadlines and birthdays; attendance by section and Financeiro; people to follow up, with the small Inventário card among them; "Links úteis" footer. On desktop the figures sit under the alerts, in the wide column, and the band below uses CSS columns so short cards stack; without the Financeiro (default "Meus avisos" of who has no such area), the band takes that place. What has its own list on the page is not repeated as an alert; the calendar (`lib/home-calendar.ts`) is the one exception, another reading of the same dates: a new dated list also goes into `calendarItems`. Everything in it uses its own four-week range (`calendarRange`), never the shorter window of the matching card. It holds the group's reminders (events, actions, registration deadlines, birthdays, expiries), never what the user answers for themselves (pending attendance forecast, only in its foot).
+- **Início** in DOM and phone order: date as title, scope, search, and nothing else above the alerts (shortcuts to screens and "Novo" were removed: the Menu has the screens, and creation lives on each screen and in Registro rápido); "Precisa de atenção", with branch transitions right below; next Saturday, calendar ("Próximas semanas"), deadlines and birthdays; attendance by section, Financeiro and the small Inventário card under it; people to follow up (Inventário goes among them when there is no Financeiro); "Links úteis" at the end of the page (a bar always in view was refused). On desktop the figures sit under the alerts, in the wide column, and the band below uses CSS columns so short cards stack; without the Financeiro (default "Meus avisos" of who has no such area), the band takes that place. What has its own list on the page is not repeated as an alert; the calendar (`lib/home-calendar.ts`) is the one exception, another reading of the same dates: a new dated list also goes into `calendarItems`. Everything in it uses its own four-week range (`calendarRange`), never the shorter window of the matching card. It holds the group's reminders (events, actions, registration deadlines, birthdays, expiries), never what the user answers for themselves (pending attendance forecast, only in its foot).
 - The page guides the work: "Precisa de atenção", "Próximas semanas" and "Transição de ramo" lead. Ações, Financeiro and Inventário are only summaries (their pendencies are alerts); stars and registration expiries keep their colored date badges, but stay in the band below. "Transição de ramo" and "Frequência por seção" have too little content for the full width: side by side, one column each.
 - Transition badges follow the time left to the age limit (`transitionUrgency`): red up to 90 days or late, amber up to 180, blue beyond or already started.
 - Card header links carry the name the destination has in its module menu ("Controle de dados", "Vida escoteira", "Acompanhamento"); a card with no matching screen (transitions, birthdays) has no header link, its rows open each person.
@@ -49,7 +51,8 @@ paths:
 - `YearChart`: the year totals beside it are its legend (`ChartSwatch`), so amounts stay in text color; each month links to its entries (on touch, the first tap shows the amounts, the second opens).
 - Lists use `HomeList`; empty ones collapse into one "Sem novidades" line. Data in `lib/server/{finance,associates,tasks}/home.ts` and `lib/server/inventory/overview.ts`; people alerts in `lib/associates/alerts.ts`.
 - An escotista sees by default only the youth of their sections (`scouterSections`; `?avisos=grupo` = everyone); control pendencies and registration expiries stay group-wide.
-- **Search** (`GET /busca`): associates, events, actions (all years, `lib/tasks/search.ts`: name matches first, then upcoming, then past), materials and help articles (title, code, section, summary; for everyone), in this order because a person's name also finds the actions they answer for; the action that tracks a found event is left out (same name). `searchAll` (`lib/server/search.ts`) is shared with `/rapido`, which does not search Ações; each result type respects the module's read permission.
+- **Menu** (`lib/navigation.ts`): space bookings and the attendance forecast are common screens (`COMMON_SCREENS`), never areas of Ações. The header search is hidden where the page has its own (Início, `/rapido`).
+- **Search** (`GET /busca`; screen names are matched in the browser, `findScreens`): associates, events, actions (all years, `lib/tasks/search.ts`: name matches first, then upcoming, then past), materials and help articles (title, code, section, summary; for everyone), in this order because a person's name also finds the actions they answer for; the action that tracks a found event is left out (same name). `searchAll` (`lib/server/search.ts`) is shared with `/rapido`, which does not search Ações; each result type respects the module's read permission.
 - **Status screens** share `StatusPage`; every module has `not-found.tsx` and `error.tsx`. `notFound()` also answers screens the role does not open, so the text covers both. `error.tsx` uses Next's `retry`, not `reset`, so the server is asked again.
 - `requireModule` redirects to `/?sem-acesso=<module>`; `SetupNeeded` = signed in without any module.
 - Pre-consolidation finance URLs redirect in `next.config.ts`.

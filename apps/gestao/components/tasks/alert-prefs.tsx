@@ -30,7 +30,11 @@ export function AlertPrefsButton({ prefs }: { prefs: AlertPrefs }) {
   useActionToast(state);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Ajustar os avisos das Ações" />}>
+      <PopoverTrigger
+        render={
+          <Button variant="ghost" size="icon-sm" className="touch-target" aria-label="Ajustar os avisos das Ações" />
+        }
+      >
         <IconAdjustments aria-hidden />
       </PopoverTrigger>
       <PopoverContent className="w-64">

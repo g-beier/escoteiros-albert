@@ -141,6 +141,7 @@ describe("cor do evento", () => {
   const columns = timelineColumns(plan);
   const dme = { label: "DME", color: "azul", sectionId: null };
   const cla = { label: "Clã", color: null, sectionId: "sec-cla" };
+  const chefe = { label: "Chefe", color: null, sectionId: null, associateId: "chefe" };
   const fillOf = (responsibles: unknown[], color: EventRow["color"] = null) => {
     const prep = {
       id: "t",
@@ -156,6 +157,7 @@ describe("cor do evento", () => {
       events: [{ ...event("mut", "2027-03-06"), color }],
       tasks: [prep],
       branchOf: (id) => (id === "sec-cla" ? "pioneiro" : null),
+      scouterBranchOf: (id) => (id === "chefe" ? "escoteiro" : null),
     });
     return row.lanes[0][0].fill;
   };
@@ -163,6 +165,7 @@ describe("cor do evento", () => {
   it("vale o primeiro responsável, na ordem escolhida", () => {
     expect(fillOf([dme, cla])).toBe(AREA_COLOR_FILL.azul);
     expect(fillOf([cla, dme])).toBe(sectionFill("pioneiro"));
+    expect(fillOf([chefe, dme])).toBe(sectionFill("escoteiro"));
   });
 
   it("a cor escolhida no evento vence o responsável", () => {

@@ -1,7 +1,7 @@
 import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import type { Db } from "@/lib/server/db";
 import { isFillColor, type FillColor } from "@geas/ui/lib/fill-colors";
-import { one, rows, rpc, where } from "@/lib/server/pg/db";
+import { count, one, rows, rpc, where } from "@/lib/server/pg/db";
 import { toParts, type PartRow } from "@/lib/server/tasks/events";
 import {
   isAreaColor,
@@ -213,6 +213,22 @@ export async function checks(db: Db, groupId: string, filter: { planId?: string;
     planned: c.planned,
     toReview: c.review_status === "para_revisar",
   }));
+}
+
+/** Ações, eventos e marcas por revisar nos planos em andamento (os mesmos do Início), sem carregar as listas. */
+export async function countToReview(db: Db, groupId: string, today: string): Promise<number> {
+  return count(
+    db,
+    (sql) => sql`
+    with plans as (
+      select id from public.task_plans
+      where group_id = ${groupId} and status <> 'encerrado' and starts_on <= ${today}
+        and year >= extract(year from ${today}::date))
+    select (select count(*) from public.tasks where plan_id in (select id from plans) and review_status = 'para_revisar')
+      + (select count(*) from public.task_events where plan_id in (select id from plans) and review_status = 'para_revisar')
+      + (select count(*) from public.task_checks c join public.tasks t on t.id = c.task_id
+          where t.plan_id in (select id from plans) and c.review_status = 'para_revisar')`,
+  );
 }
 
 export type TaskInput = {

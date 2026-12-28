@@ -3,7 +3,7 @@ import { IconHelpCircle } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
-import { permittedSettings, type FinanceViewer, type SettingsTab } from "@/lib/finance/access";
+import { SETTINGS_LABELS, permittedSettings, type FinanceViewer, type SettingsTab } from "@/lib/finance/access";
 
 export { PageBody, SectionTabs } from "@geas/ui";
 
@@ -80,17 +80,6 @@ export function feeCrumbs(current: FeeTab): Crumb[] {
 }
 
 export type { SettingsTab };
-
-export const SETTINGS_LABELS: Record<SettingsTab, string> = {
-  contas: "Contas",
-  rubricas: "Rubricas",
-  formas: "Formas de pagamento",
-  perfis: "Perfis de leitura",
-  mensalidades: "Mensalidades",
-  comprovantes: "Comprovantes",
-  site: "Site",
-  historico: "Histórico",
-};
 
 /** Caminho das telas de Configurações: Início › Configurações › aba. */
 export function settingsCrumbs(current: SettingsTab): Crumb[] {

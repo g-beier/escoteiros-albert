@@ -23,7 +23,7 @@ import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
 import { isKnownHoliday } from "@/lib/tasks/holidays";
-import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
+import { originsInput, scouterBranches, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_LEAD_MONTHS,
   type EventPendingField,
@@ -152,10 +152,14 @@ export function EventFields({
   const branchOf = (sectionId: string) => sections.find((s) => s.id === sectionId)?.branch ?? null;
   const ownerColors = (shownFollow ? owners : []).map((ref) => {
     const area = areas.find((a) => `r:${a.id}` === ref);
-    return { color: area?.color ?? null, sectionId: area?.sectionId ?? null };
+    return {
+      color: area?.color ?? null,
+      sectionId: area?.sectionId ?? null,
+      associateId: ref.startsWith("a:") ? ref.slice(2) : null,
+    };
   });
   const automaticFill = ownerColors.length
-    ? taskFill(ownerColors, branchOf)
+    ? taskFill(ownerColors, branchOf, scouterBranches(adults, sections))
     : sectionFill(event?.sectionIds[0] ? branchOf(event.sectionIds[0]) : null);
   const [more, setMore] = useState(
     (event?.pendingFields.some((f) => f !== "data") ?? false) ||

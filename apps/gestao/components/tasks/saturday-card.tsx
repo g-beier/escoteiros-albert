@@ -25,11 +25,14 @@ export function SaturdayCard({
   attendance: Attendance[];
 }) {
   const service = agenda?.serviceSection;
+  const events = agenda?.events ?? [];
+  // sem evento nem previsão, o cartão é só o cabeçalho
+  const quiet = events.length === 0 && attendance.length === 0;
   return (
     <ListCard
       title={date === today ? "Hoje, sábado" : "Próximo sábado"}
       titleId="saturday-title"
-      description={`${Number(date.slice(8, 10))} de ${MONTHS[Number(date.slice(5, 7)) - 1].toLowerCase()}`}
+      description={`${Number(date.slice(8, 10))} de ${MONTHS[Number(date.slice(5, 7)) - 1].toLowerCase()}${quiet ? " · nenhum evento marcado" : ""}`}
       actions={
         agenda && (
           <>
@@ -48,38 +51,40 @@ export function SaturdayCard({
         )
       }
     >
-      <div className="grid gap-3 px-4 py-3 text-sm">
-        {agenda &&
-          (agenda.events.length > 0 ? (
-            <ul className="m-0 grid list-none gap-1.5 p-0">
-              {agenda.events.map((event) => (
-                <li key={event.id}>
-                  <Link href={event.href} className="font-semibold hover:underline">
-                    {event.title}
+      {!quiet && (
+        <div className="grid gap-3 px-4 py-3 text-sm">
+          {agenda &&
+            (events.length > 0 ? (
+              <ul className="m-0 grid list-none gap-1.5 p-0">
+                {events.map((event) => (
+                  <li key={event.id}>
+                    <Link href={event.href} className="font-semibold hover:underline">
+                      {event.title}
+                    </Link>
+                    {event.detail && <span className="block text-xs text-muted-foreground">{event.detail}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-muted-foreground">Nenhum evento marcado.</p>
+            ))}
+          {attendance.length > 0 && (
+            <dl className="m-0 grid gap-2">
+              <Fact label="Quem vai">
+                {attendance.map((session) => (
+                  <Link key={session.id} href="/presenca" className="block hover:underline">
+                    {attendance.length > 1 && <span className="block text-xs">{session.label ?? "Atividade"}</span>}
+                    <span className="num">
+                      {session.going} {session.going === 1 ? "vai" : "vão"} · {session.notGoing} não ·{" "}
+                      {session.unanswered} sem resposta
+                    </span>
                   </Link>
-                  {event.detail && <span className="block text-xs text-muted-foreground">{event.detail}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-muted-foreground">Nenhum evento marcado.</p>
-          ))}
-        {attendance.length > 0 && (
-          <dl className="m-0 grid gap-2">
-            <Fact label="Quem vai">
-              {attendance.map((session) => (
-                <Link key={session.id} href="/presenca" className="block hover:underline">
-                  {attendance.length > 1 && <span className="block text-xs">{session.label ?? "Atividade"}</span>}
-                  <span className="num">
-                    {session.going} {session.going === 1 ? "vai" : "vão"} · {session.notGoing} não ·{" "}
-                    {session.unanswered} sem resposta
-                  </span>
-                </Link>
-              ))}
-            </Fact>
-          </dl>
-        )}
-      </div>
+                ))}
+              </Fact>
+            </dl>
+          )}
+        </div>
+      )}
     </ListCard>
   );
 }

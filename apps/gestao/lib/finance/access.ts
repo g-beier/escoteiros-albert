@@ -40,6 +40,17 @@ export function financeSections({ can }: FinanceViewer): { section: FinanceSecti
 export type SettingsTab =
   "contas" | "rubricas" | "formas" | "perfis" | "mensalidades" | "comprovantes" | "site" | "historico";
 
+export const SETTINGS_LABELS: Record<SettingsTab, string> = {
+  contas: "Contas",
+  rubricas: "Rubricas",
+  formas: "Formas de pagamento",
+  perfis: "Perfis de leitura",
+  mensalidades: "Mensalidades",
+  comprovantes: "Comprovantes",
+  site: "Site",
+  historico: "Histórico",
+};
+
 /** Abas das Configurações que a pessoa abre; vazio = sem a engrenagem. */
 export function permittedSettings({ can }: FinanceViewer): SettingsTab[] {
   const configures = can("financeiro:configurar");

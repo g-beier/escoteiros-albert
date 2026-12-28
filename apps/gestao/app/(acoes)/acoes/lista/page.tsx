@@ -309,7 +309,7 @@ export default async function TasksListPage({
                                   "rounded-sm box-decoration-clone px-1.5 py-0.5 text-xs font-semibold",
                                   pending.has("responsavel") && "text-destructive ring-1 ring-destructive",
                                 )}
-                                style={{ background: taskFill(t.responsibles, ctx.branchOf) }}
+                                style={{ background: taskFill(t.responsibles, ctx.branchOf, ctx.scouterBranchOf) }}
                                 title={pending.has("responsavel") ? "Responsável a definir" : undefined}
                               >
                                 {responsiblesLabel(t.responsibles)}

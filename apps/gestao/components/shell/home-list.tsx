@@ -28,7 +28,7 @@ export function HomeList({
       <ul
         id={id}
         className={cn(
-          "m-0 list-none p-0",
+          "m-0 list-none p-0 [&_.dots-button]:touch-target",
           !open && "max-sm:[&>li:nth-child(n+4)]:hidden sm:[&>li:nth-child(n+6)]:hidden",
         )}
       >
