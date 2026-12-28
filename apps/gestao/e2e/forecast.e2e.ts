@@ -204,6 +204,8 @@ test("frequência dos adultos: Enter anota onde o adulto estava; trocar a marca 
   await page.keyboard.press("Enter");
   const note = page.getByRole("textbox", { name: "Observação" });
   await expect(note).toBeVisible();
+  // o foco entra na observação logo depois de ela aparecer: antes disso a tecla marcaria na grade
+  await expect(page.getByRole("dialog").getByRole("button", { name: "SIM" })).toBeFocused();
   await page.keyboard.press("s");
   await note.fill("Apoio fora da sede");
   await page.keyboard.press("ControlOrMeta+Enter");
