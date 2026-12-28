@@ -1,7 +1,7 @@
 -- pgTAP: cada permissão do Associados, do Controle, da frequência e da formação com ela e sem ela, e o que não sai para quem
 -- não a tem (docs/permissoes.md, etapa 5). `pg_temp.only` deixa a pessoa só com a lista dada. Rode com `npm run test:db`.
 begin;
-select plan(66);
+select plan(67);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a5', 'rls.pessoa.b@escoteirosalbert.com.br');
@@ -108,7 +108,7 @@ begin
   perform pg_temp.only(variadic array(select code from unnest(array['associados:ver-lista', 'associados:ver-fichas', 'associados:editar-cadastro',
     'associados:movimentar', 'associados:inscrever', 'associados:revisar-cadastro', 'associados:editar-vida-escoteira', 'associados:excluir',
     'associados:configurar', 'controle:ver', 'controle:editar', 'controle:configurar', 'frequencia:ver', 'frequencia:lancar',
-    'frequencia:configurar', 'formacao:ver', 'formacao:editar', 'site:publicar-contagem']) code where code <> all (string_to_array(p_code, ','))));
+    'frequencia:configurar', 'formacao:ver', 'formacao:editar', 'site:publicar-contagem', 'historico:ver']) code where code <> all (string_to_array(p_code, ','))));
 end $$;
 
 select pg_temp.without('associados:editar-cadastro') \gset
@@ -183,7 +183,9 @@ select ok(not exists(select 1 from public.associate_rows where id = :'lobo') and
 
 -- ================================================================ histórico e previsão de presença
 select pg_temp.only('associados:ver-lista', 'associados:ver-fichas', 'associados:editar-cadastro', 'associados:revisar-cadastro') \gset
-select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: sem ver o controle, não abre');
+select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: revisar sem historico:ver, não abre');
+select pg_temp.without('historico:ver') \gset
+select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: sem historico:ver, não abre');
 select pg_temp.without('associados:excluir') \gset
 select ok(public.can_read_audit(:'gid_a', 'associados'), 'histórico: quem revisa e vê tudo');
 select pg_temp.only(variadic '{}') \gset

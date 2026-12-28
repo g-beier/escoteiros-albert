@@ -213,7 +213,7 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 
 **Views** (`security_invoker`, except `associate_rows`/`associate_profile_rows`, which mask columns by permission): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
 
-**RLS**: reads `is_group_member`; no direct write policies except `associates`. Writes = security-definer RPCs that also insert `audit_events` (`{before, after}` snapshots). Inventory: `inventory_role_of` (admin → manager), `can_manage_inventory` (manager), `can_edit_inventory` (manager|chief); chief movements born `pendente`.
+**RLS**: reads `is_group_member`; no direct write policies except `associates`. Writes = security-definer RPCs that also insert `audit_events` (`{before, after}` snapshots). Permissions: `has_permission(group, 'escopo:acao')` everywhere (`docs/permissoes.md`); inventory movements by whoever lacks `inventario:revisar-movimentacoes` are born `para_revisar`.
 
 **Tests** (`db/tests/`, each in a rolled-back transaction): pgTAP `audit`, `rls_roles`, `rls_direct_writes`, `rls_isolation`, `sections`, `inventory` + fixture `_fixture.psql` (groups A/B, admin/treasurer/viewer); legacy plain `do $$` files for balances, accounting, categories, debts, entries, attachments, fees, import, reconciliation.
 
@@ -341,7 +341,7 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 
 **Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`. Add an example in `packages/ui/showcase/demos/` (`npm run dev:ui`).
 
-**Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`has_permission`, `inventory_role_of`), `lib/permissions.ts`, `lib/{finance,tasks}/access.ts`, `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
+**Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`has_permission`, `inventory_role_of`), `lib/permissions.ts`, `lib/{finance,inventory,associates,tasks}/access.ts`, `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
 
 **Change auth**: `lib/server/auth.ts`, `proxy.ts`, `app/(gestao)/login/`, `app/(gestao)/auth/{google,callback,e2e}/route.ts`, `db/init/schema.sql` (schema `auth`).
 

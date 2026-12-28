@@ -1,4 +1,5 @@
 import { canExportAssociates, canImportAssociates } from "@/lib/associates/access";
+import { canImportInventory } from "@/lib/inventory/access";
 import { canExportFinance, canImportFinance } from "@/lib/finance/access";
 import type { ImportState, StateTaskEvent, StateTasks, StateTasksExtra } from "@/lib/import/state";
 import * as taskCatalog from "@/lib/server/tasks/catalog";
@@ -724,7 +725,7 @@ const IMPORT_TASKS = [
 export function canImport(member: Member, module: Module) {
   if (!member.can("dados:importar")) return false;
   return module === "inventario"
-    ? member.inventory.canReview
+    ? canImportInventory(member)
     : module === "financeiro"
       ? canImportFinance(member)
       : module === "acoes"
@@ -736,7 +737,7 @@ export function canImport(member: Member, module: Module) {
 export function canExport(member: Member, module: Module) {
   if (!member.can("dados:exportar")) return false;
   return module === "inventario"
-    ? member.inventory.canRead
+    ? member.can("inventario:ver")
     : module === "financeiro"
       ? canExportFinance(member)
       : module === "acoes"

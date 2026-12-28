@@ -325,7 +325,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   const chief = await pageAs(browser, CHIEF);
   await chief.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   await chief.getByRole("link", { name: lotMaterial }).click();
-  await expect(chief.getByText("O que você registrar vale na hora e fica para revisar")).toBeVisible();
+  await expect(chief.getByText("O que você registrar vale na hora e fica para outra pessoa revisar")).toBeVisible();
   await chief.getByRole("button", { name: "Adicionar lote" }).click();
   const add = chief.getByRole("dialog", { name: "Adicionar lote" });
   await chooseOption(chief, "Divisão", root, add);
@@ -340,10 +340,8 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await expect(chief.getByRole("dialog")).toContainText("por você");
   await chief.keyboard.press("Escape");
 
-  // o chefe não altera divisões
-  await chief.goto("/inventario/configuracoes/divisoes");
-  await expect(chief.getByText("Só Editores do Inventário alteram as divisões.")).toBeVisible();
-  await expect(chief.getByRole("button", { name: "Nova divisão" })).toHaveCount(0);
+  // o chefe não configura: a tela de divisões não abre
+  expect((await chief.goto("/inventario/configuracoes/divisoes"))?.status()).toBe(404);
   await chief.context().close();
 
   // o gestor vê o aviso em Materiais (entrada do Inventário) e revisa

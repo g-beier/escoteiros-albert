@@ -39,10 +39,11 @@ describe("acesso ao Financeiro", () => {
     expect(permittedSettings(viewer("mensalidades:configurar"))).toEqual(["mensalidades"]);
   });
 
-  it("o Histórico, com nomes, pede ver lançamentos, mensalidades e quem deve", () => {
-    const reviewer: Permission[] = ["financeiro:ver-lancamentos", "financeiro:revisar-lancamentos", "mensalidades:ver"];
-    expect(permittedSettings(viewer(...reviewer))).not.toContain("historico");
-    expect(permittedSettings(viewer(...reviewer, "dividas:ver-nomes"))).toContain("historico");
+  it("o Histórico pede historico:ver e ver alguma parte do módulo", () => {
+    expect(permittedSettings(viewer("financeiro:ver-lancamentos", "financeiro:configurar"))).not.toContain("historico");
+    expect(permittedSettings(viewer("historico:ver"))).toEqual([]);
+    for (const seen of ["financeiro:ver-lancamentos", "mensalidades:ver", "dividas:ver"] as const)
+      expect(permittedSettings(viewer("historico:ver", seen))).toEqual(["historico"]);
   });
 
   it("dívidas: lançar sem ver os nomes não anota nem recebe", () => {

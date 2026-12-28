@@ -10,6 +10,7 @@ const list = `e2e.assoc.lista.${stamp}@example.org`;
 const own = `e2e.assoc.secao.${stamp}@example.org`;
 const training = `e2e.assoc.formacao.${stamp}@example.org`;
 const control = `e2e.assoc.controle.${stamp}@example.org`;
+const leaving = `e2e.assoc.desliga.${stamp}@example.org`;
 const settings = `e2e.assoc.config.${stamp}@example.org`;
 const name = (who: string) => `${E2E_PREFIX} ${who} ${stamp}`;
 const [mine, other, chief] = [name("Jovem Meu"), name("Jovem Outro"), name("Chefe")];
@@ -20,6 +21,7 @@ const PEOPLE: Record<string, string[]> = {
   [own]: ["associados:ver-minha-secao"],
   [training]: ["formacao:ver"],
   [control]: ["associados:ver-lista", "controle:ver"],
+  [leaving]: ["associados:ver-lista", "associados:ver-fichas", "associados:movimentar"],
   [settings]: ["associados:ver-lista", "associados:configurar"],
 };
 const ids: Record<string, string> = {};
@@ -88,6 +90,7 @@ test("só a própria seção: os jovens dela, com a ficha e sem mudar nada", asy
   const page = await pageAs(browser, own);
   await page.goto("/associados");
   await expect(menu(page)).toHaveText(["Minha seção", "Vida escoteira"]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Minha seção");
   await expect(page.getByRole("link", { name: mine, exact: false })).toBeVisible();
   await expect(page.locator("main")).toContainText("10/05/2014");
   await expect(page.locator("main")).not.toContainText(other, { ignoreCase: true });
@@ -96,6 +99,19 @@ test("só a própria seção: os jovens dela, com a ficha e sem mudar nada", asy
   await expect(page.getByRole("link", { name: "Editar" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mais ações" })).toHaveCount(0);
   expect((await page.goto(`/associados/${ids.other}`))?.status()).toBe(404);
+});
+
+test("só movimentar: o desligamento abre e diz a quem perguntar o que a pessoa não vê", async ({ browser }) => {
+  const page = await pageAs(browser, leaving);
+  await page.goto(`/associados/desligamento?id=${ids.mine}`);
+  await expect(page.getByRole("heading", { name: /^Desligar / })).toBeVisible();
+  await expect(page.locator("main")).toContainText("Você não vê o Controle de dados.");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("Você não vê o Financeiro.")).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Confirmar o desligamento" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Desligar", exact: true })).toBeEnabled();
 });
 
 test("só a formação: abre nela, sem a lista", async ({ browser }) => {

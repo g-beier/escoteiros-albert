@@ -1,7 +1,7 @@
 -- pgTAP: cada permissão do Financeiro com ela e sem ela, e o que não sai para quem não a tem (docs/permissoes.md, etapa 4).
 -- `pg_temp.only` deixa a pessoa só com a lista dada. Rode com `npm run test:db`.
 begin;
-select plan(60);
+select plan(64);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.pessoa.a@escoteirosalbert.com.br');
@@ -166,14 +166,25 @@ select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'divi
 select ok(not exists(select 1 from public.fee_records) and not exists(select 1 from public.fee_exemptions) and not exists(select 1 from public.fee_associate_prices), 'sem mensalidades:ver: nem quem paga, nem isento');
 
 select pg_temp.only('mensalidades:ver') \gset
-select ok(exists(select 1 from public.fee_records) and exists(select 1 from public.fee_exemptions), 'mensalidades:ver: lê');
+select ok(not exists(select 1 from public.fee_records) and not exists(select 1 from public.fee_exemptions) and not exists(select 1 from public.fee_associate_prices)
+  and not exists(select 1 from public.fee_record_splits) and not exists(select 1 from public.finance_associate_rows) and public.fee_month_cents(:'assoc_a', 2026) is null,
+  'mensalidades:ver sem ver-nomes: as tabelas, que dizem de quem é, não abrem');
+select pg_temp.only('mensalidades:ver', 'dividas:ver', 'dividas:ver-nomes') \gset
+select ok(exists(select 1 from public.fee_records) and exists(select 1 from public.fee_exemptions), 'mensalidades:ver com ver-nomes: lê');
 
 select pg_temp.only('financeiro:ver-resumo') \gset
 select ok((select d->'associates' @> '[{"name":""}]' and d::text not like '%RLS A%' and d::text not like '%2014-05-01%' and d::text not like '%' || :'assoc_a' || '%'
     and d::text not like '%Irmãos%' and jsonb_array_length(d->'records') = 1 from public.fee_year_data(:'gid_a', 2026) d), 'resumo: calcula os atrasados sem saber de quem');
 
-select pg_temp.only('mensalidades:ver') \gset
-select ok(public.fee_year_data(:'gid_a', 2026)->'associates' @> jsonb_build_array(jsonb_build_object('id', :'assoc_a', 'name', 'Associado RLS A')), 'mensalidades:ver: com nome');
+select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'associados:ver-lista', 'mensalidades:ver', 'dividas:ver') \gset
+select ok((select d->'associates'->0->>'name' ~ '^Associado [0-9]+$' and d::text not like '%RLS A%' and d::text not like '%2014-05-01%' and d::text not like '%' || :'assoc_a' || '%'
+    and d::text not like '%Irmãos%' and jsonb_array_length(d->'records') = 1 from public.fee_year_data(:'gid_a', 2026) d), 'grade sem ver-nomes: "Associado N", sem nome, nascimento, id nem motivo');
+select ok(not exists(select 1 from public.entry_splits s, public.fee_year_data(:'gid_a', 2026) d where d::text like '%' || s.id || '%' or d::text like '%' || s.entry_id || '%'),
+  'grade sem ver-nomes: pagamento sem o id do lançamento, que diria de quem é');
+select is((select string_agg(v->>'name', ',' order by v->>'name') from jsonb_array_elements(public.fee_year_data(:'gid_a', 2026)->'associates') v),
+  (select string_agg(v->>'name', ',' order by v->>'name') from jsonb_array_elements(public.fee_year_data(:'gid_a', 2025)->'associates') v), 'grade sem ver-nomes: o número de cada um não muda de um ano para o outro');
+select pg_temp.only('mensalidades:ver', 'dividas:ver', 'dividas:ver-nomes') \gset
+select ok(public.fee_year_data(:'gid_a', 2026)->'associates' @> jsonb_build_array(jsonb_build_object('id', :'assoc_a', 'name', 'Associado RLS A')), 'mensalidades:ver com ver-nomes: com nome');
 
 select pg_temp.only('dividas:ver') \gset
 select ok(public.fee_year_data(:'gid_a', 2026) is null, 'sem resumo nem mensalidades: nada');
@@ -219,7 +230,7 @@ select lives_ok(format($$select public.create_debt_lines(%L, '2026-03-01', '[{"a
 select pg_temp.only('financeiro:ver-resumo', 'financeiro:configurar') \gset
 select is((select count(*)::int from public.audit_events), 0, 'configurar sozinha não lê a auditoria com nomes');
 
-select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'dividas:ver', 'dividas:ver-nomes', 'financeiro:revisar-lancamentos', 'mensalidades:ver') \gset
+select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'dividas:ver', 'dividas:ver-nomes', 'financeiro:revisar-lancamentos', 'mensalidades:ver', 'historico:ver') \gset
 select ok(exists(select 1 from public.audit_events), 'quem revisa e vê os nomes lê');
 
 select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'financeiro:configurar') \gset

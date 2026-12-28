@@ -5,6 +5,7 @@ import { FeeTabs, feeCrumbs, PageBody, PageHeader } from "@/components/finance/n
 import { YearSelect } from "@/components/shell/year-select";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesSections, NO_SECTION, NO_SECTION_PARAM, sectionsOf } from "@/lib/finance/associates";
+import { canSeeFeeNames } from "@/lib/finance/access";
 import { fetchFeeYear, fetchFeeYears } from "@/lib/server/finance/fees";
 import { currentYear } from "@/lib/finance/filters";
 import { DUE_RULE_LABELS } from "@/lib/finance/fees";
@@ -22,6 +23,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.can("mensalidades:ver")) notFound();
+  const seesNames = canSeeFeeNames(member);
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
@@ -29,7 +31,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
     fetchFeeYear(member.db, member.groupId, year),
     fetchFeeYears(member.db, member.groupId),
     // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
-    member.can("associados:ver-lista") ? functionsData.list(member.db, member.groupId) : [],
+    seesNames && member.can("associados:ver-lista") ? functionsData.list(member.db, member.groupId) : [],
   ]);
 
   const colorOf = personColors(functions, todayISO());
@@ -48,7 +50,13 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
     .filter((v) => sectionValues.includes(v));
   const sectionFilter =
     selectedSections.length && selectedSections.length < sectionValues.length ? selectedSections.join(",") : undefined;
-  const rows = sectionFilter ? data.rows.filter((r) => matchesSections(r.associate, selectedSections)) : data.rows;
+  const inSections = sectionFilter
+    ? data.rows.filter((r) => matchesSections(r.associate, selectedSections))
+    : data.rows;
+  // sem os nomes, as datas de entrada e saída também não vão ao navegador: diriam de quem é a linha
+  const rows = seesNames
+    ? inSections
+    : inSections.map((r) => ({ ...r, movements: [], associate: { ...r.associate, definitiveOn: null } }));
   const sectionIds = new Set(rows.map((r) => r.associate.id));
   const suggestions = data.suggestions.filter((s) => sectionIds.has(s.associateId));
   const href = (patch: Params) => {
@@ -93,6 +101,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
               Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, o mês sem pagamento
               registrado fica atrasado. Pagamentos lançados na rubrica de mensalidade com o associado aparecem como
               sugestão.
+              {!seesNames && " Você vê a situação de cada mês, mas não os nomes."}
               {member.can("mensalidades:configurar") && " Regra e rubrica em Configurações › Mensalidades."}
             </>
           }
@@ -107,11 +116,12 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           rows={rows}
           suggestions={suggestions}
           splitsByAssociate={data.splitsByAssociate}
-          payers={data.payers}
+          payers={seesNames ? data.payers : {}}
           siblingPrices={data.siblingPrices}
           colors={colors}
-          canEdit={member.can("mensalidades:editar")}
-          canSeeAssociates={member.can("associados:ver-lista")}
+          seesNames={seesNames}
+          canEdit={seesNames && member.can("mensalidades:editar")}
+          canSeeAssociates={seesNames && member.can("associados:ver-lista")}
           price={data.price}
           individualPrices={data.individualPrices}
           onlyOverdue={params.atrasados === "1"}

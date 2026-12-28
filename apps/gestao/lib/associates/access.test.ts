@@ -48,10 +48,11 @@ describe("acesso ao Associados", () => {
     expect(permittedSettings(viewer("controle:configurar", "associados:excluir"))).toEqual(["itens", "excluidos"]);
   });
 
-  it("histórico, exportar e importar pedem o conjunto inteiro", () => {
+  it("histórico pede ver alguma parte; exportar e importar, o conjunto inteiro", () => {
     const reads: Permission[] = ["associados:ver-fichas", "controle:ver", "frequencia:ver", "formacao:ver"];
-    expect(canReadAssociatesHistory(viewer("associados:revisar-cadastro", "associados:ver-fichas"))).toBe(false);
-    expect(canReadAssociatesHistory(viewer("associados:revisar-cadastro", ...reads))).toBe(true);
+    expect(canReadAssociatesHistory(viewer("historico:ver"))).toBe(false);
+    expect(canReadAssociatesHistory(viewer(...reads))).toBe(false);
+    expect(canReadAssociatesHistory(viewer("historico:ver", "formacao:ver"))).toBe(true);
     expect(canExportAssociates(viewer("associados:ver-fichas"))).toBe(false);
     expect(canExportAssociates(viewer(...reads))).toBe(true);
     expect(canImportAssociates(viewer("associados:revisar-cadastro"))).toBe(false);

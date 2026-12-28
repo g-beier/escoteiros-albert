@@ -5,7 +5,7 @@ module: inventario
 order: 5
 ---
 
-A conferência compara o que está guardado com o que o Gestão mostra em [**Materiais**](/inventario/materiais). Registram as diferenças o Colaborador, o Editor e o Administrador do Inventário.
+A conferência compara o que está guardado com o que o Gestão mostra em [**Materiais**](/inventario/materiais). Registra as diferenças quem tem a permissão **Movimentar** do Inventário.
 
 ## Imprimir a folha
 
@@ -36,4 +36,4 @@ Abra a ficha de cada material com diferença e registre o que aconteceu:
 
 O passo a passo de cada caso está em [como registrar retiradas, baixas e correções](registrar-saida-de-material.md).
 
-Se quem conferiu é Colaborador, os registros ficam **para revisar**. Veja [como revisar as movimentações](revisar-as-movimentacoes.md).
+Se quem conferiu não revisa movimentações, os registros ficam **para revisar**. Veja [como revisar as movimentações](revisar-as-movimentacoes.md).

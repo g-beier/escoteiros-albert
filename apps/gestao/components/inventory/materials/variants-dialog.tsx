@@ -40,18 +40,37 @@ function moveRow(rows: VariantDraft[], key: string, target: string, place: Drop[
 }
 
 /**
- * Lojinha do material (Editor): uma linha por variação para pôr na ordem (P, M, G…), à venda e com preço; "Mesmo
+ * Lojinha do material: uma linha por variação para pôr na ordem (P, M, G…), à venda e com preço; "Mesmo
  * preço para todas" preenche as linhas com saldo. Salvar grava tudo de uma vez (inventory_save_variants); só as
- * linhas mexidas mudam a venda, em todos os lotes com saldo daquela variação.
+ * linhas mexidas mudam a venda, em todos os lotes com saldo daquela variação. A ordem é de quem configura o Inventário
+ * (`canOrder`); a venda, de quem define preços (`canSell`).
  */
-export function VariantsButton({ materialId, materialName }: { materialId: string; materialName: string }) {
+export function VariantsButton({
+  materialId,
+  materialName,
+  canOrder,
+  canSell,
+}: {
+  materialId: string;
+  materialName: string;
+  canOrder: boolean;
+  canSell: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         <IconShoppingBag data-icon="inline-start" /> Lojinha…
       </Button>
-      {open && <VariantsDialog materialId={materialId} materialName={materialName} onOpenChange={setOpen} />}
+      {open && (
+        <VariantsDialog
+          materialId={materialId}
+          materialName={materialName}
+          canOrder={canOrder}
+          canSell={canSell}
+          onOpenChange={setOpen}
+        />
+      )}
     </>
   );
 }
@@ -59,10 +78,14 @@ export function VariantsButton({ materialId, materialName }: { materialId: strin
 function VariantsDialog({
   materialId,
   materialName,
+  canOrder,
+  canSell,
   onOpenChange,
 }: {
   materialId: string;
   materialName: string;
+  canOrder: boolean;
+  canSell: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const onSaved = useContext(ActionSuccessContext);
@@ -168,8 +191,9 @@ function VariantsDialog({
           <DialogHeader>
             <DialogTitle>Lojinha: {materialName}</DialogTitle>
             <DialogDescription>
-              Arraste as variações pela alça para pô-las na ordem (P, M, G…): vale para os lotes delas em todas as
-              divisões e nos itens vendidos do Financeiro. O preço vale para todos os lotes com saldo da variação.
+              {canOrder &&
+                "Arraste as variações pela alça para pô-las na ordem (P, M, G…): vale para os lotes delas em todas as divisões e nos itens vendidos do Financeiro. "}
+              {canSell && "O preço vale para todos os lotes com saldo da variação."}
             </DialogDescription>
           </DialogHeader>
           {loadError ? (
@@ -178,20 +202,22 @@ function VariantsDialog({
             <p className="m-0 text-sm text-muted-foreground">Carregando…</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="variants-all-price">Mesmo preço para todas</Label>
-                  <MoneyInput
-                    id="variants-all-price"
-                    groupClassName="w-40"
-                    value={all.text}
-                    onValueChange={(text, cents) => setAll({ text, cents })}
-                  />
+              {canSell && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="variants-all-price">Mesmo preço para todas</Label>
+                    <MoneyInput
+                      id="variants-all-price"
+                      groupClassName="w-40"
+                      value={all.text}
+                      onValueChange={(text, cents) => setAll({ text, cents })}
+                    />
+                  </div>
+                  <Button type="button" variant="outline" disabled={all.cents === null || saving} onClick={applyAll}>
+                    Aplicar a todas
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" disabled={all.cents === null || saving} onClick={applyAll}>
-                  Aplicar a todas
-                </Button>
-              </div>
+              )}
               {/* Lista em grade (não tabela): 4 colunas a partir de sm; no celular, nome e estoque em cima, venda e preço
                   embaixo. Cada linha recebe o arrastar como as linhas de tabela dos outros editores de ordem. */}
               <div className="max-h-[50dvh] overflow-y-auto rounded-md border">
@@ -222,7 +248,7 @@ function VariantsDialog({
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-1.5">
-                          {row.variant !== null ? (
+                          {!canOrder ? null : row.variant !== null ? (
                             <DragHandle
                               id={key}
                               label={label}
@@ -261,7 +287,7 @@ function VariantsDialog({
                           <Checkbox
                             id={`${id}-sale`}
                             aria-label={`${label} à venda`}
-                            disabled={soldOut || saving}
+                            disabled={!canSell || soldOut || saving}
                             checked={row.sale === "sim"}
                             indeterminate={row.sale === "misto"}
                             onCheckedChange={(value) => update(row.variant, { sale: value === true ? "sim" : "nao" })}
@@ -273,7 +299,7 @@ function VariantsDialog({
                           aria-label={`Preço de ${label}`}
                           groupClassName="w-36 justify-self-end sm:w-full"
                           className="min-w-0"
-                          disabled={soldOut || saving || row.sale !== "sim"}
+                          disabled={!canSell || soldOut || saving || row.sale !== "sim"}
                           placeholder={row.mixedPrice ? "vários" : "0,00"}
                           value={row.priceCents !== null ? centsToInput(row.priceCents) : ""}
                           onValueChange={(_, cents) => update(row.variant, { priceCents: cents, mixedPrice: false })}

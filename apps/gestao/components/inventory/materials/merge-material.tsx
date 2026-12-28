@@ -60,7 +60,7 @@ function useMerge() {
 }
 
 /**
- * Abaixo do nome, quando ele já existe: unificar este material no existente (editando, mesmo controle, Editor) ou
+ * Abaixo do nome, quando ele já existe: unificar este material no existente (editando, mesmo controle, quem configura) ou
  * abrir o existente (cadastrando). As mudanças do formulário não são gravadas ao unificar.
  */
 export function DuplicateNotice({
@@ -112,7 +112,7 @@ export function DuplicateNotice({
   );
 }
 
-/** Página do material (Editor): traz outro material de mesmo controle para dentro deste. */
+/** Página do material: traz outro material de mesmo controle para dentro deste. */
 export function MergeMaterialButton({
   material,
   candidates,

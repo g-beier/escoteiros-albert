@@ -23,6 +23,7 @@ import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
 import { FeeSummaryCard, type FeeSummary } from "@/components/associates/fee-summary-card";
 import { currentYear } from "@/lib/finance/filters";
+import { canSeeFeeNames } from "@/lib/finance/access";
 import { fetchFeeYear, type FeeYear } from "@/lib/server/finance/fees";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
@@ -102,7 +103,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     pendingRegistrationReview(db, id),
     enrollmentsData.ofAssociate(db, groupId, id),
     // mensalidades do ano, só para ver (quem lê o Financeiro); a grade do grupo é a mesma conta da tela de Mensalidades
-    member.can("mensalidades:ver") ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
+    canSeeFeeNames(member) ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
     youth || !member.can("formacao:ver")
       ? Promise.resolve(null)
       : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),

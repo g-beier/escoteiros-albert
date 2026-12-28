@@ -67,6 +67,7 @@ import {
   canListAssociates,
   canOpenLeaving,
   canSeeRecords,
+  associatesListLabel,
 } from "@/lib/associates/access";
 import { permittedReports } from "@/lib/associates/reports";
 import { pageSession } from "@/lib/server/session";
@@ -321,8 +322,8 @@ export default async function AssociatesPage({ searchParams }: { searchParams: P
       <RememberList scope="associados" href={href({})} />
       <PageBody>
         <PageHeader
-          title="Associados"
-          crumbs={[{ label: "Associados" }]}
+          title={associatesListLabel(member)}
+          crumbs={[{ label: associatesListLabel(member) }]}
           actions={
             <>
               <ReportsDialog reports={permittedReports(member)} toReview={toReview} />

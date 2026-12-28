@@ -6,10 +6,10 @@ import { InputError, runAction } from "@/lib/action";
 import { isFillColor } from "@geas/ui/lib/fill-colors";
 import type { DropPlace } from "@/lib/inventory/locations";
 import * as locations from "@/lib/server/inventory/locations";
-import { inventoryEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
-const managerOnly = () => inventoryEditorOrError("Só Editores do Inventário alteram divisões.");
+const managerOnly = () => permissionOrError("inventario:configurar", "Você não tem permissão para mudar as divisões.");
 
 /** Cria (sem `id`) ou edita uma divisão: nome, descrição e divisão superior (vazio = raiz). */
 export async function saveLocation(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

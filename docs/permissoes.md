@@ -1,6 +1,6 @@
 # Permissões por escopo: proposta
 
-Situação: aprovada em 2026-12-27, etapas 1 a 5 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
+Situação: aprovada em 2026-12-27, etapas 1 a 6 feitas. Até a etapa 7, o nível em cada módulo só preenche a lista da pessoa; nenhuma tela ou função confere o nível, fora `/usuarios`.
 
 O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
@@ -89,16 +89,18 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 
 ### Mensalidades e dívidas
 
-| Permissão                   | Permite                                                       | Exige               | Hoje     |
-| --------------------------- | ------------------------------------------------------------- | ------------------- | -------- |
-| `mensalidades:ver` **P**    | Grade por associado, atrasados no Resumo e cartão na ficha    |                     | Consulta |
-| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual                   | `mensalidades:ver`  | Editor   |
-| `mensalidades:configurar`   | Valor do ano, vencimento e valores do registro                |                     | Editor   |
-| `dividas:ver`               | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome |                     | Consulta |
-| `dividas:ver-nomes` **P**   | Quem deve, em todas as telas, relatórios e exportações        | `dividas:ver`       | Editor   |
-| `dividas:editar` **P**      | Corrigir, excluir e registrar acordo                          | `dividas:ver-nomes` | Editor   |
+| Permissão                   | Permite                                                                             | Exige                                   | Hoje     |
+| --------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- | -------- |
+| `mensalidades:ver` **P**    | Grade do ano, com "Associado 3" no lugar do nome                                    |                                         | Consulta |
+| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual                                         | `mensalidades:ver`, `dividas:ver-nomes` | Editor   |
+| `mensalidades:configurar`   | Valor do ano, vencimento e valores do registro                                      |                                         | Editor   |
+| `dividas:ver`               | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome                       |                                         | Consulta |
+| `dividas:ver-nomes` **P**   | Quem deve e de quem é cada mensalidade, em todas as telas, relatórios e exportações | `dividas:ver`                           | Editor   |
+| `dividas:editar` **P**      | Corrigir, excluir e registrar acordo                                                | `dividas:ver-nomes`                     | Editor   |
 
-- Sem `mensalidades:ver`, o Resumo mostra só a quantidade de atrasados.
+- Sem `mensalidades:ver` e `dividas:ver-nomes`, o Resumo mostra só a quantidade de atrasados.
+- Sem `dividas:ver-nomes`, a grade de Mensalidades mostra situação, seção e valores, sem nome, busca, equipe nem datas de entrada e saída; a ficha não traz o cartão de mensalidades.
+- Limite: quem também vê os lançamentos lê neles quem pagou, e pode comparar datas e valores com a grade.
 - Quem lança um pagamento escolhe a dívida de uma pessoa. Por isso, dívidas no formulário de lançamento pedem `dividas:ver-nomes`; sem ela, o lançamento é feito sem ligar à dívida.
 - **Limite:** o nome digitado no título ou na descrição de um lançamento aparece para quem tem `financeiro:ver-lancamentos`. Quem não pode ver pessoas deve ter só `ver-resumo`.
 
@@ -166,7 +168,7 @@ Vender na Lojinha continua sendo `financeiro:lancar`: a venda é um lançamento 
 | Permissão                  | Permite                                                            | Exige            | Hoje                       |
 | -------------------------- | ------------------------------------------------------------------ | ---------------- | -------------------------- |
 | `usuarios:gerenciar` **P** | Dar e tirar permissões e ligar o acesso ao associado               |                  | Administrador              |
-| `historico:ver` **P**      | Histórico dos escopos em que a pessoa revisa ou configura          |                  | Editor                     |
+| `historico:ver` **P**      | Histórico dos módulos que a pessoa vê, evento a evento             |                  | Editor                     |
 | `dados:exportar` **P**     | Baixar planilhas do que a pessoa já vê, inclusive as do Financeiro |                  | Consulta                   |
 | `dados:importar`           | Importar planilhas nos escopos que a pessoa configura              | `dados:exportar` | Editor ou Administrador    |
 | `site:publicar-contas`     | Contas do ano no site                                              |                  | Administrador (Financeiro) |
@@ -211,7 +213,7 @@ Ponto de partida, para ajustar por pessoa.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | **Tesouraria**               | Todo o Financeiro, extrato, recibos, mensalidades e dívidas; `associados:ver-lista`, `acoes:ver`, `acoes:marcar-minhas` |
 | **Apoio à tesouraria**       | `financeiro:lancar`, `mensalidades:ver`                                                                                 |
-| **Comissão Fiscal**          | `financeiro:ver-lancamentos`, `recibos:ver`, `dividas:ver`, `historico:ver`                                             |
+| **Comissão Fiscal**          | `financeiro:ver-lancamentos`, `recibos:ver`, `mensalidades:ver`, `dividas:ver`, `historico:ver`                         |
 | **Secretaria (DA)**          | Associados e controle completos, menos excluir; `dados:exportar`, `espacos:confirmar-reservas`, Ações como colaborador  |
 | **Métodos Educativos (DME)** | Fichas, vida escoteira, frequência e formação completas; Ações completas                                                |
 | **Chefe de seção**           | `associados:ver-minha-secao`, `acoes:ver`, `acoes:marcar-minhas`, `acoes:criar`, `inventario:ver`                       |
@@ -254,16 +256,33 @@ Cada etapa deixa o app funcionando.
 4. **Financeiro, mensalidades, dívidas e recibos (feita).** Menu, abas e telas mostram só o permitido; quem tem só `mensalidades:ver` entra direto em Mensalidades. O Financeiro deixou de ler o cadastro inteiro dos associados: vê nome, ramo, seção e situação. O CPF do extrato fica com quem concilia ou emite recibos.
    - Lançamento ligado a dívida só é criado, mudado ou excluído por quem tem `dividas:ver-nomes`; os demais abrem para ver.
    - Pendências no desligamento pedem `mensalidades:ver` e `dividas:ver-nomes`; sem elas, a tela diz a quem perguntar.
-   - Histórico do Financeiro pede revisar ou configurar, mais ver lançamentos, mensalidades e quem deve (até `historico:ver`, na etapa 6).
    - Importar as planilhas do Financeiro pede `editar-em-lote`, `configurar`, `mensalidades:editar`, `mensalidades:configurar` e `dividas:editar`; baixar os CSV pede ver lançamentos, mensalidades e quem deve.
 5. **Associados, controle, frequência e formação (feita).** Menu, abas, relatórios e telas mostram só o permitido.
    - Quem só vê a lista recebe nome, ramo, seção, equipe, função, apelido, registro (com o prazo do provisório) e situação; o banco deixa nascimento, promessa, observações e revisão em branco. A ficha abre reduzida.
    - `associados:ver-minha-secao` abre o módulo como "Minha seção", só com os jovens dela e só para leitura.
    - A formação traz o nome dos adultos, sem a lista. O controle traz os responsáveis dos jovens. A frequência traz entrada e saída.
    - Desligar vários pede `movimentar` e `revisar-cadastro`; marcar acesso removido pede `controle:editar`, não mais Editor. Padronizar uma coluna pede `controle:configurar`. Corrigir a data de entrada pede `revisar-cadastro`.
-   - Histórico do Associados pede revisar ou configurar, mais ver fichas, controle, frequência e formação (até `historico:ver`, na etapa 6).
    - Importar pede revisar, movimentar, configurar, vida escoteira, e mudar e configurar controle e frequência; baixar os CSV pede ver fichas, controle e frequência.
-6. **Inventário, histórico, exportação, importação e site.**
+6. **Inventário, histórico, exportação, importação e site (feita).** Todas as permissões do catálogo já se ajustam em `/usuarios/<id>`.
+   - Movimentar, mudar o cadastro, revisar, configurar e definir preços da Lojinha são independentes nas telas, na edição em massa e no banco. Quem só define preços põe à venda sem movimentar nem mudar a ordem das variações.
+   - Desfazer uma movimentação pede revisar e movimentar. Converter em peças pede `editar-materiais`; juntar materiais pede `configurar`.
+   - Configurações do Inventário deixou de abrir para quem só vê: divisões e famílias pedem `configurar`.
+   - Histórico: `historico:ver` abre o dos módulos que a pessoa vê, sem pedir revisar ou configurar. O banco decide evento a evento:
+
+     | Evento                           | Sai para quem vê                            | O que falta quando não vê o resto                                                     |
+     | -------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+     | Dívidas e acordos                | `dividas:ver`                               | Sem `dividas:ver-nomes`: "Nome oculto", sem motivo nem link                           |
+     | Mensalidades                     | `mensalidades:ver`                          | Sem `dividas:ver-nomes`: "Nome oculto", sem observação                                |
+     | Lançamentos, extrato e cadastros | `financeiro:ver-lancamentos`                | Sem `recibos:ver`: sem o nome do recibo; CPF coberto para quem não concilia nem emite |
+     | Controle, frequência e formação  | a permissão de ver cada um                  | Não sai                                                                               |
+     | Fichas, familiares e inscrições  | `associados:ver-fichas`, ou a própria seção | Sem `dividas:ver-nomes`: inscrição sem valores pagos nem devidos                      |
+     | Inventário e Ações               | ver o módulo                                |                                                                                       |
+     | Mudanças de acesso               | `usuarios:gerenciar`                        | Não sai                                                                               |
+
+     Texto livre, como o nome de um lançamento, sai como está nas telas. O histórico na página do lançamento segue a mesma regra dos recibos.
+
+   - Importar o Inventário pede `editar-materiais`, `revisar-movimentacoes`, `configurar` e `definir-precos`: a planilha troca tudo, já revisado e com preços. Baixar pede `inventario:ver`.
+   - As contas e a contagem no site já obedeciam a `site:*` desde as etapas 4 e 5.
 7. **Limpeza.** Saem os níveis, as colunas `*_role` e os textos que falam em Consulta, Colaborador e Editor.
 
 Tamanho medido: 513 funções SQL, 251 com teste de nível; 96 regras de leitura; 154 arquivos TypeScript e 33 de conteúdo.

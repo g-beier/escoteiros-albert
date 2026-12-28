@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
-import { SETTINGS_HOME } from "@/components/inventory/settings-tabs";
+import { permittedSettings } from "@/lib/inventory/access";
+import { pageMember } from "@/lib/server/session";
 
-export default function SettingsPage() {
-  redirect(SETTINGS_HOME);
+/** Primeira aba que a pessoa abre. */
+export default async function SettingsPage() {
+  const [tab] = permittedSettings(await pageMember());
+  redirect(tab ? `/inventario/configuracoes/${tab}` : "/inventario");
 }

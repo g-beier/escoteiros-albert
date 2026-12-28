@@ -8,7 +8,7 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
   const canQuick =
     !!member.associateId ||
     member.can("financeiro:lancar") ||
-    member.inventory.canWrite ||
+    member.can("inventario:movimentar") ||
     member.can("associados:editar-cadastro") ||
     member.can("frequencia:lancar") ||
     member.can("acoes:marcar-minhas");

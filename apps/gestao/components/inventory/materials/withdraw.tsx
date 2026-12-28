@@ -174,7 +174,7 @@ export function AddLotDialog({
 }: {
   materialId: string;
   locations: Option[];
-  /** Editor do Inventário: o lote pode entrar já à venda na Lojinha. */
+  /** Quem define preços: o lote pode entrar já à venda na Lojinha. */
   canSell?: boolean;
   locationId?: string;
   onOpenChange: (open: boolean) => void;

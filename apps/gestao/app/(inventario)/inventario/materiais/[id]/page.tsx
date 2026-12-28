@@ -13,6 +13,7 @@ import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
 import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/movements";
 import type { Lot, MergeCandidate, Movement, Unit } from "@/lib/inventory/model";
+import { stockPermissions } from "@/lib/inventory/access";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
@@ -49,6 +50,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
+  const can = stockPermissions(member);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const material = await materials.get(db, groupId, id);
@@ -60,10 +62,8 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
     isLot ? materials.lots(db, id) : Promise.resolve([] as Lot[]),
     isLot ? Promise.resolve([] as Unit[]) : materials.units(db, id),
     movementsData.forMaterial(db, id, 100),
-    !isLot && material.family_id && member.inventory.canWrite
-      ? materials.nextTag(db, material.family_id)
-      : Promise.resolve(null),
-    member.inventory.canReview
+    !isLot && material.family_id && can.move ? materials.nextTag(db, material.family_id) : Promise.resolve(null),
+    can.configure
       ? materials.mergeCandidates(db, groupId, id, material.tracking)
       : Promise.resolve([] as MergeCandidate[]),
   ]);
@@ -92,17 +92,19 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
           ]}
           description={material.description ?? undefined}
           actions={
-            member.inventory.canWrite && (
+            (can.edit || can.configure) && (
               <>
-                {member.inventory.canReview && (
+                {can.configure && (
                   <MergeMaterialButton material={{ id, name: material.name }} candidates={mergeCandidates} />
                 )}
-                <Link
-                  href={`/inventario/materiais/${id}/editar`}
-                  className={buttonVariants({ variant: "outline", size: "lg" })}
-                >
-                  <IconPencil data-icon="inline-start" /> Editar material
-                </Link>
+                {can.edit && (
+                  <Link
+                    href={`/inventario/materiais/${id}/editar`}
+                    className={buttonVariants({ variant: "outline", size: "lg" })}
+                  >
+                    <IconPencil data-icon="inline-start" /> Editar material
+                  </Link>
+                )}
               </>
             )
           }
@@ -157,7 +159,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
             )}
           </dl>
         </PageHeader>
-        {member.inventory.canWrite && !member.inventory.canReview && <ReviewNotice />}
+        {can.move && !can.review && <ReviewNotice />}
 
         <MaterialStock
           material={material}
@@ -165,8 +167,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
           units={units}
           locations={locations}
           nextTag={nextTag}
-          canWrite={member.inventory.canWrite}
-          canReview={member.inventory.canReview}
+          can={can}
         />
 
         <SectionCard id="historico">
@@ -219,7 +220,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
                             reviewedAt={row.reviewed_at}
                             notes={row.review_notes}
                           />
-                          {member.inventory.canReview && row.review_status === "para_revisar" && (
+                          {can.review && row.review_status === "para_revisar" && (
                             <ReviewButton id={row.id} action={reviewMovements} />
                           )}
                         </div>

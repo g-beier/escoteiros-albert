@@ -102,7 +102,7 @@ export function LotsTable({
   lots: LotRow[];
   locations: Option[];
   canEdit: boolean;
-  /** Editor do Inventário: põe lotes à venda na Lojinha (021). */
+  /** Põe lotes à venda na Lojinha (021); vale também para quem não movimenta. */
   canSell?: boolean;
   /**
    * Sem o caminho da divisão quando a lista já é de uma divisão só (ficha filtrada): a 1ª coluna vira "Variação" (com a
@@ -116,25 +116,27 @@ export function LotsTable({
     if (!open) setActive(null);
   };
   const lot = active?.lot;
+  const hasActions = canEdit || canSell;
   const hidden: Record<string, string> = lot ? { materialId, lotId: lot.id } : {};
   /** Ações do lote: no ⋯ e no clique direito da linha (a principal, Consumir/Dar baixa, fica à vista). */
   const lotActions = (row: LotRow): RowActionGroups =>
-    canEdit
+    hasActions
       ? [
           [
-            { label: "Transferir", onSelect: () => setActive({ mode: "transfer", lot: row }) },
-            { label: "Mudar condição", onSelect: () => setActive({ mode: "condition", lot: row }) },
-            { label: "Editar dados de entrada", onSelect: () => setActive({ mode: "edit", lot: row }) },
+            canEdit && { label: "Transferir", onSelect: () => setActive({ mode: "transfer", lot: row }) },
+            canEdit && { label: "Mudar condição", onSelect: () => setActive({ mode: "condition", lot: row }) },
+            canEdit && { label: "Editar dados de entrada", onSelect: () => setActive({ mode: "edit", lot: row }) },
             canSell && {
               label: row.for_sale ? "Lojinha: preço ou tirar da venda…" : "Pôr à venda na Lojinha…",
               onSelect: () => setActive({ mode: "sale", lot: row }),
             },
-            consumable && {
-              label: "Dar baixa (perda, descarte…)",
-              onSelect: () => setActive({ mode: "writeOff", lot: row }),
-            },
+            canEdit &&
+              consumable && {
+                label: "Dar baixa (perda, descarte…)",
+                onSelect: () => setActive({ mode: "writeOff", lot: row }),
+              },
           ],
-          [{ label: "Corrigir contagem…", onSelect: () => setActive({ mode: "adjust", lot: row }) }],
+          [canEdit && { label: "Corrigir contagem…", onSelect: () => setActive({ mode: "adjust", lot: row }) }],
         ]
       : [];
 
@@ -193,9 +195,9 @@ export function LotsTable({
               </p>
               {saleMark(row)}
             </div>
-            {canEdit && (
+            {hasActions && (
               <span className="flex shrink-0 items-center gap-1">
-                {withdrawButton(row)}
+                {canEdit && withdrawButton(row)}
                 <RowActionsButton groups={lotActions(row)} label={`Mais ações do lote em ${lotName(row)}`} />
               </span>
             )}
@@ -216,7 +218,7 @@ export function LotsTable({
             {show.origin && <TableHead className={cn("w-32")}>Origem</TableHead>}
             {show.notes && <TableHead>Observação</TableHead>}
             {filler && <TableHead aria-hidden />}
-            {canEdit && (
+            {hasActions && (
               <TableHead className={cn("w-44")}>
                 <span className="sr-only">Ações</span>
               </TableHead>
@@ -269,19 +271,21 @@ export function LotsTable({
                   </TableCell>
                 )}
                 {filler && <TableCell aria-hidden />}
-                {canEdit && (
+                {hasActions && (
                   <TableCell>
                     <span className="flex items-center justify-end gap-1">
-                      {withdrawButton(row)}
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        title="Editar lote"
-                        onClick={() => setActive({ mode: "edit", lot: row })}
-                        aria-label={`Editar lote em ${lotName(row)}`}
-                      >
-                        <IconPencil aria-hidden />
-                      </Button>
+                      {canEdit && withdrawButton(row)}
+                      {canEdit && (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title="Editar lote"
+                          onClick={() => setActive({ mode: "edit", lot: row })}
+                          aria-label={`Editar lote em ${lotName(row)}`}
+                        >
+                          <IconPencil aria-hidden />
+                        </Button>
+                      )}
                       <RowActionsButton groups={actions} label={`Mais ações do lote em ${lotName(row)}`} />
                     </span>
                   </TableCell>

@@ -8,7 +8,7 @@ import {
   togglePermission,
   type PermissionDefinition,
 } from "./permissions";
-import { PERMISSION_GROUPS } from "./permission-labels";
+import { permissionLabel, PERMISSION_GROUPS } from "./permission-labels";
 
 const schema = fs.readFileSync(path.join(__dirname, "../db/init/schema.sql"), "utf8");
 const catalog = Object.entries<PermissionDefinition>(PERMISSIONS);
@@ -27,6 +27,22 @@ describe("permissões", () => {
       requires ? requires.split(",") : [],
     ]);
     expect(inDatabase).toEqual(catalog.map(([code, { requires }]) => [code, [...(requires ?? [])]]));
+  });
+
+  it("estão todas na Ajuda, na seção do assunto, com o sinal de dados de pessoas e o que exigem", () => {
+    const file = path.join(__dirname, "../content/ajuda/geral/o-que-cada-permissao-permite.md");
+    const sections = fs.readFileSync(file, "utf8").split(/^## /m);
+    for (const { title, items } of PERMISSION_GROUPS) {
+      const section = sections.find((text) => text.startsWith(`${title}\n`)) ?? "";
+      const rows = [...section.matchAll(/^\| \*\*(.+?)\*\*( \(P\))? *\|[^|]*\|(?:([^|]*)\|)?$/gm)].map(
+        ([, label, personal, requires]) => [label, !!personal, (requires ?? "").trim()],
+      );
+      const expected = Object.entries(items).map(([code, { label }]) => {
+        const { requires = [], personal }: PermissionDefinition = PERMISSIONS[code as keyof typeof PERMISSIONS];
+        return [label, !!personal, requires.map(permissionLabel).join(" e ")];
+      });
+      expect(rows, title).toEqual(expected);
+    }
   });
 
   it("só exigem permissões que existem", () => {
@@ -49,7 +65,7 @@ describe("permissões", () => {
 
   it("aponta a exigida que só o papel no módulo dá", () => {
     expect(missingFromRole(new Set(), "controle:editar")).toBeNull();
-    expect(missingFromRole(new Set(), "inventario:movimentar")).toBe("inventario:ver");
+    expect(missingFromRole(new Set(), "inventario:movimentar")).toBeNull();
     expect(missingFromRole(new Set(), "dados:importar")).toBeNull();
   });
 

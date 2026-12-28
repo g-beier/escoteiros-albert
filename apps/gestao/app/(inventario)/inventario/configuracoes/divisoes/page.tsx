@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/inventory/app-header";
 import { SettingsTabs, settingsCrumbs } from "@/components/inventory/settings-tabs";
@@ -9,6 +10,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function LocationsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("inventario:configurar")) notFound();
   const items = await locations.listForSettings(member.db, member.groupId);
 
   return (
@@ -17,15 +19,11 @@ export default async function LocationsPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="divisoes" canReview={member.inventory.canReview} />}
+          tabs={<SettingsTabs current="divisoes" member={member} />}
           crumbs={settingsCrumbs("divisoes")}
-          description={
-            member.inventory.canReview
-              ? "Onde os materiais do grupo ficam guardados, em árvore (Diretoria › Armário de ferro). Arraste pela alça para reordenar ou pôr dentro de outra; clique numa divisão para ver o que há nela. Inative a que não se usa mais; só se exclui a divisão que nunca guardou material."
-              : "Onde os materiais do grupo ficam guardados. Só Editores do Inventário alteram as divisões."
-          }
+          description="Onde os materiais do grupo ficam guardados, em árvore (Diretoria › Armário de ferro). Arraste pela alça para reordenar ou pôr dentro de outra; clique numa divisão para ver o que há nela. Inative a que não se usa mais; só se exclui a divisão que nunca guardou material."
         />
-        <LocationsManager locations={items} canManage={member.inventory.canReview} />
+        <LocationsManager locations={items} canManage />
       </PageBody>
     </div>
   );

@@ -267,7 +267,7 @@ export function QuantityField({
 }
 
 /**
- * Lojinha (021): "À venda na Lojinha" e o preço de venda do lote (só para o Editor). O preço aparece com a marca e é
+ * Lojinha (021): "À venda na Lojinha" e o preço de venda do lote (só para quem define preços). O preço aparece com a marca e é
  * sugerido no lançamento; lote à venda só junta com lote à venda do mesmo preço.
  */
 export function SaleFields({

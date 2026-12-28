@@ -55,12 +55,12 @@ export function permittedSettings({ can }: FinanceViewer): SettingsTab[] {
   ].filter((tab): tab is SettingsTab => !!tab);
 }
 
-/** Histórico do módulo (`can_read_audit`): traz nomes de quem paga e de quem deve, então pede as permissões de vê-los. */
+/** Vê de quem é cada mensalidade; sem isto, a grade vem com "Associado 3" no lugar do nome (`fee_year_data`). */
+export const canSeeFeeNames = ({ can }: FinanceViewer) => can("mensalidades:ver") && can("dividas:ver-nomes");
+
+/** Histórico do módulo (`can_read_audit`). Cada evento sai conforme o que a pessoa vê: inteiro, sem nome ou não sai. */
 export const canReadFinanceHistory = ({ can }: FinanceViewer) =>
-  (can("financeiro:revisar-lancamentos") || can("financeiro:configurar")) &&
-  can("financeiro:ver-lancamentos") &&
-  can("mensalidades:ver") &&
-  can("dividas:ver-nomes");
+  can("historico:ver") && (can("financeiro:ver-lancamentos") || can("mensalidades:ver") || can("dividas:ver"));
 
 /** Primeira tela do Financeiro para a pessoa (nula = não vê nada dele). */
 export const financeHref = (viewer: FinanceViewer): string | null =>

@@ -85,7 +85,7 @@ function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMembe
   if (destination === "associados")
     return member.can(pop.wizard?.includes("/inscricao") ? "associados:inscrever" : "associados:movimentar");
   if (destination === "financeiro") return member.can("financeiro:lancar");
-  if (destination === "inventario") return member.inventory.canWrite;
+  if (destination === "inventario") return member.can("inventario:editar-materiais");
   if (destination === "acoes") return member.can("acoes:criar");
   return false;
 }

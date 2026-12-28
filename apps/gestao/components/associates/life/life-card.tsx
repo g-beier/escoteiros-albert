@@ -105,7 +105,8 @@ export function LifeCard({
       <div className="grid gap-3 px-4 py-4">
         {periods.length === 0 ? (
           <p className="m-0 text-xs text-muted-foreground">
-            Nenhum período registrado. Abra a linha do tempo para lançar o histórico ou usar a sugestão do cadastro.
+            Nenhum período registrado.
+            {canEdit && " Abra a linha do tempo para lançar o histórico ou usar a sugestão do cadastro."}
           </p>
         ) : (
           <>

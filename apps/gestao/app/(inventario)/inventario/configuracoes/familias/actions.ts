@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { runAction } from "@/lib/action";
 import * as families from "@/lib/server/inventory/families";
-import { inventoryEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
-const managerOnly = () => inventoryEditorOrError("Só Editores do Inventário alteram famílias.");
+const managerOnly = () => permissionOrError("inventario:configurar", "Você não tem permissão para mudar as famílias.");
 
 /** Cria (sem `id`) ou edita uma família: nome e código de etiqueta (3 dígitos, opcional). */
 export async function saveFamily(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
