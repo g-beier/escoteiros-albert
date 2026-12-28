@@ -40,6 +40,7 @@ import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
 import { addDays } from "@/lib/tasks/dates";
 import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
+import { canEditEvent } from "@/lib/tasks/access";
 
 type Period = "ano" | "1s" | "2s";
 
@@ -114,7 +115,7 @@ export default async function TimelinePage({
         <AppHeader current="/acoes/calendario" member={member} />
         <PageBody>
           {header()}
-          <NoPlan canManage={member.tasks.canReview} />
+          <NoPlan canManage={member.can("acoes:planejar")} />
         </PageBody>
       </div>
     );
@@ -157,10 +158,7 @@ export default async function TimelinePage({
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   // a janela "Acompanhar ação" pede o cartão ao abrir (loadTrackingCard): a página não leva os cartões
   const editableIds = events
-    .filter(
-      (e) =>
-        member.tasks.canReview || (member.tasks.canWrite && (e.createdBy === member.user.id || mineEvents.has(e.id))),
-    )
+    .filter((e) => canEditEvent(member, { mine: mineEvents.has(e.id), createdBy: e.createdBy }))
     .map((e) => e.id);
   const context = {
     plan,
@@ -171,7 +169,7 @@ export default async function TimelinePage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.tasks.canReview,
+    canManagePlan: member.can("acoes:planejar"),
   };
   const todayColumn = columnOf(columns, ctx.today);
   // linhas recolhidas (`recolher` = ids ou "todos"): os órgãos e as ações do mês
@@ -193,7 +191,7 @@ export default async function TimelinePage({
         <PageBody>
           <div className="sticky left-4 w-[calc(100cqw-2rem)]">
             {header(
-              member.tasks.canWrite && <NewTaskButton context={context} defaultKind="evento" />,
+              member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
               foldable.length > 0 && (
                 <div className="flex gap-2 max-md:hidden">
                   {todayColumn !== null && <TimelineTodayButton />}
@@ -245,7 +243,7 @@ export default async function TimelinePage({
                     today={ctx.today}
                     notes={notes}
                     editPlan={
-                      member.tasks.canReview
+                      member.can("acoes:planejar")
                         ? {
                             planId: plan.id,
                             sections: ctx.sections,

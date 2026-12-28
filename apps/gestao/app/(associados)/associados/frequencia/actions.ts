@@ -17,7 +17,7 @@ import {
 import * as attendance from "@/lib/server/associates/attendance";
 import * as alerts from "@/lib/server/associates/attendance-alerts";
 import type { AdultCellRef, YouthCellRef } from "@/lib/server/associates/attendance";
-import { associatesEditorOrError, memberOrError, tasksWriterOrError } from "@/lib/server/session";
+import { associatesEditorOrError, memberOrError, permissionOrError } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import * as eventsData from "@/lib/server/tasks/events";
@@ -216,32 +216,35 @@ function revalidateSessions() {
 
 export async function loadSessionEventEditor(sessionId: string) {
   let data: { event: EventRow; task: TaskRow | undefined; context: TaskFormContext } | undefined;
-  const result = await runAction(tasksWriterOrError, async (member) => {
-    if (!member.associates.canRead || !UUID.test(sessionId)) throw new InputError("Lançamento inválido.");
-    const [editable] = await attendance.editableSessionEvents(member, [sessionId]);
-    const event = editable ? await eventsData.get(member.db, member.groupId, editable.event_id) : null;
-    if (!event) throw new InputError("Você não pode editar este evento no Ações.");
-    const [ctx, linked] = await Promise.all([
-      tasksContext(member, String(event.planYear)),
-      tasksData.list(member.db, member.groupId, { eventIds: [event.id] }),
-    ]);
-    if (!ctx.plan || ctx.plan.id !== event.planId) throw new InputError("Plano do evento não encontrado.");
-    data = {
-      event,
-      task: linked.find((item) => item.kind === "evento"),
-      context: {
-        plan: ctx.plan,
-        areas: ctx.areas,
-        adults: ctx.adults,
-        sections: ctx.sections,
-        events: ctx.events,
-        organizers: ctx.organizers,
-        today: ctx.today,
-        superSaturdays: ctx.superSaturdays,
-        canManagePlan: member.tasks.canReview,
-      },
-    };
-  });
+  const result = await runAction(
+    () => permissionOrError("acoes:criar"),
+    async (member) => {
+      if (!member.associates.canRead || !UUID.test(sessionId)) throw new InputError("Lançamento inválido.");
+      const [editable] = await attendance.editableSessionEvents(member, [sessionId]);
+      const event = editable ? await eventsData.get(member.db, member.groupId, editable.event_id) : null;
+      if (!event) throw new InputError("Você não pode editar este evento no Ações.");
+      const [ctx, linked] = await Promise.all([
+        tasksContext(member, String(event.planYear)),
+        tasksData.list(member.db, member.groupId, { eventIds: [event.id] }),
+      ]);
+      if (!ctx.plan || ctx.plan.id !== event.planId) throw new InputError("Plano do evento não encontrado.");
+      data = {
+        event,
+        task: linked.find((item) => item.kind === "evento"),
+        context: {
+          plan: ctx.plan,
+          areas: ctx.areas,
+          adults: ctx.adults,
+          sections: ctx.sections,
+          events: ctx.events,
+          organizers: ctx.organizers,
+          today: ctx.today,
+          superSaturdays: ctx.superSaturdays,
+          canManagePlan: member.can("acoes:planejar"),
+        },
+      };
+    },
+  );
   return { ...result, data };
 }
 

@@ -14,6 +14,7 @@ import { eventDatesLabel, eventThemeLabel } from "@/lib/tasks/labels";
 import { TASK_CADENCE_LABELS, TASK_KIND_LABELS } from "@/lib/tasks/model";
 import { monthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
+import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,7 +33,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const index = indexChecks(checks);
   const current = monthOf(ctx.today);
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
-  const canEdit = member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
+  const canEdit = canEditTask(member, task);
   const card = {
     ...monthCard({
       task,
@@ -48,7 +49,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       service: ctx.service,
       serviceLabel: false,
     }),
-    canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
+    canMark: canMarkTask(member, task),
     canEdit,
   };
   const event = task.eventId ? ctx.events.find((e) => e.id === task.eventId) : null;
@@ -61,7 +62,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.tasks.canReview,
+    canManagePlan: member.can("acoes:planejar"),
   };
   return (
     <div className="shell">
@@ -94,7 +95,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           }
         />
         <MonthBoard
-          canReview={member.tasks.canReview}
+          canReview={member.can("acoes:revisar-acoes")}
           userId={member.user.id}
           blocks={[{ label: "Acompanhamento", cards: [card] }]}
           context={context}

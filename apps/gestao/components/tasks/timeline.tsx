@@ -52,7 +52,7 @@ export function Timeline({
   inPlan,
 }: {
   /**
-   * Editor das Ações: o sábado, o local e a seção de serviço viram botões, com o menu que muda cada um (só nos meses do
+   * Quem planeja: o sábado, o local e a seção de serviço viram botões, com o menu que muda cada um (só nos meses do
    * plano).
    */
   editPlan?: { planId: string; sections: SectionInfo[] };

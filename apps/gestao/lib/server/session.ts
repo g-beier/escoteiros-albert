@@ -45,7 +45,7 @@ export type Member = {
   finance: ModulePermissions;
   inventory: ModulePermissions;
   associates: ModulePermissions;
-  /** Ações (Programa de Grupo, `/acoes`). */
+  /** Ações: só o papel, que dá o pacote de permissões; as telas conferem `can`. */
   tasks: ModulePermissions;
   /** Tem a permissão (lib/permissions.ts); o banco confere a mesma com `has_permission`. */
   can: (permission: Permission) => boolean;
@@ -128,7 +128,7 @@ export const moduleAccess = (member: Member | null): ModuleAccess => ({
   financeiro: member?.finance.canRead ?? false,
   inventario: member?.inventory.canRead ?? false,
   associados: member?.associates.canRead ?? false,
-  acoes: member?.tasks.canRead ?? false,
+  acoes: member?.can("acoes:ver") ?? false,
 });
 
 /** Layout de um módulo: quem não tem acesso a ele volta para o Início (o banco já não deixaria ler os dados), que
@@ -189,15 +189,11 @@ export const associatesEditorOrError = (denied = "Só Editores do Associados pod
 /** Associados, Administrador: contagem publicada no site. */
 export const associatesAdminOrError = (denied = "Só o Administrador do Associados publica a contagem.") =>
   allowed((m) => m.associates.canAdmin, denied);
+/** Quem tem a permissão. */
+export const permissionOrError = (permission: Permission, denied = "Você não tem permissão para esta alteração.") =>
+  allowed((m) => m.can(permission), denied);
 /** Ações: quem vê o módulo (relatórios em PDF). */
-export const tasksReaderOrError = (denied = "Sem acesso às Ações.") => allowed((m) => m.tasks.canRead, denied);
-/** Ações, Colaborador ou mais: cria ações e eventos, marca o acompanhamento das suas, presença e reservas (o banco
- * confere se a ação é dele ou da área dele). */
-export const tasksWriterOrError = (denied = "Sem permissão para esta alteração.") =>
-  allowed((m) => m.tasks.canWrite, denied);
-/** Ações, Editor ou mais: edita tudo, confirma reservas, configurações e importação. */
-export const tasksEditorOrError = (denied = "Só Editores das Ações podem fazer esta alteração.") =>
-  allowed((m) => m.tasks.canReview, denied);
+export const tasksReaderOrError = () => permissionOrError("acoes:ver", "Sem acesso às Ações.");
 /** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
 export const usersAdminOrError = (denied = "Apenas administradores gerenciam usuários.") =>
   allowed((m) => m.managesUsers, denied);

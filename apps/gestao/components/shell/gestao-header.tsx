@@ -10,7 +10,7 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
     member.finance.canWrite ||
     member.inventory.canWrite ||
     member.associates.canWrite ||
-    member.tasks.canWrite;
+    member.can("acoes:marcar-minhas");
   return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
 }
 

@@ -50,7 +50,7 @@ export const setBookingStatus = (db: Db, id: string, status: "pedido" | "confirm
   rpc(db, "task_booking_set_status", { p_booking_id: id, p_status: status });
 export const removeBooking = (db: Db, id: string) => rpc(db, "task_booking_delete", { p_booking_id: id });
 
-/** Pedidos de hoje em diante à espera de um Editor das Ações, e o dia do primeiro. */
+/** Pedidos de hoje em diante à espera de quem confirma reservas, e o dia do primeiro. */
 export async function pendingBookings(db: Db, groupId: string, today: string) {
   const row = await one<{ total: number; day: string | null }>(
     db,

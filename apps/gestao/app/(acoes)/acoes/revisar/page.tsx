@@ -26,7 +26,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <AppHeader current="/acoes/revisar" member={member} />
         <PageBody>
           <PageHeader title="Revisar e confirmar" crumbs={crumbs} />
-          <NoPlan canManage={member.tasks.canReview} />
+          <NoPlan canManage={member.can("acoes:planejar")} />
         </PageBody>
       </div>
     );
@@ -44,7 +44,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     today: ctx.today,
     commemorative: new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id)),
     sectionName: (id) => sectionName.get(id) ?? "Seção",
-    canReview: member.tasks.canReview,
+    canReview: member.can("acoes:revisar-acoes"),
   });
   const nothing = !toReview.length && !confirmEvents.length && !confirmChecks.length;
   return (
@@ -56,9 +56,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           crumbs={crumbs}
           actions={<PlanSelect plans={ctx.plans} current={plan.year} href={(year) => `/acoes/revisar?ano=${year}`} />}
           description={
-            member.tasks.canReview
+            member.can("acoes:revisar-acoes")
               ? "Confirme o que passou da data e revise o que Colaboradores, o registro rápido e a fila sem sinal gravaram."
-              : "Confirme o que passou da data nas ações e eventos pelos quais você responde. O que um Colaborador grava fica para um Editor revisar."
+              : "Confirme o que passou da data nas ações e eventos pelos quais você responde. O que você grava fica para outra pessoa revisar."
           }
         />
         {nothing && <p className="py-8 text-center text-sm text-muted-foreground">Nada para revisar ou confirmar.</p>}

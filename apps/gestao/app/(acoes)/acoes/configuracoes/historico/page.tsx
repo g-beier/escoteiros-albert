@@ -5,8 +5,9 @@ import { SettingsTabs, settingsCrumbs } from "@/components/tasks/settings/settin
 import { ModuleAudit } from "@/components/shell/module-audit";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { pageSession } from "@/lib/server/session";
+import { permittedSettings } from "@/lib/tasks/access";
 
-/** Histórico de alterações das Ações (067): só Editor. */
+/** Histórico de alterações das Ações. */
 export default async function TasksAuditPage({
   searchParams,
 }: {
@@ -14,7 +15,7 @@ export default async function TasksAuditPage({
 }) {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.tasks.canReview) redirect("/acoes/configuracoes/plano");
+  if (!permittedSettings(member).includes("historico")) redirect("/acoes/configuracoes");
   const path = "/acoes/configuracoes/historico";
 
   return (
@@ -23,7 +24,7 @@ export default async function TasksAuditPage({
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="historico" canReview />}
+          tabs={<SettingsTabs current="historico" member={member} />}
           crumbs={settingsCrumbs("historico")}
           description="Quem mudou o quê nas Ações: ações, eventos, marcas de acompanhamento, plano do ano e cadastros. Os registros mais recentes primeiro. Filtre por tipo de registro, por quem fez ou por período."
         />

@@ -2040,14 +2040,18 @@ $$;
 
 
 --
--- Name: can_manage_tasks(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: can_import_tasks(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.can_manage_tasks(p_group_id uuid) RETURNS boolean
+CREATE FUNCTION public.can_import_tasks(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.tasks_role_of(p_group_id) >= 'editor';
+  select not exists (
+    select 1 from unnest(array['acoes:editar-acoes', 'acoes:editar-eventos', 'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
+      'espacos:configurar', 'espacos:reservar-para-todos']) code
+    where not public.has_permission(p_group_id, code)
+  );
 $$;
 
 
@@ -2087,7 +2091,7 @@ CREATE FUNCTION public.can_read_audit(p_group_id uuid, p_module text) RETURNS bo
     when 'financeiro' then public.can_edit_group(p_group_id)
     when 'inventario' then public.can_manage_inventory(p_group_id)
     when 'associados' then public.can_manage_associates(p_group_id)
-    when 'acoes' then public.can_manage_tasks(p_group_id)
+    when 'acoes' then (public.has_permission(p_group_id, 'acoes:revisar-acoes') or public.has_permission(p_group_id, 'acoes:configurar'))
     else public.is_any_module_admin(p_group_id)
   end;
 $$;
@@ -2125,7 +2129,7 @@ CREATE FUNCTION public.can_read_tasks(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.tasks_role_of(p_group_id) >= 'viewer';
+  select public.has_permission(p_group_id, 'acoes:ver');
 $$;
 
 
@@ -2168,17 +2172,6 @@ CREATE FUNCTION public.can_write_finance(p_group_id uuid) RETURNS boolean
   select public.finance_role_of(p_group_id) >= 'contributor';
 $$;
 
-
---
--- Name: can_write_tasks(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_write_tasks(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.tasks_role_of(p_group_id) >= 'contributor';
-$$;
 
 
 --
@@ -6527,7 +6520,7 @@ CREATE FUNCTION public.import_task_areas(p_group_id uuid, p_rows jsonb) RETURNS 
     AS $$
 declare r jsonb; a public.task_areas; members uuid[]; saved uuid; done int := 0;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       a := null;
@@ -6571,7 +6564,7 @@ CREATE FUNCTION public.import_task_bookings(p_group_id uuid, p_rows jsonb) RETUR
     AS $$
 declare r jsonb; space uuid; area uuid; saved uuid; done int := 0;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       space := null;
@@ -6610,7 +6603,7 @@ CREATE FUNCTION public.import_task_checks(p_group_id uuid, p_rows jsonb) RETURNS
     AS $$
 declare r jsonb; t public.tasks; stage uuid; person uuid; done int := 0;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       t := null;
@@ -6658,7 +6651,7 @@ declare
   updated integer := 0;
   organizers integer := 0;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_eventos'; end if;
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_eventos'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into v_plan from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
@@ -6728,7 +6721,7 @@ declare
   area uuid;
   out jsonb := '[]'::jsonb;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     field := case when r ? 'refs' then 'refs' when r ? 'responsibles' then 'responsibles' end;
     if field is null or jsonb_typeof(r->field) <> 'array'
@@ -6773,7 +6766,7 @@ CREATE FUNCTION public.import_task_organizers(p_group_id uuid, p_rows jsonb) RET
     AS $$
 declare r jsonb; existing uuid; done int := 0;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       existing := nullif(r->>'id', '')::uuid;
@@ -6809,7 +6802,7 @@ declare
   months int := 0;
   d date;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select * into p from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
@@ -6887,7 +6880,7 @@ declare
   saved integer := 0;
   before jsonb;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     if nullif(trim(r->>'source_key'), '') is null or nullif(trim(r->>'source'), '') is null then
       raise exception 'acoes_responsaveis_texto_do_responsavel_vazio';
@@ -6981,7 +6974,7 @@ CREATE FUNCTION public.import_task_spaces(p_group_id uuid, p_rows jsonb) RETURNS
     AS $$
 declare r jsonb; done int := 0;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       perform public.task_space_save(p_group_id, nullif(r->>'id', '')::uuid, r->>'name', (r->>'needsRequest')::boolean,
@@ -7015,7 +7008,7 @@ declare
   created integer := 0;
   updated integer := 0;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
+  if not public.can_import_tasks(p_group_id) then raise exception 'so_editores_das_acoes_importam_acoes'; end if;
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
       select id into v_plan from public.task_plans where group_id = p_group_id and year = (r->>'year')::int;
@@ -9315,6 +9308,8 @@ CREATE FUNCTION public.my_group_ids(p_check text) RETURNS uuid[]
   where m.user_id = auth.uid() and case p_check
     when 'read_finance' then public.can_read_finance(m.group_id)
     when 'read_tasks' then public.can_read_tasks(m.group_id)
+    when 'read_spaces' then public.can_read_tasks(m.group_id) or public.has_permission(m.group_id, 'espacos:configurar')
+      or public.has_permission(m.group_id, 'espacos:confirmar-reservas') or public.has_permission(m.group_id, 'espacos:reservar-para-todos')
     when 'read_associates' then public.can_read_associates(m.group_id)
     when 'read_inventory' then public.can_read_inventory(m.group_id)
     when 'edit_group' then public.can_edit_group(m.group_id)
@@ -11977,7 +11972,7 @@ declare a public.task_areas%rowtype;
 begin
   select * into a from public.task_areas where id = p_id;
   if a.id is null then raise exception 'area_nao_encontrada_2'; end if;
-  perform public.tasks_require_manage(a.group_id);
+  perform public.tasks_require(a.group_id, 'acoes:configurar');
   if a.section_id is not null then raise exception 'a_area_de_uma_secao_sai_junto_com_a_secao'; end if;
   if a.members_from is not null then raise exception 'a_area_automatica_nao_pode_ser_excluida'; end if;
   if exists (select 1 from public.task_responsibles where area_id = a.id) then
@@ -11999,7 +11994,7 @@ CREATE FUNCTION public.task_area_save(p_group_id uuid, p_id uuid, p_name text, p
     AS $$
 declare saved uuid;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_da_area'; end if;
   if public.tasks_clean(p_short) is null then raise exception 'informe_a_sigla_da_area'; end if;
   if exists (select 1 from unnest(coalesce(p_member_ids, '{}')) m(id)
@@ -12070,7 +12065,7 @@ declare
   previous uuid[];
   selected uuid[];
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   select member_order into previous from public.task_areas
   where id = p_id and group_id = p_group_id and (section_id is not null or members_from is not null)
   for update;
@@ -12110,7 +12105,7 @@ declare
   previous text[];
   selected text[];
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   if exists (
     select 1 from unnest(p_modules) m
     where m is null or m not in ('associados', 'acoes', 'financeiro', 'inventario', 'educativos')
@@ -12141,7 +12136,7 @@ declare
   previous public.directorate[];
   selected public.directorate[];
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   select coalesce(array_agg(distinct d order by d), '{}') into selected
   from unnest(p_directorates) d where d is not null;
   saved := public.task_area_save(p_group_id, p_id, p_name, p_short, p_color, p_member_ids);
@@ -12201,7 +12196,7 @@ CREATE FUNCTION public.task_booking_can(p_group_id uuid, p_section_id uuid, p_ar
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.can_manage_tasks(p_group_id) or exists (
+  select public.has_permission(p_group_id, 'espacos:reservar-para-todos') or exists (
     select 1
     from public.memberships m
     join public.task_area_people(p_group_id) p on p.associate_id = m.associate_id
@@ -12262,7 +12257,7 @@ begin
   select * into b from public.task_space_bookings where id = p_booking_id for update;
   if b.id is null or not public.is_group_member(b.group_id) then raise exception 'reserva_nao_encontrada_ou_sem_permissao'; end if;
   if not public.task_booking_can(b.group_id, b.section_id, b.area_id) then raise exception 'reserva_so_pela_sua_secao'; end if;
-  if not public.can_manage_tasks(b.group_id) and b.booked_on < public.tasks_today() then
+  if not public.has_permission(b.group_id, 'espacos:reservar-para-todos') and b.booked_on < public.tasks_today() then
     raise exception 'reserva_de_sabado_passado';
   end if;
   delete from public.task_space_bookings where id = b.id;
@@ -12314,7 +12309,7 @@ CREATE FUNCTION public.task_booking_save(p_group_id uuid, p_booking_id uuid, p_s
     AS $$
 -- p_space_id nulo = "Fora da sede"
 declare
-  saved uuid; b public.task_space_bookings%rowtype; manager boolean := public.can_manage_tasks(p_group_id);
+  saved uuid; b public.task_space_bookings%rowtype; manager boolean := public.has_permission(p_group_id, 'espacos:reservar-para-todos');
   on_request boolean; new_status text;
 begin
   if not public.is_group_member(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
@@ -12382,7 +12377,7 @@ declare b public.task_space_bookings%rowtype;
 begin
   select * into b from public.task_space_bookings where id = p_booking_id for update;
   if b.id is null then raise exception 'reserva_nao_encontrada'; end if;
-  perform public.tasks_require_manage(b.group_id);
+  perform public.tasks_require(b.group_id, 'espacos:confirmar-reservas');
   if p_status not in ('pedido', 'confirmado') then raise exception 'situacao_invalida'; end if;
   update public.task_space_bookings set status = p_status where id = b.id;
   perform public.tasks_audit(b.group_id, 'task_booking.status', 'task_booking', b.id, jsonb_build_object('from', b.status, 'to', p_status));
@@ -12401,13 +12396,13 @@ CREATE FUNCTION public.task_check_set(p_task_id uuid, p_period date, p_section_i
 declare
   t public.tasks%rowtype; plan_year int; m date := date_trunc('month', p_period)::date; before jsonb;
   clean_note text := public.tasks_clean(p_note);
-  -- data futura = prevista (a confirmar depois do dia); Colaborador, fila sem sinal e registro rápido = para revisar
+  -- data futura = prevista (a confirmar depois do dia); de quem não revisa, da fila sem sinal e do registro rápido = para revisar
   is_planned boolean := coalesce(p_done_on > public.tasks_today(), false);
   review text;
 begin
   select * into t from public.tasks where id = p_task_id;
-  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
-  if not public.can_manage_tasks(t.group_id) and not public.task_is_mine(t.id) then
+  if t.id is null or not public.can_read_tasks(t.group_id) then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
+  if not (public.has_permission(t.group_id, 'acoes:marcar-todas') or (public.has_permission(t.group_id, 'acoes:marcar-minhas') and public.task_is_mine(t.id))) then
     raise exception 'so_quem_responde_pela_acao_ou_um_editor_das_acoes_marca_o';
   end if;
   select year into plan_year from public.task_plans where id = t.plan_id;
@@ -12447,7 +12442,7 @@ begin
     end if;
   end if;
   if is_planned and p_value in ('nao', 'na') then raise exception 'data_futura_e_prevista_marque_ok_quando_acontecer'; end if;
-  review := case when p_quick or public.tasks_role_of(t.group_id) = 'contributor' then 'para_revisar' else 'revisado' end;
+  review := case when p_quick or not public.has_permission(t.group_id, 'acoes:revisar-acoes') then 'para_revisar' else 'revisado' end;
 
   select to_jsonb(c) - 'id' - 'group_id' into before from public.task_checks c
   where c.task_id = t.id and c.period is not distinct from m and c.stage_id is not distinct from p_stage_id
@@ -12487,7 +12482,7 @@ declare
   previous jsonb;
 begin
   select * into c from public.task_checks where id = p_id for update;
-  if not found or not public.can_manage_tasks(c.group_id) or c.review_status <> 'para_revisar' then
+  if not found or not public.has_permission(c.group_id, 'acoes:revisar-acoes') or c.review_status <> 'para_revisar' then
     raise exception 'marca_fora_da_revisao_ou_sem_permissao';
   end if;
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
@@ -12558,7 +12553,7 @@ begin
   else
     select group_id, review_status, updated_at, reviewed_at into target from public.tasks where id = p_id for update;
   end if;
-  if not found or not public.can_manage_tasks(target.group_id) or target.review_status <> 'para_revisar' then
+  if not found or not public.has_permission(target.group_id, 'acoes:revisar-acoes') or target.review_status <> 'para_revisar' then
     raise exception 'registro_fora_da_revisao_ou_sem_permissao';
   end if;
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
@@ -12761,8 +12756,8 @@ CREATE FUNCTION public.task_event_for_edit(p_event_id uuid) RETURNS public.task_
 declare e public.task_events%rowtype;
 begin
   select * into e from public.task_events where id = p_event_id for update;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
-  if not public.can_manage_tasks(e.group_id) and e.created_by is distinct from auth.uid()
+  if e.id is null or not public.has_permission(e.group_id, 'acoes:criar') then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
+  if not public.has_permission(e.group_id, 'acoes:editar-eventos') and e.created_by is distinct from auth.uid()
     and not exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)) then
     raise exception 'so_quem_criou_o_evento_quem_responde_por_ele_ou_um_editor';
   end if;
@@ -12794,8 +12789,10 @@ CREATE FUNCTION public.task_event_outcome_set(p_event_id uuid, p_outcome text) R
 declare e public.task_events%rowtype;
 begin
   select * into e from public.task_events where id = p_event_id;
-  if e.id is null or not public.can_write_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
-  if not public.can_manage_tasks(e.group_id) and not public.task_event_is_mine(e.id) then
+  if e.id is null or not public.can_read_tasks(e.group_id) then raise exception 'evento_nao_encontrado_ou_sem_permissao'; end if;
+  -- quem revisa também: desfazer uma alteração devolve a situação anterior
+  if not (public.has_permission(e.group_id, 'acoes:marcar-todas') or public.has_permission(e.group_id, 'acoes:revisar-acoes')
+    or (public.has_permission(e.group_id, 'acoes:marcar-minhas') and public.task_event_is_mine(e.id))) then
     raise exception 'so_quem_responde_pelo_evento_ou_um_editor_das_acoes_confirma';
   end if;
   if p_outcome is not null and p_outcome not in ('realizado', 'cancelado') then raise exception 'situacao_invalida'; end if;
@@ -12863,7 +12860,8 @@ CREATE FUNCTION public.task_event_save(p_group_id uuid, p_event_id uuid, p_plan_
     AS $$
 declare saved uuid; before jsonb; e public.task_events%rowtype;
 begin
-  if not public.can_write_tasks(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
+  -- mudar um evento: task_event_for_edit confere
+  if not public.has_permission(p_group_id, 'acoes:criar') then raise exception 'sem_permissao_para_esta_alteracao'; end if;
   if not exists (select 1 from public.task_plans where id = p_plan_id and group_id = p_group_id) then
     raise exception 'plano_nao_encontrado';
   end if;
@@ -12984,8 +12982,11 @@ CREATE FUNCTION public.task_for_edit(p_task_id uuid) RETURNS public.tasks
 declare t public.tasks%rowtype;
 begin
   select * into t from public.tasks where id = p_task_id for update;
-  if t.id is null or not public.can_write_tasks(t.group_id) then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
-  if not public.can_manage_tasks(t.group_id) and t.created_by is distinct from auth.uid() and not public.task_is_mine(t.id) then
+  if t.id is null or not public.has_permission(t.group_id, 'acoes:criar') then raise exception 'acao_nao_encontrada_ou_sem_permissao'; end if;
+  if not public.has_permission(t.group_id, 'acoes:editar-acoes')
+    -- a ação do evento é gravada junto com ele
+    and not (t.kind = 'evento' and public.has_permission(t.group_id, 'acoes:editar-eventos'))
+    and t.created_by is distinct from auth.uid() and not public.task_is_mine(t.id) then
     raise exception 'so_quem_responde_pela_acao_quem_a_criou_ou_um_editor_das';
   end if;
   return t;
@@ -13002,7 +13003,7 @@ CREATE FUNCTION public.task_group_row_color_save(p_group_id uuid, p_color text) 
     SET search_path TO ''
     AS $$
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   insert into public.task_display_settings(group_id, group_row_color) values (p_group_id, p_color)
   on conflict (group_id) do update set group_row_color = excluded.group_row_color;
   perform public.tasks_audit(p_group_id, 'task_group_row_color.saved', 'task_display_settings', p_group_id,
@@ -13036,7 +13037,7 @@ declare o public.task_organizers%rowtype;
 begin
   select * into o from public.task_organizers where id = p_id;
   if o.id is null then raise exception 'orgao_nao_encontrado'; end if;
-  perform public.tasks_require_manage(o.group_id);
+  perform public.tasks_require(o.group_id, 'acoes:configurar');
   if exists (select 1 from public.task_events where organizer_id = o.id) then
     raise exception 'o_orgao_tem_eventos_mude_os_eventos_de_orgao_antes_de_apagar';
   end if;
@@ -13056,7 +13057,7 @@ CREATE FUNCTION public.task_organizer_save(p_group_id uuid, p_id uuid, p_name te
     AS $$
 declare saved uuid;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:configurar');
   if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_do_orgao'; end if;
   if p_id is null then
     insert into public.task_organizers(group_id, name, short, external, position, commemorative, courses)
@@ -13211,7 +13212,7 @@ declare p public.task_plans%rowtype; m date := date_trunc('month', p_month)::dat
 begin
   select * into p from public.task_plans where id = p_plan_id;
   if p.id is null then raise exception 'plano_nao_encontrado'; end if;
-  perform public.tasks_require_manage(p.group_id);
+  perform public.tasks_require(p.group_id, 'acoes:planejar');
   perform public.tasks_section_of_group(p.group_id, p_service_section_id);
   if m is null then raise exception 'informe_o_mes'; end if;
   if p_super_saturday is not null
@@ -13267,7 +13268,7 @@ declare p public.task_plans%rowtype; v_place text := nullif(trim(coalesce(p_plac
 begin
   select * into p from public.task_plans where id = p_plan_id;
   if p.id is null then raise exception 'plano_nao_encontrado'; end if;
-  perform public.tasks_require_manage(p.group_id);
+  perform public.tasks_require(p.group_id, 'acoes:planejar');
   if p_day is null or extract(isodow from p_day) <> 6 or p_day < date_trunc('month', p.starts_on)::date
     or p_day > make_date(p.year, 12, 31) then
     raise exception 'o_dia_deve_ser_um_sabado_do_plano';
@@ -13323,7 +13324,7 @@ CREATE FUNCTION public.task_plan_save(p_group_id uuid, p_plan_id uuid, p_year in
     AS $$
 declare saved uuid; clean_title text := public.tasks_clean(p_title);
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'acoes:planejar');
   if p_year is null or p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   clean_title := coalesce(clean_title, 'Programa de Grupo ' || p_year);
   if p_starts_on is null then raise exception 'informe_o_inicio_do_acompanhamento'; end if;
@@ -13389,7 +13390,8 @@ declare
   v_unit text := coalesce(p_unit, 'grupo'); v_due_kind text := coalesce(p_due_kind, 'dia'); v_pending text[];
   v_months smallint[] := '{}';
 begin
-  if not public.can_write_tasks(p_group_id) then raise exception 'sem_permissao_para_esta_alteracao'; end if;
+  -- mudar uma ação: task_for_edit confere
+  if not public.has_permission(p_group_id, 'acoes:criar') then raise exception 'sem_permissao_para_esta_alteracao'; end if;
   select * into plan from public.task_plans where id = p_plan_id and group_id = p_group_id;
   if plan.id is null then raise exception 'plano_nao_encontrado'; end if;
   if p_kind is null then raise exception 'escolha_o_tipo_da_acao'; end if;
@@ -13604,7 +13606,7 @@ declare s public.task_spaces%rowtype;
 begin
   select * into s from public.task_spaces where id = p_id;
   if s.id is null then raise exception 'espaco_nao_encontrado_2'; end if;
-  perform public.tasks_require_manage(s.group_id);
+  perform public.tasks_require(s.group_id, 'espacos:configurar');
   if exists (select 1 from public.task_space_bookings where space_id = s.id and booked_on >= public.tasks_today()) then
     raise exception 'o_espaco_tem_reservas_futuras_cancele_as_antes_de_apagar';
   end if;
@@ -13625,7 +13627,7 @@ CREATE FUNCTION public.task_space_save(p_group_id uuid, p_id uuid, p_name text, 
 -- p_request_url: nulo = não muda; vazio = tira o link
 declare saved uuid; url text := nullif(trim(p_request_url), '');
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, 'espacos:configurar');
   if public.tasks_clean(p_name) is null then raise exception 'informe_o_nome_do_espaco'; end if;
   if url !~ '^https://[^[:space:]]+$' or char_length(url) > 500 then raise exception 'link_do_pedido_invalido'; end if;
   if p_id is null then
@@ -13701,7 +13703,8 @@ CREATE FUNCTION public.tasks_contributor_review() RETURNS trigger
     SET search_path TO ''
     AS $$
 begin
-  if public.tasks_role_of(new.group_id) = 'contributor' then
+  if not public.has_permission(new.group_id, 'acoes:revisar-acoes')
+    and (public.has_permission(new.group_id, 'acoes:criar') or public.has_permission(new.group_id, 'acoes:marcar-minhas')) then
     new.review_status := 'para_revisar';
     new.reviewed_by := null;
     new.reviewed_at := null;
@@ -13778,7 +13781,7 @@ CREATE FUNCTION public.tasks_order(p_group_id uuid, p_kind text, p_ids uuid[]) R
     AS $_$
 declare tbl text;
 begin
-  perform public.tasks_require_manage(p_group_id);
+  perform public.tasks_require(p_group_id, case when p_kind = 'espacos' then 'espacos:configurar' else 'acoes:configurar' end);
   tbl := case p_kind when 'orgaos' then 'task_organizers' when 'areas' then 'task_areas' when 'espacos' then 'task_spaces' end;
   if tbl is null then raise exception 'lista_invalida'; end if;
   execute format('update public.%I t set position = o.pos - 1 from unnest($2) with ordinality o(id, pos)
@@ -13789,15 +13792,15 @@ $_$;
 
 
 --
--- Name: tasks_require_manage(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: tasks_require(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.tasks_require_manage(p_group_id uuid) RETURNS void
+CREATE FUNCTION public.tasks_require(p_group_id uuid, p_permission text) RETURNS void
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_editores_das_acoes_podem_fazer_esta_alteracao'; end if;
+  if not public.has_permission(p_group_id, p_permission) then raise exception 'so_editores_das_acoes_podem_fazer_esta_alteracao'; end if;
 end;
 $$;
 
@@ -13812,7 +13815,7 @@ CREATE FUNCTION public.tasks_review(p_group_id uuid, p_task_ids uuid[], p_event_
     AS $$
 declare total integer := 0; n integer;
 begin
-  if not public.can_manage_tasks(p_group_id) then raise exception 'so_um_editor_das_acoes_revisa'; end if;
+  if not public.has_permission(p_group_id, 'acoes:revisar-acoes') then raise exception 'so_um_editor_das_acoes_revisa'; end if;
   update public.tasks set review_status = 'revisado', reviewed_by = auth.uid(), reviewed_at = now()
   where group_id = p_group_id and id = any(coalesce(p_task_ids, '{}')) and review_status = 'para_revisar';
   get diagnostics n = row_count; total := total + n;
@@ -21882,14 +21885,14 @@ CREATE POLICY "tasks readers read task_sections" ON public.task_sections FOR SEL
 -- Name: task_space_bookings tasks readers read task_space_bookings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_space_bookings" ON public.task_space_bookings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "tasks readers read task_space_bookings" ON public.task_space_bookings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_spaces'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: task_spaces tasks readers read task_spaces; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "tasks readers read task_spaces" ON public.task_spaces FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_tasks'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "tasks readers read task_spaces" ON public.task_spaces FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_spaces'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -22399,11 +22402,11 @@ GRANT ALL ON FUNCTION public.can_manage_inventory(p_group_id uuid) TO authentica
 
 
 --
--- Name: FUNCTION can_manage_tasks(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION can_import_tasks(p_group_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.can_manage_tasks(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_manage_tasks(p_group_id uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.can_import_tasks(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_import_tasks(p_group_id uuid) TO authenticated;
 
 
 --
@@ -22476,14 +22479,6 @@ GRANT ALL ON FUNCTION public.can_write_attachment_object(p_name text) TO authent
 
 REVOKE ALL ON FUNCTION public.can_write_finance(p_group_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_write_finance(p_group_id uuid) TO authenticated;
-
-
---
--- Name: FUNCTION can_write_tasks(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_write_tasks(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_write_tasks(p_group_id uuid) TO authenticated;
 
 
 --
@@ -25085,10 +25080,10 @@ GRANT ALL ON FUNCTION public.tasks_order(p_group_id uuid, p_kind text, p_ids uui
 
 
 --
--- Name: FUNCTION tasks_require_manage(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION tasks_require(p_group_id uuid, p_permission text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.tasks_require_manage(p_group_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tasks_require(p_group_id uuid, p_permission text) FROM PUBLIC;
 
 
 --
@@ -27897,7 +27892,7 @@ begin
   select * into session from public.attendance_sessions
     where id = p_session_id and group_id = p_group_id for update;
   if not found then raise exception 'lancamento_de_frequencia_nao_encontrado'; end if;
-  can_admin := public.associates_role_of(p_group_id) = 'admin' or public.tasks_role_of(p_group_id) = 'admin';
+  can_admin := public.has_permission(p_group_id, 'presenca:responder-por-outros');
   if not can_admin and not exists (
       select 1 from public.memberships m
       where m.group_id = p_group_id and m.user_id = auth.uid() and m.associate_id = p_associate_id
@@ -28329,7 +28324,13 @@ create trigger membership_permissions_sync
 create function public.adjustable_permissions() returns text[]
 language sql immutable set search_path to ''
 as $$
-  select array['controle:editar', 'dados:exportar', 'dados:importar', 'usuarios:gerenciar'];
+  select array[
+    'controle:editar', 'presenca:responder-por-outros',
+    'acoes:ver', 'acoes:marcar-minhas', 'acoes:marcar-todas', 'acoes:criar', 'acoes:editar-acoes', 'acoes:editar-eventos',
+    'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
+    'espacos:reservar-para-todos', 'espacos:confirmar-reservas', 'espacos:configurar',
+    'usuarios:gerenciar', 'dados:exportar', 'dados:importar'
+  ];
 $$;
 revoke all on function public.adjustable_permissions() from public;
 

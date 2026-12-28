@@ -135,7 +135,7 @@ export function CheckGrid({
 }: {
   card: MonthCard;
   canMark: boolean;
-  /** Editor das Ações: revisa a marca gravada por Colaborador ou pela fila (050). */
+  /** Quem revisa as Ações: revisa a marca gravada por Colaborador ou pela fila (050). */
   canReview?: boolean;
   userId?: string;
   /** Depois de cada gravação com sinal (a janela do Calendário pede o cartão de novo). */

@@ -28,7 +28,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
   const day = parseSaturday(search.dia, today);
   const days = saturdaysFrom(day, schedule ? SCHEDULE_WEEKS : 1);
   const last = days[days.length - 1];
-  const manager = member.tasks.canReview;
+  const manager = member.can("espacos:reservar-para-todos");
   const data = await bookingsData(member.db, member.groupId, { from: day, to: last });
   const views = bookingViews(data, manager, today);
   const owners = bookingOwners(data);
@@ -68,7 +68,9 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
             <EmptyState
               title="Nenhum espaço cadastrado."
               description={
-                manager ? "Cadastre em Espaços da sede, no menu da sua conta." : "Fale com a Diretoria para cadastrar."
+                member.can("espacos:configurar")
+                  ? "Cadastre em Espaços da sede, no menu da sua conta."
+                  : "Fale com a Diretoria para cadastrar."
               }
             />
           </SectionCard>

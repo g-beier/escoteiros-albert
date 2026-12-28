@@ -5,7 +5,7 @@ module: acoes
 order: 2
 ---
 
-Cadastram eventos os Colaboradores e os Editores das Ações. O que um Colaborador grava fica para um Editor revisar.
+Cadastra eventos quem tem a permissão **Criar** nas Ações. O que é gravado por quem não revisa fica para revisar.
 
 ## Cadastrar
 
@@ -50,6 +50,6 @@ No **⋯** do evento, em Eventos:
 - **Excluir acompanhamento…** apaga as marcas e mantém o evento.
 - **Excluir evento…** tira o evento do Calendário.
 
-O Colaborador muda os eventos que cadastrou ou pelos quais responde. O Editor muda todos.
+Você muda os eventos que cadastrou ou pelos quais responde. Mudar os de outras pessoas é uma permissão à parte.
 
 Depois do evento, [confirme se ele aconteceu](revisar-e-confirmar-acoes.md). Para usar um espaço da sede, [faça a reserva](../geral/reservar-um-espaco.md): cadastrar o evento não reserva o lugar.

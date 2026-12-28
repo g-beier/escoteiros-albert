@@ -3,9 +3,10 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { roleLabel, type Member } from "@/lib/server/session";
+import { permittedSettings } from "@/lib/tasks/access";
 
 /** Configurações do módulo (engrenagem): plano do ano, áreas e órgãos. */
-export const TASKS_SETTINGS_HOME = "/acoes/configuracoes/plano";
+export const TASKS_SETTINGS_HOME = "/acoes/configuracoes";
 const isSettingsPath = (path: string) => path.startsWith("/acoes/configuracoes");
 
 /** Menu = 2º segmento da rota (/acoes/<menu>). A página do mês é a tela principal; o detalhe de uma ação
@@ -28,7 +29,11 @@ export function AppHeader({ current, member }: { current: string; member: Member
     <SharedHeader
       brand={<Brand module="acoes" />}
       navigation={navigation.map((item) => ({ href: item.href, label: item.label, active: item.match(current) }))}
-      settings={{ href: TASKS_SETTINGS_HOME, label: "Configurações", active: isSettingsPath(current) }}
+      settings={
+        permittedSettings(member).length
+          ? { href: TASKS_SETTINGS_HOME, label: "Configurações", active: isSettingsPath(current) }
+          : undefined
+      }
       quick={quickLink(member, current)}
       account={<AccountMenu member={member} role={roleLabel(member.tasks)} current={current} />}
     />

@@ -47,7 +47,7 @@ const ALERTS = ["associados", "financeiro", "inventario", "educativos"] as const
 
 type TasksPlan = { tasks: StateTasks; extra: StateTasksExtra };
 
-/** Só Editores das Ações importam: sem o estado das Ações, toda linha é erro. */
+/** Só quem pode mudar tudo nas Ações importa: sem o estado das Ações, toda linha é erro. */
 function tasksOrErrors(file: ReadFile, ctx: PlanContext, plan: PlannedFile): TasksPlan | undefined {
   const tasks = tasksWithBatchAdults(ctx);
   if (!tasks) {

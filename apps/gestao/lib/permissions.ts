@@ -76,9 +76,22 @@ export type Permission = keyof typeof PERMISSIONS;
  * `public.adjustable_permissions()` (lib/permissions.test.ts compara). */
 export const ADJUSTABLE_PERMISSIONS = [
   "controle:editar",
+  "presenca:responder-por-outros",
+  "acoes:ver",
+  "acoes:marcar-minhas",
+  "acoes:marcar-todas",
+  "acoes:criar",
+  "acoes:editar-acoes",
+  "acoes:editar-eventos",
+  "acoes:revisar-acoes",
+  "acoes:planejar",
+  "acoes:configurar",
+  "espacos:reservar-para-todos",
+  "espacos:confirmar-reservas",
+  "espacos:configurar",
+  "usuarios:gerenciar",
   "dados:exportar",
   "dados:importar",
-  "usuarios:gerenciar",
 ] as const satisfies readonly Permission[];
 export type AdjustablePermission = (typeof ADJUSTABLE_PERMISSIONS)[number];
 

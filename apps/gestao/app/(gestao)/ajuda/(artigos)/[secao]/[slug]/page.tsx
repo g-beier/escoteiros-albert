@@ -85,7 +85,7 @@ function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMembe
   if (destination === "associados") return member.associates.canWrite;
   if (destination === "financeiro") return member.finance.canWrite;
   if (destination === "inventario") return member.inventory.canWrite;
-  if (destination === "acoes") return member.tasks.canWrite;
+  if (destination === "acoes") return member.can("acoes:criar");
   return false;
 }
 

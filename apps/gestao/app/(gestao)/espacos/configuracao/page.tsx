@@ -6,10 +6,10 @@ import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
 import { pageSession } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 
-/** Cadastro dos espaços que se reservam em /espacos: Editor das Ações, no menu da conta › Administração. */
+/** Cadastro dos espaços que se reservam em /espacos, no menu da conta › Administração. */
 export default async function SpacesAdminPage() {
   const { member } = await pageSession();
-  if (!member?.tasks.canReview) notFound();
+  if (!member?.can("espacos:configurar")) notFound();
   const spaces = await catalog.spaces(member.db, member.groupId);
   return (
     <div className="shell">

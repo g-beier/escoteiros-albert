@@ -59,7 +59,7 @@ No celular, o Calendário vira uma lista por mês, com os meses anteriores recol
 
 ## Mudar o supersábado, o local e a seção de serviço
 
-Só o Editor e o Administrador das Ações alteram. Clique no número de um sábado para marcar o supersábado ou mudar o local e a seção de serviço. Também dá para clicar direto no local ou na seção. A seção vale para o mês inteiro. A escala do ano fica em [Preparar o plano do ano](preparar-o-plano-do-ano.md).
+Só altera quem tem a permissão **Planejar o ano**. Clique no número de um sábado para marcar o supersábado ou mudar o local e a seção de serviço. Também dá para clicar direto no local ou na seção. A seção vale para o mês inteiro. A escala do ano fica em [Preparar o plano do ano](preparar-o-plano-do-ano.md).
 
 ## Marcar um feriado
 

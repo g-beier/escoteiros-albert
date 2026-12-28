@@ -35,7 +35,7 @@ export async function ForecastScreen({
         member,
         data.sessions.map((session) => session.id),
       );
-  const canAdmin = member.tasks.canAdmin || member.associates.canAdmin;
+  const canAdmin = member.can("presenca:responder-por-outros");
   const dated = data.sessions.flatMap((session) => (session.day ? [{ ...session, day: session.day }] : []));
   const grid = forecastGrid(data, year, today);
   const { groups } = grid;

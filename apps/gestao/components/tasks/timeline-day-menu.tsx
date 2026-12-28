@@ -36,7 +36,7 @@ const TITLE =
 const PLAN_CELL = "[data-plan-day], [data-plan-place], [data-plan-month]";
 
 /**
- * Cabeçalho do Calendário com o menu do Editor das Ações: no número do sábado (`data-plan-day="aaaa-mm-dd"`), marcar o
+ * Cabeçalho do Calendário com o menu de quem planeja: no número do sábado (`data-plan-day="aaaa-mm-dd"`), marcar o
  * supersábado do mês e trocar o local do dia e a seção de serviço; no local (`data-plan-place`, o sábado), só o local; na
  * seção de serviço (`data-plan-month`, o 1º dia do mês), só a seção. Todos são botões: clique, toque e Enter abrem o
  * mesmo menu do clique direito.

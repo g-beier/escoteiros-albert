@@ -5,7 +5,7 @@ module: acoes
 order: 3
 ---
 
-Cadastram ações os Colaboradores e os Editores das Ações. O que um Colaborador grava fica para um Editor revisar.
+Cadastra ações quem tem a permissão **Criar** nas Ações. O que é gravado por quem não revisa fica para revisar.
 
 ## Escolher o tipo
 
@@ -43,6 +43,6 @@ Abra o Acompanhamento num mês em que a ação se aplica. Ela aparece no grupo d
 
 No **⋯** da ação, escolha **Editar…** ou **Excluir ação…**. Excluir apaga também todas as marcas, datas e observações.
 
-O Colaborador muda as ações que cadastrou ou pelas quais responde. O Editor muda todas.
+Você muda as ações que cadastrou ou pelas quais responde. Mudar as de outras pessoas é uma permissão à parte.
 
 Agora é só [registrar o andamento](registrar-o-acompanhamento.md) a cada mês.

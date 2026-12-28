@@ -95,7 +95,7 @@ export function slotSpan(anchor: number, target: number, bookings: Times[]): { f
 export const ownerValue = (b: Pick<Booking, "sectionId" | "areaId">) =>
   b.sectionId ? `s:${b.sectionId}` : b.areaId ? `r:${b.areaId}` : "";
 
-/** Por quem a pessoa pode reservar, só seções e a Diretoria (`mine` já vem do banco; o Editor das Ações, por todas). */
+/** Por quem a pessoa pode reservar, só seções e a Diretoria (`mine` já vem do banco; quem reserva para todos, por todas). */
 export function bookingOwners(data: Pick<BookingsData, "sections" | "areas">): BookingOwner[] {
   return [
     ...data.sections
@@ -105,7 +105,7 @@ export function bookingOwners(data: Pick<BookingsData, "sections" | "areas">): B
   ];
 }
 
-/** `manager` = Editor das Ações: mexe em tudo, também nos sábados que passaram. */
+/** `manager` = `espacos:reservar-para-todos`: mexe em tudo, também nos sábados que passaram. */
 export function bookingViews(data: BookingsData, manager: boolean, today: string): BookingView[] {
   const sections = new Map(data.sections.map((s) => [s.id, s]));
   const areas = new Map(data.areas.map((a) => [a.id, a]));
