@@ -1,3 +1,4 @@
+import { canCreateDebts } from "@/lib/finance/access";
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
 import { pendingBookings } from "@/lib/server/tasks/bookings";
@@ -130,7 +131,8 @@ export default async function Home({
   const wholeGroup = avisos === "grupo";
   const personalModules = !wholeGroup && member.associateId ? await myHomeAlertModules(db, groupId) : [];
   const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
-  const finance = member.finance.canRead && includesModule("financeiro");
+  const finance = member.can("financeiro:ver-resumo") && includesModule("financeiro");
+  const seesEntries = finance && member.can("financeiro:ver-lancamentos");
   const showInventory = member.inventory.canRead && includesModule("inventario");
   const showTasks = member.can("acoes:ver");
   const showAssociateReview = includesModule("associados");
@@ -151,22 +153,22 @@ export default async function Home({
     openDebts,
   ] = await Promise.all([
     finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
-    finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
+    seesEntries ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
     finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
     finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
-    finance && member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
+    finance && member.can("extrato:conciliar") ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
     showInventory ? inventoryOverview(db, groupId, today, member.inventory.canReview) : null,
     associatesFull
       ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup })
       : sectionOverview(db, groupId, today),
-    finance && member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
+    finance && member.can("financeiro:revisar-lancamentos") ? entriesToReview(db, groupId) : Promise.resolve(0),
     showAssociateReview && member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
     showTasks ? tasksOverview(member, wholeGroup) : null,
     // ao fechar o mês, doação sem recibo vira pendência (o mês corrente só aparece na tela de recibos)
-    finance && member.finance.canReview
+    seesEntries && member.can("recibos:emitir")
       ? receiptsData.pendingBefore(db, groupId, monthStart(today))
       : Promise.resolve(0),
-    finance ? financeHome.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
+    finance && member.can("dividas:ver") ? financeHome.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
   ]);
   // Frequência: a DME (área "educativos" nos avisos) vê todas as seções, os adultos e dá OK nas faltas; o escotista,
   // só as próprias seções (com ou sem acesso ao Associados).
@@ -311,7 +313,8 @@ export default async function Home({
         tone: "urgent",
         count: overdue.length,
         label: plural(overdue.length, "associado com mensalidade atrasada", "associados com mensalidade atrasada"),
-        href: "/financeiro/mensalidades/controle?atrasados=1",
+        // sem ver quem paga, só a contagem do Resumo
+        href: member.can("mensalidades:ver") ? "/financeiro/mensalidades/controle?atrasados=1" : "/financeiro",
       },
       {
         group: "Financeiro",
@@ -582,7 +585,7 @@ export default async function Home({
     member.associates.canRead && { href: "/associados", label: "Associados", icon: IconUsers },
     member.associates.canRead && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
     member.associates.canRead && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
-    member.finance.canRead && {
+    member.can("financeiro:ver-lancamentos") && {
       href: "/financeiro/lancamentos/movimentacoes",
       label: "Lançamentos",
       icon: IconCoin,
@@ -590,7 +593,11 @@ export default async function Home({
     member.inventory.canRead && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
   ].filter((destination) => destination !== false);
   const createLinks = [
-    member.finance.canWrite && { href: "/financeiro/lancamentos/novo", label: "Novo lançamento", item: "Lançamento" },
+    member.can("financeiro:lancar") && {
+      href: "/financeiro/lancamentos/novo",
+      label: "Novo lançamento",
+      item: "Lançamento",
+    },
     member.associates.canWrite && { href: "/associados/novo", label: "Novo associado", item: "Associado" },
     member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", item: "Material" },
   ].filter((link) => link !== false);
@@ -628,8 +635,8 @@ export default async function Home({
                 expiry={e}
                 today={today}
                 canEditControl={member.can("controle:editar")}
-                canLaunch={member.finance.canWrite}
-                canCreateDebt={member.finance.canReview}
+                canLaunch={member.can("financeiro:lancar")}
+                canCreateDebt={canCreateDebts(member)}
                 canEffectuate={member.associates.canWrite}
               >
                 <span className="min-w-40 flex-1">
@@ -1024,7 +1031,11 @@ export default async function Home({
               {finance && (
                 <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
                   {financeEmpty ? (
-                    <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+                    <FinanceFirstStep
+                      hasAccounts={accounts.length > 0}
+                      canWrite={member.can("financeiro:lancar")}
+                      canConfigure={member.can("financeiro:configurar")}
+                    />
                   ) : (
                     <div className="@container flex flex-1 flex-col px-4 pt-3 pb-4">
                       <div className="grid flex-1 grid-rows-[auto_1fr] gap-x-8 gap-y-5 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:grid-rows-1">
@@ -1253,8 +1264,16 @@ function Figure({
 }
 
 /** Financeiro sem movimento: o que fazer primeiro (conta, depois lançamentos). */
-function FinanceFirstStep({ hasAccounts, canWrite }: { hasAccounts: boolean; canWrite: boolean }) {
-  if (!canWrite)
+function FinanceFirstStep({
+  hasAccounts,
+  canWrite,
+  canConfigure,
+}: {
+  hasAccounts: boolean;
+  canWrite: boolean;
+  canConfigure: boolean;
+}) {
+  if (hasAccounts ? !canWrite : !canConfigure)
     return (
       <EmptyState
         className="py-6"

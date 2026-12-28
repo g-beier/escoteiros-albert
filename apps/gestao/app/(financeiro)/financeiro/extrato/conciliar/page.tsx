@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/finance/app-header";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
@@ -44,7 +45,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const { user, member: membership } = await pageSession();
   if (!membership) return <SetupNeeded email={user.email} />;
   const { db, groupId } = membership;
-  const canEdit = membership.finance.canReview;
+  if (!membership.can("extrato:conciliar")) notFound();
 
   const { accounts, error: accountError } = await reconciliation.accounts(db, groupId);
   // Só contas com extrato bancário, as mesmas da importação: Caixa e "A definir" não recebem extrato.
@@ -236,7 +237,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             <AlertDescription>Não foi possível carregar a conciliação: {loadError}</AlertDescription>
           </Alert>
         )}
-        <ReconciliationBoard data={data} canEdit={canEdit} />
+        <ReconciliationBoard data={data} canEdit />
       </main>
     </div>
   );

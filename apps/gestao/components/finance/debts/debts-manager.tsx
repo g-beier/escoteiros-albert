@@ -88,6 +88,8 @@ const NEW_DEBT_FIELD_IDS: FieldIds = (name) => {
 export function DebtsManager({
   debts,
   canEdit,
+  canCreate,
+  canReceive,
   associates,
   categories,
   sellIds,
@@ -96,7 +98,12 @@ export function DebtsManager({
   colors = {},
 }: {
   debts: Debt[];
+  /** Corrigir, excluir e anotar acordo. */
   canEdit: boolean;
+  /** Anotar dívida nova. */
+  canCreate: boolean;
+  /** Receber: lança o pagamento ligado à dívida. */
+  canReceive: boolean;
   associates: AssociateOption[];
   categories: Option[];
   sellIds: string[];
@@ -161,7 +168,7 @@ export function DebtsManager({
           titleId="debts-title"
           description={
             canEdit
-              ? "Quem tem acesso de Consulta vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
+              ? "Quem não pode ver quem deve vê data, rubrica, descrição, acordo e valores, sem o associado: não escreva o nome na descrição nem no acordo."
               : undefined
           }
         >
@@ -181,7 +188,7 @@ export function DebtsManager({
               {allOpen ? "Recolher todos" : "Expandir todos"}
             </Button>
           )}
-          {canEdit && (
+          {canCreate && (
             <Button onClick={() => setCreating({ associateId: "" })}>
               <IconPlus data-icon="inline-start" /> Nova dívida
             </Button>
@@ -200,7 +207,7 @@ export function DebtsManager({
                   <TableHead className="w-28 text-right">Valor</TableHead>
                   <TableHead className="w-28 text-right">Pago</TableHead>
                   <TableHead className="w-28">Situação</TableHead>
-                  {canEdit && (
+                  {(canEdit || canCreate || canReceive) && (
                     <TableHead className="w-12">
                       <span className="sr-only">Ações</span>
                     </TableHead>
@@ -214,6 +221,8 @@ export function DebtsManager({
                       group={group}
                       color={group.associateId ? colors[group.associateId] : undefined}
                       canEdit={canEdit}
+                      canCreate={canCreate}
+                      canReceive={canReceive}
                       open={expanded.has(group.key)}
                       onToggle={() => toggle(group.key)}
                       onAdd={() => setCreating({ associateId: group.associateId ?? "" })}
@@ -225,6 +234,7 @@ export function DebtsManager({
                           key={debt.id}
                           debt={debt}
                           canEdit={canEdit}
+                          canReceive={canReceive}
                           onEdit={() => setEditing(debt)}
                           onRemove={() => setRemoving(debt)}
                         />
@@ -237,7 +247,7 @@ export function DebtsManager({
         )}
       </SectionCard>
 
-      {canEdit && (
+      {canCreate && (
         <Dialog
           open={creating !== null}
           onOpenChange={(open) => {
@@ -317,6 +327,8 @@ function AccountRow({
   group,
   color,
   canEdit,
+  canCreate,
+  canReceive,
   open,
   onToggle,
   onAdd,
@@ -324,7 +336,12 @@ function AccountRow({
 }: {
   group: DebtorGroup;
   color?: string;
+  /** Corrigir, excluir e anotar acordo. */
   canEdit: boolean;
+  /** Anotar dívida nova. */
+  canCreate: boolean;
+  /** Receber: lança o pagamento ligado à dívida. */
+  canReceive: boolean;
   open: boolean;
   onToggle: () => void;
   onAdd: () => void;
@@ -333,18 +350,19 @@ function AccountRow({
   const bar = personBar(color);
   const status: DebtStatus = group.openCents === 0 ? "quitada" : group.paidCents > 0 ? "parcial" : "aberta";
   const actions: RowActionGroups =
-    canEdit && group.associateId
+    group.associateId && (canEdit || canCreate || canReceive)
       ? [
           [
-            group.openCents > 0 && {
-              label: (
-                <>
-                  <IconReceipt /> Receber…
-                </>
-              ),
-              href: receiveHref(group.associateId),
-            },
-            {
+            canReceive &&
+              group.openCents > 0 && {
+                label: (
+                  <>
+                    <IconReceipt /> Receber…
+                  </>
+                ),
+                href: receiveHref(group.associateId),
+              },
+            canCreate && {
               label: (
                 <>
                   <IconPlus /> Nova dívida
@@ -352,7 +370,7 @@ function AccountRow({
               ),
               onSelect: onAdd,
             },
-            {
+            canEdit && {
               label: (
                 <>
                   <IconNote /> Acordo de pagamento…
@@ -406,7 +424,7 @@ function AccountRow({
           </Badge>
         )}
       </TableCell>
-      {canEdit && (
+      {(canEdit || canCreate || canReceive) && (
         <TableCell>
           <RowActionsButton groups={actions} label={`Ações de ${group.label}`} />
         </TableCell>
@@ -418,47 +436,54 @@ function AccountRow({
 function LineRow({
   debt,
   canEdit,
+  canReceive,
   onEdit,
   onRemove,
 }: {
   debt: Debt;
+  /** Corrigir, excluir e anotar acordo. */
   canEdit: boolean;
+  /** Receber: lança o pagamento ligado à dívida. */
+  canReceive: boolean;
   onEdit: () => void;
   onRemove: () => void;
 }) {
   const status = debtStatus(debt);
-  const actions: RowActionGroups = canEdit
-    ? [
-        [
-          status !== "quitada" &&
-            debt.associateId && {
+  const actions: RowActionGroups =
+    canEdit || canReceive
+      ? [
+          [
+            canReceive &&
+              status !== "quitada" &&
+              debt.associateId && {
+                label: (
+                  <>
+                    <IconReceipt /> Receber só esta…
+                  </>
+                ),
+                href: receiveHref(debt.associateId, debt.id),
+              },
+            canEdit && {
               label: (
                 <>
-                  <IconReceipt /> Receber só esta…
+                  <IconPencil /> Editar
                 </>
               ),
-              href: receiveHref(debt.associateId, debt.id),
+              onSelect: onEdit,
             },
-          {
-            label: (
-              <>
-                <IconPencil /> Editar
-              </>
-            ),
-            onSelect: onEdit,
-          },
-          debt.origin !== "mensalidade" && {
-            label: (
-              <>
-                <IconTrash /> Excluir
-              </>
-            ),
-            destructive: true,
-            onSelect: onRemove,
-          },
-        ],
-      ]
-    : [];
+            canEdit &&
+              debt.origin !== "mensalidade" && {
+                label: (
+                  <>
+                    <IconTrash /> Excluir
+                  </>
+                ),
+                destructive: true,
+                onSelect: onRemove,
+              },
+          ],
+        ]
+      : [];
   return (
     <RowContextMenu groups={actions} render={<TableRow className="align-top" />}>
       <TableCell className="pl-9 num">{dateBR(debt.date)}</TableCell>
@@ -498,13 +523,19 @@ function LineRow({
             {debt.payments.map((payment, index) => (
               <span key={payment.splitId}>
                 {index > 0 && ", "}
-                <Link
-                  href={`/financeiro/lancamentos/${payment.entryId}`}
-                  className="text-primary hover:underline"
-                  title={payment.entryName}
-                >
-                  {dateBR(payment.entryDate)} ({money(payment.amountCents / 100)})
-                </Link>
+                {payment.entryId ? (
+                  <Link
+                    href={`/financeiro/lancamentos/${payment.entryId}`}
+                    className="text-primary hover:underline"
+                    title={payment.entryName ?? undefined}
+                  >
+                    {dateBR(payment.entryDate)} ({money(payment.amountCents / 100)})
+                  </Link>
+                ) : (
+                  <>
+                    {dateBR(payment.entryDate)} ({money(payment.amountCents / 100)})
+                  </>
+                )}
               </span>
             ))}
           </div>
@@ -522,7 +553,7 @@ function LineRow({
           {DEBT_STATUS_LABELS[status]}
         </Badge>
       </TableCell>
-      {canEdit && (
+      {(canEdit || canReceive) && (
         <TableCell>
           <RowActionsButton groups={actions} label={`Ações da dívida de ${dateBR(debt.date)}: ${debt.description}`} />
         </TableCell>
@@ -616,7 +647,7 @@ function NewDebtForm({
         <DialogTitle>Nova dívida</DialogTitle>
         <DialogDescription>
           Entra na conta do associado; nada entra no caixa agora. Cada linha é numa rubrica de receita: quando for paga,
-          o valor entra nela. Quem tem acesso de Consulta vê as dívidas sem o associado: não escreva o nome na
+          o valor entra nela. Quem não pode ver quem deve vê as dívidas sem o associado: não escreva o nome na
           descrição.
         </DialogDescription>
       </DialogHeader>
@@ -844,7 +875,7 @@ function AgreementForm({
       <DialogHeader>
         <DialogTitle>Acordo de pagamento</DialogTitle>
         <DialogDescription>
-          Da conta de {label}. Quem tem acesso de Consulta vê o acordo: não escreva o nome.
+          Da conta de {label}. Quem não pode ver quem deve também vê o acordo: não escreva o nome.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">

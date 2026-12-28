@@ -5,7 +5,7 @@ module: financeiro
 order: 5
 ---
 
-O controle do ano fica em [**Mensalidades**](/financeiro/mensalidades/controle), com uma linha por associado e uma coluna por mês, de março a dezembro. Só o Editor e o Administrador do Financeiro alteram a grade.
+O controle do ano fica em [**Mensalidades**](/financeiro/mensalidades/controle), com uma linha por associado e uma coluna por mês, de março a dezembro. Só altera a grade quem tem a permissão de editar mensalidades.
 
 ## Registrar o pagamento
 

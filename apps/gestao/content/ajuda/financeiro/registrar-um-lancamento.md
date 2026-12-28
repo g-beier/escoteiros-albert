@@ -5,9 +5,9 @@ module: financeiro
 order: 2
 ---
 
-Os lançamentos ficam em [**Lançamentos**](/financeiro/lancamentos/movimentacoes). Registram lançamentos o Colaborador, o Editor e o Administrador do Financeiro. O que o Colaborador grava já vale e fica **para revisar**.
+Os lançamentos ficam em [**Lançamentos**](/financeiro/lancamentos/movimentacoes). Registra lançamentos quem tem a permissão de lançar. O que grava quem não revisa já vale e fica **para revisar**.
 
-Se o movimento já está no extrato importado, o Editor pode criar o lançamento [pela conciliação](conciliar-o-mes.md), com data, valor e conta já preenchidos.
+Se o movimento já está no extrato importado, quem concilia pode criar o lançamento [pela conciliação](conciliar-o-mes.md), com data, valor e conta já preenchidos.
 
 ## Registrar uma receita ou despesa
 
@@ -62,6 +62,6 @@ Essa marca informa que o papel foi arquivado. Ela não guarda uma cópia do docu
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | O botão de salvar não acende         | Confira se escolheu entrada ou saída, se todas as linhas estão preenchidas e se não há **Diferença**.                                       |
 | Não consigo mudar o valor ou a conta | O valor veio de uma linha do extrato. Confira a linha na [conciliação](conciliar-o-mes.md).                                                 |
-| Não consigo excluir                  | O Colaborador só exclui lançamentos ainda não revisados nem sinalizados. Peça a um Editor. Se houver recibo válido, cancele o recibo antes. |
+| Não consigo excluir                  | Quem não revisa só exclui lançamentos ainda não revisados nem sinalizados. Peça a quem revisa. Se o lançamento estiver ligado a uma dívida, só muda quem pode ver quem deve. Se houver recibo válido, cancele o recibo antes. |
 | Vendi itens da Lojinha               | Siga o [guia da Lojinha](../inventario/registrar-venda-da-lojinha.md), para o estoque baixar junto.                                         |
 | Não sei se está certo                | Salve e [sinalize para revisar](sinalizar-lancamento-para-revisar.md).                                                                      |

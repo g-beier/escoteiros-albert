@@ -372,7 +372,7 @@ $$;
 --
 
 CREATE FUNCTION public.account_balance_before(p_account_id uuid, p_date date) RETURNS jsonb
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
 declare
@@ -381,7 +381,8 @@ declare
   entry_count int;
 begin
   if p_date is null then raise exception 'informe_a_data'; end if;
-  select id, opening_balance_cents, opening_date into acc from public.accounts where id = p_account_id;
+  select id, opening_balance_cents, opening_date into acc from public.accounts where id = p_account_id
+    and public.has_permission(group_id, 'financeiro:ver-resumo');
   if acc.id is null then raise exception 'conta_nao_encontrada'; end if;
 
   -- O saldo inicial vale no começo de opening_date; antes dela o sistema não sabe o saldo.
@@ -428,7 +429,7 @@ CREATE FUNCTION public.add_associate_movement(p_associate_id uuid, p_date date, 
 declare associate_group uuid; new_id uuid;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if associate_group is null or not public.has_permission(associate_group, 'mensalidades:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if p_date is null or p_kind is null then raise exception 'informe_a_data_e_o_tipo'; end if;
   if char_length(trim(p_reason)) > 120 then raise exception 'motivo_no_maximo_120_caracteres'; end if;
   insert into public.associate_movements(group_id, associate_id, movement_date, kind, reason, created_by)
@@ -459,7 +460,7 @@ declare
   new_id uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'financeiro:lancar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   select * into path_parts from public.attachment_path_entry(p_storage_path);
   if path_parts.group_id is distinct from entry_group or path_parts.entry_id is distinct from p_entry_id then
     raise exception 'caminho_do_anexo_invalido';
@@ -1941,7 +1942,7 @@ CREATE FUNCTION public.bulk_lock_entries(p_group_id uuid, p_entry_ids uuid[]) RE
     SET search_path TO ''
     AS $$
 BEGIN
-  IF NOT public.can_admin_finance(p_group_id) THEN
+  IF NOT public.has_permission(p_group_id, 'financeiro:editar-em-lote') THEN
     raise exception 'acoes_em_lote_sao_do_administrador_do_financeiro';
   END IF;
   PERFORM 1 FROM public.ledger_entries WHERE id = ANY(p_entry_ids) ORDER BY id FOR UPDATE;
@@ -1967,17 +1968,6 @@ CREATE FUNCTION public.bulk_snapshots(p_entry_ids uuid[]) RETURNS jsonb
 $$;
 
 
---
--- Name: can_admin_finance(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_admin_finance(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.finance_role_of(p_group_id) >= 'admin';
-$$;
-
 
 --
 -- Name: can_delete_attachment_object(text); Type: FUNCTION; Schema: public; Owner: -
@@ -1987,20 +1977,9 @@ CREATE FUNCTION public.can_delete_attachment_object(p_name text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(public.can_write_finance((public.attachment_path_entry(p_name)).group_id), false);
+  select coalesce(public.has_permission((public.attachment_path_entry(p_name)).group_id, 'financeiro:lancar'), false);
 $$;
 
-
---
--- Name: can_edit_group(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_edit_group(requested_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.finance_role_of(requested_group_id) >= 'editor';
-$$;
 
 
 --
@@ -2075,7 +2054,7 @@ CREATE FUNCTION public.can_read_attachment_object(p_name text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(public.can_read_finance((public.attachment_path_entry(p_name)).group_id), false);
+  select coalesce(public.has_permission((public.attachment_path_entry(p_name)).group_id, 'financeiro:ver-lancamentos'), false);
 $$;
 
 
@@ -2088,7 +2067,10 @@ CREATE FUNCTION public.can_read_audit(p_group_id uuid, p_module text) RETURNS bo
     SET search_path TO ''
     AS $$
   select case p_module
-    when 'financeiro' then public.can_edit_group(p_group_id)
+    when 'financeiro' then (public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') or public.has_permission(p_group_id, 'financeiro:configurar'))
+      -- a auditoria do módulo traz lançamentos, mensalidades e dívidas com nome
+      and public.can_read_finance(p_group_id) and public.has_permission(p_group_id, 'mensalidades:ver')
+      and public.has_permission(p_group_id, 'dividas:ver-nomes')
     when 'inventario' then public.can_manage_inventory(p_group_id)
     when 'associados' then public.can_manage_associates(p_group_id)
     when 'acoes' then (public.has_permission(p_group_id, 'acoes:revisar-acoes') or public.has_permission(p_group_id, 'acoes:configurar'))
@@ -2105,7 +2087,7 @@ CREATE FUNCTION public.can_read_finance(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.finance_role_of(p_group_id) >= 'viewer';
+  select public.has_permission(p_group_id, 'financeiro:ver-lancamentos');
 $$;
 
 
@@ -2157,19 +2139,7 @@ CREATE FUNCTION public.can_write_attachment_object(p_name text) RETURNS boolean
     select 1 from public.ledger_entries e
     where e.id = (public.attachment_path_entry(p_name)).entry_id
       and e.group_id = (public.attachment_path_entry(p_name)).group_id
-      and public.can_write_finance(e.group_id));
-$$;
-
-
---
--- Name: can_write_finance(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_write_finance(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.finance_role_of(p_group_id) >= 'contributor';
+      and public.has_permission(e.group_id, 'financeiro:lancar'));
 $$;
 
 
@@ -2329,7 +2299,7 @@ CREATE FUNCTION public.client_submission_allowed(p_group_id uuid, p_kind text) R
     SET search_path TO ''
     AS $$
   select case p_kind
-    when 'lancamento' then public.can_write_finance(p_group_id)
+    when 'lancamento' then public.has_permission(p_group_id, 'financeiro:lancar')
     when 'retirada' then public.can_edit_inventory(p_group_id)
     when 'material' then public.can_edit_inventory(p_group_id)
     when 'associado' then public.can_write_associates(p_group_id)
@@ -3265,7 +3235,7 @@ CREATE FUNCTION public.create_account(p_group_id uuid, p_name text, p_kind publi
     AS $$
 declare new_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_contas_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:configurar') then raise exception 'sem_permissao_para_alterar_contas_neste_grupo'; end if;
   if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'informe_o_nome_da_conta'; end if;
   if exists (select 1 from public.accounts where group_id = p_group_id and lower(name) = lower(trim(p_name))) then
     raise exception 'ja_existe_uma_conta_com_esse_nome';
@@ -3291,7 +3261,7 @@ CREATE FUNCTION public.create_category(p_group_id uuid, p_parent_id uuid, p_name
     AS $$
 declare new_id uuid; parent public.categories;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:configurar') then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'informe_um_nome_com_2_a_100_caracteres'; end if;
   parent := public.check_category_parent(p_group_id, p_parent_id, 0);
   insert into public.categories(group_id, parent_id, position, name, ledger_code, kind)
@@ -3327,7 +3297,7 @@ declare
   position_ integer;
   result uuid[] := '{}';
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
+  if not public.can_create_debts(p_group_id) then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
   if p_debt_date is null then raise exception 'informe_a_data'; end if;
   if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'informe_ao_menos_uma_linha_de_divida'; end if;
   for line in select value from jsonb_array_elements(p_lines) loop
@@ -3438,7 +3408,7 @@ declare
   new_entry_id uuid;
 begin
   select * into line from public.statement_lines where id = p_statement_line_id for update;
-  if line.id is null or not public.can_edit_group(line.group_id) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line.id is null or not public.has_permission(line.group_id, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   if line.status <> 'aberta' then raise exception 'a_linha_do_extrato_ja_foi_conciliada_ou_ignorada'; end if;
   if p_total_cents is distinct from line.amount_cents then raise exception 'o_total_do_lancamento_precisa_ser_igual_ao_valor_da_linha_do'; end if;
 
@@ -3460,7 +3430,10 @@ CREATE FUNCTION public.create_ledger_entry(p_group_id uuid, p_entry_date date, p
     AS $$
 declare new_entry_id uuid; entry_account uuid;
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_lancar_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:lancar') then raise exception 'sem_permissao_para_lancar_neste_grupo'; end if;
+  if public.entry_touches_debts(null, p_splits) and not public.has_permission(p_group_id, 'dividas:ver-nomes') then
+    raise exception 'sem_permissao_para_lancar_dividas';
+  end if;
   perform public.validate_entry_totals(p_total_cents, p_splits);
   if not exists (select 1 from public.payment_methods where id = p_payment_method_id and group_id = p_group_id and active) then
     raise exception 'forma_de_pagamento_invalida';
@@ -3518,7 +3491,7 @@ CREATE FUNCTION public.create_payment_method(p_group_id uuid, p_name text) RETUR
     AS $$
 declare new_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_formas_de_pagamento_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:configurar') then raise exception 'sem_permissao_para_alterar_formas_de_pagamento_neste_grupo'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'informe_um_nome_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.payment_methods where group_id = p_group_id and lower(name) = lower(trim(p_name))) then
     raise exception 'ja_existe_uma_forma_de_pagamento_com_esse_nome';
@@ -3609,21 +3582,22 @@ CREATE FUNCTION public.debt_rows(p_group_id uuid) RETURNS TABLE(id uuid, debt_da
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  with access as (select public.can_read_finance(p_group_id) as member, public.can_edit_group(p_group_id) as editor),
+  with access as (select public.has_permission(p_group_id, 'dividas:ver') as member, public.has_permission(p_group_id, 'dividas:ver-nomes') as names,
+    public.can_read_finance(p_group_id) as entries),
   debtors as (
     select associate_id, dense_rank() over (order by min(created_at), min(debt_date), associate_id)::integer as debtor_number
     from public.debts where group_id = p_group_id group by associate_id
   )
   select d.id, d.debt_date, d.amount_cents, public.debt_paid_cents(d.id), d.description, acc.agreement,
-    case when access.editor then d.associate_id end,
-    case when access.editor then a.name end,
+    case when access.names then d.associate_id end,
+    case when access.names then a.name end,
     debtors.debtor_number,
-    case when access.editor then coalesce((
-      select jsonb_agg(jsonb_build_object('entryId', e.id, 'entryDate', e.entry_date, 'entryName', e.name, 'splitId', s.id, 'amountCents', s.amount_cents)
+    case when access.names then coalesce((
+      select jsonb_agg(jsonb_build_object('entryId', case when access.entries then e.id end, 'entryDate', e.entry_date, 'entryName', case when access.entries then e.name end, 'splitId', s.id, 'amountCents', s.amount_cents)
         order by e.entry_date, e.id)
       from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id where s.debt_id = d.id), '[]'::jsonb) end,
     d.category_id, concat_ws(' ', c.code, c.name), d.origin,
-    case when access.editor then d.origin_entry_id end,
+    case when access.names and access.entries then d.origin_entry_id end,
     r.year, r.month, d.updated_at
   from public.debts d
   cross join access
@@ -3708,7 +3682,7 @@ CREATE FUNCTION public.delete_associate_movement(p_movement_id uuid) RETURNS voi
 declare movement public.associate_movements%rowtype;
 begin
   select * into movement from public.associate_movements where id = p_movement_id for update;
-  if movement.id is null or not public.can_edit_group(movement.group_id) then raise exception 'movimentacao_nao_encontrada_ou_sem_permissao'; end if;
+  if movement.id is null or not public.has_permission(movement.group_id, 'mensalidades:editar') then raise exception 'movimentacao_nao_encontrada_ou_sem_permissao'; end if;
   delete from public.associate_movements where id = p_movement_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (movement.group_id, auth.uid(), 'associate.movement_removed', 'associate', movement.associate_id::text,
@@ -3728,7 +3702,7 @@ CREATE FUNCTION public.delete_debt(p_id uuid) RETURNS void
 declare debt_group uuid; before_state jsonb;
 begin
   select group_id into debt_group from public.debts where id = p_id;
-  if debt_group is null or not public.can_edit_group(debt_group) then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
+  if debt_group is null or not public.has_permission(debt_group, 'dividas:editar') then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
   if exists (select 1 from public.entry_splits where debt_id = p_id) then
     raise exception 'a_divida_tem_pagamento_exclua_ou_troque_os_rateios_que_a';
   end if;
@@ -3757,7 +3731,7 @@ CREATE FUNCTION public.delete_entry_attachment(p_attachment_id uuid) RETURNS tex
 declare attachment public.entry_attachments;
 begin
   select * into attachment from public.entry_attachments where id = p_attachment_id for update;
-  if attachment.id is null or not public.can_write_finance(attachment.group_id) then raise exception 'anexo_nao_encontrado_ou_sem_permissao'; end if;
+  if attachment.id is null or not public.has_permission(attachment.group_id, 'financeiro:lancar') then raise exception 'anexo_nao_encontrado_ou_sem_permissao'; end if;
   delete from public.entry_attachments where id = p_attachment_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (attachment.group_id, auth.uid(), 'ledger_entry.attachment_removed', 'ledger_entry', attachment.entry_id::text,
@@ -3781,7 +3755,7 @@ declare
   used_by int;
 begin
   select * into profile from public.import_profiles where id = p_profile_id for update;
-  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'perfil_nao_encontrado'; end if;
+  if profile.id is null or not public.has_permission(profile.group_id, 'extrato:conciliar') then raise exception 'perfil_nao_encontrado'; end if;
   select count(*) into used_by from public.statement_imports where profile_id = profile.id;
 
   delete from public.import_profiles where id = profile.id;
@@ -3877,7 +3851,7 @@ declare
   entry_row public.ledger_entries%rowtype;
   written integer := 0;
 begin
-  if not public.can_admin_finance(p_group_id) then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:editar-em-lote') then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'acao_em_lote_invalida'; end if;
 
   for item in select value from jsonb_array_elements(p_items) loop
@@ -3922,7 +3896,10 @@ CREATE FUNCTION public.delete_ledger_entry(p_entry_id uuid) RETURNS void
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'financeiro:lancar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if public.entry_touches_debts(p_entry_id, null) and not public.has_permission(entry_group, 'dividas:ver-nomes') then
+    raise exception 'sem_permissao_para_lancar_dividas';
+  end if;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (entry_group, auth.uid(), 'ledger_entry.deleted', 'ledger_entry', p_entry_id::text,
     jsonb_build_object('before', public.ledger_entry_snapshot(p_entry_id)));
@@ -3954,7 +3931,7 @@ declare
   removed int;
 begin
   select * into import_row from public.statement_imports where id = p_import_id for update;
-  if import_row.id is null or not public.can_edit_group(import_row.group_id) then raise exception 'importacao_nao_encontrada_ou_sem_permissao'; end if;
+  if import_row.id is null or not public.has_permission(import_row.group_id, 'extrato:conciliar') then raise exception 'importacao_nao_encontrada_ou_sem_permissao'; end if;
   select array_agg(distinct rl.link_set_id) into set_ids
   from public.reconciliation_links rl join public.statement_lines l on l.id = rl.statement_line_id
   where l.import_id = p_import_id;
@@ -4017,7 +3994,7 @@ CREATE FUNCTION public.donation_receipt_cancel(p_receipt_id uuid, p_reason text)
 declare r public.donation_receipts%rowtype; line text;
 begin
   select * into r from public.donation_receipts where id = p_receipt_id for update;
-  if r.id is null or not public.can_edit_group(r.group_id) then
+  if r.id is null or not public.has_permission(r.group_id, 'recibos:emitir') then
     raise exception 'recibo_nao_encontrado_ou_sem_permissao_para_cancelar';
   end if;
   if r.canceled_at is not null then raise exception 'recibo_ja_cancelado'; end if;
@@ -4053,7 +4030,7 @@ CREATE FUNCTION public.donation_receipt_issue(p_entry_id uuid, p_donor_name text
 declare e public.ledger_entries%rowtype; signature uuid; used bigint; y int; n int; new_id uuid;
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
-  if e.id is null or not public.can_edit_group(e.group_id) then
+  if e.id is null or not public.has_permission(e.group_id, 'recibos:emitir') then
     raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_emitir';
   end if;
   if e.total_cents <= 0 then raise exception 'recibo_de_doacao_so_para_lancamento_de_receita'; end if;
@@ -4115,7 +4092,7 @@ CREATE FUNCTION public.donation_signature_set(p_group_id uuid, p_president_name 
     AS $$
 declare image bytea := p_png; previous public.donation_signatures%rowtype; new_id uuid;
 begin
-  if not public.can_admin_finance(p_group_id) then
+  if not public.has_permission(p_group_id, 'recibos:configurar') then
     raise exception 'sem_permissao_a_assinatura_dos_recibos_e_do_administrador_do';
   end if;
   if char_length(btrim(coalesce(p_president_name, ''))) < 3 then raise exception 'informe_o_nome_do_presidente'; end if;
@@ -4152,7 +4129,7 @@ CREATE FUNCTION public.donation_waiver_remove(p_entry_id uuid) RETURNS void
 declare w public.donation_receipt_waivers%rowtype;
 begin
   select * into w from public.donation_receipt_waivers where entry_id = p_entry_id for update;
-  if w.entry_id is null or not public.can_edit_group(w.group_id) then
+  if w.entry_id is null or not public.has_permission(w.group_id, 'recibos:emitir') then
     raise exception 'dispensa_nao_encontrada_ou_sem_permissao';
   end if;
   delete from public.donation_receipt_waivers where entry_id = w.entry_id;
@@ -4174,7 +4151,7 @@ CREATE FUNCTION public.donation_waiver_set(p_entry_id uuid, p_donor_name text, p
 declare e public.ledger_entries%rowtype;
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
-  if e.id is null or not public.can_edit_group(e.group_id) then
+  if e.id is null or not public.has_permission(e.group_id, 'recibos:emitir') then
     raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_dispensar_o';
   end if;
   if e.total_cents <= 0 then raise exception 'dispensa_de_recibo_so_para_lancamento_de_receita'; end if;
@@ -4291,7 +4268,7 @@ declare
 begin
   select * into e from public.associate_enrollments where id = p_id;
   if e.id is null or not public.can_write_associates(e.group_id) then raise exception 'inscricao_nao_encontrada_ou_sem_permissao'; end if;
-  if not public.can_write_finance(e.group_id) then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
+  if not public.has_permission(e.group_id, 'financeiro:lancar') then raise exception 'sem_permissao_para_lancar_no_financeiro'; end if;
   if e.finished_at is not null then raise exception 'a_inscricao_ja_foi_concluida'; end if;
   if p_entry_date is null then raise exception 'informe_a_data'; end if;
   if coalesce(p_paid_cents, 0) < 0 or coalesce(p_owed_cents, 0) < 0 then raise exception 'valores_do_registro_nao_podem_ser_negativos'; end if;
@@ -4471,9 +4448,9 @@ CREATE FUNCTION public.entry_debt_lines(p_entry_id uuid) RETURNS TABLE(id uuid, 
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select d.id, d.category_id, d.description, d.associate_id, d.amount_cents, public.debt_paid_cents(d.id)
+  select d.id, d.category_id, d.description, case when public.has_permission(e.group_id, 'dividas:ver-nomes') then d.associate_id end, d.amount_cents, public.debt_paid_cents(d.id)
   from public.debts d join public.ledger_entries e on e.id = d.origin_entry_id
-  where d.origin_entry_id = p_entry_id and public.can_read_finance(e.group_id)
+  where d.origin_entry_id = p_entry_id and public.has_permission(e.group_id, 'financeiro:ver-lancamentos')
   order by d.created_at, d.id;
 $$;
 
@@ -4488,7 +4465,7 @@ CREATE FUNCTION public.entry_external_ids(p_entry_id uuid) RETURNS text[]
     AS $$
   select coalesce(array_agg(distinct l.external_id order by l.external_id) filter (where l.external_id is not null), '{}')
   from public.reconciliation_links rl
-  join public.statement_lines l on l.id = rl.statement_line_id
+  join public.statement_line_refs l on l.id = rl.statement_line_id
   where rl.ledger_entry_id = p_entry_id;
 $$;
 
@@ -4504,7 +4481,7 @@ CREATE FUNCTION public.entry_bank_moment(p_entry_id uuid) RETURNS TABLE(bank_tim
   -- hora e ordem no extrato da linha mais antiga vinculada ao lançamento (nada quando não está conciliado)
   select l.line_time, l.seq
   from public.reconciliation_links rl
-  join public.statement_lines l on l.id = rl.statement_line_id
+  join public.statement_line_refs l on l.id = rl.statement_line_id
   where rl.ledger_entry_id = p_entry_id
   order by l.line_date, l.line_time nulls last, l.seq
   limit 1;
@@ -4630,11 +4607,11 @@ declare
   rank integer;
 begin
   select monthly_cents into individual from public.fee_associate_prices p
-  where p.associate_id = p_associate_id and p.year = p_year and public.can_read_finance(p.group_id);
+  where p.associate_id = p_associate_id and p.year = p_year and public.has_permission(p.group_id, 'mensalidades:ver');
   if individual is not null then return individual; end if;
   select s.* into settings from public.fee_year_settings s join public.associates a on a.group_id = s.group_id
   where a.id = p_associate_id and s.year = p_year;
-  if settings.group_id is null or not public.can_read_finance(settings.group_id) then return null; end if;
+  if settings.group_id is null or not public.has_permission(settings.group_id, 'mensalidades:ver') then return null; end if;
   if settings.monthly_cents is null then return null; end if;
   if settings.sibling_discount_pct > 0 then
     rank := public.fee_sibling_rank(p_associate_id, p_year);
@@ -4708,7 +4685,7 @@ CREATE FUNCTION public.finance_sale_lots(p_group_id uuid) RETURNS TABLE(id uuid,
   join public.inventory_materials m on m.id = l.material_id
   left join public.inventory_location_paths p on p.id = l.location_id
   left join public.inventory_material_variants w on w.material_id = l.material_id and w.variant = l.variant
-  where l.group_id = p_group_id and public.can_read_finance(p_group_id)
+  where l.group_id = p_group_id and (public.can_read_finance(p_group_id) or public.has_permission(p_group_id, 'dividas:ver-nomes'))
     and ((l.for_sale and l.quantity > 0) or exists (select 1 from public.entry_sale_items i where i.lot_id = l.id))
   order by m.name, l.variant is not null, w.position nulls last, l.variant, p.path, l.sale_price_cents;
 $$;
@@ -4727,10 +4704,10 @@ declare
   flagged record;
   total integer := 0;
 begin
-  if not public.can_write_finance(p_group_id) then
+  if not public.has_permission(p_group_id, 'financeiro:lancar') then
     raise exception 'sem_permissao_para_sinalizar_lancamentos_neste_grupo';
   end if;
-  if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.can_admin_finance(p_group_id) then
+  if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.has_permission(p_group_id, 'financeiro:editar-em-lote') then
     raise exception 'sinalizar_em_lote_e_do_administrador_do_financeiro_sinalize';
   end if;
   if reason is null then raise exception 'escreva_o_motivo_o_que_precisa_ser_conferido'; end if;
@@ -4813,7 +4790,7 @@ CREATE FUNCTION public.ignore_statement_line(p_id uuid, p_reason text) RETURNS v
 declare line_group uuid; line_status public.statement_line_status;
 begin
   select group_id, status into line_group, line_status from public.statement_lines where id = p_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_group is null or not public.has_permission(line_group, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   if line_status <> 'aberta' then raise exception 'so_linhas_abertas_podem_ser_ignoradas'; end if;
   if char_length(trim(coalesce(p_reason, ''))) not between 2 and 200 then raise exception 'informe_o_motivo_ate_200_caracteres'; end if;
   update public.statement_lines set status = 'ignorada', ignored_reason = trim(p_reason) where id = p_id;
@@ -5919,7 +5896,7 @@ CREATE FUNCTION public.import_ledger_entries_guard(p_group_id uuid) RETURNS void
     SET search_path TO ''
     AS $$
 begin
-  if not public.can_admin_finance(p_group_id) then raise exception 'importar_lancamentos_e_do_administrador_do_financeiro'; end if;
+  if not public.can_import_finance(p_group_id) then raise exception 'importar_lancamentos_e_do_administrador_do_financeiro'; end if;
 end;
 $$;
 
@@ -6403,7 +6380,7 @@ declare
   new_import_id uuid;
 begin
   select group_id, active into account_group, account_active from public.accounts where id = p_account_id;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if account_group is null or not public.has_permission(account_group, 'extrato:conciliar') then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   if not account_active then raise exception 'a_conta_esta_inativa'; end if;
 
   if p_profile_id is not null then
@@ -8383,7 +8360,9 @@ CREATE FUNCTION public.ledger_entries_contributor_review() RETURNS trigger
     SET search_path TO ''
     AS $$
 begin
-  if public.finance_role_of(coalesce(new.group_id, old.group_id)) <> 'contributor' then
+  -- fora do app (manutenção) e quem revisa gravam direto; os demais deixam para revisar
+  if auth.uid() is null or public.has_permission(coalesce(new.group_id, old.group_id), 'financeiro:revisar-lancamentos')
+    or not public.has_permission(coalesce(new.group_id, old.group_id), 'financeiro:lancar') then
     return coalesce(new, old);
   end if;
   if tg_op = 'DELETE' then
@@ -8411,7 +8390,7 @@ CREATE FUNCTION public.ledger_entry_history(p_entry_id uuid) RETURNS TABLE(id bi
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare entry_group uuid;
+declare entry_group uuid; sees_documents boolean;
 begin
   select e.group_id into entry_group from public.ledger_entries e where e.id = p_entry_id;
   if entry_group is null then
@@ -8419,14 +8398,16 @@ begin
     select ev.group_id into entry_group from public.audit_events ev
     where ev.entity_type = 'ledger_entry' and ev.entity_id = p_entry_id::text
       and ev.action in ('ledger_entry.deleted', 'ledger_entry.merged')
-      and public.can_read_finance(ev.group_id)
+      and public.has_permission(ev.group_id, 'financeiro:ver-lancamentos')
     order by ev.created_at desc limit 1;
     if entry_group is null then return; end if;
-  elsif not public.can_read_finance(entry_group) then
+  elsif not public.has_permission(entry_group, 'financeiro:ver-lancamentos') then
     return;
   end if;
+  sees_documents := public.can_see_statement_documents(entry_group);
   return query
-  select ev.id, ev.created_at, ev.action, u.email::text, ev.details
+  select ev.id, ev.created_at, ev.action, u.email::text,
+    case when sees_documents then ev.details else public.mask_cpf(ev.details::text)::jsonb end
   from public.audit_events ev
   left join auth.users u on u.id = ev.actor_id
   where ev.group_id = entry_group
@@ -8525,7 +8506,7 @@ declare
   current_state jsonb;
 begin
   select * into e from public.ledger_entries where id = p_id for update;
-  if not found or not public.can_edit_group(e.group_id) or e.review_status <> 'para_revisar' then
+  if not found or not public.has_permission(e.group_id, 'financeiro:revisar-lancamentos') or e.review_status <> 'para_revisar' then
     raise exception 'lancamento_fora_da_revisao_ou_sem_permissao';
   end if;
   if nullif(trim(p_reason), '') is null or char_length(p_reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
@@ -9139,7 +9120,7 @@ begin
 
   select min(group_id::text)::uuid, min(account_id::text)::uuid into first_group, first_account
   from public.statement_lines where id = any(line_ids);
-  if first_group is null or not public.can_edit_group(first_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if first_group is null or not public.has_permission(first_group, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
 
   if (select count(*) from public.statement_lines where id = any(line_ids) and group_id = first_group and account_id = first_account) <> line_count then
     raise exception 'as_linhas_do_extrato_precisam_ser_da_mesma_conta';
@@ -9312,7 +9293,15 @@ CREATE FUNCTION public.my_group_ids(p_check text) RETURNS uuid[]
       or public.has_permission(m.group_id, 'espacos:confirmar-reservas') or public.has_permission(m.group_id, 'espacos:reservar-para-todos')
     when 'read_associates' then public.can_read_associates(m.group_id)
     when 'read_inventory' then public.can_read_inventory(m.group_id)
-    when 'edit_group' then public.can_edit_group(m.group_id)
+    when 'open_finance' then public.can_open_finance(m.group_id)
+    when 'finance_summary' then public.has_permission(m.group_id, 'financeiro:ver-resumo')
+    when 'finance_people' then public.can_read_finance(m.group_id) or public.has_permission(m.group_id, 'mensalidades:ver')
+      or public.has_permission(m.group_id, 'dividas:ver-nomes')
+    when 'reconcile' then public.has_permission(m.group_id, 'extrato:conciliar')
+    when 'read_receipts' then public.has_permission(m.group_id, 'recibos:ver')
+    when 'read_fees' then public.has_permission(m.group_id, 'mensalidades:ver')
+    when 'read_debtors' then public.has_permission(m.group_id, 'dividas:ver-nomes')
+    when 'publish_finance' then public.has_permission(m.group_id, 'site:publicar-contas')
     when 'member' then true
   end;
 $$;
@@ -9358,7 +9347,7 @@ begin
 
   select group_id into target_group from public.accounts where id = p_account_id and active;
   if target_group is null then raise exception 'conta_invalida'; end if;
-  if not public.can_admin_finance(target_group) then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
+  if not public.has_permission(target_group, 'financeiro:editar-em-lote') then raise exception 'sem_permissao_acoes_em_lote_sao_do_administrador_do'; end if;
 
   perform 1 from public.ledger_entries where id = any(entry_ids) order by id for update;
   if (select count(*) from public.ledger_entries where id = any(entry_ids) and group_id = target_group) <> entry_count then
@@ -9409,7 +9398,7 @@ CREATE FUNCTION public.open_debts(p_group_id uuid) RETURNS TABLE(id uuid, associ
     AS $$
   select d.id, d.associate_id, d.category_id, d.description, d.debt_date, d.amount_cents, d.amount_cents - public.debt_paid_cents(d.id)
   from public.debts d
-  where d.group_id = p_group_id and public.can_write_finance(p_group_id) and d.amount_cents > public.debt_paid_cents(d.id)
+  where d.group_id = p_group_id and public.can_create_debts(p_group_id) and d.amount_cents > public.debt_paid_cents(d.id)
   order by d.debt_date, d.created_at;
 $$;
 
@@ -9437,7 +9426,7 @@ CREATE FUNCTION public.payment_receipt_issue(p_entry_id uuid, p_payee_name text,
 declare e public.ledger_entries%rowtype; used bigint; y int; n int; new_id uuid; line text; new_notes text;
 begin
   select * into e from public.ledger_entries where id = p_entry_id for update;
-  if e.id is null or not public.can_edit_group(e.group_id) then
+  if e.id is null or not public.has_permission(e.group_id, 'recibos:emitir') then
     raise exception 'lancamento_nao_encontrado_ou_sem_permissao_para_emitir';
   end if;
   if e.total_cents >= 0 then raise exception 'recibo_de_pagamento_so_para_lancamento_de_despesa'; end if;
@@ -9541,7 +9530,7 @@ CREATE FUNCTION public.preview_statement_lines(p_account_id uuid, p_period_from 
 declare account_group uuid; result jsonb;
 begin
   select group_id into account_group from public.accounts where id = p_account_id;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if account_group is null or not public.has_permission(account_group, 'extrato:conciliar') then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   if p_lines is null or jsonb_typeof(p_lines) <> 'array' then raise exception 'linhas_invalidas_2'; end if;
   if jsonb_array_length(p_lines) > 10000 then raise exception 'arquivo_grande_demais_no_maximo_10_000_linhas_por_vez'; end if;
 
@@ -9598,13 +9587,13 @@ $$;
 --
 
 CREATE FUNCTION public.realized_by_month(p_group_id uuid, p_year integer) RETURNS TABLE(category_id uuid, month integer, amount_cents bigint)
-    LANGUAGE sql STABLE
+    LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
   select s.category_id, extract(month from e.entry_date)::int as month, sum(s.amount_cents)::bigint as amount_cents
   from public.entry_splits s
   join public.ledger_entries e on e.id = s.entry_id
-  where e.group_id = p_group_id
+  where e.group_id = p_group_id and public.has_permission(p_group_id, 'financeiro:ver-resumo')
     and e.entry_date >= make_date(p_year, 1, 1)
     and e.entry_date < make_date(p_year + 1, 1, 1)
   group by s.category_id, extract(month from e.entry_date);
@@ -9711,7 +9700,7 @@ declare
   new_entry uuid;
   previous_request public.registration_renewal_reviews;
 begin
-  if not public.can_write_finance(p_group_id) then raise exception 'sem_permissao_para_registrar_a_renovacao'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:lancar') then raise exception 'sem_permissao_para_registrar_a_renovacao'; end if;
   select * into person from public.associates where id = p_associate_id and group_id = p_group_id and active for update;
   if not found then raise exception 'associado_ativo_nao_encontrado'; end if;
   select * into previous_request from public.registration_renewal_reviews where id = p_request_id;
@@ -9856,7 +9845,7 @@ CREATE FUNCTION public.reject_reconciliation_suggestion(p_statement_line_id uuid
 declare line_group uuid;
 begin
   select group_id into line_group from public.statement_lines where id = p_statement_line_id;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_group is null or not public.has_permission(line_group, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   if not exists (select 1 from public.ledger_entries where id = p_ledger_entry_id and group_id = line_group) then
     raise exception 'lancamento_nao_encontrado_ou_sem_permissao';
   end if;
@@ -10190,7 +10179,7 @@ declare
   new_name text := trim(coalesce(p_name, ''));
 begin
   select * into profile from public.import_profiles where id = p_profile_id for update;
-  if profile.id is null or not public.can_edit_group(profile.group_id) then raise exception 'perfil_nao_encontrado'; end if;
+  if profile.id is null or not public.has_permission(profile.group_id, 'extrato:conciliar') then raise exception 'perfil_nao_encontrado'; end if;
   if char_length(new_name) not between 2 and 80 then raise exception 'informe_um_nome_de_perfil_com_2_a_80_caracteres'; end if;
   if exists (select 1 from public.import_profiles where group_id = profile.group_id and lower(name) = lower(new_name) and id <> profile.id) then
     raise exception 'ja_existe_um_perfil_com_esse_nome';
@@ -10244,7 +10233,7 @@ CREATE FUNCTION public.reopen_statement_line(p_id uuid) RETURNS void
 declare line_group uuid; line_status public.statement_line_status; previous_reason text;
 begin
   select group_id, status, ignored_reason into line_group, line_status, previous_reason from public.statement_lines where id = p_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_group is null or not public.has_permission(line_group, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   if line_status <> 'ignorada' then raise exception 'so_linhas_ignoradas_podem_ser_reabertas_para_conciliadas'; end if;
   update public.statement_lines set status = 'aberta', ignored_reason = null where id = p_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -10358,7 +10347,7 @@ declare
   chosen uuid[] := coalesce(p_categories, '{}');
   previous jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_configurar_os_grupos_de_notas'; end if;
+  if not public.has_permission(p_group_id, 'recibos:emitir') then raise exception 'sem_permissao_para_configurar_os_grupos_de_notas'; end if;
   if clean_name is null or char_length(clean_name) not between 2 and 100 then
     raise exception 'informe_um_nome_de_2_a_100_caracteres';
   end if;
@@ -10418,7 +10407,7 @@ CREATE FUNCTION public.revenue_invoice_register_for_scope(p_group_id uuid, p_inv
     AS $$
 declare invoice_id uuid;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_registrar_notas_fiscais'; end if;
+  if not public.has_permission(p_group_id, 'recibos:emitir') then raise exception 'sem_permissao_para_registrar_notas_fiscais'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('revenue_invoice_groups:' || p_group_id, 0));
   if num_nonnulls(p_invoice_group_id, p_category_id) <> 1 or not exists (
     select 1 from public.revenue_invoice_group_totals t
@@ -10454,8 +10443,8 @@ CREATE FUNCTION public.review_ledger_entries(p_group_id uuid, p_entry_ids uuid[]
     AS $$
 declare done record; total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_revisar_lancamentos_neste_grupo'; end if;
-  if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.can_admin_finance(p_group_id) then
+  if not public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') then raise exception 'sem_permissao_para_revisar_lancamentos_neste_grupo'; end if;
+  if (select count(distinct x) from unnest(p_entry_ids) x) > 1 and not public.has_permission(p_group_id, 'financeiro:editar-em-lote') then
     raise exception 'revisar_em_lote_e_do_administrador_do_financeiro_marque_cada';
   end if;
   for done in
@@ -10506,7 +10495,7 @@ declare
   moved int;
   entry_count int := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:configurar') then raise exception 'sem_permissao_para_alterar_rubricas_neste_grupo'; end if;
   if jsonb_typeof(p_nodes) <> 'array' or jsonb_typeof(p_deleted) <> 'array' then raise exception 'dados_invalidos'; end if;
   perform 1 from public.categories where group_id = p_group_id for update;
   select jsonb_object_agg(id, public.category_snapshot(id)) into before from public.categories where group_id = p_group_id;
@@ -10662,7 +10651,7 @@ declare
   profile_id uuid := p_profile_id;
   before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_perfis_de_importacao_neste_grupo'; end if;
+  if not public.has_permission(p_group_id, 'extrato:conciliar') then raise exception 'sem_permissao_para_alterar_perfis_de_importacao_neste_grupo'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 80 then raise exception 'informe_um_nome_de_perfil_com_2_a_80_caracteres'; end if;
   if p_format is null or p_format not in ('csv', 'ofx') then raise exception 'formato_de_arquivo_invalido'; end if;
   if p_settings is null or jsonb_typeof(p_settings) <> 'object' then raise exception 'configuracoes_do_perfil_invalidas'; end if;
@@ -11034,7 +11023,7 @@ CREATE FUNCTION public.set_account_active(p_account_id uuid, p_active boolean) R
 declare account_group uuid; cleared int := 0;
 begin
   select group_id into account_group from public.accounts where id = p_account_id for update;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if account_group is null or not public.has_permission(account_group, 'financeiro:configurar') then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   update public.accounts set active = coalesce(p_active, false), updated_at = now() where id = p_account_id;
   if not coalesce(p_active, false) then
     update public.payment_methods set default_account_id = null where default_account_id = p_account_id;
@@ -11058,7 +11047,7 @@ CREATE FUNCTION public.set_category_active(p_category_id uuid, p_active boolean)
 declare category_group uuid;
 begin
   select group_id into category_group from public.categories where id = p_category_id for update;
-  if category_group is null or not public.can_edit_group(category_group) then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
+  if category_group is null or not public.has_permission(category_group, 'financeiro:configurar') then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
   update public.categories set active = coalesce(p_active, false) where id = p_category_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (category_group, auth.uid(), case when p_active then 'category.activated' else 'category.deactivated' end, 'category',
@@ -11077,7 +11066,7 @@ CREATE FUNCTION public.set_debt_agreement(p_group_id uuid, p_associate_id uuid, 
     AS $$
 declare clean text := nullif(trim(p_agreement), ''); before text;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_anotar_dividas'; end if;
+  if not public.has_permission(p_group_id, 'dividas:editar') then raise exception 'sem_permissao_para_anotar_dividas'; end if;
   if not exists (select 1 from public.associates where id = p_associate_id and group_id = p_group_id) then raise exception 'associado_nao_encontrado_2'; end if;
   if char_length(clean) > 300 then raise exception 'acordo_no_maximo_300_caracteres'; end if;
   select agreement into before from public.debt_accounts where associate_id = p_associate_id;
@@ -11152,7 +11141,7 @@ CREATE FUNCTION public.set_entry_document_filed(p_entry_id uuid, p_filed boolean
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'financeiro:revisar-lancamentos') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   update public.ledger_entries set document_filed = p_filed, updated_at = now() where id = p_entry_id;
   perform public.set_entry_manual_documents(p_entry_id);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
@@ -11188,7 +11177,7 @@ CREATE FUNCTION public.set_fee_adult_pays(p_associate_id uuid, p_year integer, p
 declare a public.associates;
 begin
   select * into a from public.associates where id = p_associate_id;
-  if a.id is null or not public.can_edit_group(a.group_id) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if a.id is null or not public.has_permission(a.group_id, 'mensalidades:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if a.branch <> 'adulto' then raise exception 'so_adultos_sao_isentos_por_padrao'; end if;
   if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if p_pays then
@@ -11214,7 +11203,7 @@ CREATE FUNCTION public.set_fee_associate_price(p_associate_id uuid, p_year integ
 declare associate_group uuid; before_state jsonb; new_reason text := nullif(trim(p_reason), '');
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if associate_group is null or not public.has_permission(associate_group, 'mensalidades:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   select jsonb_build_object('monthly_cents', p.monthly_cents, 'reason', p.reason) into before_state
   from public.fee_associate_prices p where p.associate_id = p_associate_id and p.year = p_year;
@@ -11247,7 +11236,7 @@ CREATE FUNCTION public.set_fee_exemption(p_associate_id uuid, p_year integer, p_
 declare associate_group uuid; reason text := nullif(trim(p_reason), '');
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if associate_group is null or not public.has_permission(associate_group, 'mensalidades:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if reason is null then
     delete from public.fee_exemptions where associate_id = p_associate_id and year = p_year;
@@ -11282,7 +11271,7 @@ declare
   month_cents bigint;
 begin
   select group_id into associate_group from public.associates where id = p_associate_id;
-  if associate_group is null or not public.can_edit_group(associate_group) then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
+  if associate_group is null or not public.has_permission(associate_group, 'mensalidades:editar') then raise exception 'associado_nao_encontrado_ou_sem_permissao'; end if;
   if p_month not between 3 and 12 then raise exception 'mes_invalido_marco_a_dezembro'; end if;
   if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if char_length(p_note) > 200 then raise exception 'nota_no_maximo_200_caracteres'; end if;
@@ -11355,7 +11344,7 @@ CREATE FUNCTION public.set_fee_settings(p_group_id uuid, p_due_rule public.fee_d
     AS $$
 declare before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
+  if not public.has_permission(p_group_id, 'mensalidades:configurar') then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
   if p_due_rule is null then raise exception 'escolha_a_regra_de_vencimento'; end if;
   if p_due_rule = 'dia_fixo' and coalesce(p_due_day, 0) not between 1 and 28 then raise exception 'dia_do_vencimento_entre_1_e_28'; end if;
   if p_due_rule = 'dia_util' and coalesce(p_due_day, 0) not between 1 and 20 then raise exception 'dia_util_entre_1_e_20'; end if;
@@ -11384,7 +11373,7 @@ CREATE FUNCTION public.set_fee_year_settings(p_group_id uuid, p_year integer, p_
     AS $$
 declare before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
+  if not public.has_permission(p_group_id, 'mensalidades:configurar') then raise exception 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade'; end if;
   if p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if coalesce(p_monthly_cents, 0) <= 0 then raise exception 'informe_o_valor_da_mensalidade'; end if;
   if coalesce(p_discount_pct, 0) not between 0 and 100 then raise exception 'desconto_entre_0_e_100'; end if;
@@ -11419,7 +11408,7 @@ CREATE FUNCTION public.set_ledger_entry_account(p_entry_id uuid, p_account_id uu
 declare entry_group uuid; old_account uuid;
 begin
   select group_id, account_id into entry_group, old_account from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'extrato:conciliar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   if p_account_id is null or not exists (select 1 from public.accounts where id = p_account_id and group_id = entry_group and active) then
     raise exception 'conta_invalida';
   end if;
@@ -11443,7 +11432,7 @@ CREATE FUNCTION public.set_ledger_entry_outside_statement(p_entry_id uuid, p_out
 declare entry_group uuid;
 begin
   select group_id into entry_group from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_edit_group(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'extrato:conciliar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
   if coalesce(p_outside, false) and exists (select 1 from public.reconciliation_links where ledger_entry_id = p_entry_id) then
     raise exception 'o_lancamento_esta_conciliado_com_o_extrato_desfaca_o_vinculo';
   end if;
@@ -11466,7 +11455,7 @@ CREATE FUNCTION public.set_payment_method_active(p_payment_method_id uuid, p_act
 declare method_group uuid;
 begin
   select group_id into method_group from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if method_group is null or not public.has_permission(method_group, 'financeiro:configurar') then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   update public.payment_methods set active = coalesce(p_active, false) where id = p_payment_method_id;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
   values (method_group, auth.uid(), case when p_active then 'payment_method.activated' else 'payment_method.deactivated' end,
@@ -11486,7 +11475,7 @@ CREATE FUNCTION public.set_payment_method_default_account(p_payment_method_id uu
 declare method_group uuid; previous uuid;
 begin
   select group_id, default_account_id into method_group, previous from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if method_group is null or not public.has_permission(method_group, 'financeiro:configurar') then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   if p_account_id is not null and not exists (select 1 from public.accounts where id = p_account_id and group_id = method_group and active) then
     raise exception 'conta_invalida';
   end if;
@@ -11508,7 +11497,7 @@ CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents
     AS $$
 declare provisional_amount integer;
 begin
-  if not public.can_edit_group(p_group_id) then
+  if not public.has_permission(p_group_id, 'mensalidades:configurar') then
     raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('registration_settings:' || p_group_id, 0));
@@ -11530,7 +11519,7 @@ CREATE FUNCTION public.set_registration_settings(p_group_id uuid, p_amount_cents
     AS $$
 declare before_state jsonb;
 begin
-  if not public.can_edit_group(p_group_id) then
+  if not public.has_permission(p_group_id, 'mensalidades:configurar') then
     raise exception 'sem_permissao_para_alterar_as_configuracoes_de_registro';
   end if;
   if p_expense_category_id is not null and not exists (
@@ -11572,7 +11561,7 @@ declare
   changed record;
   total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_documentar_rateios'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') then raise exception 'sem_permissao_para_documentar_rateios'; end if;
   if clean_document is null or char_length(clean_document) > 60 then
     raise exception 'informe_um_numero_de_documento_de_ate_60_caracteres';
   end if;
@@ -11627,7 +11616,7 @@ declare
   changed record;
   total integer := 0;
 begin
-  if not public.can_edit_group(p_group_id) then raise exception 'sem_permissao_para_documentar_rateios'; end if;
+  if not public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') then raise exception 'sem_permissao_para_documentar_rateios'; end if;
   if p_filed is null then raise exception 'escolha_arquivado_ou_pendente'; end if;
   perform 1 from public.ledger_entries e
     where e.group_id = p_group_id and exists (select 1 from public.entry_splits s where s.entry_id = e.id and s.id = any(ids))
@@ -14013,7 +14002,7 @@ CREATE FUNCTION public.unlink_reconciliation(p_statement_line_id uuid) RETURNS v
 declare line_group uuid; set_ids uuid[];
 begin
   select group_id into line_group from public.statement_lines where id = p_statement_line_id for update;
-  if line_group is null or not public.can_edit_group(line_group) then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
+  if line_group is null or not public.has_permission(line_group, 'extrato:conciliar') then raise exception 'linha_do_extrato_nao_encontrada_ou_sem_permissao'; end if;
   select array_agg(distinct link_set_id) into set_ids from public.reconciliation_links where statement_line_id = p_statement_line_id;
   if set_ids is null then raise exception 'a_linha_nao_esta_conciliada'; end if;
   perform public.dissolve_reconciliation_sets(set_ids, 'desfeito');
@@ -14032,7 +14021,7 @@ CREATE FUNCTION public.update_account(p_account_id uuid, p_name text, p_kind pub
 declare account_group uuid; before_state jsonb;
 begin
   select group_id into account_group from public.accounts where id = p_account_id for update;
-  if account_group is null or not public.can_edit_group(account_group) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if account_group is null or not public.has_permission(account_group, 'financeiro:configurar') then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   if char_length(trim(coalesce(p_name, ''))) < 2 then raise exception 'informe_o_nome_da_conta'; end if;
   if exists (select 1 from public.accounts where group_id = account_group and id <> p_account_id and lower(name) = lower(trim(p_name))) then
     raise exception 'ja_existe_uma_conta_com_esse_nome';
@@ -14067,7 +14056,7 @@ CREATE FUNCTION public.update_category(p_category_id uuid, p_parent_id uuid, p_n
 declare cat public.categories; parent public.categories; before_state jsonb; subtree uuid[]; height int;
 begin
   select * into cat from public.categories where id = p_category_id for update;
-  if cat.id is null or not public.can_edit_group(cat.group_id) then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
+  if cat.id is null or not public.has_permission(cat.group_id, 'financeiro:configurar') then raise exception 'rubrica_nao_encontrada_ou_sem_permissao'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 100 then raise exception 'informe_um_nome_com_2_a_100_caracteres'; end if;
   before_state := public.category_snapshot(p_category_id);
   if p_parent_id is distinct from cat.parent_id then
@@ -14099,7 +14088,7 @@ CREATE FUNCTION public.update_debt_line(p_id uuid, p_debt_date date, p_amount_ce
 declare old public.debts; before_state jsonb; clean_description text := nullif(trim(p_description), '');
 begin
   select * into old from public.debts where id = p_id for update;
-  if old.id is null or not public.can_edit_group(old.group_id) then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
+  if old.id is null or not public.has_permission(old.group_id, 'dividas:editar') then raise exception 'divida_nao_encontrada_ou_sem_permissao'; end if;
   if p_debt_date is null then raise exception 'informe_a_data_da_divida'; end if;
   if p_amount_cents is null or p_amount_cents <= 0 then raise exception 'informe_um_valor_maior_que_zero'; end if;
   if not exists (select 1 from public.categories where id = p_category_id and group_id = old.group_id and kind = 'receita') then
@@ -14141,7 +14130,10 @@ declare split_documents jsonb;
 begin
   select group_id, payment_method_id, account_id into entry_group, old_payment_method, old_account
   from public.ledger_entries where id = p_entry_id for update;
-  if entry_group is null or not public.can_write_finance(entry_group) then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if entry_group is null or not public.has_permission(entry_group, 'financeiro:lancar') then raise exception 'lancamento_nao_encontrado_ou_sem_permissao'; end if;
+  if public.entry_touches_debts(p_entry_id, p_splits) and not public.has_permission(entry_group, 'dividas:ver-nomes') then
+    raise exception 'sem_permissao_para_lancar_dividas';
+  end if;
   perform public.validate_entry_totals(p_total_cents, p_splits);
   if not exists (
     select 1 from public.payment_methods where id = p_payment_method_id and group_id = entry_group
@@ -14227,7 +14219,7 @@ CREATE FUNCTION public.update_payment_method(p_payment_method_id uuid, p_name te
 declare method_group uuid; previous text;
 begin
   select group_id, name into method_group, previous from public.payment_methods where id = p_payment_method_id for update;
-  if method_group is null or not public.can_edit_group(method_group) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if method_group is null or not public.has_permission(method_group, 'financeiro:configurar') then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'informe_um_nome_com_2_a_60_caracteres'; end if;
   if exists (select 1 from public.payment_methods where group_id = method_group and id <> p_payment_method_id and lower(name) = lower(trim(p_name))) then
     raise exception 'ja_existe_uma_forma_de_pagamento_com_esse_nome';
@@ -15114,7 +15106,7 @@ CREATE VIEW public.donation_pending_rows WITH (security_invoker='true') AS
      LEFT JOIN LATERAL ( SELECT sum(donation_receipts.amount_cents) AS receipted_cents
            FROM public.donation_receipts
           WHERE ((donation_receipts.entry_id = e.id) AND (donation_receipts.kind = 'doacao'::text) AND (donation_receipts.canceled_at IS NULL))) r ON (true))
-  WHERE ((d.donation_cents > 0) AND (COALESCE(r.receipted_cents, (0)::numeric) < (d.donation_cents)::numeric) AND (NOT (EXISTS ( SELECT 1
+  WHERE ((e.group_id = ANY (( SELECT public.my_group_ids('read_receipts'::text) AS my_group_ids)::uuid[])) AND (d.donation_cents > 0) AND (COALESCE(r.receipted_cents, (0)::numeric) < (d.donation_cents)::numeric) AND (NOT (EXISTS ( SELECT 1
            FROM public.donation_receipt_waivers w
           WHERE (w.entry_id = e.id)))));
 
@@ -18510,6 +18502,25 @@ CREATE INDEX tasks_plan_idx ON public.tasks USING btree (plan_id, kind, "positio
 CREATE INDEX tasks_review_idx ON public.tasks USING btree (group_id) WHERE (review_status = 'para_revisar'::text);
 
 
+-- Pessoas para o Financeiro: só nome, ramo, seção, equipe e se está ativo. Roda como dono de propósito (o cadastro inteiro é do
+-- Associados); o filtro por grupo está na própria visão.
+CREATE VIEW public.finance_associate_rows WITH (security_barrier='true') AS
+ SELECT a.id, a.group_id, a.name, a.branch, a.active, a.section_id, s.name AS section, a.patrol_id
+   FROM public.associates a
+     LEFT JOIN public.sections s ON s.id = a.section_id
+  WHERE a.deletion_due_on IS NULL AND a.group_id = ANY ((SELECT public.my_group_ids('finance_people'::text))::uuid[]);
+REVOKE ALL ON TABLE public.finance_associate_rows FROM PUBLIC, authenticated;
+GRANT SELECT ON TABLE public.finance_associate_rows TO authenticated;
+
+-- Do extrato, o que a lista de lançamentos usa (ID OFX e hora): sem descrição nem contraparte, que trazem nome e CPF.
+CREATE VIEW public.statement_line_refs WITH (security_barrier='true') AS
+ SELECT l.id, l.group_id, l.external_id, l.line_date, l.line_time, l.seq
+   FROM public.statement_lines l
+  WHERE l.group_id = ANY ((SELECT public.my_group_ids('read_finance'::text))::uuid[]);
+REVOKE ALL ON TABLE public.statement_line_refs FROM PUBLIC, authenticated;
+GRANT SELECT ON TABLE public.statement_line_refs TO authenticated;
+
+
 --
 -- Name: ledger_entry_rows _RETURN; Type: RULE; Schema: public; Owner: -
 --
@@ -18553,11 +18564,11 @@ CREATE OR REPLACE VIEW public.ledger_entry_rows WITH (security_invoker='true') A
             string_agg(s.description, ' '::text) AS descriptions,
             string_agg(DISTINCT a.name, ' '::text) AS associate_names
            FROM (public.entry_splits s
-             LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
+             LEFT JOIN public.finance_associate_rows a ON ((a.id = s.associate_id)))
           WHERE (s.entry_id = e.id)) sp ON (true))
      LEFT JOIN LATERAL ( SELECT COALESCE(array_agg(DISTINCT l.external_id ORDER BY l.external_id) FILTER (WHERE (l.external_id IS NOT NULL)), '{}'::text[]) AS external_ids
            FROM (public.reconciliation_links rl
-             JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
+             JOIN public.statement_line_refs l ON ((l.id = rl.statement_line_id)))
           WHERE (rl.ledger_entry_id = e.id)) x ON (true))
      LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
 
@@ -18606,10 +18617,10 @@ CREATE VIEW public.entry_split_rows WITH (security_invoker='true') AS
      JOIN public.payment_methods pm ON ((pm.id = e.payment_method_id)))
      JOIN public.accounts acc ON ((acc.id = e.account_id)))
      JOIN public.categories c ON ((c.id = s.category_id)))
-     LEFT JOIN public.associates a ON ((a.id = s.associate_id)))
+     LEFT JOIN public.finance_associate_rows a ON ((a.id = s.associate_id)))
      LEFT JOIN LATERAL ( SELECT COALESCE(array_agg(DISTINCT l.external_id ORDER BY l.external_id) FILTER (WHERE (l.external_id IS NOT NULL)), '{}'::text[]) AS external_ids
            FROM (public.reconciliation_links rl
-             JOIN public.statement_lines l ON ((l.id = rl.statement_line_id)))
+             JOIN public.statement_line_refs l ON ((l.id = rl.statement_line_id)))
           WHERE (rl.ledger_entry_id = e.id)) x ON (true))
      LEFT JOIN LATERAL public.entry_bank_moment(e.id) b(bank_time, bank_seq) ON (true));
 
@@ -20998,14 +21009,14 @@ ALTER TABLE public.donation_signatures ENABLE ROW LEVEL SECURITY;
 -- Name: debt_accounts editors read debt accounts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "editors read debt accounts" ON public.debt_accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('edit_group'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "editors read debt accounts" ON public.debt_accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_debtors'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: debts editors read debts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "editors read debts" ON public.debts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('edit_group'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "editors read debts" ON public.debts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_debtors'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21078,42 +21089,35 @@ ALTER TABLE public.fee_year_settings ENABLE ROW LEVEL SECURITY;
 -- Name: fee_adult_payers finance readers read adult payers; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read adult payers" ON public.fee_adult_payers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
-
-
---
--- Name: associates finance readers read associates; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY "finance readers read associates" ON public.associates FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND (deletion_due_on IS NULL)));
+CREATE POLICY "finance readers read adult payers" ON public.fee_adult_payers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_fees'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: donation_receipt_waivers finance readers read donation receipt waivers; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation receipt waivers" ON public.donation_receipt_waivers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "finance readers read donation receipt waivers" ON public.donation_receipt_waivers FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_receipts'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: donation_receipts finance readers read donation receipts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation receipts" ON public.donation_receipts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "finance readers read donation receipts" ON public.donation_receipts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_receipts'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: donation_signatures finance readers read donation signatures; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read donation signatures" ON public.donation_signatures FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "finance readers read donation signatures" ON public.donation_signatures FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_receipts'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: registration_settings finance readers read registration settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "finance readers read registration settings" ON public.registration_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "finance readers read registration settings" ON public.registration_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('open_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21192,7 +21196,7 @@ ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 -- Name: accounts members read accounts; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read accounts" ON public.accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read accounts" ON public.accounts FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('finance_summary'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21227,7 +21231,7 @@ CREATE POLICY "members read associates" ON public.associates FOR SELECT USING ((
 -- Name: categories members read categories; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read categories" ON public.categories FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read categories" ON public.categories FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('open_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21269,14 +21273,14 @@ CREATE POLICY "members read entry attachments" ON public.entry_attachments FOR S
 -- Name: fee_associate_prices members read fee associate prices; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee associate prices" ON public.fee_associate_prices FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read fee associate prices" ON public.fee_associate_prices FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_fees'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_exemptions members read fee exemptions; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_fees'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
@@ -21285,28 +21289,28 @@ CREATE POLICY "members read fee exemptions" ON public.fee_exemptions FOR SELECT 
 
 CREATE POLICY "members read fee record splits" ON public.fee_record_splits FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.fee_records r
-  WHERE ((r.id = fee_record_splits.fee_record_id) AND (r.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
+  WHERE ((r.id = fee_record_splits.fee_record_id) AND (r.group_id = ANY (( SELECT public.my_group_ids('read_fees'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_records members read fee records; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee records" ON public.fee_records FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
+CREATE POLICY "members read fee records" ON public.fee_records FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_fees'::text) AS my_group_ids)::uuid[])) AND ((associate_id IS NULL) OR (NOT (associate_id = ANY (( SELECT public.quarantined_associate_ids() AS quarantined_associate_ids)::uuid[]))))));
 
 
 --
 -- Name: fee_settings members read fee settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee settings" ON public.fee_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read fee settings" ON public.fee_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('open_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: fee_year_settings members read fee year settings; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read fee year settings" ON public.fee_year_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read fee year settings" ON public.fee_year_settings FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('open_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21320,7 +21324,7 @@ CREATE POLICY "members read groups" ON public.groups FOR SELECT USING ((id = ANY
 -- Name: import_profiles members read import profiles; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read import profiles" ON public.import_profiles FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read import profiles" ON public.import_profiles FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('reconcile'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21411,7 +21415,7 @@ CREATE POLICY "members read patrols" ON public.patrols FOR SELECT USING ((group_
 -- Name: payment_methods members read payment methods; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('open_finance'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -21419,8 +21423,8 @@ CREATE POLICY "members read payment methods" ON public.payment_methods FOR SELEC
 --
 
 CREATE POLICY "members read reconciliation links" ON public.reconciliation_links FOR SELECT USING ((EXISTS ( SELECT 1
-   FROM public.statement_lines l
-  WHERE ((l.id = reconciliation_links.statement_line_id) AND (l.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
+   FROM public.ledger_entries e
+  WHERE ((e.id = reconciliation_links.ledger_entry_id) AND (e.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
@@ -21429,7 +21433,7 @@ CREATE POLICY "members read reconciliation links" ON public.reconciliation_links
 
 CREATE POLICY "members read reconciliation rejections" ON public.reconciliation_rejections FOR SELECT USING ((EXISTS ( SELECT 1
    FROM public.statement_lines l
-  WHERE ((l.id = reconciliation_rejections.statement_line_id) AND (l.group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))))));
+  WHERE ((l.id = reconciliation_rejections.statement_line_id) AND (l.group_id = ANY (( SELECT public.my_group_ids('reconcile'::text) AS my_group_ids)::uuid[]))))));
 
 
 --
@@ -21457,7 +21461,7 @@ CREATE POLICY "members read sale draws" ON public.entry_sale_draws FOR SELECT US
 -- Name: entry_sale_items members read sale items; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read sale items" ON public.entry_sale_items FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read sale items" ON public.entry_sale_items FOR SELECT USING (((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])) OR ((debt_id IS NOT NULL) AND (group_id = ANY (( SELECT public.my_group_ids('read_debtors'::text) AS my_group_ids)::uuid[])))));
 
 
 --
@@ -21480,14 +21484,14 @@ CREATE POLICY "members read splits" ON public.entry_splits FOR SELECT USING ((EX
 -- Name: statement_imports members read statement imports; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read statement imports" ON public.statement_imports FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read statement imports" ON public.statement_imports FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('reconcile'::text) AS my_group_ids)::uuid[])));
 
 
 --
 -- Name: statement_lines members read statement lines; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "members read statement lines" ON public.statement_lines FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[])));
+CREATE POLICY "members read statement lines" ON public.statement_lines FOR SELECT USING ((group_id = ANY (( SELECT public.my_group_ids('reconcile'::text) AS my_group_ids)::uuid[])));
 
 
 --
@@ -22354,27 +22358,11 @@ REVOKE ALL ON FUNCTION public.bulk_snapshots(p_entry_ids uuid[]) FROM PUBLIC;
 
 
 --
--- Name: FUNCTION can_admin_finance(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_admin_finance(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_admin_finance(p_group_id uuid) TO authenticated;
-
-
---
 -- Name: FUNCTION can_delete_attachment_object(p_name text); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.can_delete_attachment_object(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_delete_attachment_object(p_name text) TO authenticated;
-
-
---
--- Name: FUNCTION can_edit_group(requested_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_edit_group(requested_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_edit_group(requested_group_id uuid) TO authenticated;
 
 
 --
@@ -22471,14 +22459,6 @@ GRANT ALL ON FUNCTION public.can_write_associates(p_group_id uuid) TO authentica
 
 REVOKE ALL ON FUNCTION public.can_write_attachment_object(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_write_attachment_object(p_name text) TO authenticated;
-
-
---
--- Name: FUNCTION can_write_finance(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_write_finance(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_write_finance(p_group_id uuid) TO authenticated;
 
 
 --
@@ -26522,7 +26502,7 @@ CREATE OR REPLACE FUNCTION public.delete_account(p_account_id uuid) RETURNS void
 declare account public.accounts%rowtype; cleared int := 0;
 begin
   select * into account from public.accounts where id = p_account_id for update;
-  if account.id is null or not public.can_edit_group(account.group_id) then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
+  if account.id is null or not public.has_permission(account.group_id, 'financeiro:configurar') then raise exception 'conta_nao_encontrada_ou_sem_permissao'; end if;
   if exists (select 1 from public.ledger_entries where account_id = account.id)
     or exists (select 1 from public.statement_lines where account_id = account.id)
     or exists (select 1 from public.statement_imports where account_id = account.id) then
@@ -26549,7 +26529,7 @@ CREATE OR REPLACE FUNCTION public.delete_payment_method(p_payment_method_id uuid
 declare method public.payment_methods%rowtype;
 begin
   select * into method from public.payment_methods where id = p_payment_method_id for update;
-  if method.id is null or not public.can_edit_group(method.group_id) then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
+  if method.id is null or not public.has_permission(method.group_id, 'financeiro:configurar') then raise exception 'forma_de_pagamento_nao_encontrada_ou_sem_permissao'; end if;
   if exists (select 1 from public.ledger_entries where payment_method_id = method.id) then
     raise exception 'forma_de_pagamento_em_uso_nao_pode_ser_excluida';
   end if;
@@ -27654,7 +27634,7 @@ CREATE TABLE public.site_publication (
 );
 ALTER TABLE public.site_publication ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "module readers read site publication" ON public.site_publication FOR SELECT TO authenticated
-  USING ((group_id = ANY (( SELECT public.my_group_ids('read_finance'::text) AS my_group_ids)::uuid[]))
+  USING ((group_id = ANY (( SELECT public.my_group_ids('publish_finance'::text) AS my_group_ids)::uuid[]))
     OR (group_id = ANY (( SELECT public.my_group_ids('read_associates'::text) AS my_group_ids)::uuid[])));
 REVOKE ALL ON TABLE public.site_publication FROM authenticated;
 GRANT SELECT ON TABLE public.site_publication TO authenticated;
@@ -27666,7 +27646,7 @@ CREATE FUNCTION public.finance_publication_set(p_group_id uuid, p_until date) RE
     AS $$
 declare old date;
 begin
-  if not public.can_admin_finance(p_group_id) then raise exception 'so_o_administrador_do_financeiro_publica_as_contas'; end if;
+  if not public.has_permission(p_group_id, 'site:publicar-contas') then raise exception 'so_o_administrador_do_financeiro_publica_as_contas'; end if;
   -- só mês encerrado: o mês corrente ainda recebe lançamentos
   if p_until is not null and (extract(day from p_until + 1) <> 1
       or p_until >= date_trunc('month', now() at time zone 'America/Sao_Paulo')::date) then
@@ -28325,6 +28305,10 @@ create function public.adjustable_permissions() returns text[]
 language sql immutable set search_path to ''
 as $$
   select array[
+    'financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'financeiro:revisar-lancamentos',
+    'financeiro:editar-em-lote', 'financeiro:configurar', 'extrato:conciliar', 'recibos:ver', 'recibos:emitir', 'recibos:configurar',
+    'mensalidades:ver', 'mensalidades:editar', 'mensalidades:configurar', 'dividas:ver', 'dividas:ver-nomes', 'dividas:editar',
+    'site:publicar-contas',
     'controle:editar', 'presenca:responder-por-outros',
     'acoes:ver', 'acoes:marcar-minhas', 'acoes:marcar-todas', 'acoes:criar', 'acoes:editar-acoes', 'acoes:editar-eventos',
     'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
@@ -28413,3 +28397,161 @@ create policy "own section reads associate life exclusions" on public.associate_
 create policy "own section reads associate stars" on public.associate_stars for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
 create policy "own section reads relative links" on public.relative_links for select using (associate_id = any ((select public.my_section_associate_ids())::uuid[]));
 create policy "own section reads relatives" on public.relatives for select using (id = any ((select public.my_section_relative_ids())::uuid[]));
+
+-- ================================================================ Financeiro por permissão (docs/permissoes.md, etapa 4)
+-- Abre o módulo quem vê alguma coisa dele: rubricas, formas de pagamento e regras de cobrança, sem pessoas.
+create function public.can_open_finance(p_group_id uuid) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select exists (select 1 from public.membership_permissions where group_id = p_group_id and user_id = auth.uid()
+    and permission in ('financeiro:ver-resumo', 'mensalidades:ver', 'mensalidades:configurar', 'dividas:ver', 'site:publicar-contas'));
+$$;
+revoke all on function public.can_open_finance(uuid) from public;
+grant execute on function public.can_open_finance(uuid) to authenticated;
+
+-- Linha de dívida nova: quem mexe nas dívidas, ou quem lança e vê os nomes.
+create function public.can_create_debts(p_group_id uuid) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select public.has_permission(p_group_id, 'dividas:editar')
+    or (public.has_permission(p_group_id, 'financeiro:lancar') and public.has_permission(p_group_id, 'dividas:ver-nomes'));
+$$;
+revoke all on function public.can_create_debts(uuid) from public;
+grant execute on function public.can_create_debts(uuid) to authenticated;
+
+-- A planilha do Financeiro cria e muda lançamentos já revisados, cadastros, mensalidades e dívidas.
+create function public.can_import_finance(p_group_id uuid) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select not exists (
+    select 1 from unnest(array['financeiro:editar-em-lote', 'financeiro:configurar', 'mensalidades:editar', 'mensalidades:configurar',
+      'dividas:editar']) code
+    where not public.has_permission(p_group_id, code)
+  );
+$$;
+revoke all on function public.can_import_finance(uuid) from public;
+grant execute on function public.can_import_finance(uuid) to authenticated;
+
+-- O lançamento paga ou gera dívida, hoje (`p_entry_id`) ou no que está sendo gravado (`p_splits`)?
+create function public.entry_touches_debts(p_entry_id uuid, p_splits jsonb) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select exists (select 1 from public.entry_splits where entry_id = p_entry_id and debt_id is not null)
+    or exists (select 1 from public.debts where origin_entry_id = p_entry_id)
+    or exists (select 1 from jsonb_array_elements(coalesce(p_splits, '[]')) split
+      where split->>'kind' = 'divida' or nullif(split->>'debt_id', '') is not null);
+$$;
+revoke all on function public.entry_touches_debts(uuid, jsonb) from public;
+
+create function public.can_see_statement_documents(p_group_id uuid) returns boolean
+language sql stable security definer set search_path to ''
+as $$
+  select public.has_permission(p_group_id, 'extrato:conciliar') or public.has_permission(p_group_id, 'recibos:emitir');
+$$;
+revoke all on function public.can_see_statement_documents(uuid) from public;
+
+-- Tira CPF (também o que o banco já mostra pela metade) de um texto do extrato; UUID, valores e CNPJ ficam.
+create function public.mask_cpf(p_text text) returns text
+language sql immutable set search_path to ''
+as $$
+  select regexp_replace(p_text, '(?<![0-9A-Za-z.-])([0-9]{3}|[*•]{3})[.]?[0-9]{3}[.]?[0-9]{3}-?([0-9]{2}|[*•]{2})(?![0-9A-Za-z-])', '***', 'g');
+$$;
+revoke all on function public.mask_cpf(text) from public;
+
+-- Linhas do extrato na página do lançamento; o CPF só para quem concilia ou emite recibos.
+create function public.entry_statement_lines(p_entry_id uuid) returns table(statement_line_id uuid, line_date date, line_time time,
+  line_description text, line_kind text, line_counterparty text, line_amount_cents bigint, line_external_id text, line_trn_type text)
+language sql stable security definer set search_path to ''
+as $$
+  select l.id, l.line_date, l.line_time, case when d.sees then l.description else public.mask_cpf(l.description) end, l.kind,
+    case when d.sees then l.counterparty else public.mask_cpf(l.counterparty) end, l.amount_cents, l.external_id, l.trn_type
+  from public.reconciliation_links rl
+  join public.statement_lines l on l.id = rl.statement_line_id
+  cross join lateral (select public.can_see_statement_documents(l.group_id) as sees) d
+  where rl.ledger_entry_id = p_entry_id and public.can_read_finance(l.group_id)
+  order by l.line_date, l.line_time nulls last, l.seq;
+$$;
+revoke all on function public.entry_statement_lines(uuid) from public;
+grant execute on function public.entry_statement_lines(uuid) to authenticated;
+
+-- Configurações: quantos lançamentos, rateios e linhas de extrato usam cada cadastro (a contagem não depende de poder vê-los).
+create function public.finance_usage(p_group_id uuid) returns table(kind text, id uuid, uses bigint)
+language sql stable security definer set search_path to ''
+as $$
+  select u.kind, u.id, count(*) from (
+    select 'rubrica' as kind, s.category_id as id from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id where e.group_id = p_group_id
+    union all select 'forma', e.payment_method_id from public.ledger_entries e where e.group_id = p_group_id
+    union all select 'conta', e.account_id from public.ledger_entries e where e.group_id = p_group_id
+    union all select 'extrato', l.account_id from public.statement_lines l where l.group_id = p_group_id
+  ) u where public.can_open_finance(p_group_id) group by u.kind, u.id;
+$$;
+revoke all on function public.finance_usage(uuid) from public;
+grant execute on function public.finance_usage(uuid) to authenticated;
+
+-- O que a grade de mensalidades de um ano precisa. Com `mensalidades:ver`, tudo; só com o resumo, o mesmo cálculo sem saber de quem:
+-- pessoas trocadas por códigos sorteados a cada chamada, sem nome, nascimento, lançamento nem observação.
+create function public.fee_year_data(p_group_id uuid, p_year integer) returns jsonb
+language plpgsql stable security definer set search_path to ''
+as $$
+declare
+  full_ boolean := public.has_permission(p_group_id, 'mensalidades:ver');
+  reads_relatives boolean := public.can_read_associates(p_group_id);
+  reads_entries boolean := public.can_read_finance(p_group_id);
+  salt text := gen_random_uuid()::text;
+begin
+  if not full_ and not public.has_permission(p_group_id, 'financeiro:ver-resumo') then
+    return null;
+  end if;
+  return (
+    with people as materialized (
+      select a.*, s.name as section, p.name as patrol,
+        case when full_ then a.id else md5(salt || a.id)::uuid end as key,
+        row_number() over (order by a.birth_date nulls last, a.name, a.id)::int as age_rank
+      from public.associates a left join public.sections s on s.id = a.section_id left join public.patrols p on p.id = a.patrol_id
+      where a.group_id = p_group_id and a.deletion_due_on is null
+    ), fee_categories as materialized (select public.fee_category_ids(p_group_id) as ids)
+    select jsonb_build_object(
+      'associates', coalesce((select jsonb_agg(jsonb_build_object('id', key, 'name', case when full_ then name else '' end, 'branch', branch,
+          'section', section, 'patrol', patrol, 'active', active, 'registration', registration, 'definitiveOn', definitive_on,
+          'birth_date', case when full_ then birth_date when birth_date is not null then date '1900-01-01' + age_rank end) order by name, id) from people), '[]'),
+      'individual', coalesce((select jsonb_agg(jsonb_build_object('associate_id', x.key, 'monthly_cents', f.monthly_cents,
+          'reason', case when full_ then f.reason else '' end) order by x.key)
+        from public.fee_associate_prices f join people x on x.id = f.associate_id where f.year = p_year), '[]'),
+      'movements', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'associate_id', x.key, 'movement_date', m.movement_date, 'kind', m.kind,
+          'reason', case when full_ then m.reason end) order by m.movement_date, m.id)
+        from public.associate_movements m join people x on x.id = m.associate_id), '[]'),
+      'records', coalesce((select jsonb_agg(jsonb_build_object('associate_id', x.key, 'month', r.month, 'status', r.status,
+          'note', case when full_ then r.note end, 'split_ids', coalesce((select jsonb_agg(rs.split_id order by rs.split_id)
+            from public.fee_record_splits rs where rs.fee_record_id = r.id), '[]')) order by x.key, r.month)
+        from public.fee_records r join people x on x.id = r.associate_id where r.year = p_year), '[]'),
+      'exemptions', coalesce((select jsonb_agg(jsonb_build_object('associate_id', x.key, 'reason', case when full_ then f.reason else '' end) order by x.key)
+        from public.fee_exemptions f join people x on x.id = f.associate_id where f.year = p_year), '[]'),
+      'adult_payers', coalesce((select jsonb_agg(x.key) from public.fee_adult_payers f join people x on x.id = f.associate_id where f.year = p_year), '[]'),
+      'splits', coalesce((select jsonb_agg(jsonb_build_object('split_id', s.id, 'associate_id', x.key,
+          'entry_id', case when full_ and reads_entries then e.id end, 'entry_date', e.entry_date, 'amount_cents', s.amount_cents,
+          'description', case when full_ then s.description else '' end,
+          'linked_periods', coalesce((select jsonb_agg(r.year * 100 + r.month order by r.year, r.month)
+            from public.fee_record_splits rs join public.fee_records r on r.id = rs.fee_record_id where rs.split_id = s.id), '[]')) order by e.entry_date, s.id)
+        from public.entry_splits s join public.ledger_entries e on e.id = s.entry_id join people x on x.id = s.associate_id cross join fee_categories c
+        where e.group_id = p_group_id and s.category_id = any (c.ids)
+          and e.entry_date between make_date(p_year - 1, 1, 1) and make_date(p_year + 1, 12, 31)), '[]'),
+      -- quem paga: agrupa irmãos para o desconto; o nome do familiar é da ficha, só para quem a lê
+      'payers', coalesce((select jsonb_agg(jsonb_build_object('associate_id', x.key, 'relative_id', md5(salt || r.id)::uuid,
+          'relative_name', case when full_ and reads_relatives then r.name end, 'relative_associate_id', y.key) order by r.name, x.key)
+        from public.relative_links l join people x on x.id = l.associate_id join public.relatives r on r.id = l.relative_id
+          left join people y on y.id = r.associate_id where l.financial), '[]')
+    ));
+end;
+$$;
+revoke all on function public.fee_year_data(uuid, integer) from public;
+grant execute on function public.fee_year_data(uuid, integer) to authenticated;
+
+-- Primeira e última data com lançamentos: os anos dos seletores, também para quem não lê os lançamentos.
+create function public.finance_entry_range(p_group_id uuid) returns table(first_date date, last_date date)
+language sql stable security definer set search_path to ''
+as $$
+  select min(entry_date), max(entry_date) from public.ledger_entries
+  where group_id = p_group_id and public.can_open_finance(p_group_id);
+$$;
+revoke all on function public.finance_entry_range(uuid) from public;
+grant execute on function public.finance_entry_range(uuid) to authenticated;

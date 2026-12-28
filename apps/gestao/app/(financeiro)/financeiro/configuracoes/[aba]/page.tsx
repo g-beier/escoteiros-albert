@@ -1,3 +1,4 @@
+import { permittedSettings } from "@/lib/finance/access";
 import { notFound } from "next/navigation";
 import { pageMember } from "@/lib/server/session";
 import { AppHeader } from "@/components/finance/app-header";
@@ -44,8 +45,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
   const tab = aba as Tab;
   const membership = await pageMember();
   const { db, groupId } = membership;
-  const canEdit = membership.finance.canReview;
-  if (!canEdit) notFound();
+  if (!permittedSettings(membership).includes(tab)) notFound();
 
   const [
     { categories, paymentMethods: paymentMethodItems, accounts },
@@ -113,7 +113,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs(tab)}
-          tabs={<SettingsTabs current={tab} />}
+          tabs={<SettingsTabs current={tab} member={membership} />}
           description={
             tab === "contas" || tab === "formas"
               ? `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos; só se exclui o que nunca foi usado.`
@@ -122,11 +122,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
                 : TABS[tab]
           }
         />
-        {tab === "contas" && <AccountsManager accounts={accounts} canEdit={canEdit} />}
+        {tab === "contas" && <AccountsManager accounts={accounts} canEdit />}
         {tab === "perfis" && <ProfilesManager profiles={profileItems} />}
-        {tab === "formas" && (
-          <PaymentMethodsManager items={paymentMethodItems} canEdit={canEdit} accounts={accountOptions} />
-        )}
+        {tab === "formas" && <PaymentMethodsManager items={paymentMethodItems} canEdit accounts={accountOptions} />}
         {tab === "mensalidades" && registration && (
           <BillingSettingsForm
             settings={feeSettings}
@@ -138,14 +136,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
         )}
         {tab === "comprovantes" && invoiceGroups && (
           <div className="grid gap-4">
-            <InvoiceGroupSettings {...invoiceGroups} />
-            <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
+            {membership.can("recibos:emitir") && <InvoiceGroupSettings {...invoiceGroups} />}
+            <ReceiptSettingsForm signature={signature} canEdit={membership.can("recibos:configurar")} />
           </div>
         )}
-        {publication && <FinancePublicationForm {...publication} canEdit={membership.finance.canAdmin} />}
-        {tab === "rubricas" && (
-          <CategoriesManager key={categoriesVersion} categories={savedCategories} canEdit={canEdit} />
-        )}
+        {publication && <FinancePublicationForm {...publication} canEdit />}
+        {tab === "rubricas" && <CategoriesManager key={categoriesVersion} categories={savedCategories} canEdit />}
       </PageBody>
     </div>
   );

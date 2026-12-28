@@ -82,7 +82,7 @@ export default async function HelpArticlePage({ params }: Props) {
 function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMember>>) {
   const destination = pop.wizard?.split("/")[1];
   if (destination === "associados") return member.associates.canWrite;
-  if (destination === "financeiro") return member.finance.canWrite;
+  if (destination === "financeiro") return member.can("financeiro:lancar");
   if (destination === "inventario") return member.inventory.canWrite;
   if (destination === "acoes") return member.can("acoes:criar");
   return false;

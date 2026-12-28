@@ -75,6 +75,23 @@ export type Permission = keyof typeof PERMISSIONS;
 /** As que já valem sozinhas e a tela de Usuários ajusta por pessoa; as outras ainda vêm do papel em cada módulo. Igual a
  * `public.adjustable_permissions()` (lib/permissions.test.ts compara). */
 export const ADJUSTABLE_PERMISSIONS = [
+  "financeiro:ver-resumo",
+  "financeiro:ver-lancamentos",
+  "financeiro:lancar",
+  "financeiro:revisar-lancamentos",
+  "financeiro:editar-em-lote",
+  "financeiro:configurar",
+  "extrato:conciliar",
+  "recibos:ver",
+  "recibos:emitir",
+  "recibos:configurar",
+  "mensalidades:ver",
+  "mensalidades:editar",
+  "mensalidades:configurar",
+  "dividas:ver",
+  "dividas:ver-nomes",
+  "dividas:editar",
+  "site:publicar-contas",
   "controle:editar",
   "presenca:responder-por-outros",
   "acoes:ver",

@@ -15,7 +15,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function QuickEntry() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.finance.canWrite) redirect("/rapido");
+  if (!member.can("financeiro:lancar")) redirect("/rapido");
   const { paymentMethods } = await entryCatalogs(member.db, member.groupId);
   return (
     <div className="shell">

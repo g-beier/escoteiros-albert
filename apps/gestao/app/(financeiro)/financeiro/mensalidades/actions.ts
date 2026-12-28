@@ -7,7 +7,8 @@ import { parseMoneyToCents } from "@/lib/money";
 import { DataError, type Db } from "@/lib/server/db";
 import * as debts from "@/lib/server/finance/debts";
 import * as fees from "@/lib/server/finance/fees";
-import { financeEditorOrError } from "@/lib/server/session";
+import type { Permission } from "@/lib/permissions";
+import { permissionOrError } from "@/lib/server/session";
 
 export type FeeResult = { error?: string; field?: string; success?: string };
 
@@ -20,9 +21,12 @@ function done(success?: string): FeeResult {
   return { success };
 }
 
-/** Escreve como tesouraria/administração; devolve a mensagem de erro (permissão ou banco), ou nada. */
-async function write(denied: string, work: (db: Db, groupId: string) => Promise<void>): Promise<string | undefined> {
-  const ctx = await financeEditorOrError(denied);
+/** Escreve com a permissão pedida; devolve a mensagem de erro (permissão ou banco), ou nada. */
+async function write(
+  [permission, denied]: readonly [Permission, string],
+  work: (db: Db, groupId: string) => Promise<void>,
+): Promise<string | undefined> {
+  const ctx = await permissionOrError(permission, denied);
   if ("error" in ctx) return ctx.error;
   try {
     await work(ctx.db, ctx.groupId);
@@ -32,10 +36,10 @@ async function write(denied: string, work: (db: Db, groupId: string) => Promise<
   }
 }
 
-const FEES = "Sem permissão para registrar mensalidades.";
-const SETTINGS = "Sem permissão para alterar as configurações.";
-const MOVEMENTS = "Sem permissão para registrar movimentações.";
-const DEBTS = "Sem permissão para anotar dívidas.";
+const FEES = ["mensalidades:editar", "Sem permissão para registrar mensalidades."] as const;
+const SETTINGS = ["mensalidades:configurar", "Sem permissão para alterar as configurações."] as const;
+const MOVEMENTS = ["mensalidades:editar", "Sem permissão para registrar movimentações."] as const;
+const DEBTS = ["dividas:editar", "Sem permissão para anotar dívidas."] as const;
 
 /** Registra a caixinha: pago, atenção, não pago ou isento (com nota e rateios) ou limpa (status nulo). */
 export async function setFeeRecord(payload: unknown): Promise<FeeResult> {

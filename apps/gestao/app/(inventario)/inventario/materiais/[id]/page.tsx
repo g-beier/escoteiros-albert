@@ -203,7 +203,7 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
                       <TableCell className={cn("text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
                       <TableCell className={cn("whitespace-normal")}>
                         {describe(row, pathOf, unitLabel)}
-                        <SaleEntryLink row={row} canRead={member.finance.canRead} />
+                        <SaleEntryLink row={row} canRead={member.can("financeiro:ver-lancamentos")} />
                         {row.notes && <span className="block text-muted-foreground">{row.notes}</span>}
                       </TableCell>
                       <TableCell>

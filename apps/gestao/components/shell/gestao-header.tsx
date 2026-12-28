@@ -7,7 +7,7 @@ import { roleLabel, type Member } from "@/lib/server/session";
 export function quickLink(member: Member, current: string): AppNavItem | undefined {
   const canQuick =
     !!member.associateId ||
-    member.finance.canWrite ||
+    member.can("financeiro:lancar") ||
     member.inventory.canWrite ||
     member.associates.canWrite ||
     member.can("acoes:marcar-minhas");

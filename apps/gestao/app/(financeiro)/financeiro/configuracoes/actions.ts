@@ -8,12 +8,12 @@ import { CATALOG_KINDS } from "@/lib/finance/catalogs";
 import { parseLedgerCode } from "@/lib/finance/ledger-code";
 import { readAccountForm } from "@/lib/finance/accounts";
 import * as registry from "@/lib/server/finance/registry";
-import { financeEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 export type CatalogFormState = ActionResult;
 
-const editor = () => financeEditorOrError("Sem permissão para alterar cadastros.");
-const profileEditor = () => financeEditorOrError("Sem permissão para alterar perfis de leitura.");
+const editor = () => permissionOrError("financeiro:configurar", "Sem permissão para alterar cadastros.");
+const profileEditor = () => permissionOrError("extrato:conciliar", "Sem permissão para alterar perfis de leitura.");
 
 /** Primeira mensagem de uma validação zod, como erro para o usuário. */
 function valid<T>(

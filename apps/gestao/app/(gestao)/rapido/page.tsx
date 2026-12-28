@@ -41,7 +41,7 @@ export default async function QuickHome({
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const can = {
-    financeiro: member.finance.canWrite,
+    financeiro: member.can("financeiro:lancar"),
     inventario: member.inventory.canWrite,
     associados: member.associates.canWrite,
     acoes: member.can("acoes:marcar-minhas"),

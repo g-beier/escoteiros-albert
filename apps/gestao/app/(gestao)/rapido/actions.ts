@@ -18,7 +18,7 @@ import {
 import * as associates from "@/lib/server/associates/associates";
 import * as entries from "@/lib/server/finance/entries";
 import * as quick from "@/lib/server/inventory/quick";
-import { associatesWriterOrError, financeWriterOrError, inventoryWriterOrError } from "@/lib/server/session";
+import { associatesWriterOrError, inventoryWriterOrError, permissionOrError } from "@/lib/server/session";
 import * as submissions from "@/lib/server/submissions";
 
 // Registro rápido comum (/rapido, celular): validação aqui; gravação por inventory_quick (045),
@@ -224,7 +224,7 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
   if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   let id = "";
   const result = await runAction(
-    () => financeWriterOrError("Sem permissão para registrar lançamentos."),
+    () => permissionOrError("financeiro:lancar", "Sem permissão para registrar lançamentos."),
     async ({ db, groupId }) => {
       const { clientKey, ...input } = parsed.data;
       if (clientKey) {

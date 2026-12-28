@@ -2,7 +2,7 @@
 title: Sinalizar um lançamento para revisar
 summary: Quando um lançamento parece errado e precisa que a tesouraria confira.
 module: financeiro
-owner: Quem lança no Financeiro (Colaborador ou mais)
+owner: Quem lança no Financeiro (quem registra lançamentos)
 updated: 2026-12-04
 order: 3
 ---
@@ -20,7 +20,7 @@ por conta própria.
 
 ## O que precisa
 
-- Acesso ao Financeiro como Colaborador, Editor ou Administrador.
+- Permissão de lançar no Financeiro.
 - O motivo, em uma ou duas frases (até 500 caracteres).
 
 ## Passo a passo
@@ -33,12 +33,12 @@ por conta própria.
 O lançamento passa a mostrar o aviso **Para revisar** com o seu motivo e entra na lista **para revisar** de
 Movimentações.
 
-### Vários lançamentos de uma vez (Administrador)
+### Vários lançamentos de uma vez (quem edita em lote)
 
 1. Em **Movimentações**, marque os lançamentos.
 2. Na barra de ações em lote, clique em **Sinalizar para revisar…**, escreva o motivo e confirme.
 
-## Para quem revisa (Editor ou mais)
+## Para quem revisa
 
 1. Em **Movimentações**, clique no aviso **N para revisar** para ver só esses lançamentos.
 2. Abra cada um, leia o motivo, corrija o que for preciso e clique em **Marcar como revisado**.
@@ -49,6 +49,6 @@ O motivo sai do aviso e fica no **Histórico** do lançamento, com quem sinalizo
 
 | Situação                                        | O que fazer                                                                      |
 | ----------------------------------------------- | -------------------------------------------------------------------------------- |
-| O botão **Sinalizar para revisar…** não aparece | O lançamento já está para revisar, ou seu acesso ao Financeiro é só de Consulta. |
-| Quero apagar um lançamento que sinalizei        | Como Colaborador, não dá: peça a um Editor do Financeiro.                        |
-| Sinalizei por engano                            | Peça a um Editor para marcar como revisado.                                      |
+| O botão **Sinalizar para revisar…** não aparece | O lançamento já está para revisar, ou você não tem a permissão de lançar. |
+| Quero apagar um lançamento que sinalizei        | Sem a permissão de revisar, não dá: peça a quem revisa.                        |
+| Sinalizei por engano                            | Peça a quem revisa para marcar como revisado.                                      |

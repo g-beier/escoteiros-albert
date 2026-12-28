@@ -5,7 +5,7 @@ module: financeiro
 order: 8
 ---
 
-O botão **Exportar** fica em [**Lançamentos**](/financeiro/lancamentos/movimentacoes), nas visões Movimentações e Detalhamento. Só aparece para quem tem permissão de exportar dados: no Financeiro, Editores e Administradores.
+O botão **Exportar** fica em [**Lançamentos**](/financeiro/lancamentos/movimentacoes), nas visões Movimentações e Detalhamento. Só aparece para quem tem permissão de exportar dados.
 
 ## Escolher o arquivo
 

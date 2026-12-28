@@ -1,6 +1,6 @@
 # Permissões por escopo: proposta
 
-Situação: aprovada em 2026-12-27, etapas 1 e 2 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
+Situação: aprovada em 2026-12-27, etapas 1 a 4 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
 
 O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
@@ -251,7 +251,11 @@ Cada etapa deixa o app funcionando.
 1. **Base (feita).** Catálogo, lista por pessoa, `has_permission` e conversão automática a partir dos níveis. Já valem por permissão: importar, exportar e marcar o Controle de dados. A leitura da própria seção está pronta no banco, ainda sem tela.
 2. **Tela de Usuários (feita).** `/usuarios/<id>`, para quem tem `usuarios:gerenciar`, ajusta exportar, importar, Controle de dados e ajustar permissões. Mudar o nível preserva o ajuste. Modelos, resumo na lista e "Quem pode…" entram quando houver mais escopos separados. Com a checagem das permissões exigidas. Só com os escopos já separados; os demais continuam em níveis, e cada etapa seguinte troca mais um.
 3. **Ações, espaços e presença (feita).** Telas, banco, Registro rápido e Início obedecem só às permissões; o nível nas Ações apenas preenche a lista. Configurações das Ações mostra só as abas permitidas. Importar a planilha das Ações pede todas as permissões que ela usa. As tabelas de espaços e reservas são lidas por quem vê as Ações ou cuida dos espaços; os demais usam `/espacos`.
-4. **Financeiro, mensalidades, dívidas e recibos.** Fecha a exposição de nomes e CPF.
+4. **Financeiro, mensalidades, dívidas e recibos (feita).** Menu, abas e telas mostram só o permitido; quem tem só `mensalidades:ver` entra direto em Mensalidades. O Financeiro deixou de ler o cadastro inteiro dos associados: vê nome, ramo, seção e situação. O CPF do extrato fica com quem concilia ou emite recibos.
+   - Lançamento ligado a dívida só é criado, mudado ou excluído por quem tem `dividas:ver-nomes`; os demais abrem para ver.
+   - Pendências no desligamento pedem `mensalidades:ver` e `dividas:ver-nomes`; sem elas, a tela diz a quem perguntar.
+   - Histórico do Financeiro pede revisar ou configurar, mais ver lançamentos, mensalidades e quem deve (até `historico:ver`, na etapa 6).
+   - Importar as planilhas do Financeiro pede `editar-em-lote`, `configurar`, `mensalidades:editar`, `mensalidades:configurar` e `dividas:editar`; baixar os CSV pede ver lançamentos, mensalidades e quem deve.
 5. **Associados, controle, frequência e formação.** Inclui a leitura por seção.
 6. **Inventário, histórico, exportação, importação e site.**
 7. **Limpeza.** Saem os níveis, as colunas `*_role` e os textos que falam em Consulta, Colaborador e Editor.

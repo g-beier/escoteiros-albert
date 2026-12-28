@@ -60,7 +60,9 @@ type ReceiptTarget = { entryId: string; entryName: string; defaults: ReceiptDefa
 
 type ListApi = {
   canEdit: boolean;
-  /** Ações em lote (marcar linhas): só o Administrador do Financeiro (015). */
+  /** Emitir recibo direto da lista. */
+  canIssue: boolean;
+  /** Ações em lote (marcar linhas): `financeiro:editar-em-lote`. */
   canBulk: boolean;
   canSelectSplits: boolean;
   overrides: Record<string, EntryOverride>;
@@ -69,7 +71,7 @@ type ListApi = {
   requestReceipt: (target: ReceiptTarget) => void;
   toggleFiled: (entryId: string, filed: boolean, splitId: string) => void;
   busyEntryId: string | null;
-  /** Seleção para ações em lote (Editor ou mais): lançamentos em Movimentações, rateios no Detalhamento. */
+  /** Seleção para ações em lote (quem revisa): lançamentos em Movimentações, rateios no Detalhamento. */
   selected: Map<string, SelectedEntry>;
   setSelected: (entries: [string, SelectedEntry][], on: boolean) => void;
   clearSelection: () => void;
@@ -93,11 +95,14 @@ function useList() {
 /** `returnHref`: caminho da visão atual com os filtros, para os detalhes voltarem ao mesmo lugar. */
 export function EntryListProvider({
   canEdit,
+  canIssue,
   canBulk,
   returnHref,
   children,
 }: {
   canEdit: boolean;
+  /** Emitir recibo direto da lista. */
+  canIssue: boolean;
   canBulk: boolean;
   returnHref: string;
   children: React.ReactNode;
@@ -119,6 +124,7 @@ export function EntryListProvider({
 
   const api: ListApi = {
     canEdit,
+    canIssue,
     canBulk,
     canSelectSplits: canEdit,
     overrides,
@@ -172,7 +178,7 @@ export function EntryListProvider({
   return (
     <ListContext.Provider value={api}>
       {children}
-      {canEdit && receipt && <IssueDialog {...receipt} onClose={() => setReceipt(null)} onIssued={api.reloadList} />}
+      {canIssue && receipt && <IssueDialog {...receipt} onClose={() => setReceipt(null)} onIssued={api.reloadList} />}
       {canEdit && (
         <Dialog
           open={deleteId !== null}
@@ -310,7 +316,7 @@ export function EntryLink({
 }
 
 /**
- * Marca do lançamento para revisar (registro rápido, Colaborador ou sinalizado): some ao marcar revisado na lista e
+ * Marca do lançamento para revisar (registro rápido, quem lança sem revisar ou sinalizado): some ao marcar revisado na lista e
  * aparece ao sinalizar em lote, sem recarregar.
  */
 /**
@@ -401,12 +407,12 @@ export function EntryRowActions({ entryId, filed, split }: { entryId: string; fi
 /** Ações de um lançamento na lista: as mesmas no ⋯ e no clique direito da linha (tabelas de Movimentações e
  * Detalhamento). */
 export function useEntryActionGroups() {
-  const { canEdit, detailHref, requestDelete, requestReceipt, toggleFiled } = useList();
+  const { canEdit, canIssue, detailHref, requestDelete, requestReceipt, toggleFiled } = useList();
   const router = useRouter();
   return (entryId: string, filed: boolean, split?: SplitRow): RowActionGroups => {
     const options = split?.receiptActions;
     const defaults =
-      canEdit && split && options?.signatureReady
+      canIssue && split && options?.signatureReady
         ? receiptDefaults({ date: split.entry_date, totalCents: options.remainingCents }, split.payment_method_name, [])
         : null;
     return [

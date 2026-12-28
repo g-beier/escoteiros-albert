@@ -1,3 +1,4 @@
+import { canOpenFinance } from "@/lib/finance/access";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { MODULE_ROLE_LABELS, isModuleRole, roleAtLeast, type ModuleRole, type RoleModule } from "@geas/ui/lib/roles";
@@ -125,7 +126,7 @@ export async function pageMember(): Promise<Member> {
 /** Módulos que o membro vê (menu, seletor de módulo, layouts). */
 export type ModuleAccess = { financeiro: boolean; inventario: boolean; associados: boolean; acoes: boolean };
 export const moduleAccess = (member: Member | null): ModuleAccess => ({
-  financeiro: member?.finance.canRead ?? false,
+  financeiro: member ? canOpenFinance(member) : false,
   inventario: member?.inventory.canRead ?? false,
   associados: member?.associates.canRead ?? false,
   acoes: member?.can("acoes:ver") ?? false,
@@ -154,20 +155,9 @@ async function allowed(test: (member: Member) => boolean, denied: string): Promi
   return test(member) ? member : { error: denied };
 }
 
-/** Financeiro: quem vê o módulo (rotas de leitura: exportações, anexos). */
-export const financeReaderOrError = (denied = "Sem acesso ao Financeiro.") => allowed((m) => m.finance.canRead, denied);
 /** Associados: quem vê o módulo (relatórios). */
 export const associatesReaderOrError = (denied = "Sem acesso ao Associados.") =>
   allowed((m) => m.associates.canRead, denied);
-/** Financeiro, Colaborador ou mais: lançamentos e anexos. */
-export const financeWriterOrError = (denied = "Sem permissão para esta alteração.") =>
-  allowed((m) => m.finance.canWrite, denied);
-/** Financeiro, Editor ou mais: revisão, cadastros, extrato, conciliação e mensalidades. */
-export const financeEditorOrError = (denied = "Só Editores do Financeiro podem fazer esta alteração.") =>
-  allowed((m) => m.finance.canReview, denied);
-/** Ações em lote e importação de lançamentos (015): só o Administrador do Financeiro. */
-export const financeAdminOrError = (denied = "Ações em lote são do administrador do Financeiro.") =>
-  allowed((m) => m.finance.canAdmin, denied);
 /** Inventário: quem vê o módulo (PDF de conferência). */
 export const inventoryReaderOrError = (denied = "Sem acesso ao Inventário.") =>
   allowed((m) => m.inventory.canRead, denied);
@@ -209,8 +199,6 @@ async function required(guard: Promise<Guard>): Promise<Member> {
   return member;
 }
 
-export const requireFinanceEditor = (denied?: string) => required(financeEditorOrError(denied));
-export const requireFinanceWriter = (denied?: string) => required(financeWriterOrError(denied));
 export const requireAssociatesEditor = (denied?: string) => required(associatesEditorOrError(denied));
 export const requireAssociatesWriter = (denied?: string) => required(associatesWriterOrError(denied));
 export const requireUsersAdmin = () => required(usersAdminOrError());
@@ -233,6 +221,20 @@ export async function moduleEditorNames(db: Db, groupId: string, module: RoleMod
     select a.name, a.nickname
     from public.memberships m join public.associates a on a.id = m.associate_id
     where m.group_id = ${groupId} and m.${sql(column)}::text in ('editor', 'admin') and a.active
+    order by a.name`,
+  );
+  return [...new Set(list.map((row) => shortPersonName(row.name, row.nickname)))];
+}
+
+/** Nomes (curtos) de quem tem a permissão, para dizer a quem pedir o passo que falta. */
+export async function permissionHolderNames(db: Db, groupId: string, permission: Permission): Promise<string[]> {
+  const list = await rows<{ name: string; nickname: string | null }>(
+    db,
+    (sql) => sql`
+    select a.name, a.nickname
+    from public.membership_permissions p join public.memberships m on m.group_id = p.group_id and m.user_id = p.user_id
+      join public.associates a on a.id = m.associate_id
+    where p.group_id = ${groupId} and p.permission = ${permission} and a.active
     order by a.name`,
   );
   return [...new Set(list.map((row) => shortPersonName(row.name, row.nickname)))];

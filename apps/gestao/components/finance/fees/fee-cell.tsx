@@ -351,12 +351,16 @@ function FeeCellEditor({ name, month, state, record, suggestion, splits, onChang
                     </span>
                   )}
                 </span>
-                <Link
-                  href={`/financeiro/lancamentos/${split.entryId}`}
-                  className="text-xs text-primary hover:underline"
-                >
-                  {split.description || "ver lançamento"}
-                </Link>
+                {split.entryId ? (
+                  <Link
+                    href={`/financeiro/lancamentos/${split.entryId}`}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {split.description || "ver lançamento"}
+                  </Link>
+                ) : (
+                  <span className="text-xs">{split.description}</span>
+                )}
               </span>
             </Label>
           ))}

@@ -6,7 +6,7 @@ import { InputError, zodFailure, zodInputError } from "@/lib/action";
 import { entrySchema } from "@/lib/finance/entry-schema";
 import { DataError, type Db } from "@/lib/server/db";
 import * as reconciliation from "@/lib/server/finance/reconciliation";
-import { financeEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 export type ReconciliationResult = { error?: string; success?: string; id?: string };
 
@@ -14,7 +14,7 @@ const ids = z.array(z.uuid()).min(1).max(200);
 
 /** Tesouraria/administração; erros de validação e do banco viram `{ error }`; sucesso revalida tudo. */
 async function reconcile(work: (db: Db) => Promise<ReconciliationResult>): Promise<ReconciliationResult> {
-  const ctx = await financeEditorOrError("Sem permissão para conciliar.");
+  const ctx = await permissionOrError("extrato:conciliar", "Sem permissão para conciliar.");
   if ("error" in ctx) return { error: ctx.error };
   try {
     const result = await work(ctx.db);
@@ -50,7 +50,7 @@ export async function acceptSuggestions(pairs: unknown): Promise<ReconciliationR
     .max(500)
     .safeParse(pairs);
   if (!parsed.success) return { error: "Nenhuma sugestão para aceitar." };
-  const ctx = await financeEditorOrError("Sem permissão para conciliar.");
+  const ctx = await permissionOrError("extrato:conciliar", "Sem permissão para conciliar.");
   if ("error" in ctx) return { error: ctx.error };
   let accepted = 0;
   let firstError: string | undefined;
