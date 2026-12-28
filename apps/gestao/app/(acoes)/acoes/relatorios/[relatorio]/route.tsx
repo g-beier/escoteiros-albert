@@ -108,6 +108,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
         today: ctx.today,
         state: (t) => taskState(t, index, plan, ctx.today),
         branchOf: ctx.branchOf,
+        scouterBranchOf: ctx.scouterBranchOf,
         service: ctx.service,
         // o PDF não tem o cartão do evento: os indicadores vão no rodapé do mês
         eventReferences: true,
@@ -123,6 +124,7 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           tasks,
           today: ctx.today,
           branchOf: ctx.branchOf,
+          scouterBranchOf: ctx.scouterBranchOf,
           service: ctx.service,
           wideNames: true,
         }),
@@ -156,7 +158,13 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
       tasksData.list(member.db, member.groupId, { planId: plan.id }),
       tasksData.checks(member.db, member.groupId, { planId: plan.id }),
     ]);
-    const { columns, lines } = continuousMatrix({ tasks, checks, year: plan.year, branchOf: ctx.branchOf });
+    const { columns, lines } = continuousMatrix({
+      tasks,
+      checks,
+      year: plan.year,
+      branchOf: ctx.branchOf,
+      scouterBranchOf: ctx.scouterBranchOf,
+    });
     return {
       document: (
         <MatrixReport

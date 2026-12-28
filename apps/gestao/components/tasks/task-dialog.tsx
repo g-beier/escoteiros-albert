@@ -20,7 +20,14 @@ import {
   responsibleOptions,
 } from "@/components/tasks/fields";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
-import { eventDatesLabel, eventThemeLabel, originsInput, shortTitle, taskFill } from "@/lib/tasks/labels";
+import {
+  eventDatesLabel,
+  eventThemeLabel,
+  originsInput,
+  scouterBranches,
+  shortTitle,
+  taskFill,
+} from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
   DEFAULT_LEAD_MONTHS,
@@ -95,9 +102,14 @@ export function TaskFields({
   const automaticFill = taskFill(
     owners.map((ref) => {
       const area = areas.find((a) => `r:${a.id}` === ref);
-      return { color: area?.color ?? null, sectionId: area?.sectionId ?? null };
+      return {
+        color: area?.color ?? null,
+        sectionId: area?.sectionId ?? null,
+        associateId: ref.startsWith("a:") ? ref.slice(2) : null,
+      };
     }),
     (sectionId) => sections.find((s) => s.id === sectionId)?.branch ?? null,
+    scouterBranches(adults, sections),
   );
   // acompanhamento: só os que valem para o tipo; o escolhido antes de trocar de tipo volta ao padrão se não vale
   const [chosenCadence, setCadence] = useState<TaskCadence | "">(task?.cadence ?? "");

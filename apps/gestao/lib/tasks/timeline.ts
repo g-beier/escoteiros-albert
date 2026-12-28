@@ -202,6 +202,7 @@ export function timelineRows(input: {
   today?: string;
   /** Ramo de uma seção (cor de áreas de seção e de seções); sem ele, azul. */
   branchOf?: (sectionId: string) => string | null;
+  scouterBranchOf?: (associateId: string) => string | null;
   /** Sem a faixa da preparação: cada evento ocupa só o próprio nome e os órgãos ficam com menos linhas. */
   hidePreparation?: boolean;
   /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
@@ -210,6 +211,7 @@ export function timelineRows(input: {
   wideNames?: boolean;
 }): TimelineRow[] {
   const branchOf = input.branchOf ?? (() => null);
+  const scouterBranchOf = input.scouterBranchOf ?? (() => null);
   const { columns, organizers, events, tasks, today } = input;
   const commemorative = new Set(organizers.filter((o) => o.commemorative).map((o) => o.id));
   if (columns.length === 0) return [];
@@ -292,7 +294,7 @@ export function timelineRows(input: {
       fill: e.color
         ? AREA_COLOR_FILL[e.color]
         : responsibles.length
-          ? taskFill(responsibles, branchOf)
+          ? taskFill(responsibles, branchOf, scouterBranchOf)
           : e.sectionIds.length
             ? sectionFill(branchOf(e.sectionIds[0]))
             : AREA_COLOR_FILL.azul,
@@ -409,6 +411,7 @@ export function monthNotes(input: {
   /** Situação de uma ação (`taskState`): só a feita é tachada; a que passou do mês sem marca fica atrasada. */
   state: (task: TaskRow) => TaskState;
   branchOf?: (sectionId: string) => string | null;
+  scouterBranchOf?: (associateId: string) => string | null;
   /** Área da seção de serviço do mês (responsável "Seção de serviço"). */
   service?: ServiceResolver;
   eventReferences?: boolean;
@@ -421,7 +424,9 @@ export function monthNotes(input: {
       responsible: responsiblesLabel(responsibles),
       origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
       fill:
-        t.kind === "mes" && t.color ? AREA_COLOR_FILL[t.color] : taskFill(responsibles, input.branchOf ?? (() => null)),
+        t.kind === "mes" && t.color
+          ? AREA_COLOR_FILL[t.color]
+          : taskFill(responsibles, input.branchOf ?? (() => null), input.scouterBranchOf ?? (() => null)),
     };
   };
   for (const month of input.months) notes.set(month, []);

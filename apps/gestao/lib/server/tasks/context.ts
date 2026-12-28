@@ -2,7 +2,7 @@ import { todayInSaoPaulo } from "@/lib/finance/fees";
 import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as events from "@/lib/server/tasks/events";
-import { serviceResolver } from "@/lib/tasks/labels";
+import { scouterBranches, serviceResolver } from "@/lib/tasks/labels";
 
 /** O que quase toda tela das Ações precisa: o plano escolhido (`?ano=`), os cadastros e os eventos do plano. */
 export async function tasksContext(member: Member, year?: string | null) {
@@ -25,13 +25,6 @@ export async function tasksContext(member: Member, year?: string | null) {
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
   // áreas já vêm na ordem de Configurações › Áreas (position, name)
   const areaRank = new Map(areas.map((area, index) => [area.id, index]));
-  const activeSections = sections.filter((section) => section.active);
-  const scouterBranches = new Map(
-    adults.map((adult) => [
-      adult.id,
-      activeSections.find((section) => adult.scouterSectionIds.includes(section.id))?.branch ?? null,
-    ]),
-  );
   return {
     today,
     plans,
@@ -45,7 +38,7 @@ export async function tasksContext(member: Member, year?: string | null) {
     /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"); o diálogo do evento liga e desliga. */
     superSaturdays: Object.fromEntries(months.flatMap((m) => (m.superSaturday ? [[m.month, m.superSaturday]] : []))),
     branchOf: (sectionId: string) => branchOf.get(sectionId) ?? null,
-    scouterBranchOf: (associateId: string) => scouterBranches.get(associateId) ?? null,
+    scouterBranchOf: scouterBranches(adults, sections),
     /** Posição da área em Configurações › Áreas (ordem dos grupos de responsável no Acompanhamento). */
     areaRank: (areaId: string) => areaRank.get(areaId),
     /** Área da seção de serviço do mês (responsável "Seção de serviço"). */

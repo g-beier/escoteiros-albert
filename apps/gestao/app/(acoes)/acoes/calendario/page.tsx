@@ -146,6 +146,7 @@ export default async function TimelinePage({
     today: ctx.today,
     state: (t) => taskState(t, index, plan, ctx.today),
     branchOf: ctx.branchOf,
+    scouterBranchOf: ctx.scouterBranchOf,
     service: ctx.service,
   });
   const rows = timelineRows({
@@ -156,6 +157,7 @@ export default async function TimelinePage({
     today: ctx.today,
     service: ctx.service,
     branchOf: ctx.branchOf,
+    scouterBranchOf: ctx.scouterBranchOf,
     hidePreparation,
   });
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));

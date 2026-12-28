@@ -233,6 +233,7 @@ export function monthCard(input: {
   areaRank?: (areaId: string) => number | undefined;
 }): MonthCard {
   const { task, month, checks, plan, today } = input;
+  const scouterBranchOf = input.scouterBranchOf ?? (() => null);
   const byService = task.responsibles.some((r) => r.service);
   const responsibles =
     input.serviceLabel === false
@@ -242,7 +243,9 @@ export function monthCard(input: {
   const serviceOf = (columnMonth: string | null) => {
     if (!byService || !input.service || !columnMonth) return null;
     const area = input.service(task.planId, columnMonth);
-    return area ? { fill: taskFill(resolveService(task.responsibles, area), input.branchOf), label: area.label } : null;
+    return area
+      ? { fill: taskFill(resolveService(task.responsibles, area), input.branchOf, scouterBranchOf), label: area.label }
+      : null;
   };
   const chosenColor = task.kind === "evento" ? task.eventColor : task.kind === "mes" ? task.color : null;
   const chosenFill = chosenColor ? AREA_COLOR_FILL[chosenColor] : null;
@@ -281,7 +284,7 @@ export function monthCard(input: {
         };
       }),
       rows: grid.rows.map((u) => {
-        const scouterBranch = u.associateId ? input.scouterBranchOf?.(u.associateId) : null;
+        const scouterBranch = u.associateId ? scouterBranchOf(u.associateId) : null;
         return {
           key: `${u.sectionId ?? ""}|${u.associateId ?? ""}`,
           label: u.sectionId
@@ -310,7 +313,7 @@ export function monthCard(input: {
   };
   return {
     task,
-    fill: taskFill(responsibles, input.branchOf),
+    fill: taskFill(responsibles, input.branchOf, scouterBranchOf),
     responsible: responsiblesLabel(responsibles),
     responsibleKey: responsibles
       .map((r) => (r.associateId ? `a:${r.associateId}` : r.areaId ? `r:${r.areaId}` : "s"))

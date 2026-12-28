@@ -25,7 +25,7 @@ Content per document: `apps/gestao/docs/associados/modelo.md` (Relatórios em PD
 - Node count drives the cost: `Cell` reuses style objects, paints no white background and puts no `Text` in empty cells.
 - A block never splits across pages unless it is taller than one (`PAGE_BODY_HEIGHT`). Lists for handwriting keep blank rows.
 - **One reports dialog**, the same list on every Associados screen; a screen only adds its `context` (query + note). Permission decides what is listed.
-- **Person colors**: `personColor` (`lib/associates/reports.ts`) is the one rule for screens and PDFs; tones only in `@geas/ui/lib/fill-colors`, never a repeated hex. Relatives never get a color; users without Associados access see none on adults.
+- **Person colors**: `personColor` (`lib/associates/reports.ts`) is the one rule for screens and PDFs; tones only in `@geas/ui/lib/fill-colors`, never a repeated hex. Relatives never get a color; users without Associados access see none on adults, except as first responsible of an action (`taskFill`, `acoes.md`).
 - Doc 10 relatives: blue = also an active associate, `*` = not the legal guardian, "Ver X" = the relative's home youth, red = `para_revisar`.
 - Font: Outfit from `apps/gestao/assets/fonts/outfit/`; receipts use Caladea.
 - Never real names in examples, fixtures or tests.

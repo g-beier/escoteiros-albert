@@ -7,7 +7,7 @@ import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { canEditTask, canMarkTask } from "@/lib/tasks/access";
-import { serviceResolver } from "@/lib/tasks/labels";
+import { scouterBranches, serviceResolver } from "@/lib/tasks/labels";
 import { monthOf } from "@/lib/tasks/dates";
 import { monthCard, type MonthCard } from "@/lib/tasks/monthly";
 import { indexChecks, planEndMonth } from "@/lib/tasks/periods";
@@ -33,10 +33,6 @@ export async function trackingCard(member: Member, taskId: string): Promise<Trac
   const today = todayInSaoPaulo();
   const sectionName = new Map(sections.map((s) => [s.id, s.name]));
   const branchOf = new Map(sections.map((s) => [s.id, s.branch]));
-  const active = sections.filter((s) => s.active);
-  const scouterBranch = new Map(
-    adults.map((a) => [a.id, active.find((s) => a.scouterSectionIds.includes(s.id))?.branch ?? null]),
-  );
   const card = monthCard({
     task,
     month: planEndMonth(plan),
@@ -47,7 +43,7 @@ export async function trackingCard(member: Member, taskId: string): Promise<Trac
     sectionName: (id) => sectionName.get(id) ?? "Seção",
     branchOf: (id) => branchOf.get(id) ?? null,
     groupRowColor,
-    scouterBranchOf: (id) => scouterBranch.get(id) ?? null,
+    scouterBranchOf: scouterBranches(adults, sections),
     service: serviceResolver(serviceMonths, areas),
     serviceLabel: false,
   });
