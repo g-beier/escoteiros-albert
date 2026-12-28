@@ -32,14 +32,16 @@ export function PermissionsForm({
   const grant = [...selected].filter((code) => !before.has(code));
   const revoke = held.filter((code) => !selected.has(code));
   const changes = grant.length + revoke.length;
-  const matching = presets.find(
-    ({ permissions }) => permissions.length === selected.size && permissions.every((code) => selected.has(code)),
-  );
+  // ninguém tira de si a permissão de ajustar, nem por um modelo
+  const filled = (preset: PermissionPreset) => new Set([...preset.permissions, ...(self ? [MANAGE] : [])]);
+  const matching = presets.find((preset) => {
+    const codes = filled(preset);
+    return codes.size === selected.size && [...codes].every((code) => selected.has(code));
+  });
 
   function fill(presetId: string) {
     const preset = presets.find(({ id }) => id === presetId);
-    // ninguém tira de si a permissão de ajustar, nem por um modelo
-    if (preset) setSelected(new Set([...preset.permissions, ...(self ? [MANAGE] : [])]));
+    if (preset) setSelected(filled(preset));
   }
 
   return (
