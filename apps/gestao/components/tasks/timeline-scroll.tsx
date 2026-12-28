@@ -117,10 +117,14 @@ export function TimelineScroll({
     return () => scroller.removeEventListener("scroll", update);
   }, [children]);
 
-  // `overflow-y-scroll`, não `auto`: com `auto`, o Chrome conta a barra vertical no `100cqw` do cabeçalho, do título e
-  // da régua, que passam por baixo dela
+  // barras nativas, não `scroll-x-reserved`: estilizar a horizontal faz a vertical ocupar 16px no Chrome do macOS (a
+  // régua dos meses já mostra a posição). Onde a barra é clássica (Windows), `overflow-y-scroll` e não `auto`: com
+  // `auto`, o Chrome conta a barra no `100cqw` do cabeçalho, do título e da régua, que passam por baixo dela
   return (
-    <div ref={ref} className="shell @container scroll-x-reserved h-dvh min-h-0 scroll-pt-20 overflow-y-scroll">
+    <div
+      ref={ref}
+      className="shell @container h-dvh min-h-0 scroll-pt-20 overflow-x-auto overflow-y-scroll overscroll-x-contain"
+    >
       {children}
     </div>
   );
