@@ -30,7 +30,6 @@ export default async function UserPermissionsPage({ params }: { params: Promise<
         />
         <PermissionsForm
           userId={person.userId}
-          email={person.email}
           self={person.userId === user.id}
           held={held}
           save={saveUserPermissions}

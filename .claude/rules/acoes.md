@@ -29,7 +29,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
   - `continua`: month by month (only the months in `months`), or `etapas` with `task_stages`.
 - **Tracking** = period (`cadence`, columns) × unit (`unit`, rows: grupo | secao | pessoa). `task_people` are the people tracked, not the responsibles. `done_on` only when typed, never filled automatically.
 - **Areas**: section areas and the system areas Diretoria/Escotistas get members from active functions (`members_from`; no manual list, not deletable); the others are manual lists. Current members always from `task_area_people`.
-- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Contributor edits what they created or respond to and marks only theirs; Editor does everything.
+- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Access follows permissions only (`lib/tasks/access.ts`, mirrored in `task_check_set`, `task_for_edit`, `task_event_for_edit`), never the level: `acoes:criar` edits what the person created or responds to, `editar-acoes`/`editar-eventos` the others' (the action of an event follows the event), `marcar-minhas`/`marcar-todas` the marks.
 - **Responsible "Seção de serviço"** resolves per month (`resolveService`, `labels.ts`): each grid column takes its own month's section.
 - **"A definir"** (`pending_fields` on events and tasks; `taskPendingFields` merges): only the undecided field is red, never a badge. `task_save` with null keeps them, so imports never clear them.
 - **Alternative dates**: one event; the earliest is the event date and the rest stay alternatives, forcing `data` pending. **Parts** (EAD/Presencial) never combine with alternatives.
@@ -38,7 +38,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 ## Review and confirmation (`lib/tasks/review.ts`)
 
-- Tasks and events written by a Colaborador, and marks sent by them or by the offline queue (even an Editor's), are `para_revisar`.
+- Tasks, events and marks written by someone without `acoes:revisar-acoes`, and every mark sent by the offline queue, are `para_revisar`.
 - A mark with a future date is `planned`: `isDone` ignores it and the day after asks whether it happened. NÃO and `-----` refuse future dates. The group's own past events ask Realizado/Cancelado.
 
 ## Screens
@@ -63,14 +63,14 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 ## Bookings (`/espacos`, common screen)
 
-- Open to every group member, so all reading goes through `task_bookings_data` (security definer), never the RLS tables: whoever books often has no Ações role.
-- `task_booking_can`: a scouter books for the sections of their active functions, a dirigente for the Diretoria area, an Ações Editor for everyone. The "Para" list is only sections + Diretoria, for Editors too (no "Grupo", no other areas; the SQL still accepts them for the CSV import). A Colaborador role alone gives nothing. The permission belongs to the section, not to who created the booking.
-- First come, first served: valid at once, except in `needs_request` spaces ("pedir"), which belong to the Comunidade (external): **every** new booking there, an Editor's included, starts as `pedido` ("Aguardando confirmação" on screen) and already holds the slot; an Editor confirms when the Comunidade answers, and changing space, day or time goes back to `pedido`. The request itself is made in a Google Form (`task_spaces.request_url`), linked in the booking form and in the details; booking there requires ticking "Já preenchi o formulário" for that exact space and time (the tick drops when either changes; checked again in the action, not stored). Overlap is refused by the trigger under an advisory lock, never only on screen. No waiting list, dispute or message on a taken slot (considered and refused): sections talk outside the app.
-- Saturdays only; past ones are read-only except for an Editor.
+- Open to every group member, so all reading goes through `task_bookings_data` (security definer), never the RLS tables: whoever books often cannot see the Ações (RLS on `task_spaces`/`task_space_bookings` = `my_group_ids('read_spaces')`).
+- `task_booking_can`: a scouter books for the sections of their active functions, a dirigente for the Diretoria area, whoever has `espacos:reservar-para-todos` for everyone. The "Para" list is only sections + Diretoria, for them too (no "Grupo", no other areas; the SQL still accepts them for the CSV import). Seeing or creating Ações alone gives nothing. The permission belongs to the section, not to who created the booking.
+- First come, first served: valid at once, except in `needs_request` spaces ("pedir"), which belong to the Comunidade (external): **every** new booking there, starts as `pedido` ("Aguardando confirmação" on screen) and already holds the slot; someone with `espacos:confirmar-reservas` confirms when the Comunidade answers, and changing space, day or time goes back to `pedido`. The request itself is made in a Google Form (`task_spaces.request_url`), linked in the booking form and in the details; booking there requires ticking "Já preenchi o formulário" for that exact space and time (the tick drops when either changes; checked again in the action, not stored). Overlap is refused by the trigger under an advisory lock, never only on screen. No waiting list, dispute or message on a taken slot (considered and refused): sections talk outside the app.
+- Saturdays only; past ones are read-only without `espacos:reservar-para-todos`.
 - `space_id` null = "Fora da sede": takes no space, so many sections can share the time; only the same section or area cannot repeat it.
 - The screen follows Google Agenda: details and form in a popover beside the slot (never a dialog), live preview in the grid, undo after cancelling. Each color has one job: purple = frame and free slots, gold (`caution`) = "(pedir)" spaces, orange = the current time, section color = taken. A booking is a half tint of the section color with a fine outline and a dot (`booking-look.tsx`); full-strength color blocks were refused. A request is untinted and dashed. The date picker lists only Saturdays and sits inside the board (‹ › arrows were refused).
 - Copy speaks to the section, not about the app: no roles, access links or "Editor das Ações" on `/espacos` or in its errors (whoever cannot do it is told to talk to the Diretoria). Roles appear only in the last section of the help article.
-- The spaces are registered in `/espacos/configuracao` (Ações Editor), under Administração in the account menu with Usuários and Importar, not in the Ações settings.
+- The spaces are registered in `/espacos/configuracao` (`espacos:configurar`), under Administração in the account menu with Usuários and Importar, not in the Ações settings.
 
 ## CSV (`lib/import/plan-tasks.ts`)
 

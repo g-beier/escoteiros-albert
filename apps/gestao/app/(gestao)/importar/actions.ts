@@ -80,7 +80,7 @@ export async function importFiles(
       files.push(read.file);
     }
     const state = await imports.state(member.db, member.groupId);
-    if (member.tasks.canReview) state.tasks = await imports.tasksState(member.db, member.groupId);
+    if (imports.canImport(member, "acoes")) state.tasks = await imports.tasksState(member.db, member.groupId);
     const plan = planBatch(files, state, {
       filhotes: FILHOTES_ENABLED,
       today: todayISO(),

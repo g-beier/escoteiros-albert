@@ -91,7 +91,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
           today={today}
           search={search}
           actions={
-            member.tasks.canWrite && (
+            member.can("acoes:criar") && (
               <Link
                 href={`/acoes/eventos?ano=${year}`}
                 className={buttonVariants({ variant: "outline", size: "lg" })}
@@ -161,7 +161,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
               courses={courses}
               userId={member.user.id}
               canEdit={canEdit}
-              canOpenEvent={member.tasks.canRead}
+              canOpenEvent={member.can("acoes:ver")}
               today={today}
               year={year}
             />
@@ -189,7 +189,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
               title="Cursos sem ninguém previsto"
               description="Escolha no evento, em Ações, quem vai se inscrever; as pessoas aparecem na lista acima."
             />
-            <EmptyCoursesTable courses={empty} year={year} today={today} canOpenEvent={member.tasks.canRead} />
+            <EmptyCoursesTable courses={empty} year={year} today={today} canOpenEvent={member.can("acoes:ver")} />
           </SectionCard>
         )}
         <LinkedDialog row={planning} adult={updating} adults={adults} courses={courses} today={today} />

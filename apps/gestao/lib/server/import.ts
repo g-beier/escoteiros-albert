@@ -698,6 +698,17 @@ const EXPORTERS: Record<ExportableKind, Exporter> = {
     taskBookingsCsv(await source.extra(), await source.tasks(), (await source.state()).sections),
 };
 
+/** As mesmas de `can_import_tasks`: a planilha cria e muda ações, eventos, plano, áreas e órgãos, já revisados. */
+const IMPORT_TASKS = [
+  "acoes:editar-acoes",
+  "acoes:editar-eventos",
+  "acoes:revisar-acoes",
+  "acoes:planejar",
+  "acoes:configurar",
+  "espacos:configurar",
+  "espacos:reservar-para-todos",
+] as const;
+
 /** Importar exige a permissão e poder gravar no módulo do arquivo; `import_batch` confere as duas. */
 export function canImport(member: Member, module: Module) {
   if (!member.can("dados:importar")) return false;
@@ -706,7 +717,7 @@ export function canImport(member: Member, module: Module) {
     : module === "financeiro"
       ? member.finance.canAdmin
       : module === "acoes"
-        ? member.tasks.canReview
+        ? IMPORT_TASKS.every(member.can)
         : member.associates.canReview;
 }
 
@@ -718,6 +729,6 @@ export function canExport(member: Member, module: Module) {
     : module === "financeiro"
       ? member.finance.canRead
       : module === "acoes"
-        ? member.tasks.canRead
+        ? member.can("acoes:ver")
         : member.associates.canRead;
 }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import { date, id, notes, optionalId, text } from "@/app/(acoes)/acoes/form-data";
-import { memberOrError, tasksEditorOrError } from "@/lib/server/session";
+import { memberOrError, permissionOrError } from "@/lib/server/session";
 import * as bookings from "@/lib/server/tasks/bookings";
 
 // Quem reserva por qual seção, os sábados e a sobreposição ficam nas funções SQL (`task_booking_*`).
@@ -59,12 +59,15 @@ export async function saveBooking(_previous: ActionResult, formData: FormData): 
 }
 
 export async function setBookingStatus(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(tasksEditorOrError, async ({ db }) => {
-    const status = text(formData, "status") === "confirmado" ? "confirmado" : "pedido";
-    await bookings.setBookingStatus(db, id(formData, "bookingId"), status);
-    revalidate();
-    return status === "confirmado" ? "Reserva confirmada." : "A reserva voltou a aguardar confirmação.";
-  });
+  return runAction(
+    () => permissionOrError("espacos:confirmar-reservas"),
+    async ({ db }) => {
+      const status = text(formData, "status") === "confirmado" ? "confirmado" : "pedido";
+      await bookings.setBookingStatus(db, id(formData, "bookingId"), status);
+      revalidate();
+      return status === "confirmado" ? "Reserva confirmada." : "A reserva voltou a aguardar confirmação.";
+    },
+  );
 }
 
 export async function deleteBooking(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

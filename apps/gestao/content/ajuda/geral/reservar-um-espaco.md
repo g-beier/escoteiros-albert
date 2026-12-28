@@ -34,8 +34,8 @@ Clique na reserva: o lápis muda e a lixeira cancela. Cancelou sem querer? Cliqu
 
 Em **Programação**, veja o que já está reservado nos próximos sábados.
 
-## Para Editores das Ações
+## Para quem cuida dos espaços
 
 - Quando a Comunidade responder, abra a reserva e clique em **Confirmar reserva**.
 - Cadastre os espaços e o link do formulário em **Espaços da sede**, no menu da conta.
-- Só Editores alteram reservas de sábados que já passaram.
+- Só quem pode reservar por qualquer seção altera reservas de sábados que já passaram.

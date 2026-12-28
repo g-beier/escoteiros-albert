@@ -5,7 +5,7 @@ module: acoes
 order: 7
 ---
 
-O plano reúne as ações de um ano. Ele é criado em [**Configurações › Plano do ano**](/acoes/configuracoes/plano). Só o Editor e o Administrador das Ações alteram.
+O plano reúne as ações de um ano. Ele é criado em [**Configurações › Plano do ano**](/acoes/configuracoes/plano). Só altera quem tem a permissão **Planejar o ano**.
 
 ## Criar o plano
 

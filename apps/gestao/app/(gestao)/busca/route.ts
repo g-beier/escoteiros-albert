@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const found = await searchAll(member.db, member.groupId, query.trim().length >= 2 ? query : "", {
     materials: member.inventory.canRead,
     associates: member.associates.canRead,
-    tasks: member.tasks.canRead,
+    tasks: member.can("acoes:ver"),
   });
   const articles = findHelpArticles(await listHelpArticles(), searchTerms(found.search));
   const year = Number(todayISO().slice(0, 4));

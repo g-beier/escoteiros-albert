@@ -8,11 +8,18 @@ import {
   togglePermission,
   type PermissionDefinition,
 } from "./permissions";
+import { PERMISSION_GROUPS } from "./permission-labels";
 
 const schema = fs.readFileSync(path.join(__dirname, "../db/init/schema.sql"), "utf8");
 const catalog = Object.entries<PermissionDefinition>(PERMISSIONS);
 
 describe("permissões", () => {
+  it("têm todas um texto na tela, uma vez", () => {
+    const shown = PERMISSION_GROUPS.flatMap(({ items }) => Object.keys(items));
+    expect([...shown].sort()).toEqual(Object.keys(PERMISSIONS).sort());
+    expect(new Set(shown).size).toBe(shown.length);
+  });
+
   it("têm o mesmo catálogo no banco, na mesma ordem", () => {
     const insert = /insert into public\.permissions\(code, position, requires\) values\n([\s\S]*?);/.exec(schema)![1];
     const inDatabase = [...insert.matchAll(/\('([^']+)', \d+, '\{([^}]*)\}'\)/g)].map(([, code, requires]) => [

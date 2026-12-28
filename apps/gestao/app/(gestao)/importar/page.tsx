@@ -19,7 +19,7 @@ export default async function ImportPage() {
   };
   if (!Object.values(modules).some(Boolean)) notFound();
   const state = await imports.state(member.db, member.groupId);
-  if (member.tasks.canReview) state.tasks = await imports.tasksState(member.db, member.groupId);
+  if (imports.canImport(member, "acoes")) state.tasks = await imports.tasksState(member.db, member.groupId);
   return (
     <div className="shell">
       <GestaoHeader current="/importar" member={member} />

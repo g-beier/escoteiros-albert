@@ -5,7 +5,7 @@ module: geral
 order: 6
 ---
 
-A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Só aparece para quem tem permissão de importar: Editores do Associados, do Inventário e das Ações e Administradores do Financeiro. Cada um importa só os arquivos dos seus módulos.
+A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Só aparece para quem tem permissão de importar: Editores do Associados e do Inventário, Administradores do Financeiro e quem pode mudar, revisar, planejar e configurar tudo nas Ações e nos espaços. Cada um importa só os arquivos dos seus módulos.
 
 Para o extrato do banco, siga [importar e conciliar o extrato do mês](../financeiro/conciliar-o-mes.md).
 

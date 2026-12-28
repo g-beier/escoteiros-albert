@@ -43,7 +43,7 @@ export function MonthBoard({
   training?: ReactNode;
   /** Falso na própria página da ação: o menu do cartão não oferece "Abrir a ação". */
   showOpen?: boolean;
-  /** Editor das Ações: revisa marcas para revisar direto na caixa. */
+  /** Quem revisa as Ações: revisa marcas para revisar direto na caixa. */
   canReview?: boolean;
   blocks: BoardBlock[];
   context: TaskFormContext;

@@ -7,12 +7,12 @@ import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
 
 /**
  * Telas de administração, comuns a todos os módulos, no menu da conta (e não nas Configurações de um módulo):
- * Usuários (quem administra algum módulo), Espaços da sede (Editor das Ações) e Importar (`dados:importar`).
+ * Usuários (quem administra algum módulo), Espaços da sede (`espacos:configurar`) e Importar (`dados:importar`).
  */
 export function adminLinks(member: Member, current: string): AdminLink[] {
   return [
     ...(member.managesUsers ? [{ href: "/usuarios", label: "Usuários", active: current.startsWith("/usuarios") }] : []),
-    ...(member.tasks.canReview
+    ...(member.can("espacos:configurar")
       ? [{ href: SPACES_ADMIN_PATH, label: "Espaços da sede", active: current.startsWith(SPACES_ADMIN_PATH) }]
       : []),
     ...(member.can("dados:importar")

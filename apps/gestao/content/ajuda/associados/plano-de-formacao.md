@@ -29,7 +29,7 @@ Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em
 
 Um curso é um evento das Ações do órgão **Cursos**: basta escolher esse órgão no cadastro. Em **Quem vai se inscrever**, marque os adultos previstos; o curso aparece no plano com eles. Enquanto não houver ninguém, ele fica em **Cursos sem ninguém previsto**.
 
-Os cursos de outros órgãos, como a Região, não entram no plano. Um Editor das Ações pode marcar mais órgãos como de cursos em **Ações › Configurações › Órgãos**.
+Os cursos de outros órgãos, como a Região, não entram no plano. Quem configura as Ações pode marcar mais órgãos como de cursos em **Ações › Configurações › Órgãos**.
 
 Cada necessidade pode dizer com quais cursos ela é atendida, em ordem de preferência, e em que mês acompanhar. Use **Cursos e mês** no lápis do adulto, ou **Planejar…** no menu da linha em **Previsão**. O que fazer sai daí:
 

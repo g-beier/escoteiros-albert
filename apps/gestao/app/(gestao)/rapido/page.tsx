@@ -44,9 +44,9 @@ export default async function QuickHome({
     financeiro: member.finance.canWrite,
     inventario: member.inventory.canWrite,
     associados: member.associates.canWrite,
-    acoes: member.tasks.canWrite,
+    acoes: member.can("acoes:marcar-minhas"),
   };
-  const canForecast = !!member.associateId || member.tasks.canAdmin || member.associates.canAdmin;
+  const canForecast = !!member.associateId || member.can("presenca:responder-por-outros");
   if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !canForecast) redirect("/");
   const find = { materiais: can.inventario, associados: member.associates.canRead };
   const found = await searchAll(member.db, member.groupId, q, {

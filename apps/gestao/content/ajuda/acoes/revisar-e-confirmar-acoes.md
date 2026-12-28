@@ -1,6 +1,6 @@
 ---
 title: Como revisar e confirmar registros das Ações
-summary: Confirmar o que passou da data e aceitar, corrigir ou desfazer o que os Colaboradores gravaram.
+summary: Confirmar o que passou da data e aceitar, corrigir ou desfazer o que ainda não foi revisado.
 module: acoes
 order: 6
 ---
@@ -9,7 +9,7 @@ As pendências ficam em [**Revisar e confirmar**](/acoes/revisar). Chegue lá pe
 
 ## Confirmar o que passou da data
 
-Quem responde pela ação ou pelo evento confirma os seus. O Editor confirma todos.
+Quem responde pela ação ou pelo evento confirma os seus. Quem pode marcar todas confirma os de qualquer pessoa.
 
 Em **Eventos que passaram**, escolha:
 
@@ -21,7 +21,7 @@ Em **Marcas previstas**, clique em **Confirmar**, abra a célula da ação e res
 
 ## Revisar o que foi gravado
 
-Só Editores revisam. Em **Para revisar** ficam as ações, os eventos e as marcas gravados por Colaboradores, e também as marcas enviadas pela fila sem internet.
+Revisar é uma permissão. Em **Para revisar** ficam as ações, os eventos e as marcas gravados por quem não a tem, e também as marcas enviadas pela fila sem internet.
 
 1. Leia cada item. Clique em **Corrigir** para abri-lo e ajustar o que for preciso.
 2. Marque os que estão certos, ou use **Selecionar tudo**.

@@ -132,7 +132,7 @@ export default async function Home({
   const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
   const finance = member.finance.canRead && includesModule("financeiro");
   const showInventory = member.inventory.canRead && includesModule("inventario");
-  const showTasks = member.tasks.canRead;
+  const showTasks = member.can("acoes:ver");
   const showAssociateReview = includesModule("associados");
   const showEducationalAlerts = includesModule("educativos");
   const associatesFull = member.associates.canRead;
@@ -274,7 +274,7 @@ export default async function Home({
   const saturday = nextSaturday(today);
   const [{ pending: forecasts, saturday: saturdayAttendance }, bookingRequests] = await Promise.all([
     homeForecasts(db, groupId, member.associateId, today, saturday),
-    member.tasks.canReview ? pendingBookings(db, groupId, today) : { count: 0, day: null },
+    member.can("espacos:confirmar-reservas") ? pendingBookings(db, groupId, today) : { count: 0, day: null },
   ]);
   // só o que é meu: a lista completa abre com o mesmo recorte
   const mineFilter = tasks && tasks.prefs.scope !== "todas" ? "&minhas=1" : "";
@@ -578,7 +578,7 @@ export default async function Home({
   // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
   const destinations = [
     { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
-    member.tasks.canRead && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
+    member.can("acoes:ver") && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
     member.associates.canRead && { href: "/associados", label: "Associados", icon: IconUsers },
     member.associates.canRead && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
     member.associates.canRead && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },

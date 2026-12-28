@@ -1517,9 +1517,9 @@ export type Functions = {
   can_delete_attachment_object: { Args: { p_name: string }; Returns: boolean };
   can_edit_group: { Args: { requested_group_id: string }; Returns: boolean };
   can_edit_inventory: { Args: { p_group_id: string }; Returns: boolean };
+  can_import_tasks: { Args: { p_group_id: string }; Returns: boolean };
   can_manage_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_manage_inventory: { Args: { p_group_id: string }; Returns: boolean };
-  can_manage_tasks: { Args: { p_group_id: string }; Returns: boolean };
   can_read_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_read_attachment_object: { Args: { p_name: string }; Returns: boolean };
   can_read_audit: { Args: { p_group_id: string; p_module: string }; Returns: boolean };
@@ -1529,7 +1529,6 @@ export type Functions = {
   can_write_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_write_attachment_object: { Args: { p_name: string }; Returns: boolean };
   can_write_finance: { Args: { p_group_id: string }; Returns: boolean };
-  can_write_tasks: { Args: { p_group_id: string }; Returns: boolean };
   category_code_key: { Args: { p_code: string }; Returns: number[] };
   category_sells_items: { Args: { p_category_id: string }; Returns: boolean };
   category_snapshot: { Args: { p_category_id: string }; Returns: Json };
@@ -1883,7 +1882,7 @@ export type Functions = {
   tasks_my_associate: { Args: { p_group_id: string }; Returns: string };
   tasks_my_home_alert_modules: { Args: { p_group_id: string }; Returns: string[] };
   tasks_order: { Args: { p_group_id: string; p_kind: string; p_ids: string[] }; Returns: undefined };
-  tasks_require_manage: { Args: { p_group_id: string }; Returns: undefined };
+  tasks_require: { Args: { p_group_id: string; p_permission: string }; Returns: undefined };
   tasks_review: { Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] }; Returns: number };
   tasks_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
