@@ -19,7 +19,9 @@ import { locationOptions } from "@/lib/inventory/locations";
 import * as locations from "@/lib/server/inventory/locations";
 import * as families from "@/lib/server/inventory/families";
 import * as materials from "@/lib/server/inventory/materials";
-import { inventoryEditorOrError, inventoryReaderOrError, inventoryWriterOrError } from "@/lib/server/session";
+import type { Permission } from "@/lib/permissions";
+import { canOpenVariants, stockPermissions } from "@/lib/inventory/access";
+import { inventoryReaderOrError, memberOrError, permissionOrError } from "@/lib/server/session";
 
 // Validação dos formulários aqui; as escritas são as funções inventory_* (lib/server/inventory/materials.ts),
 // auditadas, e as do chefe ficam para revisar.
@@ -82,17 +84,27 @@ const entry = (data: FormData): EntryInput => ({
   notes: optional(data, "notes"),
 });
 
-/** Registra para chefe, gestor ou administrador e atualiza a lista, o material e o resumo. */
-function record(data: FormData, work: (db: Parameters<typeof materials.addLot>[0]) => Promise<string>) {
-  return runAction(inventoryWriterOrError, async ({ db }) => {
-    const message = await work(db);
-    const materialId = text(data, "materialId");
-    revalidatePath("/inventario/materiais");
-    if (materialId) revalidatePath(`/inventario/materiais/${materialId}`);
-    revalidatePath("/inventario");
-    return message;
-  });
+/** Registra no estoque (ou a venda, com `permission`) e atualiza a lista, o material e o resumo. */
+function record(
+  data: FormData,
+  work: (db: Parameters<typeof materials.addLot>[0]) => Promise<string>,
+  permission: Permission = "inventario:movimentar",
+) {
+  return runAction(
+    () => permissionOrError(permission),
+    async ({ db }) => {
+      const message = await work(db);
+      const materialId = text(data, "materialId");
+      revalidatePath("/inventario/materiais");
+      if (materialId) revalidatePath(`/inventario/materiais/${materialId}`);
+      revalidatePath("/inventario");
+      return message;
+    },
+  );
 }
+
+const materialsEditorOrError = () => permissionOrError("inventario:editar-materiais");
+const NO_MERGE = "Você não tem permissão para unificar materiais.";
 
 /** Peças de uma vez no cadastro (entram sem etiqueta). */
 const MAX_UNITS_ON_CREATE = 50;
@@ -116,7 +128,7 @@ function firstEntry(formData: FormData, tracking: Tracking) {
 
 /** Nome repetido: o material que já existe e se dá para unificar o que está sendo editado nele. */
 export type MaterialDuplicate = MergeCandidate & {
-  /** Editando (não cadastrando), mesmo controle e Editor do Inventário. */
+  /** Editando (não cadastrando), mesmo controle e quem configura o Inventário. */
   canMerge: boolean;
   /** Por que não dá para unificar, quando editando. */
   blocked?: string;
@@ -130,7 +142,7 @@ export type MaterialSaveResult = ActionResult & { duplicate?: MaterialDuplicate 
  */
 export async function saveMaterial(_previous: MaterialSaveResult, formData: FormData): Promise<MaterialSaveResult> {
   let savedId = "";
-  const result = await runAction(inventoryWriterOrError, async ({ db, groupId, inventory }) => {
+  const result = await runAction(materialsEditorOrError, async ({ db, groupId, can }) => {
     const tracking = oneOf<Tracking>(formData, "tracking", ["unit", "lot"]);
     if (!tracking) throw new InputError("Escolha se o material é controlado por peça ou por quantidade.", "tracking");
     const id = optionalId(formData, "id");
@@ -138,8 +150,8 @@ export async function saveMaterial(_previous: MaterialSaveResult, formData: Form
     if (twin) {
       const blocked = !id
         ? undefined
-        : !inventory.canReview
-          ? "Só um Editor do Inventário unifica materiais."
+        : !can("inventario:configurar")
+          ? NO_MERGE
           : twin.tracking !== tracking
             ? "Os dois têm controles diferentes (por peça e por quantidade): converta um deles antes."
             : undefined;
@@ -211,25 +223,29 @@ export async function addLot(_previous: ActionResult, formData: FormData) {
   });
 }
 
-/** Lojinha (021): "À venda" e preço do lote (campos só para o Editor; a função SQL confere de novo). */
+/** Lojinha (021): "À venda" e preço do lote (campos só para quem define preços; a função SQL confere de novo). */
 function sale(formData: FormData) {
   const forSale = formData.get("forSale") === "on";
   return { forSale, salePriceCents: forSale ? cents(formData, "salePrice") : null };
 }
 
-/** Lojinha (021, Editor): põe à venda, muda o preço ou tira da venda o lote inteiro ou parte dele. */
+/** Lojinha (021): põe à venda, muda o preço ou tira da venda o lote inteiro ou parte dele. */
 export async function setLotSale(_previous: ActionResult, formData: FormData) {
-  return record(formData, async (db) => {
-    const { forSale, salePriceCents } = sale(formData);
-    await materials.setLotSale(
-      db,
-      id(formData, "lotId"),
-      forSale,
-      salePriceCents,
-      integer(formData, "quantity", "a quantidade"),
-    );
-    return forSale ? "Lote à venda na Lojinha." : "Lote retirado da venda.";
-  });
+  return record(
+    formData,
+    async (db) => {
+      const { forSale, salePriceCents } = sale(formData);
+      await materials.setLotSale(
+        db,
+        id(formData, "lotId"),
+        forSale,
+        salePriceCents,
+        integer(formData, "quantity", "a quantidade"),
+      );
+      return forSale ? "Lote à venda na Lojinha." : "Lote retirado da venda.";
+    },
+    "lojinha:definir-precos",
+  );
 }
 
 export async function addUnit(_previous: ActionResult, formData: FormData) {
@@ -309,15 +325,26 @@ export async function adjustLot(_previous: ActionResult, formData: FormData) {
   });
 }
 
+/** Permissão de cada ação em massa; `inventory_bulk` confere a mesma. */
+const BULK_PERMISSION: Record<BulkAction, Permission> = {
+  transferir: "inventario:movimentar",
+  condicao: "inventario:movimentar",
+  baixa: "inventario:movimentar",
+  familia: "inventario:editar-materiais",
+  consumivel: "inventario:editar-materiais",
+  venda: "lojinha:definir-precos",
+};
+
 /**
  * Edição em massa da lista de Materiais. `targets`: JSON com as linhas `"material|divisão"` (divisão vazia = sem
  * estoque). Ações de estoque (transferir, condição, baixa) mexem em tudo o que o material tem naquela divisão;
  * família e consumível valem para o material inteiro.
  */
 export async function bulkEdit(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  return runAction(inventoryWriterOrError, async ({ db, groupId }) => {
+  return runAction(memberOrError, async ({ db, groupId, can }) => {
     const action = oneOf<BulkAction>(formData, "action", [...BULK_ACTIONS]);
     if (!action) throw new InputError("Escolha a ação.");
+    if (!can(BULK_PERMISSION[action])) throw new InputError("Você não tem permissão para esta alteração.");
     let keys: unknown;
     try {
       keys = JSON.parse(text(formData, "targets") || "[]");
@@ -399,7 +426,8 @@ export async function loadMaterialSheet(materialId: string) {
   if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId)) {
     return { error: "Registro inválido. Recarregue a página." } as const;
   }
-  const { db, groupId, inventory } = member;
+  const { db, groupId } = member;
+  const can = stockPermissions(member);
   const material = await materials.get(db, groupId, materialId);
   if (!material) return { error: "Material não encontrado." } as const;
   const isLot = material.tracking === "lot";
@@ -407,8 +435,8 @@ export async function loadMaterialSheet(materialId: string) {
     locations.listPaths(db, groupId),
     isLot ? materials.lots(db, materialId) : [],
     isLot ? [] : materials.units(db, materialId),
-    inventory.canWrite ? materials.getForEdit(db, groupId, materialId) : null,
-    !isLot && material.family_id && inventory.canWrite ? materials.nextTag(db, material.family_id) : null,
+    can.edit ? materials.getForEdit(db, groupId, materialId) : null,
+    !isLot && material.family_id && can.move ? materials.nextTag(db, material.family_id) : null,
   ]);
   const pathOf = new Map(paths.map((row) => [row.id, row.path]));
   const withPath = <T extends { location_id: string }>(rows: T[]) =>
@@ -420,8 +448,7 @@ export async function loadMaterialSheet(materialId: string) {
     lots: withPath(lots),
     units: withPath(units),
     locations: locationOptions(paths),
-    canWrite: inventory.canWrite,
-    canReview: inventory.canReview,
+    can,
     nextTag,
     edit: edit && { ...edit, families: await families.listOptions(db, groupId, edit.material.family_id) },
   };
@@ -431,14 +458,11 @@ export async function loadMaterialSheet(materialId: string) {
  * Unifica `dropId` em `keepId`: lotes, peças, contagens e histórico passam como estão; `dropId` é excluído.
  * Devolve o endereço do material que fica, para onde a tela vai.
  */
-export async function mergeMaterials(
-  keepId: string,
-  dropId: string,
-): Promise<ActionResult & { href?: string }> {
+export async function mergeMaterials(keepId: string, dropId: string): Promise<ActionResult & { href?: string }> {
   const uuid = /^[0-9a-f-]{36}$/i;
   // runAction devolve o objeto de `work` como está (com o `href`)
   return runAction(
-    () => inventoryEditorOrError("Só Editores do Inventário unificam materiais."),
+    () => permissionOrError("inventario:configurar", NO_MERGE),
     async ({ db }) => {
       if (!uuid.test(keepId) || !uuid.test(dropId)) throw new InputError("Registro inválido. Recarregue a página.");
       const name = await materials.merge(db, keepId, dropId);
@@ -453,7 +477,7 @@ export async function mergeMaterials(
 /** Ações em lote: os materiais marcados (`materials`, JSON) passam para `keepId`, com lotes e peças como estão. */
 export async function bulkMergeMaterials(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => inventoryEditorOrError("Só Editores do Inventário unificam materiais."),
+    () => permissionOrError("inventario:configurar", NO_MERGE),
     async ({ db }) => {
       const uuid = /^[0-9a-f-]{36}$/i;
       const keepId = text(formData, "keepId");
@@ -478,30 +502,34 @@ export async function bulkMergeMaterials(_previous: ActionResult, formData: Form
 }
 
 export async function convertMaterialToUnits(_previous: ActionResult, formData: FormData) {
-  return record(formData, async (db) => {
-    const materialId = id(formData, "materialId");
-    const expected: Record<string, [string, number]> = Object.fromEntries(
-      formData.getAll("lot").map((value) => {
-        const [lotId, locationId, quantity, extra] = String(value).split("|");
-        const uuid = /^[0-9a-f-]{36}$/i;
-        const count = Number(quantity);
-        if (
-          extra !== undefined ||
-          !uuid.test(lotId) ||
-          !uuid.test(locationId) ||
-          !Number.isSafeInteger(count) ||
-          count <= 0
-        ) {
-          throw new InputError("Conferência inválida. Reabra a ficha e tente novamente.");
-        }
-        return [lotId, [locationId, count]];
-      }),
-    );
-    const converted = await materials.convertToUnits(db, materialId, expected);
-    return converted === 1
-      ? "Material convertido. 1 peça criada."
-      : `Material convertido. ${converted ?? 0} peças criadas.`;
-  });
+  return record(
+    formData,
+    async (db) => {
+      const materialId = id(formData, "materialId");
+      const expected: Record<string, [string, number]> = Object.fromEntries(
+        formData.getAll("lot").map((value) => {
+          const [lotId, locationId, quantity, extra] = String(value).split("|");
+          const uuid = /^[0-9a-f-]{36}$/i;
+          const count = Number(quantity);
+          if (
+            extra !== undefined ||
+            !uuid.test(lotId) ||
+            !uuid.test(locationId) ||
+            !Number.isSafeInteger(count) ||
+            count <= 0
+          ) {
+            throw new InputError("Conferência inválida. Reabra a ficha e tente novamente.");
+          }
+          return [lotId, [locationId, count]];
+        }),
+      );
+      const converted = await materials.convertToUnits(db, materialId, expected);
+      return converted === 1
+        ? "Material convertido. 1 peça criada."
+        : `Material convertido. ${converted ?? 0} peças criadas.`;
+    },
+    "inventario:editar-materiais",
+  );
 }
 
 export async function writeOffLot(_previous: ActionResult, formData: FormData) {
@@ -549,10 +577,10 @@ export async function updateUnit(_previous: ActionResult, formData: FormData) {
   });
 }
 
-/** Ordem dos materiais de uma divisão (tela Ordenar): a lista inteira, na ordem da tela. Só Editor. */
+/** Ordem dos materiais de uma divisão (tela Ordenar): a lista inteira, na ordem da tela. */
 export async function orderMaterials(locationId: string, materialIds: string[]): Promise<ActionResult> {
   return runAction(
-    () => inventoryEditorOrError("Só Editores do Inventário ordenam os materiais."),
+    () => permissionOrError("inventario:configurar", "Você não tem permissão para ordenar os materiais."),
     async ({ db }) => {
       const uuid = /^[0-9a-f-]{36}$/i;
       if (!uuid.test(locationId) || !materialIds.every((value) => uuid.test(value)))
@@ -564,9 +592,16 @@ export async function orderMaterials(locationId: string, materialIds: string[]):
   );
 }
 
+/** Lojinha do material: quem ordena as variações ou define preços; `inventory_save_variants` confere cada parte. */
+async function variantsEditorOrError() {
+  const member = await memberOrError();
+  if ("error" in member || canOpenVariants(stockPermissions(member))) return member;
+  return { error: "Você não tem permissão para mudar a Lojinha." };
+}
+
 /** Linhas do diálogo Lojinha do material: variações com saldo ou com posição gravada, na ordem atual. */
 export async function loadVariants(materialId: string): Promise<{ rows: VariantRow[] } | { error: string }> {
-  const member = await inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha.");
+  const member = await variantsEditorOrError();
   if ("error" in member) return { error: member.error };
   if (typeof materialId !== "string" || !/^[0-9a-f-]{36}$/i.test(materialId))
     return { error: "Registro inválido. Recarregue a página." };
@@ -579,24 +614,21 @@ export async function loadVariants(materialId: string): Promise<{ rows: VariantR
 
 /** Ordem das variações e venda das mexidas, de uma vez (diálogo Lojinha). */
 export async function saveVariants(materialId: string, items: VariantSave[]): Promise<ActionResult> {
-  return runAction(
-    () => inventoryEditorOrError("Só Editores do Inventário mudam a Lojinha."),
-    async ({ db }) => {
-      if (!/^[0-9a-f-]{36}$/i.test(materialId) || !Array.isArray(items) || items.length > 200)
-        throw new InputError("Registro inválido. Recarregue a página.");
-      const clean = items.map((item) => {
-        const variant = typeof item?.variant === "string" ? item.variant.trim() || null : null;
-        const forSale = typeof item?.forSale === "boolean" ? item.forSale : null;
-        const priceCents =
-          forSale && Number.isSafeInteger(item.priceCents) && (item.priceCents as number) >= 0 ? item.priceCents : null;
-        if (forSale && priceCents === null)
-          throw new InputError(`Informe o preço de venda de ${variant ?? "Sem variação"}.`);
-        return { variant, forSale, priceCents };
-      });
-      await materials.saveVariants(db, materialId, clean);
-      revalidatePath("/inventario/materiais");
-      revalidatePath(`/inventario/materiais/${materialId}`);
-      return "Lojinha salva.";
-    },
-  );
+  return runAction(variantsEditorOrError, async ({ db }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(materialId) || !Array.isArray(items) || items.length > 200)
+      throw new InputError("Registro inválido. Recarregue a página.");
+    const clean = items.map((item) => {
+      const variant = typeof item?.variant === "string" ? item.variant.trim() || null : null;
+      const forSale = typeof item?.forSale === "boolean" ? item.forSale : null;
+      const priceCents =
+        forSale && Number.isSafeInteger(item.priceCents) && (item.priceCents as number) >= 0 ? item.priceCents : null;
+      if (forSale && priceCents === null)
+        throw new InputError(`Informe o preço de venda de ${variant ?? "Sem variação"}.`);
+      return { variant, forSale, priceCents };
+    });
+    await materials.saveVariants(db, materialId, clean);
+    revalidatePath("/inventario/materiais");
+    revalidatePath(`/inventario/materiais/${materialId}`);
+    return "Lojinha salva.";
+  });
 }

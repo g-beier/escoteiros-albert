@@ -24,6 +24,7 @@ import {
   type MovementKind,
   type ReviewStatus,
 } from "@/lib/inventory/vocabulary";
+import { canUndoMovement } from "@/lib/inventory/access";
 import * as locations from "@/lib/server/inventory/locations";
 import * as movements from "@/lib/server/inventory/movements";
 import { pageSession } from "@/lib/server/session";
@@ -63,7 +64,8 @@ export default async function Movements({
   ]);
   const onlyReview = filters.revisao === "para_revisar";
   const pathOf = new Map(paths.map((p) => [p.id, p.path]));
-  const canReview = member.inventory.canReview;
+  const canReview = member.can("inventario:revisar-movimentacoes");
+  const canUndo = canUndoMovement(member);
   const toReview = canReview ? rows.filter((m) => m.review_status === "para_revisar").map((m) => m.id) : [];
   const dash = <span className="text-muted-foreground">—</span>;
 
@@ -74,7 +76,7 @@ export default async function Movements({
         <PageHeader
           title="Movimentações"
           crumbs={[{ label: "Inventário", href: "/inventario" }, { label: "Movimentações" }]}
-          description="Toda mudança no inventário: entradas, transferências, condição, ajustes, baixas e edições. O que um Colaborador registra e tudo o que vem do registro rápido fica para revisar. Se algo estiver errado, corrija no material e marque como revisado com uma nota."
+          description="Toda mudança no inventário: entradas, transferências, condição, ajustes, baixas e edições. O que registra quem não pode revisar e tudo o que vem do registro rápido fica para revisar. Se algo estiver errado, corrija no material e marque como revisado com uma nota."
         >
           <MovementFilters
             kinds={KINDS.map((kind) => ({ value: kind, label: MOVEMENT_LABELS[kind] }))}
@@ -230,10 +232,11 @@ export default async function Movements({
                                 <Link href={`/inventario/materiais/${m.material_id}`} className="text-xs text-primary">
                                   Corrigir
                                 </Link>
-                                {(m.kind === "ajuste" ||
-                                  (m.unit_id && (m.kind === "condicao" || m.kind === "transferencia"))) && (
-                                  <UndoReview area="inventory" id={String(m.id)} />
-                                )}
+                                {canUndo &&
+                                  (m.kind === "ajuste" ||
+                                    (m.unit_id && (m.kind === "condicao" || m.kind === "transferencia"))) && (
+                                    <UndoReview area="inventory" id={String(m.id)} />
+                                  )}
                               </div>
                             )}
                           </TableCell>

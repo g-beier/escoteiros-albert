@@ -20,7 +20,7 @@ A **divisão** indica onde o material está guardado. Uma divisão pode conter s
 
 ## Movimentações e conferência
 
-As **movimentações** registram o que aconteceu com o patrimônio. Uma entrada acrescenta peças ou unidades. Uma transferência muda o local. Uma baixa registra uma saída definitiva e preserva o motivo, como consumo, perda ou descarte. A correção de contagem ajusta um saldo registrado incorretamente. Os registros de colaboradores e os feitos pelo registro rápido ficam **Para revisar**.
+As **movimentações** registram o que aconteceu com o patrimônio. Uma entrada acrescenta peças ou unidades. Uma transferência muda o local. Uma baixa registra uma saída definitiva e preserva o motivo, como consumo, perda ou descarte. A correção de contagem ajusta um saldo registrado incorretamente. Os registros de quem não revisa e os feitos pelo registro rápido ficam **Para revisar**.
 
 ## Lojinha e Financeiro
 
@@ -32,11 +32,11 @@ O Inventário indica quais lotes estão à venda e o preço de cada um. O Financ
 2. [Registre retiradas, baixas e correções](registrar-saida-de-material.md) conforme o que aconteceu com o material.
 3. [Registre vendas da Lojinha](registrar-venda-da-lojinha.md) para acompanhar o fluxo entre o Inventário e o Financeiro.
 4. [Confira o estoque](conferir-o-estoque.md) com a folha impressa e registre as diferenças.
-5. [Revise as movimentações](revisar-as-movimentacoes.md) feitas por Colaboradores ou pelo celular.
+5. [Revise as movimentações](revisar-as-movimentacoes.md) feitas por outras pessoas ou pelo celular.
 6. [Organize divisões e materiais](organizar-divisoes-e-materiais.md) para a lista seguir a arrumação da sede.
 
 ## Onde consultar o Inventário
 
 - [**Materiais**](/inventario/materiais) é o ponto de partida para localizar um item, consultar peças e lotes por divisão e imprimir a folha de conferência.
 - [**Movimentações**](/inventario/movimentacoes) reúne o histórico das alterações e permite filtrar os registros por tipo ou situação de revisão.
-- [**Configurações**](/inventario/configuracoes) reúne as divisões e subdivisões onde o patrimônio fica guardado e as famílias usadas na identificação dos materiais.
+- [**Configurações**](/inventario/configuracoes), para quem tem a permissão **Configurar**, reúne as divisões e subdivisões onde o patrimônio fica guardado e as famílias usadas na identificação dos materiais.

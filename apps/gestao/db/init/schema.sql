@@ -1983,27 +1983,15 @@ $$;
 
 
 --
--- Name: can_edit_inventory(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: can_import_inventory(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.can_edit_inventory(p_group_id uuid) RETURNS boolean
+CREATE FUNCTION public.can_import_inventory(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.inventory_role_of(p_group_id) >= 'contributor';
-$$;
-
-
-
---
--- Name: can_manage_inventory(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_manage_inventory(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select public.inventory_role_of(p_group_id) >= 'editor';
+  select bool_and(public.has_permission(p_group_id, code)) from unnest(array['inventario:editar-materiais',
+    'inventario:revisar-movimentacoes', 'inventario:configurar', 'lojinha:definir-precos']) code;
 $$;
 
 
@@ -2094,18 +2082,19 @@ CREATE FUNCTION public.can_read_audit(p_group_id uuid, p_module text) RETURNS bo
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select case p_module
+  select public.has_permission(p_group_id, 'historico:ver') and case p_module
     when 'financeiro' then (public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') or public.has_permission(p_group_id, 'financeiro:configurar'))
       -- a auditoria do módulo traz lançamentos, mensalidades e dívidas com nome
       and public.can_read_finance(p_group_id) and public.has_permission(p_group_id, 'mensalidades:ver')
       and public.has_permission(p_group_id, 'dividas:ver-nomes')
-    when 'inventario' then public.can_manage_inventory(p_group_id)
+    when 'inventario' then public.can_read_inventory(p_group_id)
+      and (public.has_permission(p_group_id, 'inventario:revisar-movimentacoes') or public.has_permission(p_group_id, 'inventario:configurar'))
     when 'associados' then (public.has_permission(p_group_id, 'associados:revisar-cadastro') or public.has_permission(p_group_id, 'associados:configurar'))
       -- a auditoria do módulo traz fichas, Controle de dados, frequência e formação com nome
       and public.can_read_associates(p_group_id) and public.has_permission(p_group_id, 'controle:ver')
       and public.has_permission(p_group_id, 'frequencia:ver') and public.has_permission(p_group_id, 'formacao:ver')
     when 'acoes' then (public.has_permission(p_group_id, 'acoes:revisar-acoes') or public.has_permission(p_group_id, 'acoes:configurar'))
-    else public.is_any_module_admin(p_group_id)
+    else public.has_permission(p_group_id, 'usuarios:gerenciar')
   end;
 $$;
 
@@ -2130,7 +2119,7 @@ CREATE FUNCTION public.can_read_inventory(p_group_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select public.inventory_role_of(p_group_id) >= 'viewer';
+  select public.has_permission(p_group_id, 'inventario:ver');
 $$;
 
 
@@ -2320,8 +2309,8 @@ CREATE FUNCTION public.client_submission_allowed(p_group_id uuid, p_kind text) R
     AS $$
   select case p_kind
     when 'lancamento' then public.has_permission(p_group_id, 'financeiro:lancar')
-    when 'retirada' then public.can_edit_inventory(p_group_id)
-    when 'material' then public.can_edit_inventory(p_group_id)
+    when 'retirada' then public.has_permission(p_group_id, 'inventario:movimentar')
+    when 'material' then public.has_permission(p_group_id, 'inventario:editar-materiais')
     when 'associado' then public.has_permission(p_group_id, 'associados:editar-cadastro')
     else false end;
 $$;
@@ -5551,7 +5540,7 @@ declare
   loc_id uuid;
   created int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  if not public.can_import_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
   perform public.import_inventory_wipe(p_group_id);
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
@@ -5587,7 +5576,7 @@ declare
   r jsonb;
   created int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  if not public.can_import_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
   perform public.import_inventory_wipe(p_group_id);
   for r in select value from jsonb_array_elements(p_rows) loop
     begin
@@ -5658,7 +5647,7 @@ declare
   lots int := 0;
   counts int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  if not public.can_import_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
   perform public.import_inventory_wipe(p_group_id);
   perform set_config('inventory.channel', 'importacao', true);
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -5746,7 +5735,7 @@ declare
   inactive uuid[] := '{}';
   units int := 0;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
+  if not public.can_import_inventory(p_group_id) then raise exception 'sem_permissao_para_importar_no_inventario'; end if;
   perform public.import_inventory_wipe(p_group_id);
   perform set_config('inventory.channel', 'importacao', true);
   for r in select value from jsonb_array_elements(p_rows) loop
@@ -7090,11 +7079,11 @@ declare m public.inventory_materials; target public.inventory_lots; result uuid;
   sale boolean := coalesce(p_for_sale, false); price bigint := case when coalesce(p_for_sale, false) then p_sale_price_cents end;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if m.id is null or not public.has_permission(m.group_id, 'inventario:movimentar') then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
   if m.tracking <> 'lot' then raise exception 'este_material_e_controlado_por_peca_cadastre_as_pecas'; end if;
   if p_quantity is null or p_quantity <= 0 then raise exception 'a_quantidade_deve_ser_positiva'; end if;
   if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
-  if sale and not public.can_manage_inventory(m.group_id) then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
+  if sale and not public.has_permission(m.group_id, 'lojinha:definir-precos') then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
   if price is not null and price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
   perform public.inventory_check_location(m.group_id, p_location_id);
   target := public.inventory_matching_lot(m.id, p_location_id, p_condition, p_expires_on, p_variant, null, sale, price);
@@ -7131,7 +7120,7 @@ CREATE FUNCTION public.inventory_add_unit(p_material_id uuid, p_location_id uuid
 declare m public.inventory_materials; new_id uuid; clean_tag text;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_edit_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if m.id is null or not public.has_permission(m.group_id, 'inventario:movimentar') then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
   if m.tracking <> 'unit' then raise exception 'este_material_e_controlado_por_quantidade_cadastre_um_lote'; end if;
   if p_unit_value_cents is not null and p_unit_value_cents < 0 then raise exception 'o_valor_nao_pode_ser_negativo'; end if;
   perform public.inventory_check_location(m.group_id, p_location_id);
@@ -7187,7 +7176,8 @@ declare
   family public.inventory_families;
   done uuid[] := '{}';
 begin
-  if not public.can_edit_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_o_inventario'; end if;
+  if not public.has_permission(p_group_id, case when p_action in ('familia', 'consumivel') then 'inventario:editar-materiais'
+    when p_action = 'venda' then 'lojinha:definir-precos' else 'inventario:movimentar' end) then raise exception 'sem_permissao_para_alterar_o_inventario'; end if;
   if p_action not in ('transferir', 'condicao', 'baixa', 'familia', 'consumivel', 'venda') then raise exception '%', public.err('acao_desconhecida', jsonb_build_array(p_action)); end if;
   if jsonb_typeof(p_targets) <> 'array' or jsonb_array_length(p_targets) = 0 then raise exception 'selecione_pelo_menos_um_material'; end if;
   if jsonb_array_length(p_targets) > 1000 then raise exception 'selecione_ate_1000_linhas_de_cada_vez'; end if;
@@ -7374,7 +7364,7 @@ CREATE FUNCTION public.inventory_lock_lot(p_lot_id uuid) RETURNS public.inventor
 declare lot public.inventory_lots;
 begin
   select * into lot from public.inventory_lots where id = p_lot_id for update;
-  if lot.id is null or not public.can_edit_inventory(lot.group_id) then raise exception 'lote_nao_encontrado_ou_sem_permissao'; end if;
+  if lot.id is null or not public.has_permission(lot.group_id, 'inventario:movimentar') then raise exception 'lote_nao_encontrado_ou_sem_permissao'; end if;
   return lot;
 end;
 $$;
@@ -7425,7 +7415,7 @@ CREATE FUNCTION public.inventory_lock_unit(p_unit_id uuid) RETURNS public.invent
 declare unit public.inventory_units;
 begin
   select * into unit from public.inventory_units where id = p_unit_id for update;
-  if unit.id is null or not public.can_edit_inventory(unit.group_id) then raise exception 'peca_nao_encontrada_ou_sem_permissao'; end if;
+  if unit.id is null or not public.has_permission(unit.group_id, 'inventario:movimentar') then raise exception 'peca_nao_encontrada_ou_sem_permissao'; end if;
   if unit.written_off_at is not null then raise exception 'esta_peca_ja_foi_baixada'; end if;
   return unit;
 end;
@@ -7444,7 +7434,7 @@ declare
   new_id bigint;
   source text := case current_setting('inventory.channel', true)
     when 'rapido' then 'rapido' when 'importacao' then 'importacao' when 'financeiro' then 'financeiro' else 'web' end;
-  reviewed boolean := source <> 'rapido' and public.can_manage_inventory(p_group_id);
+  reviewed boolean := source <> 'rapido' and public.has_permission(p_group_id, 'inventario:revisar-movimentacoes');
 begin
   insert into public.inventory_movements(group_id, kind, material_id, lot_id, unit_id, quantity, from_location_id, to_location_id,
     from_condition, to_condition, write_off_reason, notes, details, review_status, reviewed_by, reviewed_at, created_by, channel)
@@ -7481,7 +7471,7 @@ begin
   select * into keep from public.inventory_materials where id = p_keep;
   select * into dropped from public.inventory_materials where id = p_drop;
   if keep.id is null or dropped.id is null or keep.group_id <> dropped.group_id then raise exception 'material_nao_encontrado'; end if;
-  if not public.can_manage_inventory(keep.group_id) then raise exception 'sem_permissao_para_unificar_materiais'; end if;
+  if not public.has_permission(keep.group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_unificar_materiais'; end if;
   if keep.tracking <> dropped.tracking then raise exception 'unifique_materiais_com_o_mesmo_controle'; end if;
 
   update public.inventory_counts k set quantity = k.quantity + d.quantity,
@@ -7620,7 +7610,7 @@ CREATE FUNCTION public.inventory_order_materials(p_location_id uuid, p_material_
 declare loc public.inventory_locations; ids uuid[] := coalesce(p_material_ids, '{}'); before_ids uuid[];
 begin
   select * into loc from public.inventory_locations where id = p_location_id;
-  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
+  if loc.id is null or not public.has_permission(loc.group_id, 'inventario:configurar') then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
   if cardinality(ids) > 1000 then raise exception 'no_maximo_1000_materiais_por_divisao'; end if;
   if array_position(ids, null) is not null then raise exception 'material_invalido'; end if;
   if (select count(distinct x) from unnest(ids) x) <> cardinality(ids) then raise exception 'material_repetido_na_ordem'; end if;
@@ -7654,7 +7644,7 @@ CREATE FUNCTION public.inventory_place_location(p_id uuid, p_target uuid, p_plac
 declare loc public.inventory_locations; target public.inventory_locations; new_parent uuid; ids uuid[]; idx integer;
 begin
   select * into loc from public.inventory_locations where id = p_id;
-  if loc.id is null or not public.can_manage_inventory(loc.group_id) then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
+  if loc.id is null or not public.has_permission(loc.group_id, 'inventario:configurar') then raise exception 'divisao_nao_encontrada_ou_sem_permissao'; end if;
   select * into target from public.inventory_locations where id = p_target and group_id = loc.group_id;
   if target.id is null then raise exception 'divisao_de_destino_nao_encontrada'; end if;
   if p_place not in ('before', 'after', 'inside') then raise exception 'solte_antes_depois_ou_dentro_de_uma_divisao'; end if;
@@ -7757,7 +7747,7 @@ CREATE FUNCTION public.inventory_record_count(p_material_id uuid, p_location_id 
 declare m public.inventory_materials; result uuid; previous integer;
 begin
   select * into m from public.inventory_materials where id = p_material_id;
-  if m.id is null or not public.can_manage_inventory(m.group_id) then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
+  if m.id is null or not public.has_permission(m.group_id, 'inventario:configurar') then raise exception 'material_nao_encontrado_ou_sem_permissao'; end if;
   if p_year is null or p_year not between 2000 and 2100 then raise exception 'ano_invalido'; end if;
   if p_quantity is null or p_quantity < 0 then raise exception 'informe_a_quantidade_contada'; end if;
   if not exists (select 1 from public.inventory_locations where id = p_location_id and group_id = m.group_id) then raise exception 'divisao_nao_encontrada'; end if;
@@ -7785,7 +7775,7 @@ CREATE FUNCTION public.inventory_review_movements(p_group_id uuid, p_ids bigint[
     AS $$
 declare note text := app_private.clean_multiline_text(p_notes); marked integer;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'apenas_o_gestor_do_inventario_revisa_movimentos'; end if;
+  if not public.has_permission(p_group_id, 'inventario:revisar-movimentacoes') then raise exception 'apenas_o_gestor_do_inventario_revisa_movimentos'; end if;
   if p_ids is null or cardinality(p_ids) = 0 then raise exception 'escolha_os_movimentos_a_revisar'; end if;
   if char_length(note) > 500 then raise exception 'nota_muito_longa_maximo_500_caracteres'; end if;
   with done as (
@@ -7827,7 +7817,7 @@ CREATE FUNCTION public.inventory_save_family(p_group_id uuid, p_id uuid, p_name 
     AS $_$
 declare clean_name text := public.inventory_clean(p_name); clean_code text := public.inventory_clean(p_code); result uuid := p_id;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_familias'; end if;
+  if not public.has_permission(p_group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_alterar_familias'; end if;
   if clean_name is null or char_length(clean_name) not between 2 and 80 then raise exception 'informe_um_nome_de_familia_com_2_a_80_caracteres'; end if;
   if clean_code is not null and clean_code !~ '^[0-9]{3}$' then raise exception 'o_codigo_da_familia_tem_3_digitos_ex_001'; end if;
   if exists (select 1 from public.inventory_families where group_id = p_group_id and lower(name) = lower(clean_name) and id is distinct from p_id) then
@@ -7864,7 +7854,7 @@ CREATE FUNCTION public.inventory_save_location(p_group_id uuid, p_id uuid, p_par
     AS $$
 declare clean_name text := public.inventory_clean(p_name); result uuid := p_id; old_parent uuid;
 begin
-  if not public.can_manage_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if not public.has_permission(p_group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
   if clean_name is null or char_length(clean_name) > 80 then raise exception 'informe_um_nome_de_divisao_com_ate_80_caracteres'; end if;
   if p_parent_id is not null and not exists (select 1 from public.inventory_locations where id = p_parent_id and group_id = p_group_id) then
     raise exception 'divisao_superior_nao_encontrada';
@@ -7910,7 +7900,7 @@ CREATE FUNCTION public.inventory_save_material(p_group_id uuid, p_id uuid, p_fam
     AS $$
 declare clean_name text := public.inventory_clean(p_name); result uuid := p_id; old public.inventory_materials;
 begin
-  if not public.can_edit_inventory(p_group_id) then raise exception 'sem_permissao_para_alterar_materiais'; end if;
+  if not public.has_permission(p_group_id, 'inventario:editar-materiais') then raise exception 'sem_permissao_para_alterar_materiais'; end if;
   if clean_name is null or char_length(clean_name) not between 2 and 120 then raise exception 'informe_um_nome_de_material_com_2_a_120_caracteres'; end if;
   if p_tracking is null then raise exception 'escolha_se_o_material_e_controlado_por_peca_ou_por'; end if;
   if coalesce(p_consumable, false) and p_tracking <> 'lot' then raise exception 'consumivel_e_controlado_por_quantidade'; end if;
@@ -7970,7 +7960,7 @@ declare
   ordered boolean := false;
 begin
   select * into mat from public.inventory_materials where id = p_material_id;
-  if mat.id is null or not public.can_manage_inventory(mat.group_id) then
+  if mat.id is null or not (public.has_permission(mat.group_id, 'inventario:configurar') or public.has_permission(mat.group_id, 'lojinha:definir-precos')) then
     raise exception 'material_nao_encontrado_ou_sem_permissao';
   end if;
   if jsonb_typeof(p_variants) is distinct from 'array' then raise exception 'variacoes_invalidas'; end if;
@@ -7991,7 +7981,8 @@ begin
 
   select coalesce(array_agg(variant order by position, variant), '{}') into before_names
   from public.inventory_material_variants where material_id = mat.id;
-  if before_names <> names then
+  -- a ordem é de quem configura; quem só define preços salva a venda sem mexer nela
+  if before_names <> names and public.has_permission(mat.group_id, 'inventario:configurar') then
     delete from public.inventory_material_variants where material_id = mat.id and not (variant = any(names));
     insert into public.inventory_material_variants(group_id, material_id, variant, position)
     select mat.group_id, mat.id, o.n, o.ord - 1 from unnest(names) with ordinality as o(n, ord)
@@ -8074,13 +8065,17 @@ CREATE FUNCTION public.inventory_set_lot_sale(p_lot_id uuid, p_for_sale boolean,
     SET search_path TO ''
     AS $$
 declare
-  lot public.inventory_lots := public.inventory_lock_lot(p_lot_id);
-  qty integer := coalesce(p_quantity, lot.quantity);
+  lot public.inventory_lots;
+  qty integer;
   sale boolean := coalesce(p_for_sale, false);
   price bigint := case when coalesce(p_for_sale, false) then p_sale_price_cents end;
   target uuid;
 begin
-  if not public.can_manage_inventory(lot.group_id) then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
+  -- sem inventory_lock_lot: quem define preços não precisa movimentar
+  select * into lot from public.inventory_lots where id = p_lot_id for update;
+  if lot.id is null or not public.can_read_inventory(lot.group_id) then raise exception 'lote_nao_encontrado_ou_sem_permissao'; end if;
+  qty := coalesce(p_quantity, lot.quantity);
+  if not public.has_permission(lot.group_id, 'lojinha:definir-precos') then raise exception 'so_o_editor_do_inventario_poe_lotes_a_venda'; end if;
   if price is not null and price < 0 then raise exception 'o_preco_de_venda_nao_pode_ser_negativo'; end if;
   if lot.for_sale = sale and lot.sale_price_cents is not distinct from price then raise exception 'o_lote_ja_esta_assim'; end if;
   if qty <= 0 or qty > lot.quantity then raise exception '%', public.err('quantidade_invalida_o_lote_tem', jsonb_build_array(lot.quantity)); end if;
@@ -8123,7 +8118,7 @@ declare loc public.inventory_locations; clean text := nullif(trim(coalesce(p_col
 begin
   select * into loc from public.inventory_locations where id = p_id for update;
   if loc.id is null then raise exception 'divisao_nao_encontrada'; end if;
-  if not public.can_manage_inventory(loc.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if not public.has_permission(loc.group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
   if clean is not null and clean <> all (array['azul', 'lilas', 'areia', 'laranja', 'amarelo', 'verde', 'grena', 'vermelho', 'cinza']) then
     raise exception 'cor_de_divisao_invalida';
   end if;
@@ -8236,7 +8231,8 @@ declare
   lot public.inventory_lots;
 begin
   select * into m from public.inventory_movements where id = p_id for update;
-  if not found or not public.can_manage_inventory(m.group_id) or m.review_status <> 'para_revisar' then
+  if not found or not public.has_permission(m.group_id, 'inventario:revisar-movimentacoes')
+    or not public.has_permission(m.group_id, 'inventario:movimentar') or m.review_status <> 'para_revisar' then
     raise exception 'movimentacao_fora_da_revisao_ou_sem_permissao';
   end if;
   if reason is null or char_length(reason) > 400 then raise exception 'informe_o_motivo_com_ate_400_caracteres'; end if;
@@ -22384,22 +22380,6 @@ GRANT ALL ON FUNCTION public.can_delete_attachment_object(p_name text) TO authen
 
 
 --
--- Name: FUNCTION can_edit_inventory(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_edit_inventory(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_edit_inventory(p_group_id uuid) TO authenticated;
-
-
---
--- Name: FUNCTION can_manage_inventory(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.can_manage_inventory(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_manage_inventory(p_group_id uuid) TO authenticated;
-
-
---
 -- Name: FUNCTION can_import_tasks(p_group_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -22421,6 +22401,14 @@ GRANT ALL ON FUNCTION public.can_read_associates(p_group_id uuid) TO authenticat
 
 REVOKE ALL ON FUNCTION public.can_read_attachment_object(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_read_attachment_object(p_name text) TO authenticated;
+
+
+--
+-- Name: FUNCTION can_import_inventory(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.can_import_inventory(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_import_inventory(p_group_id uuid) TO authenticated;
 
 
 --
@@ -26555,7 +26543,7 @@ declare location public.inventory_locations%rowtype; location_path text;
 begin
   select * into location from public.inventory_locations where id = p_location_id for update;
   if location.id is null then raise exception 'divisao_nao_encontrada'; end if;
-  if not public.can_manage_inventory(location.group_id) then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
+  if not public.has_permission(location.group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_alterar_divisoes'; end if;
   if exists (select 1 from public.inventory_locations where parent_id = location.id) then
     raise exception 'divisao_com_subdivisoes_nao_pode_ser_excluida';
   end if;
@@ -26590,7 +26578,7 @@ declare family public.inventory_families%rowtype;
 begin
   select * into family from public.inventory_families where id = p_family_id for update;
   if family.id is null then raise exception 'familia_nao_encontrada'; end if;
-  if not public.can_manage_inventory(family.group_id) then raise exception 'sem_permissao_para_alterar_familias'; end if;
+  if not public.has_permission(family.group_id, 'inventario:configurar') then raise exception 'sem_permissao_para_alterar_familias'; end if;
   if exists (select 1 from public.inventory_materials where family_id = family.id) then
     raise exception 'familia_com_materiais_nao_pode_ser_excluida';
   end if;
@@ -27580,7 +27568,7 @@ declare
   converted integer;
 begin
   select * into material from public.inventory_materials where id = p_material_id for update;
-  if material.id is null or not public.can_edit_inventory(material.group_id) then
+  if material.id is null or not public.has_permission(material.group_id, 'inventario:editar-materiais') then
     raise exception 'material_nao_encontrado_ou_sem_permissao';
   end if;
   if material.tracking <> 'lot' then raise exception 'material_ja_controlado_por_peca'; end if;
@@ -28332,7 +28320,9 @@ as $$
     'acoes:ver', 'acoes:marcar-minhas', 'acoes:marcar-todas', 'acoes:criar', 'acoes:editar-acoes', 'acoes:editar-eventos',
     'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
     'espacos:reservar-para-todos', 'espacos:confirmar-reservas', 'espacos:configurar',
-    'usuarios:gerenciar', 'dados:exportar', 'dados:importar'
+    'inventario:ver', 'inventario:movimentar', 'inventario:editar-materiais', 'inventario:revisar-movimentacoes', 'inventario:configurar',
+    'lojinha:definir-precos',
+    'usuarios:gerenciar', 'historico:ver', 'dados:exportar', 'dados:importar'
   ];
 $$;
 revoke all on function public.adjustable_permissions() from public;

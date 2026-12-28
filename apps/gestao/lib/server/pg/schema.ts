@@ -1535,11 +1535,10 @@ export type Functions = {
   bulk_snapshots: { Args: { p_entry_ids: string[] }; Returns: Json };
   can_create_debts: { Args: { p_group_id: string }; Returns: boolean };
   can_delete_attachment_object: { Args: { p_name: string }; Returns: boolean };
-  can_edit_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_import_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_import_finance: { Args: { p_group_id: string }; Returns: boolean };
+  can_import_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_import_tasks: { Args: { p_group_id: string }; Returns: boolean };
-  can_manage_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_open_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_read_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_read_attachment_object: { Args: { p_name: string }; Returns: boolean };

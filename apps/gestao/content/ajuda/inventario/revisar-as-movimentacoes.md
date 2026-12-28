@@ -1,11 +1,11 @@
 ---
 title: Revisar as movimentações
-summary: Confira o que os Colaboradores registraram e o que veio pelo celular.
+summary: Confira o que outras pessoas registraram e o que veio pelo celular.
 module: inventario
 order: 6
 ---
 
-Em [**Movimentações**](/inventario/movimentacoes) fica tudo o que mudou no estoque. O que um Colaborador registra e tudo o que vem do Registro rápido **já vale** e fica **para revisar**. Revisam o Editor e o Administrador do Inventário.
+Em [**Movimentações**](/inventario/movimentacoes) fica tudo o que mudou no estoque. O que registra quem não revisa e tudo o que vem do Registro rápido **já vale** e fica **para revisar**. Revisa quem tem a permissão **Revisar movimentações** do Inventário.
 
 ## Aceitar o que está certo
 

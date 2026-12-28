@@ -1,4 +1,5 @@
-import { canListAssociates, canSeeRecords } from "@/lib/associates/access";
+import { canImportInventory } from "@/lib/inventory/access";
+import { associatesListLabel, canListAssociates, canSeeRecords } from "@/lib/associates/access";
 import { canCreateDebts } from "@/lib/finance/access";
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
@@ -134,7 +135,7 @@ export default async function Home({
   const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
   const finance = member.can("financeiro:ver-resumo") && includesModule("financeiro");
   const seesEntries = finance && member.can("financeiro:ver-lancamentos");
-  const showInventory = member.inventory.canRead && includesModule("inventario");
+  const showInventory = member.can("inventario:ver") && includesModule("inventario");
   const showTasks = member.can("acoes:ver");
   const showAssociateReview = includesModule("associados");
   const showEducationalAlerts = includesModule("educativos");
@@ -161,7 +162,7 @@ export default async function Home({
     finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
     finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
     finance && member.can("extrato:conciliar") ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
-    showInventory ? inventoryOverview(db, groupId, today, member.inventory.canReview) : null,
+    showInventory ? inventoryOverview(db, groupId, today, member.can("inventario:revisar-movimentacoes")) : null,
     homeAssociates(member, today, wholeGroup),
     finance && member.can("financeiro:revisar-lancamentos") ? entriesToReview(db, groupId) : Promise.resolve(0),
     showAssociateReview && member.can("associados:revisar-cadastro")
@@ -587,7 +588,7 @@ export default async function Home({
   const destinations = [
     { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
     member.can("acoes:ver") && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
-    canListAssociates(member) && { href: "/associados", label: "Associados", icon: IconUsers },
+    canListAssociates(member) && { href: "/associados", label: associatesListLabel(member), icon: IconUsers },
     seesControls && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
     seesAttendance && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
     member.can("financeiro:ver-lancamentos") && {
@@ -595,7 +596,7 @@ export default async function Home({
       label: "Lançamentos",
       icon: IconCoin,
     },
-    member.inventory.canRead && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
+    member.can("inventario:ver") && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
   ].filter((destination) => destination !== false);
   const createLinks = [
     member.can("financeiro:lancar") && {
@@ -608,7 +609,11 @@ export default async function Home({
       label: "Novo associado",
       item: "Associado",
     },
-    member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", item: "Material" },
+    member.can("inventario:editar-materiais") && {
+      href: "/inventario/materiais/novo",
+      label: "Novo material",
+      item: "Material",
+    },
   ].filter((link) => link !== false);
 
   // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
@@ -669,12 +674,12 @@ export default async function Home({
               className="py-6"
               title="Nenhum material cadastrado ainda."
               description={
-                member.inventory.canWrite
+                member.can("inventario:editar-materiais")
                   ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
                   : "Quando os materiais forem cadastrados, o resumo aparece aqui."
               }
               action={
-                member.inventory.canReview &&
+                canImportInventory(member) &&
                 member.can("dados:importar") && (
                   <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
                     Importar planilha

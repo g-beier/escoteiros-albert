@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
 import * as movements from "@/lib/server/inventory/movements";
-import { inventoryEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 /** Até quantos movimentos de uma vez (a lista mostra no máximo 200). */
 const MAX_IDS = 200;
@@ -15,7 +15,7 @@ const MAX_IDS = 200;
  */
 export async function reviewMovements(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   return runAction(
-    () => inventoryEditorOrError("Só Editores do Inventário revisam movimentações."),
+    () => permissionOrError("inventario:revisar-movimentacoes", "Você não tem permissão para revisar movimentações."),
     async ({ db, groupId }) => {
       const ids = formData
         .getAll("ids")

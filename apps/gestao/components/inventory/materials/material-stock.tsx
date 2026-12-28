@@ -3,6 +3,7 @@
 import type { Option } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { ActionSuccessContext } from "@/components/shell/action-dialog";
+import { canOpenVariants, type StockPermissions } from "@/lib/inventory/access";
 import type { Lot, Material, Unit } from "@/lib/inventory/model";
 import { AddLotButton, LotsTable } from "./lots-table";
 import { AddUnitButton, UnitsTable } from "./units-table";
@@ -18,8 +19,7 @@ export function MaterialStock({
   units,
   locations,
   nextTag,
-  canWrite,
-  canReview,
+  can,
   locationId,
   filtered = false,
   onChanged,
@@ -29,8 +29,7 @@ export function MaterialStock({
   units: (Unit & { path: string })[];
   locations: Option[];
   nextTag: string | null;
-  canWrite: boolean;
-  canReview: boolean;
+  can: StockPermissions;
   locationId?: string;
   filtered?: boolean;
   onChanged?: () => void;
@@ -46,19 +45,19 @@ export function MaterialStock({
             {count} {countLabel}
             {filtered && " nesta divisão"}
           </SectionCount>
-          {/* Lojinha: ordem das variações e preço por variação (Editor) */}
-          {isLot && canReview && material.active && lots.length > 0 && (
-            <VariantsButton materialId={material.id} materialName={material.name} />
+          {/* Lojinha: ordem das variações e preço por variação */}
+          {isLot && canOpenVariants(can) && material.active && lots.length > 0 && (
+            <VariantsButton
+              materialId={material.id}
+              materialName={material.name}
+              canOrder={can.configure}
+              canSell={can.sell}
+            />
           )}
-          {canWrite &&
+          {can.move &&
             material.active &&
             (isLot ? (
-              <AddLotButton
-                materialId={material.id}
-                locations={locations}
-                canSell={canReview}
-                locationId={locationId}
-              />
+              <AddLotButton materialId={material.id} locations={locations} canSell={can.sell} locationId={locationId} />
             ) : (
               <AddUnitButton
                 materialId={material.id}
@@ -76,8 +75,8 @@ export function MaterialStock({
             consumable={material.consumable}
             lots={lots}
             locations={locations}
-            canEdit={canWrite}
-            canSell={canReview}
+            canEdit={can.move}
+            canSell={can.sell}
             showLocation={!filtered}
           />
         ) : (
@@ -85,7 +84,7 @@ export function MaterialStock({
             materialId={material.id}
             units={units}
             locations={locations}
-            canEdit={canWrite}
+            canEdit={can.move}
             nextTag={nextTag}
             familyCode={material.family_code}
             showLocation={!filtered}

@@ -14,6 +14,10 @@ export const canSeeRecords = ({ can }: AssociatesViewer) =>
 /** A linha veio com a ficha? Sem ela, `associate_profile_rows` deixa nascimento, observações e revisão em branco. */
 export const hasRecord = (associate: { review_status?: string | null }) => associate.review_status != null;
 
+/** Nome da lista: quem só vê a própria seção não abre a de todos. */
+export const associatesListLabel = ({ can }: AssociatesViewer) =>
+  can("associados:ver-lista") ? "Associados" : "Minha seção";
+
 export type AssociatesSection = "lista" | "vida-escoteira" | "frequencia" | "formacao" | "controle";
 
 /** Itens do menu do Associados que a pessoa abre. */
@@ -22,7 +26,7 @@ export function associatesSections(viewer: AssociatesViewer) {
   const items: { section: AssociatesSection; label: string; href: string; shown: boolean }[] = [
     {
       section: "lista",
-      label: can("associados:ver-lista") ? "Associados" : "Minha seção",
+      label: associatesListLabel(viewer),
       href: "/associados",
       shown: canListAssociates(viewer),
     },
@@ -55,6 +59,7 @@ export function permittedSettings({ can }: AssociatesViewer): SettingsTab[] {
 
 /** Histórico do módulo (`can_read_audit`): traz ficha, controle, frequência e formação com nome, então pede vê-los. */
 export const canReadAssociatesHistory = ({ can }: AssociatesViewer) =>
+  can("historico:ver") &&
   (can("associados:revisar-cadastro") || can("associados:configurar")) &&
   can("associados:ver-fichas") &&
   can("controle:ver") &&

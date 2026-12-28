@@ -10,6 +10,6 @@ paths:
 
 # gestao › Histórico de alterações
 
-- Configurações › Histórico of each module (Editor+ of that module) reads `audit_events` through `audit_log` / `audit_actors` (security definer with `can_read_audit`), never the table directly.
-- The module of an event comes from its **action** (`audit_module`), not from the record: `fee.*` is Financeiro even on an associate; "geral" is admins only. A new action prefix must be mapped there and get its text in `lib/audit.ts` (entries: `lib/finance/entry-history.ts`).
+- Configurações › Histórico of each module (`historico:ver` + reviewing or configuring that module + seeing every kind of data its history shows: `can_read_audit`, mirrored in `lib/<module>/access.ts`) reads `audit_events` through `audit_log` / `audit_actors` (security definer with `can_read_audit`), never the table directly.
+- The module of an event comes from its **action** (`audit_module`), not from the record: `fee.*` is Financeiro even on an associate; "geral" is for `usuarios:gerenciar`. A new action prefix must be mapped there and get its text in `lib/audit.ts` (entries: `lib/finance/entry-history.ts`).
 - UI in `components/shell/{module-audit,audit-log,audit-filters}.tsx`; filters in the URL.

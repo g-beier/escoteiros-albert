@@ -219,7 +219,7 @@ select lives_ok(format($$select public.create_debt_lines(%L, '2026-03-01', '[{"a
 select pg_temp.only('financeiro:ver-resumo', 'financeiro:configurar') \gset
 select is((select count(*)::int from public.audit_events), 0, 'configurar sozinha não lê a auditoria com nomes');
 
-select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'dividas:ver', 'dividas:ver-nomes', 'financeiro:revisar-lancamentos', 'mensalidades:ver') \gset
+select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'dividas:ver', 'dividas:ver-nomes', 'financeiro:revisar-lancamentos', 'mensalidades:ver', 'historico:ver') \gset
 select ok(exists(select 1 from public.audit_events), 'quem revisa e vê os nomes lê');
 
 select pg_temp.only('financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'financeiro:configurar') \gset

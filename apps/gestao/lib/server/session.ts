@@ -128,7 +128,7 @@ export async function pageMember(): Promise<Member> {
 export type ModuleAccess = { financeiro: boolean; inventario: boolean; associados: boolean; acoes: boolean };
 export const moduleAccess = (member: Member | null): ModuleAccess => ({
   financeiro: member ? canOpenFinance(member) : false,
-  inventario: member?.inventory.canRead ?? false,
+  inventario: member?.can("inventario:ver") ?? false,
   associados: member ? canOpenAssociates(member) : false,
   acoes: member?.can("acoes:ver") ?? false,
 });
@@ -156,18 +156,11 @@ async function allowed(test: (member: Member) => boolean, denied: string): Promi
   return test(member) ? member : { error: denied };
 }
 
-/** Inventário: quem vê o módulo (PDF de conferência). */
-export const inventoryReaderOrError = (denied = "Sem acesso ao Inventário.") =>
-  allowed((m) => m.inventory.canRead, denied);
-/** Inventário, Colaborador ou mais: cadastra e movimenta material (o do Colaborador fica para revisar). */
-export const inventoryWriterOrError = (denied = "Sem permissão para esta alteração.") =>
-  allowed((m) => m.inventory.canWrite, denied);
-/** Inventário, Editor ou mais: revisão, divisões, famílias e contagens. */
-export const inventoryEditorOrError = (denied = "Só Editores do Inventário podem fazer esta alteração.") =>
-  allowed((m) => m.inventory.canReview, denied);
 /** Quem tem a permissão. */
 export const permissionOrError = (permission: Permission, denied = "Você não tem permissão para esta alteração.") =>
   allowed((m) => m.can(permission), denied);
+/** Inventário: quem vê o módulo (PDF de conferência, ficha). */
+export const inventoryReaderOrError = () => permissionOrError("inventario:ver", "Sem acesso ao Inventário.");
 /** Ações: quem vê o módulo (relatórios em PDF). */
 export const tasksReaderOrError = () => permissionOrError("acoes:ver", "Sem acesso às Ações.");
 /** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
@@ -194,7 +187,7 @@ export async function permissionHolderNames(db: Db, groupId: string, permission:
     (sql) => sql`
     select a.name, a.nickname
     from public.membership_permissions p join public.memberships m on m.group_id = p.group_id and m.user_id = p.user_id
-      join public.associate_rows a on a.id = m.associate_id
+      join public.associate_profile_rows a on a.id = m.associate_id
     where p.group_id = ${groupId} and p.permission = ${permission} and a.active
     order by a.name`,
   );

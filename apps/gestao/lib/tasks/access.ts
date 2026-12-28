@@ -30,6 +30,6 @@ export function permittedSettings({ can }: Pick<TaskViewer, "can">): SettingsTab
     can("acoes:planejar") && "plano",
     configures && "areas",
     configures && "orgaos",
-    (configures || can("acoes:revisar-acoes")) && "historico",
+    can("historico:ver") && (configures || can("acoes:revisar-acoes")) && "historico",
   ].filter((tab): tab is SettingsTab => !!tab);
 }

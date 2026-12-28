@@ -26,7 +26,7 @@ export default async function QuickMaterial({
   const [{ id }, { acao }] = await Promise.all([params, searchParams]);
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canWrite) redirect(`/inventario/materiais/${id}`);
+  if (!member.can("inventario:movimentar")) redirect(`/inventario/materiais/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { db, groupId } = member;
   const material = await materials.get(db, groupId, id);

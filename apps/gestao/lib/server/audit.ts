@@ -2,7 +2,7 @@ import { auditActorLabel, type AuditFilters, type AuditLogRow, type AuditModule 
 import type { Db } from "@/lib/server/db";
 import { rpc } from "@/lib/server/pg/db";
 
-// Histórico de alterações por módulo (067): leitura pela função `audit_log` (confere o Editor do módulo).
+// Histórico de alterações por módulo (067): leitura pela função `audit_log` (confere `historico:ver` e os dados que a pessoa vê).
 
 export const AUDIT_PAGE_SIZE = 50;
 

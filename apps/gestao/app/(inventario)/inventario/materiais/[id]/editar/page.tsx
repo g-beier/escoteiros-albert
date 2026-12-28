@@ -15,7 +15,7 @@ export default async function EditMaterial({ params }: { params: Promise<{ id: s
   const detailHref = `/inventario/materiais/${id}`;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canWrite) redirect(detailHref);
+  if (!member.can("inventario:editar-materiais")) redirect(detailHref);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const found = await materials.getForEdit(member.db, member.groupId, id);
   if (!found) notFound();
@@ -34,7 +34,7 @@ export default async function EditMaterial({ params }: { params: Promise<{ id: s
             { label: "Editar" },
           ]}
         />
-        {!member.inventory.canReview && <ReviewNotice />}
+        {!member.can("inventario:revisar-movimentacoes") && <ReviewNotice />}
         <SectionCard>
           <SectionHeader title="Material" />
           <div className="p-4">

@@ -54,7 +54,8 @@ Algumas permissões podem ser dadas ou tiradas sem mudar o papel. Só quem tem *
 | ------------------------------ | ---------------------------------------------------------------------- |
 | **Marcar o Controle de dados** | Registrar a situação dos itens. Exige pelo menos Consulta no Associados. |
 | **Exportar dados**             | Baixar planilhas do que já vê.                                         |
-| **Importar dados**             | Importar no Inventário, se for Editor; no Associados, no Financeiro e nas Ações, se puder mudar tudo.    |
+| **Importar dados**             | Importar nos módulos em que puder mudar tudo. |
+| **Ver o histórico**            | Ver quem mudou o quê, nos módulos em que revisa ou configura. |
 | **Ajustar permissões**         | Usar esta tela para qualquer pessoa do grupo.                          |
 
 O ajuste continua valendo quando o papel muda.

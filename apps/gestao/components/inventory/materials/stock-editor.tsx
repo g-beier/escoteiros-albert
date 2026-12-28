@@ -4,6 +4,7 @@ import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { loadMaterialSheet } from "@/app/(inventario)/inventario/materiais/actions";
 import { DelegatedContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
+import type { StockPermissions } from "@/lib/inventory/access";
 import { MaterialSheet, type SheetData, type SheetView } from "./material-sheet";
 import { AddLotDialog, WithdrawDialog, withdrawLabel } from "./withdraw";
 
@@ -24,7 +25,7 @@ type Target = {
  * leva os dados em `data-*`: `data-m` material, `data-location` divisão, `data-lot` por quantidade, `data-cons`
  * consumível, `data-off` inativo. A ficha é buscada no servidor só ao abrir.
  */
-export function StockEditor({ canEdit, children }: { canEdit: boolean; children: ReactNode }) {
+export function StockEditor({ can, children }: { can: StockPermissions; children: ReactNode }) {
   const [sheet, setSheet] = useState<{ target: Target; data: SheetData } | null>(null);
   const active = useRef<Target | null>(null);
   const request = useRef(0);
@@ -88,7 +89,7 @@ export function StockEditor({ canEdit, children }: { canEdit: boolean; children:
   function groupsFor(materialId: string): RowActionGroups {
     const row = menuRow.current;
     if (!row || row.dataset.m !== materialId) return [];
-    const writable = canEdit && row.dataset.off === undefined;
+    const writable = can.move && row.dataset.off === undefined;
     const lot = writable && row.dataset.lot !== undefined;
     return [
       [
@@ -102,7 +103,7 @@ export function StockEditor({ canEdit, children }: { canEdit: boolean; children:
             onSelect: () => void open(row, "withdraw"),
           },
         lot && { label: "Adicionar lote nesta divisão…", onSelect: () => void open(row, "addLot") },
-        canEdit && { label: "Editar cadastro…", onSelect: () => void open(row, "edit") },
+        can.edit && { label: "Editar cadastro…", onSelect: () => void open(row, "edit") },
       ],
     ];
   }
@@ -141,7 +142,7 @@ export function StockEditor({ canEdit, children }: { canEdit: boolean; children:
         <AddLotDialog
           materialId={data.material.id}
           locations={data.locations}
-          canSell={data.canReview}
+          canSell={data.can.sell}
           locationId={target.locationId || undefined}
           onOpenChange={(next) => !next && close(target)}
         />

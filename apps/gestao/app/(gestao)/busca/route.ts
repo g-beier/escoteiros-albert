@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   if ("error" in member) return NextResponse.json({ error: member.error }, { status: 401 });
   const query = (request.nextUrl.searchParams.get("q") ?? "").slice(0, 100);
   const found = await searchAll(member.db, member.groupId, query.trim().length >= 2 ? query : "", {
-    materials: member.inventory.canRead,
+    materials: member.can("inventario:ver"),
     associates: canListAssociates(member),
     tasks: member.can("acoes:ver"),
   });

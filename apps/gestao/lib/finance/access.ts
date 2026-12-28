@@ -57,6 +57,7 @@ export function permittedSettings({ can }: FinanceViewer): SettingsTab[] {
 
 /** Histórico do módulo (`can_read_audit`): traz nomes de quem paga e de quem deve, então pede as permissões de vê-los. */
 export const canReadFinanceHistory = ({ can }: FinanceViewer) =>
+  can("historico:ver") &&
   (can("financeiro:revisar-lancamentos") || can("financeiro:configurar")) &&
   can("financeiro:ver-lancamentos") &&
   can("mensalidades:ver") &&

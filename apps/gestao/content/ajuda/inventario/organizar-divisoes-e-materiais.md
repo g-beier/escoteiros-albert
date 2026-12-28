@@ -5,7 +5,7 @@ module: inventario
 order: 7
 ---
 
-Divisões, famílias, ordem e cadastros repetidos são organizados pelo Editor e pelo Administrador do Inventário.
+Divisões, famílias, ordem e cadastros repetidos são organizados por quem tem a permissão **Configurar** do Inventário.
 
 ## Criar uma divisão
 

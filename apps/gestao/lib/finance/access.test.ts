@@ -40,7 +40,12 @@ describe("acesso ao Financeiro", () => {
   });
 
   it("o Histórico, com nomes, pede ver lançamentos, mensalidades e quem deve", () => {
-    const reviewer: Permission[] = ["financeiro:ver-lancamentos", "financeiro:revisar-lancamentos", "mensalidades:ver"];
+    const reviewer: Permission[] = [
+      "financeiro:ver-lancamentos",
+      "financeiro:revisar-lancamentos",
+      "mensalidades:ver",
+      "historico:ver",
+    ];
     expect(permittedSettings(viewer(...reviewer))).not.toContain("historico");
     expect(permittedSettings(viewer(...reviewer, "dividas:ver-nomes"))).toContain("historico");
   });

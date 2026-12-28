@@ -40,9 +40,9 @@ select is((select count(*)::int from public.inventory_lots where material_id = :
 select is(public.inventory_bulk(:'gid_a', 'venda', jsonb_build_array(jsonb_build_object('material_id', :'anel', 'location_id', :'loja')), jsonb_build_object('value', true)),
   1, 'põe à venda o lote de couro que estava fora; os outros já estavam');
 
--- Quem não é Editor do Inventário não põe à venda.
+-- Quem não define preços da Lojinha não põe à venda.
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 100, null)$$, :'lencos'), 'lote_nao_encontrado_ou_sem_permissao', 'sem papel no Inventário');
+select throws_like(format($$select public.inventory_set_lot_sale(%L, true, 100, null)$$, :'lencos'), 'so_o_editor_do_inventario_poe_lotes_a_venda', 'sem definir preços');
 
 -- Rubrica de receita marcada (vale para a filha).
 reset role;

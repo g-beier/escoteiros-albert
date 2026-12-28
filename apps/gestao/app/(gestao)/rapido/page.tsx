@@ -43,7 +43,8 @@ export default async function QuickHome({
   if (!member) return <SetupNeeded email={user.email} />;
   const can = {
     financeiro: member.can("financeiro:lancar"),
-    inventario: member.inventory.canWrite,
+    inventario: member.can("inventario:movimentar"),
+    material: member.can("inventario:editar-materiais"),
     associados: member.can("associados:editar-cadastro"),
     acoes: member.can("acoes:marcar-minhas"),
     frequencia: member.can("frequencia:lancar"),
@@ -104,7 +105,7 @@ export default async function QuickHome({
               found={found}
               materialHref={(materialId) => `/rapido/inventario/${materialId}`}
               withdrawHref={(materialId) => `/rapido/inventario/${materialId}?acao=retirar`}
-              empty={find.materiais ? " ou cadastre um material novo abaixo" : undefined}
+              empty={can.material ? " ou cadastre um material novo abaixo" : undefined}
             />
           </section>
         )}
@@ -149,7 +150,7 @@ export default async function QuickHome({
                 </label>
               </li>
             )}
-            {can.inventario && (
+            {can.material && (
               <RegisterLink
                 href="/rapido/inventario/novo"
                 title="Material novo"
