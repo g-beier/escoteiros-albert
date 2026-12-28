@@ -19,8 +19,8 @@ begin
   insert into public.associate_functions(group_id, associate_id, kind, section_id, started_on) values
     (g, marina, 'escotista', tropa, '2020-03-01'), (g, rafael, 'escotista', lobos, '2021-03-01');
   update public.memberships set associate_id = marina where group_id = g;
-  insert into public.memberships(group_id, user_id, associate_id, finance_role, inventory_role, associates_role, tasks_role)
-    select g, id, rafael, 'none', 'none', 'none', 'none' from auth.users where email = 'chefe@example.org';
+  insert into public.memberships(group_id, user_id, associate_id)
+    select g, id, rafael from auth.users where email = 'chefe@example.org';
 
   select jsonb_object_agg(short, id) into org from public.task_organizers where group_id = g;
   select jsonb_object_agg(short, id) into area from public.task_areas where group_id = g and section_id is null;
