@@ -31,6 +31,10 @@ centavos), ~US$ 665 do início (2026-12-14) ao fim do crédito atual (33% de US$
 backup: trocar o SKU, ligar HA, criar outro servidor ou aumentar o disco passa a cobrar. Avisos do orçamento mantidos (o
 de US$ 75 dispara com ~US$ 15 fora do normal).
 
+**Revisão 7 (2026-12-28, moeda dos avisos):** o orçamento conta na moeda da cobrança, **reais**, não em dólar: os avisos de
+75, 100, 125 e 140 saem em R$, abaixo do gasto normal. Mantidos, e somado um segundo orçamento
+(`orcamento-geas-prod-reais`, base R$ 800) com avisos em **R$ 400, 600 e 800**.
+
 ## 2. Requirements
 
 | Atributo | Valor | Origem |
@@ -194,7 +198,7 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 | PDF A3 e Início em 1 núcleo | **Medido na etapa 4 (2026-12-14):** PDF travava o servidor no B1. B3 + worker thread de PDF; teste local do pacote: Início em 0,4 s com 3 PDFs rodando |
 | pg_cron: reinício para carregar, consulta do alerta | runbook manda reiniciar uma vez; conferir a consulta do alerta com uma falha provocada (etapa 4) |
 | Credencial de admin no SSH | só na sessão (`read -rs`), nunca nas configurações; leitura do segredo só para quem opera |
-| Crédito vence em 12 meses e cobra no cartão | orçamento na assinatura inteira (`infra/main.bicep`, base US$ 125): avisos reais em US$ 75, 100, 125 e 140, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
+| Crédito vence em 12 meses e cobra no cartão | orçamento na assinatura inteira (`infra/main.bicep`, bases R$ 125 e R$ 800): avisos reais em R$ 75, 100, 125, 140, 400, 600 e 800, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
 | Subnet não muda depois | `/27` comporta até 3 instâncias do B1 com folga |
 | Um único servidor de banco, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
 
