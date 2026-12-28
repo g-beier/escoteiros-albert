@@ -94,6 +94,22 @@
   }
 }
 
+/* Login (components/shell/brand-floor.tsx): as peças pousam no chão uma vez, dos cantos para o meio e de baixo para cima. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .geas-floor__piece {
+      animation: geas-floor-land 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: calc(var(--order) * 35ms);
+    }
+  }
+  @keyframes geas-floor-land {
+    from {
+      translate: 0 -9px;
+      opacity: 0;
+    }
+  }
+}
+
 /* Registro rápido da frequência: a marca "pula" ao mudar pelo arrastar (components/associates/attendance/quick-attendance.tsx). */
 @layer components {
   @media (prefers-reduced-motion: no-preference) {

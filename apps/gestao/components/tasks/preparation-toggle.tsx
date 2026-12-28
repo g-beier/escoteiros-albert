@@ -1,22 +1,25 @@
 "use client";
 
+import { useOptimistic, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FilterToggle } from "@geas/ui/components/filter-bar";
-import { useQueryApply } from "@/components/shell/query-filters";
-import { PREPARATION_COOKIE } from "@/lib/tasks/timeline";
+import { CALENDAR_PREPARATION, rememberView } from "@/lib/view-cookies";
 
-const YEAR_SECONDS = 365 * 24 * 60 * 60;
-
-/** Oculta a preparação no Calendário; a escolha fica na URL e volta na próxima visita (cookie). */
+/** Oculta a preparação no Calendário: preferência de cada pessoa, lembrada no aparelho. */
 export function PreparationToggle({ hidden, className }: { hidden: boolean; className?: string }) {
-  const { apply } = useQueryApply();
+  const router = useRouter();
+  const [, start] = useTransition();
+  const [pressed, setPressed] = useOptimistic(hidden);
   return (
     <FilterToggle
       className={className}
-      pressed={hidden}
+      pressed={pressed}
       onPressedChange={(on) => {
-        const value = on ? "ocultar" : "mostrar";
-        document.cookie = `${PREPARATION_COOKIE}=${value}; Path=/acoes/calendario; Max-Age=${YEAR_SECONDS}; SameSite=Lax`;
-        apply({ preparacao: value });
+        rememberView(CALENDAR_PREPARATION, on ? "ocultar" : "");
+        start(() => {
+          setPressed(on);
+          router.refresh();
+        });
       }}
     >
       Ocultar preparação

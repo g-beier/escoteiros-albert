@@ -195,7 +195,6 @@ function SectionRoll({ section, day, userId }: { section: RollSection; day: stri
     const key = rollCallKey(userId, call);
     startTransition(async () => {
       try {
-        if (offlineQueueAvailable() && !navigator.onLine) throw new TypeError("offline");
         const result = await saveRollCall(call);
         if (result.error) {
           toast.error(result.error);
@@ -227,10 +226,6 @@ function SectionRoll({ section, day, userId }: { section: RollSection; day: stri
   };
 
   const changeOff = async (value: boolean) => {
-    if (!navigator.onLine) {
-      toast.error("Sem sinal: marcar sábado sem atividade precisa de conexão.");
-      return;
-    }
     // a confirmação fica fora da transição: dentro dela o diálogo só apareceria depois que a transição acabasse
     if (value) {
       const ok = await confirmAction({
@@ -241,8 +236,13 @@ function SectionRoll({ section, day, userId }: { section: RollSection; day: stri
       if (!ok) return;
     }
     startTransition(async () => {
-      const result = await setSectionOff(section.id, day, value);
-      if (result.error) toast.error(result.error);
+      try {
+        const result = await setSectionOff(section.id, day, value);
+        if (result.error) toast.error(result.error);
+      } catch (error) {
+        if (!isConnectionError(error)) throw error;
+        toast.error("Sem sinal: marcar sábado sem atividade precisa de conexão.");
+      }
     });
   };
 

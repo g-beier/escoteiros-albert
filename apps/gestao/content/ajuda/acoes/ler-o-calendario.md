@@ -51,7 +51,7 @@ Pelo teclado, use **Tab** para passar de um órgão a outro e as setas para anda
 
 - **Só os meus eventos** mostra aqueles pelos quais você responde.
 - **Ocultar preparação** deixa só os eventos, em menos linhas. A escolha vale também na próxima visita.
-- A seta ao lado do nome recolhe um órgão. **Recolher todos os órgãos** faz isso de uma vez.
+- A seta ao lado do nome recolhe um órgão. **Recolher todos os órgãos** faz isso de uma vez. A escolha também vale na próxima visita, neste aparelho.
 - **Hoje** volta para a semana atual.
 - A linha dos meses, acima da grade, mostra que parte do ano está na tela. Clique em um mês para ir até ele.
 

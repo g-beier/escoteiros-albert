@@ -144,6 +144,9 @@ export function onQueueChange(listener: () => void) {
 /**
  * Falhou por falta de conexão (e não porque o servidor recusou)? Sem rede, a chamada da Server Action rejeita com
  * `TypeError` ("Failed to fetch", "Load failed" no Safari, "NetworkError…" no Firefox).
+ *
+ * Quem grava tenta sempre e só enfileira quando a chamada falha; nunca decide antes por `navigator.onLine`: o Chrome às
+ * vezes diz que está sem rede com ela funcionando, e tudo ia para a fila, que também não saía.
  */
 export function isConnectionError(error: unknown, online = typeof navigator === "undefined" || navigator.onLine) {
   // redirect()/notFound() do Next chegam como erro com `digest`: são respostas do servidor, não falta de sinal

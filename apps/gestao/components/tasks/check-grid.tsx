@@ -512,7 +512,6 @@ function CellEditor({
     data.set("note", nextNote);
     start(async () => {
       try {
-        if (userId && offlineQueueAvailable() && !navigator.onLine) throw new TypeError("offline");
         const result = await setCheck({}, data);
         if (result.error) toast.error(result.error);
         else {

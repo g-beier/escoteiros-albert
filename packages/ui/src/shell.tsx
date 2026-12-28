@@ -1,6 +1,5 @@
 import { Link } from "@geas/ui/components/link";
 import logo from "./assets/logo.svg";
-import logoDark from "./assets/logo-dark.svg";
 import type { ReactNode } from "react";
 import { IconBolt, IconSettings } from "@tabler/icons-react";
 import { cn } from "./lib/utils";
@@ -24,7 +23,6 @@ type AppBrandProps = {
   inventarioHref?: string;
   associadosHref?: string;
   acoesHref?: string;
-  light?: boolean;
 };
 
 const APPS: Record<GeasApp, { label: string }> = {
@@ -50,7 +48,6 @@ export function AppBrand({
   inventarioHref,
   associadosHref,
   acoesHref,
-  light = false,
 }: AppBrandProps) {
   const hrefs: Record<GeasModule, string | undefined> = {
     financeiro: financeiroHref,
@@ -61,10 +58,10 @@ export function AppBrand({
   const available = MODULES.filter((app) => hrefs[app] !== undefined);
 
   return (
-    <div className="geas-brand" data-theme={light ? "dark" : "light"}>
+    <div className="geas-brand">
       <Link href={homeHref} className="geas-brand__logo" aria-label="Grupo Escoteiro Albert Schweitzer — Início">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={(light ? logoDark : logo).src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
+        <img src={logo.src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
       </Link>
       {available.length > 0 ? (
         <ModuleSwitcher
@@ -85,68 +82,6 @@ export function AppBrand({
         </div>
       )}
     </div>
-  );
-}
-
-type AppLoginProps = AppBrandProps & {
-  eyebrow: string;
-  headline: string;
-  description: string;
-  protectedText?: string;
-  children: ReactNode;
-};
-
-/** Estrutura comum das telas de acesso; cada app fornece somente conteúdo e formulário. */
-export function AppLogin({
-  eyebrow,
-  headline,
-  description,
-  protectedText = "Acesso protegido para a equipe do grupo",
-  children,
-  ...brand
-}: AppLoginProps) {
-  return (
-    <main className={cn("geas-login", `geas-login--${brand.current}`)}>
-      <section className="geas-login__story">
-        <AppBrand current={brand.current} homeHref={brand.homeHref} />
-        <div className="geas-login__copy">
-          <span className="geas-login__eyebrow">{eyebrow}</span>
-          <h1>{headline}</h1>
-          <p>{description}</p>
-        </div>
-        <small>{protectedText}</small>
-      </section>
-      <section className="geas-login__panel">
-        <div className="geas-login__mobile-brand">
-          <AppBrand current={brand.current} homeHref={brand.homeHref} light />
-        </div>
-        <div className="geas-login__card">{children}</div>
-      </section>
-    </main>
-  );
-}
-
-/** Acesso com a conta Google do e-mail cadastrado por um administrador, comum aos apps. */
-export function AppLoginForm({ error, googleHref }: { error?: string; googleHref: string }) {
-  return (
-    <>
-      <span className="geas-login__card-eyebrow">Área restrita</span>
-      <h2>Boas-vindas</h2>
-      <p>Entre com a conta Google do e-mail que um administrador do Gestão cadastrou para você.</p>
-      <div className="geas-login__form">
-        {error && (
-          <div className="geas-login__message geas-login__message--error" role="alert">
-            {error}
-          </div>
-        )}
-        <a className="geas-login__button" href={googleHref}>
-          Entrar com Google
-        </a>
-        <p className="geas-login__help">
-          Ainda não possui acesso? Peça a um administrador do Gestão para cadastrar seu e-mail.
-        </p>
-      </div>
-    </>
   );
 }
 

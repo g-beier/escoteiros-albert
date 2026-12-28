@@ -175,7 +175,6 @@ export function PlanTable({
       const data = new FormData();
       for (const [name, text] of Object.entries(current)) data.set(name, text);
       try {
-        if (offlineQueueAvailable() && !navigator.onLine) throw new TypeError("offline");
         const result = await markTraining({}, data);
         if (result.error) return void toast.error(result.error);
         if (waiting) await removeQueued(waiting.key).catch(() => {});

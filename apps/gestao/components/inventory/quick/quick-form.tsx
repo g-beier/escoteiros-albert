@@ -81,7 +81,6 @@ export function QuickForm({
       await enqueue({ kind: "retirada", key: clientKey, userId, label: `Retirada: ${what}`, payload });
       return { success: "Sem sinal: retirada guardada na fila. Vai ser enviada quando a conexão voltar." };
     };
-    if (!navigator.onLine) return queue();
     formData.set("clientKey", clientKey);
     try {
       return await quickRecord(previous, formData);

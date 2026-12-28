@@ -102,7 +102,6 @@ export function AssociateForm({
       await enqueue({ kind: "associado", key: clientKey, userId, label, payload });
       return { success: "Sem sinal: cadastro guardado na fila. Vai ser enviado quando a conexão voltar." };
     };
-    if (!navigator.onLine) return queue();
     formData.set("clientKey", clientKey);
     try {
       return await quickAssociate(previous, formData);
