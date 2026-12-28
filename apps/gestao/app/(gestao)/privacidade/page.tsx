@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 /** Atualize junto com o texto: aparece no topo da página. */
-const UPDATED_ON = "23 de dezembro de 20261º de dezembro de 2026";
+const UPDATED_ON = "23 de dezembro de 2026";
 const CONTACT = "diretoria@escoteirosalbert.com.br";
 
 /** Política de privacidade do app (pública: link da tela de consentimento do Google e do login). */

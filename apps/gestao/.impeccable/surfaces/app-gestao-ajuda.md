@@ -1,7 +1,7 @@
 ---
 version: 1
-slug: "app-gestao-wiki"
-primary_target: "app/(gestao)/wiki"
+slug: "app-gestao-ajuda"
+primary_target: "app/(gestao)/ajuda"
 related_targets: []
 ---
 

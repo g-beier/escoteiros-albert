@@ -7,6 +7,7 @@
     ".": "./src/shell.tsx",
     "./components/*": "./src/components/*.tsx",
     "./lib/*": "./src/lib/*.ts",
+    "./assets/*": "./src/assets/*",
     "./theme.css": "./src/theme.css"
   },
   "scripts": {

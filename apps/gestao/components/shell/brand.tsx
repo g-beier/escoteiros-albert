@@ -13,7 +13,7 @@ const MODULE_HOME: Record<GeasApp, string> = {
  * Marca com o seletor de módulo do Gestão: o logo leva ao Início geral; o rótulo, ao resumo do módulo. Só lista os
  * módulos que a pessoa vê.
  */
-export async function Brand({ module = "gestao", light = false }: { module?: GeasApp; light?: boolean }) {
+export async function Brand({ module = "gestao" }: { module?: GeasApp }) {
   const access = moduleAccess((await getSession()).member);
   return (
     <AppBrand
@@ -24,7 +24,6 @@ export async function Brand({ module = "gestao", light = false }: { module?: Gea
       inventarioHref={access.inventario ? MODULE_HOME.inventario : undefined}
       associadosHref={access.associados ? MODULE_HOME.associados : undefined}
       acoesHref={access.acoes ? MODULE_HOME.acoes : undefined}
-      light={light}
     />
   );
 }

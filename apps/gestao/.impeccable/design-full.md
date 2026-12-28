@@ -33,9 +33,9 @@ colors:
 typography:
   display:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(46px, 6vw, 76px)"
-    fontWeight: 750
-    lineHeight: 0.98
+    fontSize: "32px"
+    fontWeight: 700
+    lineHeight: 1.25
   headline:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "20px"
@@ -192,7 +192,7 @@ A paleta é o Manual de Identidade Visual sobre papel branco, com uma camada fun
 **Character:** uma sans geométrica e amigável em uma família só. A hierarquia vem do peso (400 → 600 → 750 → 800) e da caixa alta com espaçamento nos rótulos, não da troca de fonte.
 
 ### Hierarchy
-- **Display** (750, clamp 46–76px, 0.98): só a tela de login, com espaçamento negativo forte (-0.055em).
+- **Display** (700, 32px, 1.25): só o título da tela de login, com espaçamento de -0.025em.
 - **Headline** (750, 20px, 1.25): título da página (`PageHeader`), um por tela.
 - **Title** (600, 16px): título de cartão e de seção (`SectionHeader`). Cartões de indicador usam 14px.
 - **Body** (400, 15px, 1.5): células de tabela, textos e listas.
@@ -221,7 +221,6 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 ### Shadow Vocabulary
 - **Flutuante** (`shadow-md` + anel `ring-1` da tinta a 10%): popovers, menus suspensos e seletores.
 - **Menu da marca** (`box-shadow: 0 10px 28px rgb(42 42 45 / 0.14)`): menu de troca de módulo.
-- **Carimbo da marca** (`box-shadow: 7px 8px 0 var(--purple)`): sombra dura, deslocada e sem desfoque. Pertence só à tela de login, como gesto gráfico do manual.
 
 ### Named Rules
 **The Ruled Page Rule.** Superfícies não levam sombra. Um cartão é borda de 1px + fundo branco (utilitário `surface`), nunca borda escura e nunca `rounded-lg border bg-card` feito à mão.
@@ -231,7 +230,8 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - O raio-base é de 10px, em uma escala de 6, 8, 10, 14 e 18px. Os cartões usam 14px (`rounded-xl`, via `surface`), campos 8px, popovers e menus 10px.
 - Botões, abas em pílula, pílulas de situação e chips são totalmente arredondados. Essa é a assinatura "amigável" do sistema.
 - A moldura das telas autenticadas tem os recortes geométricos da marca: um quarto de círculo laranja à esquerda e um quadrado verde à direita, fixos e atrás do conteúdo.
-- As telas de status (não encontrada, erro, sem acesso) escrevem o código (404, 500, 403) com as peças da marca em grade, peças justapostas, sem vão, e boa parte dos quadrados com um triângulo ou quarto de círculo de outra cor por cima (a sobreposição das artes do grupo), cada peça numa cor do manual sem vizinhas iguais; peças que caíram ficam no chão e o lugar delas, tracejado (`BrandMosaic`). É o único lugar do app em que as formas viram figura central.
+- As telas de status (não encontrada, erro, sem acesso) escrevem o código (404, 500, 403) com as peças da marca em grade, peças justapostas, sem vão, e boa parte dos quadrados com um triângulo ou quarto de círculo de outra cor por cima (a sobreposição das artes do grupo), cada peça numa cor do manual sem vizinhas iguais; peças que caíram ficam no chão e o lugar delas, tracejado (`BrandMosaic`). Só aqui as formas viram figura central.
+- O login tem as peças do manual empilhadas no pé da tela (`BrandFloor`): mais altas nos cantos, soltas no meio, em grade de 15 colunas (6 no celular). Elas pousam uma vez ao abrir. Nada sobre o conteúdo, sem cartão e sem ícones nas peças; o centro fica livre para entrar.
 - As divisórias internas são `border-b` de 1px. Grades densas, como a matriz de controle, desenham as linhas com sombra interna para evitar chanfro nos cantos.
 
 ## Components
@@ -240,7 +240,7 @@ O sistema é plano em repouso. A profundidade vem de bordas de 1px na Linha de P
 - **Shape:** pílula (9999px), 28px de altura e controle de 13px. No toque: 36px (`default`) e 40px (`lg`).
 - **Primary:** Violeta de Ação com texto branco. No hover fica a 80%.
 - **Outline:** a ação secundária padrão, com fundo de cartão, Contorno de Campo e Faixa no hover.
-- **Destructive:** fundo vermelho suave e texto vermelho, nunca um preenchimento vermelho cheio.
+- **Destructive:** fundo vermelho suave e texto vermelho nas ações que ainda pedem confirmação. Vermelho cheio (`destructive-solid`) só no passo que executa: o botão que confirma na janela (`confirmAction` com `destructive`) e o final de um assistente ("Desligar").
 - **Focus:** anel de 2px no Violeta do Manual com afastamento de 1px. No clique, afunda 1px.
 
 ### Chips / Badges
@@ -287,6 +287,6 @@ O componente que mais define o "livro de registros".
 - **Don't** usar verde, laranja, amarelo ou o roxo 300 do manual como cor de texto.
 - **Don't** escrever hex cru, classes da paleta do Tailwind ou `[var(--brand)]` em `app/` e `components/`.
 - **Don't** dar cor própria a um módulo nem criar tema escuro.
-- **Don't** pôr sombra em cartões em repouso. Não use a sombra dura deslocada fora do login.
+- **Don't** pôr sombra em cartões em repouso. Nem sombra dura deslocada, em lugar nenhum.
 - **Don't** repetir nas telas as classes que o `Table` já carrega (`bg-muted`, `h-8 px-3`, rótulo em caixa alta).
 - **Don't** escrever `<h1>` à mão nem um link "Voltar" separado. As migalhas do `PageHeader` cumprem esse papel.

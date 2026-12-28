@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@geas/ui/lib/utils";
+import { Piece, U, type Cell, type Color, type Overlay } from "./brand-pieces";
 
 /**
  * O código da tela de status (404, 500, 403) escrito com as formas da marca, as mesmas do site: cada algarismo é
@@ -14,19 +15,6 @@ import { cn } from "@geas/ui/lib/utils";
  */
 export type MosaicState = "faltando" | "fora-do-lugar" | "de-fora";
 
-type Color = "purple" | "green" | "orange" | "yellow";
-const FILL: Record<Color, string> = {
-  purple: "fill-brand-purple",
-  green: "fill-brand-green",
-  orange: "fill-brand-orange",
-  yellow: "fill-brand-yellow",
-};
-
-/**
- * Peças de uma célula: `S` quadrado; `Q` + canto arredondado (tl, tr, br, bl); `T` + canto do ângulo reto do
- * triângulo; `.` vazio.
- */
-type Cell = string;
 const GLYPHS: Record<string, Cell[][]> = {
   "0": [
     ["Qtl", "S", "Qtr"],
@@ -100,7 +88,6 @@ const PALETTE: Color[] = ["purple", "green", "orange", "yellow"];
  */
 const colorAt = (digit: number, col: number, row: number) => PALETTE[(digit * 4 + col + row * 2 + digit) % 4];
 
-const U = 10; // unidade do desenho: uma peça (o tamanho na tela vem de `--tile`)
 const ROWS = 5;
 const FLOOR = ROWS * U + 1.6 * U; // linha do chão, abaixo do número, onde as peças caídas param
 
@@ -109,7 +96,6 @@ const FLOOR = ROWS * U + 1.6 * U; // linha do chão, abaixo do número, onde as 
  * de outra. Só os quadrados das hastes (os quartos dos cantos ficam lisos, para o contorno do número continuar
  * legível); a variação é fixa por posição, sem sorteio, para a tela não mudar a cada visita.
  */
-type Overlay = { cell: Cell; color: Color };
 const CORNERS = ["tl", "tr", "br", "bl"] as const;
 function overlayAt(digit: number, col: number, row: number, base: Color): Overlay | undefined {
   const h = (digit * 13 + col * 7 + row * 11 + col * row) % 9;
@@ -120,52 +106,11 @@ function overlayAt(digit: number, col: number, row: number, base: Color): Overla
   return { cell: `${h < 6 ? "T" : "Q"}${corner}`, color };
 }
 
-/** Peça numa célula U × U com o canto em (0, 0): a forma e, por cima, a sobreposição. Sem vão entre as peças. */
-function Piece({ cell, color, overlay }: { cell: Cell; color: Color; overlay?: Overlay }) {
-  return (
-    <>
-      <Shape cell={cell} className={FILL[color]} />
-      {overlay && <Shape cell={overlay.cell} className={FILL[overlay.color]} />}
-    </>
-  );
-}
-
 /** Uma peça da grade do código, com a cor e a sobreposição da posição dela. */
 function GridPiece({ code, digit, col, row }: { code: string; digit: number; col: number; row: number }) {
   const cell = GLYPHS[code[digit]][row][col];
   const color = colorAt(digit, col, row);
   return <Piece cell={cell} color={color} overlay={cell === "S" ? overlayAt(digit, col, row, color) : undefined} />;
-}
-
-// as bordas encostadas de duas peças deixam um fio claro do antisserrilhado: cada forma passa um pouco da célula
-const BLEED = 0.2;
-
-function Shape({ cell, className }: { cell: Cell; className: string }) {
-  const kind = cell[0];
-  const corner = cell.slice(1);
-  const c = U / 2;
-  if (kind === "S")
-    return <rect x={-BLEED} y={-BLEED} width={U + 2 * BLEED} height={U + 2 * BLEED} className={className} />;
-  // triângulo e quarto passam da célula na mesma medida do quadrado (escala em torno do centro), senão a borda da
-  // peça de baixo aparece como um fio em volta da sobreposição
-  const bleed = `translate(${c} ${c}) scale(${(U + 2 * BLEED) / U}) translate(${-c} ${-c})`;
-  if (kind === "T") {
-    // ângulo reto no canto pedido: o triângulo base tem o ângulo em cima à direita
-    const turn = { tr: 0, br: 90, bl: 180, tl: 270 }[corner] ?? 0;
-    return (
-      <polygon points={`0,0 ${U},0 ${U},${U}`} transform={`${bleed} rotate(${turn} ${c} ${c})`} className={className} />
-    );
-  }
-  // quarto de círculo: o centro fica no canto oposto ao arredondado (base: centro em cima à esquerda, canto
-  // arredondado embaixo à direita)
-  const turn = { br: 0, bl: 90, tl: 180, tr: 270 }[corner] ?? 0;
-  return (
-    <path
-      d={`M0 0H${U}A${U} ${U} 0 0 1 0 ${U}Z`}
-      transform={`${bleed} rotate(${turn} ${c} ${c})`}
-      className={className}
-    />
-  );
 }
 
 export function BrandMosaic({ state, className }: { state: MosaicState; className?: string }) {
