@@ -297,6 +297,28 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] Streaming do RSC pelos logs (opcional)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
 
+### Deploy de 2026-12-28 (branch `deploy/2026-12-28`)
+
+Ensaiado em banco descartável: schema da `main` + os 14 arquivos = `schema.sql` novo, e os níveis antigos viram permissões. O app novo não funciona no banco antigo, nem o antigo no novo: entre o deploy e o fim do passo 4 o Gestão fica fora do ar (minutos). De preferência à noite.
+
+- [ ] 1. Desligar `AppServiceHTTPLogs` em produção (guarda o cookie de sessão)
+- [ ] 2. PR com CI verde, merge (squash) na `main`, CI verde na `main`
+- [ ] 3. Anotar a hora (ponto de restauração do banco); Actions › Deploy Gestão › Run workflow e aprovar
+- [ ] 4. Banco, pelo SSH (`apps/gestao/db/README.md`), assim que o deploy terminar; para no primeiro erro:
+
+  ```bash
+  cd /home/site/wwwroot/apps/gestao
+  read -rs DATABASE_ADMIN_URL && export DATABASE_ADMIN_URL
+  for f in $(ls db/changes | sort | sed -n '/^2026-12-25-2/,$p'); do node scripts/maintenance.mjs apply "$f" || break; done
+  ```
+
+  São 14 linhas "Mudança aplicada"; a última é `2026-12-28-9`, que encerra todas as sessões. Se parar, repetir a partir do arquivo que falhou, nunca do começo
+- [ ] 5. Conferir: entrar com o Google, Início, `/usuarios` (permissões de cada pessoa), `/espacos`, uma exportação, um PDF, `/publico/transparencia`
+- [ ] 6. `azd provision --preview`, revisar, `azd provision`: logs HTTP desligados no Bicep e alertas de custo de R$ 400, 600 e 800
+- [ ] 7. Conferir o limite por IP: de uma rede só, mais de 200 pedidos em um minuto a `/privacidade` sem cookie dão 429, e outra rede (celular) continua abrindo
+
+Voltar atrás depois do passo 4 pede as duas coisas: republicar o commit anterior e restaurar o banco para a hora do passo 3 num servidor novo.
+
 ### Etapa 5: corte (~1 dia)
 - [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo
 - [ ] Banco vazio (apagar fictícios com confirmação), primeiro administrador, cadastros de 2027
