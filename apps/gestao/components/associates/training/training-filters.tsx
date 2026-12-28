@@ -6,6 +6,7 @@ import { IconFilterOff } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
 import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-bar";
 import { OptionSelect } from "@geas/ui/components/option-controls";
+import { rememberView, type ViewCookie } from "@/lib/view-cookies";
 
 type Choice = { value: string; label: string };
 
@@ -22,7 +23,8 @@ export function TrainingFilters({
   selects: { param: string; label: string; emptyLabel: string; options: Choice[] }[];
   specials?: ReactNode;
   result?: ReactNode;
-  grouping?: { param: string; fallback: string; options: Choice[] };
+  /** Lembrado em cookie: `value` é o que vale agora; a URL (de um link) sai quando a pessoa escolhe outro. */
+  grouping?: { param: string; value: string; cookie: ViewCookie; options: Choice[] };
   /** Parâmetros que "Limpar filtros" tira. */
   clearable: string[];
 }) {
@@ -50,10 +52,14 @@ export function TrainingFilters({
             <FilterField label="Agrupar por" htmlFor="training-grouping">
               <OptionSelect
                 id="training-grouping"
-                value={params.get(grouping.param) ?? grouping.fallback}
+                value={grouping.value}
                 options={grouping.options}
                 className="w-32"
-                onValueChange={(value) => apply({ [grouping.param]: value === grouping.fallback ? null : value })}
+                onValueChange={(value) => {
+                  rememberView(grouping.cookie, value);
+                  if (params.get(grouping.param)) apply({ [grouping.param]: null });
+                  else router.refresh();
+                }}
               />
             </FilterField>
           )}

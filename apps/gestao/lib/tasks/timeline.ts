@@ -33,9 +33,6 @@ import type { TaskState } from "@/lib/tasks/periods";
 export const WEEK_WIDTH = 190;
 export const LABEL_WIDTH = 150;
 
-/** Cookie com a última escolha de mostrar ou ocultar a preparação. */
-export const PREPARATION_COOKIE = "geas-calendar-preparation";
-
 export type TimelineColumn = { saturday: string; month: string };
 
 /**
@@ -472,7 +469,7 @@ export function monthNotes(input: {
   return notes;
 }
 
-/** Id da faixa "Ações do mês" em `?recolher=` (os outros são ids de órgãos). */
+/** Id da faixa "Ações do mês" entre as linhas recolhidas (os outros são ids de órgãos). */
 export const NOTES_ROW = "acoes-do-mes";
 
 export type AgendaMonth = { month: string; items: TimelineItem[]; notes: MonthNote[]; serviceSectionId: string | null };

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/finance/app-header";
 import { FeeGrid } from "@/components/finance/fees/fee-grid";
@@ -13,6 +14,7 @@ import { isScoutBranch, todayISO } from "@/lib/associates/model";
 import { personColors } from "@/lib/associates/reports";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
+import { FEES_FOLDED, FEES_GROUPING, viewList } from "@/lib/view-cookies";
 
 export const metadata = { title: "Mensalidades · GEAS Financeiro" };
 
@@ -24,6 +26,8 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   if (!member) return <SetupNeeded email={user.email} />;
   if (!member.can("mensalidades:ver")) notFound();
   const seesNames = canSeeFeeNames(member);
+  const jar = await cookies();
+  const grouping = jar.get(FEES_GROUPING.name)?.value;
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
@@ -113,6 +117,10 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
         )}
         <FeeGrid
           year={year}
+          view={{
+            groupBy: grouping === "secao" || (grouping === "responsavel" && seesNames) ? grouping : "",
+            folded: viewList(jar.get(FEES_FOLDED.name)?.value),
+          }}
           rows={rows}
           suggestions={suggestions}
           splitsByAssociate={data.splitsByAssociate}

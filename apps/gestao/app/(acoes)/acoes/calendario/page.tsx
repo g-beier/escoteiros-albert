@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import { IconPrinter, IconFold, IconArrowsVertical } from "@tabler/icons-react";
+import { IconPrinter } from "@tabler/icons-react";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -15,6 +15,7 @@ import { PlanSelect } from "@/components/tasks/plan-select";
 import { PreparationToggle } from "@/components/tasks/preparation-toggle";
 import { TimelineAgenda } from "@/components/tasks/timeline-agenda";
 import { TimelineCards } from "@/components/tasks/timeline-card";
+import { FoldAllButton, TimelineFold } from "@/components/tasks/timeline-fold";
 import { TimelineLegend } from "@/components/tasks/timeline-legend";
 import { TimelineRuler } from "@/components/tasks/timeline-ruler";
 import { TimelineScroll, TimelineTodayButton } from "@/components/tasks/timeline-scroll";
@@ -27,7 +28,6 @@ import * as eventsData from "@/lib/server/tasks/events";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import {
   NOTES_ROW,
-  PREPARATION_COOKIE,
   agendaMonths,
   columnOf,
   columnsRange,
@@ -41,6 +41,7 @@ import { addDays } from "@/lib/tasks/dates";
 import { sectionFill } from "@/lib/tasks/labels";
 import { indexChecks, taskState } from "@/lib/tasks/periods";
 import { canEditEvent } from "@/lib/tasks/access";
+import { CALENDAR_FOLDED, CALENDAR_PREPARATION, viewList } from "@/lib/view-cookies";
 
 type Period = "ano" | "1s" | "2s";
 
@@ -48,14 +49,16 @@ type Period = "ano" | "1s" | "2s";
 export default async function TimelinePage({
   searchParams,
 }: {
-  searchParams: Promise<{ ano?: string; periodo?: string; minhas?: string; preparacao?: string; recolher?: string }>;
+  searchParams: Promise<{ ano?: string; periodo?: string; minhas?: string }>;
 }) {
-  const search = await searchParams;
+  const { ano, periodo, minhas } = await searchParams;
+  const search = { ano, periodo, minhas };
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const ctx = await tasksContext(member, search.ano);
-  // sem escolha na URL, vale a da última visita
-  const hidePreparation = (search.preparacao ?? (await cookies()).get(PREPARATION_COOKIE)?.value) === "ocultar";
+  // como cada um prefere ver a grade: cookies, não a URL
+  const jar = await cookies();
+  const hidePreparation = jar.get(CALENDAR_PREPARATION.name)?.value === "ocultar";
   const period: Period = search.periodo === "1s" || search.periodo === "2s" ? search.periodo : "ano";
   const query = (changes: Record<string, string | undefined>) => {
     const params = new URLSearchParams(
@@ -172,97 +175,79 @@ export default async function TimelinePage({
     canManagePlan: member.can("acoes:planejar"),
   };
   const todayColumn = columnOf(columns, ctx.today);
-  // linhas recolhidas (`recolher` = ids ou "todos"): os órgãos e as ações do mês
+  // linhas que se recolhem: os órgãos e as ações do mês
   const hasNotes = [...notes.values()].some((list) => list.length > 0);
   const foldable = [...rows.map((row) => row.organizer.id), ...(hasNotes ? [NOTES_ROW] : [])];
-  const collapsedIds = new Set(search.recolher === "todos" ? foldable : (search.recolher?.split(",") ?? []));
-  const collapseHref = (ids: string[]) =>
-    query({ recolher: !ids.length ? undefined : ids.length === foldable.length ? "todos" : ids.join(",") });
-  const allCollapsed = foldable.every((id) => collapsedIds.has(id));
   const fillOf = (id: string) => sectionFill(ctx.branchOf(id));
   const nameOf = (id: string) => sectionName.get(id) ?? "";
   return (
     <TimelineScroll key={`${plan.year}-${period}`} year={plan.year} period={period}>
-      {/* isolate: as camadas do cabeçalho e da grade não passam por cima dos diálogos e menus */}
-      <div className="isolate w-max min-w-full">
-        <div className="sticky left-0 z-[60] w-[100cqw] [&>.geas-header]:static">
-          <AppHeader current="/acoes/calendario" member={member} />
-        </div>
-        <PageBody>
-          <div className="sticky left-4 w-[calc(100cqw-2rem)]">
-            {header(
-              member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
-              foldable.length > 0 && (
-                <div className="flex gap-2 max-md:hidden">
-                  {todayColumn !== null && <TimelineTodayButton />}
-                  <Link
-                    href={collapseHref(allCollapsed ? [] : foldable)}
-                    scroll={false}
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    {allCollapsed ? (
-                      <IconArrowsVertical data-icon="inline-start" aria-hidden />
-                    ) : (
-                      <IconFold data-icon="inline-start" aria-hidden />
-                    )}
-                    {allCollapsed ? "Mostrar todos os órgãos" : "Recolher todos os órgãos"}
-                  </Link>
-                </div>
-              ),
-            )}
+      <TimelineFold initial={viewList(jar.get(CALENDAR_FOLDED.name)?.value)}>
+        {/* isolate: as camadas do cabeçalho e da grade não passam por cima dos diálogos e menus */}
+        <div className="isolate w-max min-w-full">
+          <div className="sticky left-0 z-[60] w-[100cqw] [&>.geas-header]:static">
+            <AppHeader current="/acoes/calendario" member={member} />
           </div>
-          {rows.length === 0 && notes.size === 0 ? (
-            <div className="surface">
-              <EmptyState title="Nenhum evento ou ação no período." />
+          <PageBody>
+            <div className="sticky left-4 w-[calc(100cqw-2rem)]">
+              {header(
+                member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
+                foldable.length > 0 && (
+                  <div className="flex gap-2 max-md:hidden">
+                    {todayColumn !== null && <TimelineTodayButton />}
+                    <FoldAllButton ids={foldable} />
+                  </div>
+                ),
+              )}
             </div>
-          ) : (
-            <TimelineTracking context={context} userId={member.user.id}>
-              <TimelineCards context={context} year={plan.year} editableIds={editableIds}>
-                <div className="sticky left-4 w-[calc(100cqw-2rem)] md:hidden">
-                  <TimelineAgenda
-                    months={agendaMonths(columns, rows, months, notes)}
-                    today={ctx.today}
-                    year={plan.year}
-                    sectionFill={fillOf}
-                    sectionName={nameOf}
-                  />
-                </div>
-                <div className="grid gap-3 max-md:hidden">
-                  <TimelineRuler spans={spans} year={plan.year} className="sticky left-4 w-[calc(100cqw-2rem)]" />
-                  <Timeline
-                    inPlan={(month) => catalog.monthInPlan(plan, month)}
-                    columns={columns}
-                    rows={rows}
-                    months={months}
-                    places={places}
-                    holidays={saturdaysNearHolidays(holidays)}
-                    sectionFill={fillOf}
-                    sectionName={nameOf}
-                    todayColumn={todayColumn}
-                    year={plan.year}
-                    today={ctx.today}
-                    notes={notes}
-                    editPlan={
-                      member.can("acoes:planejar")
-                        ? {
-                            planId: plan.id,
-                            sections: ctx.sections,
-                          }
-                        : undefined
-                    }
-                    collapsed={(id) => collapsedIds.has(id)}
-                    toggleHref={(id) =>
-                      collapseHref(
-                        foldable.filter((other) => (other === id ? !collapsedIds.has(id) : collapsedIds.has(other))),
-                      )
-                    }
-                  />
-                </div>
-              </TimelineCards>
-            </TimelineTracking>
-          )}
-        </PageBody>
-      </div>
+            {rows.length === 0 && notes.size === 0 ? (
+              <div className="surface">
+                <EmptyState title="Nenhum evento ou ação no período." />
+              </div>
+            ) : (
+              <TimelineTracking context={context} userId={member.user.id}>
+                <TimelineCards context={context} year={plan.year} editableIds={editableIds}>
+                  <div className="sticky left-4 w-[calc(100cqw-2rem)] md:hidden">
+                    <TimelineAgenda
+                      months={agendaMonths(columns, rows, months, notes)}
+                      today={ctx.today}
+                      year={plan.year}
+                      sectionFill={fillOf}
+                      sectionName={nameOf}
+                    />
+                  </div>
+                  <div className="grid gap-3 max-md:hidden">
+                    <TimelineRuler spans={spans} year={plan.year} className="sticky left-4 w-[calc(100cqw-2rem)]" />
+                    <Timeline
+                      planned={spans.map((s) => s.month).filter((month) => catalog.monthInPlan(plan, month))}
+                      columns={columns}
+                      rows={rows}
+                      months={months}
+                      places={places}
+                      holidays={saturdaysNearHolidays(holidays)}
+                      sections={Object.fromEntries(
+                        ctx.sections.map((s) => [s.id, { name: s.name, fill: fillOf(s.id) }]),
+                      )}
+                      todayColumn={todayColumn}
+                      year={plan.year}
+                      today={ctx.today}
+                      notes={notes}
+                      editPlan={
+                        member.can("acoes:planejar")
+                          ? {
+                              planId: plan.id,
+                              sections: ctx.sections,
+                            }
+                          : undefined
+                      }
+                    />
+                  </div>
+                </TimelineCards>
+              </TimelineTracking>
+            )}
+          </PageBody>
+        </div>
+      </TimelineFold>
     </TimelineScroll>
   );
 }

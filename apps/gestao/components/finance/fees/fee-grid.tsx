@@ -75,6 +75,9 @@ import {
 import { normalizeText } from "@/lib/finance/statement-import";
 import { dateBR, money } from "@/lib/format";
 import { cn } from "@geas/ui/lib/utils";
+import { FEES_FOLDED, FEES_GROUPING, rememberView } from "@/lib/view-cookies";
+
+export type FeeGrouping = "" | "secao" | "responsavel";
 
 type Optimistic = { associateId: string; month: number; state: CellState | null };
 
@@ -96,6 +99,7 @@ export function FeeGrid({
   individualPrices,
   onlyOverdue: initialOnlyOverdue = false,
   sectionOptions = [],
+  view,
 }: {
   year: number;
   rows: FeeRow[];
@@ -120,13 +124,15 @@ export function FeeGrid({
   onlyOverdue?: boolean;
   /** Seções do ano para o filtro `secao` (vazio = filtro escondido). */
   sectionOptions?: FilterOption[];
+  /** Agrupamento e seções recolhidas da última visita (cookies). */
+  view: { groupBy: FeeGrouping; folded: string[] };
 }) {
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [moving, setMoving] = useState<FeeRow | null>(null);
   // agrupar a grade: por seção ou por responsável financeiro (irmãos juntos); vazio = lista corrida
-  const [groupBy, setGroupBy] = useState<"" | "secao" | "responsavel">("");
+  const [groupBy, setGroupBy] = useState<FeeGrouping>(view.groupBy);
   const [onlyOverdue, setOnlyOverdue] = useState(initialOnlyOverdue);
   const router = useRouter();
   const pathname = usePathname();
@@ -140,16 +146,24 @@ export function FeeGrid({
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
   // seções recolhidas (accordion) na visão agrupada
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(view.groupBy === "secao" ? view.folded : []));
+  // só as seções ficam lembradas: por responsável, as chaves são de pessoas
+  const rememberFolded = useCallback(
+    (next: Set<string>) => {
+      if (groupBy === "secao") rememberView(FEES_FOLDED, [...next]);
+      return next;
+    },
+    [groupBy],
+  );
   const toggleSection = useCallback(
     (key: string) =>
       setCollapsed((set) => {
         const next = new Set(set);
         if (next.has(key)) next.delete(key);
         else next.add(key);
-        return next;
+        return rememberFolded(next);
       }),
-    [],
+    [rememberFolded],
   );
   const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLTableSectionElement>(null);
@@ -378,7 +392,9 @@ export function FeeGrid({
             {groupBy && groups.length > 1 && (
               <Button
                 variant="ghost"
-                onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.key)))}
+                onClick={() =>
+                  setCollapsed(rememberFolded(collapsed.size ? new Set() : new Set(groups.map((g) => g.key))))
+                }
               >
                 {collapsed.size ? "Expandir todos" : "Recolher todos"}
               </Button>
@@ -394,8 +410,10 @@ export function FeeGrid({
                 ]}
                 className="w-36"
                 onValueChange={(next) => {
-                  setGroupBy(next as "secao" | "responsavel" | "");
+                  setGroupBy(next as FeeGrouping);
                   setCollapsed(new Set());
+                  rememberView(FEES_GROUPING, next);
+                  rememberView(FEES_FOLDED, []);
                 }}
               />
             </FilterField>

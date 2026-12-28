@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/associates/training";
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
+import { FORECAST_GROUPING } from "@/lib/view-cookies";
 
 type Search = {
   ano?: string;
@@ -71,7 +73,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const empty = coursesWithoutPeople(
     courses.filter((c) => Number(c.startsOn.slice(0, 4)) === year && !considered.has(c.id)),
   );
-  const by = forecastGrouping(search.agrupar);
+  const by = forecastGrouping(search.agrupar ?? (await cookies()).get(FORECAST_GROUPING.name)?.value);
   const special = (value: "marcar" | "conferir") => {
     const next = new URLSearchParams(
       (["ano", "q", "situacao", "agrupar"] as const).flatMap((key) => (search[key] ? [[key, search[key]]] : [])),
@@ -142,7 +144,8 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
             }
             grouping={{
               param: "agrupar",
-              fallback: "mes",
+              value: by,
+              cookie: FORECAST_GROUPING,
               options: FORECAST_GROUPINGS.map((value) => ({ value, label: GROUPING_LABELS[value] })),
             }}
           />

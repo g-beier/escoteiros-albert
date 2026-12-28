@@ -9,6 +9,7 @@ const person = uniqueName("Lembrada");
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 let id = "";
 const debtor = uniqueName("Devedora");
+const event = uniqueName("Evento recolhido");
 
 test.beforeAll(() => {
   id = psql(
@@ -18,10 +19,17 @@ test.beforeAll(() => {
   psql(
     `insert into public.associates(group_id, name, branch, registration) values (${group}, ${literal(debtor)}, 'escoteiro', 'definitivo');`,
   );
+  // um evento em cada um de dois órgãos: o Calendário tem linhas para recolher
+  psql(`
+    insert into public.task_events(group_id, plan_id, organizer_id, title, starts_on)
+    select p.group_id, p.id, o.id, ${literal(event)}, make_date(p.year, 6, 12)
+      from (select * from public.task_plans where group_id = ${group} order by year desc limit 1) p,
+           (select id from public.task_organizers where group_id = ${group} order by id limit 2) o;`);
 });
 
 test.afterAll(() => {
   psql(`delete from public.associates where id = ${literal(id)} or name = ${literal(debtor)};`);
+  psql(`delete from public.task_events where group_id = ${group} and title = ${literal(event)};`);
 });
 
 test("o perfil volta para a lista de Associados com os filtros", async ({ page }) => {
@@ -69,4 +77,67 @@ test("Mensalidades: Só com atrasos fica na URL e resiste à troca de ano e à r
 test("/acoes/mes repassa o agrupamento por tipo", async ({ page }) => {
   await page.goto("/acoes/mes?agrupar=tipo");
   await expect(page).toHaveURL(/\/acoes\/mes\/\d{4}-\d{2}\?agrupar=tipo$/);
+});
+
+test("Calendário: recolher e ocultar a preparação ficam no aparelho, não na URL", async ({ page }) => {
+  await page.goto("/acoes/calendario");
+  const url = page.url();
+  const all = page.getByRole("button", { name: "Recolher todos os órgãos" });
+  await all.click();
+  await page.getByRole("button", { name: "Mostrar todos os órgãos" }).waitFor();
+  const preparation = page.getByRole("button", { name: "Ocultar preparação" });
+  await preparation.click();
+  await expect(preparation).toHaveAttribute("aria-pressed", "true");
+  expect(page.url()).toBe(url);
+  await page.reload();
+  await expect(preparation).toHaveAttribute("aria-pressed", "true");
+  const region = page.getByRole("region", { name: "Calendário" });
+  await expect(region.locator("[data-event-list]")).toHaveCount(0);
+  // um órgão só
+  const one = region.getByRole("button", { name: /^Mostrar / }).first();
+  await one.click();
+  await expect(region.locator("[data-event-list]")).toHaveCount(1);
+  await expect(all).toBeVisible();
+});
+
+test("Acompanhamento: o agrupamento volta na próxima visita; o do link vale até escolher outro", async ({ page }) => {
+  const grouping = page.getByRole("combobox", { name: "Agrupar por" });
+  const choose = async (name: string) => {
+    await grouping.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(grouping).toContainText(name);
+  };
+  await page.goto("/acoes/mes");
+  await expect(grouping).toContainText("Responsável");
+  await choose("Tipo");
+  await expect(page).not.toHaveURL(/agrupar=/);
+  await page.goto("/acoes/mes");
+  await expect(grouping).toContainText("Tipo");
+  await page.goto("/acoes/mes?agrupar=responsavel");
+  await expect(grouping).toContainText("Responsável");
+  await choose("Tipo");
+  await expect(page).not.toHaveURL(/agrupar=/);
+});
+
+test("Previsão e Mensalidades: o agrupamento volta na próxima visita", async ({ page }) => {
+  const grouping = page.getByRole("combobox", { name: "Agrupar por" });
+  for (const [path, name] of [
+    ["/associados/formacao/previsao", "Curso"],
+    ["/financeiro/mensalidades/controle", "Seção"],
+  ]) {
+    await page.goto(path);
+    await grouping.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await expect(grouping).toContainText(name);
+    await expect(page).not.toHaveURL(/agrupar=/);
+    await page.reload();
+    await expect(grouping).toContainText(name);
+  }
+  // seção recolhida também
+  const section = page.locator("table button[aria-expanded]").first();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+  await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(section).toHaveAttribute("aria-expanded", "false");
 });

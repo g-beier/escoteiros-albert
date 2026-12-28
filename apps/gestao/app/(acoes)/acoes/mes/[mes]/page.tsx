@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -23,6 +24,7 @@ import { monthSlug, monthTitle, parseMonthSlug } from "@/lib/tasks/dates";
 import type { TaskRow } from "@/lib/tasks/model";
 import { monthBlocks, monthsWithActions, trainingGroup } from "@/lib/tasks/monthly";
 import { canEditTask, canMarkTask } from "@/lib/tasks/access";
+import { MONTH_GROUPING } from "@/lib/view-cookies";
 
 type Search = { ano?: string; minhas?: string; agrupar?: string; q?: string };
 
@@ -78,8 +80,8 @@ export default async function MonthPage({
   const hasTraining = training.carried.length + training.current.length + training.history.length > 0;
   const months = monthsWithActions(allTasks, checks, plans);
   const onlyMine = search.minhas === "1";
-  // por responsável é o padrão (como o Doc 04); `?agrupar=tipo` mostra os blocos por tipo
-  const byResponsible = search.agrupar !== "tipo";
+  // por responsável é o padrão (como o Doc 04); vale o da URL (um link), senão o último escolhido no aparelho
+  const byResponsible = (search.agrupar ?? (await cookies()).get(MONTH_GROUPING.name)?.value) !== "tipo";
   const sectionName = new Map(ctx.sections.map((s) => [s.id, s.name]));
   const canMark = (task: TaskRow) => canMarkTask(member, task);
   const canEdit = (task: TaskRow) => canEditTask(member, task);
@@ -151,7 +153,7 @@ export default async function MonthPage({
               <AcoesMonthPicker month={month} months={months} query={query({})} />
               <ReportsMenu
                 query={{
-                  mes: query({ mes: monthSlug(month) }).slice(1),
+                  mes: query({ mes: monthSlug(month), agrupar: byResponsible ? null : "tipo" }).slice(1),
                   programa: `ano=${plan.year}`,
                   continuas: `ano=${plan.year}`,
                 }}
@@ -172,6 +174,7 @@ export default async function MonthPage({
         >
           <TaskFilters
             groupParam="agrupar"
+            remembered={{ cookie: MONTH_GROUPING, value: byResponsible ? "responsavel" : "tipo" }}
             groupings={[
               { value: "responsavel", label: "Responsável" },
               { value: "tipo", label: "Tipo" },

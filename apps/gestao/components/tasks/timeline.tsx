@@ -1,6 +1,7 @@
+"use client";
+
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
-import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName, monthOf } from "@/lib/tasks/dates";
 import { SATURDAY_PLACE_LABELS, type PlanMonth, type SaturdayPlace, type SectionInfo } from "@/lib/tasks/model";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/tasks/timeline";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
 import { TimelineDayMenu } from "@/components/tasks/timeline-day-menu";
+import { useTimelineFold } from "@/components/tasks/timeline-fold";
 import { MonthNotes } from "@/components/tasks/timeline-notes";
 
 const LABEL = 1;
@@ -40,28 +42,21 @@ export function Timeline({
   months,
   places,
   holidays,
-  sectionFill,
-  sectionName,
+  sections,
   todayColumn,
   year,
   today,
   notes,
-  collapsed,
-  toggleHref,
   editPlan,
-  inPlan,
+  planned,
 }: {
   /**
    * Quem planeja: o sábado, o local e a seção de serviço viram botões, com o menu que muda cada um (só nos meses do
    * plano).
    */
   editPlan?: { planId: string; sections: SectionInfo[] };
-  /** Mês (1º dia) dentro do plano: os de antes dele não têm seção de serviço nem supersábado. */
-  inPlan: (month: string) => boolean;
-  /** Órgãos recolhidos: só o nome e quantos eventos têm. */
-  collapsed: (rowId: string) => boolean;
-  /** Link que recolhe ou expande um órgão (ou as ações do mês, `NOTES_ROW`). */
-  toggleHref: (rowId: string) => string;
+  /** Meses (1º dia) da grade dentro do plano: os de antes dele não têm seção de serviço nem supersábado. */
+  planned: string[];
   year: number;
   today: string;
   /** Faixa "Ações do mês" por mês (1º dia). */
@@ -74,10 +69,14 @@ export function Timeline({
   places: Record<string, SaturdayPlace>;
   /** Sábados perto de feriado (`saturdaysNearHolidays`). */
   holidays: Map<string, { bridge: boolean; names: string[] }>;
-  sectionFill: (sectionId: string) => string;
-  sectionName: (sectionId: string) => string;
+  /** Nome e cor de cada seção, para a de serviço. */
+  sections: Record<string, { name: string; fill: string }>;
   todayColumn: number | null;
 }) {
+  // órgão recolhido: só o nome e quantos eventos tem
+  const { folded, change } = useTimelineFold();
+  const collapsed = (rowId: string) => folded.has(rowId);
+  const toggle = (rowId: string) => () => change([rowId], !folded.has(rowId));
   const spans = monthSpans(columns);
   const service = new Map(monthBands(columns, months).map((b) => [b.month, b.serviceSectionId]));
   // divisa de mês: mais forte (a primeira coluna já encosta nos rótulos)
@@ -136,8 +135,8 @@ export function Timeline({
           ))}
           {columns.map((c, i) => {
             const month = monthOf(c.saturday);
-            const planned = inPlan(month);
-            const canEdit = Boolean(editPlan && planned);
+            const inPlan = planned.includes(month);
+            const canEdit = Boolean(editPlan && inPlan);
             const day = `${Number(c.saturday.slice(8, 10))} de ${monthName(month).toLowerCase()}`;
             const events = supers.get(i);
             const near = holidays.get(c.saturday);
@@ -151,7 +150,7 @@ export function Timeline({
               .join(". ");
             const place = places[c.saturday];
             const sectionId = service.get(c.month);
-            const section = sectionId ? sectionName(sectionId) : "";
+            const section = sectionId ? (sections[sectionId]?.name ?? "") : "";
             return (
               <Fragment key={c.saturday}>
                 <div
@@ -199,15 +198,15 @@ export function Timeline({
                     "truncate border-t px-1 font-medium",
                     line(i),
                     // sem seção num mês do plano: a definir, em vermelho como nos outros campos
-                    !section && planned && "font-semibold text-destructive",
+                    !section && inPlan && "font-semibold text-destructive",
                   )}
                   style={{
                     gridColumn: col(i),
                     gridRow: 4,
-                    background: sectionId ? sectionFill(sectionId) : undefined,
+                    background: sectionId ? sections[sectionId]?.fill : undefined,
                   }}
                 >
-                  {section || (planned ? "A definir" : "")}
+                  {section || (inPlan ? "A definir" : "")}
                   {canEdit && <span className="sr-only">, seção de serviço de {monthName(c.month).toLowerCase()}</span>}
                 </HeaderCell>
               </Fragment>
@@ -226,7 +225,7 @@ export function Timeline({
                 name={row.organizer.name}
                 closed={closed}
                 count={`${items.length} ${items.length === 1 ? "evento" : "eventos"}`}
-                href={toggleHref(row.organizer.id)}
+                onToggle={toggle(row.organizer.id)}
                 className="border-t border-t-foreground/35"
                 gridRow={`${first} / span ${height}`}
               />
@@ -261,7 +260,7 @@ export function Timeline({
               name="Ações do mês"
               closed={notesClosed}
               count={`${noteCount} ${noteCount === 1 ? "ação" : "ações"}`}
-              href={toggleHref(NOTES_ROW)}
+              onToggle={toggle(NOTES_ROW)}
               className="border-t border-t-foreground/35"
               gridRow={`${notesLine}`}
             />
@@ -320,14 +319,14 @@ function RowLabel({
   name,
   closed,
   count,
-  href,
+  onToggle,
   className,
   gridRow,
 }: {
   name: string;
   closed: boolean;
   count: string;
-  href: string;
+  onToggle: () => void;
   className: string;
   gridRow: string;
 }) {
@@ -339,15 +338,16 @@ function RowLabel({
       data-row-label
     >
       <div className="sticky top-24 flex items-start gap-1">
-        <Link
-          href={href}
-          scroll={false}
-          className="mt-1 grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!closed}
+          className="mt-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={closed ? `Mostrar ${name}` : `Recolher ${name}`}
           title={closed ? "Mostrar" : "Recolher"}
         >
           <Chevron className="size-3.5" aria-hidden />
-        </Link>
+        </button>
         <div className="grid py-1.5">
           <h2 className="m-0 text-[length:inherit] font-semibold">{name}</h2>
           {closed && <span className="num text-muted-foreground">{count}</span>}
