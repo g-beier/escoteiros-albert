@@ -7,6 +7,7 @@ import { Badge } from "@geas/ui/components/badge";
 import { Button } from "@geas/ui/components/button";
 import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
+import { Link } from "@geas/ui/components/link";
 import { OptionCombobox, OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
@@ -58,6 +59,7 @@ export function UsersManager({
   currentUserId,
   adminOf,
   linksAssociates,
+  permissionsPath,
   actions,
 }: {
   users: GroupUser[];
@@ -65,19 +67,23 @@ export function UsersManager({
   currentUserId: string;
   adminOf: RoleModule[];
   linksAssociates: boolean;
+  /** Com ele, cada linha abre as permissões da pessoa em `<permissionsPath>/<userId>`. */
+  permissionsPath?: string;
   actions: UsersActions;
 }) {
   return (
     <>
-      <SectionCard>
-        <SectionHeader
-          title="Cadastrar usuário"
-          description={`A pessoa entra com a conta Google deste e-mail. Você dá acesso a ${list(adminOf.map((m) => ROLE_MODULE_LABELS[m]))}.`}
-        />
-        <div className="p-4">
-          <InviteForm invite={actions.invite} adminOf={adminOf} />
-        </div>
-      </SectionCard>
+      {adminOf.length > 0 && (
+        <SectionCard>
+          <SectionHeader
+            title="Cadastrar usuário"
+            description={`A pessoa entra com a conta Google deste e-mail. Você dá acesso a ${list(adminOf.map((m) => ROLE_MODULE_LABELS[m]))}.`}
+          />
+          <div className="p-4">
+            <InviteForm invite={actions.invite} adminOf={adminOf} />
+          </div>
+        </SectionCard>
+      )}
       <SectionCard>
         <SectionHeader title="Pessoas com acesso">
           <SectionCount>
@@ -121,6 +127,7 @@ export function UsersManager({
                   self={user.userId === currentUserId}
                   adminOf={adminOf}
                   linksAssociates={linksAssociates}
+                  permissionsPath={permissionsPath}
                   actions={actions}
                 />
               ))}
@@ -192,6 +199,7 @@ function UserRow({
   self,
   adminOf,
   linksAssociates,
+  permissionsPath,
   actions,
 }: {
   user: GroupUser;
@@ -199,6 +207,7 @@ function UserRow({
   self: boolean;
   adminOf: RoleModule[];
   linksAssociates: boolean;
+  permissionsPath?: string;
   actions: UsersActions;
 }) {
   const [roles, setRoles] = useState<ModuleRoles>(user.roles);
@@ -216,6 +225,15 @@ function UserRow({
       <TableCell>
         <span className="font-semibold">{user.email}</span>
         {self && <span className="text-muted-foreground"> (você)</span>}
+        {permissionsPath && (
+          <Link
+            href={`${permissionsPath}/${user.userId}`}
+            className="block w-fit text-xs"
+            aria-label={`Permissões de ${user.email}`}
+          >
+            Permissões
+          </Link>
+        )}
       </TableCell>
       <TableCell>
         <Badge variant={user.signedIn ? "success" : "caution"}>{user.signedIn ? "Ativo" : "Ainda não entrou"}</Badge>
@@ -272,31 +290,38 @@ function UserRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center gap-2">
-          <form action={save}>
-            <input type="hidden" name="userId" value={user.userId} />
-            <input type="hidden" name="email" value={user.email} />
-            {ROLE_MODULES.map((module) => (
-              <input key={`previous-${module}`} type="hidden" name={`previous-${module}`} value={user.roles[module]} />
-            ))}
-            {ROLE_MODULES.filter(editable).map((module) => (
-              <input key={module} type="hidden" name={`role-${module}`} value={roles[module]} />
-            ))}
-            {linksAssociates && (
-              <>
-                <input type="hidden" name="associateId" value={associateId} />
-                <input type="hidden" name="previousAssociateId" value={user.associateId ?? ""} />
-              </>
-            )}
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              disabled={saving || unchanged}
-              aria-label={`Salvar acesso de ${user.email}`}
-            >
-              Salvar
-            </Button>
-          </form>
+          {(adminOf.length > 0 || linksAssociates) && (
+            <form action={save}>
+              <input type="hidden" name="userId" value={user.userId} />
+              <input type="hidden" name="email" value={user.email} />
+              {ROLE_MODULES.map((module) => (
+                <input
+                  key={`previous-${module}`}
+                  type="hidden"
+                  name={`previous-${module}`}
+                  value={user.roles[module]}
+                />
+              ))}
+              {ROLE_MODULES.filter(editable).map((module) => (
+                <input key={module} type="hidden" name={`role-${module}`} value={roles[module]} />
+              ))}
+              {linksAssociates && (
+                <>
+                  <input type="hidden" name="associateId" value={associateId} />
+                  <input type="hidden" name="previousAssociateId" value={user.associateId ?? ""} />
+                </>
+              )}
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                disabled={saving || unchanged}
+                aria-label={`Salvar acesso de ${user.email}`}
+              >
+                Salvar
+              </Button>
+            </form>
+          )}
           {!self && removable.length > 0 && (
             <form action={remove}>
               <input type="hidden" name="userId" value={user.userId} />

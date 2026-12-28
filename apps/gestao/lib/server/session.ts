@@ -49,7 +49,7 @@ export type Member = {
   tasks: ModulePermissions;
   /** Tem a permissão (lib/permissions.ts); o banco confere a mesma com `has_permission`. */
   can: (permission: Permission) => boolean;
-  /** Administra algum módulo: abre /usuarios. */
+  /** Administra algum módulo ou ajusta permissões: abre /usuarios. */
   managesUsers: boolean;
 };
 
@@ -98,7 +98,12 @@ export const getSession = cache(async (): Promise<Session> => {
       associates,
       tasks,
       can: (permission) => permissions.has(permission),
-      managesUsers: finance.canAdmin || inventory.canAdmin || associates.canAdmin || tasks.canAdmin,
+      managesUsers:
+        finance.canAdmin ||
+        inventory.canAdmin ||
+        associates.canAdmin ||
+        tasks.canAdmin ||
+        permissions.has("usuarios:gerenciar"),
     },
   };
 });
@@ -175,6 +180,9 @@ export const inventoryEditorOrError = (denied = "Só Editores do Inventário pod
 /** Associados, Colaborador ou mais: cadastro, funções, passagens, controle e responsáveis. */
 export const associatesWriterOrError = (denied = "Sem permissão para esta alteração.") =>
   allowed((m) => m.associates.canWrite, denied);
+/** Marca o Controle de dados. */
+export const controlEditorOrError = (denied = "Sem permissão para alterar o controle de dados.") =>
+  allowed((m) => m.can("controle:editar"), denied);
 /** Associados, Editor ou mais: revisão, seções, itens de controle e importação. */
 export const associatesEditorOrError = (denied = "Só Editores do Associados podem fazer esta alteração.") =>
   allowed((m) => m.associates.canReview, denied);
@@ -193,6 +201,10 @@ export const tasksEditorOrError = (denied = "Só Editores das Ações podem faze
 /** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
 export const usersAdminOrError = (denied = "Apenas administradores gerenciam usuários.") =>
   allowed((m) => m.managesUsers, denied);
+
+/** Dá e tira permissões por pessoa (`/usuarios/<id>`). */
+export const permissionsAdminOrError = (denied = "Você não tem permissão para ajustar permissões.") =>
+  allowed((m) => m.can("usuarios:gerenciar"), denied);
 
 /** Variantes que lançam `Error` com a mensagem, para actions que já tratam exceções. */
 async function required(guard: Promise<Guard>): Promise<Member> {

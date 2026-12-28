@@ -71,3 +71,44 @@ export const PERMISSIONS = {
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type Permission = keyof typeof PERMISSIONS;
+
+/** As que já valem sozinhas e a tela de Usuários ajusta por pessoa; as outras ainda vêm do papel em cada módulo. Igual a
+ * `public.adjustable_permissions()` (lib/permissions.test.ts compara). */
+export const ADJUSTABLE_PERMISSIONS = [
+  "controle:editar",
+  "dados:exportar",
+  "dados:importar",
+  "usuarios:gerenciar",
+] as const satisfies readonly Permission[];
+export type AdjustablePermission = (typeof ADJUSTABLE_PERMISSIONS)[number];
+
+export const isAdjustable = (code: string): code is AdjustablePermission =>
+  (ADJUSTABLE_PERMISSIONS as readonly string[]).includes(code);
+
+const requiresOf = (code: string): readonly string[] =>
+  (PERMISSIONS as Record<string, PermissionDefinition>)[code]?.requires ?? [];
+
+/** A permissão exigida que falta e esta tela não pode dar (vem do papel no módulo); nulo = pode marcar. */
+export function missingFromRole(held: ReadonlySet<string>, code: string): string | null {
+  for (const needed of requiresOf(code)) {
+    if (held.has(needed)) continue;
+    if (!isAdjustable(needed)) return needed;
+    const deeper = missingFromRole(held, needed);
+    if (deeper) return deeper;
+  }
+  return null;
+}
+
+/** Marca ou desmarca: marcar traz as que ela exige; desmarcar leva as que dependem dela. */
+export function togglePermission(held: ReadonlySet<string>, code: string, on: boolean): Set<string> {
+  let next = new Set(held);
+  if (on) {
+    next.add(code);
+    for (const needed of requiresOf(code)) if (!next.has(needed)) next = togglePermission(next, needed, true);
+  } else {
+    next.delete(code);
+    for (const other of held)
+      if (next.has(other) && requiresOf(other).includes(code)) next = togglePermission(next, other, false);
+  }
+  return next;
+}

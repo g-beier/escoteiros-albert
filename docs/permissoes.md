@@ -1,6 +1,6 @@
 # Permissões por escopo: proposta
 
-Situação: aprovada em 2026-12-27, etapa 1 feita. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
+Situação: aprovada em 2026-12-27, etapas 1 e 2 feitas. Até a etapa 7, os níveis continuam valendo no que ainda não foi convertido.
 
 O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
@@ -249,7 +249,7 @@ O Colaborador do Associados recebe `controle:editar`, o que resolve o bug do Con
 Cada etapa deixa o app funcionando.
 
 1. **Base (feita).** Catálogo, lista por pessoa, `has_permission` e conversão automática a partir dos níveis. Já valem por permissão: importar, exportar e marcar o Controle de dados. A leitura da própria seção está pronta no banco, ainda sem tela.
-2. **Tela de Usuários.** Com a checagem das permissões exigidas. Só com os escopos já separados; os demais continuam em níveis, e cada etapa seguinte troca mais um.
+2. **Tela de Usuários (feita).** `/usuarios/<id>`, para quem tem `usuarios:gerenciar`, ajusta exportar, importar, Controle de dados e ajustar permissões. Mudar o nível preserva o ajuste. Modelos, resumo na lista e "Quem pode…" entram quando houver mais escopos separados. Com a checagem das permissões exigidas. Só com os escopos já separados; os demais continuam em níveis, e cada etapa seguinte troca mais um.
 3. **Ações, espaços e presença.** O escopo mais simples e já com regra de "minhas".
 4. **Financeiro, mensalidades, dívidas e recibos.** Fecha a exposição de nomes e CPF.
 5. **Associados, controle, frequência e formação.** Inclui a leitura por seção.

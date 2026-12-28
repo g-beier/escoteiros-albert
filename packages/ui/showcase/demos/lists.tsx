@@ -219,6 +219,7 @@ const Users = () => (
   <UsersManager
     currentUserId="1"
     adminOf={["finance", "tasks"]}
+    permissionsPath="/usuarios"
     linksAssociates={false}
     associates={[]}
     actions={{ invite: done, save: done, remove: done }}

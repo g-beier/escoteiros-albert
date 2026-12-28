@@ -804,5 +804,10 @@
   "reserva_so_pela_sua_secao": "Você só pode reservar para a sua seção",
   "link_do_pedido_invalido": "Use um endereço começando com https://",
   "reserva_so_aos_sabados": "Só dá para reservar aos sábados",
-  "reserva_de_sabado_passado": "Este sábado já passou. Para corrigir, fale com a Diretoria."
+  "reserva_de_sabado_passado": "Este sábado já passou. Para corrigir, fale com a Diretoria.",
+  "sem_permissao_para_ajustar_permissoes": "Você não tem permissão para ajustar permissões",
+  "esta_permissao_nao_pode_ser_ajustada": "Esta permissão ainda vem do papel no módulo e não pode ser ajustada sozinha",
+  "voce_nao_pode_tirar_de_si_a_permissao_de_ajustar": "Você não pode tirar de si a permissão de ajustar permissões",
+  "falta_a_permissao_que_esta_exige": "Falta uma permissão exigida: dê antes o acesso ao módulo. Recarregue a página para ver a situação atual",
+  "o_grupo_precisa_de_alguem_que_gerencie_os_acessos": "O grupo precisa de alguém que possa ajustar permissões: dê essa permissão a outra pessoa antes"
 }

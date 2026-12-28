@@ -6,7 +6,7 @@ import { InputError, runAction } from "@/lib/action";
 import { isControlStatus, statusLabels } from "@/lib/associates/controls";
 import * as controls from "@/lib/server/associates/controls";
 import { reviewRegistration } from "@/lib/server/associates/registration-reviews";
-import { associatesEditorOrError, associatesWriterOrError } from "@/lib/server/session";
+import { associatesEditorOrError, controlEditorOrError } from "@/lib/server/session";
 import { date, id, notes, text } from "../form-data";
 
 // Situação de um item para um associado ou um familiar (041). Item inativo e público que não se aplica: recusados
@@ -18,7 +18,7 @@ const person = (data: FormData) =>
     ? { id: id(data, "relativeId"), relative: true }
     : { id: id(data, "associateId"), relative: false };
 
-const editor = () => associatesWriterOrError("Sem permissão para alterar o controle de dados.");
+const editor = () => controlEditorOrError();
 const standardizeEditor = () => associatesEditorOrError("Sem permissão para padronizar o controle de dados.");
 
 type StandardizePerson = { id: string; relative: boolean };

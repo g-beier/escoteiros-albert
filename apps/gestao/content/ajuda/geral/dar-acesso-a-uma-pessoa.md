@@ -42,6 +42,23 @@ Com essa ligação, a pessoa vê no Início os avisos dos jovens das suas seçõ
 
 Na linha da pessoa, escolha o novo papel e clique em **Salvar**.
 
+## Ajustar permissões
+
+Algumas permissões podem ser dadas ou tiradas sem mudar o papel. Só quem tem **Ajustar permissões** vê esta parte.
+
+1. Na lista, abaixo do e-mail da pessoa, clique em **Permissões**.
+2. Marque ou desmarque o que ela pode fazer.
+3. Clique em **Salvar permissões**.
+
+| Permissão                      | O que pode                                                             |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| **Marcar o Controle de dados** | Registrar a situação dos itens. Exige pelo menos Consulta no Associados. |
+| **Exportar dados**             | Baixar planilhas do que já vê.                                         |
+| **Importar dados**             | Importar nos módulos em que é Editor; no Financeiro, Administrador.    |
+| **Ajustar permissões**         | Usar esta tela para qualquer pessoa do grupo.                          |
+
+O ajuste continua valendo quando o papel muda.
+
 ## Tirar o acesso
 
 1. Na linha da pessoa, clique em **Remover**.

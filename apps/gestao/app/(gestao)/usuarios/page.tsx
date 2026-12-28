@@ -7,7 +7,7 @@ import { PageBody, PageHeader } from "@geas/ui";
 import { pageSession } from "@/lib/server/session";
 import { inviteUser, removeUser, saveUserRoles } from "./actions";
 
-/** Usuários: quem administra algum módulo; cada um muda só o papel nos módulos que administra. */
+/** Usuários: quem administra algum módulo muda o papel nele; quem tem `usuarios:gerenciar` abre as permissões da pessoa. */
 export default async function UsersPage() {
   const { user, member } = await pageSession();
   if (!member || !member.managesUsers) notFound();
@@ -25,7 +25,7 @@ export default async function UsersPage() {
         <PageHeader
           title="Usuários"
           crumbs={[{ label: "Administração" }, { label: "Usuários" }]}
-          description="Cadastre o e-mail da conta Google de cada pessoa e defina o acesso dela em cada módulo. Cada administrador muda só os módulos que administra; quem fica sem acesso a todos sai do grupo."
+          description="Cadastre o e-mail da conta Google de cada pessoa e defina o acesso dela em cada módulo. Cada administrador muda só os módulos que administra; quem fica sem acesso a todos sai do grupo. Exportar, importar e outros ajustes ficam em Permissões."
         />
         <UsersManager
           users={users}
@@ -33,6 +33,7 @@ export default async function UsersPage() {
           currentUserId={user.id}
           adminOf={adminOf}
           linksAssociates={linksAssociates}
+          permissionsPath={member.can("usuarios:gerenciar") ? "/usuarios" : undefined}
           actions={{ invite: inviteUser, save: saveUserRoles, remove: removeUser }}
         />
       </PageBody>
