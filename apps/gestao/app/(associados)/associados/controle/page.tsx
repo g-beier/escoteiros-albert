@@ -164,7 +164,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     active: a === audience,
   }));
   const collapsedNames = groups.filter((g) => g.collapsed).map((g) => directorateSlug(g.directorate));
-  const canEdit = member.associates.canWrite;
+  const canEdit = member.can("controle:editar");
   // PDFs com as mesmas diretorias ocultas da tela (os dois públicos, sempre só os ativos)
   const pdfQuery = hidden.length ? `ocultar=${hiddenParam(hidden)}` : "";
 
@@ -228,7 +228,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           description={
             <>
               Acompanhamento dos registros individuais (Paxtu, fichas, canais):{" "}
-              {canEdit ? "clique numa célula para registrar a situação." : "seu acesso é de Consulta: só vê."} Clique na
+              {canEdit ? "clique numa célula para registrar a situação." : "você pode ver, mas não alterar."} Clique na
               faixa de uma diretoria para recolher ou abrir.
             </>
           }

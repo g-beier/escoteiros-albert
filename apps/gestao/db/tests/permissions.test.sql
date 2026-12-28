@@ -1,7 +1,7 @@
 -- pgTAP: permissões por escopo (docs/permissoes.md): lista por pessoa vinda dos níveis, `has_permission`, importação,
 -- Controle de dados e a leitura das fichas só da própria seção. Rode com `npm run test:db`.
 begin;
-select plan(36);
+select plan(54);
 \ir _fixture.psql
 
 -- "Chefe": sem módulo nenhum; escotista da Tropa.
@@ -112,6 +112,54 @@ select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.associates where id in (:'jovem_tropa', :'jovem_alcateia')), 2, 'quem lê o Associados continua vendo todos');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select is((select count(*)::int from public.associates where group_id = :'gid_a'), 0, 'outro grupo não vê');
+
+-- ================================================================ ajustar por pessoa (admin_set_permissions)
+create function pg_temp.adjust(p_user text, p_grant text[], p_revoke text[] default '{}') returns text language sql as $$
+  select format('select public.admin_set_permissions(%L, %L, %L, %L)', current_setting('test.gid_a'),
+    '00000000-0000-0000-0000-00000000' || p_user, p_grant, p_revoke)
+$$;
+select set_config('test.gid_a', :'gid_a', true) \gset
+select tests.logout() \gset
+update public.memberships set finance_role = 'viewer', associates_role = 'viewer' where user_id = '00000000-0000-0000-0000-00000000f0a3';
+delete from public.membership_permissions where user_id = '00000000-0000-0000-0000-00000000f0a3' and permission in ('dados:importar', 'dados:exportar');
+
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
+select throws_ok(pg_temp.adjust('f0a2', '{usuarios:gerenciar}'), 'sem_permissao_para_ajustar_permissoes', 'editor não dá permissão a si');
+select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
+select throws_ok(pg_temp.adjust('f0a3', '{dados:exportar}'), 'sem_permissao_para_ajustar_permissoes', 'administrador de outro grupo não ajusta');
+
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
+select throws_ok(pg_temp.adjust('f0b1', '{dados:exportar}'), 'usuario_nao_encontrado_no_grupo', 'pessoa de outro grupo');
+select throws_ok(pg_temp.adjust('f0a3', '{financeiro:lancar}'), 'esta_permissao_nao_pode_ser_ajustada', 'a que ainda vem do nível não se ajusta');
+select throws_ok(pg_temp.adjust('f0a3', '{nao:existe}'), 'esta_permissao_nao_pode_ser_ajustada', 'permissão desconhecida');
+select throws_ok(pg_temp.adjust('f0a3', '{dados:importar}'), 'falta_a_permissao_que_esta_exige', 'lista incompleta é recusada');
+select throws_ok(pg_temp.adjust('f0a4', '{controle:editar}'), 'falta_a_permissao_que_esta_exige', 'sem o módulo não marca o controle');
+select throws_ok(pg_temp.adjust('f0a1', '{}', '{usuarios:gerenciar}'), 'voce_nao_pode_tirar_de_si_a_permissao_de_ajustar', 'não tira de si');
+select ok(public.admin_set_permissions(:'gid_a', '00000000-0000-0000-0000-00000000f0a3', '{controle:editar,dados:exportar}', '{}'), 'consulta ganha controle e exportação');
+select ok(not public.admin_set_permissions(:'gid_a', '00000000-0000-0000-0000-00000000f0a3', '{dados:exportar}', '{}'), 'repetir não muda nada');
+select ok(public.admin_set_permissions(:'gid_a', '00000000-0000-0000-0000-00000000f0a2', '{}', '{dados:exportar,dados:importar}'), 'editor perde exportação e importação');
+select tests.logout() \gset
+select is((select details from public.audit_events where action = 'user.permissions_changed' and entity_id = '00000000-0000-0000-0000-00000000f0a3'),
+  '{"granted": ["controle:editar", "dados:exportar"], "revoked": []}'::jsonb, 'auditoria: o que ganhou e perdeu, uma vez');
+
+select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
+select lives_ok(format($$select public.control_status_set(%L, %L, 'pendente', null, null, null)$$, :'jovem_tropa', :'item'), 'consulta com a permissão marca o controle');
+select tests.logout() \gset
+update public.memberships set finance_role = 'contributor' where user_id = '00000000-0000-0000-0000-00000000f0a3';
+select ok(pg_temp.has('f0a3', 'dados:exportar') and pg_temp.has('f0a3', 'controle:editar'), 'mudar o nível preserva o que foi dado');
+update public.memberships set inventory_role = 'editor' where user_id = '00000000-0000-0000-0000-00000000f0a2';
+select ok(not pg_temp.has('f0a2', 'dados:exportar'), 'e o que foi tirado');
+update public.memberships set associates_role = 'none' where user_id = '00000000-0000-0000-0000-00000000f0a3';
+select ok(not pg_temp.has('f0a3', 'controle:editar'), 'sem o módulo, cai a que dependia dele');
+update public.memberships set finance_role = 'admin' where user_id = '00000000-0000-0000-0000-00000000f0a2';
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
+select throws_ok(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a1', 'finance', 'editor')$$, :'gid_a'),
+  'o_grupo_precisa_de_alguem_que_gerencie_os_acessos', 'o grupo não fica sem quem ajuste permissões');
+select tests.logout() \gset
+insert into public.membership_permissions values (:'gid_a', '00000000-0000-0000-0000-00000000f0a2', 'usuarios:gerenciar');
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
+select ok((select count(*) > 0 from public.group_users(:'gid_a')), 'quem ajusta permissões lê a lista de usuários');
+select tests.logout() \gset
 
 select * from finish();
 rollback;

@@ -326,7 +326,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           audiences={audiences}
           items={items}
           rows={statuses}
-          canEdit={canEdit}
+          canEdit={member.can("controle:editar")}
           today={today}
         />
 

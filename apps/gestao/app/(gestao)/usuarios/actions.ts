@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction } from "@/lib/action";
-import { usersAdminOrError } from "@/lib/server/session";
+import { isAdjustable } from "@/lib/permissions";
+import { permissionsAdminOrError, usersAdminOrError } from "@/lib/server/session";
 import * as users from "@/lib/server/users";
 
 // Usuários do grupo (comum aos módulos): quem administra algum módulo; as regras ficam em lib/server/users.ts e no banco.
@@ -40,5 +41,23 @@ export async function removeUser(_previous: ActionResult, formData: FormData) {
       success: left ? `${email} saiu do grupo.` : `Acesso de ${email} aos seus módulos removido.`,
       tone: "neutral",
     };
+  });
+}
+
+export async function saveUserPermissions(_previous: ActionResult, formData: FormData) {
+  return runAction(permissionsAdminOrError, async ({ db, groupId }) => {
+    const codes = (name: string) => {
+      const values = formData.getAll(name).map(String);
+      if (!values.every(isAdjustable)) throw new InputError("Permissão inválida. Recarregue a página.");
+      return values;
+    };
+    const userId = String(formData.get("userId") ?? "");
+    const changed = await users.savePermissions(db, groupId, {
+      userId,
+      grant: codes("grant"),
+      revoke: codes("revoke"),
+    });
+    revalidatePath("/usuarios", "layout");
+    return changed ? { success: "Permissões salvas." } : { success: "Nada mudou.", tone: "neutral" };
   });
 }

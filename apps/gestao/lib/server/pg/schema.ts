@@ -1439,11 +1439,13 @@ export type Functions = {
   account_snapshot: { Args: { p_account_id: string }; Returns: Json };
   add_associate_movement: { Args: { p_associate_id: string; p_date: string; p_kind: Enums["associate_movement_kind"]; p_reason: string }; Returns: string };
   add_entry_attachment: { Args: { p_entry_id: string; p_storage_path: string; p_file_name: string; p_content_type: string; p_size_bytes: number }; Returns: string };
+  adjustable_permissions: { Args: Record<string, never>; Returns: string[] };
   admin_add_member: { Args: { p_group_id: string; p_email: string; p_finance_role?: Enums["module_role"]; p_inventory_role?: Enums["module_role"]; p_associates_role?: Enums["module_role"]; p_tasks_role?: Enums["module_role"] }; Returns: string };
   admin_bootstrap_group: { Args: { p_admin_email: string; p_group_name: string }; Returns: string };
   admin_link_member_associate: { Args: { p_group_id: string; p_user_id: string; p_associate_id: string }; Returns: undefined };
   admin_remove_member: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
   admin_set_module_role: { Args: { p_group_id: string; p_user_id: string; p_module: string; p_role: Enums["module_role"] }; Returns: undefined };
+  admin_set_permissions: { Args: { p_group_id: string; p_user_id: string; p_grant: string[]; p_revoke: string[] }; Returns: boolean };
   append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
   associate_function_snapshot: { Args: { p_function_id: string }; Returns: Json };

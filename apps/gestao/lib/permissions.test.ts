@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PERMISSIONS, type PermissionDefinition } from "./permissions";
+import {
+  ADJUSTABLE_PERMISSIONS,
+  PERMISSIONS,
+  missingFromRole,
+  togglePermission,
+  type PermissionDefinition,
+} from "./permissions";
 
 const schema = fs.readFileSync(path.join(__dirname, "../db/init/schema.sql"), "utf8");
 const catalog = Object.entries<PermissionDefinition>(PERMISSIONS);
@@ -19,6 +25,25 @@ describe("permissões", () => {
   it("só exigem permissões que existem", () => {
     for (const [code, { requires = [] }] of catalog)
       for (const needed of requires) expect(PERMISSIONS, `${code} exige ${needed}`).toHaveProperty([needed]);
+  });
+
+  it("ajustáveis são as mesmas no banco", () => {
+    const body = /function public\.adjustable_permissions\(\)[\s\S]*?array\[([^\]]*)\]/.exec(schema)![1];
+    expect([...body.matchAll(/'([^']+)'/g)].map(([, code]) => code)).toEqual([...ADJUSTABLE_PERMISSIONS]);
+  });
+
+  it("marcar traz a exigida; desmarcar leva a que depende", () => {
+    expect([...togglePermission(new Set(), "dados:importar", true)].sort()).toEqual([
+      "dados:exportar",
+      "dados:importar",
+    ]);
+    expect([...togglePermission(new Set(["dados:exportar", "dados:importar"]), "dados:exportar", false)]).toEqual([]);
+  });
+
+  it("aponta a exigida que só o papel no módulo dá", () => {
+    expect(missingFromRole(new Set(), "controle:editar")).toBe("controle:ver");
+    expect(missingFromRole(new Set(["controle:ver"]), "controle:editar")).toBeNull();
+    expect(missingFromRole(new Set(), "dados:importar")).toBeNull();
   });
 
   // um código errado numa função SQL negaria tudo em silêncio

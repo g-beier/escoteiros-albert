@@ -152,3 +152,27 @@ export async function removeUser(db: Db, groupId: string, currentUserId: string,
   if (userId === currentUserId) throw new DataError("Você não pode remover seu próprio acesso.");
   return (await rpc(db, "admin_remove_member", { p_group_id: groupId, p_user_id: userId })) === true;
 }
+
+/** Permissões que a pessoa tem hoje, pelos papéis e pelos ajustes. */
+export async function userPermissions(db: Db, groupId: string, userId: string): Promise<string[]> {
+  const held = await rows<{ permission: string }>(
+    db,
+    (sql) => sql`
+    select permission from public.membership_permissions where group_id = ${groupId} and user_id = ${userId}`,
+  );
+  return held.map((row) => row.permission);
+}
+
+export type PermissionChange = { userId: string; grant: string[]; revoke: string[] };
+
+/** Dá e tira permissões da pessoa (auditado; o banco confere as exigidas); `false` = nada mudou. */
+export async function savePermissions(db: Db, groupId: string, change: PermissionChange): Promise<boolean> {
+  return (
+    (await rpc(db, "admin_set_permissions", {
+      p_group_id: groupId,
+      p_user_id: change.userId,
+      p_grant: change.grant,
+      p_revoke: change.revoke,
+    })) === true
+  );
+}
