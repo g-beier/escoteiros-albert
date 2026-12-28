@@ -137,6 +137,8 @@ test("navegador que diz estar sem rede, com ela funcionando: a marca grava diret
     await card.getByRole("button", { name: /, Local reservado/ }).click();
     await page.getByRole("button", { name, exact: true }).click();
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    // o banco muda antes da tela: reabrir com a marca antiga na caixa faria o próximo clique desmarcar em vez de marcar
+    await expect(card.getByRole("button", { name: new RegExp(`: ${name}, Local reservado`) })).toHaveCount(1);
   };
   const queueButton = page.getByRole("button", { name: /na fila$/ });
   await mark("NÃO");
@@ -150,6 +152,8 @@ test("navegador que diz estar sem rede, com ela funcionando: a marca grava diret
   await context.setOffline(false);
   await expect(page.getByText("1 registro da fila enviado.")).toBeVisible();
   await expect.poll(value).toBe("ok");
+  // a caixa já mostra a marca do servidor, não mais a da fila
+  await expect(card.getByRole("button", { name: /: OK, Local reservado( \(para revisar\))?$/ })).toHaveCount(1);
   // sem a revisão pendente que a fila deixa: o próximo teste parte de um OK comum
   await mark("NÃO");
   await expect.poll(value).toBe("nao");
