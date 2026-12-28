@@ -1,14 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  ADJUSTABLE_PERMISSIONS,
-  PERMISSIONS,
-  missingFromRole,
-  togglePermission,
-  type PermissionDefinition,
-} from "./permissions";
-import { permissionLabel, PERMISSION_GROUPS } from "./permission-labels";
+import { PERMISSIONS, togglePermission, type PermissionDefinition } from "./permissions";
+import { permissionLabel, PERMISSION_GROUPS, summarizePermissions } from "./permission-labels";
 
 const schema = fs.readFileSync(path.join(__dirname, "../db/init/schema.sql"), "utf8");
 const catalog = Object.entries<PermissionDefinition>(PERMISSIONS);
@@ -50,11 +44,6 @@ describe("permissões", () => {
       for (const needed of requires) expect(PERMISSIONS, `${code} exige ${needed}`).toHaveProperty([needed]);
   });
 
-  it("ajustáveis são as mesmas no banco", () => {
-    const body = /function public\.adjustable_permissions\(\)[\s\S]*?array\[([^\]]*)\]/.exec(schema)![1];
-    expect([...body.matchAll(/'([^']+)'/g)].map(([, code]) => code)).toEqual([...ADJUSTABLE_PERMISSIONS]);
-  });
-
   it("marcar traz a exigida; desmarcar leva a que depende", () => {
     expect([...togglePermission(new Set(), "dados:importar", true)].sort()).toEqual([
       "dados:exportar",
@@ -63,10 +52,13 @@ describe("permissões", () => {
     expect([...togglePermission(new Set(["dados:exportar", "dados:importar"]), "dados:exportar", false)]).toEqual([]);
   });
 
-  it("aponta a exigida que só o papel no módulo dá", () => {
-    expect(missingFromRole(new Set(), "controle:editar")).toBeNull();
-    expect(missingFromRole(new Set(), "inventario:movimentar")).toBeNull();
-    expect(missingFromRole(new Set(), "dados:importar")).toBeNull();
+  it("resume o que a pessoa pode por assunto", () => {
+    const all = Object.keys(PERMISSIONS).filter((code) => code !== "associados:ver-minha-secao");
+    expect(new Set(summarizePermissions(all).map(({ text }) => text))).toEqual(new Set(["tudo"]));
+    expect(summarizePermissions(["acoes:ver", "inventario:ver", "inventario:movimentar"])).toEqual([
+      { title: "Ações", text: "só vê" },
+      { title: "Inventário", text: "2 de 6" },
+    ]);
   });
 
   // um código errado numa função SQL negaria tudo em silêncio

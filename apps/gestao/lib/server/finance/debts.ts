@@ -109,7 +109,7 @@ export async function createLines(db: Db, groupId: string, input: DebtLinesInput
   })) as string[];
 }
 
-/** Conta para "Receber" (Editor): associado e as linhas em aberto (todas, ou só `lineId`), mais antigas primeiro. */
+/** Conta para "Receber": associado e as linhas em aberto (todas, ou só `lineId`), mais antigas primeiro. */
 export async function receivable(db: Db, groupId: string, associateId: string, lineId?: string) {
   const lines = await rows<{
     id: string;

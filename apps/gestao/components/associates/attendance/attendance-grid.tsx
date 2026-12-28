@@ -821,7 +821,7 @@ export function AttendanceGrid({
     ];
   };
 
-  /** Só na frequência (a previsão acompanha): a do avulso é do Editor; a do vinculado, de quem pode alterar o evento. */
+  /** Só na frequência (a previsão acompanha): a do avulso, de quem lança a frequência; a do vinculado, de quem pode alterar o evento. */
   const canChangeDate = (column: GridColumn) =>
     kind === "adultos" &&
     !forecast &&
@@ -1623,7 +1623,7 @@ function AdultTable({
   busy: boolean;
   forecast?: ForecastMode;
   gridId: string;
-  /** Editor: muda a ordem dos lançamentos de uma mesma data (arrastar a alça do rótulo, ou setas nela). */
+  /** Quem lança muda a ordem dos lançamentos de uma mesma data (arrastar a alça do rótulo, ou setas nela). */
   onMoveSession?: (id: string, target: string, place: "before" | "after") => void;
 }) {
   const single = !!rect && rect.r0 === rect.r1 && rect.c0 === rect.c1;
@@ -2014,7 +2014,7 @@ function CellBar({
   forecastBlocked: string | null;
 }) {
   // as teclas de cada marca ficam na legenda; ao lado da frase vêm os botões
-  let text: React.ReactNode = canEdit ? "Clique numa célula para marcar" : "Seu acesso é de Consulta: só vê.";
+  let text: React.ReactNode = canEdit ? "Clique numa célula para marcar" : "Você pode ver, mas não alterar.";
   let hint: React.ReactNode = null;
   if (active && rect && flat[active.r]) {
     const many = rect.r0 !== rect.r1 || rect.c0 !== rect.c1;

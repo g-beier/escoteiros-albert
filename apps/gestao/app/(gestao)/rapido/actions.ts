@@ -238,7 +238,7 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
       const categoryId = await entries.rootCategory(db, groupId, kind);
       if (!categoryId)
         throw new InputError(
-          `A rubrica ${kind === "receita" ? "1 Receitas" : "2 Despesas"} não está ativa: fale com o administrador do Financeiro.`,
+          `A rubrica ${kind === "receita" ? "1 Receitas" : "2 Despesas"} não está ativa: fale com quem cuida das rubricas.`,
         );
       id = await entries.createQuick(db, groupId, {
         ...input,

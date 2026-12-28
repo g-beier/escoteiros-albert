@@ -5,7 +5,7 @@ module: acoes
 order: 5
 ---
 
-O Colaborador marca as ações pelas quais responde, diretamente ou por uma área. O Editor marca todas.
+Com a permissão **Marcar as próprias**, você marca as ações pelas quais responde, diretamente ou por uma área. Com **Marcar todas**, as de qualquer pessoa.
 
 ## Marcar uma ação
 
@@ -24,7 +24,7 @@ No [Calendário](ler-o-calendario.md), clique no evento e em **Acompanhar ação
 
 Para apagar a marca, a data e a observação, clique em **Limpar**.
 
-A marca de um Colaborador recebe um ponto até um Editor revisar.
+A marca de quem não tem a permissão **Revisar** recebe um ponto até alguém revisar.
 
 ## Registrar algo já agendado
 
@@ -50,8 +50,8 @@ As marcas feitas sem sinal ficam na fila do aparelho e são enviadas depois. Vej
 
 ## Problemas comuns
 
-| Situação                         | O que fazer                                                                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Só as minhas** não mostra nada | Peça ao administrador do Associados para ligar o seu acesso ao seu cadastro. Se já estiver ligado, confira se você está entre os responsáveis ou na área. |
-| A célula não abre                | Você não responde por essa ação, ou ela não se aplica naquele período.                                                                                    |
-| “NÃO não leva data futura.”      | Apague a data ou use **OK** para deixar a ação prevista.                                                                                                  |
+| Situação                         | O que fazer                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Só as minhas** não mostra nada | Peça ao administrador do Gestão para ligar o seu acesso ao seu cadastro. Se já estiver ligado, confira se você está entre os responsáveis ou na área. |
+| A célula não abre                | Você não responde por essa ação, ou ela não se aplica naquele período.                                                                                |
+| “NÃO não leva data futura.”      | Apague a data ou use **OK** para deixar a ação prevista.                                                                                              |

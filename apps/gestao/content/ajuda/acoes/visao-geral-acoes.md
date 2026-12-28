@@ -41,5 +41,5 @@ Em **Relatórios**, no Acompanhamento, estão os PDFs do mês, do calendário e 
 2. [Cadastre uma ação](cadastrar-uma-acao.md) para os compromissos sem dia marcado.
 3. [Leia o Calendário](ler-o-calendario.md) para ver o ano, os prazos e o que falta fazer no mês.
 4. [Registre o acompanhamento do mês](registrar-o-acompanhamento.md) nas ações pelas quais você responde.
-5. [Revise e confirme](revisar-e-confirmar-acoes.md) o que passou da data ou foi gravado por Colaboradores.
+5. [Revise e confirme](revisar-e-confirmar-acoes.md) o que passou da data ou foi gravado por quem não revisa.
 6. [Prepare o plano do ano](preparar-o-plano-do-ano.md) com a escala de serviço, as áreas e os órgãos.

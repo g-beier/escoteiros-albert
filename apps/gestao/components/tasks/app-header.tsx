@@ -2,7 +2,7 @@ import { AppHeader as SharedHeader } from "@geas/ui";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
-import { roleLabel, type Member } from "@/lib/server/session";
+import type { Member } from "@/lib/server/session";
 import { permittedSettings } from "@/lib/tasks/access";
 
 /** Configurações do módulo (engrenagem): plano do ano, áreas e órgãos. */
@@ -35,7 +35,7 @@ export function AppHeader({ current, member }: { current: string; member: Member
           : undefined
       }
       quick={quickLink(member, current)}
-      account={<AccountMenu member={member} role={roleLabel(member.tasks)} current={current} />}
+      account={<AccountMenu member={member} current={current} />}
     />
   );
 }

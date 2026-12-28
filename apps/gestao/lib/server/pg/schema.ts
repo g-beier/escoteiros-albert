@@ -22,7 +22,6 @@ export type Enums = {
   inventory_review_status: "para_revisar" | "revisado";
   inventory_tracking: "unit" | "lot";
   inventory_write_off_reason: "perda" | "extravio" | "descarte" | "doacao" | "consumo" | "venda";
-  module_role: "none" | "viewer" | "contributor" | "editor" | "admin";
   relative_kinship: "mae" | "pai" | "outro";
   scout_branch: "filhote" | "lobinho" | "escoteiro" | "senior" | "pioneiro" | "adulto";
   statement_line_status: "aberta" | "conciliada" | "ignorada";
@@ -848,11 +847,7 @@ export type Tables = {
     group_id: string;
     user_id: string;
     created_at: string;
-    inventory_role: Enums["module_role"];
-    associates_role: Enums["module_role"];
     associate_id: string | null;
-    finance_role: Enums["module_role"];
-    tasks_role: Enums["module_role"];
   };
   patrols: {
     id: string;
@@ -870,6 +865,14 @@ export type Tables = {
     active: boolean;
     created_at: string;
     default_account_id: string | null;
+  };
+  permission_presets: {
+    id: string;
+    group_id: string;
+    name: string;
+    description: string;
+    permissions: string[];
+    created_at: string;
   };
   permissions: {
     code: string;
@@ -1457,12 +1460,12 @@ export type Functions = {
   account_snapshot: { Args: { p_account_id: string }; Returns: Json };
   add_associate_movement: { Args: { p_associate_id: string; p_date: string; p_kind: Enums["associate_movement_kind"]; p_reason: string }; Returns: string };
   add_entry_attachment: { Args: { p_entry_id: string; p_storage_path: string; p_file_name: string; p_content_type: string; p_size_bytes: number }; Returns: string };
-  adjustable_permissions: { Args: Record<string, never>; Returns: string[] };
-  admin_add_member: { Args: { p_group_id: string; p_email: string; p_finance_role?: Enums["module_role"]; p_inventory_role?: Enums["module_role"]; p_associates_role?: Enums["module_role"]; p_tasks_role?: Enums["module_role"] }; Returns: string };
+  admin_add_member: { Args: { p_group_id: string; p_email: string; p_permissions: string[] }; Returns: string };
   admin_bootstrap_group: { Args: { p_admin_email: string; p_group_name: string }; Returns: string };
+  admin_delete_permission_preset: { Args: { p_group_id: string; p_preset_id: string }; Returns: undefined };
   admin_link_member_associate: { Args: { p_group_id: string; p_user_id: string; p_associate_id: string }; Returns: undefined };
-  admin_remove_member: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
-  admin_set_module_role: { Args: { p_group_id: string; p_user_id: string; p_module: string; p_role: Enums["module_role"] }; Returns: undefined };
+  admin_remove_member: { Args: { p_group_id: string; p_user_id: string }; Returns: undefined };
+  admin_save_permission_preset: { Args: { p_group_id: string; p_preset_id: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string };
   admin_set_permissions: { Args: { p_group_id: string; p_user_id: string; p_grant: string[]; p_revoke: string[] }; Returns: boolean };
   append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
@@ -1496,7 +1499,6 @@ export type Functions = {
   associates_rejoin: { Args: { p_associate_id: string; p_date: string; p_reason: string }; Returns: undefined };
   associates_request_deletion: { Args: { p_associate_id: string; p_reason: string }; Returns: string };
   associates_review: { Args: { p_group_id: string; p_associate_ids: string[] }; Returns: number };
-  associates_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   associates_section_alert_rows: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean; branch: Enums["scout_branch"]; birth_date: string; promise_date: string; transition_started_on: string }[] };
   associates_section_star_rows: { Args: { p_group_id: string }; Returns: { associate_id: string; periods: Json; stars: Json; exclusions: Json }[] };
   associates_seed_control_items: { Args: { p_group_id: string }; Returns: number };
@@ -1557,6 +1559,7 @@ export type Functions = {
   category_subtree: { Args: { p_category_id: string }; Returns: { id: string; depth: number }[] };
   check_category_kind_fits: { Args: { p_ids: string[]; p_kind: Enums["category_kind"] }; Returns: undefined };
   check_category_parent: { Args: { p_group_id: string; p_parent_id: string; p_height: number }; Returns: Tables["categories"] };
+  checked_permissions: { Args: { p_codes: string[] }; Returns: string[] };
   client_submission_allowed: { Args: { p_group_id: string; p_kind: string }; Returns: boolean };
   client_submission_record: { Args: { p_group_id: string; p_client_key: string; p_kind: string; p_result_id: string }; Returns: undefined };
   client_submission_result: { Args: { p_group_id: string; p_client_key: string; p_kind: string }; Returns: string };
@@ -1640,11 +1643,10 @@ export type Functions = {
   fee_year_data: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   finance_entry_range: { Args: { p_group_id: string }; Returns: { first_date: string; last_date: string }[] };
   finance_publication_set: { Args: { p_group_id: string; p_until: string }; Returns: undefined };
-  finance_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   finance_sale_lots: { Args: { p_group_id: string }; Returns: { id: string; material_id: string; material_name: string; variant: string; location_path: string; condition: Enums["inventory_condition"]; expires_on: string; for_sale: boolean; sale_price_cents: number; quantity: number }[] };
   finance_usage: { Args: { p_group_id: string }; Returns: { kind: string; id: string; uses: number }[] };
   flag_ledger_entries_for_review: { Args: { p_group_id: string; p_entry_ids: string[]; p_reason: string }; Returns: number };
-  group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; finance_role: Enums["module_role"]; inventory_role: Enums["module_role"]; associates_role: Enums["module_role"]; tasks_role: Enums["module_role"]; associate_id: string }[] };
+  group_users: { Args: { p_group_id: string }; Returns: { user_id: string; email: string; last_sign_in_at: string; associate_id: string; permissions: string[] }[] };
   has_permission: { Args: { p_group_id: string; p_permission: string }; Returns: boolean };
   ignore_statement_line: { Args: { p_id: string; p_reason: string }; Returns: undefined };
   ignore_statement_lines: { Args: { p_ids: string[]; p_reason: string }; Returns: number };
@@ -1730,7 +1732,6 @@ export type Functions = {
   inventory_quick: { Args: { p_action: string; p_args: Json }; Returns: Json };
   inventory_record_count: { Args: { p_material_id: string; p_location_id: string; p_year: number; p_quantity: number; p_notes: string }; Returns: string };
   inventory_review_movements: { Args: { p_group_id: string; p_ids: number[]; p_notes: string }; Returns: number };
-  inventory_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   inventory_save_family: { Args: { p_group_id: string; p_id: string; p_name: string; p_code: string; p_active?: boolean }; Returns: string };
   inventory_save_location: { Args: { p_group_id: string; p_id: string; p_parent_id: string; p_name: string; p_description: string; p_active?: boolean }; Returns: string };
   inventory_save_material: { Args: { p_group_id: string; p_id: string; p_family_id: string; p_name: string; p_tracking: Enums["inventory_tracking"]; p_consumable: boolean; p_minimum_quantity: number; p_description: string; p_active?: boolean }; Returns: string };
@@ -1748,7 +1749,6 @@ export type Functions = {
   inventory_update_unit: { Args: { p_unit_id: string; p_tag: string; p_legacy_code: string; p_description: string; p_unit_value_cents: number; p_acquired_on: string; p_origin: Enums["inventory_origin"]; p_supplier: string; p_invoice: string; p_notes: string }; Returns: undefined };
   inventory_write_off_lot: { Args: { p_lot_id: string; p_quantity: number; p_reason: Enums["inventory_write_off_reason"]; p_notes: string }; Returns: undefined };
   inventory_write_off_unit: { Args: { p_unit_id: string; p_reason: Enums["inventory_write_off_reason"]; p_notes: string }; Returns: undefined };
-  is_any_module_admin: { Args: { p_group_id: string }; Returns: boolean };
   is_group_member: { Args: { requested_group_id: string }; Returns: boolean };
   ledger_entry_history: { Args: { p_entry_id: string }; Returns: { id: number; created_at: string; action: string; actor_email: string; details: Json }[] };
   ledger_entry_snapshot: { Args: { p_entry_id: string }; Returns: Json };
@@ -1771,10 +1771,9 @@ export type Functions = {
   life_star_set_branch: { Args: { p_associate_id: string; p_star: number; p_branch: Enums["scout_branch"] }; Returns: undefined };
   life_today: { Args: Record<string, never>; Returns: string };
   link_reconciliation: { Args: { p_statement_line_ids: string[]; p_ledger_entry_ids: string[] }; Returns: string };
+  linkable_associates: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean }[] };
   mask_cpf: { Args: { p_text: string }; Returns: string };
-  members_drop_if_empty: { Args: { p_group_id: string; p_user_id: string }; Returns: boolean };
   merge_ledger_entries: { Args: { p_group_id: string; p_split_ids: string[]; p_entry: Json }; Returns: string };
-  module_role_of: { Args: { p_group_id: string; p_module: string }; Returns: Enums["module_role"] };
   move_ledger_entries_account: { Args: { p_entry_ids: string[]; p_account_id: string }; Returns: Json };
   my_group_ids: { Args: { p_check: string }; Returns: string[] };
   my_section_associate_ids: { Args: Record<string, never>; Returns: string[] };
@@ -1783,7 +1782,6 @@ export type Functions = {
   open_debts: { Args: { p_group_id: string }; Returns: { id: string; associate_id: string; category_id: string; description: string; debt_date: string; amount_cents: number; open_cents: number }[] };
   patrol_snapshot: { Args: { p_patrol_id: string }; Returns: Json };
   payment_receipt_issue: { Args: { p_entry_id: string; p_payee_name: string; p_payee_document: string; p_amount_cents: number; p_received_on: string; p_description: string; p_payment_kind: string; p_payment_other?: string }; Returns: string };
-  permissions_of_roles: { Args: { p_finance: Enums["module_role"]; p_inventory: Enums["module_role"]; p_associates: Enums["module_role"]; p_tasks: Enums["module_role"] }; Returns: string[] };
   pioneer_init_controls: { Args: { p_associate_id: string; p_group_id: string }; Returns: undefined };
   preview_statement_lines: { Args: { p_account_id: string; p_period_from: string; p_period_to: string; p_lines: Json }; Returns: Json };
   public_associates: { Args: { p_group_name: string }; Returns: Json };
@@ -1828,6 +1826,7 @@ export type Functions = {
   seed_accounts: { Args: { p_group_id: string }; Returns: undefined };
   seed_categories: { Args: { p_group_id: string }; Returns: undefined };
   seed_payment_methods: { Args: { p_group_id: string }; Returns: undefined };
+  seed_permission_presets: { Args: { p_group_id: string }; Returns: undefined };
   set_account_active: { Args: { p_account_id: string; p_active: boolean }; Returns: undefined };
   set_category_active: { Args: { p_category_id: string; p_active: boolean }; Returns: undefined };
   set_debt_agreement: { Args: { p_group_id: string; p_associate_id: string; p_agreement: string }; Returns: undefined };
@@ -1912,7 +1911,6 @@ export type Functions = {
   tasks_order: { Args: { p_group_id: string; p_kind: string; p_ids: string[] }; Returns: undefined };
   tasks_require: { Args: { p_group_id: string; p_permission: string }; Returns: undefined };
   tasks_review: { Args: { p_group_id: string; p_task_ids: string[]; p_event_ids: string[]; p_check_ids: string[] }; Returns: number };
-  tasks_role_of: { Args: { p_group_id: string }; Returns: Enums["module_role"] };
   tasks_section_of_group: { Args: { p_group_id: string; p_section_id: string }; Returns: undefined };
   tasks_seed: { Args: { p_group_id: string }; Returns: undefined };
   tasks_today: { Args: Record<string, never>; Returns: string };

@@ -33,7 +33,6 @@ const Header = () => (
       account={
         <UserMenu
           email="ana.exemplo@example.org"
-          role="Editor"
           logoutAction={async () => {}}
           helpLinks={[{ href: "/ajuda", label: "Ajuda" }]}
           adminLinks={[{ href: "/usuarios", label: "Usuários" }]}

@@ -1,7 +1,7 @@
 import { AppHeader, type AppNavItem } from "@geas/ui";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { Brand } from "@/components/shell/brand";
-import { roleLabel, type Member } from "@/lib/server/session";
+import type { Member } from "@/lib/server/session";
 
 /** Registro rápido no cabeçalho de todas as telas, para quem registra em um módulo ou responde à previsão. */
 export function quickLink(member: Member, current: string): AppNavItem | undefined {
@@ -15,18 +15,6 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
   return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
 }
 
-/** Papel mostrado nas telas comuns: o maior entre os módulos. */
-function highestRole(member: Member) {
-  return [member.finance, member.inventory, member.associates, member.tasks].reduce((best, next) =>
-    next.canAdmin ||
-    (!best.canAdmin && next.canReview) ||
-    (!best.canReview && next.canWrite) ||
-    (!best.canWrite && next.canRead)
-      ? next
-      : best,
-  );
-}
-
 /**
  * Cabeçalho das telas comuns (Início, Registro rápido, Importar, Usuários): sem áreas; os módulos ficam no seletor
  * ao lado do logo.
@@ -37,7 +25,7 @@ export function GestaoHeader({ current, member }: { current: string; member: Mem
       brand={<Brand module="gestao" />}
       navigation={[]}
       quick={quickLink(member, current)}
-      account={<AccountMenu member={member} role={roleLabel(highestRole(member))} current={current} />}
+      account={<AccountMenu member={member} current={current} />}
     />
   );
 }

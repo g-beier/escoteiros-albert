@@ -6,7 +6,7 @@
 // ramo), editáveis. "–" = não conta falta, mas não estava (antes da entrada, depois da saída, fora da seção):
 // derivado quando não há marca, ou digitado.
 //
-// Adultos: colunas = lançamentos do Editor (data + rótulo), linhas = escotistas por seção, depois os demais adultos
+// Adultos: colunas = datas lançadas (data + rótulo), linhas = escotistas por seção, depois os demais adultos
 // pela primeira área das Ações de que fazem parte; dentro da área, pela próxima área de cada um (ordem das Ações). Percentual = SIM / (SIM + NÃO) no ano.
 
 import { shortPersonName } from "@geas/ui/lib/text";

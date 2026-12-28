@@ -8,14 +8,15 @@
 \set ON_ERROR_STOP 1
 \echo 1..1
 begin;
+\ir _levels.psql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'tes.anexo@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-0000000000a2', 'consulta.anexo@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-0000000000a3', 'outro.anexo@escoteirosalbert.com.br');
 select public.admin_bootstrap_group('tes.anexo@escoteirosalbert.com.br', 'Grupo Teste Anexos') as gid \gset
 select public.admin_bootstrap_group('outro.anexo@escoteirosalbert.com.br', 'Outro Grupo Anexos') as gid2 \gset
-update public.memberships set finance_role = 'editor' where user_id = '00000000-0000-0000-0000-0000000000a1';
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid', '00000000-0000-0000-0000-0000000000a2', 'viewer');
+select tests.level('00000000-0000-0000-0000-0000000000a1', 'finance', 'editor') \gset
+select tests.join(:'gid', '00000000-0000-0000-0000-0000000000a2', 'viewer', 'viewer', 'viewer') \gset
 select id as pix from public.payment_methods where group_id = :'gid' and name = 'PIX' \gset
 select id as cat from public.categories where group_id = :'gid' and code = '1.1' \gset
 select public.fallback_account(:'gid') as acc \gset

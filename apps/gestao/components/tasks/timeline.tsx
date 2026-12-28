@@ -357,7 +357,7 @@ function RowLabel({
   );
 }
 
-/** Linhas de cabeçalho (mês, sábado, local, seção de serviço); para o Editor, com o menu do sábado. */
+/** Linhas de cabeçalho (mês, sábado, local, seção de serviço); para quem planeja, com o menu do sábado. */
 function HeaderRows({
   className,
   months,

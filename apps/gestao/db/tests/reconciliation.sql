@@ -7,12 +7,13 @@
 \set ON_ERROR_STOP 1
 \echo 1..1
 begin;
+\ir _levels.psql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'tes.teste@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-0000000000a2', 'consulta.teste@escoteirosalbert.com.br');
 select public.admin_bootstrap_group('tes.teste@escoteirosalbert.com.br', 'Grupo Teste Conciliação') as gid \gset
-update public.memberships set finance_role = 'editor' where user_id = '00000000-0000-0000-0000-0000000000a1';
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid', '00000000-0000-0000-0000-0000000000a2', 'viewer');
+select tests.level('00000000-0000-0000-0000-0000000000a1', 'finance', 'editor') \gset
+select tests.join(:'gid', '00000000-0000-0000-0000-0000000000a2', 'viewer', 'viewer', 'viewer') \gset
 insert into public.accounts(group_id, name, kind, opening_balance_cents, opening_date) values (:'gid', 'Cora', 'corrente', 100000, '2026-05-01') returning id as acc \gset
 insert into public.accounts(group_id, name, kind) values (:'gid', 'Outra', 'corrente') returning id as acc2 \gset
 select id as pix from public.payment_methods where group_id = :'gid' and name = 'PIX' \gset

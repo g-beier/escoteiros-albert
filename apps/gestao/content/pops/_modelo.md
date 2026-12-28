@@ -31,7 +31,7 @@ A situação ou a frequência (ex.: "toda vez que…", "até o dia 10 de cada m�
 
 ## O que precisa
 
-- Acesso: módulo e papel (ex.: Financeiro, Colaborador ou mais).
+- Acesso: permissões necessárias (ex.: Financeiro, **Lançar**).
 - Documentos ou informações à mão.
 
 ## Passo a passo

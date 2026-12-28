@@ -1,20 +1,18 @@
--- pgTAP: módulo Ações (031–033). Papel próprio (`tasks_role`); Colaborador cria ações e marca o acompanhamento só das
+-- pgTAP: módulo Ações (031–033). Quem não revisa cria ações e marca o acompanhamento só das
 -- que ele ou uma área dele responde (pelo associado ligado ao acesso); reserva sem sobreposição;
 -- Consulta só lê; outro grupo não vê nada. Rode com `npm run test:db`.
 begin;
-select plan(68);
+select plan(66);
 \ir _fixture.psql
 
 -- Chefe: Colaborador nas Ações, ligado a um adulto escotista da Tropa.
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-00000000f0a4', 'rls.chefe.a@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-00000000f0a5', 'rls.outro.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role) values
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'none', 'none', 'contributor'),
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'none', 'none', 'none', 'contributor');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'none', 'none', 'contributor') \gset
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'none', 'none', 'none', 'contributor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select is(public.tasks_role_of(:'gid_a')::text, 'admin', 'quem criou o grupo administra as Ações');
 select ok((select count(*) from public.task_organizers where group_id = :'gid_a') >= 9, 'órgãos semeados');
 select ok(exists(select 1 from public.task_areas where group_id = :'gid_a' and short = 'DME'), 'área DME semeada');
 select ok((select count(*) from public.planning_indicators where merged_into is null) = 116, 'catálogo de indicadores');
@@ -145,7 +143,6 @@ select throws_like(format($$select public.task_booking_set_status(%L, 'confirmad
 
 -- ================================================================ consulta (Ações: Consulta pela migration? não: inserido sem papel)
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select is(public.tasks_role_of(:'gid_a')::text, 'none', 'membro inserido sem papel nas Ações fica sem acesso');
 select is((select count(*)::int from public.tasks), 0, 'sem acesso não lê ações');
 select is((select count(*)::int from public.tasks_adults(:'gid_a')), 0, 'nem os adultos');
 

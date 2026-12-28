@@ -148,7 +148,7 @@ export function PlanTable({
   year: number;
   /** Agrupado por pessoa: o nome está na faixa. */
   hideName?: boolean;
-  /** Editor do Associados. */
+  /** Pode mudar a formação. */
   canMark: boolean;
   canOpenEvent: boolean;
   userId: string;

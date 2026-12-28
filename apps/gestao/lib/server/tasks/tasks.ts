@@ -290,7 +290,7 @@ export async function setCheck(
     value: CheckValue | null;
     doneOn: string | null;
     note: string | null;
-    /** Veio da fila sem sinal: fica para revisar mesmo gravada por Editor (050). */
+    /** Veio da fila sem sinal: fica para revisar mesmo gravada por quem revisa (050). */
     quick?: boolean;
   },
 ) {
@@ -307,7 +307,7 @@ export async function setCheck(
   });
 }
 
-/** Editor revisa ações, eventos e marcas (050); devolve quantos mudaram. */
+/** Revisa ações, eventos e marcas (050); devolve quantos mudaram. */
 export async function review(db: Db, groupId: string, ids: { tasks: string[]; events: string[]; checks: string[] }) {
   return Number(
     await rpc(db, "tasks_review", {

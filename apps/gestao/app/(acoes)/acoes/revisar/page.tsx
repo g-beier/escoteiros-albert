@@ -11,8 +11,8 @@ import * as tasksData from "@/lib/server/tasks/tasks";
 import { reviewQueue } from "@/lib/tasks/review";
 
 /**
- * Pendências das Ações (050): o que Colaborador, registro rápido ou fila sem sinal gravaram (para revisar, só o
- * Editor revisa) e o que passou da data sem confirmação (marcas previstas, eventos do grupo: quem responde ou Editor).
+ * Pendências das Ações (050): o que quem não revisa, registro rápido ou fila sem sinal gravaram (pede
+ * `acoes:revisar-acoes`) e o que passou da data sem confirmação (marcas previstas, eventos do grupo).
  */
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const search = await searchParams;
@@ -57,7 +57,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           actions={<PlanSelect plans={ctx.plans} current={plan.year} href={(year) => `/acoes/revisar?ano=${year}`} />}
           description={
             member.can("acoes:revisar-acoes")
-              ? "Confirme o que passou da data e revise o que Colaboradores, o registro rápido e a fila sem sinal gravaram."
+              ? "Confirme o que passou da data e revise o que quem não revisa, o registro rápido e a fila sem sinal gravaram."
               : "Confirme o que passou da data nas ações e eventos pelos quais você responde. O que você grava fica para outra pessoa revisar."
           }
         />

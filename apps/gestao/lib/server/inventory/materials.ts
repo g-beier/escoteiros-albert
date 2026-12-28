@@ -135,7 +135,7 @@ export function mergeCandidates(db: Db, groupId: string, materialId: string, tra
   );
 }
 
-/** Une `dropId` em `keepId` (Editor); devolve o nome do material excluído. */
+/** Une `dropId` em `keepId`; devolve o nome do material excluído. */
 export function merge(db: Db, keepId: string, dropId: string) {
   return rpc(db, "inventory_merge_materials", { p_keep: keepId, p_drop: dropId });
 }
@@ -260,7 +260,7 @@ export async function save(db: Db, groupId: string, input: MaterialInput): Promi
   });
 }
 
-/** Lojinha (021, Editor): põe à venda (com preço) ou tira da venda o lote inteiro ou só parte dele (lote separado). */
+/** Lojinha (021): põe à venda (com preço) ou tira da venda o lote inteiro ou só parte dele (lote separado). */
 export async function setLotSale(
   db: Db,
   lotId: string,
@@ -289,7 +289,7 @@ export async function addLot(
     condition: Condition | null;
     expiresOn: string | null;
     variant?: string | null;
-    /** Lojinha (021, Editor): entra já à venda, com preço. */
+    /** Lojinha (021): entra já à venda, com preço. */
     forSale?: boolean;
     salePriceCents?: number | null;
   },
@@ -420,7 +420,7 @@ export async function updateUnit(
  * Edição em massa (011): cada linha (material numa divisão) passa pelas funções de sempre, numa transação só.
  * Devolve quantos lotes/peças (estoque) ou materiais (cadastro) mudaram.
  */
-/** Grava a ordem dos materiais de uma divisão (os de fora perdem a posição). Só Editor (inventory_order_materials). */
+/** Grava a ordem dos materiais de uma divisão (os de fora perdem a posição). Pede `inventario:configurar`. */
 export async function orderMaterials(db: Db, locationId: string, materialIds: string[]): Promise<number> {
   return rpc(db, "inventory_order_materials", { p_location_id: locationId, p_material_ids: materialIds });
 }

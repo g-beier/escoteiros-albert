@@ -24,9 +24,8 @@ export default function PrivacyPage() {
           <p>
             O Gestão é o sistema interno do Grupo Escoteiro Albert Schweitzer (CNPJ 17.582.094/0001-57), usado pela
             diretoria e pela equipe do grupo para cuidar das finanças, do inventário de materiais, do cadastro de
-            associados e do planejamento das atividades. Só entra quem o administrador de algum módulo do Gestão
-            cadastrou. O grupo é o controlador dos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados
-            (Lei 13.709/2018).
+            associados e do planejamento das atividades. Só entra quem um administrador do Gestão cadastrou. O grupo é o
+            controlador dos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (Lei 13.709/2018).
           </p>
         </Section>
 
@@ -62,7 +61,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-6">
             <li>
               <strong>Cadastro de acesso:</strong> e-mail, identificador da conta Google, data do cadastro, último login
-              e os papéis que você tem em cada módulo.
+              e as permissões que você tem.
             </li>
             <li>
               <strong>Sessões:</strong> data de início, último uso e validade de cada sessão aberta. O banco guarda
@@ -147,8 +146,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Esses dados são usados apenas para a administração do grupo e só são vistos por usuários cadastrados,
-            conforme o papel de cada um. A previsão de presença dos adultos, com as observações, é vista por todos os
-            usuários do app.
+            conforme as permissões de cada um. A previsão de presença dos adultos, com as observações, é vista por todos
+            os usuários do app.
           </p>
           <p>
             Os dados do cadastro vêm da ficha de associação e do termo de consentimento assinados pelo associado ou, no
@@ -171,8 +170,8 @@ export default function PrivacyPage() {
         <Section title="Onde os dados ficam e quem acessa">
           <p>
             Os dados ficam em servidores contratados pelo grupo na Microsoft Azure, no Brasil (região de São Paulo), com
-            conexão criptografada. Cada usuário só vê os dados do próprio grupo e, dentro dele, só o que o seu papel
-            permite. Não repassamos dados a terceiros, exceto quando a lei exigir.
+            conexão criptografada. Cada usuário só vê os dados do próprio grupo e, dentro dele, só o que as suas
+            permissões deixam. Não repassamos dados a terceiros, exceto quando a lei exigir.
           </p>
           <p>
             O site do grupo é público e pode mostrar dois resumos vindos do Gestão, quando a diretoria os publica: as
@@ -183,10 +182,9 @@ export default function PrivacyPage() {
 
         <Section title="Por quanto tempo">
           <p>
-            O acesso vale enquanto um administrador do Gestão mantiver seu cadastro. Quando você perde o acesso a todos
-            os módulos, suas sessões são encerradas e a conta Google deixa de estar ligada ao cadastro. O e-mail e o
-            histórico de alterações continuam guardados para preservar a autoria dos registros e a prestação de contas
-            do grupo.
+            O acesso vale enquanto um administrador do Gestão mantiver seu cadastro. Quando ele é removido, suas sessões
+            são encerradas e a conta Google deixa de estar ligada ao cadastro. O e-mail e o histórico de alterações
+            continuam guardados para preservar a autoria dos registros e a prestação de contas do grupo.
           </p>
           <p>
             Associados desligados continuam no cadastro como histórico do grupo. Quando um associado é excluído, o

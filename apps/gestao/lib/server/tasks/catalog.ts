@@ -99,7 +99,7 @@ export async function saturdayPlaces(db: Db, planId: string): Promise<Record<str
   return Object.fromEntries(list.flatMap((s) => (isSaturdayPlace(s.place) ? [[s.saturday, s.place]] : [])));
 }
 
-/** Local de um sábado do plano (nulo tira). Só Editor. */
+/** Local de um sábado do plano (nulo tira). Só quem planeja o ano. */
 export async function setSaturdayPlace(db: Db, planId: string, day: string, place: SaturdayPlace | null) {
   await rpc(db, "task_plan_saturday_place_set", { p_plan_id: planId, p_day: day, p_place: place ?? "" });
 }
@@ -153,14 +153,14 @@ export async function savePlanMonths(
 
 /**
  * Liga ou desliga o supersábado do mês num dia (o evento que começa num sábado). Ligar troca o do mês (um por mês);
- * desligar só tira se o do mês for este dia. Só Editor (`task_plan_month_save`).
+ * desligar só tira se o do mês for este dia. Só quem planeja o ano (`task_plan_month_save`).
  */
 export async function setSuperSaturday(db: Db, planId: string, day: string, on: boolean) {
   await rpc(db, "task_plan_super_saturday_set", { p_plan_id: planId, p_day: day, p_on: on });
 }
 
 /**
- * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só Editor
+ * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só quem planeja o ano
  * (`task_plan_month_save`).
  */
 export async function setServiceSection(db: Db, planId: string, month: string, sectionId: string | null) {

@@ -261,7 +261,7 @@ export type TaskRow = {
   eventAlternatives: DateOption[];
   /** Partes EAD / Presencial do evento dela. */
   eventParts: EventPart[];
-  /** Gravada ou alterada por Colaborador, esperando um Editor revisar (050). */
+  /** Gravada ou alterada por quem não revisa, esperando revisão (050). */
   toReview: boolean;
 };
 
@@ -282,7 +282,7 @@ export type TaskCheck = {
   markedOn: string;
   /** Data futura quando gravada: prevista, a confirmar depois do dia (050). */
   planned?: boolean;
-  /** Gravada por Colaborador ou pela fila sem sinal, esperando um Editor revisar (050). */
+  /** Gravada por quem não revisa ou pela fila sem sinal, esperando revisão (050). */
   toReview?: boolean;
 };
 
@@ -382,7 +382,7 @@ export type EventRow = {
   alternatives: DateOption[];
   /** Partes EAD / Presencial (045), por início; vazio = evento sem partes. */
   parts: EventPart[];
-  /** Gravado ou alterado por Colaborador, esperando um Editor revisar (050). */
+  /** Gravado ou alterado por quem não revisa, esperando revisão (050). */
   toReview: boolean;
   /** Realização confirmada depois da data (050); null = previsto. */
   outcome: EventOutcome | null;

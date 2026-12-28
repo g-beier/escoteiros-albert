@@ -20,7 +20,7 @@ type Open =
   | { type: "nao_realizado"; row: PlanRow }
   | { type: "atualizar"; adult: TrainingAdult; needIds: string[] };
 
-/** Previsão do ano em faixas (mês, pessoa ou curso), com os diálogos do Editor. */
+/** Previsão do ano em faixas (mês, pessoa ou curso), com os diálogos de quem muda a formação. */
 export function ForecastTable({
   groups,
   by,

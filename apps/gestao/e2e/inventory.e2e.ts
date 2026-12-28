@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { deleteUsers, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
-import { ensureInventoryMember, pageAs } from "./support/members";
+import { SEES_ASSOCIATES, SEES_FINANCE, SEES_INVENTORY, WRITES_INVENTORY, joinGroup, pageAs } from "./support/members";
 
 // Inventário (032–045) no Gestão: o administrador E2E é gestor; um chefe registra, o movimento fica para revisar e o
 // gestor revisa; o registro rápido fica para revisar mesmo do gestor; a
@@ -23,8 +23,8 @@ const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 
 test.beforeAll(async () => {
-  await ensureInventoryMember(CHIEF, "contributor");
-  await ensureInventoryMember(VIEWER, "viewer");
+  joinGroup(CHIEF, [...SEES_FINANCE, ...WRITES_INVENTORY, ...SEES_ASSOCIATES]);
+  joinGroup(VIEWER, [...SEES_FINANCE, ...SEES_INVENTORY, ...SEES_ASSOCIATES]);
 });
 
 test.afterAll(async () => {

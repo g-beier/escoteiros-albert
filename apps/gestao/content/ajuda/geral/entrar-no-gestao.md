@@ -38,6 +38,6 @@ Para ir direto a uma tela, use os botões abaixo da busca. Para cadastrar, use *
 
 | Situação                                                           | O que fazer                                                                       |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| O e-mail não tem acesso a nenhum módulo                            | Confira se entrou com a conta certa. Se entrou, peça o acesso a um administrador. |
-| “Você não tem acesso” ao abrir um módulo                           | Peça a um administrador daquele módulo para liberar o seu e-mail.                 |
-| **Meus avisos** não mostra as suas ações ou os jovens da sua seção | Peça ao administrador do Associados para ligar o seu acesso ao seu cadastro.      |
+| O e-mail não tem acesso ao grupo                                   | Confira se entrou com a conta certa. Se entrou, peça o acesso a um administrador. |
+| “Você não tem acesso” ao abrir um módulo                           | Peça a um administrador do Gestão para liberar.                                   |
+| **Meus avisos** não mostra as suas ações ou os jovens da sua seção | Peça ao administrador do Gestão para ligar o seu acesso ao seu cadastro.          |

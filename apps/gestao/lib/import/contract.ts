@@ -2457,7 +2457,7 @@ export const FILES: readonly FileSpec[] = [
   {
     kind: "lancamentos",
     file: "lancamentos.csv",
-    title: "Financeiro: lançamentos (só administradores do Financeiro)",
+    title: "Financeiro: lançamentos",
     module: "financeiro",
     row: "rateio: uma rubrica de um lançamento (o lançamento de um rateio só é uma linha)",
     key: "`id` do lançamento; sem ele, data + conta + histórico + valor total (lançamentos iguais no mesmo dia contam um a um)",

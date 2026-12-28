@@ -1,6 +1,6 @@
 # Permissões por escopo: proposta
 
-Situação: aprovada em 2026-12-27, etapas 1 a 6 feitas. Até a etapa 7, o nível em cada módulo só preenche a lista da pessoa; nenhuma tela ou função confere o nível, fora `/usuarios`.
+Situação: aprovada em 2026-12-27, todas as etapas feitas em 2026-12-28. Não há mais níveis por módulo: cada pessoa tem a própria lista. A coluna "Hoje" e as seções de análise e conversão descrevem o que havia antes.
 
 O catálogo que vale é o de `apps/gestao/lib/permissions.ts`, igual ao da tabela `permissions`.
 
@@ -201,13 +201,14 @@ Hoje o app já diz os nomes dos Editores a quem pedir. A regra passa a ser "quem
 
 A tabela atual, com uma coluna por módulo, não comporta esse modelo.
 
-1. **Lista.** Pessoa, situação, um resumo ("Financeiro: vê e lança · Ações: tudo") e o aviso de quem vê dados de pessoas.
-2. **Página da pessoa.** Uma faixa por escopo e colunas Ver, Fazer, Revisar e Configurar. No alto, **Preencher com um modelo**, que mostra o que muda antes de salvar.
-3. **Quem pode…** A pergunta inversa: escolhe-se a permissão e aparece quem a tem.
+1. **Lista.** Pessoa, situação, o nome do modelo quando a lista é igual à dele, um resumo por assunto ("tudo", "só vê" ou "3 de 6") e o aviso de quem vê dados de pessoas.
+2. **Página da pessoa.** Um cartão por assunto. No alto, **Preencher com um modelo**, que troca a lista e mostra o que a pessoa vai ganhar e perder antes de salvar.
+3. **Quem pode.** A pergunta inversa: escolhe-se a permissão (`?pode=`) e aparece quem a tem.
+4. **Modelos.** Criar, mudar e excluir.
 
 ## Modelos
 
-Ponto de partida, para ajustar por pessoa.
+Com estes um grupo começa. Depois são dele: em `/usuarios/modelos`, quem tem `usuarios:gerenciar` cria, muda e exclui. O modelo só preenche a lista de uma pessoa, ao cadastrar ou em `/usuarios/<id>`; mudar ou excluir um modelo não muda ninguém.
 
 | Modelo                       | Preenche                                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -283,6 +284,6 @@ Cada etapa deixa o app funcionando.
 
    - Importar o Inventário pede `editar-materiais`, `revisar-movimentacoes`, `configurar` e `definir-precos`: a planilha troca tudo, já revisado e com preços. Baixar pede `inventario:ver`.
    - As contas e a contagem no site já obedeciam a `site:*` desde as etapas 4 e 5.
-7. **Limpeza.** Saem os níveis, as colunas `*_role` e os textos que falam em Consulta, Colaborador e Editor.
+7. **Modelos e limpeza (feita).** Saíram os níveis, as colunas `*_role`, o tipo `module_role` e o administrador por módulo: cadastrar, remover, ligar ao associado e ajustar pedem `usuarios:gerenciar`. Entraram os modelos editáveis, o resumo na lista e **Quem pode**. O arquivo de mudança para se algum grupo ficar sem ninguém com `usuarios:gerenciar`.
 
 Tamanho medido: 513 funções SQL, 251 com teste de nível; 96 regras de leitura; 154 arquivos TypeScript e 33 de conteúdo.

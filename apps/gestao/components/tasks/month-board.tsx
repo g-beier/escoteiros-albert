@@ -23,7 +23,7 @@ export type BoardBlock = {
 /**
  * Página do mês como a planilha: blocos por tipo (ou por responsável), um cartão por ação com responsável colorido,
  * o que é, a data e a origem; embaixo, a grade do acompanhamento (períodos × grupo, seções ou pessoas) alinhada à
- * direita. Quem responde pela ação (ou um Editor) marca OK / NÃO / — e escreve a observação ali mesmo.
+ * direita. Quem responde pela ação (ou marca todas) marca OK / NÃO / — e escreve a observação ali mesmo.
  */
 export function MonthBoard({
   blocks,

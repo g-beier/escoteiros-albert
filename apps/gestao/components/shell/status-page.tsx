@@ -7,10 +7,10 @@ import { CurrentPath } from "@/components/shell/current-path";
 
 /** Módulos com tela própria de erro e de "não encontrada": nome (com artigo, para as frases) e raiz. */
 export const STATUS_MODULES = {
-  financeiro: { name: "Financeiro", of: "do Financeiro", to: "ao Financeiro", href: "/financeiro" },
-  inventario: { name: "Inventário", of: "do Inventário", to: "ao Inventário", href: "/inventario" },
-  associados: { name: "Associados", of: "do Associados", to: "ao Associados", href: "/associados" },
-  acoes: { name: "Ações", of: "das Ações", to: "às Ações", href: "/acoes" },
+  financeiro: { name: "Financeiro", to: "ao Financeiro", href: "/financeiro" },
+  inventario: { name: "Inventário", to: "ao Inventário", href: "/inventario" },
+  associados: { name: "Associados", to: "ao Associados", href: "/associados" },
+  acoes: { name: "Ações", to: "às Ações", href: "/acoes" },
 } as const;
 export type StatusModule = keyof typeof STATUS_MODULES;
 
@@ -101,8 +101,8 @@ export function ModuleLink({ module, primary = false }: { module: StatusModule; 
 }
 
 /**
- * "Não encontrada" dentro de um módulo. `notFound()` também responde a telas que o papel da pessoa não abre
- * (por exemplo, Configurações para quem é Consulta), então o texto cobre os três casos sem acusar ninguém.
+ * "Não encontrada" dentro de um módulo. `notFound()` também responde a telas que a pessoa não pode abrir
+ * (por exemplo, Configurações para quem só vê), então o texto cobre os três casos sem acusar ninguém.
  */
 export function ModuleNotFound({ module }: { module: StatusModule }) {
   const info = STATUS_MODULES[module];
@@ -114,7 +114,7 @@ export function ModuleNotFound({ module }: { module: StatusModule }) {
       description={
         <>
           O registro pode ter sido excluído, o endereço pode estar incompleto ou esta tela pode não estar liberada para
-          você. Se você chegou aqui por um link do Gestão, avise um administrador {info.of}.
+          você. Se você chegou aqui por um link do Gestão, avise um administrador do Gestão.
         </>
       }
       actions={

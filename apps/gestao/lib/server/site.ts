@@ -5,7 +5,7 @@ import { entryDateRange } from "@/lib/server/finance/reports";
 import { one, publicDb, rpc } from "@/lib/server/pg/db";
 
 // API pública do site (`/publico/*`) e o que cada módulo publica (Configurações › Site). A leitura pública usa o papel
-// `anon`, que só executa public_finance e public_associates: somas, e só do que o Administrador publicou.
+// `anon`, que só executa public_finance e public_associates: somas, e só do que foi publicado.
 
 const GROUP_NAME = process.env.PUBLIC_SITE_GROUP || "Grupo Escoteiro Albert Schweitzer";
 /** Quanto a resposta fica na memória do servidor: visitas ao site não viram consultas. */

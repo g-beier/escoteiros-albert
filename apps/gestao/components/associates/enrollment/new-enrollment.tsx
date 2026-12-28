@@ -737,7 +737,7 @@ export function NewEnrollmentWizard({
                 <AlertDescription>
                   {canEditControl
                     ? "Ao gravar: o cadastro, os familiares, o Controle de dados (Paxtu, termo, ficha médica, ficha de associação) e o andamento desta inscrição. Os Docs 10, 12, 13, 14 e 22 já saem atualizados."
-                    : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "um Editor do Associados"}.`}
+                    : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "quem tem permissão para marcá-lo"}.`}
                 </AlertDescription>
               </Alert>
             </StepBody>

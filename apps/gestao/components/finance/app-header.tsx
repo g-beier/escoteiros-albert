@@ -3,7 +3,7 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { financeSections, permittedSettings, type FinanceSection } from "@/lib/finance/access";
-import { roleLabel, type Member } from "@/lib/server/session";
+import type { Member } from "@/lib/server/session";
 
 const isCurrent = (section: FinanceSection, path: string) =>
   section === "resumo" ? path === "/financeiro" : path.startsWith(`/financeiro/${section}`);
@@ -26,7 +26,7 @@ export function AppHeader({ member, current }: { member: Member; current: string
           : undefined
       }
       quick={quickLink(member, current)}
-      account={<AccountMenu member={member} role={roleLabel(member.finance)} current={current} />}
+      account={<AccountMenu member={member} current={current} />}
     />
   );
 }

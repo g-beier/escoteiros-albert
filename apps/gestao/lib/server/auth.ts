@@ -6,7 +6,7 @@ import { DataError } from "@/lib/server/db";
 import { authDb, one, run } from "@/lib/server/pg/db";
 
 // Autenticação: login com Google (OpenID Connect, fluxo de código com PKCE, `state` e `nonce`) e sessão própria.
-// Entra quem o administrador cadastrou em Usuários (auth.users), por qualquer conta Google com aquele e-mail
+// Entra quem foi cadastrado em Usuários (auth.users), por qualquer conta Google com aquele e-mail
 // verificado; no primeiro login a conta Google (`sub`) fica presa ao cadastro. O cookie leva um token aleatório;
 // o banco guarda só o hash (auth.sessions). Configuração: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e APP_URL.
 

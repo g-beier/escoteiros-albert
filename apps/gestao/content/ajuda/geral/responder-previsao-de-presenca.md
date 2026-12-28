@@ -43,7 +43,7 @@ A previsão diz quem pretende ir. Quem esteve de fato é registrado depois na Fr
 
 | Situação                                                        | O que fazer                                                                                 |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| A tela pede para vincular o seu acesso ao seu cadastro          | Peça a um administrador do Associados.                                                      |
+| A tela pede para vincular o seu acesso ao seu cadastro          | Peça a um administrador do Gestão.                                                          |
 | A tela diz que a previsão lista os adultos de uma seção ou área | Peça ao Associados para registrar a sua função.                                             |
 | Falta uma atividade                                             | As atividades vêm da Frequência dos adultos. Peça a quem lança a frequência para incluí-la. |
 

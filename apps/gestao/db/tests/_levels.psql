@@ -1,0 +1,109 @@
+-- Pessoas dos testes por pacotes de permissões, incluído com `\ir _levels.psql` depois do `begin;` (o _fixture.psql já
+-- inclui). Os níveis (viewer < contributor < editor < admin, por módulo) existem só aqui: são atalhos para montar listas de
+-- permissões que se repetem nos testes. O app só conhece permissões.
+--
+--   tests.join(grupo, pessoa, finanças, inventário, associados, ações)  — entra no grupo com os pacotes
+--   tests.level(pessoa, módulo, nível)                                  — troca um pacote e preserva o resto da lista
+create schema tests;
+grant usage on schema tests to authenticated;
+create type tests.level as enum ('none', 'viewer', 'contributor', 'editor', 'admin');
+create table tests.levels(user_id uuid primary key, finance tests.level not null, inventory tests.level not null,
+  associates tests.level not null, tasks tests.level not null);
+
+create function tests.pack(p_finance tests.level, p_inventory tests.level, p_associates tests.level, p_tasks tests.level)
+returns text[] language sql as $$
+  select coalesce(array_agg(distinct d.code), '{}') from (values
+    ('financeiro:ver-resumo', p_finance >= 'viewer'),
+    ('financeiro:ver-lancamentos', p_finance >= 'viewer'),
+    ('financeiro:lancar', p_finance >= 'contributor'),
+    ('financeiro:revisar-lancamentos', p_finance >= 'editor'),
+    ('financeiro:editar-em-lote', p_finance >= 'admin'),
+    ('financeiro:configurar', p_finance >= 'editor'),
+    ('extrato:conciliar', p_finance >= 'editor'),
+    ('recibos:ver', p_finance >= 'viewer'),
+    ('recibos:emitir', p_finance >= 'editor'),
+    ('recibos:configurar', p_finance >= 'admin'),
+    ('mensalidades:ver', p_finance >= 'contributor'),
+    ('mensalidades:editar', p_finance >= 'editor'),
+    ('mensalidades:configurar', p_finance >= 'editor'),
+    ('dividas:ver', p_finance >= 'viewer'),
+    ('dividas:ver-nomes', p_finance >= 'contributor'),
+    ('dividas:editar', p_finance >= 'editor'),
+    ('associados:ver-lista', p_associates >= 'viewer'),
+    ('associados:ver-fichas', p_associates >= 'viewer'),
+    ('associados:editar-cadastro', p_associates >= 'contributor'),
+    ('associados:movimentar', p_associates >= 'contributor'),
+    ('associados:inscrever', p_associates >= 'contributor'),
+    ('associados:revisar-cadastro', p_associates >= 'editor'),
+    ('associados:editar-vida-escoteira', p_associates >= 'editor'),
+    ('associados:excluir', p_associates >= 'editor'),
+    ('associados:configurar', p_associates >= 'editor'),
+    ('controle:ver', p_associates >= 'viewer'),
+    ('controle:editar', p_associates >= 'contributor'),
+    ('controle:configurar', p_associates >= 'editor'),
+    ('frequencia:ver', p_associates >= 'viewer'),
+    ('frequencia:lancar', p_associates >= 'editor'),
+    ('frequencia:configurar', p_associates >= 'editor'),
+    ('formacao:ver', p_associates >= 'viewer'),
+    ('formacao:editar', p_associates >= 'editor'),
+    ('presenca:responder-por-outros', p_associates >= 'admin'),
+    ('presenca:responder-por-outros', p_tasks >= 'admin'),
+    ('acoes:ver', p_tasks >= 'viewer'),
+    ('acoes:marcar-minhas', p_tasks >= 'contributor'),
+    ('acoes:marcar-todas', p_tasks >= 'editor'),
+    ('acoes:criar', p_tasks >= 'contributor'),
+    ('acoes:editar-acoes', p_tasks >= 'editor'),
+    ('acoes:editar-eventos', p_tasks >= 'editor'),
+    ('acoes:revisar-acoes', p_tasks >= 'editor'),
+    ('acoes:planejar', p_tasks >= 'editor'),
+    ('acoes:configurar', p_tasks >= 'editor'),
+    ('espacos:reservar-para-todos', p_tasks >= 'editor'),
+    ('espacos:confirmar-reservas', p_tasks >= 'editor'),
+    ('espacos:configurar', p_tasks >= 'editor'),
+    ('inventario:ver', p_inventory >= 'viewer'),
+    ('inventario:movimentar', p_inventory >= 'contributor'),
+    ('inventario:editar-materiais', p_inventory >= 'contributor'),
+    ('inventario:revisar-movimentacoes', p_inventory >= 'editor'),
+    ('inventario:configurar', p_inventory >= 'editor'),
+    ('lojinha:definir-precos', p_inventory >= 'editor'),
+    ('historico:ver', p_finance >= 'editor'),
+    ('historico:ver', p_inventory >= 'editor'),
+    ('historico:ver', p_associates >= 'editor'),
+    ('historico:ver', p_tasks >= 'editor'),
+    ('dados:exportar', p_finance >= 'editor'),
+    ('dados:exportar', p_inventory >= 'editor'),
+    ('dados:exportar', p_associates >= 'editor'),
+    ('dados:exportar', p_tasks >= 'editor'),
+    ('dados:importar', p_finance >= 'admin'),
+    ('dados:importar', p_inventory >= 'editor'),
+    ('dados:importar', p_associates >= 'editor'),
+    ('dados:importar', p_tasks >= 'editor'),
+    ('site:publicar-contas', p_finance >= 'admin'),
+    ('site:publicar-contagem', p_associates >= 'admin'),
+    ('usuarios:gerenciar', 'admin' = all (array[p_finance, p_inventory, p_associates, p_tasks]))
+  ) d(code, granted) where d.granted;
+$$;
+
+create function tests.join(p_group uuid, p_user uuid, p_finance text default 'none', p_inventory text default 'none',
+  p_associates text default 'none', p_tasks text default 'none') returns void language plpgsql security definer as $$
+begin
+  insert into tests.levels values (p_user, p_finance::tests.level, p_inventory::tests.level, p_associates::tests.level, p_tasks::tests.level);
+  insert into public.memberships(group_id, user_id) values (p_group, p_user);
+  insert into public.membership_permissions select p_group, p_user, unnest(tests.pack(p_finance::tests.level, p_inventory::tests.level,
+    p_associates::tests.level, p_tasks::tests.level));
+end $$;
+
+create function tests.level(p_user uuid, p_module text, p_level text) returns void language plpgsql security definer as $$
+declare l tests.levels%rowtype; before_codes text[]; codes text[];
+begin
+  -- quem criou o grupo (admin_bootstrap_group) começa com tudo
+  insert into tests.levels values (p_user, 'admin', 'admin', 'admin', 'admin') on conflict do nothing;
+  select * into l from tests.levels where user_id = p_user;
+  before_codes := tests.pack(l.finance, l.inventory, l.associates, l.tasks);
+  execute format('update tests.levels set %I = $2::tests.level where user_id = $1', p_module) using p_user, p_level;
+  select * into l from tests.levels where user_id = p_user;
+  codes := tests.pack(l.finance, l.inventory, l.associates, l.tasks);
+  delete from public.membership_permissions where user_id = p_user and permission = any (before_codes) and permission <> all (codes);
+  insert into public.membership_permissions select m.group_id, m.user_id, code from public.memberships m, unnest(codes) code
+  where m.user_id = p_user and code <> all (before_codes) on conflict do nothing;
+end $$;

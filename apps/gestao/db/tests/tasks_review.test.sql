@@ -8,9 +8,8 @@ select plan(25);
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-00000000f0a4', 'rls.chefe.a@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-00000000f0a5', 'rls.outro.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role) values
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'none', 'none', 'contributor'),
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'none', 'none', 'none', 'contributor');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'none', 'none', 'contributor') \gset
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'none', 'none', 'none', 'contributor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.associates_create(:'gid_a', 'Chefe Revisão', 'adulto', null, null, null, null, null, null) as chefe \gset

@@ -20,7 +20,7 @@ const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slic
 
 /**
  * Alerta de faltas ao lado do nome na grade dos jovens: ícone (vermelho = seguidas, âmbar = no ano) e popover com as
- * contas. A DME (Editor do Associados) dá OK ali: as faltas até a última contada deixam de valer para o alerta.
+ * contas. Quem lança a frequência (a DME) dá OK ali: as faltas até a última contada deixam de valer para o alerta.
  */
 export function AbsenceFlag({
   associateId,

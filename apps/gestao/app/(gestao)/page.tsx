@@ -122,7 +122,7 @@ export default async function Home({
   searchParams: Promise<{ avisos?: string; "sem-acesso"?: string }>;
 }) {
   const { avisos, "sem-acesso": deniedParam } = await searchParams;
-  // veio de um módulo que o papel não abre (requireModule): explica em vez de só trocar de tela
+  // veio de um módulo que a pessoa não pode abrir (requireModule): explica em vez de só trocar de tela
   const denied = deniedParam && deniedParam in STATUS_MODULES ? STATUS_MODULES[deniedParam as StatusModule] : null;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -852,8 +852,7 @@ export default async function Home({
             <IconLock aria-hidden />
             <AlertTitle>Você não tem acesso {denied.to}</AlertTitle>
             <AlertDescription>
-              Por isso voltou ao Início. Se precisa dele, peça a um administrador {denied.of} para liberar o seu e-mail
-              em Usuários.
+              Por isso voltou ao Início. Se precisa dele, peça a um administrador do Gestão para liberar.
             </AlertDescription>
           </Alert>
         )}

@@ -54,7 +54,7 @@ export function SectionsManager({
 }: {
   sections: SectionItem[];
   patrols: PatrolItem[];
-  /** Para Editores: o que cada seção leva ao ser excluída e as marcas descartadas por destino. */
+  /** O que cada seção leva ao ser excluída e as marcas descartadas por destino. */
   deletePreview?: SectionDeletePreview;
   /** Jovens ativos por seção e por equipe; escotistas ativos por seção (id → quantidade). */
   counts: { youth: Record<string, number>; scouters: Record<string, number> };

@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@geas/ui/components/button";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { reviewAssociate } from "@/app/(associados)/associados/actions";
 
-/** Aviso no cadastro para revisar (registro rápido ou Colaborador): um editor confere, completa e marca como revisado. */
+/** Aviso no cadastro para revisar (registro rápido ou quem não revisa): outra pessoa confere, completa e marca como revisado. */
 export function ReviewNotice({ associateId, canEdit }: { associateId: string; canEdit: boolean }) {
   const [state, action, pending] = useActionState(reviewAssociate, {} as ActionResult);
   useActionToast(state);

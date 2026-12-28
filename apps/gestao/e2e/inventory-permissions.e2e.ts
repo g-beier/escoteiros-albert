@@ -1,7 +1,8 @@
+import type { Permission } from "@/lib/permissions";
 import { expect, test, type Page } from "@playwright/test";
-import { deleteUsers, ensureUser, literal, psql } from "./support/db";
+import { deleteUsers, literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL, E2E_PREFIX } from "./support/env";
-import { pageAs } from "./support/members";
+import { joinGroup, pageAs } from "./support/members";
 
 // Inventário por permissão (docs/permissoes.md, etapa 6): só ver, só movimentar, só preços da Lojinha, só configurar e
 // quem revisa com o histórico. Nenhuma pessoa tem nível em módulo algum. Tudo é apagado no fim.
@@ -10,7 +11,7 @@ const email = (who: string) => `e2e.inv.${who}.${stamp}@example.org`;
 const [see, move, sell, configure, review] = ["ver", "movimentar", "precos", "configurar", "revisar"].map(email);
 const material = `${E2E_PREFIX} Lenço ${stamp}`;
 const place = `${E2E_PREFIX} Sala ${stamp}`;
-const PEOPLE: Record<string, string[]> = {
+const PEOPLE: Record<string, Permission[]> = {
   [see]: ["inventario:ver"],
   [move]: ["inventario:ver", "inventario:movimentar"],
   [sell]: ["inventario:ver", "lojinha:definir-precos"],
@@ -24,13 +25,7 @@ test.beforeAll(() => {
     `select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)};`,
   );
   for (const [person, permissions] of Object.entries(PEOPLE)) {
-    ensureUser(person);
-    psql(`
-      insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-        select ${literal(gid)}, id, 'none', 'none', 'none' from auth.users where email = ${literal(person)};
-      insert into public.membership_permissions(group_id, user_id, permission)
-        select ${literal(gid)}, u.id, p from auth.users u, unnest(array[${permissions.map(literal).join(", ")}]) p
-        where u.email = ${literal(person)} on conflict do nothing;`);
+    joinGroup(person, permissions);
   }
   id = psql(`
     begin;

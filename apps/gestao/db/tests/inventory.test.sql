@@ -2,33 +2,28 @@
 -- lotes, peças com etiqueta, revisão (044), registro rápido (045), escrita só pelas funções e isolamento entre grupos.
 -- Rode com `npm run test:db`.
 begin;
-select plan(149);
+select plan(143);
 \ir _fixture.psql
 
 -- Chefe = Colaborador (…f0a4) e gestor = Editor (…f0a5) do grupo A: no Financeiro são só consulta.
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-00000000f0a4', 'rls.chefe.a@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-00000000f0a5', 'rls.gestor.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role) values
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'viewer'),
-  (:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'viewer');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'viewer', 'viewer', 'viewer') \gset
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a5', 'viewer', 'viewer', 'viewer') \gset
 
 -- Papéis -------------------------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select ok(public.has_permission(:'gid_a', 'inventario:configurar'), 'administrador do Inventário também é editor');
-select lives_ok(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'contributor')$$, :'gid_a'), 'admin define colaborador');
-select lives_ok(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a5', 'inventory', 'editor')$$, :'gid_a'), 'admin define editor');
-select is((select inventory_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a4'), 'contributor', 'papel do chefe gravado');
-select is((select finance_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a5'), 'viewer', 'papel no Financeiro não muda');
+select tests.level('00000000-0000-0000-0000-00000000f0a4', 'inventory', 'contributor') \gset
+select tests.level('00000000-0000-0000-0000-00000000f0a5', 'inventory', 'editor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select ok(not public.has_permission(:'gid_a', 'inventario:movimentar'), 'tesouraria com consulta no Inventário não edita');
 select throws_like(format($$select public.inventory_save_location(%L, null, null, 'Tesouraria', null)$$, :'gid_a'), 'sem_permissao_para_alterar_divisoes', 'tesouraria não cria divisão');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'tesouraria não altera papéis');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a5') \gset
 select ok(public.has_permission(:'gid_a', 'inventario:configurar'), 'gestor gerencia o Inventário');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a4', 'inventory', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'gestor não altera papéis');
 
 -- Divisões (gestor) ---------------------------------------------------------------------------
 select public.inventory_save_location(:'gid_a', null, null, 'Cozinha', null) as coz \gset
