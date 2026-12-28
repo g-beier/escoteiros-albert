@@ -14,6 +14,8 @@ Use este guia quando o Grupo receber material por compra, doação ou fabricaç�
 3. Marque **Registrar a primeira entrada agora**. Informe a divisão, a quantidade, a condição, o valor estimado por unidade, a data da entrada e a origem. Para lotes, informe a validade quando houver.
 4. Selecione **Cadastrar material**. Na ficha, confira se as peças ou o lote aparecem na divisão indicada e se a entrada consta no **Histórico**.
 
+![Cadastro de um material por quantidade, com a primeira entrada.](imagens/material-novo.webp "Com a primeira entrada marcada, aparecem os dados do lote.")
+
 ## Quando o material já está cadastrado
 
 1. Abra a ficha do material. Em **Peças**, selecione **Adicionar peça**. Em **Lotes**, selecione **Adicionar lote**.

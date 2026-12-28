@@ -14,7 +14,7 @@ const monthLabel = (end: string) =>
     new Date(`${end}T12:00Z`),
   );
 
-/** Configurações › Site: até que mês encerrado a página Transparência mostra as contas (só o Administrador muda). */
+/** Configurações › Site: até que mês encerrado a página Transparência mostra as contas. */
 export function FinancePublicationForm({
   until,
   months,
@@ -61,7 +61,7 @@ export function FinancePublicationForm({
             </Button>
           </div>
         ) : (
-          <p className="m-0 text-xs text-muted-foreground">Só o Administrador do Financeiro publica as contas.</p>
+          <p className="m-0 text-xs text-muted-foreground">Você pode ver, mas não publicar.</p>
         )}
       </ActionForm>
     </SectionCard>

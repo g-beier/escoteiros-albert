@@ -19,7 +19,7 @@ import {
   issueReceipt,
   removeReceiptWaiver,
   waiveReceipt,
-} from "@/app/(financeiro)/financeiro/recibos/actions";
+} from "@/app/(financeiro)/financeiro/comprovantes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import { RowActionsButton, RowContextMenu, type RowActionGroups } from "@/components/shell/row-actions";
 import { DocumentInput } from "./document-input";
@@ -72,7 +72,7 @@ function Field({
   );
 }
 
-const pdfHref = (id: string, download = false) => `/financeiro/recibos/${id}${download ? "?baixar=1" : ""}`;
+const pdfHref = (id: string, download = false) => `/financeiro/comprovantes/${id}${download ? "?baixar=1" : ""}`;
 
 const KIND_SHORT: Record<ReceiptKind, string> = { doacao: "Doação", pagamento: "Pagamento" };
 
@@ -533,13 +533,13 @@ export function EntryReceipts({
             canSetSignature ? (
               <>
                 Antes do primeiro recibo, cadastre a assinatura do presidente em{" "}
-                <Link href="/financeiro/configuracoes/recibos" className="text-primary hover:underline">
-                  Configurações › Recibos
+                <Link href="/financeiro/configuracoes/comprovantes" className="text-primary hover:underline">
+                  Configurações › Comprovantes
                 </Link>
                 .
               </>
             ) : (
-              "Antes do primeiro recibo, o Administrador do Financeiro cadastra a assinatura do presidente em Configurações › Recibos."
+              "Antes do primeiro recibo, é preciso cadastrar a assinatura do presidente em Configurações › Comprovantes. Peça a quem configura os recibos."
             )
           ) : (
             "Recibo para o doador, com nome, CPF ou CNPJ e a assinatura do presidente."

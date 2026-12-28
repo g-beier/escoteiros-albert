@@ -23,6 +23,7 @@ import { TransitionNotice } from "@/components/associates/transition-notice";
 import { LifeCard } from "@/components/associates/life/life-card";
 import { FeeSummaryCard, type FeeSummary } from "@/components/associates/fee-summary-card";
 import { currentYear } from "@/lib/finance/filters";
+import { canSeeFeeNames } from "@/lib/finance/access";
 import { fetchFeeYear, type FeeYear } from "@/lib/server/finance/fees";
 import { lifeMismatch, lifeSummary } from "@/lib/associates/scout-life";
 import * as lifeData from "@/lib/server/associates/scout-life";
@@ -50,6 +51,7 @@ import { pendingOwners, removalProgress } from "@/lib/associates/leaving";
 import * as trainingData from "@/lib/server/associates/training";
 import { TrainingCard } from "@/components/associates/training/training-card";
 import { inPlan, planRows, trainingYearOf, yearRows } from "@/lib/associates/training";
+import { canReviewRenewal, hasRecord } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 import * as enrollmentsData from "@/lib/server/associates/enrollment";
 import { EnrollmentCard, EnrollmentHistory } from "@/components/associates/enrollment/enrollment-card";
@@ -69,6 +71,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
 
   const associate = await associates.get(db, groupId, id);
   if (!associate) notFound();
+  // só com a lista (ou o jovem de outra seção): nome, ramo, seção, equipe e funções
+  const full = hasRecord(associate);
   const youth = associate.branch !== "adulto";
   const today = todayISO();
   const trainingYear = trainingYearOf(null, today);
@@ -94,13 +98,13 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     controls.statusesOf(db, id),
     relativesData.linksOf(db, id),
     lifeData.ofAssociate(db, id),
-    youth ? relativesData.list(db, groupId) : Promise.resolve([]),
-    youth ? associates.list(db, groupId) : Promise.resolve([]),
+    full && youth ? relativesData.list(db, groupId) : Promise.resolve([]),
+    full && youth ? associates.list(db, groupId) : Promise.resolve([]),
     pendingRegistrationReview(db, id),
     enrollmentsData.ofAssociate(db, groupId, id),
     // mensalidades do ano, só para ver (quem lê o Financeiro); a grade do grupo é a mesma conta da tela de Mensalidades
-    member.finance.canRead ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
-    youth
+    canSeeFeeNames(member) ? fetchFeeYear(db, groupId, currentYear()) : Promise.resolve(null),
+    youth || !member.can("formacao:ver")
       ? Promise.resolve(null)
       : Promise.all([trainingData.adults(db, groupId, today), trainingData.courses(db, groupId)]),
   ]);
@@ -117,21 +121,23 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
     ]
       .filter(Boolean)
       .join(" › ");
-  const canEdit = member.associates.canWrite;
-  // desligado com acesso ainda "a remover" (dele ou de responsável que saiu junto): o Editor retoma o assistente
+  const canEdit = member.can("associados:editar-cadastro");
+  const canMove = member.can("associados:movimentar");
+  const canDelete = member.can("associados:excluir");
+  // desligado com acesso ainda "a remover" (dele ou de responsável que saiu junto): quem edita o controle retoma o assistente
   const leaveGroups =
-    member.associates.canReview && !associate.active ? (await leaveContext(db, groupId, [id])).groups : null;
+    full && member.can("controle:editar") && !associate.active ? (await leaveContext(db, groupId, [id])).groups : null;
   const removal = leaveGroups ? removalProgress(leaveGroups) : null;
   const owners = leaveGroups ? pendingOwners(leaveGroups) : null;
   const transition = transitionOf(associate, today);
   const provisional = provisionalState(associate, today);
   const currentEnrollments = enrollmentList.filter((entry) => !entry.finishedAt);
   const enrollmentHistory = enrollmentList.filter((entry) => entry.finishedAt);
-  const showEnrollment = youth && associate.active;
+  const showEnrollment = full && youth && associate.active;
   const awaitingConfirmation =
     showEnrollment && associate.registration === "provisorio" && currentEnrollments.length === 0;
   // quem saiu não tem transição pela frente
-  const span = youth && associate.active ? transitionWindow(associate) : null;
+  const span = full && youth && associate.active ? transitionWindow(associate) : null;
   const lifeNow = lifeSummary({
     periods: life.periods,
     promiseDate: associate.promise_date,
@@ -149,7 +155,8 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         <AssociatePageHeader
           associate={associate}
           view="ficha"
-          description={associate.notes ?? undefined}
+          description={full ? (associate.notes ?? undefined) : "Você vê só os dados da lista, sem a ficha."}
+          lifeTab={full}
           notices={
             removal && removal.pending > 0 ? (
               <AttentionLink
@@ -166,19 +173,22 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             ) : undefined
           }
           actions={
-            canEdit && (
-              <>
+            <>
+              {canEdit && (
                 <Link href={`/associados/${id}/editar`} className={buttonVariants({ variant: "outline", size: "lg" })}>
                   <IconPencil data-icon="inline-start" /> Editar
                 </Link>
+              )}
+              {(canMove || canDelete) && (
                 <AssociateActions
                   associate={associate}
                   catalog={catalog}
                   today={today}
-                  canDelete={member.associates.canReview}
+                  canMove={canMove}
+                  canDelete={canDelete}
                 />
-              </>
-            )
+              )}
+            </>
           }
         >
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4 lg:grid-cols-5">
@@ -201,16 +211,18 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
               </>
             )}
             {associate.patrol && <AssociateFact label="Equipe">{associate.patrol}</AssociateFact>}
-            <AssociateFact label="Nascimento">
-              {associate.birth_date ? (
-                <>
-                  <span className="num">{dateBR(associate.birth_date)}</span>{" "}
-                  <span className="text-muted-foreground">({ageLabel(age)})</span>
-                </>
-              ) : (
-                "—"
-              )}
-            </AssociateFact>
+            {full && (
+              <AssociateFact label="Nascimento">
+                {associate.birth_date ? (
+                  <>
+                    <span className="num">{dateBR(associate.birth_date)}</span>{" "}
+                    <span className="text-muted-foreground">({ageLabel(age)})</span>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </AssociateFact>
+            )}
             {associate.nickname && <AssociateFact label="Apelido">{titleCasePt(associate.nickname)}</AssociateFact>}
             {provisional && (
               <AssociateFact label="Prazo do registro provisório">
@@ -218,12 +230,16 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
                 {provisional.level !== "em_dia" && <ProvisionalBadge state={provisional} />}
               </AssociateFact>
             )}
-            <AssociateFact label="Promessa">
-              <span className="num">{associate.promise_date ? dateBR(associate.promise_date) : "—"}</span>
-            </AssociateFact>
-            <AssociateFact label="Entrada no grupo">
-              <span className="num">{associate.joined_on ? dateBR(associate.joined_on) : "—"}</span>
-            </AssociateFact>
+            {full && (
+              <>
+                <AssociateFact label="Promessa">
+                  <span className="num">{associate.promise_date ? dateBR(associate.promise_date) : "—"}</span>
+                </AssociateFact>
+                <AssociateFact label="Entrada no grupo">
+                  <span className="num">{associate.joined_on ? dateBR(associate.joined_on) : "—"}</span>
+                </AssociateFact>
+              </>
+            )}
             {span && (
               <AssociateFact label={associate.branch === "pioneiro" ? "Período de partida" : "Período de transição"}>
                 <span className="num" title={`${span.rule.label}: de ${dateBR(span.warnOn)} a ${dateBR(span.dueOn)}`}>
@@ -235,14 +251,14 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         </AssociatePageHeader>
 
         {associate.review_status === "para_revisar" && (
-          <ReviewNotice associateId={id} canEdit={member.associates.canReview} />
+          <ReviewNotice associateId={id} canEdit={member.can("associados:revisar-cadastro")} />
         )}
         {transition && (
           <TransitionNotice
             associateId={id}
             transition={transition}
             branch={associate.branch}
-            canEdit={canEdit}
+            canEdit={canMove}
             today={today}
           />
         )}
@@ -257,20 +273,22 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
             }))}
             awaitingConfirmation={awaitingConfirmation}
             provisionalDueOn={associate.provisional_due_on ?? null}
-            canStart={canEdit}
+            canStart={member.can("associados:inscrever")}
           />
         )}
 
-        <LifeCard
-          associateId={id}
-          periods={life.periods}
-          exclusions={life.exclusions}
-          summary={lifeNow}
-          mismatch={mismatch}
-          canEdit={member.associates.canReview}
-          canWrite={canEdit}
-          today={today}
-        />
+        {full && (
+          <LifeCard
+            associateId={id}
+            periods={life.periods}
+            exclusions={life.exclusions}
+            summary={lifeNow}
+            mismatch={mismatch}
+            canEdit={member.can("associados:editar-vida-escoteira")}
+            canWrite={canEdit}
+            today={today}
+          />
+        )}
 
         {!youth && (
           <AssociateFunctions
@@ -294,7 +312,7 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
           />
         )}
 
-        {(youth || links.length > 0) && (
+        {full && (youth || links.length > 0) && (
           <AssociateRelatives
             associate={{ id, name: associate.name }}
             selfPayer={associate.branch === "pioneiro"}
@@ -316,90 +334,96 @@ export default async function AssociateDetail({ params }: { params: Promise<{ id
         {renewalReview && (
           <RegistrationReview
             review={renewalReview}
-            canReview={member.associates.canReview}
-            canReadEntry={member.finance.canRead}
+            canReview={canReviewRenewal(member)}
+            canReadEntry={member.can("financeiro:ver-lancamentos")}
           />
         )}
 
-        <AssociateControls
-          associate={{ id, name: associate.name, active: associate.active }}
-          audiences={audiences}
-          items={items}
-          rows={statuses}
-          canEdit={canEdit}
-          today={today}
-        />
+        {member.can("controle:ver") && (
+          <AssociateControls
+            associate={{ id, name: associate.name, active: associate.active }}
+            audiences={audiences}
+            items={items}
+            rows={statuses}
+            canEdit={member.can("controle:editar")}
+            today={today}
+          />
+        )}
 
-        <SectionCard>
-          <SectionHeader title="Passagens" description="Passagens de um ramo para o seguinte.">
-            <SectionCount>
-              {moves.length} {moves.length === 1 ? "passagem" : "passagens"}
-            </SectionCount>
-          </SectionHeader>
-          {moves.length === 0 ? (
-            <EmptyState title="Nenhuma passagem registrada." />
-          ) : (
-            <Table className="min-w-0 table-fixed">
-              <TableCaption className="sr-only">Passagens do associado</TableCaption>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-24 sm:w-28">Data</TableHead>
-                  <TableHead>De</TableHead>
-                  <TableHead>Para</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {moves.map((move) => (
-                  <TableRow key={move.id}>
-                    <TableCell className="num">{dateBR(move.move_date)}</TableCell>
-                    <TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">
-                      {where(move.from_branch, move.from_section_id)}
-                    </TableCell>
-                    <TableCell className="wrap-anywhere whitespace-normal">
-                      {where(move.to_branch, move.to_section_id, move.to_patrol_id)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </SectionCard>
+        {full && (
+          <>
+            <SectionCard>
+              <SectionHeader title="Passagens" description="Passagens de um ramo para o seguinte.">
+                <SectionCount>
+                  {moves.length} {moves.length === 1 ? "passagem" : "passagens"}
+                </SectionCount>
+              </SectionHeader>
+              {moves.length === 0 ? (
+                <EmptyState title="Nenhuma passagem registrada." />
+              ) : (
+                <Table className="min-w-0 table-fixed">
+                  <TableCaption className="sr-only">Passagens do associado</TableCaption>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-24 sm:w-28">Data</TableHead>
+                      <TableHead>De</TableHead>
+                      <TableHead>Para</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {moves.map((move) => (
+                      <TableRow key={move.id}>
+                        <TableCell className="num">{dateBR(move.move_date)}</TableCell>
+                        <TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">
+                          {where(move.from_branch, move.from_section_id)}
+                        </TableCell>
+                        <TableCell className="wrap-anywhere whitespace-normal">
+                          {where(move.to_branch, move.to_section_id, move.to_patrol_id)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </SectionCard>
 
-        <SectionCard>
-          <SectionHeader
-            title="Períodos no grupo"
-            description="Cada entrada (ou reingresso) até o desligamento seguinte."
-          >
-            <SectionCount>
-              {periods.length} {periods.length === 1 ? "período" : "períodos"}
-            </SectionCount>
-          </SectionHeader>
-          {periods.length === 0 ? (
-            <EmptyState title="Nenhuma entrada registrada." />
-          ) : (
-            <Table className="min-w-0 table-fixed">
-              <TableCaption className="sr-only">Períodos de atividade do associado</TableCaption>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Entrada</TableHead>
-                  <TableHead>Desligamento</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {periods.map((period, index) => (
-                  <TableRow key={period.start?.id ?? period.end?.id ?? index}>
-                    <TableCell className="wrap-anywhere whitespace-normal">
-                      <Movement movement={period.start} empty="sem registro" />
-                    </TableCell>
-                    <TableCell className="wrap-anywhere whitespace-normal">
-                      <Movement movement={period.end} empty="em atividade" />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </SectionCard>
+            <SectionCard>
+              <SectionHeader
+                title="Períodos no grupo"
+                description="Cada entrada (ou reingresso) até o desligamento seguinte."
+              >
+                <SectionCount>
+                  {periods.length} {periods.length === 1 ? "período" : "períodos"}
+                </SectionCount>
+              </SectionHeader>
+              {periods.length === 0 ? (
+                <EmptyState title="Nenhuma entrada registrada." />
+              ) : (
+                <Table className="min-w-0 table-fixed">
+                  <TableCaption className="sr-only">Períodos de atividade do associado</TableCaption>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Entrada</TableHead>
+                      <TableHead>Desligamento</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {periods.map((period, index) => (
+                      <TableRow key={period.start?.id ?? period.end?.id ?? index}>
+                        <TableCell className="wrap-anywhere whitespace-normal">
+                          <Movement movement={period.start} empty="sem registro" />
+                        </TableCell>
+                        <TableCell className="wrap-anywhere whitespace-normal">
+                          <Movement movement={period.end} empty="em atividade" />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </SectionCard>
+          </>
+        )}
         <EnrollmentHistory
           enrollments={enrollmentHistory.map(({ id, flow, modality, finishedAt, outcome }) => ({
             id,

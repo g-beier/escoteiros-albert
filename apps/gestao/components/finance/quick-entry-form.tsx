@@ -33,9 +33,9 @@ import { quickDoneHref } from "@/lib/quick";
 import { useToday } from "@/components/shell/use-today";
 
 // Lançamento pelo registro rápido (celular): só o essencial, receita ou despesa (sem rubrica: entra em "1 Receitas" ou
-// "2 Despesas") e o comprovante (se ligado, `lib/features.ts`). A conta é a padrão da forma de pagamento (ou "A definir");
+// "2 Despesas") e o anexo (se ligado, `lib/features.ts`). A conta é a padrão da forma de pagamento (ou "A definir");
 // rubrica, documento, rateio e conciliação quem revisa completa. Sem sinal, o lançamento vai para a fila do aparelho
-// (lib/offline-queue.ts) e é enviado quando a conexão voltar; o comprovante não entra na fila (anexa-se depois).
+// (lib/offline-queue.ts) e é enviado quando a conexão voltar; o anexo não entra na fila (anexa-se depois).
 
 type Direction = "saida" | "entrada";
 const BIG = "h-11 text-base";
@@ -116,12 +116,11 @@ export function QuickEntryForm({
       setPaymentMethodId("");
       setFormKey((key) => key + 1);
       toast.success("Sem sinal: lançamento guardado na fila. Vai ser enviado quando a conexão voltar.");
-      if (files.length) toast.warning("O comprovante não vai pela fila: anexe depois, no lançamento.");
+      if (files.length) toast.warning("O anexo não vai pela fila: anexe depois, no lançamento.");
     };
     startTransition(async () => {
       setStep("Salvando…");
       const canQueue = offlineQueueAvailable();
-      if (canQueue && !navigator.onLine) return queue();
       let result: Awaited<ReturnType<typeof quickEntry>>;
       try {
         result = await quickEntry({ ...payload, clientKey });
@@ -137,7 +136,7 @@ export function QuickEntryForm({
       for (const file of files) {
         setStep(`Enviando “${file.name}”…`);
         const error = await upload(result.id, file);
-        if (error) toast.error(`${error} O lançamento foi salvo: anexe o comprovante depois, no lançamento.`);
+        if (error) toast.error(`${error} O lançamento foi salvo: anexe o arquivo depois, no lançamento.`);
       }
       router.push(quickDoneHref("lancamento", result.id));
     });
@@ -222,7 +221,7 @@ export function QuickEntryForm({
       </Field>
       {ATTACHMENTS_ENABLED && (
         <div className="grid gap-1.5">
-          <Label htmlFor="quick-receipt">Comprovante (opcional)</Label>
+          <Label htmlFor="quick-receipt">Anexo (opcional)</Label>
           <FilePicker
             id="quick-receipt"
             size="lg"

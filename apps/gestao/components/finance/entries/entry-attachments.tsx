@@ -81,7 +81,7 @@ export function EntryAttachments({
     }
     setUploading(null);
     if (sent) {
-      toast.success(sent === 1 ? "Comprovante anexado." : `${sent} comprovantes anexados.`);
+      toast.success(sent === 1 ? "Arquivo anexado." : `${sent} arquivos anexados.`);
     }
   }
 
@@ -94,14 +94,14 @@ export function EntryAttachments({
         toast.error(result.error);
         return;
       }
-      toast.info("Comprovante excluído.");
+      toast.info("Anexo excluído.");
     });
   }
 
   return (
     <SectionCard aria-labelledby="attachments-title">
       <SectionHeader
-        title="Comprovantes"
+        title="Anexos"
         titleId="attachments-title"
         description="Cópia digital de notas e recibos (PDF, JPG, PNG ou HEIC, até 10 MB cada). A situação Pendente/Arquivado continua indicando a pasta física."
       />
@@ -140,7 +140,7 @@ export function EntryAttachments({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Excluir ${attachment.file_name}`}
-                      title="Excluir comprovante"
+                      title="Excluir anexo"
                       onClick={() => setToRemove(attachment)}
                     >
                       <IconTrash />
@@ -151,12 +151,12 @@ export function EntryAttachments({
             })}
           </ul>
         ) : (
-          <p className="m-0 text-xs text-muted-foreground">Nenhum comprovante anexado.</p>
+          <p className="m-0 text-xs text-muted-foreground">Nenhum arquivo anexado.</p>
         )}
 
         {canEdit && (
           <div className="grid max-w-md gap-1.5">
-            <Label htmlFor="attachment-file">Anexar comprovante</Label>
+            <Label htmlFor="attachment-file">Anexar arquivo</Label>
             <FilePicker
               id="attachment-file"
               live
@@ -178,7 +178,7 @@ export function EntryAttachments({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Excluir comprovante?</DialogTitle>
+            <DialogTitle>Excluir anexo?</DialogTitle>
             <DialogDescription>
               “{toRemove?.file_name}” será apagado do armazenamento. A exclusão fica registrada na auditoria; a situação
               da pasta física não muda.

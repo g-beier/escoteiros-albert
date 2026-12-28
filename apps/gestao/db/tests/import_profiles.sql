@@ -7,13 +7,14 @@
 \set ON_ERROR_STOP 1
 \echo 1..1
 begin;
+\ir _levels.psql
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000e1', 'tes.perfis@escoteirosalbert.com.br');
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000e2', 'tes.consulta.perfis@escoteirosalbert.com.br');
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000e3', 'tes.outro.perfis@escoteirosalbert.com.br');
 select public.admin_bootstrap_group('tes.perfis@escoteirosalbert.com.br', 'Grupo Teste Perfis') as gid \gset
 select public.admin_bootstrap_group('tes.outro.perfis@escoteirosalbert.com.br', 'Grupo Teste Outro') as gid2 \gset
-update public.memberships set finance_role = 'editor' where user_id = '00000000-0000-0000-0000-0000000000e1';
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid', '00000000-0000-0000-0000-0000000000e2', 'viewer');
+select tests.level('00000000-0000-0000-0000-0000000000e1', 'finance', 'editor') \gset
+select tests.join(:'gid', '00000000-0000-0000-0000-0000000000e2', 'viewer', 'viewer', 'viewer') \gset
 
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}', true);

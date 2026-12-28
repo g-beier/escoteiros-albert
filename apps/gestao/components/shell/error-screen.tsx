@@ -20,7 +20,6 @@ export function ErrorScreen({
 }) {
   const info = module ? STATUS_MODULES[module] : undefined;
   const production = process.env.NODE_ENV === "production";
-  const admin = info ? `um administrador ${info.of}` : "um administrador do Gestão";
   return (
     <StatusPage
       state="fora-do-lugar"
@@ -30,7 +29,7 @@ export function ErrorScreen({
         production ? (
           <>
             Pode ter sido a conexão ou uma falha passageira do servidor; nada do que já estava salvo se perdeu. Tente de
-            novo em instantes. Se o erro continuar, avise {admin} e informe o código abaixo.
+            novo em instantes. Se o erro continuar, avise um administrador do Gestão e informe o código abaixo.
           </>
         ) : (
           error.message

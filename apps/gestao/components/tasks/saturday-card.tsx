@@ -10,7 +10,7 @@ import type { SaturdayAgenda } from "@/lib/tasks/home-agenda";
 type Attendance = { id: string; label: string | null; going: number; notGoing: number; unanswered: number };
 
 /**
- * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos, quem vai (previsão de presença) e espaços reservados. Quem não
+ * O próximo sábado no Início: seção de serviço (avatar no cabeçalho), eventos e quem vai (previsão de presença). Quem não
  * vê as Ações (`agenda` nula) tem só a previsão.
  */
 export function SaturdayCard({
@@ -64,8 +64,8 @@ export function SaturdayCard({
           ) : (
             <p className="m-0 text-muted-foreground">Nenhum evento marcado.</p>
           ))}
-        <dl className="m-0 grid gap-2 empty:hidden">
-          {attendance.length > 0 && (
+        {attendance.length > 0 && (
+          <dl className="m-0 grid gap-2">
             <Fact label="Quem vai">
               {attendance.map((session) => (
                 <Link key={session.id} href="/presenca" className="block hover:underline">
@@ -77,17 +77,8 @@ export function SaturdayCard({
                 </Link>
               ))}
             </Fact>
-          )}
-          {agenda && agenda.bookings.length > 0 && (
-            <Fact label="Espaços reservados">
-              {agenda.bookings.map((booking) => (
-                <span key={booking.id} className="block">
-                  {booking.space} <span className="num text-muted-foreground">{booking.detail}</span>
-                </span>
-              ))}
-            </Fact>
-          )}
-        </dl>
+          </dl>
+        )}
       </div>
     </ListCard>
   );

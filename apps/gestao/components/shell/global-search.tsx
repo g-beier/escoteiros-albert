@@ -10,17 +10,20 @@ import type { SearchHit, SearchResponse } from "@/lib/search";
 
 /** Pausa depois da última tecla antes de buscar. */
 const DELAY = 250;
-const GROUPS: { kind: SearchHit["kind"]; title: string; more: (q: string) => string }[] = [
-  { kind: "associado", title: "Associados", more: (q) => `/associados?q=${encodeURIComponent(q)}` },
-  { kind: "material", title: "Materiais", more: (q) => `/inventario/materiais?q=${encodeURIComponent(q)}` },
+const GROUPS: { kind: SearchHit["kind"]; title: string }[] = [
+  { kind: "associado", title: "Associados" },
+  { kind: "evento", title: "Eventos" },
+  { kind: "acao", title: "Ações" },
+  { kind: "material", title: "Materiais" },
+  { kind: "ajuda", title: "Central de Ajuda" },
 ];
 
 /**
- * Busca geral do Início: associados e materiais num menu suspenso preso ao campo (altura máxima, rola por dentro),
+ * Busca geral do Início: associados, eventos, ações, materiais e artigos da Ajuda num menu suspenso preso ao campo (altura máxima, rola por dentro),
  * com resultados enquanto se digita (a partir de 2 letras). Teclado: ↑/↓ escolhem, Enter abre, Esc fecha. Cada
- * grupo que passou do limite termina em "Ver todos", que abre a lista do módulo já filtrada.
+ * grupo que passou do limite termina num link que abre a lista do módulo já filtrada.
  */
-export function GlobalSearch({ label, className }: { label: string; className?: string }) {
+export function GlobalSearch({ className }: { className?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResponse | null>(null);
@@ -83,12 +86,12 @@ export function GlobalSearch({ label, className }: { label: string; className?: 
       <Input
         type="search"
         role="combobox"
-        aria-label={label}
+        aria-label="Buscar"
         aria-expanded={visible}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={visible && hits.length ? optionId(active) : undefined}
-        placeholder={`${label}…`}
+        placeholder="Buscar…"
         autoComplete="off"
         enterKeyHint="search"
         value={query}
@@ -133,8 +136,9 @@ export function GlobalSearch({ label, className }: { label: string; className?: 
           ) : hits.length === 0 ? (
             <p className="m-0 px-4 py-3 text-xs text-muted-foreground">Nada encontrado para “{trimmed}”.</p>
           ) : (
-            <ul id={listId} role="listbox" aria-label={label} className="m-0 list-none p-1">
+            <ul id={listId} role="listbox" aria-label="Resultados" className="m-0 list-none p-1">
               {GROUPS.map((group) => {
+                const more = shown.more[group.kind];
                 const items = hits.map((hit, index) => ({ hit, index })).filter(({ hit }) => hit.kind === group.kind);
                 if (!items.length) return null;
                 return (
@@ -170,14 +174,14 @@ export function GlobalSearch({ label, className }: { label: string; className?: 
                           <IconChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                         </li>
                       ))}
-                      {shown.more[group.kind] && (
+                      {more && (
                         <li role="presentation" className="px-3 py-1.5">
                           <Link
-                            href={group.more(trimmed)}
+                            href={more.href}
                             className="text-xs font-semibold text-primary hover:underline"
                             onClick={() => setOpen(false)}
                           >
-                            Ver todos os {group.title.toLowerCase()} com “{trimmed}”
+                            {more.label}
                           </Link>
                         </li>
                       )}

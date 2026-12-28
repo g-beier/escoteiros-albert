@@ -6,7 +6,7 @@ import type { ActionResult } from "@geas/ui/lib/use-action-toast";
 import { InputError, runAction, zodInputError } from "@/lib/action";
 import { hasSections, SCOUT_BRANCHES } from "@/lib/associates/model";
 import * as sections from "@/lib/server/associates/sections";
-import { associatesEditorOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 // Seções e equipes (028–030): as regras de ramo e de quem se divide em equipes ficam nas funções SQL.
 
@@ -23,7 +23,7 @@ const sectionName = z
   .trim()
   .min(2, "Informe um nome com 2 a 60 caracteres.")
   .max(60, "Informe um nome com 2 a 60 caracteres.");
-const editor = () => associatesEditorOrError("Sem permissão para gerir seções.");
+const editor = () => permissionOrError("associados:configurar", "Sem permissão para gerir seções.");
 
 function revalidate() {
   revalidatePath("/associados", "layout");

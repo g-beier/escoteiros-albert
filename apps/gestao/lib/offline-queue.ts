@@ -1,7 +1,7 @@
 // Fila do registro rápido sem sinal (app instalável): o que foi digitado fica guardado neste aparelho (IndexedDB,
 // banco `geas-fila`, o mesmo que public/offline.html lê) e o `OfflineQueue` (components/shell/offline-queue.tsx) envia
 // quando a conexão volta. Entram aqui o Lançamento rápido, a Retirada de material, o Material novo, o Associado novo
-// as marcas do acompanhamento das Ações e do plano de formação e a chamada da frequência dos jovens (as telas que o service worker guarda para abrir sem sinal); o comprovante continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
+// as marcas do acompanhamento das Ações e do plano de formação e a chamada da frequência dos jovens (as telas que o service worker guarda para abrir sem sinal); o anexo continua só com sinal. Cada registro leva uma chave (uuid) que o servidor guarda (029, lib/server/submissions.ts): um reenvio depois
 // de uma resposta perdida não grava duas vezes. Só roda no navegador.
 
 import type { RollCall } from "@/lib/associates/attendance";
@@ -144,6 +144,9 @@ export function onQueueChange(listener: () => void) {
 /**
  * Falhou por falta de conexão (e não porque o servidor recusou)? Sem rede, a chamada da Server Action rejeita com
  * `TypeError` ("Failed to fetch", "Load failed" no Safari, "NetworkError…" no Firefox).
+ *
+ * Quem grava tenta sempre e só enfileira quando a chamada falha; nunca decide antes por `navigator.onLine`: o Chrome às
+ * vezes diz que está sem rede com ela funcionando, e tudo ia para a fila, que também não saía.
  */
 export function isConnectionError(error: unknown, online = typeof navigator === "undefined" || navigator.onLine) {
   // redirect()/notFound() do Next chegam como erro com `digest`: são respostas do servidor, não falta de sinal

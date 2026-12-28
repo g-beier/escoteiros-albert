@@ -9,16 +9,10 @@ import { parseEntrySort, parseFilters } from "@/lib/finance/filters";
 import { DataError } from "@/lib/server/db";
 import * as entries from "@/lib/server/finance/entries";
 import * as debts from "@/lib/server/finance/debts";
-import {
-  financeAdminOrError,
-  financeEditorOrError,
-  financeWriterOrError,
-  memberOrError,
-  type Member,
-} from "@/lib/server/session";
+import { memberOrError, type Member, permissionOrError } from "@/lib/server/session";
 
 // Lançamentos (formulário, lista e ações em lote). As regras de quem pode o quê ficam nas funções SQL:
-// aqui qualquer membro chama; o banco recusa quem não é Colaborador ou mais (Editor para conta e revisão).
+// aqui qualquer membro chama; o banco recusa quem não tem a permissão.
 
 type Result = { error?: string; field?: string; success?: boolean; id?: string };
 
@@ -136,7 +130,11 @@ export async function moveEntriesAccount(entryIds: unknown, accountId: unknown):
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (!account.success) return { error: "Escolha a conta." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db }) => {
       const result = await entries.moveToAccount(db, ids.data, account.data);
       revalidatePath("/", "layout");
@@ -154,7 +152,7 @@ export async function reviewEntries(entryIds: unknown): Promise<{ error?: string
     .safeParse(entryIds);
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   return withMember(
-    () => financeEditorOrError("Sem permissão para revisar lançamentos."),
+    () => permissionOrError("financeiro:revisar-lancamentos", "Sem permissão para revisar lançamentos."),
     async ({ db, groupId }) => {
       const reviewed = await entries.review(db, groupId, ids.data);
       revalidatePath("/", "layout");
@@ -164,7 +162,7 @@ export async function reviewEntries(entryIds: unknown): Promise<{ error?: string
 }
 
 /**
- * Devolve lançamentos à revisão com o motivo (065): um, quem lança (Colaborador ou mais); vários, o Administrador
+ * Devolve lançamentos à revisão com o motivo (065): um, quem lança; vários, quem edita em lote
  * (o banco recusa os outros).
  */
 export async function flagEntriesForReview(
@@ -187,8 +185,8 @@ export async function flagEntriesForReview(
   return withMember(
     () =>
       ids.data.length > 1
-        ? financeAdminOrError("Sinalizar em lote é do administrador do Financeiro.")
-        : financeWriterOrError("Sem permissão para sinalizar lançamentos."),
+        ? permissionOrError("financeiro:editar-em-lote", "Você não tem permissão para sinalizar vários de uma vez.")
+        : permissionOrError("financeiro:lancar", "Sem permissão para sinalizar lançamentos."),
     async ({ db, groupId }) => {
       const flagged = await entries.flagForReview(db, groupId, ids.data, text.data);
       revalidatePath("/", "layout");
@@ -209,11 +207,14 @@ export async function setSplitsFiled(splitIds: unknown, filed: unknown): Promise
   const ids = bulkIds(splitIds, "rateio");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (typeof filed !== "boolean") return { error: "Escolha arquivado ou pendente." };
-  return withMember(financeEditorOrError, async ({ db, groupId }) => {
-    const changed = await entries.setSplitDocumentsFiled(db, groupId, ids.data, filed);
-    revalidatePath("/", "layout");
-    return { changed: changed ?? 0 };
-  });
+  return withMember(
+    () => permissionOrError("financeiro:revisar-lancamentos"),
+    async ({ db, groupId }) => {
+      const changed = await entries.setSplitDocumentsFiled(db, groupId, ids.data, filed);
+      revalidatePath("/", "layout");
+      return { changed: changed ?? 0 };
+    },
+  );
 }
 
 export async function setSplitsDocument(splitIds: unknown, document: unknown, file: unknown): Promise<BulkResult> {
@@ -222,11 +223,14 @@ export async function setSplitsDocument(splitIds: unknown, document: unknown, fi
   const number = z.string().trim().min(1).max(60).safeParse(document);
   if (!number.success) return { error: "Informe um número de documento de até 60 caracteres." };
   if (typeof file !== "boolean") return { error: "Indique se os documentos devem ser arquivados." };
-  return withMember(financeEditorOrError, async ({ db, groupId }) => {
-    const changed = await entries.setSplitDocument(db, groupId, ids.data, number.data, file);
-    revalidatePath("/", "layout");
-    return { changed };
-  });
+  return withMember(
+    () => permissionOrError("financeiro:revisar-lancamentos"),
+    async ({ db, groupId }) => {
+      const changed = await entries.setSplitDocument(db, groupId, ids.data, number.data, file);
+      revalidatePath("/", "layout");
+      return { changed };
+    },
+  );
 }
 
 /** Lote: forma de pagamento. */
@@ -236,7 +240,11 @@ export async function setEntriesPaymentMethod(entryIds: unknown, paymentMethodId
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (!method.success) return { error: "Escolha a forma de pagamento." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const changed = await entries.setPaymentMethod(db, groupId, ids.data, method.data);
       revalidatePath("/", "layout");
@@ -257,7 +265,11 @@ export async function deleteEntries(entryIds: unknown): Promise<BulkDeleteResult
   const ids = bulkIds(entryIds, "lançamento");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const result = await entries.removeMany(db, groupId, ids.data);
       revalidatePath("/", "layout");
@@ -273,7 +285,11 @@ export async function setSplitsCategory(splitIds: unknown, categoryId: unknown):
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (!category.success) return { error: "Escolha a rubrica." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const changed = await entries.setSplitsCategory(db, groupId, ids.data, category.data);
       revalidatePath("/", "layout");
@@ -289,7 +305,11 @@ export async function setSplitsAssociate(splitIds: unknown, associateId: unknown
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   if (!associate.success) return { error: "Associado inválido." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const changed = await entries.setSplitsAssociate(db, groupId, ids.data, associate.data || null);
       revalidatePath("/", "layout");
@@ -321,7 +341,11 @@ export async function mergeSplitEntries(
   const entry = mergeSchema.safeParse(data);
   if (!entry.success) return zodFailure(entry.error, "Dados do lançamento inválidos.");
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const entryId = await entries.mergeEntries(db, groupId, ids.data, entry.data);
       revalidatePath("/", "layout");
@@ -335,7 +359,11 @@ export async function splitSplitEntries(splitIds: unknown): Promise<BulkResult> 
   const ids = bulkIds(splitIds, "rateio");
   if (!ids.success) return { error: ids.error.issues[0]?.message ?? "Seleção inválida." };
   return withMember(
-    () => financeAdminOrError(),
+    () =>
+      permissionOrError(
+        "financeiro:editar-em-lote",
+        "Você não tem permissão para mudar vários lançamentos de uma vez.",
+      ),
     async ({ db, groupId }) => {
       const changed = await entries.splitEntries(db, groupId, ids.data);
       revalidatePath("/", "layout");

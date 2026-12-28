@@ -2,6 +2,7 @@ import { zipSync, strToU8 } from "fflate";
 import { todayISO } from "@/lib/associates/model";
 import { fileSpec } from "@/lib/import/contract";
 import { EXPORTABLE } from "@/lib/import/export";
+import { recordExport } from "@/lib/server/exports";
 import { ExportSource, canExport, exportCsv } from "@/lib/server/import";
 import { memberOrError } from "@/lib/server/session";
 
@@ -13,11 +14,12 @@ export async function GET() {
   const member = await memberOrError();
   if ("error" in member) return new Response(member.error, { status: 403 });
   const kinds = EXPORTABLE.filter((kind) => canExport(member, fileSpec(kind).module));
-  if (!kinds.length) return new Response("Sem acesso a nenhum módulo.", { status: 403 });
+  if (!kinds.length) return new Response("Você não tem permissão para exportar dados.", { status: 403 });
   const source = new ExportSource(member.db, member.groupId);
   const files: Record<string, Uint8Array> = {};
   for (const kind of kinds) files[fileSpec(kind).file] = strToU8(await exportCsv(source, kind));
   const zip = zipSync(files, { level: 6 });
+  await recordExport(member.db, member.groupId, Object.keys(files));
   return new Response(zip as Uint8Array<ArrayBuffer>, {
     headers: {
       "Content-Type": "application/zip",

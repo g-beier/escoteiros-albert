@@ -17,7 +17,7 @@ export async function trainingMonth(
   const rows = planRows(adults, courses, today).filter(
     (row) =>
       matchesQuery(rowSearchText(row), q ?? "") &&
-      (!onlyMine || member.associates.canReview || row.associateId === member.associateId),
+      (!onlyMine || member.can("formacao:editar") || row.associateId === member.associateId),
   );
   return monthRows(rows, month);
 }

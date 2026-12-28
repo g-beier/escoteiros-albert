@@ -1,154 +1,111 @@
 import { upperCaseName } from "@geas/ui/lib/text";
-import {
-  ROLE_MODULES,
-  isModuleRole,
-  isValidEmail,
-  type GroupUser,
-  type ModuleRole,
-  type ModuleRoles,
-} from "@geas/ui/lib/roles";
+import { isPermission, type Permission } from "@/lib/permissions";
 import { DataError, type Db } from "@/lib/server/db";
 import { rows, rpc } from "@/lib/server/pg/db";
 
-// Usuários do grupo (tela comum /usuarios). Tudo pelas funções SQL auditadas (003), como quem está logado: cada
-// administrador de módulo cadastra e muda só o papel nos módulos que administra; quem fica sem acesso em todos sai do
-// grupo. A pessoa entra com a conta Google desse e-mail (lib/server/auth.ts).
+// Pessoas com acesso ao grupo e modelos de permissões (telas comuns em /usuarios). Tudo pelas funções SQL auditadas, como
+// quem está logado, que precisa de `usuarios:gerenciar`. A pessoa entra com a conta Google do e-mail (lib/server/auth.ts).
+
+export type GroupUser = {
+  userId: string;
+  email: string;
+  signedIn: boolean;
+  associateId: string | null;
+  permissions: Permission[];
+};
 
 export async function listGroupUsers(db: Db, groupId: string): Promise<GroupUser[]> {
-  const rows = await rpc(db, "group_users", { p_group_id: groupId });
-  return rows.map((row) => ({
+  const users = await rpc(db, "group_users", { p_group_id: groupId });
+  return users.map((row) => ({
     userId: row.user_id,
     email: row.email,
     signedIn: row.last_sign_in_at !== null,
-    roles: {
-      finance: row.finance_role as ModuleRole,
-      inventory: row.inventory_role as ModuleRole,
-      associates: row.associates_role as ModuleRole,
-      tasks: row.tasks_role as ModuleRole,
-    },
     associateId: row.associate_id ?? null,
+    permissions: row.permissions.filter(isPermission),
   }));
 }
 
-/** Adultos que podem ser ligados a um acesso (o administrador do Associados lê o módulo), por nome; desligados no fim. */
+/** Adultos que podem ser ligados a um acesso, por nome; desligados no fim. */
 export async function linkableAssociates(db: Db, groupId: string): Promise<{ value: string; label: string }[]> {
-  const adults = await rows<{ id: string; name: string; active: boolean }>(
-    db,
-    (sql) => sql`
-    select id, name, active from public.associates where group_id = ${groupId} and branch = 'adulto' order by active desc, name`,
-  );
+  const adults = await rpc(db, "linkable_associates", { p_group_id: groupId });
   return adults.map((a) => ({
     value: a.id,
     label: a.active ? upperCaseName(a.name) : `${upperCaseName(a.name)} (desligado)`,
   }));
 }
 
-/** Papel de cada módulo no formulário (`role-<módulo>`); ausente = "Sem acesso" (módulo que quem cadastra não administra). */
-function readModuleRoles(formData: FormData, prefix: string): ModuleRoles | string {
-  const roles = {} as ModuleRoles;
-  for (const mod of ROLE_MODULES) {
-    const value = formData.get(`${prefix}-${mod}`) ?? "none";
-    if (!isModuleRole(value)) return "Papel inválido.";
-    roles[mod] = value;
+/** Cadastra o e-mail com as permissões do modelo escolhido (ou nenhuma); a pessoa já pode entrar com o Google. */
+export async function inviteUser(db: Db, groupId: string, email: string, presetId: string | null): Promise<void> {
+  let permissions: Permission[] = [];
+  if (presetId) {
+    const preset = (await listPresets(db, groupId)).find((entry) => entry.id === presetId);
+    if (!preset) throw new DataError("Este modelo não existe mais. Recarregue a página.");
+    permissions = preset.permissions;
   }
-  return roles;
+  await rpc(db, "admin_add_member", { p_group_id: groupId, p_email: email, p_permissions: permissions });
 }
 
-export type UserInvite = { email: string; roles: ModuleRoles };
-export type UserRoles = {
-  userId: string;
-  email: string;
-  roles: ModuleRoles;
-  previousRoles: ModuleRoles;
-  /** Associado ligado ao acesso ("" = nenhum); nulo quando quem salva não pode mudá-lo. */
-  associateId: string | null;
-  previousAssociateId: string;
-};
-
-/** Lê o formulário de cadastro da tela de Usuários; `string` = mensagem de erro. */
-export function readInvite(formData: FormData): UserInvite | string {
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase();
-  if (!isValidEmail(email)) return "Informe um e-mail válido.";
-  const roles = readModuleRoles(formData, "role");
-  if (typeof roles === "string") return roles;
-  if (ROLE_MODULES.every((mod) => roles[mod] === "none")) return "Dê acesso a pelo menos um módulo.";
-  return { email, roles };
-}
-
-/** Lê o formulário de papéis de uma linha da tela de Usuários; `string` = mensagem de erro. Os módulos que quem salva
- * não administra vêm com o papel anterior. */
-export function readRoles(formData: FormData): UserRoles | string {
-  const previousRoles = readModuleRoles(formData, "previous");
-  if (typeof previousRoles === "string") return previousRoles;
-  const roles = { ...previousRoles };
-  for (const mod of ROLE_MODULES) {
-    const value = formData.get(`role-${mod}`);
-    if (value === null) continue;
-    if (!isModuleRole(value)) return "Papel inválido.";
-    roles[mod] = value;
-  }
-  const associateId = formData.get("associateId");
-  return {
-    userId: String(formData.get("userId") ?? ""),
-    email: String(formData.get("email") ?? ""),
-    roles,
-    previousRoles,
-    associateId: associateId === null ? null : String(associateId),
-    previousAssociateId: String(formData.get("previousAssociateId") ?? ""),
-  };
-}
-
-/** Cadastra o e-mail com o papel de cada módulo (auditado); a pessoa já pode entrar com o Google. */
-export async function inviteUser(db: Db, groupId: string, invite: UserInvite): Promise<string> {
-  await rpc(db, "admin_add_member", {
+/** Liga o acesso ao cadastro de um associado adulto (nulo desliga). */
+export async function linkAssociate(db: Db, groupId: string, userId: string, associateId: string | null) {
+  await rpc(db, "admin_link_member_associate", {
     p_group_id: groupId,
-    p_email: invite.email,
-    p_finance_role: invite.roles.finance,
-    p_inventory_role: invite.roles.inventory,
-    p_associates_role: invite.roles.associates,
-    p_tasks_role: invite.roles.tasks,
+    p_user_id: userId,
+    // o gerador de tipos não marca parâmetro que aceita nulo
+    p_associate_id: associateId as string,
   });
-  return `${invite.email} cadastrado. Já pode entrar com a conta Google desse e-mail.`;
 }
 
-/** Salva o papel em cada módulo e o associado ligado (só o que mudou); `false` = nada mudou. O associado é ligado antes
- * dos papéis: se a pessoa ficar sem acesso a todos os módulos, ela sai do grupo. */
-export async function saveUserRoles(
+/** Tira a pessoa do grupo (sem outro grupo, a conta fica bloqueada e as sessões abertas caem). */
+export async function removeUser(db: Db, groupId: string, userId: string): Promise<void> {
+  await rpc(db, "admin_remove_member", { p_group_id: groupId, p_user_id: userId });
+}
+
+/** Encerra as sessões da pessoa em todos os aparelhos (o acesso continua); devolve quantas estavam abertas. */
+export async function endSessions(db: Db, groupId: string, userId: string): Promise<number> {
+  return Number(await rpc(db, "admin_end_sessions", { p_group_id: groupId, p_user_id: userId }));
+}
+
+export type PermissionChange = { userId: string; grant: string[]; revoke: string[] };
+
+/** Dá e tira permissões da pessoa (auditado; o banco confere as exigidas); `false` = nada mudou. */
+export async function savePermissions(db: Db, groupId: string, change: PermissionChange): Promise<boolean> {
+  return (
+    (await rpc(db, "admin_set_permissions", {
+      p_group_id: groupId,
+      p_user_id: change.userId,
+      p_grant: change.grant,
+      p_revoke: change.revoke,
+    })) === true
+  );
+}
+
+/** Modelo de permissões: só preenche a lista de uma pessoa; mudá-lo ou excluí-lo não muda ninguém. */
+export type PermissionPreset = { id: string; name: string; description: string; permissions: Permission[] };
+
+export async function listPresets(db: Db, groupId: string): Promise<PermissionPreset[]> {
+  const presets = await rows<{ id: string; name: string; description: string; permissions: string[] }>(
+    db,
+    (sql) => sql`
+    select id, name, description, permissions from public.permission_presets where group_id = ${groupId} order by lower(name)`,
+  );
+  return presets.map((preset) => ({ ...preset, permissions: preset.permissions.filter(isPermission) }));
+}
+
+export async function savePreset(
   db: Db,
   groupId: string,
-  currentUserId: string,
-  roles: UserRoles,
-): Promise<boolean> {
-  let changed = false;
-  if (roles.associateId !== null && roles.associateId !== roles.previousAssociateId) {
-    await rpc(db, "admin_link_member_associate", {
-      p_group_id: groupId,
-      p_user_id: roles.userId,
-      p_associate_id: roles.associateId || null,
-    });
-    changed = true;
-  }
-  for (const mod of ROLE_MODULES) {
-    if (roles.roles[mod] === roles.previousRoles[mod]) continue;
-    if (roles.userId === currentUserId && roles.previousRoles[mod] === "admin") {
-      throw new DataError("Você não pode tirar sua própria função de administrador.");
-    }
-    await rpc(db, "admin_set_module_role", {
-      p_group_id: groupId,
-      p_user_id: roles.userId,
-      p_module: mod,
-      p_role: roles.roles[mod],
-    });
-    changed = true;
-  }
-  return changed;
+  preset: { id: string | null; name: string; description: string; permissions: string[] },
+): Promise<void> {
+  await rpc(db, "admin_save_permission_preset", {
+    p_group_id: groupId,
+    // o gerador de tipos não marca parâmetro que aceita nulo
+    p_preset_id: preset.id as string,
+    p_name: preset.name,
+    p_description: preset.description,
+    p_permissions: preset.permissions,
+  });
 }
 
-/** Tira o acesso aos módulos que quem está logado administra; `true` = a pessoa ficou sem nenhum e saiu do grupo (sem
- * outro grupo, a conta fica bloqueada e as sessões abertas caem). */
-export async function removeUser(db: Db, groupId: string, currentUserId: string, userId: string): Promise<boolean> {
-  if (userId === currentUserId) throw new DataError("Você não pode remover seu próprio acesso.");
-  return (await rpc(db, "admin_remove_member", { p_group_id: groupId, p_user_id: userId })) === true;
+export async function deletePreset(db: Db, groupId: string, presetId: string): Promise<void> {
+  await rpc(db, "admin_delete_permission_preset", { p_group_id: groupId, p_preset_id: presetId });
 }

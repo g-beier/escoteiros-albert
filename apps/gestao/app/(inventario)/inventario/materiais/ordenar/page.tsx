@@ -10,14 +10,14 @@ import * as materialsData from "@/lib/server/inventory/materials";
 import { pageSession } from "@/lib/server/session";
 
 /**
- * Ordem dos materiais de uma divisão (só os que estão nela, não nas subdivisões), escolhida pelo Editor: vale na
+ * Ordem dos materiais de uma divisão (só os que estão nela, não nas subdivisões), escolhida por quem configura: vale na
  * lista de Materiais (ordem padrão) e no PDF de conferência.
  */
 export default async function OrderMaterials({ searchParams }: { searchParams: Promise<{ divisao?: string }> }) {
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canReview) redirect("/inventario/materiais");
+  if (!member.can("inventario:configurar")) redirect("/inventario/materiais");
   const { db, groupId } = member;
   const [paths, stock, materialData, positions] = await Promise.all([
     locations.listPaths(db, groupId),

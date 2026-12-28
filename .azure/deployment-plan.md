@@ -31,6 +31,10 @@ centavos), ~US$ 665 do início (2026-12-14) ao fim do crédito atual (33% de US$
 backup: trocar o SKU, ligar HA, criar outro servidor ou aumentar o disco passa a cobrar. Avisos do orçamento mantidos (o
 de US$ 75 dispara com ~US$ 15 fora do normal).
 
+**Revisão 7 (2026-12-28, moeda dos avisos):** o orçamento conta na moeda da cobrança, **reais**, não em dólar: os avisos de
+75, 100, 125 e 140 saem em R$, abaixo do gasto normal. Mantidos, e somado um segundo orçamento
+(`orcamento-geas-prod-reais`, base R$ 800) com avisos em **R$ 400, 600 e 800**.
+
 ## 2. Requirements
 
 | Atributo | Valor | Origem |
@@ -194,7 +198,7 @@ plano; Container Instances na VNet (exige sub-rede `/24` exclusiva e NAT gateway
 | PDF A3 e Início em 1 núcleo | **Medido na etapa 4 (2026-12-14):** PDF travava o servidor no B1. B3 + worker thread de PDF; teste local do pacote: Início em 0,4 s com 3 PDFs rodando |
 | pg_cron: reinício para carregar, consulta do alerta | runbook manda reiniciar uma vez; conferir a consulta do alerta com uma falha provocada (etapa 4) |
 | Credencial de admin no SSH | só na sessão (`read -rs`), nunca nas configurações; leitura do segredo só para quem opera |
-| Crédito vence em 12 meses e cobra no cartão | orçamento na assinatura inteira (`infra/main.bicep`, base US$ 125): avisos reais em US$ 75, 100, 125 e 140, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
+| Crédito vence em 12 meses e cobra no cartão | orçamento na assinatura inteira (`infra/main.bicep`, bases R$ 125 e R$ 800): avisos reais em R$ 75, 100, 125, 140, 400, 600 e 800, para os Proprietários e `BUDGET_EMAILS`; lembrete 30 dias antes |
 | Subnet não muda depois | `/27` comporta até 3 instâncias do B1 com folga |
 | Um único servidor de banco, sem HA | restore ensaiado antes do corte; indisponibilidade aceita |
 
@@ -281,7 +285,8 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 ### Etapa 4: homologar com dados fictícios (~meio dia + 1 semana de observação)
 - [x] Login (2026-12-14, após corrigir o segredo do OAuth); carga fictícia pelo ZIP (nomes e nascimentos trocados)
 - [x] Um fluxo por módulo, os 3 PDFs: primeira rodada no B1 lenta (PDF trava o servidor) → B3 + worker (#39) e paginação nova do react-pdf (#40); refeito em 2026-12-15, usuário considerou bom
-- [x] Logs HTTP por URL ligados (#40) (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs
+- [x] Logs HTTP por URL ligados (#40) (`AppServiceHTTPLogs`; precisa também de `httpLoggingEnabled` no site) para medir telas e PDFs; desligados no Bicep em 2026-12-28: guardavam o cookie de sessão inteiro e os nomes buscados na URL. Não religar
+- [ ] Vazamento de sessões nos logs, nesta ordem: (1) desligar `AppServiceHTTPLogs` em produção; (2) aplicar `db/changes/2026-12-28-9-encerrar-sessoes-e-registrar-exportacao.sql`, que encerra todas as sessões, logo depois do deploy que o traz (até lá as exportações falham); (3) os logs antigos expiram em 30 dias
 - [x] Deploy pelo botão: 3 min 42 s (2026-12-15, run 49438260582)
 - [x] CPU do B3 (2026-12-15): sem cota nem throttling (`cfs_quota_us -1`, `nr_throttled 0`), mas o núcleo é ~8× mais lento que um Mac M (bench de laço: 4,1 s contra 0,49 s); PDFs otimizados com o motor de paginação novo do react-pdf, layout contínuo igual (local: Pendências 1.170 → ~600 ms, Inventário 1.530 → ~920 ms, mês do Ações 700 → 350 ms); depois testar P0v3 por 1 h (opcional; desempenho atual aceito)
 - [x] Telas: Início e Ações 2,5–6 s eram SQL (RLS chamando `can_read_*` por linha, `task_is_mine` refazendo as áreas por ação); local `task_rows` 270 → 8 ms, Início 400 → 90 ms. Aplicado em 2026-12-15: deploy do `e38e0232` (#41; o pacote anterior não tinha `apply`) e `maintenance.mjs apply` dos dois arquivos pelo SSH, na ordem. Usuário confirmou melhora no Início, Ações e troca de módulos; medição pelos logs não feita
@@ -291,6 +296,28 @@ não existe no Basic (política de retenção é Premium): limpar à mão ou por
 - [ ] **Memória:** gerar a linha do tempo A3 do Ações algumas vezes e olhar a memória do App Service no portal
 - [ ] Streaming do RSC pelos logs (opcional)
 - [ ] Restore do backup em servidor temporário (custo pontual; pedir confirmação para criar e apagar)
+
+### Deploy de 2026-12-28 (branch `deploy/2026-12-28`)
+
+Ensaiado em banco descartável: schema da `main` + os 14 arquivos = `schema.sql` novo, e os níveis antigos viram permissões. O app novo não funciona no banco antigo, nem o antigo no novo: entre o deploy e o fim do passo 4 o Gestão fica fora do ar (minutos). De preferência à noite.
+
+- [ ] 1. Desligar `AppServiceHTTPLogs` em produção (guarda o cookie de sessão)
+- [ ] 2. PR com CI verde, merge (squash) na `main`, CI verde na `main`
+- [ ] 3. Anotar a hora (ponto de restauração do banco); Actions › Deploy Gestão › Run workflow e aprovar
+- [ ] 4. Banco, pelo SSH (`apps/gestao/db/README.md`), assim que o deploy terminar; para no primeiro erro:
+
+  ```bash
+  cd /home/site/wwwroot/apps/gestao
+  read -rs DATABASE_ADMIN_URL && export DATABASE_ADMIN_URL
+  for f in $(ls db/changes | sort | sed -n '/^2026-12-25-2/,$p'); do node scripts/maintenance.mjs apply "$f" || break; done
+  ```
+
+  São 14 linhas "Mudança aplicada"; a última é `2026-12-28-9`, que encerra todas as sessões. Se parar, repetir a partir do arquivo que falhou, nunca do começo
+- [ ] 5. Conferir: entrar com o Google, Início, `/usuarios` (permissões de cada pessoa), `/espacos`, uma exportação, um PDF, `/publico/transparencia`
+- [ ] 6. `azd provision --preview`, revisar, `azd provision`: logs HTTP desligados no Bicep e alertas de custo de R$ 400, 600 e 800
+- [ ] 7. Conferir o limite por IP: de uma rede só, mais de 200 pedidos em um minuto a `/privacidade` sem cookie dão 429, e outra rede (celular) continua abrindo
+
+Voltar atrás depois do passo 4 pede as duas coisas: republicar o commit anterior e restaurar o banco para a hora do passo 3 num servidor novo.
 
 ### Etapa 5: corte (~1 dia)
 - [x] Domínio `app.escoteirosalbert.com.br` (2026-12-16): CNAME + TXT `asuid.app`, hostname e certificado gerenciado do App Service (bind SNI pela API REST: `az webapp config ssl bind` quebra com `host_names` nulo), `APP_URL_CUSTOM` + `azd provision` (APP_URL e CORS do Blob), `github-setup.sh`; redirect do cliente OAuth trocado para o domínio novo

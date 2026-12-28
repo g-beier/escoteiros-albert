@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { LEDGER_EXPORT_COLUMNS, SPLIT_EXPORT_COLUMNS } from "@/lib/finance/export/columns";
 import { encodeCsv, isCsvEncoding, toCsv } from "@/lib/finance/export/csv";
+import { recordExport } from "@/lib/server/exports";
 import { ExportTooLargeError, fetchAllLedgerRows, fetchAllSplitRows } from "@/lib/server/finance/reports";
 import { periodBounds } from "@/lib/finance/export/period";
 import { csvResponse, errorResponse, exportContext, xlsxResponse } from "@/lib/finance/export/route-helpers";
@@ -23,14 +24,23 @@ export async function GET(request: NextRequest) {
   const context = await exportContext();
   if (context.error) return context.error;
   const name = `fluxo-${byCategory ? "detalhamento" : "movimentacoes"}_${period.from}_${period.to}`;
+  const record = () =>
+    recordExport(
+      context.db,
+      context.groupId,
+      [`fluxo-${byCategory ? "detalhamento" : "movimentacoes"}.${csv ? "csv" : "xlsx"}`],
+      period,
+    );
   try {
     if (byCategory) {
       const rows = await fetchAllSplitRows(context.db, context.groupId, period);
+      await record();
       return csv
         ? csvResponse(encodeCsv(toCsv(SPLIT_EXPORT_COLUMNS, rows), encoding), `${name}.csv`, encoding)
         : xlsxResponse(await splitWorkbook(rows, period), `${name}.xlsx`);
     }
     const rows = await fetchAllLedgerRows(context.db, context.groupId, period);
+    await record();
     return csv
       ? csvResponse(encodeCsv(toCsv(LEDGER_EXPORT_COLUMNS, rows), encoding), `${name}.csv`, encoding)
       : xlsxResponse(await ledgerWorkbook(rows, period), `${name}.xlsx`);

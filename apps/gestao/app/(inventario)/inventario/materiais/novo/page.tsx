@@ -14,7 +14,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function NewMaterial() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canWrite) redirect("/inventario/materiais");
+  if (!member.can("inventario:editar-materiais")) redirect("/inventario/materiais");
   const [familyOptions, paths] = await Promise.all([
     families.listOptions(member.db, member.groupId),
     locations.listPaths(member.db, member.groupId),
@@ -32,7 +32,7 @@ export default async function NewMaterial() {
           ]}
           description="Cadastre o material e, se quiser, já registre a primeira entrada. Depois, no detalhe, adicione mais lotes ou peças."
         />
-        {!member.inventory.canReview && <ReviewNotice />}
+        {!member.can("inventario:revisar-movimentacoes") && <ReviewNotice />}
         <SectionCard>
           <SectionHeader title="Material" />
           <div className="p-4">

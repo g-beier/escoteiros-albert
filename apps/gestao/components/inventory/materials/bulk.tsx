@@ -17,6 +17,7 @@ import { bulkEdit, bulkMergeMaterials } from "@/app/(inventario)/inventario/mate
 import { ActionDialog } from "@/components/shell/action-dialog";
 import type { BulkAction } from "@/lib/inventory/model";
 import { conditionOptions, writeOffOptions } from "@/lib/inventory/vocabulary";
+import type { StockPermissions } from "@/lib/inventory/access";
 import { NotesField, SelectField } from "./fields";
 
 /**
@@ -28,16 +29,13 @@ import { NotesField, SelectField } from "./fields";
 export function BulkSelection({
   locations,
   families,
-  canSell = false,
-  canMerge = false,
+  can,
   children,
 }: {
   locations: Option[];
   families: Option[];
-  /** Editor do Inventário: marca ou tira materiais da Lojinha (à venda no Financeiro). */
-  canSell?: boolean;
-  /** Editor do Inventário: unifica os materiais marcados em um. */
-  canMerge?: boolean;
+  /** Cada ação da barra aparece só para quem tem a permissão dela. */
+  can: StockPermissions;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -144,29 +142,37 @@ export function BulkSelection({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
-            <Button
-              variant="outline"
-              className="pointer-coarse:h-11"
-              disabled={!withStock}
-              onClick={() => setDialog("transferir")}
-            >
-              <IconArrowsTransferUp data-icon="inline-start" /> Transferir…
-            </Button>
-            <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("familia")}>
-              <IconCategory data-icon="inline-start" /> Família…
-            </Button>
-            <Button
-              variant="outline"
-              className="pointer-coarse:h-11"
-              disabled={!withStock}
-              onClick={() => setDialog("condicao")}
-            >
-              <IconCircleHalf2 data-icon="inline-start" /> Condição…
-            </Button>
-            <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("consumivel")}>
-              <IconToolsKitchen2 data-icon="inline-start" /> Consumível…
-            </Button>
-            {canSell && (
+            {can.move && (
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={!withStock}
+                onClick={() => setDialog("transferir")}
+              >
+                <IconArrowsTransferUp data-icon="inline-start" /> Transferir…
+              </Button>
+            )}
+            {can.edit && (
+              <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("familia")}>
+                <IconCategory data-icon="inline-start" /> Família…
+              </Button>
+            )}
+            {can.move && (
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={!withStock}
+                onClick={() => setDialog("condicao")}
+              >
+                <IconCircleHalf2 data-icon="inline-start" /> Condição…
+              </Button>
+            )}
+            {can.edit && (
+              <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setDialog("consumivel")}>
+                <IconToolsKitchen2 data-icon="inline-start" /> Consumível…
+              </Button>
+            )}
+            {can.sell && (
               <Button
                 variant="outline"
                 className="pointer-coarse:h-11"
@@ -176,7 +182,7 @@ export function BulkSelection({
                 <IconShoppingBag data-icon="inline-start" /> Lojinha…
               </Button>
             )}
-            {canMerge && (
+            {can.configure && can.edit && (
               <Button
                 variant="outline"
                 className="pointer-coarse:h-11"
@@ -187,14 +193,16 @@ export function BulkSelection({
                 <IconArrowMerge data-icon="inline-start" /> Unificar…
               </Button>
             )}
-            <Button
-              variant="outline"
-              className="pointer-coarse:h-11"
-              disabled={!withStock}
-              onClick={() => setDialog("baixa")}
-            >
-              <IconPackageExport data-icon="inline-start" /> Dar baixa…
-            </Button>
+            {can.move && (
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={!withStock}
+                onClick={() => setDialog("baixa")}
+              >
+                <IconPackageExport data-icon="inline-start" /> Dar baixa…
+              </Button>
+            )}
           </div>
         </div>
       )}

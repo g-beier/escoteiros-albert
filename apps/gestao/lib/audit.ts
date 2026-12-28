@@ -17,6 +17,7 @@ import {
   CHECK_LABELS,
   PLAN_STATUS_LABELS,
   TASK_CADENCE_LABELS,
+  SATURDAY_PLACE_LABELS,
   TASK_KIND_LABELS,
   TASK_UNIT_LABELS,
 } from "@/lib/tasks/model";
@@ -36,7 +37,7 @@ export type AuditLogRow = {
   entity_id: string | null;
   actor_id: string | null;
   actor_label: string | null;
-  /** Nome atual do registro, senão o gravado no evento. */
+  /** Nome atual do registro, senão o gravado no evento; "Nome oculto" quando a pessoa não vê de quem é. */
   entity_label: string | null;
   /** O registro ainda existe (dá para abrir). */
   entity_live: boolean;
@@ -229,6 +230,7 @@ const ACTION_TITLES: Record<string, string> = {
   "task_event.outcome": "Confirmou se aconteceu",
   "task_event.attendance": "Respondeu presença",
   "task_plan.month_saved": "Alterou meses do plano",
+  "task_plan.saturday_saved": "Alterou o local do sábado",
   "task_booking.status": "Mudou a situação da reserva",
   "task_group_row_color.saved": "Mudou a cor da linha do grupo",
   "task_area.member_order_saved": "Reordenou os membros da área",
@@ -314,6 +316,8 @@ const FIELD_LABELS: Record<string, string> = {
   date_text: "Data",
   event_date_label: "Data como na planilha",
   super_saturday: "Supersábado",
+  holiday: "Feriado",
+  place: "Local",
   service_section_id: "Seção de serviço",
   starts_on: "Início",
   ends_on: "Fim",
@@ -355,6 +359,7 @@ const FIELD_LABELS: Record<string, string> = {
   course: "Curso",
   funded: "Custeado pelo grupo",
   price_cents: "Valor por pessoa",
+  amount: "Valor",
   unit_value: "Valor unitário",
   sale_price: "Preço de venda",
   opening_balance: "Saldo inicial",
@@ -381,6 +386,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   // cor de área, de divisão e de evento (vazia: a automática)
   color: FILL_COLOR_LABELS,
   flow: enrollmentFlowLabels,
+  place: SATURDAY_PLACE_LABELS,
   modality: { provisorio: "Provisório", definitivo: "Definitivo" },
   key: ENROLLMENT_CHECK_LABELS,
   checks: ENROLLMENT_CHECK_LABELS,
@@ -388,6 +394,10 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
 
 /** Valores que dependem do módulo (o mesmo nome de campo quer dizer coisas diferentes). */
 const MODULE_VALUE_LABELS: Partial<Record<AuditModule, Record<string, Record<string, string>>>> = {
+  financeiro: {
+    status: { pago: "Pago", atencao: "Atenção", nao_pago: "Não pago", isento: "Isento" },
+    origin: { manual: "Lançada à mão", lancamento: "Lançamento", venda: "Venda", mensalidade: "Mensalidade" },
+  },
   associados: { status: statusLabels },
   acoes: { kind: TASK_KIND_LABELS, status: PLAN_STATUS_LABELS },
 };
@@ -472,6 +482,12 @@ export function flatChanges(details: Record<string, unknown>, module: AuditModul
   return changes;
 }
 
+/** Rótulo do antes/depois gravado como um valor só, sem campos. */
+const SINGLE_VALUE_LABELS: Record<string, string> = {
+  "debt_account.updated": "Acordo",
+  "associate.transition_started": "Início da transição",
+};
+
 /** Mudanças de um evento: antes/depois quando há, senão os campos gravados. */
 export function auditChanges(row: AuditLogRow, module: AuditModule): AuditChange[] {
   const details = row.details ?? {};
@@ -491,15 +507,19 @@ export function auditChanges(row: AuditLogRow, module: AuditModule): AuditChange
   const before = details.before;
   const after = details.after;
   const prefix: AuditChange[] = row.item_label ? [{ label: "Item", after: row.item_label }] : [];
+  const rest = Object.fromEntries(Object.entries(details).filter(([key]) => key !== "before" && key !== "after"));
   if (isRecord(before) || isRecord(after)) {
-    const rest = Object.fromEntries(Object.entries(details).filter(([key]) => key !== "before" && key !== "after"));
     return [
       ...prefix,
       ...diffChanges(isRecord(before) ? before : {}, isRecord(after) ? after : {}, module),
       ...flatChanges(rest, module),
     ];
   }
-  return [...prefix, ...flatChanges(details, module)];
+  if (before === undefined && after === undefined) return [...prefix, ...flatChanges(details, module)];
+  // antes/depois de um valor só (o acordo, uma data) ou de uma lista de ids (a ordem), que não diz nada a quem lê
+  const [from, to] = [show("", before, module), show("", after, module)];
+  const label = SINGLE_VALUE_LABELS[row.action] ?? "Valor";
+  return [...prefix, ...(from === to ? [] : [{ label, before: from, after: to }]), ...flatChanges(rest, module)];
 }
 
 /** Página do registro, quando ele ainda existe e tem uma. */
@@ -532,7 +552,10 @@ export const auditActorLabel = (label: string | null) =>
       : upperCaseName(label);
 
 /** Registros que são pessoas: o nome completo em maiúsculas, como nas outras telas. */
-const PERSON_ENTITIES = new Set(["associate", "relative"]);
+const PERSON_ENTITIES = new Set(["associate", "relative", "debt"]);
+
+/** O que `audit_log` põe no lugar do nome de quem deve ou paga. */
+const HIDDEN_NAME = "Nome oculto";
 
 export function describeAudit(
   rows: AuditLogRow[],
@@ -549,7 +572,9 @@ export function describeAudit(
       entityType: row.entity_type,
       kind: AUDIT_ENTITY_TYPES[module][row.entity_type] ?? row.entity_type,
       name:
-        row.entity_label && PERSON_ENTITIES.has(row.entity_type) ? upperCaseName(row.entity_label) : row.entity_label,
+        row.entity_label && row.entity_label !== HIDDEN_NAME && PERSON_ENTITIES.has(row.entity_type)
+          ? upperCaseName(row.entity_label)
+          : row.entity_label,
       href: auditHref(row.entity_type, row.entity_id, row.entity_live),
       changes: own?.changes ?? auditChanges(row, module),
     };

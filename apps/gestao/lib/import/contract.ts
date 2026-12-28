@@ -2457,7 +2457,7 @@ export const FILES: readonly FileSpec[] = [
   {
     kind: "lancamentos",
     file: "lancamentos.csv",
-    title: "Financeiro: lançamentos (só administradores do Financeiro)",
+    title: "Financeiro: lançamentos",
     module: "financeiro",
     row: "rateio: uma rubrica de um lançamento (o lançamento de um rateio só é uma linha)",
     key: "`id` do lançamento; sem ele, data + conta + histórico + valor total (lançamentos iguais no mesmo dia contam um a um)",
@@ -2776,6 +2776,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Observação do mês.",
         example: "",
       },
+      {
+        key: "places",
+        header: "locais dos sábados",
+        type: text(200),
+        help: "Onde é a atividade de cada sábado do mês (dia:local), separados por `;`: sede, extrassede ou adultos. Vazio = não muda; preenchido, substitui os do mês.",
+        example: "06:sede; 13:extrassede",
+      },
     ],
     example: {
       header: [
@@ -2788,6 +2795,7 @@ export const FILES: readonly FileSpec[] = [
         "seção de serviço",
         "supersábado",
         "observação do mês",
+        "locais dos sábados",
       ],
       rows: [
         [
@@ -2800,15 +2808,16 @@ export const FILES: readonly FileSpec[] = [
           "Alcateia Seeonee",
           "13/03/2027",
           "",
+          "06:sede; 13:extrassede",
         ],
-        ["2027", "", "", "", "", "04/2027", "Tropa Escoteira Gaivota", "", "Mês do aniversário"],
+        ["2027", "", "", "", "", "04/2027", "Tropa Escoteira Gaivota", "", "Mês do aniversário", ""],
       ],
     },
   },
   {
     kind: "acoes-orgaos",
     file: "acoes-orgaos.csv",
-    title: "Ações: órgãos (linhas da linha do tempo)",
+    title: "Ações: órgãos (linhas do Calendário)",
     module: "acoes",
     row: "órgão",
     key: "nome do órgão",
@@ -2948,8 +2957,19 @@ export const FILES: readonly FileSpec[] = [
         help: "A reserva precisa ser confirmada. Na criação, vazio = não.",
         example: "sim",
       },
+      {
+        key: "requestUrl",
+        header: "formulário do pedido",
+        aliases: ["formulario do pedido", "link do pedido"],
+        type: text(500),
+        help: "Link do formulário em que se faz o pedido, começando com https://.",
+        example: "https://forms.gle/…",
+      },
     ],
-    example: { header: ["espaço", "precisa pedido"], rows: [["Salão", "sim"]] },
+    example: {
+      header: ["espaço", "precisa pedido", "formulário do pedido"],
+      rows: [["Salão", "sim", "https://forms.gle/exemplo"]],
+    },
   },
   {
     kind: "acoes-eventos",
@@ -2976,7 +2996,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["orgao", "linha"],
         type: text(60, 2),
         required: "criacao",
-        help: "Linha da linha do tempo: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora).",
+        help: "Linha do Calendário: GEAS, Diretoria, Distrito, Região, Cursos, Nacional… (criado se não existir, como órgão de fora).",
         example: "GEAS",
       },
       {
@@ -2993,7 +3013,7 @@ export const FILES: readonly FileSpec[] = [
         header: "nome curto",
         aliases: ["sigla"],
         type: text(24, 1),
-        help: "Na linha do tempo e nos PDFs.",
+        help: "No Calendário e nos PDFs.",
         example: "AGG",
       },
       {
@@ -3027,7 +3047,7 @@ export const FILES: readonly FileSpec[] = [
         header: "seções",
         aliases: ["secoes", "seção", "secao"],
         type: text(300, 1),
-        help: "Seções envolvidas (cor na linha do tempo), separadas por `;`, pelo nome cadastrado.",
+        help: "Seções envolvidas (cor no Calendário), separadas por `;`, pelo nome cadastrado.",
         example: "Alcateia; Tropa Escoteira",
       },
       {
@@ -3105,6 +3125,13 @@ export const FILES: readonly FileSpec[] = [
         help: "Cor no Calendário: amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza. Vazio = não muda; sem cor escolhida, vale a do responsável pela ação do evento.",
         example: "",
       },
+      {
+        key: "holiday",
+        header: "feriado",
+        type: { kind: "sim_nao" },
+        help: "Data especial que é feriado: o sábado próximo fica em cinza no Calendário. Vazio = não muda; num evento novo das Datas especiais, vale `sim` nos feriados nacionais, do RS e de Porto Alegre.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3129,6 +3156,7 @@ export const FILES: readonly FileSpec[] = [
         "a definir",
         "resultado",
         "cor",
+        "feriado",
       ],
       rows: [
         [
@@ -3153,6 +3181,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3168,6 +3197,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "não",
           "08/02/2027",
+          "",
           "",
           "",
           "",
@@ -3239,7 +3269,7 @@ export const FILES: readonly FileSpec[] = [
         header: "nome curto",
         aliases: ["sigla"],
         type: text(24, 1),
-        help: "Na linha do tempo e nos PDFs.",
+        help: "No Calendário e nos PDFs.",
         example: "",
       },
       {
@@ -3427,6 +3457,13 @@ export const FILES: readonly FileSpec[] = [
         help: "A data da ação ainda está a definir (fica em vermelho).",
         example: "",
       },
+      {
+        key: "color",
+        header: "cor",
+        type: list(FILL_COLOR_CHOICES),
+        help: "Ação do mês: cor no Calendário (amarelo, verde, grena, vermelho, azul, lilas, areia, laranja ou cinza). Vazio = não muda; sem cor escolhida, vale a do primeiro responsável.",
+        example: "",
+      },
     ],
     example: {
       header: [
@@ -3455,6 +3492,7 @@ export const FILES: readonly FileSpec[] = [
         "data do evento",
         "código",
         "data a definir",
+        "cor",
       ],
       rows: [
         [
@@ -3473,6 +3511,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "calendário",
+          "",
           "",
           "",
           "",
@@ -3510,6 +3549,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3537,6 +3577,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "",
+          "",
         ],
         [
           "",
@@ -3561,6 +3602,7 @@ export const FILES: readonly FileSpec[] = [
           "",
           "",
           "no mês",
+          "",
           "",
           "",
           "",
@@ -3680,7 +3722,7 @@ export const FILES: readonly FileSpec[] = [
     title: "Ações: reservas de espaços",
     module: "acoes",
     row: "reserva",
-    key: "espaço + data + início + fim",
+    key: "espaço + data + início + fim (fora da sede, também seção e área)",
     reimport: "Cria as reservas que faltam e atualiza a situação e a observação; nunca apaga.",
     columns: [
       {
@@ -3689,7 +3731,7 @@ export const FILES: readonly FileSpec[] = [
         aliases: ["espaco"],
         type: text(80, 2),
         required: "sempre",
-        help: "Espaço (acoes-espacos.csv).",
+        help: 'Espaço (acoes-espacos.csv), ou "Fora da sede".',
         example: "Salão",
       },
       {
@@ -3697,7 +3739,7 @@ export const FILES: readonly FileSpec[] = [
         header: "data",
         type: { kind: "data" },
         required: "sempre",
-        help: "Dia da reserva.",
+        help: "Dia da reserva (sempre um sábado).",
         example: "20/03/2027",
       },
       {

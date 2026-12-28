@@ -6,12 +6,13 @@
 \set ON_ERROR_STOP 1
 \echo 1..1
 begin;
+\ir _levels.psql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000e1', 'tes.mensal@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-0000000000e2', 'consulta.mensal@escoteirosalbert.com.br');
 select public.admin_bootstrap_group('tes.mensal@escoteirosalbert.com.br', 'Grupo Teste Mensalidades') as gid \gset
-update public.memberships set finance_role = 'editor' where user_id = '00000000-0000-0000-0000-0000000000e1';
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid', '00000000-0000-0000-0000-0000000000e2', 'viewer');
+select tests.level('00000000-0000-0000-0000-0000000000e1', 'finance', 'editor') \gset
+select tests.join(:'gid', '00000000-0000-0000-0000-0000000000e2', 'viewer', 'viewer', 'viewer') \gset
 select id as pix from public.payment_methods where group_id = :'gid' and name = 'PIX' \gset
 select id as cat_mens from public.categories where group_id = :'gid' and code = '1.1' \gset
 select id as cat_outra from public.categories where group_id = :'gid' and code = '1.2' \gset
@@ -171,10 +172,10 @@ do $$ begin
 exception when raise_exception then if sqlerrm not like '%so_adultos%' then raise; end if;
 end $$;
 
-\echo '--- consulta lê, não grava'
+\echo '--- consulta não vê quem deve nem grava'
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","role":"authenticated"}', true);
 do $$ begin
-  if (select count(*) from public.fee_records) <> 4 then raise exception 'FALHOU: consulta deveria ler'; end if;
+  if (select count(*) from public.fee_records) <> 0 then raise exception 'FALHOU: consulta viu mensalidades'; end if;
   perform public.set_fee_exemption((select id from public.associates where name = 'Ana'), 2026, 'x x');
   raise exception 'FALHOU: consulta gravou';
 exception when raise_exception then if sqlerrm not like '%sem_permissao%' then raise; end if;

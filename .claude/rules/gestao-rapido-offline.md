@@ -21,7 +21,7 @@ paths:
 
 ## Registro rápido (`/rapido`)
 
-- Phone screens shared by the modules: `PageBody width="compact"`, forms with `QUICK_FIELDS` (44px fields, 16px text). Each module's contributors see their actions; youth attendance is Associados Editor only.
+- Phone screens shared by the modules: `PageBody width="compact"`, forms with `QUICK_FIELDS` (44px fields, 16px text). Each module's contributors see their actions; youth attendance needs `frequencia:lancar`.
 - Everything enters for real and stays `para_revisar`; each module reviews in its own list.
 - Quick entry has no rubrica: booked on root `1`/`2` by the sign, classified by the reviewer. Inventory writes only through `inventory_quick`.
 - Quick attendance: gesture thresholds in `lib/associates/swipe.ts`; `saveRollCall` writes only changes with each cell's `base` and refuses with `conflict` when the grid changed meanwhile.
@@ -34,7 +34,7 @@ paths:
 
 ## Offline queue (`lib/offline-queue.ts`, IndexedDB)
 
-- Kinds: `lancamento | retirada | material | associado | marca | formacao | frequencia`. Enqueue when offline or on a network `TypeError` (`isConnectionError`); Next errors with `digest` never. Receipts never go through the queue.
+- Kinds: `lancamento | retirada | material | associado | marca | formacao | frequencia`. Always try to send and enqueue only when the call fails (`isConnectionError`), never by checking `navigator.onLine` first: Chrome may report false with the network up, and then nothing was sent, not even the queue; Next errors with `digest` never. Receipts never go through the queue.
 - Creations always send `clientKey` (same uuid online and queued), checked in `client_submissions`: a resend returns the record already created.
 - Marks send `base` (what the screen showed): equal to the wanted value = done, equal to `base` = write, else `conflict` and the user may send over it (`force`). Rules in `replayDecision` (`lib/tasks/checks.ts`).
 - Shows and sends only the signed-in user's items, oldest first; stops at the first network failure; a server refusal stays with `error` until retried or discarded.

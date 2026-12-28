@@ -8,13 +8,13 @@ import { todayISO } from "@/lib/associates/model";
 import { people, quarantinedNames } from "@/lib/server/associates/enrollment";
 import { list as listRelatives } from "@/lib/server/associates/relatives";
 import * as sections from "@/lib/server/associates/sections";
-import { moduleEditorNames, pageSession } from "@/lib/server/session";
+import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
 /** Assistente do POP 01 – nova inscrição de jovem (ao lado do "Novo associado", que segue para adultos e correções). */
 export default async function NewEnrollmentPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canWrite) redirect("/associados");
+  if (!member.can("associados:inscrever")) redirect("/associados");
   const { db, groupId } = member;
   const [catalog, counts, everyone, quarantined, relatives, editors] = await Promise.all([
     sections.catalog(db, groupId),
@@ -22,7 +22,7 @@ export default async function NewEnrollmentPage() {
     people(db, groupId),
     quarantinedNames(db, groupId),
     listRelatives(db, groupId),
-    member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+    member.can("controle:editar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "controle:editar"),
   ]);
   return (
     <div className="shell">
@@ -44,7 +44,7 @@ export default async function NewEnrollmentPage() {
           people={everyone}
           quarantined={quarantined}
           relatives={relatives}
-          canEditControl={member.associates.canReview}
+          canEditControl={member.can("controle:editar")}
           editors={editors}
         />
       </PageBody>

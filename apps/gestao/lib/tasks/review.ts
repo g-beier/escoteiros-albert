@@ -41,7 +41,7 @@ export type ReviewItem = {
   href: string;
 };
 
-/** O que espera Editor (para revisar) e o que espera confirmação, do ponto de vista de quem vê a tela. */
+/** O que espera revisão e o que espera confirmação, do ponto de vista de quem vê a tela. */
 export function reviewQueue(input: {
   tasks: TaskRow[];
   events: EventRow[];
@@ -49,7 +49,7 @@ export function reviewQueue(input: {
   today: string;
   commemorative: ReadonlySet<string>;
   sectionName: (id: string) => string;
-  /** Editor das Ações: vê tudo e revisa; os outros veem só o que é deles para confirmar. */
+  /** Quem revisa as Ações vê tudo; os outros veem só o que é deles para confirmar. */
   canReview: boolean;
 }) {
   const { tasks, events, checks, today, commemorative, sectionName, canReview } = input;

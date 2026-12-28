@@ -169,7 +169,7 @@ async function withSplitReceiptActions(db: Db, groupId: string, list: SplitRow[]
 }
 
 /**
- * Quantos comprovantes cada lançamento da página tem (o clipe da lista). Uma consulta indexada
+ * Quantos anexos cada lançamento da página tem (o clipe da lista). Uma consulta indexada
  * por página, fora das visões, para não pesar na busca e na contagem de `ledger_entry_rows`.
  */
 async function withAttachmentCounts<T extends { entry_id: string }>(db: Db, list: T[]): Promise<T[]> {
@@ -235,7 +235,7 @@ export async function fetchEntry(db: Db, id: string): Promise<EditableEntry | nu
   const splits = [...data.entry_splits].sort(
     (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
   );
-  // Linhas de dívida que este lançamento gerou (024; função própria: o Colaborador não lê `debts`).
+  // Linhas de dívida que este lançamento gerou (024; função própria: quem lança pode não ler `debts`).
   const lines = await rows<{
     id: string;
     category_id: string;
@@ -300,13 +300,13 @@ export type LinkedLine = {
   line_trn_type: string | null;
 };
 
-/** Linhas do extrato conciliadas com o lançamento. */
+/** Linhas do extrato conciliadas com o lançamento; sem `extrato:conciliar` nem `recibos:emitir`, vêm sem o CPF. */
 export async function linkedStatementLines(db: Db, entryId: string): Promise<LinkedLine[]> {
   return rows<LinkedLine>(
     db,
     (sql) => sql`
     select statement_line_id, line_date, line_time, line_description, line_kind, line_counterparty, line_amount_cents, line_external_id, line_trn_type
-    from public.reconciliation_link_rows where ledger_entry_id = ${entryId} order by line_date, line_time nulls last, line_seq`,
+    from public.entry_statement_lines(${entryId})`,
   );
 }
 
@@ -395,7 +395,7 @@ export async function update(db: Db, entryId: string, input: EntryInput) {
   await rpc(db, "update_ledger_entry", { p_entry_id: entryId, ...entryArgs(input) });
 }
 
-/** Exclui o lançamento; os comprovantes saem em cascata e os arquivos são apagados depois (falha só no log). */
+/** Exclui o lançamento; os anexos saem em cascata e os arquivos são apagados depois (falha só no log). */
 export async function remove(db: Db, entryId: string) {
   const paths = await pathsForEntry(db, entryId);
   await rpc(db, "delete_ledger_entry", { p_entry_id: entryId });

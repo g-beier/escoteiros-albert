@@ -12,4 +12,6 @@ Neste tutorial, você vai acrescentar um período de atividade anterior e situar
 3. Na **Linha do tempo**, selecione **Incluir evento**. Informe uma **Data** dentro do período, como 16 de outubro de 2021, e um **Título**, como “Primeiro acampamento com a alcateia”. Confirme em **Incluir evento**. O marco aparece no ano de 2021.
 4. Confira **Tempo de atividade** no cabeçalho. Neste exercício, o período acrescentado termina no dia da promessa. A trajetória passa a mostrar os anos anteriores, enquanto a contagem continua a partir da promessa.
 
+![Janela Incluir período, com o ramo Lobinho, o início e o fim.](imagens/vida-periodo.webp "O período do passo 2. O fim coincide com o começo do período seguinte.")
+
 Ao final, você terá recuperado um intervalo de atividade e acrescentado um fato datado. Se o cadastro de treinamento já tiver uma estrela completada e um certificado a entregar, siga para [registrar uma entrega](registrar-entrega-de-estrela.md).

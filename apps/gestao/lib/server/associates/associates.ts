@@ -11,7 +11,7 @@ import type { Db } from "@/lib/server/db";
 import { count, one, rows, rpc, run } from "@/lib/server/pg/db";
 
 // Cadastro de associados (040): leituras de `associate_profile_rows`, `associate_moves` e `associate_movements`;
-// escritas só pelas funções auditadas associates_* (conferem `can_manage_associates`).
+// escritas só pelas funções auditadas associates_* (conferem a permissão de cada uma).
 
 const PROFILE_COLUMNS =
   "id, name, branch, active, section_id, section, patrol_id, patrol, birth_date, promise_date, joined_on, notes, left_on, review_status, transition_started_on, registration, nickname, " +
@@ -216,7 +216,7 @@ export async function cancelDeletion(db: Db, id: string): Promise<void> {
   await rpc(db, "associates_cancel_deletion", { p_associate_id: id });
 }
 
-/** Associados em quarentena do grupo, do que sai antes ao que sai depois. Só Editor. */
+/** Associados em quarentena do grupo, do que sai antes ao que sai depois. */
 export async function quarantine(db: Db, groupId: string): Promise<QuarantinedAssociate[]> {
   return rows<QuarantinedAssociate>(
     db,

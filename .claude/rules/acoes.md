@@ -9,6 +9,10 @@ paths:
   - "apps/gestao/docs/acoes/**"
   - "apps/gestao/db/tests/task*"
   - "apps/gestao/e2e/acoes*"
+  - "apps/gestao/app/*/espacos/**"
+  - "apps/gestao/components/bookings/**"
+  - "apps/gestao/db/tests/bookings*"
+  - "apps/gestao/e2e/bookings*"
 ---
 
 # gestao › acoes
@@ -25,7 +29,7 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
   - `continua`: month by month (only the months in `months`), or `etapas` with `task_stages`.
 - **Tracking** = period (`cadence`, columns) × unit (`unit`, rows: grupo | secao | pessoa). `task_people` are the people tracked, not the responsibles. `done_on` only when typed, never filled automatically.
 - **Areas**: section areas and the system areas Diretoria/Escotistas get members from active functions (`members_from`; no manual list, not deletable); the others are manual lists. Current members always from `task_area_people`.
-- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Contributor edits what they created or respond to and marks only theirs; Editor does everything.
+- **"Mine"** (`task_is_mine`) = the linked adult responds directly, through an area, or as scouter of a service section. Access follows permissions only (`lib/tasks/access.ts`, mirrored in `task_check_set`, `task_for_edit`, `task_event_for_edit`), never the level: `acoes:criar` edits what the person created or responds to, `editar-acoes`/`editar-eventos` the others' (the action of an event follows the event), `marcar-minhas`/`marcar-todas` the marks.
 - **Responsible "Seção de serviço"** resolves per month (`resolveService`, `labels.ts`): each grid column takes its own month's section.
 - **"A definir"** (`pending_fields` on events and tasks; `taskPendingFields` merges): only the undecided field is red, never a badge. `task_save` with null keeps them, so imports never clear them.
 - **Alternative dates**: one event; the earliest is the event date and the rest stay alternatives, forcing `data` pending. **Parts** (EAD/Presencial) never combine with alternatives.
@@ -34,17 +38,39 @@ Replaces the Doc 04 spreadsheet. Model, vocabulary and screens: `apps/gestao/doc
 
 ## Review and confirmation (`lib/tasks/review.ts`)
 
-- Tasks and events written by a Colaborador, and marks sent by them or by the offline queue (even an Editor's), are `para_revisar`.
+- Tasks, events and marks written by someone without `acoes:revisar-acoes`, and every mark sent by the offline queue, are `para_revisar`.
 - A mark with a future date is `planned`: `isDone` ignores it and the day after asks whether it happened. NÃO and `-----` refuse future dates. The group's own past events ask Realizado/Cancelado.
 
 ## Screens
 
 - `TaskCardView` + `CheckGrid` are shared by month, list, detail and calendar dialog (fetched on click by `loadTrackingCard`). Marks autosave with debounce, no success toast.
 - Names on cards: `personShortName`, mirrored in SQL `task_responsibles_json`.
-- **Timeline** (`timeline.ts`, own CSS grid, no chart library): one column per Saturday; each date goes to the nearest one (`saturdayOf`). The event block covers only its start column; commemorative events and external ones without an action are not painted; an event's color = its own, else first responsible, else first section, else azul.
+- **Timeline** (`timeline.ts`, own CSS grid, no chart library): one 190px column per Saturday (`WEEK_WIDTH`); each date goes to the nearest one (`saturdayOf`). The event block covers only its start week, one 12px line with ellipsis, all rows the same height: names never wrap nor invade other weeks. Only the PDF (`wideNames`) lets names grow to the left. Commemorative events and external ones without an action are not painted; an event's color = its own, else first responsible, else first section, else azul.
+  - Preparation = full-height faded band joined to the block, never a thin line (refused). Its text stays beside the label column and shrinks before the block through `--calendar-seen` (`timeline-scroll.tsx`).
+  - The band covers the grid, so it redraws the week and month dividers over its fill (`dividers` in `timeline-bar.tsx`), broken only behind the text. The PDF draws its soft grid (weeks, months, lanes) under the translucent bands.
+  - Undecided date = red date on a white label (`EventDays`), never dashed outlines, dots or red straight on the fill. Amber stays for "para revisar".
+  - **Holidays**: `task_events.holiday`, a mark on commemorative events (known dates suggested by `isKnownHoliday`, national + RS + Porto Alegre). `holidays.ts` greys only the "Sábado" header cell, never the column: dark for Friday to Monday, light for Tuesday/Thursday, none for Wednesday.
+  - **Place** of each Saturday (sede, extrassede, adultos): `task_plan_saturdays`, one row per Saturday of the plan.
+  - Past weeks stay in the grid; it opens at today with the previous week in sight.
+  - **One card for the whole screen** (`timeline-card.tsx`), opened by click only and anchored at the pointer; it closes on outside click, scroll or Esc. Never a popover per event nor open on hover: users ended up with several cards lost on screen.
+  - The registration deadline goes in the preparation band, or only in the card when there is no band; never a loose mark on the grid (the old "!" fell on top of other events).
+  - An action of the month (`timeline-notes.tsx`, PDF alike) is a cell filled with its own color (`tasks.color`, only kind `mes`), else its first responsible's; saved by `task_color_set`, never by `task_save`, so imports don't clear it. Struck means **done** (`taskState`), never just "the month ended": that is "Atrasada". Done ones go last. Real titles are long sentences without a short name: equal-width cells, title clamped to two lines, never past the month divider.
+  - "Ações do mês" has only month dividers, not week ones, and only the month's actions; actions linked to events (with their days) appear just in the PDF, which has no card. `*` means supersábado and nothing else.
+  - Below `md` the grid gives way to `TimelineAgenda` (list by month), fed by the same items.
 - **Sticky** responsible bands and timeline labels need `overflow-clip` on ancestors, never `hidden`. In Plano de formação the offsets depend on the band's and title's fixed heights.
 - Deleting an evento card deletes only its tracking; the event stays. Plano do ano is one client draft saved at once.
 - Event outcome, dates and pending fields must read the same in screens and PDFs (`monthly.ts` serves both; timeline PDF is A3).
+
+## Bookings (`/espacos`, common screen)
+
+- Open to every group member, so all reading goes through `task_bookings_data` (security definer), never the RLS tables: whoever books often cannot see the Ações (RLS on `task_spaces`/`task_space_bookings` = `my_group_ids('read_spaces')`).
+- `task_booking_can`: a scouter books for the sections of their active functions, a dirigente for the Diretoria area, whoever has `espacos:reservar-para-todos` for everyone. The "Para" list is only sections + Diretoria, for them too (no "Grupo", no other areas; the SQL still accepts them for the CSV import). Seeing or creating Ações alone gives nothing. The permission belongs to the section, not to who created the booking.
+- First come, first served: valid at once, except in `needs_request` spaces ("pedir"), which belong to the Comunidade (external): **every** new booking there, starts as `pedido` ("Aguardando confirmação" on screen) and already holds the slot; someone with `espacos:confirmar-reservas` confirms when the Comunidade answers, and changing space, day or time goes back to `pedido`. The request itself is made in a Google Form (`task_spaces.request_url`), linked in the booking form and in the details; booking there requires ticking "Já preenchi o formulário" for that exact space and time (the tick drops when either changes; checked again in the action, not stored). Overlap is refused by the trigger under an advisory lock, never only on screen. No waiting list, dispute or message on a taken slot (considered and refused): sections talk outside the app.
+- Saturdays only; past ones are read-only without `espacos:reservar-para-todos`.
+- `space_id` null = "Fora da sede": takes no space, so many sections can share the time; only the same section or area cannot repeat it.
+- The screen follows Google Agenda: details and form in a popover beside the slot (never a dialog), live preview in the grid, undo after cancelling. Each color has one job: purple = frame and free slots, gold (`caution`) = "(pedir)" spaces, orange = the current time, section color = taken. A booking is a half tint of the section color with a fine outline and a dot (`booking-look.tsx`); full-strength color blocks were refused. A request is untinted and dashed. The date picker lists only Saturdays and sits inside the board (‹ › arrows were refused).
+- Copy speaks to the section, not about the app: no roles, access links or "Editor das Ações" on `/espacos` or in its errors (whoever cannot do it is told to talk to the Diretoria). Roles appear only in the last section of the help article.
+- The spaces are registered in `/espacos/configuracao` (`espacos:configurar`), under Administração in the account menu with Usuários and Importar, not in the Ações settings.
 
 ## CSV (`lib/import/plan-tasks.ts`)
 

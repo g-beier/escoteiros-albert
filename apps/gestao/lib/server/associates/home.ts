@@ -27,6 +27,7 @@ import { activeRelativeIds, linksByAssociate, relativeRows } from "@/lib/associa
 import { lifeSummary, type Star } from "@/lib/associates/scout-life";
 import { calendarRange } from "@/lib/home-calendar";
 import type { Db } from "@/lib/server/db";
+import type { Member } from "@/lib/server/session";
 import { rpc, value } from "@/lib/server/pg/db";
 import { daysBetween } from "@/lib/tasks/dates";
 import { list as listAssociates } from "./associates";
@@ -227,4 +228,18 @@ export async function sectionOverview(db: Db, groupId: string, today: string): P
     controlDirectorates: [],
     hiddenControlDirectorates: [],
   };
+}
+
+/**
+ * Avisos do Início pelo que a pessoa pode: com as fichas, do grupo; sem elas, as datas e estrelas só da própria seção,
+ * mais o controle de quem o vê.
+ */
+export async function homeAssociates(member: Member, today: string, wholeGroup: boolean): Promise<AssociatesOverview> {
+  const { db, groupId, associateId, can } = member;
+  const scope = { associateId, wholeGroup };
+  if (can("associados:ver-fichas")) return overview(db, groupId, today, scope);
+  if (!can("controle:ver")) return sectionOverview(db, groupId, today);
+  const [all, section] = await Promise.all([overview(db, groupId, today, scope), sectionOverview(db, groupId, today)]);
+  const { dates, calendarDates, transitions, stars } = section;
+  return { ...all, dates, calendarDates, transitions, stars, sectionOnly: true };
 }

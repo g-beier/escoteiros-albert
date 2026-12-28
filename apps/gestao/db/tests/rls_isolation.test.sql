@@ -5,8 +5,8 @@ begin;
 select plan(69);
 \ir _fixture.psql
 
--- Controle: a consulta do grupo A enxerga os dados (os "zero" abaixo não são vazios por acaso).
-select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
+-- Controle: a tesouraria do grupo A enxerga os dados (os "zero" abaixo não são vazios por acaso).
+select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select ok((select count(*) from public.ledger_entries where group_id = :'gid_a') = 1
   and (select count(*) from public.entry_splits where entry_id = :'entry_a') = 1
   and (select count(*) from public.statement_lines where group_id = :'gid_a') = 2
@@ -57,7 +57,7 @@ select is(tests.affected(format($$delete from public.ledger_entries where id = %
 select is(tests.affected(format($$update public.entry_splits set amount_cents = 1 where entry_id = %L$$, :'entry_a')), 0, 'B não altera rateio de A');
 select is(tests.affected(format($$update public.statement_lines set status = 'ignorada' where group_id = %L$$, :'gid_a')), 0, 'B não altera extrato de A');
 select is(tests.affected(format($$delete from public.memberships where group_id = %L$$, :'gid_a')), 0, 'B não remove membros de A');
-select throws_ok(format($$insert into public.memberships(group_id, user_id, finance_role) values (%L, '00000000-0000-0000-0000-00000000f0b1', 'admin')$$, :'gid_a'),
+select throws_ok(format($$insert into public.memberships(group_id, user_id) values (%L, '00000000-0000-0000-0000-00000000f0b1')$$, :'gid_a'),
   '42501', null, 'B não se insere como membro de A');
 select ok(not public.can_write_attachment_object(:'gid_a' || '/' || :'entry_a' || '/' || gen_random_uuid() || '.pdf'), 'B não envia arquivo para a pasta de A');
 select ok(not public.can_write_attachment_object(:'gid_b' || '/' || :'entry_a' || '/' || gen_random_uuid() || '.pdf'), 'B não envia arquivo de um lançamento de A pela própria pasta');
@@ -98,15 +98,15 @@ select throws_like(format($$select public.link_reconciliation(array[%L]::uuid[],
   'B não concilia linha de A com lançamento seu');
 select throws_like(format($$select public.add_entry_attachment(%L, %L, 'x.pdf', 'application/pdf', 10)$$, :'entry_a', :'path_a'), 'lancamento_nao_encontrado_ou_sem_permissao', 'B não registra anexo em A');
 select throws_like(format($$select public.delete_entry_attachment(%L)$$, :'attach_a'), 'anexo_nao_encontrado_ou_sem_permissao', 'B não exclui anexo de A');
-select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":2,"name":"Intruso","branch":"adulto"}]}]')$$, :'gid_a'), 'sem_permissao_para_importar_no_associados',
+select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":2,"name":"Intruso","branch":"adulto"}]}]')$$, :'gid_a'), 'sem_permissao_para_importar_dados',
   'B não importa associados em A');
 select throws_like(format($$select public.set_fee_record(%L, 2026, 4, 'pago', null, '{}')$$, :'assoc_a'), 'associado_nao_encontrado_ou_sem_permissao', 'B não registra mensalidade em A');
 select throws_like(format($$select public.set_fee_settings(%L, 'dia_fixo', 5, null)$$, :'gid_a'), 'sem_permissao_para_alterar_as_configuracoes_de_mensalidade', 'B não configura mensalidades de A');
 select throws_like(format($$select public.save_import_profile(%L, null, 'Intruso', 'ofx', null, '{}')$$, :'gid_a'), 'sem_permissao_para_alterar_perfis_de_importacao_neste_grupo',
   'B não cria perfil de importação em A');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'finance', 'admin')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele',
+select throws_like(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0a3', '{usuarios:gerenciar}', '{}')$$, :'gid_a'), 'sem_permissao_para_ajustar_permissoes',
   'admin de B não muda papel em A');
-select throws_like(format($$select public.admin_remove_member(%L, '00000000-0000-0000-0000-00000000f0a3')$$, :'gid_a'), 'apenas_administradores_podem_remover_usuarios',
+select throws_like(format($$select public.admin_remove_member(%L, '00000000-0000-0000-0000-00000000f0a3')$$, :'gid_a'), 'sem_permissao_para_ajustar_permissoes',
   'admin de B não remove membro de A');
 
 -- ---------------------------------------------------------------- nada mudou em A

@@ -120,7 +120,7 @@ resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Observabilidade: console do app, eventos da plataforma e logs do Postgres. Teto diário para não estourar o crédito;
-// o app não registra dados pessoais. Os logs HTTP ficam de fora (a busca vai na URL e pode trazer nomes).
+// o app não registra dados pessoais. Os logs HTTP ficam de fora (gravam o cookie de sessão e os nomes buscados na URL).
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: names.logs
@@ -400,8 +400,7 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
       // página pública que não depende de sessão nem do banco; o health check não segue redirecionamentos. Com uma
       // instância só, o App Service a troca só após 1 h doente: o alerta app-fora-do-ar avisa antes (15 min)
       healthCheckPath: '/login'
-      // sem isto o App Service Linux não gera AppServiceHTTPLogs, mesmo com a categoria ligada no diagnóstico
-      httpLoggingEnabled: true
+      httpLoggingEnabled: false
       http20Enabled: true
       minTlsVersion: '1.2'
       scmMinTlsVersion: '1.2'
@@ -480,8 +479,9 @@ resource appDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-previe
     logs: [
       { category: 'AppServiceConsoleLogs', enabled: true }
       { category: 'AppServicePlatformLogs', enabled: true }
-      // uma linha por requisição (URL, status, tempo): mede as telas e os PDFs
-      { category: 'AppServiceHTTPLogs', enabled: true }
+      // nunca ligar os logs HTTP: gravam o cookie de sessão inteiro (quem lê o log entra como a pessoa) e a URL, com os
+      // nomes buscados. O tempo dos PDFs sai no console
+      { category: 'AppServiceHTTPLogs', enabled: false }
     ]
   }
 }

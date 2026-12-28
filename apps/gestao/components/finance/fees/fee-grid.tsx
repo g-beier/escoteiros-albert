@@ -75,6 +75,9 @@ import {
 import { normalizeText } from "@/lib/finance/statement-import";
 import { dateBR, money } from "@/lib/format";
 import { cn } from "@geas/ui/lib/utils";
+import { FEES_FOLDED, FEES_GROUPING, rememberView } from "@/lib/view-cookies";
+
+export type FeeGrouping = "" | "secao" | "responsavel";
 
 type Optimistic = { associateId: string; month: number; state: CellState | null };
 
@@ -89,12 +92,14 @@ export function FeeGrid({
   payers = {},
   siblingPrices = {},
   colors = {},
+  seesNames = true,
   canEdit,
   canSeeAssociates = false,
   price,
   individualPrices,
   onlyOverdue: initialOnlyOverdue = false,
   sectionOptions = [],
+  view,
 }: {
   year: number;
   rows: FeeRow[];
@@ -106,6 +111,8 @@ export function FeeGrid({
   siblingPrices?: Record<string, SiblingPrice>;
   /** Cor de cada associado (`personColors`): barra ao lado do nome. */
   colors?: Record<string, string>;
+  /** Sem ver quem deve, as linhas são "Associado 3": sem busca nem agrupamento por responsável. */
+  seesNames?: boolean;
   canEdit: boolean;
   /** Quem vê o Associados ganha "Ver associado" no menu da linha. */
   canSeeAssociates?: boolean;
@@ -117,13 +124,15 @@ export function FeeGrid({
   onlyOverdue?: boolean;
   /** Seções do ano para o filtro `secao` (vazio = filtro escondido). */
   sectionOptions?: FilterOption[];
+  /** Agrupamento e seções recolhidas da última visita (cookies). */
+  view: { groupBy: FeeGrouping; folded: string[] };
 }) {
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [moving, setMoving] = useState<FeeRow | null>(null);
   // agrupar a grade: por seção ou por responsável financeiro (irmãos juntos); vazio = lista corrida
-  const [groupBy, setGroupBy] = useState<"" | "secao" | "responsavel">("");
+  const [groupBy, setGroupBy] = useState<FeeGrouping>(view.groupBy);
   const [onlyOverdue, setOnlyOverdue] = useState(initialOnlyOverdue);
   const router = useRouter();
   const pathname = usePathname();
@@ -137,16 +146,24 @@ export function FeeGrid({
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
   // seções recolhidas (accordion) na visão agrupada
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(view.groupBy === "secao" ? view.folded : []));
+  // só as seções ficam lembradas: por responsável, as chaves são de pessoas
+  const rememberFolded = useCallback(
+    (next: Set<string>) => {
+      if (groupBy === "secao") rememberView(FEES_FOLDED, [...next]);
+      return next;
+    },
+    [groupBy],
+  );
   const toggleSection = useCallback(
     (key: string) =>
       setCollapsed((set) => {
         const next = new Set(set);
         if (next.has(key)) next.delete(key);
         else next.add(key);
-        return next;
+        return rememberFolded(next);
       }),
-    [],
+    [rememberFolded],
   );
   const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLTableSectionElement>(null);
@@ -375,7 +392,9 @@ export function FeeGrid({
             {groupBy && groups.length > 1 && (
               <Button
                 variant="ghost"
-                onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.key)))}
+                onClick={() =>
+                  setCollapsed(rememberFolded(collapsed.size ? new Set() : new Set(groups.map((g) => g.key))))
+                }
               >
                 {collapsed.size ? "Expandir todos" : "Recolher todos"}
               </Button>
@@ -387,12 +406,14 @@ export function FeeGrid({
                 emptyLabel="Nada"
                 options={[
                   { value: "secao", label: "Seção" },
-                  { value: "responsavel", label: "Responsável" },
+                  ...(seesNames ? [{ value: "responsavel", label: "Responsável" }] : []),
                 ]}
                 className="w-36"
                 onValueChange={(next) => {
-                  setGroupBy(next as "secao" | "responsavel" | "");
+                  setGroupBy(next as FeeGrouping);
                   setCollapsed(new Set());
+                  rememberView(FEES_GROUPING, next);
+                  rememberView(FEES_FOLDED, []);
                 }}
               />
             </FilterField>
@@ -404,12 +425,14 @@ export function FeeGrid({
           </>
         }
       >
-        <SearchField
-          label="Buscar associado"
-          placeholder="Buscar associado"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        {seesNames && (
+          <SearchField
+            label="Buscar associado"
+            placeholder="Buscar associado"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
         {sectionOptions.length > 0 && (
           <FilterOptionsProvider dimensions={{ secao: { label: "Seção", options: sectionOptions } }}>
             <MultiFilter filterKey="secao" />
@@ -437,8 +460,10 @@ export function FeeGrid({
 
       {visible.length === 0 ? (
         <div className="surface">
-          {rows.length ? (
+          {rows.length && query ? (
             <EmptyState title="Ninguém corresponde à busca." description="Tente outro nome ou apelido." />
+          ) : rows.length ? (
+            <EmptyState title="Ninguém para mostrar com estes filtros." />
           ) : (
             <EmptyState
               title="Nenhum associado ativo."
@@ -891,7 +916,7 @@ const FeeLine = memo(function FeeLine({
           {isScoutBranch(row.associate.branch) ? branchLabels[row.associate.branch] : row.associate.branch}
           {row.associate.section && ` · ${row.associate.section}`}
           {row.associate.patrol && ` › ${row.associate.patrol}`}
-          {exempt && ` · isento: ${row.exemption!.reason}`}
+          {exempt && ` · isento${row.exemption!.reason ? `: ${row.exemption!.reason}` : ""}`}
           {row.hidden === "fora" && " · fora do grupo no ano"}
           {row.hidden === "provisorio" && " · registro provisório: sem mensalidade até o definitivo"}
           {row.hidden === "definitivo" && " · registro definitivo no fim do ano: cobra a partir do próximo"}
@@ -899,7 +924,8 @@ const FeeLine = memo(function FeeLine({
           {individualPrice && (
             <span className="text-foreground">
               {" "}
-              · {money(individualPrice.monthlyCents / 100)}/mês ({individualPrice.reason})
+              · {money(individualPrice.monthlyCents / 100)}/mês
+              {individualPrice.reason && ` (${individualPrice.reason})`}
             </span>
           )}
           {!individualPrice && siblingPrice && (

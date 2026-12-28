@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { ACCOUNTING_COLUMNS, missingLedgerCodes, toAccountingRows } from "@/lib/finance/export/accounting";
 import { encodeCsv, isCsvEncoding, toCsv, type CsvEncoding } from "@/lib/finance/export/csv";
+import { recordExport } from "@/lib/server/exports";
 import { ExportTooLargeError, fetchAllSplitRows } from "@/lib/server/finance/reports";
 import { periodBounds } from "@/lib/finance/export/period";
 import { csvResponse, errorResponse, exportContext } from "@/lib/finance/export/route-helpers";
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
       );
     }
     const csv = toCsv(ACCOUNTING_COLUMNS, toAccountingRows(splits));
+    await recordExport(context.db, context.groupId, ["contabil.csv"], period);
     return csvResponse(encodeCsv(csv, encoding), `contabil_${period.from}_${period.to}.csv`, encoding);
   } catch (error) {
     if (error instanceof ExportTooLargeError) return errorResponse(error.message, 413);

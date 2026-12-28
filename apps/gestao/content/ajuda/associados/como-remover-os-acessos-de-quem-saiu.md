@@ -5,7 +5,7 @@ module: associados
 order: 9
 ---
 
-Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa tinha e marcando cada um como **Removido**. Ele pressupõe acesso de Editor ao módulo Associados. Um Colaborador vê o passo, mas a remoção fica com os Editores, cujos nomes aparecem na tela.
+Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa tinha e marcando cada um como **Removido**. Ele pressupõe a permissão de marcar o Controle de dados. Quem só desliga vê o passo, mas a remoção fica com quem cuida do controle, cujos nomes aparecem na tela.
 
 1. Abra o passo **Remover acessos**.
    - Logo depois de desligar, o assistente já está nele.
@@ -14,6 +14,8 @@ Este guia mostra como concluir um desligamento, tirando os acessos que a pessoa 
 3. Em cada item, siga a instrução **Como remover** e use **Abrir** para ir direto aonde se remove, quando houver o link.
 4. Depois de tirar o acesso, marque **Removido**. O registro grava na hora, com a data de hoje. Em **Por acesso**, **Marcar todos removidos** conclui o item para todos.
 5. Quando terminar, saia pelo botão do rodapé, **Voltar ao perfil** ou **Voltar aos Associados**.
+
+![Passo Remover acessos, com três acessos de uma pessoa e a instrução de cada um.](imagens/remover-acessos.webp "1. Abre o lugar onde se remove. 2. Marque depois de tirar o acesso.")
 
 Você pode parar a qualquer momento: o que faltar continua **A remover** no [Controle de dados](/associados/controle), com aviso na ficha e na lista. Se marcar **Removido** por engano, desmarque. O item volta a **A remover**, com a data do desligamento.
 

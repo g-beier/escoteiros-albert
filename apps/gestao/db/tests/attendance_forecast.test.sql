@@ -8,8 +8,9 @@ insert into public.associates(group_id, name, branch) values (:'gid_a', 'Volunt�
 insert into public.associates(group_id, name, branch) values (:'gid_a', 'Outro Voluntário Previsão', 'adulto')
   returning id as other \gset
 insert into public.sections(group_id, name, branch) values (:'gid_a', 'Alcateia Previsão', 'lobinho');
-update public.memberships set associate_id = :'adult', associates_role = 'none', finance_role = 'none'
-where group_id = :'gid_a' and user_id = '00000000-0000-0000-0000-00000000f0a3';
+update public.memberships set associate_id = :'adult' where group_id = :'gid_a' and user_id = '00000000-0000-0000-0000-00000000f0a3';
+select tests.level('00000000-0000-0000-0000-00000000f0a3', 'associates', 'none') \gset
+select tests.level('00000000-0000-0000-0000-00000000f0a3', 'finance', 'none') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select extract(year from current_date)::integer as year \gset

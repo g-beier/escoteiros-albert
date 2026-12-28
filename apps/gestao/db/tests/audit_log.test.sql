@@ -1,4 +1,4 @@
--- pgTAP: histórico de alterações por módulo (067). Quem lê o histórico de cada módulo (Editor ou mais dele),
+-- pgTAP: histórico de alterações por módulo (067). Quem lê o histórico (o que sai de cada evento: audit_visibility.test.sql),
 -- módulo de cada ação, nomes dos registros e de quem fez, filtros e páginas.
 -- Rode com `npm run test:db`.
 begin;
@@ -21,13 +21,13 @@ insert into public.audit_events(group_id, actor_id, action, entity_type, entity_
   (:'gid_a', null, 'inventory.edicao', 'inventory_material', null, '{"name":"Lona"}'),
   (:'gid_a', null, 'task.created', 'task', null, '{"after":{"title":"Ação apagada"}}');
 
--- Editor do Financeiro e do Associados (sem Inventário nem Ações) ---------------------------------
+-- Editor do Financeiro e do Associados, que só vê o Inventário ---------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select ok((select count(*) from public.audit_events where group_id = :'gid_a' and public.audit_module(action) = 'associados') > 0,
   'Editor lê o histórico do Associados');
-select is((select count(*)::int from public.audit_events where group_id = :'gid_a' and public.audit_module(action) in ('inventario', 'acoes', 'geral')), 0,
-  'não lê Inventário, Ações nem o geral');
-select is((select count(*)::int from public.audit_log(:'gid_a', 'inventario')), 0, 'audit_log do Inventário vem vazio');
+select is((select count(*)::int from public.audit_events where group_id = :'gid_a' and public.audit_module(action) in ('acoes', 'geral')), 0,
+  'não lê Ações nem o geral');
+select is((select count(*)::int from public.audit_log(:'gid_a', 'inventario')), 1, 'lê o do Inventário, que ela vê');
 select is((select entity_label || '|' || entity_live || '|' || actor_label from public.audit_log(:'gid_a', 'associados', p_entity_id => :'item') where action = 'control_item.placed'),
   'Item do histórico|true|rls.admin.a@escoteirosalbert.com.br', 'nome atual do registro e e-mail de quem fez');
 select is((select details->>'to_directorate' from public.audit_log(:'gid_a', 'associados', p_entity_id => :'item') where action = 'control_item.placed'),
@@ -41,7 +41,7 @@ select ok((select min(id) from public.audit_log(:'gid_a', 'associados', p_before
 select is((select actor_label from public.audit_actors(:'gid_a', 'associados') limit 1), 'rls.admin.a@escoteirosalbert.com.br', 'quem aparece no filtro');
 select tests.logout() \gset
 
--- Consulta não lê; admin lê nome gravado de registro sem tabela -------------------------------------
+-- Consulta não tem historico:ver; admin lê nome gravado de registro sem tabela -------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select is((select count(*)::int from public.audit_log(:'gid_a', 'associados')), 0, 'Consulta não lê o histórico');
 select tests.logout() \gset

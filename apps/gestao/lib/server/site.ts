@@ -5,7 +5,7 @@ import { entryDateRange } from "@/lib/server/finance/reports";
 import { one, publicDb, rpc } from "@/lib/server/pg/db";
 
 // API pública do site (`/publico/*`) e o que cada módulo publica (Configurações › Site). A leitura pública usa o papel
-// `anon`, que só executa public_finance e public_associates: somas, e só do que o Administrador publicou.
+// `anon`, que só executa public_finance e public_associates: somas, e só do que foi publicado.
 
 const GROUP_NAME = process.env.PUBLIC_SITE_GROUP || "Grupo Escoteiro Albert Schweitzer";
 /** Quanto a resposta fica na memória do servidor: visitas ao site não viram consultas. */
@@ -77,8 +77,7 @@ export async function associatesPublication(db: Db, groupId: string) {
     db,
     (sql) => sql`
       select coalesce((select associates_count from public.site_publication where group_id = ${groupId}), false) as enabled,
-        (count(*) filter (where branch <> 'adulto'))::int as youth, (count(*) filter (where branch = 'adulto'))::int as adults
-      from public.associates where group_id = ${groupId} and active`,
+        youth, adults from public.associates_publication_counts(${groupId})`,
   );
   return row ?? { enabled: false, youth: 0, adults: 0 };
 }

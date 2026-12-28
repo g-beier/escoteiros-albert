@@ -1,9 +1,12 @@
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/finance/app-header";
 import { FeeGrid } from "@/components/finance/fees/fee-grid";
 import { FeeTabs, feeCrumbs, PageBody, PageHeader } from "@/components/finance/nav/page-header";
 import { YearSelect } from "@/components/shell/year-select";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { matchesSections, NO_SECTION, NO_SECTION_PARAM, sectionsOf } from "@/lib/finance/associates";
+import { canSeeFeeNames } from "@/lib/finance/access";
 import { fetchFeeYear, fetchFeeYears } from "@/lib/server/finance/fees";
 import { currentYear } from "@/lib/finance/filters";
 import { DUE_RULE_LABELS } from "@/lib/finance/fees";
@@ -11,6 +14,7 @@ import { isScoutBranch, todayISO } from "@/lib/associates/model";
 import { personColors } from "@/lib/associates/reports";
 import * as functionsData from "@/lib/server/associates/functions";
 import { pageSession } from "@/lib/server/session";
+import { FEES_FOLDED, FEES_GROUPING, viewList } from "@/lib/view-cookies";
 
 export const metadata = { title: "Mensalidades · GEAS Financeiro" };
 
@@ -20,6 +24,10 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("mensalidades:ver")) notFound();
+  const seesNames = canSeeFeeNames(member);
+  const jar = await cookies();
+  const grouping = jar.get(FEES_GROUPING.name)?.value;
   const thisYear = currentYear();
   const requested = Number(params.ano);
   const year = Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : thisYear;
@@ -27,7 +35,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
     fetchFeeYear(member.db, member.groupId, year),
     fetchFeeYears(member.db, member.groupId),
     // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
-    member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
+    seesNames && member.can("associados:ver-lista") ? functionsData.list(member.db, member.groupId) : [],
   ]);
 
   const colorOf = personColors(functions, todayISO());
@@ -46,7 +54,13 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
     .filter((v) => sectionValues.includes(v));
   const sectionFilter =
     selectedSections.length && selectedSections.length < sectionValues.length ? selectedSections.join(",") : undefined;
-  const rows = sectionFilter ? data.rows.filter((r) => matchesSections(r.associate, selectedSections)) : data.rows;
+  const inSections = sectionFilter
+    ? data.rows.filter((r) => matchesSections(r.associate, selectedSections))
+    : data.rows;
+  // sem os nomes, as datas de entrada e saída também não vão ao navegador: diriam de quem é a linha
+  const rows = seesNames
+    ? inSections
+    : inSections.map((r) => ({ ...r, movements: [], associate: { ...r.associate, definitiveOn: null } }));
   const sectionIds = new Set(rows.map((r) => r.associate.id));
   const suggestions = data.suggestions.filter((s) => sectionIds.has(s.associateId));
   const href = (patch: Params) => {
@@ -78,7 +92,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
       <PageBody className="md:flex md:min-h-0 md:flex-1 md:flex-col">
         <PageHeader
           title="Mensalidades"
-          tabs={<FeeTabs current="controle" />}
+          tabs={<FeeTabs current="controle" member={member} />}
           crumbs={feeCrumbs("controle")}
           actions={
             <YearSelect
@@ -91,7 +105,8 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
               Cobrança de março a dezembro. Vencimento {rule.toLowerCase()}; depois disso, o mês sem pagamento
               registrado fica atrasado. Pagamentos lançados na rubrica de mensalidade com o associado aparecem como
               sugestão.
-              {member.finance.canReview && " Regra e rubrica em Configurações › Mensalidades."}
+              {!seesNames && " Você vê a situação de cada mês, mas não os nomes."}
+              {member.can("mensalidades:configurar") && " Regra e rubrica em Configurações › Mensalidades."}
             </>
           }
         />
@@ -102,14 +117,19 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
         )}
         <FeeGrid
           year={year}
+          view={{
+            groupBy: grouping === "secao" || (grouping === "responsavel" && seesNames) ? grouping : "",
+            folded: viewList(jar.get(FEES_FOLDED.name)?.value),
+          }}
           rows={rows}
           suggestions={suggestions}
           splitsByAssociate={data.splitsByAssociate}
-          payers={data.payers}
+          payers={seesNames ? data.payers : {}}
           siblingPrices={data.siblingPrices}
           colors={colors}
-          canEdit={member.finance.canReview}
-          canSeeAssociates={member.associates.canRead}
+          seesNames={seesNames}
+          canEdit={seesNames && member.can("mensalidades:editar")}
+          canSeeAssociates={seesNames && member.can("associados:ver-lista")}
           price={data.price}
           individualPrices={data.individualPrices}
           onlyOverdue={params.atrasados === "1"}

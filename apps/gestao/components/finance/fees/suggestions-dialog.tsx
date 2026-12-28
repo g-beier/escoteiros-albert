@@ -166,9 +166,13 @@ function SuggestionItem({
           <span className="text-xs text-muted-foreground">
             <span className="num">{dateBR(split.entryDate)}</span> ·{" "}
             <span className="num font-medium text-foreground">{formatCents(split.amountCents)}</span> ·{" "}
-            <Link href={`/financeiro/lancamentos/${split.entryId}`} className="underline-offset-2 hover:underline">
-              {split.description || "ver lançamento"}
-            </Link>
+            {split.entryId ? (
+              <Link href={`/financeiro/lancamentos/${split.entryId}`} className="underline-offset-2 hover:underline">
+                {split.description || "ver lançamento"}
+              </Link>
+            ) : (
+              split.description
+            )}
           </span>
         </div>
         <ul aria-label="Meses que serão marcados" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">

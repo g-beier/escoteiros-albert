@@ -70,7 +70,7 @@ export const COVERAGE: Record<string, Coverage> = {
   "public.donation_receipt_waivers": { status: "fora", reason: RECEIPTS },
   "public.entry_attachments": {
     status: "fora",
-    reason: "Comprovantes são arquivos no Blob Storage (recurso desligado).",
+    reason: "Os anexos são arquivos no Blob Storage (recurso desligado).",
   },
   "public.entry_sale_items": { status: "fora", reason: "Itens vendidos da Lojinha nos lançamentos ficam de fora." },
   "public.entry_sale_draws": {
@@ -178,6 +178,7 @@ export const COVERAGE: Record<string, Coverage> = {
   // ── Ações ────────────────────────────────────────────────────────────────────────────────────────────────────────
   "public.task_plans": { status: "exportado" },
   "public.task_plan_months": { status: "exportado" },
+  "public.task_plan_saturdays": { status: "exportado" },
   "public.task_organizers": { status: "exportado" },
   "public.task_areas": { status: "exportado" },
   "public.task_area_members": { status: "exportado" },

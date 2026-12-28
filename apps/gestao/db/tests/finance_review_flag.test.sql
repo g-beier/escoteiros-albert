@@ -5,7 +5,7 @@ select plan(17);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.colab.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'contributor');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'contributor', 'viewer', 'viewer') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select id as cat_d from public.categories where group_id = :'gid_a' and kind = 'despesa' and active order by code limit 1 \gset

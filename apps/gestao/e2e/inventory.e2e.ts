@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { deleteUsers, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
-import { ensureInventoryMember, pageAs } from "./support/members";
+import { SEES_ASSOCIATES, SEES_FINANCE, SEES_INVENTORY, WRITES_INVENTORY, joinGroup, pageAs } from "./support/members";
 
 // Inventário (032–045) no Gestão: o administrador E2E é gestor; um chefe registra, o movimento fica para revisar e o
 // gestor revisa; o registro rápido fica para revisar mesmo do gestor; a
@@ -23,8 +23,8 @@ const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 
 test.beforeAll(async () => {
-  await ensureInventoryMember(CHIEF, "contributor");
-  await ensureInventoryMember(VIEWER, "viewer");
+  joinGroup(CHIEF, [...SEES_FINANCE, ...WRITES_INVENTORY, ...SEES_ASSOCIATES]);
+  joinGroup(VIEWER, [...SEES_FINANCE, ...SEES_INVENTORY, ...SEES_ASSOCIATES]);
 });
 
 test.afterAll(async () => {
@@ -325,7 +325,7 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   const chief = await pageAs(browser, CHIEF);
   await chief.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
   await chief.getByRole("link", { name: lotMaterial }).click();
-  await expect(chief.getByText("O que você registrar vale na hora e fica para revisar")).toBeVisible();
+  await expect(chief.getByText("O que você registrar vale na hora e fica para outra pessoa revisar")).toBeVisible();
   await chief.getByRole("button", { name: "Adicionar lote" }).click();
   const add = chief.getByRole("dialog", { name: "Adicionar lote" });
   await chooseOption(chief, "Divisão", root, add);
@@ -340,10 +340,8 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await expect(chief.getByRole("dialog")).toContainText("por você");
   await chief.keyboard.press("Escape");
 
-  // o chefe não altera divisões
-  await chief.goto("/inventario/configuracoes/divisoes");
-  await expect(chief.getByText("Só Editores do Inventário alteram as divisões.")).toBeVisible();
-  await expect(chief.getByRole("button", { name: "Nova divisão" })).toHaveCount(0);
+  // o chefe não configura: a tela de divisões não abre
+  expect((await chief.goto("/inventario/configuracoes/divisoes"))?.status()).toBe(404);
   await chief.context().close();
 
   // o gestor vê o aviso em Materiais (entrada do Inventário) e revisa
@@ -368,6 +366,64 @@ test("chefe registra, fica para revisar, e o gestor revisa", async ({ browser, p
   await expect(page.getByRole("dialog")).toContainText("conferido com o chefe");
 });
 
+test("gestor corrige uma entrada e recusa outra, sem sair das movimentações", async ({ page, browser }) => {
+  const chief = await pageAs(browser, CHIEF);
+  for (const quantity of ["7", "4"]) {
+    await chief.goto(`/inventario/materiais?q=${encodeURIComponent(lotMaterial)}`);
+    await chief.getByRole("link", { name: lotMaterial }).first().click();
+    await chief.getByRole("button", { name: "Adicionar lote" }).click();
+    const add = chief.getByRole("dialog", { name: "Adicionar lote" });
+    await chooseOption(chief, "Divisão", root, add);
+    await add.getByLabel("Quantidade").fill(quantity);
+    await add.getByRole("button", { name: "Adicionar" }).click();
+    await expect(chief.getByText(/^(Lote adicionado|Somado ao lote igual que já existia)\.$/)).toBeVisible();
+    await expect(add).toHaveCount(0);
+  }
+  await chief.context().close();
+  const total = () =>
+    Number(
+      psql(
+        `select sum(quantity) from public.inventory_lots l join public.inventory_materials m on m.id = l.material_id where m.name = ${literal(lotMaterial)};`,
+      ),
+    );
+  const before = total();
+
+  await page.goto("/inventario/movimentacoes");
+  const row = (text: string | RegExp) =>
+    page
+      .getByRole("table", { name: "Movimentações do inventário" })
+      .getByRole("row")
+      .filter({ hasText: lotMaterial })
+      .filter({ hasText: "Entrada" })
+      .filter({ has: page.getByRole("cell", { name: text, exact: true }) })
+      .first();
+  await row("7")
+    .getByRole("button", { name: /^Corrigir/ })
+    .click();
+  const correct = page.getByRole("dialog");
+  await expect(correct).toContainText(`Registrado: 7 un. em ${root}`);
+  await expect(correct.getByRole("button", { name: "Corrigir" })).toBeDisabled();
+  await correct.getByLabel("Quantas entraram").fill("5");
+  await expect(correct.getByRole("status")).toContainText(/O lote passa de \d+ para \d+\./);
+  await correct.getByLabel("O que estava errado?").fill("eram cinco");
+  await correct.getByRole("button", { name: "Corrigir" }).click();
+  await expect(page.getByText("Movimentação corrigida.")).toBeVisible();
+  await expect(row("7")).toContainText("Corrigida");
+  expect(total()).toBe(before - 2);
+
+  await row("4")
+    .getByRole("button", { name: /^Recusar/ })
+    .click();
+  const refuse = page.getByRole("dialog");
+  await refuse.getByLabel("Por que está recusando?").fill("não chegou");
+  await refuse.getByRole("button", { name: "Recusar" }).click();
+  await expect(page.getByText("Movimentação recusada.")).toBeVisible();
+  await expect(row("4")).toContainText("Recusada");
+  expect(total()).toBe(before - 6);
+  await row("4").getByRole("button", { name: "Ver a nota da revisão" }).click();
+  await expect(page.getByRole("dialog")).toContainText("não chegou");
+});
+
 test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/rapido");
@@ -383,8 +439,8 @@ test("registro rápido (celular): fica para revisar mesmo do gestor", async ({ p
 
   await page.goto("/inventario/movimentacoes?revisao=para_revisar");
   const row = page
-    .getByRole("table", { name: "Movimentações do inventário" })
-    .getByRole("row")
+    .getByRole("list", { name: "Movimentações do inventário" })
+    .getByRole("listitem")
     .filter({ hasText: lotMaterial });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Baixa");

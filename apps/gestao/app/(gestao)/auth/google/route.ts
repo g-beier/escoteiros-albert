@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(await startGoogleLogin(request.nextUrl.searchParams.get("next") ?? "/"), 303);
   } catch (error) {
     if (!(error instanceof DataError)) throw error;
-    return NextResponse.redirect(new URL(`/login?erro=${encodeURIComponent(error.message)}`, appUrl()), 303);
+    console.error("login Google", error.message);
+    return NextResponse.redirect(new URL("/login?erro=indisponivel", appUrl()), 303);
   }
 }

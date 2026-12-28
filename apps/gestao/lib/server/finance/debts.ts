@@ -50,7 +50,7 @@ export async function fetchDebts(db: Db, groupId: string): Promise<{ debts: Debt
     feeYear: row.fee_year,
     feeMonth: row.fee_month,
   }));
-  // Venda a pagar (022): itens das dívidas (só o Editor lê `entry_sale_items` das dívidas com o associado à vista).
+  // Venda a pagar (022): itens das dívidas (só quem vê os nomes lê `entry_sale_items` das dívidas com o associado à vista).
   if (debts.some((debt) => debt.associateId) && !error) {
     const [items, lots] = await Promise.all([
       rows<{ debt_id: string; lot_id: string; quantity: number; unit_price_cents: number }>(
@@ -109,7 +109,7 @@ export async function createLines(db: Db, groupId: string, input: DebtLinesInput
   })) as string[];
 }
 
-/** Conta para "Receber" (Editor): associado e as linhas em aberto (todas, ou só `lineId`), mais antigas primeiro. */
+/** Conta para "Receber": associado e as linhas em aberto (todas, ou só `lineId`), mais antigas primeiro. */
 export async function receivable(db: Db, groupId: string, associateId: string, lineId?: string) {
   const lines = await rows<{
     id: string;

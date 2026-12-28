@@ -7,7 +7,7 @@ order: 13
 
 O plano de formação acompanha, em visão geral, a formação dos adultos do grupo. Ele não substitui os Planos Pessoais de Formação (PPFs): ações individuais, atividades práticas e evidências de aprendizagem continuam no PPF e no acompanhamento entre cada adulto e o seu Assessor Pessoal de Formação (APF).
 
-O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Quem consulta o Associados vê tudo; quem é Editor altera.
+O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Quem pode ver a formação vê tudo; quem pode mudá-la altera.
 
 ## Como o plano se organiza
 
@@ -19,6 +19,8 @@ Na situação, "nível PRE - curso INT" quer dizer nível Preliminar concluído 
 
 Para mudar a situação de um adulto, abra o lápis da linha: cada linha/ramo tem uma trilha de bolinhas, do início ao último nível. Clique na bolinha até onde a pessoa chegou; as anteriores são marcadas junto.
 
+![Trilha de bolinhas da linha Escotista, ramo Escoteiro, marcada até o curso Avançado.](imagens/formacao-trilha.webp "Nível Intermediário concluído e curso Avançado feito: falta concluir o nível Avançado.")
+
 Na linha de formador de adultos, a sequência é Encontro de Capacitação de Formadores (ECF), CNGA-1 e CNGA-2. O ECF não tem nível a concluir depois: quem participou já o tem.
 
 Em **Adultos**, a cor é a do ramo; azul é dirigente e lilás é quem tem mais de uma linha ou ramo. O ECF sozinho não muda a cor. Nas necessidades, a coluna diz o nível e a sigla diz o ramo; a cor marca o que ainda está em aberto.
@@ -29,7 +31,7 @@ Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em
 
 Um curso é um evento das Ações do órgão **Cursos**: basta escolher esse órgão no cadastro. Em **Quem vai se inscrever**, marque os adultos previstos; o curso aparece no plano com eles. Enquanto não houver ninguém, ele fica em **Cursos sem ninguém previsto**.
 
-Os cursos de outros órgãos, como a Região, não entram no plano. Um Editor das Ações pode marcar mais órgãos como de cursos em **Ações › Configurações › Órgãos**.
+Os cursos de outros órgãos, como a Região, não entram no plano. Quem configura as Ações pode marcar mais órgãos como de cursos em **Ações › Configurações › Órgãos**.
 
 Cada necessidade pode dizer com quais cursos ela é atendida, em ordem de preferência, e em que mês acompanhar. Use **Cursos e mês** no lápis do adulto, ou **Planejar…** no menu da linha em **Previsão**. O que fazer sai daí:
 
@@ -47,13 +49,15 @@ O **?** ao lado do nome mostra os cursos, com data, local e prazo das inscriçõ
 2. **Realizado**, quando aconteceu. Para desfazer, clique de novo.
 3. **Não realizado…**, no menu da linha, com o motivo.
 
+![Previsão de formação do ano, agrupada por mês, com as caixas Inscrito e Realizado.](imagens/formacao-previsao.webp "1. Inscrito, já marcado. 2. Realizado, a marcar depois do curso. A caixa cinza é de quem ainda não tem curso.")
+
 A situação formativa não muda sozinha. Depois de marcar, use **Atualizar formação…** para abrir a trilha e as necessidades da pessoa. Fazer o curso de um nível não conclui o nível: a necessidade continua, agora como a conclusão dele.
 
 O que passa do mês, ou do prazo das inscrições, sem marca continua na lista, com o aviso **Sem marca**.
 
 ## No Acompanhamento das Ações
 
-O **Plano de formação** é sempre a última linha das ações do DME na [página do mês](/acoes/mes). Mostra as mesmas linhas, os cursos já desde o acompanhamento das inscrições, com o que ficou em aberto de meses anteriores. Marcar em um lugar vale para o outro. Quem consulta as Ações vê o plano; só o Editor do Associados marca. Sem sinal, a marca fica na fila do aparelho e é enviada quando a conexão volta.
+O **Plano de formação** é sempre a última linha das ações do DME na [página do mês](/acoes/mes). Mostra as mesmas linhas, os cursos já desde o acompanhamento das inscrições, com o que ficou em aberto de meses anteriores. Marcar em um lugar vale para o outro. Quem consulta as Ações vê o plano; só quem pode mudar a formação marca. Sem sinal, a marca fica na fila do aparelho e é enviada quando a conexão volta.
 
 O acompanhamento das inscrições, feito na ação do evento, é outro registro: serve para informar e preparar as pessoas, e um OK ali não marca **Inscrito** aqui. Quando um curso escolhido não tem esse acompanhamento, ou a pessoa não está em **Quem vai se inscrever**, a linha avisa. Ajuste o evento em Ações ou use **Está certo assim** para tirar o aviso.
 

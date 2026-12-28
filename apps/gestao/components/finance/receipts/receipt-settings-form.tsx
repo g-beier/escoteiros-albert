@@ -8,7 +8,7 @@ import { Input } from "@geas/ui/components/input";
 import { Label } from "@geas/ui/components/label";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
-import { saveReceiptSignature } from "@/app/(financeiro)/financeiro/recibos/actions";
+import { saveReceiptSignature } from "@/app/(financeiro)/financeiro/comprovantes/actions";
 import type { ReceiptSignature } from "@/lib/finance/receipts";
 import { DocumentInput } from "./document-input";
 
@@ -24,7 +24,7 @@ function FieldError({ name }: { name: string }) {
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 
 /**
- * Configurações › Recibos: nome, CPF e assinatura (PNG) do presidente impressos nos recibos de doação. Cada troca é
+ * Configurações › Comprovantes: nome, CPF e assinatura (PNG) do presidente impressos nos recibos de doação. Cada troca é
  * uma versão nova; os recibos já emitidos continuam com a versão da emissão.
  */
 export function ReceiptSettingsForm({ signature, canEdit }: { signature: ReceiptSignature | null; canEdit: boolean }) {
@@ -32,7 +32,7 @@ export function ReceiptSettingsForm({ signature, canEdit }: { signature: Receipt
   useActionToast(state);
   const [fileName, setFileName] = useState("");
   // a prévia muda de endereço a cada versão salva (o navegador não reaproveita a imagem antiga)
-  const preview = signature ? `/financeiro/recibos/assinatura?v=${encodeURIComponent(signature.id)}` : null;
+  const preview = signature ? `/financeiro/comprovantes/assinatura?v=${encodeURIComponent(signature.id)}` : null;
 
   return (
     <SectionCard aria-labelledby="receipt-settings-title">
@@ -103,7 +103,7 @@ export function ReceiptSettingsForm({ signature, canEdit }: { signature: Receipt
             </Button>
           </div>
         ) : (
-          <p className="m-0 text-xs text-muted-foreground">Só o Administrador do Financeiro troca a assinatura.</p>
+          <p className="m-0 text-xs text-muted-foreground">Você pode ver, mas não trocar a assinatura.</p>
         )}
       </ActionForm>
     </SectionCard>

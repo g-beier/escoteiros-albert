@@ -18,7 +18,7 @@ import {
 import * as associates from "@/lib/server/associates/associates";
 import * as entries from "@/lib/server/finance/entries";
 import * as quick from "@/lib/server/inventory/quick";
-import { associatesWriterOrError, financeWriterOrError, inventoryWriterOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 import * as submissions from "@/lib/server/submissions";
 
 // Registro rápido comum (/rapido, celular): validação aqui; gravação por inventory_quick (045),
@@ -161,7 +161,7 @@ async function recordInventory(formData: FormData): Promise<ActionResult & { mat
   if (clientKey && (!submission || !UUID.test(clientKey))) return { error: "Envio inválido." };
   let materialId = text(formData, "materialId");
   const result = await runAction(
-    () => inventoryWriterOrError(),
+    () => permissionOrError(kind === "novo" ? "inventario:editar-materiais" : "inventario:movimentar"),
     async ({ db, groupId }) => {
       const sent = clientKey && submission ? await submissions.previous(db, groupId, clientKey, submission) : null;
       if (sent) {
@@ -224,7 +224,7 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
   if (!parsed.success) return zodFailure(parsed.error, "Dados inválidos.");
   let id = "";
   const result = await runAction(
-    () => financeWriterOrError("Sem permissão para registrar lançamentos."),
+    () => permissionOrError("financeiro:lancar", "Sem permissão para registrar lançamentos."),
     async ({ db, groupId }) => {
       const { clientKey, ...input } = parsed.data;
       if (clientKey) {
@@ -238,7 +238,7 @@ export async function quickEntry(payload: unknown): Promise<{ error?: string; id
       const categoryId = await entries.rootCategory(db, groupId, kind);
       if (!categoryId)
         throw new InputError(
-          `A rubrica ${kind === "receita" ? "1 Receitas" : "2 Despesas"} não está ativa: fale com o administrador do Financeiro.`,
+          `A rubrica ${kind === "receita" ? "1 Receitas" : "2 Despesas"} não está ativa: fale com quem cuida das rubricas.`,
         );
       id = await entries.createQuick(db, groupId, {
         ...input,
@@ -261,37 +261,40 @@ async function recordAssociate(formData: FormData): Promise<ActionResult & { sav
   const clientKey = text(formData, "clientKey");
   if (clientKey && !UUID.test(clientKey)) return { error: "Envio inválido." };
   let savedId = "";
-  const result = await runAction(associatesWriterOrError, async ({ db, groupId }) => {
-    const sent = clientKey ? await submissions.previous(db, groupId, clientKey, "associado") : null;
-    if (sent) {
-      savedId = sent;
-      return;
-    }
-    const name = text(formData, "name");
-    if (name.length < 2 || name.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
-    const branch = text(formData, "branch");
-    if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
-    const optionalId = (key: string) => {
-      const value = optional(formData, key);
-      if (value && !UUID.test(value)) throw new InputError("Seção ou patrulha inválida. Recarregue a página.");
-      return value;
-    };
-    const notes = optional(formData, "notes");
-    if (notes && notes.length > 500) throw new InputError("Observações: no máximo 500 caracteres.");
-    savedId = await associates.createQuick(db, groupId, {
-      name,
-      branch,
-      sectionId: optionalId("sectionId"),
-      patrolId: optionalId("patrolId"),
-      notes,
-      birthDate: date(formData, "birthDate"),
-      promiseDate: date(formData, "promiseDate"),
-      joinedOn: date(formData, "joinedOn"),
-    });
-    if (clientKey) await submissions.remember(db, groupId, clientKey, "associado", savedId);
-    revalidatePath("/associados", "layout");
-    revalidatePath("/");
-  });
+  const result = await runAction(
+    () => permissionOrError("associados:editar-cadastro"),
+    async ({ db, groupId }) => {
+      const sent = clientKey ? await submissions.previous(db, groupId, clientKey, "associado") : null;
+      if (sent) {
+        savedId = sent;
+        return;
+      }
+      const name = text(formData, "name");
+      if (name.length < 2 || name.length > 120) throw new InputError("Informe o nome (2 a 120 caracteres).");
+      const branch = text(formData, "branch");
+      if (!isScoutBranch(branch)) throw new InputError("Escolha o ramo, a seção ou a equipe.");
+      const optionalId = (key: string) => {
+        const value = optional(formData, key);
+        if (value && !UUID.test(value)) throw new InputError("Seção ou patrulha inválida. Recarregue a página.");
+        return value;
+      };
+      const notes = optional(formData, "notes");
+      if (notes && notes.length > 500) throw new InputError("Observações: no máximo 500 caracteres.");
+      savedId = await associates.createQuick(db, groupId, {
+        name,
+        branch,
+        sectionId: optionalId("sectionId"),
+        patrolId: optionalId("patrolId"),
+        notes,
+        birthDate: date(formData, "birthDate"),
+        promiseDate: date(formData, "promiseDate"),
+        joinedOn: date(formData, "joinedOn"),
+      });
+      if (clientKey) await submissions.remember(db, groupId, clientKey, "associado", savedId);
+      revalidatePath("/associados", "layout");
+      revalidatePath("/");
+    },
+  );
   return result.error ? result : { savedId };
 }
 

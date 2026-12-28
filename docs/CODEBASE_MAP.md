@@ -119,9 +119,7 @@ graph TB
 | `components/option-controls.tsx` | `OptionSelect`, `OptionCombobox` — string value, `""` = unset, **no `name`**: forms add a hidden input |
 | `components/tree-drag.tsx` | `useTreeDrag({dropError, onDrop})`, `DragHandle`, `DROP_CLASS`; HTML5 DnD only (no touch) |
 | `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatCard`, `ListCard` |
-| `components/users-manager.tsx` | whole `/usuarios` screen (actions injected) |
 | `lib/use-action-toast.ts` | `ActionResult {error?, success?, tone?}` → sonner toast |
-| `lib/roles.ts` | email domain check, `GROUP_ROLES`, `INVENTORY_ROLES`, labels |
 | other `components/*` | shadcn base-mira on **Base UI** (use `render={...}`, never `asChild`) |
 
 ### apps/gestao — routes and layouts
@@ -134,7 +132,7 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 |-----|------|-------|-------|
 | `/` | `gst/page.tsx` | `pageSession` (no group → `SetupNeeded`) | Início: attention list + module cards (`finance/home`, `inventory/overview`) |
 | `/login`, `/auth/google`, `/auth/callback`, `/auth/e2e` | `gst/login/*`, `gst/auth/*/route.ts` | public | Google OIDC (PKCE, state, nonce); `/auth/e2e` only with `E2E_LOGIN=1` on `next dev` |
-| `/usuarios` | `gst/usuarios/*` | `notFound()` unless admin | actions `runAction(adminOrError)` |
+| `/usuarios`, `/usuarios/[id]`, `/usuarios/modelos` | `gst/usuarios/*` | `notFound()` without `usuarios:gerenciar` | people (`?pode=` filter), one person's permissions, presets; actions `permissionsAdminOrError` |
 | `/financeiro` | `fin/page.tsx` | `pageSession` | Resumo |
 | `/financeiro/lancamentos/{movimentacoes,detalhamento}` | shared `fin/lancamentos/entries-screen.tsx` | `pageSession` | infinite list (`loadEntryPage`) |
 | `/financeiro/lancamentos/realizado` | `…/realizado/page.tsx` | `pageSession` | category × month |
@@ -148,12 +146,14 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/inventario/materiais` (+ `/novo`, `/[id]`, `/[id]/editar`) | `inv/materiais/*` | `pageSession`; non-editors **redirected** (not 404) | tabs per root division |
 | `/inventario/movimentacoes` | `inv/movimentacoes/page.tsx` | `pageSession` | `?revisao=`, `?tipo=` |
 | `/inventario/configuracoes/{divisoes,familias}` | `inv/configuracoes/*` | actions `inventoryManagerOrError` | drag-ordered tree |
-| `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `associatesEditorOrError` | list by branch; adults by function |
+| `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `permissionOrError` | list by branch; adults by function |
 | `/associados/controle` | `asc/controle/page.tsx` | `pageSession` | Doc 22 matrix; `?publico=`, `?ocultar=`; `/controle/[diretoria]` redirects |
-| `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | `pageSession`; edits `associatesEditorOrError` | sections, control items (drag), CSV import |
-| `/acoes/{mes/[aaaa-mm],lista,[id],linha-do-tempo,eventos,espacos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt, bookings |
+| `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | own permission per tab | sections, control items (drag), CSV import |
+| `/espacos` | `app/(gestao)/espacos` | `pageSession` (any member); `task_bookings_data` / `task_booking_*` decide who books | Saturday space bookings: day grid and upcoming list |
+| `/espacos/configuracao` | `app/(gestao)/espacos/configuracao` | `espacos:configurar` | Register the spaces (account menu › Administração) |
+| `/acoes/{mes/[aaaa-mm],lista,[id],calendario,eventos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt |
 | `/presenca`, `/rapido/presenca` | `gst/presenca`, `gst/rapido/presenca` | `pageSession`; action `memberOrError` (SQL checks own column or module admin) | attendance forecast on the adults' sessions |
-| `/acoes/configuracoes/{plano,areas,orgaos,espacos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | Editor changes; PDFs `tasksReaderOrError` | |
+| `/acoes/configuracoes/{plano,areas,orgaos}`, `/acoes/relatorios/[relatorio]` | `app/(acoes)/acoes/*` | by permission; PDFs `tasksReaderOrError` | |
 
 Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → `/associados`; `next.config.ts` 308s `/(lancamentos|extrato|mensalidades|configuracoes|exportar)/*` → `/financeiro/...` keeping the query.
 
@@ -198,7 +198,7 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 | `lib/server/db.ts` | opaque `Db`, `DataError` |
 | `lib/server/pg/` | `client.ts` (pool, `DATABASE_URL`, date/int8 parsers), `db.ts` (`userDb`, `authDb`, `ownerDb`, `run`, `rows`, `one`, `value`, `count`, `where`, `rpc` with catalog lookup), `schema.ts` (generated by `scripts/db-types.mjs`) |
 | `lib/server/session.ts` | `Member`, `getSession` (React `cache`), all guards; only reader of `memberships` |
-| `lib/server/auth.ts`, `files.ts`, `users.ts` | Google OIDC + sessions (+ E2E login); Blob SAS after DB permission; register/roles/remove via 056 functions |
+| `lib/server/auth.ts`, `files.ts`, `users.ts` | Google OIDC + sessions (+ E2E login); Blob SAS after DB permission; people, permissions and presets through audited functions |
 | `lib/server/finance/*.ts` | `registry`, `associates` (picker only), `entries`, `attachments`, `reconciliation`, `statements`, `fees`, `debts`, `reports`, `home` |
 | `lib/server/inventory/*.ts` | `locations`, `families`, `materials`, `movements`, `overview` |
 | `lib/server/associates/*.ts` | `associates` (list, profile, create/update/move/leave/rejoin, import), `sections`, `functions`, `relatives`, `controls` (items, audiences, statuses of associates and relatives) |
@@ -209,9 +209,9 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 
 **Database initialization**: `db/init/roles.sql` (cluster roles) and `db/init/schema.sql` (current schema plus global planning-indicator reference data). The scripts run only when no schema exists; there is no migration ledger. Numbers in parentheses elsewhere in the docs (e.g. "(049)") are historical feature tags.
 
-**Views** (all `security_invoker`): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
+**Views** (`security_invoker`, except `associate_rows`/`associate_profile_rows`, which mask columns by permission): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
 
-**RLS**: reads `is_group_member`; no direct write policies except `associates`. Writes = security-definer RPCs that also insert `audit_events` (`{before, after}` snapshots). Inventory: `inventory_role_of` (admin → manager), `can_manage_inventory` (manager), `can_edit_inventory` (manager|chief); chief movements born `pendente`.
+**RLS**: reads `is_group_member`; no direct write policies except `associates`. Writes = security-definer RPCs that also insert `audit_events` (`{before, after}` snapshots). Permissions: `has_permission(group, 'escopo:acao')` everywhere (`docs/permissoes.md`); inventory movements by whoever lacks `inventario:revisar-movimentacoes` are born `para_revisar`.
 
 **Tests** (`db/tests/`, each in a rolled-back transaction): pgTAP `audit`, `rls_roles`, `rls_direct_writes`, `rls_isolation`, `sections`, `inventory` + fixture `_fixture.psql` (groups A/B, admin/treasurer/viewer); legacy plain `do $$` files for balances, accounting, categories, debts, entries, attachments, fees, import, reconciliation.
 
@@ -262,7 +262,7 @@ sequenceDiagram
     Pg-->>B: HTML (client manager gets data + canEdit)
 
     B->>Pg: form submit → Server Action
-    Pg->>S: runAction(guard) e.g. financeEditorOrError
+    Pg->>S: runAction(guard) e.g. permissionOrError("financeiro:lancar")
     Pg->>D: write(db, ...)
     D->>DB: rpc(audited SQL function)
     DB-->>D: ok / raise (pt-BR message → DataError)
@@ -298,7 +298,7 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 
 **Stale / leftover**
 - `AnnouncementBanner` in `Layout.astro` has `expireDate="2026-08-08"` (expired); `/transparencia` stats are hard-coded ("atualizados em 05.10.2026").
-- Associados is built in part (see `apps/gestao/docs/associados/plano.md`). Ações (`/acoes`, code `tasks`) replaces the Doc 04 spreadsheet (`apps/gestao/docs/acoes/modelo.md`). Adding a module means a new `module_role` column (and the user functions in SQL), `GestaoModule`, `AppBrand` href, `ROLE_MODULES`, session permissions and `requireModule`.
+- Associados is built in part (see `apps/gestao/docs/associados/plano.md`). Ações (`/acoes`, code `tasks`) replaces the Doc 04 spreadsheet (`apps/gestao/docs/acoes/modelo.md`). Adding a module means new permissions (`lib/permissions.ts`, `lib/permission-labels.ts`, table `permissions`), `GestaoModule`, `AppBrand` href, `moduleAccess` and `requireModule`.
 - Untracked `default.profraw` files (LLVM) sit in several folders; `*.profraw` is gitignored.
 
 **Database**
@@ -307,11 +307,11 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 - Deleting an entry or changing its total/account dissolves its reconciliation link set (`ledger_entry_reconciliation_guard`).
 - Views can only append columns with `create or replace`; reordering requires drop + recreate (014, 017).
 - Migrations 004 and 032 were destructive (dev data only).
-- `debt_rows` nulls associate data for non-editors; never add client joins that reveal debtors.
+- `debt_rows` nulls associate data without `dividas:ver-nomes`; never add client joins that reveal debtors.
 - Mirrors to keep in sync with SQL: ledger-code mask (014 ↔ `lib/finance/ledger-code.ts`), `placeError` (037), attachment container/path (027), transparency JSON (`lib/finance/export/transparency.ts` ↔ `apps/institucional/src/utils/financial-reports.ts`), `fromRpc*` shapes.
 
 **App**
-- `createEntry`/`updateEntry`/`deleteEntry` guard only `memberOrError`; the SQL function enforces the role. Export routes allow any member.
+- `createEntry`/`updateEntry`/`deleteEntry` guard only `memberOrError`; the SQL function enforces the permission. Export routes need `dados:exportar` plus the permission to see the data.
 - Unauthorized: finance/users use `notFound()`, inventory uses `redirect`.
 - `redirect()` must be called after `runAction` returns (`saveMaterial`); `runAction` rethrows non-domain errors.
 - `revalidatePath("/", "layout")` after any finance write.
@@ -339,7 +339,7 @@ Finance/Associates administrators publish in Configurações › Site (`site_pub
 
 **Add a shared UI component**: `npx shadcn@latest add <name>` inside `packages/ui`, or a file in `packages/ui/src/components/`; import as `@geas/ui/components/<name>`. Add an example in `packages/ui/showcase/demos/` (`npm run dev:ui`).
 
-**Change roles/permissions**: `lib/server/session.ts` (guards), `lib/auth.ts`, `packages/ui/src/lib/roles.ts`, SQL helpers (`can_edit_group`, `inventory_role_of`), `lib/server/users.ts`, `packages/ui/src/components/users-manager.tsx`.
+**Change permissions**: `lib/permissions.ts` and `lib/permission-labels.ts` (catalog and texts), table `permissions` in `schema.sql` plus a change file, `content/ajuda/geral/o-que-cada-permissao-permite.md`, `lib/{finance,inventory,associates,tasks}/access.ts`, guards in `lib/server/session.ts`; people and presets in `lib/server/users.ts` and `app/(gestao)/usuarios`.
 
 **Change auth**: `lib/server/auth.ts`, `proxy.ts`, `app/(gestao)/login/`, `app/(gestao)/auth/{google,callback,e2e}/route.ts`, `db/init/schema.sql` (schema `auth`).
 

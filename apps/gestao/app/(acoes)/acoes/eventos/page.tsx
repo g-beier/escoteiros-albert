@@ -14,7 +14,9 @@ import { pageSession } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { taskPendingFields, type EventRow, type TaskRow } from "@/lib/tasks/model";
-import { normalizeText } from "@/lib/text";
+import { searchTerms } from "@/lib/inventory/search";
+import { eventMatches } from "@/lib/tasks/search";
+import { canEditEvent, canEditTask } from "@/lib/tasks/access";
 
 /**
  * Eventos do Programa de Grupo numa lista só, por data: os do grupo e os de outros órgãos (Distrito, Região, Nacional,
@@ -67,13 +69,13 @@ export default async function EventsPage({
         <AppHeader current="/acoes/eventos" member={member} />
         <PageBody>
           {header}
-          <NoPlan canManage={member.tasks.canReview} />
+          <NoPlan canManage={member.can("acoes:planejar")} />
         </PageBody>
       </div>
     );
   }
   const query = typeof search.q === "string" ? search.q.trim() : "";
-  const terms = normalizeText(query).split(" ").filter(Boolean);
+  const terms = searchTerms(query);
   const requestedOrganizers = new Set(typeof search.orgao === "string" ? [search.orgao] : search.orgao);
   const organizerIds = ctx.organizers.filter(({ id }) => requestedOrganizers.has(id)).map(({ id }) => id);
   const from = isIsoDate(search.de) ? search.de : "";
@@ -90,8 +92,7 @@ export default async function EventsPage({
       else tasksByEvent.set(t.eventId, [t]);
     }
   const commemorative = new Set(ctx.organizers.filter((o) => o.commemorative).map((o) => o.id));
-  const canDeleteAction = (task: TaskRow) =>
-    member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id));
+  const canDeleteAction = (task: TaskRow) => canEditTask(member, task);
   // "a definir" do evento soma o que está a definir no evento (data, horário, local, tema) e na ação que o acompanha
   // (responsável, data): o mesmo critério da lista de Ações, que herda os campos do evento
   const trackingOf = (event: EventRow) => (tasksByEvent.get(event.id) ?? []).find((t) => t.kind === "evento");
@@ -109,11 +110,7 @@ export default async function EventsPage({
         if (!dates.some(({ startsOn, endsOn }) => (!from || (endsOn ?? startsOn) >= from) && (!to || startsOn <= to)))
           return false;
       }
-      if (!terms.length) return true;
-      const text = normalizeText(
-        [event.title, event.short, event.theme, event.location, ...event.parts.map((part) => part.location)].join(" "),
-      );
-      return terms.every((term) => text.includes(term));
+      return eventMatches(event, terms);
     })
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
     .map((e) => {
@@ -126,9 +123,7 @@ export default async function EventsPage({
           .filter((t) => t.id !== task?.id)
           .map((t) => ({ id: t.id, title: t.title, canDelete: canDeleteAction(t) })),
         past: (e.endsOn ?? e.startsOn) < ctx.today && !commemorative.has(e.organizerId),
-        canEdit:
-          member.tasks.canReview ||
-          (member.tasks.canWrite && (e.createdBy === member.user.id || linked.some((t) => t.mine))),
+        canEdit: canEditEvent(member, { mine: linked.some((t) => t.mine), createdBy: e.createdBy }),
         canDeleteTracking: Boolean(task && canDeleteAction(task)),
       };
     });
@@ -141,14 +136,14 @@ export default async function EventsPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.tasks.canReview,
+    canManagePlan: member.can("acoes:planejar"),
   };
   return (
     <div className="shell">
       <AppHeader current="/acoes/eventos" member={member} />
       <PageBody>
         {headerWith(
-          member.tasks.canWrite && <NewTaskButton context={context} defaultKind="evento" />,
+          member.can("acoes:criar") && <NewTaskButton context={context} defaultKind="evento" />,
           <EventFilters
             key={ctx.plan.year}
             organizers={ctx.organizers}
@@ -174,7 +169,7 @@ export default async function EventsPage({
           events={rows}
           context={context}
           organizers={ctx.organizers}
-          canCreate={member.tasks.canWrite}
+          canCreate={member.can("acoes:criar")}
           showRegistration={rows.some((e) => e.registrationUntil)}
           filtered={filtered}
         />

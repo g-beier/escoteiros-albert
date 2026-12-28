@@ -17,7 +17,7 @@ import {
 import * as attendance from "@/lib/server/associates/attendance";
 import * as alerts from "@/lib/server/associates/attendance-alerts";
 import type { AdultCellRef, YouthCellRef } from "@/lib/server/associates/attendance";
-import { associatesEditorOrError, memberOrError, tasksWriterOrError } from "@/lib/server/session";
+import { memberOrError, permissionOrError } from "@/lib/server/session";
 import { tasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import * as eventsData from "@/lib/server/tasks/events";
@@ -27,7 +27,7 @@ import type { EventRow, TaskRow } from "@/lib/tasks/model";
 // Frequência (071): a grade grava na hora, célula ou seleção inteira. As marcas não revalidam a página (a grade
 // guarda o estado e a próxima visita lê de novo); lançamentos e sábados sem atividade revalidam.
 
-const editor = () => associatesEditorOrError("Só Editores do Associados lançam a frequência.");
+const editor = () => permissionOrError("frequencia:lancar", "Você não tem permissão para lançar a frequência.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_CELLS = 5000;
@@ -125,31 +125,34 @@ export async function saveAttendanceSettings(input: {
   periods: { year: number; startsOn: string; endsOn: string }[];
   highlight?: string;
 }): Promise<ActionResult> {
-  return runAction(editor, async ({ db, groupId }) => {
-    const periods = (Array.isArray(input?.periods) ? input.periods : [])
-      .slice(0, 20)
-      .map(({ year, startsOn, endsOn }) => {
-        if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new InputError("Ano inválido.");
-        if (!startsOn && !endsOn) return { year, period: null };
-        if (!DATE.test(startsOn ?? "") || !DATE.test(endsOn ?? ""))
-          throw new InputError(`${year}: informe o reinício e o encerramento, ou deixe os dois vazios.`);
-        if (!startsOn.startsWith(`${year}-`) || !endsOn.startsWith(`${year}-`))
-          throw new InputError(`${year}: as duas datas precisam ser de ${year}.`);
-        if (startsOn > endsOn) throw new InputError(`${year}: o reinício vem antes do encerramento.`);
-        return { year, period: { startsOn, endsOn } };
-      });
-    let pct: number | null | undefined;
-    if (typeof input?.highlight === "string") {
-      const clean = input.highlight.trim().replace("%", "");
-      pct = clean ? Number(clean) : null;
-      if (pct !== null && (!Number.isInteger(pct) || pct < 1 || pct > 100))
-        throw new InputError("Destaque: informe um percentual inteiro de 1 a 100, ou deixe vazio.");
-    }
-    for (const { year, period } of periods) await attendance.setPeriod(db, groupId, year, period);
-    if (pct !== undefined) await attendance.setAdultHighlight(db, groupId, pct);
-    revalidatePath("/associados/frequencia", "layout");
-    revalidatePath("/associados/configuracoes/frequencia");
-  });
+  return runAction(
+    () => permissionOrError("frequencia:configurar"),
+    async ({ db, groupId }) => {
+      const periods = (Array.isArray(input?.periods) ? input.periods : [])
+        .slice(0, 20)
+        .map(({ year, startsOn, endsOn }) => {
+          if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new InputError("Ano inválido.");
+          if (!startsOn && !endsOn) return { year, period: null };
+          if (!DATE.test(startsOn ?? "") || !DATE.test(endsOn ?? ""))
+            throw new InputError(`${year}: informe o reinício e o encerramento, ou deixe os dois vazios.`);
+          if (!startsOn.startsWith(`${year}-`) || !endsOn.startsWith(`${year}-`))
+            throw new InputError(`${year}: as duas datas precisam ser de ${year}.`);
+          if (startsOn > endsOn) throw new InputError(`${year}: o reinício vem antes do encerramento.`);
+          return { year, period: { startsOn, endsOn } };
+        });
+      let pct: number | null | undefined;
+      if (typeof input?.highlight === "string") {
+        const clean = input.highlight.trim().replace("%", "");
+        pct = clean ? Number(clean) : null;
+        if (pct !== null && (!Number.isInteger(pct) || pct < 1 || pct > 100))
+          throw new InputError("Destaque: informe um percentual inteiro de 1 a 100, ou deixe vazio.");
+      }
+      for (const { year, period } of periods) await attendance.setPeriod(db, groupId, year, period);
+      if (pct !== undefined) await attendance.setAdultHighlight(db, groupId, pct);
+      revalidatePath("/associados/frequencia", "layout");
+      revalidatePath("/associados/configuracoes/frequencia");
+    },
+  );
 }
 
 /**
@@ -216,32 +219,35 @@ function revalidateSessions() {
 
 export async function loadSessionEventEditor(sessionId: string) {
   let data: { event: EventRow; task: TaskRow | undefined; context: TaskFormContext } | undefined;
-  const result = await runAction(tasksWriterOrError, async (member) => {
-    if (!member.associates.canRead || !UUID.test(sessionId)) throw new InputError("Lançamento inválido.");
-    const [editable] = await attendance.editableSessionEvents(member, [sessionId]);
-    const event = editable ? await eventsData.get(member.db, member.groupId, editable.event_id) : null;
-    if (!event) throw new InputError("Você não pode editar este evento no Ações.");
-    const [ctx, linked] = await Promise.all([
-      tasksContext(member, String(event.planYear)),
-      tasksData.list(member.db, member.groupId, { eventIds: [event.id] }),
-    ]);
-    if (!ctx.plan || ctx.plan.id !== event.planId) throw new InputError("Plano do evento não encontrado.");
-    data = {
-      event,
-      task: linked.find((item) => item.kind === "evento"),
-      context: {
-        plan: ctx.plan,
-        areas: ctx.areas,
-        adults: ctx.adults,
-        sections: ctx.sections,
-        events: ctx.events,
-        organizers: ctx.organizers,
-        today: ctx.today,
-        superSaturdays: ctx.superSaturdays,
-        canManagePlan: member.tasks.canReview,
-      },
-    };
-  });
+  const result = await runAction(
+    () => permissionOrError("acoes:criar"),
+    async (member) => {
+      if (!member.can("frequencia:ver") || !UUID.test(sessionId)) throw new InputError("Lançamento inválido.");
+      const [editable] = await attendance.editableSessionEvents(member, [sessionId]);
+      const event = editable ? await eventsData.get(member.db, member.groupId, editable.event_id) : null;
+      if (!event) throw new InputError("Você não pode editar este evento no Ações.");
+      const [ctx, linked] = await Promise.all([
+        tasksContext(member, String(event.planYear)),
+        tasksData.list(member.db, member.groupId, { eventIds: [event.id] }),
+      ]);
+      if (!ctx.plan || ctx.plan.id !== event.planId) throw new InputError("Plano do evento não encontrado.");
+      data = {
+        event,
+        task: linked.find((item) => item.kind === "evento"),
+        context: {
+          plan: ctx.plan,
+          areas: ctx.areas,
+          adults: ctx.adults,
+          sections: ctx.sections,
+          events: ctx.events,
+          organizers: ctx.organizers,
+          today: ctx.today,
+          superSaturdays: ctx.superSaturdays,
+          canManagePlan: member.can("acoes:planejar"),
+        },
+      };
+    },
+  );
   return { ...result, data };
 }
 
@@ -266,7 +272,7 @@ export async function saveSession(id: string | null, day: string | null, label: 
 
 /**
  * Muda a data de um lançamento dos adultos; as marcas e as respostas da previsão são dele e vão junto (o banco deixa as
- * respostas para revisar). O avulso muda aqui (Editor do Associados); o vinculado, pelo evento do Ações, que leva a mesma
+ * respostas para revisar). O avulso muda aqui (`frequencia:lancar`); o vinculado, pelo evento do Ações, que leva a mesma
  * duração e traz o lançamento (`attendance_event_sync`). `from` = data que a tela mostrava.
  */
 export async function changeSessionDate(_previous: ActionResult, data: FormData): Promise<ActionResult> {
@@ -290,8 +296,8 @@ export async function changeSessionDate(_previous: ActionResult, data: FormData)
       await eventsData.save(db, groupId, eventsData.onDay(event, day), event.pendingFields);
       revalidatePath("/acoes", "layout");
     } else {
-      if (!member.associates.canReview)
-        throw new InputError("Só Editores do Associados mudam a data de um lançamento.");
+      if (!member.can("frequencia:lancar"))
+        throw new InputError("Só quem lança a frequência muda a data de um lançamento.");
       await attendance.saveSession(db, groupId, id, day, session.label);
     }
     revalidateSessions();

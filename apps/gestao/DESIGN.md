@@ -33,9 +33,9 @@ colors:
 typography:
   display:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(46px, 6vw, 76px)"
-    fontWeight: 750
-    lineHeight: 0.98
+    fontSize: "32px"
+    fontWeight: 700
+    lineHeight: 1.25
   headline:
     fontFamily: "Outfit, Avenir Next, Avenir, Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "20px"
@@ -150,7 +150,6 @@ Rules:
 Elevation:
 - Flutuante: shadow-md
 - Menu da marca: 0 10px 28px rgb(42 42 45 / 0.14)
-- Carimbo da marca: 7px 8px 0 var(--purple)
 Don't:
 - Don't usar verde, laranja, amarelo ou o roxo 300 do manual como cor de texto.
 - Don't escrever hex cru, classes da paleta do Tailwind ou `[var(--brand)]` em `app/` e `components/`.

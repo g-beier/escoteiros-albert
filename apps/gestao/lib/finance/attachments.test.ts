@@ -48,7 +48,7 @@ describe("attachmentPath", () => {
 describe("cleanFileName", () => {
   it("tira diretórios, controles e espaços", () => {
     expect(cleanFileName("C:\\fotos\\ nota\u0007.pdf ")).toBe("nota.pdf");
-    expect(cleanFileName("../")).toBe("comprovante");
+    expect(cleanFileName("../")).toBe("anexo");
     expect(cleanFileName("x".repeat(300))).toHaveLength(200);
   });
 });

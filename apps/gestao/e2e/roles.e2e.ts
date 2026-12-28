@@ -1,8 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { deleteUsers, ensureUser, literal, psql } from "./support/db";
+import { deleteUsers, literal, psql } from "./support/db";
 import { E2E_ACCOUNTS, E2E_ADMIN_EMAIL, E2E_PREFIX } from "./support/env";
 import { createEntry, entryRow, uniqueName } from "./support/entries";
-import { pageAs } from "./support/members";
+import {
+  SEES_ASSOCIATES,
+  SEES_INVENTORY,
+  WRITES_FINANCE,
+  WRITES_INVENTORY,
+  joinGroup,
+  pageAs,
+} from "./support/members";
 
 // Chefe (002, 003): sem acesso ao Financeiro nem ao Associados, Colaborador no Inventário, ligado a um associado adulto escotista
 // de uma seção. Vê no Início só os jovens dessa seção (aniversários e estrelas de atividade), sem link para o cadastro,
@@ -36,22 +43,17 @@ const groupId = () =>
 
 test.beforeAll(() => {
   const gid = groupId();
-  ensureUser(chief);
-  psql(`insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-    select ${literal(gid)}, id, 'none', 'contributor', 'none' from auth.users where email = ${literal(chief)}
-    on conflict (group_id, user_id) do update set finance_role = 'none', inventory_role = 'contributor', associates_role = 'none';`);
-  ensureUser(contributor);
-  psql(`insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-    select ${literal(gid)}, id, 'contributor', 'viewer', 'viewer' from auth.users where email = ${literal(contributor)}
-    on conflict (group_id, user_id) do update set finance_role = 'contributor', inventory_role = 'viewer', associates_role = 'viewer';`);
-  ensureUser(financeEditor);
-  psql(`insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-    select ${literal(gid)}, id, 'editor', 'viewer', 'viewer' from auth.users where email = ${literal(financeEditor)}
-    on conflict (group_id, user_id) do update set finance_role = 'editor', inventory_role = 'viewer', associates_role = 'viewer';`);
-  ensureUser(reader);
-  psql(`insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-    select ${literal(gid)}, id, 'none', 'none', 'viewer' from auth.users where email = ${literal(reader)}
-    on conflict (group_id, user_id) do update set finance_role = 'none', inventory_role = 'none', associates_role = 'viewer';`);
+  joinGroup(chief, WRITES_INVENTORY);
+  joinGroup(contributor, [...WRITES_FINANCE, ...SEES_INVENTORY, ...SEES_ASSOCIATES]);
+  joinGroup(financeEditor, [
+    ...WRITES_FINANCE,
+    "financeiro:revisar-lancamentos",
+    "extrato:conciliar",
+    "recibos:emitir",
+    ...SEES_INVENTORY,
+    ...SEES_ASSOCIATES,
+  ]);
+  joinGroup(reader, SEES_ASSOCIATES);
   const chiefId = psql(`select id from auth.users where email = ${literal(chief)};`);
   const readerId = psql(`select id from auth.users where email = ${literal(reader)};`);
   // aniversário hoje: aparece em "Aniversários e promessas"; promessa há um ano e um mês (fora da janela das datas),
@@ -161,6 +163,20 @@ test("colaborador do Financeiro lança, mas o lançamento fica para revisar", as
     await expect(page.getByRole("link", { name: "Configurações" })).toHaveCount(0);
     await page.goto("/financeiro/configuracoes");
     await expect(page).toHaveURL((url) => url.pathname === "/financeiro");
+  });
+
+  await test.step("não importa nem exporta dados", async () => {
+    await page.goto("/financeiro/lancamentos/movimentacoes");
+    await expect(page.getByRole("link", { name: "Novo lançamento" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Exportar" })).toHaveCount(0);
+    for (const path of [
+      "/importar/exportar",
+      "/importar/exportar/lancamentos",
+      "/financeiro/exportar/realizado?ano=2026",
+      "/financeiro/exportar/fluxo?de=2026-01-01&ate=2026-01-31",
+    ])
+      expect((await page.request.get(path)).status(), path).toBe(403);
+    expect((await page.goto("/importar"))?.status()).toBe(404);
   });
 
   await test.step("lança e o lançamento entra para revisar", async () => {

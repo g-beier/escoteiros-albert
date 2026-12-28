@@ -56,7 +56,7 @@ select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","
 select lives_ok(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":2,"id":"%s","name":"Homônimo","notes":"pelo id"}]}]')$$, :'gid_a', :'h1'), 'pelo id resolve');
 select is((select notes from public.associates where id = :'h1'), 'pelo id', 'atualizou a certa');
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":2,"id":"%s","name":"X Y"}]}]')$$, :'gid_b', :'h1'),
-  'sem_permissao_para_importar_no_associados', 'id de outro grupo recusado');
+  'sem_permissao_para_importar_dados', 'id de outro grupo recusado');
 
 -- Tudo ou nada ----------------------------------------------------------------------------------
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"secoes","rows":[{"line":2,"branch":"senior","section":"Tropa Sênior Imp"}]},{"kind":"pessoas","rows":[{"line":9,"name":"Futuro","branch":"senior","birth":"2090-01-01"}]}]')$$, :'gid_a'),
@@ -180,10 +180,10 @@ select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 -- Permissão ---------------------------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"pessoas","rows":[{"line":2,"name":"Consulta Tenta","branch":"adulto"}]}]')$$, :'gid_a'),
-  'sem_permissao_para_importar_no_associados', 'consulta não importa');
+  'sem_permissao_para_importar_dados', 'consulta não importa');
 select tests.login('00000000-0000-0000-0000-00000000f0b1') \gset
 select throws_like(format($$select public.import_batch(%L, '[{"kind":"secoes","rows":[{"line":2,"branch":"lobinho","section":"Intrusa"}]}]')$$, :'gid_a'),
-  'sem_permissao_para_importar_no_associados', 'outro grupo não importa');
+  'sem_permissao_para_importar_dados', 'outro grupo não importa');
 select is((select count(*)::int from public.sections where name = 'Intrusa'), 0, 'nada gravado pelo intruso');
 
 select * from finish();

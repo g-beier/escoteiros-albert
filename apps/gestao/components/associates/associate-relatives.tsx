@@ -75,7 +75,7 @@ export function AssociateRelatives({
       <SectionHeader
         title="Familiares"
         titleId="relatives-title"
-        description="Mãe, pai ou outra pessoa que acompanha o jovem. Irmãos compartilham o mesmo familiar: vincule o já cadastrado. O $ marca o responsável financeiro, um só por jovem, que agrupa os irmãos nas mensalidades."
+        description={`Mãe, pai ou outra pessoa que acompanha o jovem. Irmãos compartilham o mesmo familiar${canEdit ? ": vincule o já cadastrado" : ""}. O $ marca o responsável financeiro, um só por jovem, que agrupa os irmãos nas mensalidades.`}
       >
         <SectionCount>
           {links.length} {links.length === 1 ? "familiar" : "familiares"}
@@ -99,7 +99,7 @@ export function AssociateRelatives({
           description={
             selfPayer
               ? "O Pioneiro é o próprio responsável financeiro."
-              : "O primeiro familiar cadastrado já fica como responsável financeiro, usado nas mensalidades."
+              : canEdit && "O primeiro familiar cadastrado já fica como responsável financeiro, usado nas mensalidades."
           }
         />
       ) : (

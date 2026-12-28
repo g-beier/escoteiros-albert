@@ -13,7 +13,7 @@ import type { Member } from "@/lib/server/session";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";
 
 // Frequência (071): leituras de `attendance_*` (RLS: quem lê Associados); escritas só pelas funções auditadas
-// attendance_* (Editor do Associados).
+// attendance_* (`frequencia:lancar`).
 
 export type YouthCellRef = { associate_id: string; section_id: string; day: string };
 export type AdultCellRef = { session_id: string; associate_id: string };
@@ -88,7 +88,7 @@ export async function sessionEvents(db: Db, groupId: string, year: number): Prom
 
 /** Eventos vinculados que o acesso atual pode alterar no Ações. */
 export async function editableSessionEvents(member: Member, sessionIds: string[]) {
-  if (!member.tasks.canWrite || !sessionIds.length) return [];
+  if (!member.can("acoes:criar") || !sessionIds.length) return [];
   return rows<{ session_id: string; event_id: string }>(
     member.db,
     (sql) => sql`
@@ -96,7 +96,7 @@ export async function editableSessionEvents(member: Member, sessionIds: string[]
     from public.attendance_sessions s
     join public.task_events e on e.id = s.event_id and e.group_id = s.group_id
     where s.group_id = ${member.groupId} and s.id = any(${sessionIds}::uuid[])
-      and (${member.tasks.canReview} or e.created_by = ${member.user.id}
+      and (${member.can("acoes:editar-eventos")} or e.created_by = ${member.user.id}
         or exists (select 1 from public.tasks t where t.event_id = e.id and public.task_is_mine(t.id)))
   `,
   );

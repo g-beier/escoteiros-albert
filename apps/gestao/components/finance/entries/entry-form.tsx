@@ -268,6 +268,7 @@ export function EntryForm({
   entry,
   catalogs,
   canEdit,
+  canOwe,
   backHref,
   rememberScope,
   fromLine,
@@ -277,6 +278,8 @@ export function EntryForm({
   entry: EditableEntry | null;
   catalogs: Catalogs;
   canEdit: boolean;
+  /** Vê quem deve: pode receber dívidas e anotar o que ficou devendo. */
+  canOwe: boolean;
   backHref: string;
   /** Quando vem de uma lista, lê a última URL memorizada na aba (em vez de `?voltar=` na URL). */
   rememberScope?: ListScope;
@@ -776,7 +779,7 @@ export function EntryForm({
               >
                 <IconPlus data-icon="inline-start" /> Adicionar rubrica
               </Button>
-              {draft.direction === "entrada" && (
+              {canOwe && draft.direction === "entrada" && (
                 <Button type="button" variant="ghost" size="sm" onClick={addDebtLine}>
                   <IconReceipt2 data-icon="inline-start" /> Adicionar dívida
                 </Button>
@@ -1149,8 +1152,8 @@ export function EntryForm({
             <DialogHeader>
               <DialogTitle>Excluir lançamento?</DialogTitle>
               <DialogDescription>
-                “{entry.name}”, todos os seus rateios e os comprovantes anexados serão excluídos. As linhas de dívida
-                que ele gerou saem junto (se ninguém pagou nada delas). A exclusão fica registrada na auditoria.
+                “{entry.name}”, todos os seus rateios e os anexos serão excluídos. As linhas de dívida que ele gerou
+                saem junto (se ninguém pagou nada delas). A exclusão fica registrada na auditoria.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>

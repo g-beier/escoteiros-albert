@@ -367,9 +367,9 @@ export function BulkAccountBar({ accounts, paymentMethods }: { accounts: Option[
         onConfirm={remove}
         description={
           <>
-            Os lançamentos selecionados, todos os seus rateios e os comprovantes anexados serão excluídos (junto com as
-            linhas de dívida que geraram sem pagamentos). Os que não puderem ser excluídos ficam para revisar com o
-            motivo na observação. A exclusão fica registrada na auditoria.
+            Os lançamentos selecionados, todos os seus rateios e os anexos serão excluídos (junto com as linhas de
+            dívida que geraram sem pagamentos). Os que não puderem ser excluídos ficam para revisar com o motivo na
+            observação. A exclusão fica registrada na auditoria.
           </>
         }
       >

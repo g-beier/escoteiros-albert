@@ -44,6 +44,7 @@ import {
   type ListedPlace,
 } from "@/lib/inventory/material-rows";
 import type { MaterialRow, StockRow } from "@/lib/inventory/model";
+import { stockPermissions, type StockPermissions } from "@/lib/inventory/access";
 import * as families from "@/lib/server/inventory/families";
 import * as locations from "@/lib/server/inventory/locations";
 import * as materialsData from "@/lib/server/inventory/materials";
@@ -69,6 +70,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const { db, groupId } = member;
+  const can = stockPermissions(member);
   const state = parseListState(params);
 
   // Contagens dos dois anos anteriores (conferência / planilha); cada coluna só existe se houver contagem.
@@ -86,7 +88,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     families.listOptions(db, groupId),
     materialsData.countsOfYears(db, groupId, [...years]),
     cookies(),
-    member.inventory.canReview ? movementsData.pendingCount(db, groupId) : Promise.resolve(0),
+    can.review ? movementsData.pendingCount(db, groupId) : Promise.resolve(0),
     materialsData.positions(db, groupId),
   ]);
 
@@ -196,13 +198,13 @@ export default async function Materials({ searchParams }: { searchParams: Promis
     : selected && selected.depth > 0
       ? selected.path
       : (root?.name ?? "Materiais");
-  const canEdit = member.inventory.canWrite;
-  // Ordenar os materiais de uma divisão (Editor), só na ordem do local: a tela de ordem volta para esta lista.
+  const canSelect = can.move || can.edit || can.sell;
+  // Ordenar os materiais de uma divisão, só na ordem do local: a tela de ordem volta para esta lista.
   const orderHref = (locationId: string) =>
-    member.inventory.canReview && state.sort === "posicao" && byLocation.has(locationId)
+    can.configure && state.sort === "posicao" && byLocation.has(locationId)
       ? `/inventario/materiais/ordenar?divisao=${locationId}`
       : undefined;
-  const span = columns.length + 1 + (canEdit ? 1 : 0);
+  const span = columns.length + 1 + (canSelect ? 1 : 0);
   // Filtro ativo além da aba (busca, colunas, "só à venda"): o vazio oferece limpar, mantendo a divisão.
   const clearHref = materialsHref({ divisao: params.divisao });
   const filtered = materialsHref({ ...params, ordem: undefined, dir: undefined }) !== clearHref;
@@ -257,7 +259,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
               >
                 <IconPrinter data-icon="inline-start" /> Imprimir
               </a>
-              {member.inventory.canWrite && (
+              {can.edit && (
                 <Link href="/inventario/materiais/novo" className={buttonVariants({ size: "lg" })}>
                   <IconPlus data-icon="inline-start" /> Novo material
                 </Link>
@@ -311,8 +313,8 @@ export default async function Materials({ searchParams }: { searchParams: Promis
             (`cv-table`/`cv-rows` do tema): o navegador pula os que estão fora da tela. */}
           <IconSprite icons={SPRITE} />
           <EditorFrame
-            canEdit={canEdit}
-            canSell={member.inventory.canReview}
+            can={can}
+            canSelect={canSelect}
             listKey={here}
             locations={locationOptions}
             families={familyOptions}
@@ -321,7 +323,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
               <Table
                 className={cn("cv-table min-w-190", MAT_BODY)}
                 style={cvCols([
-                  ...(canEdit ? ["2.25rem"] : []),
+                  ...(canSelect ? ["2.25rem"] : []),
                   "minmax(12rem, 1fr)",
                   ...columns.map((id) => HEADS[id].track),
                 ])}
@@ -331,7 +333,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 </TableCaption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    {canEdit && (
+                    {canSelect && (
                       <TableHead className={cn("w-9 px-1! text-center")}>
                         <input
                           type="checkbox"
@@ -375,7 +377,7 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                   materials={listed}
                   locations={places}
                   columns={columns}
-                  canSelect={canEdit}
+                  canSelect={canSelect}
                   groupSpan={span}
                 />
               </Table>
@@ -395,12 +397,12 @@ export default async function Materials({ searchParams }: { searchParams: Promis
                 <EmptyState
                   title={showAll ? "Nenhum material cadastrado ainda." : "Nenhum material nesta divisão."}
                   description={
-                    canEdit
+                    can.edit
                       ? "Cadastre um material com a primeira entrada, ou carregue a planilha do inventário em Importar."
                       : undefined
                   }
                   action={
-                    canEdit && (
+                    can.edit && (
                       <Link href="/inventario/materiais/novo" className={buttonVariants()}>
                         Novo material
                       </Link>
@@ -493,25 +495,25 @@ function SortHead({
   );
 }
 
-/** A ficha e o menu de contexto valem também para consulta; seleção em massa exige escrita. */
+/** A ficha e o menu de contexto valem também para consulta; seleção em massa exige poder mudar algo. */
 const EditorFrame = ({
-  canEdit,
-  canSell,
+  can,
+  canSelect,
   listKey,
   locations,
   families,
   children,
 }: {
-  canEdit: boolean;
-  canSell: boolean;
+  can: StockPermissions;
+  canSelect: boolean;
   listKey: string;
   locations: Option[];
   families: Option[];
   children: React.ReactNode;
 }) => (
-  <StockEditor key={listKey} canEdit={canEdit}>
-    {canEdit ? (
-      <BulkSelection locations={locations} families={families} canSell={canSell} canMerge={canSell}>
+  <StockEditor key={listKey} can={can}>
+    {canSelect ? (
+      <BulkSelection locations={locations} families={families} can={can}>
         {children}
       </BulkSelection>
     ) : (

@@ -6,6 +6,7 @@ import { Badge } from "@geas/ui/components/badge";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 import { IconListCheck } from "@tabler/icons-react";
+import { WikiArticle } from "@/components/wiki/wiki-article";
 import { WikiToc } from "@/components/wiki/wiki-toc";
 import { HELP_PATH, POPS_PATH, helpArticlePath, PROCEDURES_SECTION } from "@/lib/ajuda";
 import { dateBR } from "@/lib/format";
@@ -71,7 +72,7 @@ export default async function HelpArticlePage({ params }: Props) {
         </PageHeader>
         {toc.length > 0 && <WikiToc items={toc} variant="inline" />}
         {/* HTML gerado do Markdown do repositório, sem HTML cru (renderPop) */}
-        <article className="geas-prose mt-8" dangerouslySetInnerHTML={{ __html: pop.html }} />
+        <WikiArticle html={pop.html} />
       </div>
       {toc.length > 0 && <WikiToc items={toc} variant="side" />}
     </PageBody>
@@ -81,10 +82,11 @@ export default async function HelpArticlePage({ params }: Props) {
 /** O botão depende da permissão no módulo de destino do assistente. */
 function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMember>>) {
   const destination = pop.wizard?.split("/")[1];
-  if (destination === "associados") return member.associates.canWrite;
-  if (destination === "financeiro") return member.finance.canWrite;
-  if (destination === "inventario") return member.inventory.canWrite;
-  if (destination === "acoes") return member.tasks.canWrite;
+  if (destination === "associados")
+    return member.can(pop.wizard?.includes("/inscricao") ? "associados:inscrever" : "associados:movimentar");
+  if (destination === "financeiro") return member.can("financeiro:lancar");
+  if (destination === "inventario") return member.can("inventario:editar-materiais");
+  if (destination === "acoes") return member.can("acoes:criar");
   return false;
 }
 

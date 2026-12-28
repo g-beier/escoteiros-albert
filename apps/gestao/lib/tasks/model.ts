@@ -19,8 +19,8 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
 };
 
 export const TASK_KIND_HELP: Record<TaskKind, string> = {
-  evento: "Tem data marcada. Vai para Datas e para o calendário; a preparação é acompanhada mês a mês até ele.",
-  mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Vai para Datas, no mês escolhido.",
+  evento: "Tem data marcada. Vai para Eventos e para o Calendário; a preparação é acompanhada mês a mês até ele.",
+  mes: "Feita dentro de um mês, sem dia marcado (ex.: revisão do plano). Aparece no Calendário, em Ações do mês.",
   sem_data: "Feita ao longo do ano: uma vez (nos meses marcados), ou por etapas, ou registrando cada ocorrência.",
   continua: "Obrigação dos meses escolhidos, marcada OK ou NÃO em cada um.",
 };
@@ -234,6 +234,8 @@ export type TaskRow = {
   eventDateLabel?: string | null;
   /** Cor escolhida para o evento no Calendário: pinta também a grade de acompanhamento da ação dele. */
   eventColor?: AreaColor | null;
+  /** Cor escolhida na ação do mês para o Calendário; null = a do primeiro responsável. */
+  color?: AreaColor | null;
   months: number[];
   remindDays: number | null;
   notes: string | null;
@@ -259,7 +261,7 @@ export type TaskRow = {
   eventAlternatives: DateOption[];
   /** Partes EAD / Presencial do evento dela. */
   eventParts: EventPart[];
-  /** Gravada ou alterada por Colaborador, esperando um Editor revisar (050). */
+  /** Gravada ou alterada por quem não revisa, esperando revisão (050). */
   toReview: boolean;
 };
 
@@ -280,7 +282,7 @@ export type TaskCheck = {
   markedOn: string;
   /** Data futura quando gravada: prevista, a confirmar depois do dia (050). */
   planned?: boolean;
-  /** Gravada por Colaborador ou pela fila sem sinal, esperando um Editor revisar (050). */
+  /** Gravada por quem não revisa ou pela fila sem sinal, esperando revisão (050). */
   toReview?: boolean;
 };
 
@@ -292,6 +294,17 @@ export type TaskPlan = {
   status: PlanStatus;
   notes: string | null;
 };
+
+/** Onde é a atividade de um sábado do plano (linha "Local" do Calendário). */
+export const SATURDAY_PLACES = ["sede", "extrassede", "adultos"] as const;
+export type SaturdayPlace = (typeof SATURDAY_PLACES)[number];
+export const SATURDAY_PLACE_LABELS: Record<SaturdayPlace, string> = {
+  sede: "Sede",
+  extrassede: "Extrassede",
+  adultos: "Adultos",
+};
+export const isSaturdayPlace = (value: unknown): value is SaturdayPlace =>
+  (SATURDAY_PLACES as readonly unknown[]).includes(value);
 
 export type PlanMonth = {
   month: string;
@@ -337,7 +350,8 @@ export const AREA_MEMBERS_FROM_LABELS: Record<AreaMembersFrom, string> = {
 export const isAreaMembersFrom = (value: unknown): value is AreaMembersFrom =>
   (AREA_MEMBERS_FROM as readonly unknown[]).includes(value);
 
-export type Space = { id: string; name: string; needsRequest: boolean; position: number };
+/** `needsRequest`: espaço da Comunidade; a reserva aguarda confirmação e `requestUrl` é o formulário do pedido. */
+export type Space = { id: string; name: string; needsRequest: boolean; requestUrl: string | null; position: number };
 
 export type EventRow = {
   id: string;
@@ -368,12 +382,14 @@ export type EventRow = {
   alternatives: DateOption[];
   /** Partes EAD / Presencial (045), por início; vazio = evento sem partes. */
   parts: EventPart[];
-  /** Gravado ou alterado por Colaborador, esperando um Editor revisar (050). */
+  /** Gravado ou alterado por quem não revisa, esperando revisão (050). */
   toReview: boolean;
   /** Realização confirmada depois da data (050); null = previsto. */
   outcome: EventOutcome | null;
   /** Cor no Calendário escolhida no evento; null = a do responsável pela ação do evento. */
   color: AreaColor | null;
+  /** Data especial que é feriado: pinta de cinza o sábado próximo no Calendário. */
+  holiday: boolean;
 };
 
 export type EventOutcome = "realizado" | "cancelado";
@@ -436,7 +452,8 @@ export type SectionInfo = { id: string; name: string; branch: string; active: bo
 
 export type Booking = {
   id: string;
-  spaceId: string;
+  /** Nulo = "Fora da sede". */
+  spaceId: string | null;
   bookedOn: string;
   startsAt: string | null;
   endsAt: string | null;
@@ -445,7 +462,6 @@ export type Booking = {
   areaId: string | null;
   status: "pedido" | "confirmado";
   notes: string | null;
-  createdBy: string | null;
 };
 
 export type AlertPrefs = { scope: AlertScope; windowDays: number };

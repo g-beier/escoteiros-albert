@@ -5,7 +5,7 @@ import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
 import { chooseOption, createEntry, entriesTable, entryRow, search, showColumn, uniqueName } from "./support/entries";
 
-// Itens "No navegador" do BACKLOG (A verificar): mover em lote, comprovantes, importação OFX,
+// Itens "No navegador" do BACKLOG (A verificar): mover em lote, anexos, importação OFX,
 // conciliação ("Criar lançamento" a partir da linha) e filtro Conciliado. Tudo no grupo E2E e desfeito no fim.
 test.afterAll(() => cleanupE2eGroup());
 
@@ -151,10 +151,10 @@ test("importar lancamentos.csv, agrupar no Detalhamento e desagrupar", async ({ 
   ).toHaveCount(2);
 });
 
-test("anexar, abrir e excluir um comprovante", async ({ page }) => {
-  // comprovantes desligados por padrão (lib/features.ts); para testar: NEXT_PUBLIC_FEATURE_ATTACHMENTS=on npm run test:e2e
-  test.skip(!ATTACHMENTS_ENABLED, "comprovantes desligados");
-  const name = uniqueName("Comprovante");
+test("anexar, abrir e excluir um anexo", async ({ page }) => {
+  // anexos desligados por padrão (lib/features.ts); para testar: NEXT_PUBLIC_FEATURE_ATTACHMENTS=on npm run test:e2e
+  test.skip(!ATTACHMENTS_ENABLED, "anexos desligados");
+  const name = uniqueName("Com anexo");
   await createEntry(page, {
     name,
     direction: "saida",
@@ -166,14 +166,14 @@ test("anexar, abrir e excluir um comprovante", async ({ page }) => {
   await page.goto("/financeiro/lancamentos/movimentacoes");
   await search(page, name);
   await entryRow(page, name).getByRole("link", { name, exact: true }).click();
-  const section = page.getByRole("region", { name: "Comprovantes" });
-  await expect(section).toContainText("Nenhum comprovante anexado.");
-  await section.getByLabel("Anexar comprovante").setInputFiles({
+  const section = page.getByRole("region", { name: "Anexos" });
+  await expect(section).toContainText("Nenhum arquivo anexado.");
+  await section.getByLabel("Anexar arquivo").setInputFiles({
     name: "nota-e2e.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
   });
-  await expect(page.getByText("Comprovante anexado.")).toBeVisible();
+  await expect(page.getByText("Arquivo anexado.")).toBeVisible();
   const link = section.getByRole("link", { name: "nota-e2e.pdf", exact: true });
   await expect(link).toBeVisible();
   // o download passa pela rota autenticada do app
@@ -182,15 +182,15 @@ test("anexar, abrir e excluir um comprovante", async ({ page }) => {
   );
   expect(response.ok()).toBe(true);
   expect((await response.body()).subarray(0, 4).toString()).toBe("%PDF");
-  // a lista mostra o clipe do comprovante
+  // a lista mostra o clipe do anexo
   await page.goto("/financeiro/lancamentos/movimentacoes");
   await search(page, name);
-  await expect(entryRow(page, name)).toContainText(/comprovante/i);
+  await expect(entryRow(page, name)).toContainText(/1 anexo/);
   await entryRow(page, name).getByRole("link", { name, exact: true }).click();
   await section.getByRole("button", { name: "Excluir nota-e2e.pdf" }).click();
-  await page.getByRole("dialog", { name: "Excluir comprovante?" }).getByRole("button", { name: "Excluir" }).click();
-  await expect(page.getByText("Comprovante excluído.")).toBeVisible();
-  await expect(section).toContainText("Nenhum comprovante anexado.");
+  await page.getByRole("dialog", { name: "Excluir anexo?" }).getByRole("button", { name: "Excluir" }).click();
+  await expect(page.getByText("Anexo excluído.")).toBeVisible();
+  await expect(section).toContainText("Nenhum arquivo anexado.");
   await deleteFromDetail(page, name);
 });
 

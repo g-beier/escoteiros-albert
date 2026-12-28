@@ -2,9 +2,9 @@
 title: Publicar as contas no site
 summary: Como escolher até que mês a página Transparência mostra as contas do grupo.
 module: financeiro
-owner: Administrador do Financeiro
+owner: Quem publica as contas
 updated: 2026-12-22
-order: 4
+order: 9
 ---
 
 ## Objetivo
@@ -38,6 +38,6 @@ Para tirar as contas do site, escolha **Não publicar** e salve. A página volta
 | ------------------------------------------- | -------------------------------------------------------------------------- |
 | O mês não está na lista                     | Só aparecem meses encerrados, a partir do primeiro lançamento.             |
 | Corrigi um lançamento e o site não mudou    | Correções em meses já publicados chegam ao site em cerca de 1 hora.        |
-| O botão **Salvar** não aparece              | Só o Administrador do Financeiro publica as contas.                        |
+| O botão **Salvar** não aparece              | Falta a permissão de publicar as contas.                        |
 
 A contagem de associados do site é ligada à parte, em **Associados › Configurações › Site**.

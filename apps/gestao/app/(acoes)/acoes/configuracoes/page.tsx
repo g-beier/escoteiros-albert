@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
-import { TASKS_SETTINGS_HOME } from "@/components/tasks/app-header";
+import { pageMember } from "@/lib/server/session";
+import { permittedSettings } from "@/lib/tasks/access";
 
-export default function SettingsPage() {
-  redirect(TASKS_SETTINGS_HOME);
+/** Abre a primeira aba permitida; sem nenhuma, volta para as Ações. */
+export default async function SettingsPage() {
+  const [first] = permittedSettings(await pageMember());
+  redirect(first ? `/acoes/configuracoes/${first}` : "/acoes");
 }

@@ -132,7 +132,7 @@ export function MaterialSheet({
       body?.style.removeProperty("overflow-y");
     };
   }, [view, reduced]);
-  const { material, edit, canWrite, canReview, nextTag, locations } = data;
+  const { material, edit, can, nextTag, locations } = data;
   const { lots, units } = data;
   const divisionOptions = new Map(locations.map(({ value, label }) => [value, label]));
   for (const row of [...lots, ...units]) divisionOptions.set(row.location_id, row.path);
@@ -193,7 +193,7 @@ export function MaterialSheet({
               </DialogDescription>
             )}
           </DialogHeader>
-          {canWrite && !canReview && view !== "convert" && <ReviewNotice />}
+          {can.move && !can.review && view !== "convert" && <ReviewNotice />}
           {view === "stock" && (
             <>
               {material.description && <p className="m-0 text-sm">{material.description}</p>}
@@ -258,8 +258,7 @@ export function MaterialSheet({
                 nextTag={nextTag}
                 locationId={locations.some((option) => option.value === selected) ? selected : undefined}
                 filtered={Boolean(selected)}
-                canWrite={canWrite}
-                canReview={canReview}
+                can={can}
                 onChanged={() => {
                   void onChanged();
                 }}

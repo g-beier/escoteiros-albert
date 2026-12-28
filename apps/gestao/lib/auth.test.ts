@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { MODULE_ROLES, roleAtLeast } from "@geas/ui/lib/roles";
 import { isValidEmail } from "./auth";
 
 describe("isValidEmail", () => {
@@ -12,14 +11,4 @@ describe("isValidEmail", () => {
     "rejeita %s",
     (email) => expect(isValidEmail(email)).toBe(false),
   );
-});
-
-describe("roleAtLeast", () => {
-  it("segue a ordem Sem acesso < Consulta < Colaborador < Editor < Administrador", () => {
-    expect(MODULE_ROLES).toEqual(["none", "viewer", "contributor", "editor", "admin"]);
-    expect(roleAtLeast("contributor", "viewer")).toBe(true);
-    expect(roleAtLeast("contributor", "editor")).toBe(false);
-    expect(roleAtLeast("admin", "editor")).toBe(true);
-    expect(roleAtLeast("none", "viewer")).toBe(false);
-  });
 });

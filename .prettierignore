@@ -14,3 +14,5 @@ playwright-report
 *.mdx
 apps/gestao/lib/server/pg/schema.ts
 apps/gestao/e2e/.auth
+# gerado por npm run ajuda:imagens
+apps/gestao/content/ajuda/imagens.json

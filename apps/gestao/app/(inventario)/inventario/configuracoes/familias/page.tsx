@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/inventory/app-header";
 import { SettingsTabs, settingsCrumbs } from "@/components/inventory/settings-tabs";
@@ -9,6 +10,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function FamiliesPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("inventario:configurar")) notFound();
   const items = await families.listForSettings(member.db, member.groupId);
 
   return (
@@ -17,15 +19,11 @@ export default async function FamiliesPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="familias" canReview={member.inventory.canReview} />}
+          tabs={<SettingsTabs current="familias" member={member} />}
           crumbs={settingsCrumbs("familias")}
-          description={
-            member.inventory.canReview
-              ? "Agrupam materiais do mesmo tipo (todas as barracas, todos os fogareiros); o código de 3 dígitos entra na etiqueta: GEAS-001-0001. Clique numa família para ver os materiais dela. Inative a que não se usa mais; só se exclui a família sem materiais."
-              : "Agrupam materiais do mesmo tipo; o código de 3 dígitos entra na etiqueta: GEAS-001-0001. Só Editores do Inventário alteram as famílias."
-          }
+          description="Agrupam materiais do mesmo tipo (todas as barracas, todos os fogareiros); o código de 3 dígitos entra na etiqueta: GEAS-001-0001. Clique numa família para ver os materiais dela. Inative a que não se usa mais; só se exclui a família sem materiais."
         />
-        <FamiliesManager families={items} canManage={member.inventory.canReview} />
+        <FamiliesManager families={items} canManage />
       </PageBody>
     </div>
   );

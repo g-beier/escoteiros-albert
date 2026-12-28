@@ -1,6 +1,6 @@
 import { titleCasePt, upperCaseName } from "@geas/ui/lib/text";
 import type { Db } from "@/lib/server/db";
-import { isFillColor } from "@geas/ui/lib/fill-colors";
+import { isFillColor, type FillColor } from "@geas/ui/lib/fill-colors";
 import { one, rows, rpc, where } from "@/lib/server/pg/db";
 import { toParts, type PartRow } from "@/lib/server/tasks/events";
 import {
@@ -44,6 +44,7 @@ type Raw = {
   date_text: string | null;
   event_date_label: string | null;
   event_color: string | null;
+  color: string | null;
   months: number[];
   remind_days: number | null;
   notes: string | null;
@@ -110,6 +111,7 @@ const toTask = (r: Raw): TaskRow => ({
   dateText: r.date_text,
   eventDateLabel: r.event_date_label,
   eventColor: isFillColor(r.event_color) ? r.event_color : null,
+  color: isFillColor(r.color) ? r.color : null,
   months: (r.months ?? []).map(Number),
   remindDays: r.remind_days === null ? null : Number(r.remind_days),
   notes: r.notes,
@@ -150,7 +152,7 @@ export async function list(
       event_ends_on, event_registration_until, event_organizer_id, starts_on, due_on, date_text, months, remind_days,
       notes, position, created_by, responsibles, origins, section_ids, unit, group_line, stages, due_kind, people, mine,
       pending_fields, event_pending_fields, event_alternatives, event_parts, review_status, event_date_label,
-      event_color
+      event_color, color
     from public.task_rows
     ${where(sql, [
       sql`group_id = ${groupId}`,
@@ -271,6 +273,10 @@ export async function save(db: Db, groupId: string, task: TaskInput): Promise<st
   });
 }
 
+/** Cor da ação do mês no Calendário (null = a do primeiro responsável). */
+export const setColor = (db: Db, id: string, color: FillColor | null) =>
+  rpc(db, "task_color_set", { p_id: id, p_color: color ?? "" });
+
 export const remove = (db: Db, id: string) => rpc(db, "task_delete", { p_task_id: id });
 
 export async function setCheck(
@@ -284,7 +290,7 @@ export async function setCheck(
     value: CheckValue | null;
     doneOn: string | null;
     note: string | null;
-    /** Veio da fila sem sinal: fica para revisar mesmo gravada por Editor (050). */
+    /** Veio da fila sem sinal: fica para revisar mesmo gravada por quem revisa (050). */
     quick?: boolean;
   },
 ) {
@@ -301,7 +307,7 @@ export async function setCheck(
   });
 }
 
-/** Editor revisa ações, eventos e marcas (050); devolve quantos mudaram. */
+/** Revisa ações, eventos e marcas (050); devolve quantos mudaram. */
 export async function review(db: Db, groupId: string, ids: { tasks: string[]; events: string[]; checks: string[] }) {
   return Number(
     await rpc(db, "tasks_review", {

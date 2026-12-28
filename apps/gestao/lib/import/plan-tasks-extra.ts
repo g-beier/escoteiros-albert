@@ -22,8 +22,10 @@ import {
   type PlannedFile,
   type RowAction,
 } from "@/lib/import/plan";
-import { weekday } from "@/lib/tasks/dates";
-import { AREA_COLORS } from "@/lib/tasks/model";
+import { placesText } from "@/lib/import/plan-tasks";
+import { OFFSITE_LABEL } from "@/lib/tasks/bookings";
+import { addDays, weekday } from "@/lib/tasks/dates";
+import { AREA_COLORS, isSaturdayPlace, type SaturdayPlace } from "@/lib/tasks/model";
 
 /**
  * Planos dos arquivos das Ações que completam acoes-eventos.csv e acoes.csv (exportar tudo → importar): plano do ano,
@@ -45,7 +47,7 @@ const ALERTS = ["associados", "financeiro", "inventario", "educativos"] as const
 
 type TasksPlan = { tasks: StateTasks; extra: StateTasksExtra };
 
-/** Só Editores das Ações importam: sem o estado das Ações, toda linha é erro. */
+/** Só quem pode mudar tudo nas Ações importa: sem o estado das Ações, toda linha é erro. */
 function tasksOrErrors(file: ReadFile, ctx: PlanContext, plan: PlannedFile): TasksPlan | undefined {
   const tasks = tasksWithBatchAdults(ctx);
   if (!tasks) {
@@ -101,6 +103,26 @@ const adultLabel = (tasks: StateTasks, id: string) => {
   return adult ? (adult.nickname ?? adult.name) : id;
 };
 
+/** "06:sede; 13:extrassede" → sábados do mês com o local de cada um. */
+function parsePlaces(value: string, month: string | undefined, errors: string[]) {
+  const out: Record<string, SaturdayPlace> = {};
+  if (!month) {
+    errors.push("locais dos sábados precisam do mês");
+    return out;
+  }
+  for (const piece of value.split(";").map((p) => p.trim())) {
+    if (!piece) continue;
+    const [, day, place] = /^(\d{1,2})\s*:\s*(\S+)$/.exec(piece) ?? [];
+    const date = `${month.slice(0, 8)}${(day ?? "").padStart(2, "0")}`;
+    const key = place && nameKey(place);
+    if (!day || !isSaturdayPlace(key)) errors.push(`local "${piece}": use dia:sede, dia:extrassede ou dia:adultos`);
+    else if (addDays(date, 0) !== date || weekday(date) !== 6)
+      errors.push(`local "${piece}": o dia não é um sábado do mês`);
+    else out[date] = key;
+  }
+  return out;
+}
+
 // acoes-plano.csv -----------------------------------------------------------------------------------------------------
 
 export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
@@ -122,6 +144,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
     if (superSaturday && !month) errors.push("supersábado precisa do mês");
     else if (superSaturday && month && (!superSaturday.startsWith(month.slice(0, 8)) || weekday(superSaturday) !== 6))
       errors.push("supersábado: um sábado do próprio mês");
+    const places = str(v, "places") !== undefined ? parsePlaces(str(v, "places")!, month, errors) : undefined;
     const label = month ? showDate(month).slice(3) : String(year ?? `linha ${row.line}`);
     if (errors.length || year === undefined) {
       plan.rows.push(errorRow(row, label, errors));
@@ -144,6 +167,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
       compare("seção de serviço", sectionNameOf(ctx, currentMonth?.serviceSectionId ?? null), service?.name);
       compare("supersábado", showDate(currentMonth?.superSaturday), superSaturday && showDate(superSaturday));
       compare("observação do mês", currentMonth?.notes ?? "", str(v, "notes"));
+      compare("locais dos sábados", placesText(currentMonth?.places ?? {}), places && placesText(places));
     }
     const action: RowAction =
       !current || (month && !currentMonth && changes.length) ? "nova" : changes.length ? "atualiza" : "igual";
@@ -162,6 +186,7 @@ export function planTaskPlan(file: ReadFile, ctx: PlanContext): PlannedFile {
         ...(service ? (service.id ? { serviceId: service.id } : { service: service.name }) : {}),
         ...(superSaturday ? { superSaturday } : {}),
         ...(str(v, "notes") ? { notes: str(v, "notes") } : {}),
+        ...(places ? { places } : {}),
       });
   }
   return plan;
@@ -221,6 +246,9 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
     const errors = [...row.errors];
     const name = str(v, "name") ?? "";
     if (seen.has(nameKey(name))) errors.push(`mesmo espaço da linha ${seen.get(nameKey(name))}`);
+    const requestUrl = str(v, "requestUrl") ?? null;
+    if (requestUrl && !/^https:\/\/\S+$/.test(requestUrl))
+      errors.push("formulário do pedido: use um endereço começando com https://");
     if (errors.length) {
       plan.rows.push(errorRow(row, name || `linha ${row.line}`, errors));
       continue;
@@ -232,10 +260,18 @@ export function planTaskSpaces(file: ReadFile, ctx: PlanContext): PlannedFile {
     const changes: Change[] = [];
     if (current && v.needsRequest !== undefined && current.needsRequest !== needsRequest)
       changes.push({ field: "precisa pedido", before: yesNo(current.needsRequest), after: yesNo(needsRequest) });
+    if (current && requestUrl && current.requestUrl !== requestUrl)
+      changes.push({ field: "formulário do pedido", before: current.requestUrl ?? "", after: requestUrl });
     const action: RowAction = !current ? "nova" : changes.length ? "atualiza" : "igual";
     plan.rows.push({ line: row.line, action, label: current?.name ?? name, changes, errors: [], warnings: [] });
     if (action !== "igual")
-      plan.payload.push({ line: row.line, id: current?.id ?? null, name: current?.name ?? name, needsRequest });
+      plan.payload.push({
+        line: row.line,
+        id: current?.id ?? null,
+        name: current?.name ?? name,
+        needsRequest,
+        requestUrl,
+      });
   }
   return plan;
 }
@@ -444,7 +480,8 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
     const errors = [...row.errors];
     const spaceName = str(v, "space") ?? "";
     const space = known.extra.spaces.find((entry) => nameKey(entry.name) === nameKey(spaceName));
-    if (spaceName && !space && !ctx.taskSpaces.has(nameKey(spaceName)))
+    const offsite = nameKey(spaceName) === nameKey(OFFSITE_LABEL);
+    if (spaceName && !offsite && !space && !ctx.taskSpaces.has(nameKey(spaceName)))
       errors.push(`espaço "${spaceName}" não existe (acoes-espacos.csv)`);
     const startsAt = str(v, "startsAt") ?? null;
     const endsAt = str(v, "endsAt") ?? null;
@@ -462,19 +499,26 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
     const area = areaShort ? known.extra.areas.find((entry) => nameKey(entry.short) === nameKey(areaShort)) : undefined;
     if (areaShort && !area && !ctx.taskAreas.has(nameKey(areaShort))) errors.push(`área "${areaShort}" não existe`);
     const date = str(v, "date") ?? "";
+    if (date && weekday(date) !== 6) errors.push("as reservas são só para os sábados");
     const label = `${spaceName} · ${showDate(date)}${startsAt ? ` ${startsAt}` : ""}`;
-    const key = [nameKey(spaceName), date, startsAt, endsAt].join("|");
+    // fora da sede não ocupa espaço: várias seções no mesmo horário
+    const who = offsite ? [nameKey(str(v, "section") ?? ""), nameKey(areaShort ?? "")] : [];
+    const key = [nameKey(spaceName), date, startsAt, endsAt, ...who].join("|");
     if (seen.has(key)) errors.push(`mesma reserva da linha ${seen.get(key)}`);
     if (errors.length) {
       plan.rows.push(errorRow(row, label, errors));
       continue;
     }
     seen.set(key, row.line);
-    const current = space
-      ? known.extra.bookings.find(
-          (b) => b.spaceId === space.id && b.date === date && b.startsAt === startsAt && b.endsAt === endsAt,
-        )
-      : undefined;
+    const current = known.extra.bookings.find(
+      (b) =>
+        (offsite
+          ? !b.spaceId && b.sectionId === (section ? section.id : null) && b.areaId === (area?.id ?? null)
+          : !!space && b.spaceId === space.id) &&
+        b.date === date &&
+        b.startsAt === startsAt &&
+        b.endsAt === endsAt,
+    );
     const status = str(v, "status") ?? current?.status ?? "pedido";
     const notes = str(v, "notes") ?? current?.notes ?? null;
     const changes: Change[] = [];
@@ -493,7 +537,7 @@ export function planTaskBookings(file: ReadFile, ctx: PlanContext): PlannedFile 
       plan.payload.push({
         line: row.line,
         id: current?.id ?? null,
-        space: space?.name ?? spaceName,
+        space: offsite ? OFFSITE_LABEL : (space?.name ?? spaceName),
         date,
         startsAt,
         endsAt,

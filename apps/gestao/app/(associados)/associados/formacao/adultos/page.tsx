@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -22,10 +23,11 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("formacao:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const [all, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
-  const canEdit = member.associates.canReview;
+  const canEdit = member.can("formacao:editar");
   const groups = groupByAdvisor(all);
   const total = all.filter(inPlan).length;
   const without = groups.flatMap((g) => g.adults).filter((a) => lacksAdvisor(a.issues)).length;
@@ -62,6 +64,7 @@ export default async function TrainingAdultsPage({ searchParams }: { searchParam
       <PageBody>
         <TrainingHeader
           current="adultos"
+          member={member}
           actions={canEdit && <AddAdultButton adults={all} courses={courses} today={today} />}
         >
           <TrainingFilters

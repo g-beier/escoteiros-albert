@@ -168,6 +168,8 @@ export type MovementListRow = Pick<
   material_name: string;
   /** Divisão atual do lote ou da peça (ajuste e edição não gravam divisão no movimento). */
   item_location_id: string | null;
+  /** Unidades que o lote tem hoje. */
+  item_quantity: number | null;
   /** Etiqueta ou código antigo da peça. */
   unit_label: string | null;
 };

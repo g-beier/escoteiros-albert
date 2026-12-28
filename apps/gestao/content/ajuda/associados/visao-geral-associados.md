@@ -31,7 +31,7 @@ O cadastro de associados também serve de base para outros módulos. O Financeir
 
 - [**Associados**](/associados) é o ponto de partida para localizar uma pessoa, consultar o efetivo por ramo e abrir a ficha com seu cadastro e histórico.
 - [**Vida escoteira**](/associados/vida-escoteira) reúne as trajetórias do grupo, com filtros para estrelas a entregar, lacunas e pessoas sem período.
-- [**Frequência**](/associados/frequencia) reúne os registros de jovens e adultos em visões próprias.
+- [**Frequência**](/associados/frequencia) reúne os registros de jovens e adultos em visões próprias. Para dizer se vai a uma atividade, cada adulto [responde à previsão de presença](../geral/responder-previsao-de-presenca.md).
 - [**Controle de dados**](/associados/controle) mostra a situação dos itens por pessoa e diretoria e ajuda a localizar pendências.
 
 Os procedimentos de [inscrição de jovens](../../pops/inscricao-de-jovens.md) e de [inscrição de voluntários](../../pops/inscricao-de-voluntarios.md) detalham o fluxo de entrada no grupo.
@@ -55,6 +55,12 @@ Os procedimentos de [inscrição de jovens](../../pops/inscricao-de-jovens.md) e
 1. [Desligue um associado](como-desligar-um-associado.md) para registrar a saída do efetivo.
 2. [Remova os acessos de quem saiu](como-remover-os-acessos-de-quem-saiu.md) para concluir as pendências de acesso.
 3. [Registre o reingresso](como-reingressar-um-associado.md) se a pessoa voltar ao Grupo.
+
+### Frequência, dados e seções
+
+1. [Lance a frequência](lancar-a-frequencia.md) dos jovens e dos adultos, no computador ou no celular.
+2. [Acompanhe o Controle de dados](acompanhar-o-controle-de-dados.md) para encontrar documentos e acessos pendentes.
+3. [Organize seções e equipes](organizar-secoes-e-equipes.md) quando uma seção, matilha ou patrulha começar ou terminar.
 
 ### Referências
 

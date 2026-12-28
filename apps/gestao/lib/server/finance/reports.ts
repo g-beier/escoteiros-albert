@@ -59,7 +59,7 @@ export async function entryDateRange(db: Db, groupId: string): Promise<{ first?:
   const range = await one<{ first: string | null; last: string | null }>(
     db,
     (sql) => sql`
-    select min(entry_date) as first, max(entry_date) as last from public.ledger_entries where group_id = ${groupId}`,
+    select first_date as first, last_date as last from public.finance_entry_range(${groupId})`,
   );
   return { first: range?.first ?? undefined, last: range?.last ?? undefined };
 }

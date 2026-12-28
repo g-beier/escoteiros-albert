@@ -35,7 +35,7 @@ export async function ForecastScreen({
         member,
         data.sessions.map((session) => session.id),
       );
-  const canAdmin = member.tasks.canAdmin || member.associates.canAdmin;
+  const canAdmin = member.can("presenca:responder-por-outros");
   const dated = data.sessions.flatMap((session) => (session.day ? [{ ...session, day: session.day }] : []));
   const grid = forecastGrid(data, year, today);
   const { groups } = grid;
@@ -86,7 +86,7 @@ export async function ForecastScreen({
           <p className="mb-4 rounded-md border px-3 py-2 text-sm text-muted-foreground">
             {member.associateId
               ? "A previsão lista os adultos de uma seção ou área. Para responder, peça ao Associados para registrar sua função."
-              : "Para responder, peça a um administrador do Associados para vincular seu acesso ao seu cadastro."}
+              : "Para responder, peça a um administrador do Gestão para vincular seu acesso ao seu cadastro."}
           </p>
         )}
         {quick ? (
@@ -115,7 +115,7 @@ export async function ForecastScreen({
             <EmptyState
               title={`Nenhuma atividade em ${year}.`}
               description={
-                member.associates.canRead ? (
+                member.can("frequencia:ver") ? (
                   <Link href={`/associados/frequencia/adultos?ano=${year}`}>Abrir a Frequência dos adultos</Link>
                 ) : (
                   "As atividades são cadastradas na Frequência dos adultos."

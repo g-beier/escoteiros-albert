@@ -124,9 +124,9 @@ export function NewEnrollmentWizard({
   people: Person[];
   quarantined: string[];
   relatives: Relative[];
-  /** Editor: o Controle de dados é atualizado junto. */
+  /** `controle:editar`: o Controle de dados é atualizado junto. */
   canEditControl: boolean;
-  /** Editores do Associados (para quem não é). */
+  /** Quem edita o Controle de dados (para quem não edita). */
   editors: string[];
 }) {
   const today = useToday(serverToday);
@@ -376,8 +376,8 @@ export function NewEnrollmentWizard({
                 <Alert>
                   <IconInfoCircle aria-hidden />
                   <AlertDescription>
-                    Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a um Editor para
-                    restaurá-lo em vez de cadastrar de novo.
+                    Há um cadastro com este nome em Excluídos (quarentena). Se for a mesma pessoa, peça a quem exclui
+                    cadastros para restaurá-lo em vez de cadastrar de novo.
                   </AlertDescription>
                 </Alert>
               )}
@@ -737,7 +737,7 @@ export function NewEnrollmentWizard({
                 <AlertDescription>
                   {canEditControl
                     ? "Ao gravar: o cadastro, os familiares, o Controle de dados (Paxtu, termo, ficha médica, ficha de associação) e o andamento desta inscrição. Os Docs 10, 12, 13, 14 e 22 já saem atualizados."
-                    : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "um Editor do Associados"}.`}
+                    : `Ao gravar: o cadastro, os familiares e o andamento desta inscrição, para revisar. O Controle de dados fica com ${editors.length ? editors.join(", ") : "quem tem permissão para marcá-lo"}.`}
                 </AlertDescription>
               </Alert>
             </StepBody>

@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 // (trocar o ícone = trocar os dois arquivos). Nada de dados do grupo passa por cache.
 const FAVICON_CACHE = [{ key: "Cache-Control", value: "public, max-age=31536000" }];
 
-const HELP_CONTENT = ["./content/ajuda/**/*.md", "./content/pops/*.md"];
+const HELP_CONTENT = ["./content/ajuda/*/imagens/*.webp", "./content/ajuda/**/*.md", "./content/pops/*.md"];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   // produção (pacote do App Service, infra/scripts/deploy-app.sh): servidor Node mínimo em .next/standalone. A raiz
   // do monorepo entra no rastreio porque @geas/ui e o node_modules ficam lá; o servidor sai em
   // .next/standalone/apps/gestao/server.js.
+  // servidor das imagens da Ajuda (help-images/run.mjs): pasta própria, para conviver com o `npm run dev` aberto
+  ...(process.env.HELP_IMAGES && {
+    distDir: ".next/help-images",
+    typescript: { tsconfigPath: "help-images/tsconfig.json" },
+  }),
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../.."),
   // contrato da importação por CSV (/importar/contrato) e os artigos da Ajuda, lidos do disco
@@ -23,6 +28,8 @@ const nextConfig: NextConfig = {
     "/importar/contrato": ["./docs/importacao.md"],
     "/ajuda": HELP_CONTENT,
     "/ajuda/**": HELP_CONTENT,
+    // a busca do Início acha os artigos pelo título e pelo resumo
+    "/busca": HELP_CONTENT,
   },
   allowedDevOrigins: ["192.168.10.127", "127.0.0.1", "11.11.11.183"],
   // vários layouts raiz (um por módulo): o 404 de URL sem rota vem de app/global-not-found.tsx
@@ -40,7 +47,17 @@ const nextConfig: NextConfig = {
       { source: "/configuracoes/associados", destination: "/associados", permanent: true },
       // o registro rápido do inventário passou a ser comum aos módulos (/rapido)
       { source: "/inventario/rapido", destination: "/rapido", permanent: true },
+      { source: "/acoes/linha-do-tempo", destination: "/acoes/calendario", permanent: true },
       { source: "/acoes/presenca", destination: "/presenca", permanent: true },
+      { source: "/acoes/espacos", destination: "/espacos", permanent: true },
+      { source: "/acoes/configuracoes/espacos", destination: "/espacos/configuracao", permanent: true },
+      // a tela Comprovantes e a aba dela nas Configurações se chamavam "recibos" na URL
+      { source: "/financeiro/recibos/:path*", destination: "/financeiro/comprovantes/:path*", permanent: true },
+      {
+        source: "/financeiro/configuracoes/recibos",
+        destination: "/financeiro/configuracoes/comprovantes",
+        permanent: true,
+      },
       { source: "/inventario/rapido/:path*", destination: "/rapido/inventario/:path*", permanent: true },
       {
         source: "/:area(lancamentos|extrato|mensalidades|configuracoes|exportar)/:path*",

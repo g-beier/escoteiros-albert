@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { PageBody } from "@geas/ui";
 import { AttentionLink } from "@geas/ui/components/attention-link";
 import { buttonVariants } from "@geas/ui/components/button";
@@ -28,6 +30,7 @@ import {
 } from "@/lib/associates/training";
 import * as training from "@/lib/server/associates/training";
 import { pageSession } from "@/lib/server/session";
+import { FORECAST_GROUPING } from "@/lib/view-cookies";
 
 type Search = {
   ano?: string;
@@ -47,11 +50,12 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("formacao:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const year = trainingYearOf(search.ano, today);
   const [adults, courses] = await Promise.all([training.adults(db, groupId, today), training.courses(db, groupId)]);
-  const canEdit = member.associates.canReview;
+  const canEdit = member.can("formacao:editar");
   const all = planRows(adults, courses, today);
   const rows = yearRows(all, year, today);
   const totals = statusTotals(rows);
@@ -69,7 +73,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
   const empty = coursesWithoutPeople(
     courses.filter((c) => Number(c.startsOn.slice(0, 4)) === year && !considered.has(c.id)),
   );
-  const by = forecastGrouping(search.agrupar);
+  const by = forecastGrouping(search.agrupar ?? (await cookies()).get(FORECAST_GROUPING.name)?.value);
   const special = (value: "marcar" | "conferir") => {
     const next = new URLSearchParams(
       (["ano", "q", "situacao", "agrupar"] as const).flatMap((key) => (search[key] ? [[key, search[key]]] : [])),
@@ -87,11 +91,12 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
       <PageBody>
         <TrainingHeader
           current="previsao"
+          member={member}
           year={year}
           today={today}
           search={search}
           actions={
-            member.tasks.canWrite && (
+            member.can("acoes:criar") && (
               <Link
                 href={`/acoes/eventos?ano=${year}`}
                 className={buttonVariants({ variant: "outline", size: "lg" })}
@@ -139,7 +144,8 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
             }
             grouping={{
               param: "agrupar",
-              fallback: "mes",
+              value: by,
+              cookie: FORECAST_GROUPING,
               options: FORECAST_GROUPINGS.map((value) => ({ value, label: GROUPING_LABELS[value] })),
             }}
           />
@@ -161,7 +167,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
               courses={courses}
               userId={member.user.id}
               canEdit={canEdit}
-              canOpenEvent={member.tasks.canRead}
+              canOpenEvent={member.can("acoes:ver")}
               today={today}
               year={year}
             />
@@ -189,7 +195,7 @@ export default async function TrainingForecastPage({ searchParams }: { searchPar
               title="Cursos sem ninguém previsto"
               description="Escolha no evento, em Ações, quem vai se inscrever; as pessoas aparecem na lista acima."
             />
-            <EmptyCoursesTable courses={empty} year={year} today={today} canOpenEvent={member.tasks.canRead} />
+            <EmptyCoursesTable courses={empty} year={year} today={today} canOpenEvent={member.can("acoes:ver")} />
           </SectionCard>
         )}
         <LinkedDialog row={planning} adult={updating} adults={adults} courses={courses} today={today} />

@@ -22,6 +22,7 @@ import {
 import type { TaskFormContext } from "@/components/tasks/task-dialog";
 import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { addMonths, monthName, monthOf, weekday } from "@/lib/tasks/dates";
+import { isKnownHoliday } from "@/lib/tasks/holidays";
 import { originsInput, sectionFill, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_LEAD_MONTHS,
@@ -140,6 +141,9 @@ export function EventFields({
   const shownStart = hasParts ? partsStart : startsOn;
   const shownEnd = hasParts ? (partsEnd > partsStart ? partsEnd : "") : endsOn;
   const suggestedStart = shownStart ? addMonths(monthOf(shownStart), -DEFAULT_LEAD_MONTHS) : "";
+  // data especial que é feriado: num cadastro novo, já vem marcada quando a data é um feriado conhecido
+  const [holidayChoice, setHoliday] = useState<boolean | null>(event?.holiday ?? null);
+  const holiday = holidayChoice ?? (Boolean(shownStart) && isKnownHoliday(shownStart));
   // campo de "Mais opções" a definir (ou partes): já abre aberto, para aparecer
   // cor no Calendário: vazia = a do responsável pela ação do evento (senão a da seção, senão azul)
   const [color, setColor] = useState<string>(event?.color ?? "");
@@ -274,6 +278,26 @@ export function EventFields({
           months={context.superSaturdays ?? {}}
           canEdit={context.canManagePlan ?? false}
         />
+      )}
+      <input type="hidden" name="holidayField" value="on" />
+      {organizer?.commemorative && (
+        <div className="grid gap-1 sm:col-span-2">
+          <div className="flex items-center gap-1.5">
+            <Checkbox
+              id={id("holiday")}
+              name="holiday"
+              checked={holiday}
+              onCheckedChange={(v) => setHoliday(v === true)}
+              aria-describedby={id("holiday-hint")}
+            />
+            <Label htmlFor={id("holiday")} className="font-normal">
+              Feriado
+            </Label>
+          </div>
+          <p id={id("holiday-hint")} className="m-0 text-xs text-muted-foreground">
+            O sábado próximo fica em cinza no Calendário.
+          </p>
+        </div>
       )}
       {external || event?.registrationUntil ? (
         <Field id={id("registration")} name="registrationUntil" label="Inscrições até">
@@ -746,7 +770,7 @@ const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Supersábado do mês na data do evento. O supersábado é do mês (Configurações › Plano do ano, um por mês); um evento do
- * grupo que começa nesse sábado é "do supersábado". Aqui o Editor liga ou troca o do mês pela data do evento; os outros
+ * grupo que começa nesse sábado é "do supersábado". Aqui quem planeja liga ou troca o do mês pela data do evento; os outros
  * só veem. Some quando a data não é um sábado.
  */
 function SuperSaturdayField({

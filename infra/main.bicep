@@ -45,8 +45,11 @@ param postgresTier string = 'Burstable'
 @description('Plano do App Service. B3 (4 núcleos, 7 GB, ~US$ 59/mês) desde a homologação de 2026-12-14.')
 param appServiceSku string = 'B3'
 
-@description('Base do orçamento mensal em US$: os avisos saem em 60/80/100/112% dela (US$ 75, 100, 125, 140; decidido em 2026-12-14, ~US$ 93 previstos com o B3, teto de ~US$ 150 pelo crédito de US$ 2.000/ano).')
+@description('Base do primeiro orçamento mensal, na moeda da cobrança (reais): os avisos saem em 60/80/100/112% dela (R$ 75, 100, 125, 140).')
 param budgetAmount int = 125
+
+@description('Base do segundo orçamento mensal, em reais: os avisos saem em 50/75/100% dela (R$ 400, 600, 800; decidido em 2026-12-28).')
+param budgetHighAmount int = 800
 
 @description('E-mails dos alertas (orçamento, app fora do ar, erros, exclusão diária), separados por vírgula. Vazio: só os Proprietários da assinatura.')
 param budgetEmails string = ''
@@ -93,12 +96,18 @@ module resources 'resources.bicep' = {
 
 // Orçamento da assinatura inteira (pega também o que for criado fora deste template).
 // Só avisa, não corta nada: o crédito Nonprofit é consumido sem limite de gastos e, vencido ou esgotado, vai ao cartão.
-// O Azure só aceita percentuais inteiros da base: com 125, US$ 75, 100, 125 e 140.
+// O valor é na moeda da cobrança da assinatura (BRL), não em dólar.
+// O Azure só aceita percentuais inteiros da base (com 125, R$ 75, 100, 125 e 140) e até 5 avisos por orçamento: por isso são dois.
 var budgetAlerts = {
   real75: { threshold: 60, thresholdType: 'Actual' }
   real100: { threshold: 80, thresholdType: 'Actual' }
   real125: { threshold: 100, thresholdType: 'Actual' }
   real140: { threshold: 112, thresholdType: 'Actual' }
+}
+var budgetHighAlerts = {
+  reais400: { threshold: 50, thresholdType: 'Actual' }
+  reais600: { threshold: 75, thresholdType: 'Actual' }
+  reais800: { threshold: 100, thresholdType: 'Actual' }
 }
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
@@ -110,6 +119,29 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
     timePeriod: { startDate: budgetStartDate }
     notifications: toObject(
       items(budgetAlerts),
+      a => a.key,
+      a => {
+        enabled: true
+        operator: 'GreaterThan'
+        threshold: a.value.threshold
+        thresholdType: a.value.thresholdType
+        contactEmails: alertEmails
+        contactRoles: ['Owner']
+        locale: 'pt-br'
+      }
+    )
+  }
+}
+
+resource budgetHigh 'Microsoft.Consumption/budgets@2023-11-01' = {
+  name: 'orcamento-geas-${environmentName}-reais'
+  properties: {
+    category: 'Cost'
+    amount: budgetHighAmount
+    timeGrain: 'Monthly'
+    timePeriod: { startDate: budgetStartDate }
+    notifications: toObject(
+      items(budgetHighAlerts),
       a => a.key,
       a => {
         enabled: true

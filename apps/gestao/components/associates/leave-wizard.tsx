@@ -63,6 +63,7 @@ export function LeaveWizard({
   pendencies,
   canReadFinance,
   canRemove,
+  canSeeControls,
   financeContacts,
   removers,
   today,
@@ -72,9 +73,11 @@ export function LeaveWizard({
   pendencies: LeavePendency[];
   canReadFinance: boolean;
   canRemove: boolean;
-  /** Editores do Financeiro: a quem perguntar quando quem desliga não vê o Financeiro. */
+  /** Sem `controle:ver`, o banco não mostra os acessos: a tela diz isso em vez de "nenhum". */
+  canSeeControls: boolean;
+  /** Quem vê quem deve: a quem perguntar quando quem desliga não vê o Financeiro. */
   financeContacts: string[];
-  /** Editores do Associados: quem marca os acessos removidos. */
+  /** Quem tem `controle:editar`: marca os acessos removidos. */
   removers: string[];
   today: string;
 }) {
@@ -197,7 +200,7 @@ export function LeaveWizard({
                 </p>
               </div>
             </div>
-            <AccessPreview groups={groups} />
+            <AccessPreview groups={groups} canSee={canSeeControls} />
             {people.length > leaving.length && (
               <p className="m-0 text-xs text-muted-foreground">
                 {people
@@ -286,6 +289,7 @@ export function LeaveWizard({
           <input type="hidden" name="reason" value={reason} />
           <WizardPanel focusTitle={moved} title="Confirmar o desligamento">
             <Confirmation
+              canSeeControls={canSeeControls}
               leaving={leaving}
               groups={groups}
               day={day}
@@ -316,6 +320,7 @@ export function LeaveWizard({
 
       {step === "remover" && (
         <RemoveAccesses
+          canSeeControls={canSeeControls}
           groups={groups}
           canRemove={canRemove}
           removers={removers}
@@ -352,10 +357,12 @@ const personLabel = (group: RemovalGroup) =>
     ? `${upperCaseName(group.name)} (${group.relation.kinship.toLowerCase()} de ${group.relation.of.map(upperCaseName).join(", ")})`
     : upperCaseName(group.name);
 
+const HIDDEN_ACCESSES = "Você não vê o Controle de dados. O que houver a remover fica lá, com quem cuida dele.";
+
 const willRemove = (group: RemovalGroup) => group.tasks.filter((t) => t.state === "vai_remover");
 
 /** O que passa a "A remover" no Controle de dados ao desligar, por pessoa; responsáveis que saem junto marcados. */
-function AccessPreview({ groups }: { groups: RemovalGroup[] }) {
+function AccessPreview({ groups, canSee }: { groups: RemovalGroup[]; canSee: boolean }) {
   const list = groups.filter((g) => willRemove(g).length);
   const count = list.reduce((sum, g) => sum + willRemove(g).length, 0);
   const relatives = list.filter((g) => g.relation);
@@ -364,7 +371,9 @@ function AccessPreview({ groups }: { groups: RemovalGroup[] }) {
       <p className="m-0 font-medium">
         {count
           ? `Ao desligar, ${plural(count, "acesso passa", "acessos passam")} a “A remover” no Controle de dados:`
-          : "Nenhum acesso a remover."}
+          : canSee
+            ? "Nenhum acesso a remover."
+            : HIDDEN_ACCESSES}
       </p>
       {list.length > 0 && (
         <ul className="m-0 grid list-disc gap-1 pl-5 text-muted-foreground marker:text-muted-foreground">
@@ -425,6 +434,7 @@ function PendencyList({ people, pendencies }: { people: LeavePerson[]; pendencie
 
 /** Tudo o que o "Desligar" faz, antes de gravar: quem, quando, quem sai junto, os acessos e o Financeiro visto. */
 function Confirmation({
+  canSeeControls,
   leaving,
   groups,
   day,
@@ -433,6 +443,7 @@ function Confirmation({
   pendencies,
   financeContacts,
 }: {
+  canSeeControls: boolean;
   leaving: LeavePerson[];
   groups: RemovalGroup[];
   day: string;
@@ -479,8 +490,10 @@ function Confirmation({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : canSeeControls ? (
           "Nenhum."
+        ) : (
+          HIDDEN_ACCESSES
         )}
       </dd>
       <dt className="text-muted-foreground">Financeiro</dt>
@@ -514,6 +527,7 @@ const rowKey = (row: RemovalRow) => `${row.group.key}:${row.task.item.id}`;
  * instrução e o link do item. "Removido" grava na hora; desmarcar volta a "A remover" com a data do desligamento.
  */
 function RemoveAccesses({
+  canSeeControls,
   groups,
   canRemove,
   removers,
@@ -522,6 +536,7 @@ function RemoveAccesses({
   backHref,
   single,
 }: {
+  canSeeControls: boolean;
   groups: RemovalGroup[];
   canRemove: boolean;
   removers: string[];
@@ -586,11 +601,11 @@ function RemoveAccesses({
     <>
       <WizardPanel
         focusTitle={focusTitle}
-        title={canRemove ? "Remover acessos" : "Acessos a remover pelo Editor"}
+        title={canRemove ? "Remover acessos" : "Acessos a remover"}
         description={
           canRemove
             ? "Tire cada acesso e marque “Removido”. Pode parar quando quiser: o que faltar continua “A remover” no Controle de dados, com aviso no perfil e na lista."
-            : `Só o Editor do Associados marca os acessos removidos${removers.length ? ` (${orList(removers)})` : ""}. Avise quem cuida de cada um; até lá eles continuam “A remover” no Controle de dados.`
+            : `Quem edita o Controle de dados marca os acessos removidos${removers.length ? ` (${orList(removers)})` : ""}. Avise quem cuida de cada um; até lá eles continuam “A remover” no Controle de dados.`
         }
       >
         {leftNow && (
@@ -610,7 +625,11 @@ function RemoveAccesses({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 text-sm" aria-live="polite">
             {progress.total === 0 ? (
-              "Nenhum acesso a remover."
+              canSeeControls ? (
+                "Nenhum acesso a remover."
+              ) : (
+                HIDDEN_ACCESSES
+              )
             ) : progress.pending === 0 ? (
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <IconCheck className="size-4 text-success" aria-hidden /> Todos os acessos removidos.

@@ -24,7 +24,14 @@ function bounds(year: number, month: number) {
  * Realizado do ano na tela: rubricas × meses, com pais somando os filhos (mesmo modelo da planilha).
  * Cada valor leva ao Detalhamento filtrado pela rubrica (o filtro compacto já inclui as filhas) e pelo período.
  */
-export function RealizedTable({ model }: { model: RealizedModel }) {
+export function RealizedTable({
+  model,
+  linked,
+}: {
+  model: RealizedModel;
+  /** Os valores levam ao Detalhamento (quem vê os lançamentos). */
+  linked: boolean;
+}) {
   const { year, rows, roots } = model;
   const parents = useMemo(() => rows.flatMap((row, i) => (row.children.length ? [i] : [])), [rows]);
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
@@ -49,6 +56,7 @@ export function RealizedTable({ model }: { model: RealizedModel }) {
     });
 
   const hrefFor = (i: number, month: number) => {
+    if (!linked) return null;
     const tokens = rowFilterTokens(model, i);
     if (!tokens.length) return null;
     return `/financeiro/lancamentos/detalhamento?${new URLSearchParams({ rubrica: tokens.join(","), ...bounds(year, month) })}`;
@@ -89,7 +97,7 @@ export function RealizedTable({ model }: { model: RealizedModel }) {
     <div className="flex flex-col gap-2 md:min-h-0 md:flex-1">
       <div className="flex flex-wrap items-center gap-2">
         <p className="m-0 text-xs text-muted-foreground">
-          Despesas aparecem positivas; estornos, negativos. Clique em um valor para ver os rateios.
+          Despesas aparecem positivas; estornos, negativos.{linked && " Clique em um valor para ver os rateios."}
         </p>
         <div className="ml-auto flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setCollapsed(new Set())} disabled={!collapsed.size}>

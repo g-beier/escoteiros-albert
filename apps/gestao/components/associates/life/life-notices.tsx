@@ -154,8 +154,8 @@ export function MismatchNotice({
       <div className="min-w-0 flex-1 basis-64">
         <p className="m-0">{text}</p>
         <p className="m-0 text-xs text-muted-foreground">
-          O período vigente segue o cadastro sozinho nas passagens, desligamentos, reingressos e funções; ajuste aqui o
-          que ficou diferente.
+          O período vigente segue o cadastro sozinho nas passagens, desligamentos, reingressos e funções
+          {canEdit ? "; ajuste aqui o que ficou diferente." : "."}
         </p>
       </div>
       {canEdit && (

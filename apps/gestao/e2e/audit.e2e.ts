@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { psql } from "./support/db";
+import { deleteUsers, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
+import { SEES_FINANCE, joinGroup, pageAs } from "./support/members";
 
 // Histórico por módulo (067): Configurações › Histórico em cada módulo; o item de controle arrastado para outra
 // diretoria (066) aparece com a diretoria de origem e a de destino.
@@ -9,8 +10,15 @@ const item = uniqueName("Item histórico");
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const group = `(select m.group_id from public.memberships m join auth.users u on u.id = m.user_id where u.email = ${literal(E2E_ADMIN_EMAIL)})`;
 
-test.afterAll(() => {
+// Comissão Fiscal: vê o Financeiro e as dívidas, sem os nomes de quem deve, e não revisa nem configura nada
+const fiscal = `e2e.fiscal.${Date.now().toString(36)}@example.org`;
+const debtor = uniqueName("Devedora histórico");
+
+test.afterAll(async () => {
+  await deleteUsers([fiscal]);
   psql(`
+    delete from public.audit_events where group_id = ${group} and entity_id in (select id::text from public.associates where name = ${literal(debtor)});
+    delete from public.associates where group_id = ${group} and name = ${literal(debtor)};
     delete from public.control_item_audiences where item_id in (select id from public.control_items where group_id = ${group} and name = ${literal(item)});
     delete from public.control_items where group_id = ${group} and name = ${literal(item)};
   `);
@@ -52,4 +60,26 @@ test("item de controle levado para outra diretoria aparece no histórico", async
   const entry = page.getByRole("listitem").filter({ hasText: item }).filter({ hasText: "Mudou de lugar" }).first();
   await expect(entry).toContainText("Comunicação");
   await expect(entry).toContainText("Financeira");
+});
+
+test("Comissão Fiscal lê o histórico do Financeiro sem o nome de quem deve", async ({ browser, page }) => {
+  joinGroup(fiscal, [...SEES_FINANCE, "mensalidades:ver", "historico:ver"]);
+  psql(`
+    with a as (insert into public.associates(group_id, name, branch) values (${group}, ${literal(debtor)}, 'adulto') returning id)
+    insert into public.audit_events(group_id, action, entity_type, entity_id, details)
+      select ${group}, 'fee.recorded', 'associate', id::text,
+        '{"year":2002,"month":3,"before":null,"after":{"status":"nao_pago","note":"conversar com a família"}}' from a;`);
+  const path = "/financeiro/configuracoes/historico?tipo=associate";
+  await page.goto(path);
+  const full = page.getByRole("listitem").filter({ hasText: debtor.toUpperCase() }).first();
+  await expect(full).toContainText("conversar com a família");
+
+  const auditor = await pageAs(browser, fiscal);
+  await auditor.goto(path);
+  await expect(auditor.getByRole("navigation", { name: "Configurações" }).getByRole("link")).toHaveText(["Histórico"]);
+  const hidden = auditor.getByRole("listitem").filter({ hasText: "Nome oculto" }).first();
+  await expect(hidden).toContainText("Registrou mensalidade");
+  await expect(auditor.getByRole("region", { name: "Alterações" })).not.toContainText(debtor, { ignoreCase: true });
+  expect(await auditor.content()).not.toMatch(new RegExp(`${debtor}|conversar com a família`, "i"));
+  await auditor.context().close();
 });

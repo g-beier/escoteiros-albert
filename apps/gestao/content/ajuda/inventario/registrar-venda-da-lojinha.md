@@ -23,6 +23,8 @@ Antes de começar, confira se o lote tem saldo e se há uma rubrica de receita h
    - **Parcial.** Vincule o associado, use **Criar dívida com a diferença** e escolha **Salvar lançamento**. Confira a parcela em aberto em [**Devedores**](/financeiro/mensalidades/devedores).
    - **Tudo a receber.** Vincule o associado, use **Criar dívida com a diferença** e confirme em **Lançar dívida**. Confira o valor total da venda em **Devedores**.
 
+![Rubrica da Lojinha com dois lenços vendidos.](imagens/venda-itens.webp "1. O lote de onde sai o item. 2. Quantas unidades. O valor é calculado.")
+
 ## Conferir a saída
 
 Abra o **Histórico** do material ou [**Movimentações**](/inventario/movimentacoes). A venda com itens reduz o estoque quando é registrada, inclusive quando fica a receber. Quando há lançamento vinculado, o histórico oferece **ver lançamento**. A venda já gera a baixa, então uma segunda saída duplicaria a redução do estoque.

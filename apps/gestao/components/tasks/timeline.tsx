@@ -1,10 +1,14 @@
-import { Fragment, type ReactNode } from "react";
+"use client";
+
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
-import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
 import { monthName, monthOf } from "@/lib/tasks/dates";
-import type { PlanMonth, SectionInfo } from "@/lib/tasks/model";
+import { SATURDAY_PLACE_LABELS, type PlanMonth, type SaturdayPlace, type SectionInfo } from "@/lib/tasks/model";
 import {
+  LABEL_WIDTH,
+  NOTES_ROW,
+  WEEK_WIDTH,
   monthBands,
   monthSpans,
   monthStruck,
@@ -13,274 +17,261 @@ import {
   type TimelineRow,
   superSaturdays,
 } from "@/lib/tasks/timeline";
-import { TimelineTrackingButton } from "@/components/tasks/timeline-tracking";
 import { TimelineBar } from "@/components/tasks/timeline-bar";
 import { TimelineDayMenu } from "@/components/tasks/timeline-day-menu";
+import { useTimelineFold } from "@/components/tasks/timeline-fold";
+import { MonthNotes } from "@/components/tasks/timeline-notes";
 
 const LABEL = 1;
 const col = (index: number) => index + 2;
+/** Primeira linha dos órgãos: antes vêm mês, sábado, local e seção de serviço. */
+const FIRST_ROW = 5;
+/** Divisa entre as semanas e, mais forte, entre os meses. */
+const WEEK_LINE = "border-l";
+const MONTH_LINE = "border-l border-l-foreground/35";
 
 /**
- * Linha do tempo como a aba Datas da planilha: uma coluna por semana (rotulada pelo sábado), desde a margem de novembro
- * do ano anterior, os meses em cima, a seção de serviço de cada
- * mês, e uma linha por órgão com os eventos (`TimelineBar`: barra clara da preparação com o bloco do evento
- * sobreposto no fim). ! = fim das inscrições.
+ * Linha do tempo como a aba Datas da planilha: uma coluna de 190px por semana (rotulada pelo sábado), desde a margem de
+ * novembro do ano anterior; em cima, o mês, o sábado (cinza perto de feriado, `*` no supersábado), o local e a seção de
+ * serviço, repetidos a cada semana; e uma linha por órgão com os eventos (`TimelineBar`), todas da mesma altura. "Ações
+ * do mês" só tem as divisas dos meses. Só nas telas largas; no celular, a mesma lista vira `TimelineAgenda`.
  */
 export function Timeline({
   columns,
   rows,
   months,
-  sectionFill,
-  sectionName,
+  places,
+  holidays,
+  sections,
   todayColumn,
   year,
   today,
   notes,
-  collapsed,
-  toggleHref,
   editPlan,
+  planned,
 }: {
   /**
-   * Editor das Ações: clique direito no número do sábado marca o supersábado e troca a seção de serviço do mês (só nos
-   * meses do plano, `inPlan` recebe o 1º dia do mês).
+   * Quem planeja: o sábado, o local e a seção de serviço viram botões, com o menu que muda cada um (só nos meses do
+   * plano).
    */
-  editPlan?: { planId: string; sections: SectionInfo[]; inPlan: (month: string) => boolean };
-  /** Órgãos reduzidos a uma linha só (a primeira faixa; as outras viram "+N" no rótulo). */
-  collapsed: (organizerId: string) => boolean;
-  /** Link que recolhe ou expande as faixas de um órgão. */
-  toggleHref: (organizerId: string) => string;
+  editPlan?: { planId: string; sections: SectionInfo[] };
+  /** Meses (1º dia) da grade dentro do plano: os de antes dele não têm seção de serviço nem supersábado. */
+  planned: string[];
   year: number;
   today: string;
   /** Faixa "Ações do mês" por mês (1º dia). */
   notes: Map<string, MonthNote[]>;
   columns: TimelineColumn[];
   rows: TimelineRow[];
+  /** Meses do plano. */
   months: PlanMonth[];
-  sectionFill: (sectionId: string) => string;
-  sectionName: (sectionId: string) => string;
+  /** Local de cada sábado que tem um. */
+  places: Record<string, SaturdayPlace>;
+  /** Sábados perto de feriado (`saturdaysNearHolidays`). */
+  holidays: Map<string, { bridge: boolean; names: string[] }>;
+  /** Nome e cor de cada seção, para a de serviço. */
+  sections: Record<string, { name: string; fill: string }>;
   todayColumn: number | null;
 }) {
+  // órgão recolhido: só o nome e quantos eventos tem
+  const { folded, change } = useTimelineFold();
+  const collapsed = (rowId: string) => folded.has(rowId);
+  const toggle = (rowId: string) => () => change([rowId], !folded.has(rowId));
   const spans = monthSpans(columns);
-  const bands = monthBands(columns, months);
+  const service = new Map(monthBands(columns, months).map((b) => [b.month, b.serviceSectionId]));
+  // divisa de mês: mais forte (a primeira coluna já encosta nos rótulos)
+  const monthStarts = spans.map((s) => s.start).filter((start) => start > 0);
+  const line = (i: number) => (monthStarts.includes(i) ? MONTH_LINE : WEEK_LINE);
   const supers = superSaturdays(rows, months, columns);
-  // linhas da grade: 1 meses, 2 sábados, 3 seção de serviço; cada órgão ocupa uma linha por faixa
-  // recolhido: só a primeira faixa do órgão
-  const shown = rows.map((row) => (collapsed(row.organizer.id) ? row.lanes.slice(0, 1) : row.lanes));
-  const heights = shown.map((lanes) => Math.max(1, lanes.length));
+  // cada órgão ocupa uma linha da grade por faixa (recolhido, uma só)
+  const heights = rows.map((row) => (collapsed(row.organizer.id) ? 1 : Math.max(1, row.lanes.length)));
   const placed = rows.map((row, i) => ({
     row,
-    lanes: shown[i],
-    hidden: row.lanes.slice(shown[i].length).flat(),
-    first: 4 + heights.slice(0, i).reduce((a, b) => a + b, 0),
+    height: heights[i],
+    closed: collapsed(row.organizer.id),
+    first: FIRST_ROW + heights.slice(0, i).reduce((a, b) => a + b, 0),
   }));
-  const notesLine = 4 + heights.reduce((a, b) => a + b, 0);
-  const hasNotes = [...notes.values()].some((n) => n.length > 0);
-  const lastLine = notesLine + (hasNotes ? 1 : 0);
+  const notesLine = FIRST_ROW + heights.reduce((a, b) => a + b, 0);
+  const noteCount = [...notes.values()].reduce((sum, list) => sum + list.length, 0);
+  const notesClosed = collapsed(NOTES_ROW);
+  const eventLines = Math.max(1, notesLine - FIRST_ROW);
   return (
     <div className="overflow-clip surface">
       <div
-        className="grid w-max min-w-full text-[11px]"
-        style={{
-          gridTemplateColumns: `minmax(8.5rem, max-content) repeat(${columns.length}, minmax(4.75rem, 1fr))`,
-          gridTemplateRows: `auto auto auto repeat(${Math.max(1, notesLine - 4)}, minmax(2.35rem, auto))${hasNotes ? " auto" : ""}`,
-        }}
-        role="table"
+        className="grid w-max text-[12px]/[18px]"
+        style={
+          {
+            "--timeline-label": `${LABEL_WIDTH}px`,
+            gridTemplateColumns: `${LABEL_WIDTH}px repeat(${columns.length}, ${WEEK_WIDTH}px)`,
+            gridTemplateRows: `repeat(4, auto) repeat(${eventLines}, minmax(30px, auto))${noteCount ? " auto" : ""}`,
+          } as CSSProperties
+        }
+        role="region"
         aria-label="Calendário"
+        data-calendar-grid
       >
-        {todayColumn !== null && (
+        {columns.map((c, i) => (
           <div
+            key={c.saturday}
             aria-hidden
-            className="pointer-events-none z-0 border-x border-primary/40 bg-primary/5"
-            style={{ gridColumn: col(todayColumn), gridRow: `4 / ${Math.max(5, lastLine)}` }}
+            className={cn("pointer-events-none", line(i))}
+            style={{ gridColumn: col(i), gridRow: `${FIRST_ROW} / span ${eventLines}` }}
           />
-        )}
+        ))}
         <HeaderRows
-          className="sticky top-0 z-50 col-span-full row-span-3 row-start-1 grid grid-cols-subgrid grid-rows-subgrid bg-card"
+          className="sticky top-0 z-50 col-span-full row-span-4 row-start-1 grid grid-cols-subgrid grid-rows-subgrid border-b border-b-foreground/35 bg-card"
           months={months}
+          places={places}
           editPlan={editPlan}
         >
-          {/* meses */}
-          <div
-            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
-            style={{ gridColumn: LABEL, gridRow: 1 }}
-            role="columnheader"
-          >
-            Mês
-          </div>
-          {spans.map((s) => (
+          {HEADINGS.map((heading, i) => (
             <div
-              key={s.month}
-              className={cn(
-                "border-b border-l bg-muted px-1 py-1 text-center font-semibold uppercase",
-                monthStruck(s.month, today) && "text-muted-foreground line-through",
-              )}
-              style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: 1 }}
-              role="columnheader"
+              key={heading}
+              className="sticky left-0 z-40 border-r bg-card px-2.5 py-0.5 font-semibold"
+              style={{ gridColumn: LABEL, gridRow: i + 1 }}
             >
-              {monthName(s.month)}
+              {heading}
             </div>
           ))}
-          {/* sábados */}
-          <div
-            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-0.5 text-muted-foreground"
-            style={{ gridColumn: LABEL, gridRow: 2 }}
-          >
-            Sábados
-          </div>
           {columns.map((c, i) => {
+            const month = monthOf(c.saturday);
+            const inPlan = planned.includes(month);
+            const canEdit = Boolean(editPlan && inPlan);
+            const day = `${Number(c.saturday.slice(8, 10))} de ${monthName(month).toLowerCase()}`;
             const events = supers.get(i);
-            const label = events?.length ? `Supersábado: ${events.join(", ")}` : events ? "Supersábado" : undefined;
+            const near = holidays.get(c.saturday);
+            const isToday = todayColumn === i;
+            const about = [
+              events && (events.length ? `Supersábado: ${events.join(", ")}` : "Supersábado"),
+              near && `Feriado próximo: ${near.names.join(", ")}`,
+              isToday && "Semana de hoje",
+            ]
+              .filter(Boolean)
+              .join(". ");
+            const place = places[c.saturday];
+            const sectionId = service.get(c.month);
+            const section = sectionId ? (sections[sectionId]?.name ?? "") : "";
             return (
-              <div
-                key={c.saturday}
-                className={cn(
-                  "relative border-b border-l py-0.5 text-center num text-muted-foreground",
-                  // supersábado: negrito, fundo neutro e moldura escura (hoje continua roxo)
-                  events && "z-10 bg-muted font-bold text-foreground shadow-[inset_0_0_0_2px_var(--color-foreground)]",
-                  todayColumn === i && "border-x border-x-primary/40 bg-primary/5 font-bold text-primary",
-                )}
-                style={{ gridColumn: col(i), gridRow: 2 }}
-                title={label}
-                data-plan-day={editPlan?.inPlan(monthOf(c.saturday)) ? c.saturday : undefined}
-              >
-                {Number(c.saturday.slice(8, 10))}
-                {label && <span className="sr-only"> ({label.toLowerCase()})</span>}
-              </div>
+              <Fragment key={c.saturday}>
+                <div
+                  className={cn(
+                    "border-b bg-muted py-0.5 text-center font-semibold",
+                    line(i),
+                    monthStruck(c.month, today) && "text-muted-foreground line-through",
+                  )}
+                  style={{ gridColumn: col(i), gridRow: 1 }}
+                >
+                  {monthName(c.month)}
+                </div>
+                <HeaderCell
+                  edit={canEdit && { "data-plan-day": c.saturday }}
+                  className={cn(
+                    "text-[15px] font-bold",
+                    line(i),
+                    near && (near.bridge ? "bg-holiday-bridge" : "bg-holiday"),
+                  )}
+                  style={{ gridColumn: col(i), gridRow: 2 }}
+                  title={about || undefined}
+                  data-today={isToday ? i : undefined}
+                >
+                  <span className={cn("num", isToday && "rounded-full bg-primary px-2 text-primary-foreground")}>
+                    {c.saturday.slice(8, 10)}
+                    {events && "*"}
+                  </span>
+                  <span className="sr-only">
+                    {" "}
+                    de {monthName(month).toLowerCase()}
+                    {about && ` (${about})`}
+                  </span>
+                </HeaderCell>
+                <HeaderCell
+                  edit={canEdit && { "data-plan-place": c.saturday }}
+                  className={cn("border-t text-muted-foreground", line(i))}
+                  style={{ gridColumn: col(i), gridRow: 3 }}
+                >
+                  {place ? SATURDAY_PLACE_LABELS[place] : canEdit ? <span aria-hidden>–</span> : null}
+                  {canEdit && <span className="sr-only">, local do sábado, {day}</span>}
+                </HeaderCell>
+                <HeaderCell
+                  edit={canEdit && { "data-plan-month": c.month }}
+                  className={cn(
+                    "truncate border-t px-1 font-medium",
+                    line(i),
+                    // sem seção num mês do plano: a definir, em vermelho como nos outros campos
+                    !section && inPlan && "font-semibold text-destructive",
+                  )}
+                  style={{
+                    gridColumn: col(i),
+                    gridRow: 4,
+                    background: sectionId ? sections[sectionId]?.fill : undefined,
+                  }}
+                >
+                  {section || (inPlan ? "A definir" : "")}
+                  {canEdit && <span className="sr-only">, seção de serviço de {monthName(c.month).toLowerCase()}</span>}
+                </HeaderCell>
+              </Fragment>
             );
           })}
-          {/* seção de serviço */}
-          <div
-            className="sticky left-0 z-40 border-r border-b bg-card px-2 py-1 font-semibold"
-            style={{ gridColumn: LABEL, gridRow: 3 }}
-          >
-            Seção de serviço
-          </div>
-          {bands.map((b) => (
-            <div
-              key={b.month}
-              className="truncate border-b border-l px-1 py-1 text-center"
-              style={{
-                gridColumn: `${col(b.start)} / span ${b.span}`,
-                gridRow: 3,
-                background: b.serviceSectionId ? sectionFill(b.serviceSectionId) : undefined,
-              }}
-              title={b.serviceSectionId ? sectionName(b.serviceSectionId) : undefined}
-            >
-              {b.serviceSectionId ? sectionName(b.serviceSectionId) : ""}
-            </div>
-          ))}
         </HeaderRows>
-        {placed.map(({ row, lanes, hidden, first }) => (
-          <Fragment key={row.organizer.id}>
-            <div
-              className="sticky left-0 z-40 flex items-start gap-1 border-t border-r bg-card px-1 py-1 font-semibold"
-              style={{ gridColumn: LABEL, gridRow: `${first} / span ${Math.max(1, lanes.length)}` }}
-              role="rowheader"
-            >
-              {row.lanes.length > 1 ? (
-                <Link
-                  href={toggleHref(row.organizer.id)}
-                  scroll={false}
-                  className="-my-0.5 grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                  aria-label={
-                    hidden.length
-                      ? `Mostrar todas as linhas de ${row.organizer.name}`
-                      : `Reduzir ${row.organizer.name} a uma linha`
-                  }
-                  title={hidden.length ? "Mostrar todas as linhas" : "Reduzir a uma linha"}
-                >
-                  {hidden.length ? <IconChevronRight className="size-3.5" /> : <IconChevronDown className="size-3.5" />}
-                </Link>
-              ) : (
-                <span aria-hidden className="size-5 shrink-0" />
+        {placed.map(({ row, height, closed, first }) => {
+          // na ordem das datas, para as setas do teclado; uma parada de Tab por órgão: o próximo evento
+          const items = row.lanes
+            .flatMap((lane, laneIndex) => lane.map((item) => ({ item, laneIndex })))
+            .sort((a, b) => a.item.startsOn.localeCompare(b.item.startsOn));
+          const entry = (items.find(({ item }) => (item.endsOn ?? item.startsOn) >= today) ?? items.at(-1))?.item.id;
+          return (
+            <Fragment key={row.organizer.id}>
+              <RowLabel
+                name={row.organizer.name}
+                closed={closed}
+                count={`${items.length} ${items.length === 1 ? "evento" : "eventos"}`}
+                onToggle={toggle(row.organizer.id)}
+                className="border-t border-t-foreground/35"
+                gridRow={`${first} / span ${height}`}
+              />
+              {!closed && (
+                <ul className="contents" aria-label={`Eventos: ${row.organizer.name}`} data-event-list>
+                  {items.map(({ item, laneIndex }) => (
+                    <li key={item.id} className="contents">
+                      <TimelineBar
+                        item={item}
+                        year={year}
+                        gridColumn={`${col(item.from)} / ${col(item.end) + 1}`}
+                        gridRow={first + laneIndex}
+                        tabIndex={item.id === entry ? 0 : -1}
+                        monthStarts={monthStarts}
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
-              <span className="grid">
-                {row.organizer.name}
-                {hidden.length > 0 && (
-                  <span
-                    className="font-normal text-muted-foreground"
-                    title={hidden.map((item) => item.title).join(" · ")}
-                  >
-                    +{hidden.length} {hidden.length === 1 ? "evento" : "eventos"}
-                  </span>
-                )}
-              </span>
-            </div>
-            {lanes.map((lane, laneIndex) =>
-              lane.map((item) => {
-                const fill = item.fill;
-                const gridRow = first + laneIndex;
-                return (
-                  <Fragment key={item.id}>
-                    <TimelineBar
-                      item={item}
-                      fill={fill}
-                      year={year}
-                      gridColumn={`${col(item.from)} / ${col(item.end) + 1}`}
-                      gridRow={gridRow}
-                    />
-                    {item.registration !== null && (
-                      <span
-                        className="z-10 self-start justify-self-end px-0.5 text-[10px] font-bold text-destructive"
-                        style={{ gridColumn: col(item.registration), gridRow }}
-                        title={`Inscrições até esta semana: ${item.title}`}
-                        aria-label={`Fim das inscrições de ${item.title}`}
-                      >
-                        !
-                      </span>
-                    )}
-                  </Fragment>
-                );
-              }),
-            )}
-            <div aria-hidden className="border-t" style={{ gridColumn: `2 / ${columns.length + 2}`, gridRow: first }} />
-          </Fragment>
-        ))}
-        {/* ações do mês: as feitas dentro do mês e as referências dos asteriscos dos eventos */}
-        {hasNotes && (
+              <div
+                aria-hidden
+                className="pointer-events-none border-t border-t-foreground/35"
+                style={{ gridColumn: `2 / ${columns.length + 2}`, gridRow: first }}
+              />
+            </Fragment>
+          );
+        })}
+        {/* ações do mês: só as divisas dos meses, sem as das semanas */}
+        {noteCount > 0 && (
           <>
-            <div
-              className="sticky left-0 z-40 border-t-2 border-r bg-card px-2 py-1 font-semibold"
-              style={{ gridColumn: LABEL, gridRow: notesLine }}
-              role="rowheader"
-            >
-              Ações do mês
-            </div>
-            {spans.map((s) => (
+            <RowLabel
+              name="Ações do mês"
+              closed={notesClosed}
+              count={`${noteCount} ${noteCount === 1 ? "ação" : "ações"}`}
+              onToggle={toggle(NOTES_ROW)}
+              className="border-t border-t-foreground/35"
+              gridRow={`${notesLine}`}
+            />
+            {spans.map((s, i) => (
               <div
                 key={s.month}
-                className="grid content-start gap-1 border-t-2 border-l px-2 py-1.5"
+                className={cn("min-w-0 border-t border-t-foreground/35 px-2.5 py-1.5", i > 0 && MONTH_LINE)}
+                data-month-notes
                 style={{ gridColumn: `${col(s.start)} / span ${s.span}`, gridRow: notesLine }}
               >
-                {(notes.get(s.month) ?? []).map((n, i) => (
-                  <p key={i} className={cn("m-0 leading-snug", n.struck && "text-muted-foreground line-through")}>
-                    {n.mark && <strong>{n.mark}</strong>}
-                    {n.mark ? " " : ""}
-                    <TimelineTrackingButton
-                      taskId={n.taskId}
-                      className={cn(
-                        "text-left font-medium text-primary",
-                        n.struck ? "line-through" : "hover:underline",
-                      )}
-                      label={`Acompanhar ação: ${n.title}`}
-                    >
-                      {n.title}
-                    </TimelineTrackingButton>
-                    {n.origin ? ` ${n.origin}` : ""}
-                    {n.responsible ? (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        Resp.:{" "}
-                        <span
-                          className={cn(n.pending.includes("responsavel") && "font-semibold text-destructive")}
-                          title={n.pending.includes("responsavel") ? "Responsável a definir" : undefined}
-                        >
-                          {n.responsible}
-                        </span>
-                      </span>
-                    ) : null}
-                  </p>
-                ))}
+                <MonthNotes notes={notes.get(s.month) ?? []} closed={notesClosed} />
               </div>
             ))}
           </>
@@ -290,21 +281,105 @@ export function Timeline({
   );
 }
 
-/** Linhas de cabeçalho (meses, sábados, seção de serviço); para o Editor, com o menu do sábado. */
+const HEADINGS = ["Mês", "Sábado", "Local", "Seção de serviço"];
+
+/** Célula do cabeçalho: um botão com o menu do sábado para quem edita o plano; senão, só o texto. */
+function HeaderCell({
+  edit,
+  className,
+  ...props
+}: {
+  /** O atributo que diz ao menu (`TimelineDayMenu`) o que a célula muda. */
+  edit: false | Record<`data-plan-${string}`, string>;
+  className: string;
+  style: CSSProperties;
+  title?: string;
+  "data-today"?: number;
+  children: ReactNode;
+}) {
+  const base = cn("min-w-0 py-0.5 text-center", className);
+  return edit ? (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      {...edit}
+      {...props}
+      className={cn(
+        base,
+        "cursor-pointer hover:underline focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+      )}
+    />
+  ) : (
+    <div {...props} className={base} />
+  );
+}
+
+/** Rótulo de uma linha (órgão ou ações do mês), com a seta que a recolhe; acompanha a rolagem enquanto a linha aparece. */
+function RowLabel({
+  name,
+  closed,
+  count,
+  onToggle,
+  className,
+  gridRow,
+}: {
+  name: string;
+  closed: boolean;
+  count: string;
+  onToggle: () => void;
+  className: string;
+  gridRow: string;
+}) {
+  const Chevron = closed ? IconChevronRight : IconChevronDown;
+  return (
+    <div
+      className={cn("sticky left-0 z-40 border-r bg-card px-1", className)}
+      style={{ gridColumn: LABEL, gridRow }}
+      data-row-label
+    >
+      <div className="sticky top-24 flex items-start gap-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!closed}
+          className="mt-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-label={closed ? `Mostrar ${name}` : `Recolher ${name}`}
+          title={closed ? "Mostrar" : "Recolher"}
+        >
+          <Chevron className="size-3.5" aria-hidden />
+        </button>
+        <div className="grid py-1.5">
+          <h2 className="m-0 text-[length:inherit] font-semibold">{name}</h2>
+          {closed && <span className="num text-muted-foreground">{count}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Linhas de cabeçalho (mês, sábado, local, seção de serviço); para quem planeja, com o menu do sábado. */
 function HeaderRows({
   className,
   months,
+  places,
   editPlan,
   children,
 }: {
   className: string;
   months: PlanMonth[];
+  places: Record<string, SaturdayPlace>;
   editPlan?: { planId: string; sections: SectionInfo[] };
   children: ReactNode;
 }) {
   if (!editPlan) return <div className={className}>{children}</div>;
   return (
-    <TimelineDayMenu planId={editPlan.planId} months={months} sections={editPlan.sections} className={className}>
+    <TimelineDayMenu
+      planId={editPlan.planId}
+      months={months}
+      places={places}
+      sections={editPlan.sections}
+      className={className}
+    >
       {children}
     </TimelineDayMenu>
   );

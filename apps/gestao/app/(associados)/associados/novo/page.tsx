@@ -14,7 +14,7 @@ import { LastListLink } from "@/components/shell/last-list";
 export default async function NewAssociate() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canWrite) redirect("/associados");
+  if (!member.can("associados:editar-cadastro")) redirect("/associados");
   const [catalog, relatives, associates] = await Promise.all([
     sections.catalog(member.db, member.groupId),
     listRelatives(member.db, member.groupId),

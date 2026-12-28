@@ -33,14 +33,14 @@ export type ImportProfile = {
 
 type ActionResult<T = undefined> = { error?: string; success?: string; data?: T };
 
-/** Membro (e, com `denied`, só tesouraria/administração); `DataError` vira `{ error }`. */
+/** Membro com `extrato:conciliar`; `DataError` vira `{ error }`. */
 async function withDb<T>(
   denied: string | null,
   work: (db: Db, groupId: string) => Promise<ActionResult<T>>,
 ): Promise<ActionResult<T>> {
   const ctx = await memberOrError();
   if ("error" in ctx) return { error: ctx.error };
-  if (denied && !ctx.finance.canReview) return { error: denied };
+  if (!ctx.can("extrato:conciliar")) return { error: denied ?? "Sem permissão para conciliar o extrato." };
   try {
     return await work(ctx.db, ctx.groupId);
   } catch (error) {

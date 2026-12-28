@@ -109,8 +109,8 @@ describe("describeHistory", () => {
       ],
       names,
     );
-    expect(added).toMatchObject({ title: "Comprovante anexado", changes: [{ label: "Arquivo", after: "nf.pdf" }] });
-    expect(removed).toMatchObject({ title: "Comprovante removido", changes: [{ label: "Arquivo", before: "nf.pdf" }] });
+    expect(added).toMatchObject({ title: "Anexo adicionado", changes: [{ label: "Arquivo", after: "nf.pdf" }] });
+    expect(removed).toMatchObject({ title: "Anexo removido", changes: [{ label: "Arquivo", before: "nf.pdf" }] });
   });
 
   it("describes splits moved by a deleted category, with the names stored in the event", () => {

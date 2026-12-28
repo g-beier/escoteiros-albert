@@ -8,6 +8,7 @@ import { FilterBar, FilterField, SearchField } from "@geas/ui/components/filter-
 import { Toggle } from "@geas/ui/components/toggle";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { TASK_STATE_LABELS } from "@/lib/tasks/periods";
+import { rememberView, type ViewCookie } from "@/lib/view-cookies";
 
 const situations = Object.entries(TASK_STATE_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -20,6 +21,7 @@ export function TaskFilters({
   showSituation = false,
   groupings,
   groupParam = "ver",
+  remembered,
   specials,
   kinds,
 }: {
@@ -28,6 +30,8 @@ export function TaskFilters({
   kinds?: { value: string; label: string }[];
   groupings?: { value: string; label: string }[];
   groupParam?: string;
+  /** Agrupamento lembrado em cookie: o que vale agora; a URL (de um link) sai quando a pessoa escolhe outro. */
+  remembered?: { cookie: ViewCookie; value: string };
   /** Avisos (`AttentionLink`: a definir, a confirmar, para revisar), depois dos filtros e antes de "Limpar filtros". */
   specials?: ReactNode;
 }) {
@@ -47,7 +51,10 @@ export function TaskFilters({
   const toDefine = params.get("definir") === "1";
   const kind = kinds?.find((option) => option.value === params.get("tipo"))?.value ?? "";
   const active = Boolean(text.trim() || query || mine || situation || toDefine || kind);
-  const grouping = groupings?.find((g) => g.value === params.get(groupParam))?.value ?? groupings?.[0]?.value ?? "";
+  const grouping =
+    groupings?.find((g) => g.value === (remembered?.value ?? params.get(groupParam)))?.value ??
+    groupings?.[0]?.value ??
+    "";
 
   if (query !== currentQuery) {
     setCurrentQuery(query);
@@ -56,14 +63,17 @@ export function TaskFilters({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  function apply(changes: Record<string, string>) {
+  function apply(changes: Record<string, string>, refresh = false) {
     clearTimeout(timer.current);
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    if (next.toString() === params.toString()) return;
+    if (next.toString() === params.toString()) {
+      if (refresh) startTransition(() => router.refresh());
+      return;
+    }
     setSubmittedQuery(next.get("q") ?? "");
     startTransition(() => router.replace(next.size ? `${path}?${next}` : path, { scroll: false }));
   }
@@ -86,9 +96,11 @@ export function TaskFilters({
               value={grouping}
               options={groupings}
               className="w-36"
-              onValueChange={(value) =>
-                apply({ q: text.trim(), [groupParam]: value === groupings[0].value ? "" : value })
-              }
+              onValueChange={(value) => {
+                if (remembered) rememberView(remembered.cookie, value);
+                const inUrl = !remembered && value !== groupings[0].value;
+                apply({ q: text.trim(), [groupParam]: inUrl ? value : "" }, Boolean(remembered));
+              }}
             />
           </FilterField>
         )

@@ -33,10 +33,11 @@ const LABEL = "flex shrink-0 items-center bg-muted px-3 text-xs font-semibold te
 
 /**
  * Colunas do grupo pela largura dele (container query): estreito, só a ação (Data e Origem vão embaixo dela); largo,
- * ação | Data | Origem | ⋯ com Data e Origem de largura fixa, alinhadas entre os grupos (13rem, 16rem no bem largo).
+ * ação | Data | Origem | ⋯ com Data e Origem de largura fixa, alinhadas entre os grupos (8rem na janela do Calendário, 13rem na página, 16rem no
+ * bem largo).
  */
 const COLUMNS =
-  "@5xl:grid @5xl:grid-cols-[minmax(0,1fr)_13rem_13rem_2.5rem] @6xl:grid-cols-[minmax(0,1fr)_16rem_16rem_2.5rem]";
+  "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_8rem_8rem_2.5rem] @5xl:grid-cols-[minmax(0,1fr)_13rem_13rem_2.5rem] @6xl:grid-cols-[minmax(0,1fr)_16rem_16rem_2.5rem]";
 
 /** Ícone do tipo antes do título: classifica a linha sem disputar com ela (o nome do tipo só no hover). */
 const KIND_ICONS: Record<TaskKind, Icon> = {
@@ -212,9 +213,9 @@ export function ResponsibleGroupView({
             {pending && <span className="sr-only"> (a definir)</span>}
           </span>
         </div>
-        <span className={cn(LABEL, "hidden justify-center @5xl:flex")}>Data</span>
-        <span className={cn(LABEL, "hidden justify-center @5xl:flex")}>Origem</span>
-        <span className="hidden bg-muted @5xl:block" aria-hidden />
+        <span className={cn(LABEL, "hidden justify-center @3xl:flex")}>Data</span>
+        <span className={cn(LABEL, "hidden justify-center @3xl:flex")}>Origem</span>
+        <span className="hidden bg-muted @3xl:block" aria-hidden />
       </div>
       <div className="divide-y">{children}</div>
     </section>
@@ -322,14 +323,14 @@ export function TaskRowView({
             </div>
             {single && <div className="ml-auto shrink-0">{grid}</div>}
           </div>
-          {menu && <span className={cn(line, "-mr-1.5 shrink-0 @5xl:hidden")}>{menu}</span>}
+          {menu && <span className={cn(line, "-mr-1.5 shrink-0 @3xl:hidden")}>{menu}</span>}
         </div>
         {/* embaixo da linha do título, na largura toda da ação (também sob a caixa única) */}
         <div className="pl-6">
           {eventContext && <p className="m-0 text-xs text-muted-foreground">{eventContext}</p>}
           {notes && <ClampedNotes text={notes} />}
           {/* estreito: Data e Origem embaixo da ação, com o rótulo */}
-          <p className="m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm @5xl:hidden">
+          <p className="m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm @3xl:hidden">
             <span>
               <span className="text-xs text-muted-foreground uppercase">Data </span>
               {date}
@@ -342,16 +343,16 @@ export function TaskRowView({
         </div>
       </div>
       {/* Data e Origem no alto, na altura da linha do título; sem fio vertical (as colunas fixas já alinham) */}
-      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @5xl:block">
+      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @3xl:block">
         <div className={cn(line, "justify-center")}>{date}</div>
       </div>
-      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @5xl:block">
+      <div className="hidden px-3 py-2.5 text-center text-sm leading-tight @3xl:block">
         <div className={cn(line, "justify-center")}>{origin}</div>
       </div>
-      <div className="hidden py-2.5 @5xl:block">
+      <div className="hidden py-2.5 @3xl:block">
         <div className={cn(line, "justify-center")}>{menu}</div>
       </div>
-      {!single && <div className="@5xl:col-span-4">{grid}</div>}
+      {!single && <div className="@3xl:col-span-4">{grid}</div>}
     </article>
   );
 }

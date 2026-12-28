@@ -4,6 +4,8 @@ import { IconAlertTriangle, IconCalendarQuestion, IconFlag } from "@tabler/icons
 import type { ReactNode } from "react";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
 import { YearSelect } from "@/components/shell/year-select";
+import { permittedReports } from "@/lib/associates/reports";
+import type { AssociatesViewer } from "@/lib/associates/access";
 import { attendanceYearOf, attendanceYears } from "@/lib/associates/attendance";
 
 /** `revisar`, `alerta` e `confirmar` são os avisos que filtram (um por vez, `1` = ligado). */
@@ -24,6 +26,7 @@ const query = (search: AttendanceSearch, changes: Partial<AttendanceSearch>) => 
 /** Cabeçalho comum: abas Jovens | Adultos (mantêm o ano), seletor de ano e relatórios. Os avisos que filtram ficam na barra da grade (`AttendanceSpecials`). */
 export function AttendanceHeader({
   current,
+  member,
   search,
   year,
   today,
@@ -31,6 +34,7 @@ export function AttendanceHeader({
   children,
 }: {
   current: "jovens" | "adultos";
+  member: AssociatesViewer;
   search: AttendanceSearch;
   year: number;
   today: string;
@@ -62,6 +66,7 @@ export function AttendanceHeader({
           />
           {actions}
           <ReportsDialog
+            reports={permittedReports(member)}
             context={{
               "frequencia-jovens": {
                 query: `ano=${year}`,

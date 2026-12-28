@@ -9,7 +9,8 @@ test.afterAll(() => cleanupE2eGroup());
 
 test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ page }) => {
   const member = `user_id = (select id from auth.users where email = ${literal(E2E_ADMIN_EMAIL)})`;
-  const previousRole = psql(`select tasks_role from public.memberships where ${member};`);
+  const own = `permission like 'acoes:%' and permission <> 'acoes:ver' and ${member}`;
+  const previous = psql(`select string_agg(permission, ',') from public.membership_permissions where ${own};`).trim();
   const plan = psql(`
     insert into public.task_plans (group_id, year, title, starts_on)
     select group_id, extract(year from current_date), 'E2E avisos das Ações', date_trunc('year', current_date)::date
@@ -17,7 +18,7 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
     on conflict (group_id, year) do nothing
     returning id;`);
   try {
-    psql(`update public.memberships set tasks_role = 'viewer' where ${member};`);
+    psql(`delete from public.membership_permissions where ${own};`);
     await page.goto("/?avisos=grupo");
     const header = page.getByRole("region", { name: "Ações: próximos prazos" }).locator("header");
     for (const width of [1440, 390]) {
@@ -30,7 +31,8 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
       await expect(page.getByLabel("Dias à frente")).toBeHidden();
     }
   } finally {
-    psql(`update public.memberships set tasks_role = ${literal(previousRole)} where ${member};`);
+    psql(`insert into public.membership_permissions(group_id, user_id, permission)
+      select group_id, user_id, unnest(string_to_array(${literal(previous)}, ',')) from public.memberships where ${member} on conflict do nothing;`);
     if (plan) psql(`delete from public.task_plans where id = ${literal(plan)};`);
   }
 });
@@ -72,7 +74,7 @@ test("Início mostra o que precisa de atenção e um cartão por módulo", async
 test("Resumo do Financeiro mostra o saldo de cada conta e leva aos lançamentos dela", async ({ page }) => {
   await page.goto("/financeiro");
   await expect(page.getByRole("navigation", { name: "Caminho" })).toContainText("Financeiro");
-  const accounts = page.getByRole("region", { name: "Contas" });
+  const accounts = page.getByRole("region", { name: "Onde está o dinheiro" });
   const account = accounts.getByRole("link", { name: new RegExp(`^${E2E_ACCOUNTS[0]} -?R\\$`) });
   await expect(account).toContainText("R$");
   await page.screenshot({ path: process.env.SHOT_FINANCE ?? "test-results/resumo-financeiro.png", fullPage: true });
@@ -503,11 +505,12 @@ test("Início mostra o próximo sábado, o evento no calendário e a frequência
     const card = page.getByRole("region", { name: /^(Próximo sábado|Hoje, sábado)$/ });
     await expect(card.getByRole("link", { name: title })).toBeVisible();
     await expect(card).toContainText("Sede de teste");
-    await expect(card).toContainText(space);
+    await expect(card).not.toContainText(space);
     await expect(card.getByRole("link", { name: /sem resposta/ }).first()).toHaveAttribute("href", "/presenca");
 
     const day = Number(psql(`select extract(day from ${saturday});`));
     const calendar = page.getByRole("region", { name: "Próximas semanas" });
+    await expect(calendar.getByRole("link", { name: "Reservar espaços" })).toHaveAttribute("href", "/espacos");
     await calendar.getByRole("button", { name: new RegExp(`^sábado, ${day} de `) }).click();
     await expect(page.getByRole("dialog").getByRole("link", { name: title })).toBeVisible();
     // a previsão de presença é de cada um: não entra nos lembretes do grupo

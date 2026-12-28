@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@geas/ui";
 import { AppHeader } from "@/components/associates/app-header";
 import { SectionsManager } from "@/components/associates/sections-manager";
@@ -9,11 +10,11 @@ import { pageSession } from "@/lib/server/session";
 export default async function SectionsPage() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  const canEdit = member.associates.canReview;
+  if (!member.can("associados:configurar")) notFound();
   const [catalog, counts, preview] = await Promise.all([
     sections.catalog(member.db, member.groupId),
     sections.activeCounts(member.db, member.groupId),
-    canEdit ? sections.deletePreview(member.db, member.groupId) : Promise.resolve(undefined),
+    sections.deletePreview(member.db, member.groupId),
   ]);
 
   return (
@@ -22,15 +23,11 @@ export default async function SectionsPage() {
       <PageBody width="narrow">
         <PageHeader
           title="Configurações"
-          tabs={<SettingsTabs current="secoes" canReview={member.associates.canReview} />}
+          tabs={<SettingsTabs current="secoes" member={member} />}
           crumbs={settingsCrumbs("secoes")}
-          description={
-            canEdit
-              ? "Seções de cada ramo e as equipes (matilhas, patrulhas) dos ramos que se dividem, com os jovens e os escotistas ativos. Inativas deixam de aparecer nos cadastros, passagens e funções. Excluir transfere tudo o que a seção tem (associados, funções, ações…) para outra do mesmo ramo."
-              : "Seções de cada ramo e as equipes dos ramos que se dividem. Só Editores do Associados alteram."
-          }
+          description="Seções de cada ramo e as equipes (matilhas, patrulhas) dos ramos que se dividem, com os jovens e os escotistas ativos. Inativas deixam de aparecer nos cadastros, passagens e funções. Excluir transfere tudo o que a seção tem (associados, funções, ações…) para outra do mesmo ramo."
         />
-        <SectionsManager {...catalog} counts={counts} canEdit={canEdit} deletePreview={preview} />
+        <SectionsManager {...catalog} counts={counts} canEdit deletePreview={preview} />
       </PageBody>
     </div>
   );

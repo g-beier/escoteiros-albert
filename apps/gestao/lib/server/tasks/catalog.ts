@@ -7,6 +7,7 @@ import {
   DEFAULT_ALERT_PREFS,
   isAreaColor,
   isAreaMembersFrom,
+  isSaturdayPlace,
   type Adult,
   type AlertPrefs,
   type AlertScope,
@@ -15,6 +16,7 @@ import {
   type Organizer,
   type PlanMonth,
   type PlanStatus,
+  type SaturdayPlace,
   type SectionInfo,
   type Space,
   type TaskPlan,
@@ -88,6 +90,20 @@ export async function planMonths(db: Db, planId: string): Promise<PlanMonth[]> {
   }));
 }
 
+/** Onde é a atividade de cada sábado do plano que tem local definido ("2027-02-27" → "extrassede"). */
+export async function saturdayPlaces(db: Db, planId: string): Promise<Record<string, SaturdayPlace>> {
+  const list = await rows<{ saturday: string; place: string }>(
+    db,
+    (sql) => sql`select saturday, place from public.task_plan_saturdays where plan_id = ${planId}`,
+  );
+  return Object.fromEntries(list.flatMap((s) => (isSaturdayPlace(s.place) ? [[s.saturday, s.place]] : [])));
+}
+
+/** Local de um sábado do plano (nulo tira). Só quem planeja o ano. */
+export async function setSaturdayPlace(db: Db, planId: string, day: string, place: SaturdayPlace | null) {
+  await rpc(db, "task_plan_saturday_place_set", { p_plan_id: planId, p_day: day, p_place: place ?? "" });
+}
+
 /** Seção de serviço de cada mês de todos os planos do grupo (para o responsável "Seção de serviço"). */
 export async function serviceMonths(
   db: Db,
@@ -137,14 +153,14 @@ export async function savePlanMonths(
 
 /**
  * Liga ou desliga o supersábado do mês num dia (o evento que começa num sábado). Ligar troca o do mês (um por mês);
- * desligar só tira se o do mês for este dia. Só Editor (`task_plan_month_save`).
+ * desligar só tira se o do mês for este dia. Só quem planeja o ano (`task_plan_month_save`).
  */
 export async function setSuperSaturday(db: Db, planId: string, day: string, on: boolean) {
   await rpc(db, "task_plan_super_saturday_set", { p_plan_id: planId, p_day: day, p_on: on });
 }
 
 /**
- * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só Editor
+ * Troca só a seção de serviço de um mês do plano (nula tira), mantendo o supersábado e a observação do mês. Só quem planeja o ano
  * (`task_plan_month_save`).
  */
 export async function setServiceSection(db: Db, planId: string, month: string, sectionId: string | null) {
@@ -241,12 +257,24 @@ export async function myHomeAlertModules(db: Db, groupId: string): Promise<HomeA
 }
 
 export async function spaces(db: Db, groupId: string): Promise<Space[]> {
-  const list = await rows<{ id: string; name: string; needs_request: boolean; position: number }>(
+  const list = await rows<{
+    id: string;
+    name: string;
+    needs_request: boolean;
+    request_url: string | null;
+    position: number;
+  }>(
     db,
     (sql) =>
-      sql`select id, name, needs_request, position from public.task_spaces where group_id = ${groupId} order by position, name`,
+      sql`select id, name, needs_request, request_url, position from public.task_spaces where group_id = ${groupId} order by position, name`,
   );
-  return list.map((s) => ({ id: s.id, name: s.name, needsRequest: s.needs_request, position: Number(s.position) }));
+  return list.map((s) => ({
+    id: s.id,
+    name: s.name,
+    needsRequest: s.needs_request,
+    requestUrl: s.request_url,
+    position: Number(s.position),
+  }));
 }
 
 /** Seções do grupo (abertas a todo membro), por ramo e nome. */
@@ -323,13 +351,15 @@ export const deleteArea = (db: Db, id: string) => rpc(db, "task_area_delete", { 
 export async function saveSpace(
   db: Db,
   groupId: string,
-  s: { id: string | null; name: string; needsRequest: boolean },
+  /** `requestUrl`: nulo = não muda; vazio = tira o link. */
+  s: { id: string | null; name: string; needsRequest: boolean; requestUrl: string | null },
 ) {
   return rpc(db, "task_space_save", {
     p_group_id: groupId,
     p_id: s.id,
     p_name: s.name,
     p_needs_request: s.needsRequest,
+    p_request_url: s.requestUrl,
   });
 }
 export const deleteSpace = (db: Db, id: string) => rpc(db, "task_space_delete", { p_id: id });

@@ -30,9 +30,12 @@ export function AssociateBulkEdit({
   people,
   catalog,
   children,
+  canLeave,
 }: {
   people: Person[];
   catalog: Catalog;
+  /** Desligar em lote (`canLeaveMany`). */
+  canLeave: boolean;
   children: ReactNode;
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -100,7 +103,7 @@ export function AssociateBulkEdit({
                 </Button>
               )}
               {/* desligar abre o assistente (data, Financeiro, confirmação e remoção dos acessos) */}
-              {selected.length > MAX_LEAVING ? (
+              {!canLeave ? null : selected.length > MAX_LEAVING ? (
                 <Button size="lg" variant="outline" disabled title={`Até ${MAX_LEAVING} por vez`}>
                   <IconLogout2 data-icon="inline-start" aria-hidden /> Desligar (até {MAX_LEAVING})
                 </Button>

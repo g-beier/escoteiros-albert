@@ -12,7 +12,6 @@ import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/se
 import { ListCard, StatCard } from "@geas/ui/components/stat-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@geas/ui/components/table";
 import { DragHandle, DROP_CLASS, useTreeDrag } from "@geas/ui/components/tree-drag";
-import { UsersManager } from "@geas/ui/components/users-manager";
 import { FILL_COLOR_HEX } from "@geas/ui/lib/fill-colors";
 import { personBar } from "@geas/ui/lib/person-bar";
 import type { ActionResult } from "@geas/ui/lib/use-action-toast";
@@ -215,32 +214,6 @@ function Reorder() {
 }
 
 const done = async (): Promise<ActionResult> => ({ success: "Só um exemplo: nada foi salvo." });
-const Users = () => (
-  <UsersManager
-    currentUserId="1"
-    adminOf={["finance", "tasks"]}
-    linksAssociates={false}
-    associates={[]}
-    actions={{ invite: done, save: done, remove: done }}
-    users={[
-      {
-        userId: "1",
-        email: "ana@example.org",
-        signedIn: true,
-        associateId: null,
-        roles: { finance: "admin", inventory: "viewer", associates: "editor", tasks: "admin" },
-      },
-      {
-        userId: "2",
-        email: "caio@example.org",
-        signedIn: false,
-        associateId: null,
-        roles: { finance: "none", inventory: "contributor", associates: "none", tasks: "viewer" },
-      },
-    ]}
-  />
-);
-
 export const LISTS: Demo[] = [
   { title: "Barra de filtros", of: ["filter-bar", "filter-chips", "attention-link"], wide: true, Example: Filters },
   { title: "Tabela com cor da pessoa", of: ["table", "section-card"], Example: ListTable },
@@ -248,5 +221,4 @@ export const LISTS: Demo[] = [
   { title: "Selos", of: ["badge"], Example: Badges },
   { title: "Para revisar e observação", of: ["review-dot", "note-mark"], Example: ReviewCells },
   { title: "Ordenar arrastando", of: ["tree-drag"], Example: Reorder },
-  { title: "Usuários e papéis", of: ["users-manager"], wide: true, Example: Users },
 ];

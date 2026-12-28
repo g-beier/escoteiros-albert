@@ -8,12 +8,14 @@ import { MonthReport } from "@/components/tasks/reports/month-report";
 import { ProgramReport } from "@/components/tasks/reports/program-report";
 import { errorResponse } from "@/lib/finance/export/route-helpers";
 import * as catalog from "@/lib/server/tasks/catalog";
+import * as eventsData from "@/lib/server/tasks/events";
 import { tasksContext, type TasksContext } from "@/lib/server/tasks/context";
 import * as tasksData from "@/lib/server/tasks/tasks";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
 import { tasksReaderOrError, type Member } from "@/lib/server/session";
 import { monthTitle, monthSlug, parseMonthSlug } from "@/lib/tasks/dates";
-import { originsLabel, responsiblesLabel, sectionFill } from "@/lib/tasks/labels";
+import { saturdaysNearHolidays } from "@/lib/tasks/holidays";
+import { sectionFill } from "@/lib/tasks/labels";
 import { monthBlocks, trainingGroup } from "@/lib/tasks/monthly";
 import { defaultMonth, indexChecks, taskState } from "@/lib/tasks/periods";
 import {
@@ -89,24 +91,26 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
   programa: async ({ member, ctx, params, issuedOn }, plan) => {
     const period = params.get("periodo");
     const halves = period === "1s" ? [1 as const] : period === "2s" ? [2 as const] : [1 as const, 2 as const];
-    const [tasks, months, checks] = await Promise.all([
+    const [tasks, months, checks, places, holidays] = await Promise.all([
       tasksData.list(member.db, member.groupId, { planId: plan.id }),
       catalog.planMonths(member.db, plan.id),
       tasksData.checks(member.db, member.groupId, { planId: plan.id }),
+      catalog.saturdayPlaces(member.db, plan.id),
+      eventsData.holidays(member.db, member.groupId, `${plan.year - 1}-01-01`, `${plan.year + 1}-01-07`),
     ]);
     const index = indexChecks(checks);
     const pages = halves.map((half) => {
       const columns = timelineColumns(plan, half);
-      const { notes, marks } = monthNotes({
+      const notes = monthNotes({
         months: monthSpans(columns).map((m) => m.month),
         events: ctx.events,
         tasks,
         today: ctx.today,
-        label: (t) => ({
-          responsible: responsiblesLabel(t.responsibles),
-          origin: originsLabel(t.origins.filter((o) => o.kind === "indicador")),
-        }),
-        done: (t) => taskState(t, index, plan, ctx.today) === "feita",
+        state: (t) => taskState(t, index, plan, ctx.today),
+        branchOf: ctx.branchOf,
+        service: ctx.service,
+        // o PDF não tem o cartão do evento: os indicadores vão no rodapé do mês
+        eventReferences: true,
       });
       return {
         label: `${half}º semestre`,
@@ -118,8 +122,9 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           events: ctx.events,
           tasks,
           today: ctx.today,
-          marks,
           branchOf: ctx.branchOf,
+          service: ctx.service,
+          wideNames: true,
         }),
       };
     });
@@ -136,6 +141,8 @@ const BUILDERS: Record<TaskReportSlug, (input: Input, plan: Plan) => Promise<Bui
           pages={pages}
           today={ctx.today}
           months={months}
+          places={places}
+          holidays={saturdaysNearHolidays(holidays)}
           sectionFills={Object.fromEntries(ctx.sections.map((s) => [s.id, sectionFill(ctx.branchOf(s.id))]))}
           sectionNames={Object.fromEntries(ctx.sections.map((s) => [s.id, s.name]))}
           legend={legend}

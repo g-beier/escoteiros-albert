@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, calendarDays, monthRange, monthsLabel, saturdays, shortRange } from "@/lib/tasks/dates";
+import { addMonths, fromToday, longDates, monthRange, monthsLabel, saturdays, shortRange } from "@/lib/tasks/dates";
 import { joinPt, originsLabel, parseOrigins, sectionFill, serviceResolver } from "@/lib/tasks/labels";
 import { AREA_COLOR_FILL, type TaskCheck, type TaskPlan, type TaskRow } from "@/lib/tasks/model";
 import { cellText, monthBlocks, monthCard, monthsWithActions } from "@/lib/tasks/monthly";
@@ -51,9 +51,23 @@ describe("datas", () => {
     expect(shortRange("2027-01-28", "2027-02-12")).toBe("28.1-12.2");
     expect(shortRange("2026-11-30", null, 2027)).toBe("30.11.26");
     expect(shortRange("2027-04-04")).toBe("4.4");
-    expect(calendarDays("2027-05-01")).toBe(""); // sábado
-    expect(calendarDays("2027-12-26")).toBe("26");
-    expect(calendarDays("2027-12-30", "2028-01-02")).toBe("30.12-2.1");
+  });
+  it("datas por extenso no cartão do evento", () => {
+    const one = (startsOn: string, endsOn: string | null = null) => ({ startsOn, endsOn });
+    expect(longDates([one("2027-02-20")], 2027)).toBe("Sábado, 20 de fevereiro");
+    expect(longDates([one("2026-12-12")], 2027)).toBe("Sábado, 12 de dezembro de 2026");
+    expect(longDates([one("2027-05-01", "2027-05-02")], 2027)).toBe("1º e 2 de maio");
+    expect(longDates([one("2027-01-25", "2027-01-29")], 2027)).toBe("25 a 29 de janeiro");
+    expect(longDates([one("2027-03-18", "2027-04-09")], 2027)).toBe("18 de março a 9 de abril");
+    expect(longDates([one("2027-03-13"), one("2027-03-20")], 2027)).toBe("13 ou 20 de março");
+    expect(longDates([one("2027-04-29"), one("2027-05-06")], 2027)).toBe("29 de abril ou 6 de maio");
+  });
+  it("distância até o evento", () => {
+    const from = (start: string, end?: string) => fromToday("2027-03-10", start, end);
+    expect(from("2027-03-01")).toBe("já passou");
+    expect(from("2027-03-01", "2027-03-10")).toBe("em andamento");
+    expect([from("2027-03-10"), from("2027-03-11"), from("2027-03-23")]).toEqual(["hoje", "amanhã", "em 13 dias"]);
+    expect(from("2027-03-31")).toBe("em 3 semanas");
   });
   it("lista os sábados do ano", () => {
     const days = saturdays(2026);
@@ -578,31 +592,5 @@ describe("mês padrão", () => {
     expect(defaultMonth(plan, "2026-10-05")).toBe("2026-11-01");
     expect(defaultMonth(plan, "2027-03-05")).toBe("2027-03-01");
     expect(defaultMonth(plan, "2028-01-05")).toBe("2027-12-01");
-  });
-});
-
-describe("reservas", async () => {
-  const { bookingDays, overlaps } = await import("@/lib/tasks/bookings");
-  it("mostra sábados, dias de evento e dias reservados", () => {
-    const days = bookingDays(
-      "2027-05-01",
-      [{ startsOn: "2027-05-13", endsOn: "2027-05-14" }],
-      [{ bookedOn: "2027-05-20" }],
-    );
-    expect(days).toEqual([
-      "2027-05-01",
-      "2027-05-08",
-      "2027-05-13",
-      "2027-05-14",
-      "2027-05-15",
-      "2027-05-20",
-      "2027-05-22",
-      "2027-05-29",
-    ]);
-  });
-  it("horário encostado não sobrepõe; dia todo sobrepõe tudo", () => {
-    expect(overlaps({ startsAt: "14:30", endsAt: "15:45" }, { startsAt: "15:45", endsAt: "16:30" })).toBe(false);
-    expect(overlaps({ startsAt: "14:30", endsAt: "15:45" }, { startsAt: "15:00", endsAt: "16:30" })).toBe(true);
-    expect(overlaps({ startsAt: null, endsAt: null }, { startsAt: "15:00", endsAt: "16:30" })).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { ColorLegend, LINE, PENDING_RED as PENDING, THICK } from "@/components/reports/blocks";
 import { contentWidth, MM, ReportDocument } from "@/components/reports/report-document";
 import { monthName } from "@/lib/tasks/dates";
-import { AREA_COLOR_FILL, type PlanMonth } from "@/lib/tasks/model";
+import { AREA_COLOR_FILL, SATURDAY_PLACE_LABELS, type PlanMonth, type SaturdayPlace } from "@/lib/tasks/model";
 import {
   monthBands,
   monthSpans,
@@ -14,11 +14,22 @@ import {
 } from "@/lib/tasks/timeline";
 
 // Linha do tempo do Programa de Grupo em PDF (aba Datas): A3 paisagem, uma página por semestre; colunas = sábados,
-// faixa de seção de serviço, um bloco por órgão com os eventos em faixas e a preparação antes deles (tracejada).
+// local e seção de serviço em cima, um bloco por órgão com os eventos em linhas e a preparação desbotada antes deles.
 
 const LABEL_W = 34 * MM;
 const LANE_H = 6 * MM;
 const HEAD_H = 5 * MM;
+
+/** Sábado perto de feriado, como na tela (`--holiday` e `--holiday-bridge`). */
+const HOLIDAY = "#C6C6CB";
+const HOLIDAY_BRIDGE = "#E7E7EA";
+
+/** Grade suave sob os eventos, como a de uma planilha: semanas e linhas claras, divisa de mês mais forte. */
+const GRID = "#D4D4DA";
+const GRID_MONTH = "#8A8A94";
+const GRID_W = 0.5;
+
+type Holidays = Map<string, { bridge: boolean; names: string[] }>;
 
 const styles = StyleSheet.create({
   grid: { borderTopWidth: LINE, borderLeftWidth: LINE, borderColor: "#000" },
@@ -41,7 +52,11 @@ const styles = StyleSheet.create({
   },
   headText: { fontSize: 7.5, fontWeight: 700, textTransform: "uppercase" },
   dayText: { fontSize: 7 },
+  placeText: { fontSize: 5.8 },
   lanes: { position: "relative", borderRightWidth: LINE, borderBottomWidth: LINE, borderColor: "#000" },
+  gridWeek: { position: "absolute", top: 0, bottom: 0, width: GRID_W, backgroundColor: GRID },
+  gridMonth: { position: "absolute", top: 0, bottom: 0, width: LINE, backgroundColor: GRID_MONTH },
+  gridLane: { position: "absolute", left: 0, right: 0, height: GRID_W, backgroundColor: GRID },
   bar: {
     position: "absolute",
     height: LANE_H - 1.2 * MM,
@@ -51,8 +66,11 @@ const styles = StyleSheet.create({
   },
   barText: { fontSize: 6.8, fontWeight: 700 },
   prepText: { fontSize: 6.3 },
-  noteText: { fontSize: 6.5, marginBottom: 0.6 * MM },
-  mark: { position: "absolute", fontSize: 8, fontWeight: 700, color: "#E00000" },
+  // data a definir: vermelho numa etiqueta branca
+  undecided: { color: PENDING, backgroundColor: "#FFFFFF" },
+  // ação do mês: célula na cor de quem responde, como na tela
+  note: { alignSelf: "stretch", borderRadius: 1.2, marginBottom: 0.6 * MM, padding: 0.6 * MM },
+  noteText: { fontSize: 6.5 },
 });
 
 export type ProgramPage = {
@@ -65,6 +83,8 @@ export type ProgramPage = {
 function Page({
   page,
   months,
+  places,
+  holidays,
   width,
   sectionFill,
   sectionName,
@@ -72,6 +92,8 @@ function Page({
 }: {
   page: ProgramPage;
   months: PlanMonth[];
+  places: Record<string, SaturdayPlace>;
+  holidays: Holidays;
   width: number;
   today: string;
   sectionFill: (id: string) => string;
@@ -79,6 +101,7 @@ function Page({
 }) {
   const colW = (width - LABEL_W - LINE) / page.columns.length;
   const spans = monthSpans(page.columns);
+  const monthStarts = new Set(spans.map((s) => s.start));
   const bands = monthBands(page.columns, months);
   const supers = superSaturdays(page.rows, months, page.columns);
   return (
@@ -99,33 +122,34 @@ function Page({
         <View style={styles.label}>
           <Text style={styles.labelText}>Sábados</Text>
         </View>
-        {page.columns.map((c, i) => (
-          <View
-            key={c.saturday}
-            style={[
-              styles.cell,
-              { width: colW },
-              // supersábado: negrito, fundo cinza e moldura grossa
-              supers.has(i) ? { backgroundColor: "#D9D9D9" } : {},
-            ]}
-          >
-            {/* moldura por cima: uma borda grossa na própria célula espremeria o número */}
-            {supers.has(i) && (
-              <View
-                style={{
-                  position: "absolute",
-                  top: -0.5,
-                  left: -0.5,
-                  right: -0.5,
-                  bottom: -0.5,
-                  borderWidth: 1.4,
-                  borderColor: "#000",
-                }}
-              />
-            )}
-            <Text style={[styles.dayText, supers.has(i) ? { fontWeight: 700 } : {}]}>
-              {Number(c.saturday.slice(8, 10))}
-            </Text>
+        {page.columns.map((c, i) => {
+          const near = holidays.get(c.saturday);
+          return (
+            <View
+              key={c.saturday}
+              style={[
+                styles.cell,
+                { width: colW },
+                near ? { backgroundColor: near.bridge ? HOLIDAY_BRIDGE : HOLIDAY } : {},
+              ]}
+            >
+              <Text style={[styles.dayText, supers.has(i) ? { fontWeight: 700 } : {}]}>
+                {Number(c.saturday.slice(8, 10))}
+                {supers.has(i) ? "*" : ""}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={[styles.row, { height: HEAD_H - 1 * MM }]}>
+        <View style={styles.label}>
+          <Text style={styles.labelText}>Local</Text>
+        </View>
+        {page.columns.map((c) => (
+          <View key={c.saturday} style={[styles.cell, { width: colW }]}>
+            {places[c.saturday] ? (
+              <Text style={styles.placeText}>{SATURDAY_PLACE_LABELS[places[c.saturday]]}</Text>
+            ) : null}
           </View>
         ))}
       </View>
@@ -157,146 +181,95 @@ function Page({
               <Text style={styles.labelText}>{row.organizer.name}</Text>
             </View>
             <View style={[styles.lanes, { width: colW * page.columns.length, height: lanes * LANE_H }]}>
+              {/* antes dos eventos: a faixa da preparação é translúcida e deixa a grade aparecer */}
+              {Array.from({ length: lanes - 1 }, (_, i) => (
+                <View key={`l${i}`} style={[styles.gridLane, { top: (i + 1) * LANE_H - GRID_W / 2 }]} />
+              ))}
+              {page.columns.slice(1).map((c, i) => {
+                // alinhada com a borda direita da célula do cabeçalho
+                const x = (i + 1) * colW - LINE;
+                return monthStarts.has(i + 1) ? (
+                  <View key={c.saturday} style={[styles.gridMonth, { left: x }]} />
+                ) : (
+                  <View key={c.saturday} style={[styles.gridWeek, { left: x + (LINE - GRID_W) / 2 }]} />
+                );
+              })}
               {row.lanes.flatMap((lane, li) =>
                 lane.flatMap((item) => {
-                  const fill = item.fill;
                   const top = li * LANE_H + 0.6 * MM;
+                  // a definir: só o campo em vermelho (a data numa etiqueta branca; o responsável no texto da faixa)
+                  const undecided = item.pending.includes("data") ? styles.undecided : {};
+                  const box = (from: number, to: number) => ({
+                    top,
+                    left: from * colW + 0.4,
+                    width: (to - from + 1) * colW - 0.8,
+                  });
                   const parts = [];
-                  // barra clara da preparação (quem prepara) com o bloco do evento sobreposto no fim (só as semanas do
-                  // evento)
-                  // não pintado (Datas especiais; outro órgão sem inscritos): só o texto na data
-                  const hasPrep = item.painted && item.prepLabel !== null && item.prepStartsOn !== null;
-                  // a definir: só o campo em vermelho (data = os dias e o contorno do bloco; responsável = quem prepara)
-                  const pendingDate = item.pending.includes("data");
-                  const pendingPrep = item.pending.includes("responsavel");
-                  if (hasPrep)
+                  // faixa clara da preparação, até o evento (o bloco vai por cima no fim)
+                  if (item.hasPrep)
                     parts.push(
                       <View
                         key={`${item.id}-p`}
-                        style={[
-                          styles.bar,
-                          {
-                            top,
-                            left: item.from * colW + 0.4,
-                            width: (item.end - item.from + 1) * colW - 0.8,
-                            backgroundColor: `${fill}66`,
-                            borderRadius: 2,
-                          },
-                        ]}
+                        style={[styles.bar, box(item.from, item.start), { backgroundColor: `${item.fill}5C` }]}
                       >
                         {item.blockStart > item.from ? (
-                          <Text style={[styles.prepText, pendingPrep ? { color: PENDING, fontWeight: 700 } : {}]}>
+                          <Text
+                            style={[
+                              styles.prepText,
+                              item.pending.includes("responsavel") ? { color: PENDING, fontWeight: 700 } : {},
+                            ]}
+                          >
                             {item.prepLabel ?? ""}
                           </Text>
                         ) : null}
                       </View>,
                     );
-                  const inset = hasPrep ? 0.6 : 0;
+                  // não pintado (Datas especiais; outro órgão sem inscritos): só o texto na data
                   if (item.painted)
-                    parts.push(
+                    for (const start of [item.start, ...item.partSpans.map((part) => part.start)])
+                      parts.push(
+                        <View
+                          key={`${item.id}-e${start}`}
+                          style={[styles.bar, box(start, start), { backgroundColor: item.fill }]}
+                        />,
+                      );
+                  // o nome fica alinhado na data; se não cabe na semana, avança para a esquerda por cima da preparação
+                  const struck = item.struck ? { textDecoration: "line-through" as const, opacity: 0.6 } : {};
+                  parts.push(
+                    <View
+                      key={`${item.id}-n`}
+                      style={[styles.bar, box(item.blockStart, item.start), { alignItems: "flex-end" }]}
+                    >
+                      <Text style={[styles.barText, struck]}>
+                        {item.registrationLabel ? (
+                          <Text style={{ fontWeight: 400 }}>{item.registrationLabel} · </Text>
+                        ) : null}
+                        <Text style={undecided}>{item.days}</Text> – {item.name}
+                      </Text>
+                    </View>,
+                    ...item.partSpans.map((part) => (
                       <View
-                        key={`${item.id}-e`}
-                        style={[
-                          styles.bar,
-                          {
-                            top: top + inset,
-                            height: LANE_H - 1.2 * MM - 2 * inset,
-                            left: item.start * colW + 0.4,
-                            width: (item.mainEnd - item.start + 1) * colW - 0.8 - inset,
-                            backgroundColor: fill,
-                            borderRadius: 1.6,
-                            borderWidth: pendingDate ? 1.2 : 0,
-                            borderColor: PENDING,
-                            borderStyle: pendingDate ? "dashed" : "solid",
-                            alignItems: "flex-end",
-                          },
-                        ]}
-                      ></View>,
-                    );
-                  // texto da parte (sobre a duração pintada): dias e nome, na coluna dela, avança para a esquerda até a anterior
-                  item.partSpans.forEach((part) => {
-                    const textStart = part.textStart;
-                    parts.push(
-                      <View
-                        key={`${item.id}-ptt${part.start}`}
-                        style={[
-                          styles.bar,
-                          {
-                            top,
-                            left: textStart * colW + 0.4,
-                            width: (part.end - textStart + 1) * colW - 0.8 - inset,
-                            alignItems: "flex-end",
-                          },
-                        ]}
+                        key={`${item.id}-t${part.start}`}
+                        style={[styles.bar, box(part.textStart, part.start), { alignItems: "flex-end" }]}
                       >
-                        <Text style={styles.barText}>
-                          <Text style={pendingDate ? { color: PENDING } : {}}>{part.days}</Text>
-                          {part.label.slice(part.days.length)}
+                        <Text style={[styles.barText, struck]}>
+                          <Text style={undecided}>{part.days}</Text> – {item.name}
                         </Text>
-                      </View>,
-                    );
-                  });
-                  for (const alt of item.alternativeSpans)
-                    parts.push(
+                      </View>
+                    )),
+                    ...item.alternativeSpans.map((alt) => (
                       <View
                         key={`${item.id}-a${alt.start}`}
                         style={[
                           styles.bar,
-                          {
-                            top: top + inset,
-                            height: LANE_H - 1.2 * MM - 2 * inset,
-                            left: alt.start * colW + 0.4,
-                            width: (alt.end - alt.start + 1) * colW - 0.8 - inset,
-                            borderRadius: 1.6,
-                            borderWidth: 1.2,
-                            borderColor: PENDING,
-                            borderStyle: "dashed",
-                            alignItems: "flex-end",
-                          },
+                          box(alt.start, alt.start),
+                          { alignItems: "flex-end", backgroundColor: item.painted ? `${item.fill}5C` : undefined },
                         ]}
                       >
-                        {/* coluna estreita: só os dias; o contorno tracejado já diz que é alternativa */}
-                        <Text style={[styles.barText, { color: PENDING }]}>{alt.days.replace(/^ou /, "")}</Text>
-                      </View>,
-                    );
-                  // nome alinhado na data; se não cabe no bloco, avança para a esquerda por cima da preparação
-                  parts.push(
-                    <View
-                      key={`${item.id}-n`}
-                      style={[
-                        styles.bar,
-                        {
-                          top,
-                          left: item.blockStart * colW + 0.4,
-                          width: (item.start - item.blockStart + 1) * colW - 0.8 - inset,
-                          alignItems: "flex-end",
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[styles.barText, item.struck ? { textDecoration: "line-through", opacity: 0.6 } : {}]}
-                      >
-                        {pendingDate && item.days ? (
-                          <>
-                            <Text style={{ color: PENDING }}>{item.days}</Text>
-                            {item.label.slice(item.days.length)}
-                          </>
-                        ) : (
-                          item.label
-                        )}
-                        {item.mark ? ` ${item.mark}` : ""}
-                      </Text>
-                    </View>,
+                        <Text style={[styles.barText, styles.undecided]}>{alt.days}</Text>
+                      </View>
+                    )),
                   );
-                  if (item.registration !== null)
-                    parts.push(
-                      <Text
-                        key={`${item.id}-r`}
-                        style={[styles.mark, { top: li * LANE_H, left: item.registration * colW + colW - 2.2 * MM }]}
-                      >
-                        !
-                      </Text>,
-                    );
                   return parts;
                 }),
               )}
@@ -318,20 +291,22 @@ function Page({
               ]}
             >
               {(page.notes.get(s.month) ?? []).map((n, i) => (
-                <Text
-                  key={i}
-                  style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}
-                >
-                  {n.mark ? `${n.mark} ` : ""}
-                  {n.title}
-                  {n.origin ? ` ${n.origin}` : ""}
-                  {n.responsible ? " Resp.: " : ""}
-                  {n.responsible ? (
-                    <Text style={n.pending.includes("responsavel") ? { color: PENDING, fontWeight: 700 } : {}}>
-                      {n.responsible}
+                <View key={i} style={[styles.note, { backgroundColor: n.struck ? `${n.fill}5C` : n.fill }]}>
+                  <Text style={[styles.noteText, n.struck ? { textDecoration: "line-through", color: "#5F6170" } : {}]}>
+                    <Text style={{ fontWeight: 700 }}>
+                      {n.eventDays ? `${n.eventDays} – ` : ""}
+                      {n.title}
                     </Text>
-                  ) : null}
-                </Text>
+                    {n.late ? <Text style={[styles.undecided, { fontWeight: 700 }]}> Atrasada </Text> : null}
+                    {n.origin ? ` ${n.origin}` : ""}
+                    {n.responsible ? " Resp.: " : ""}
+                    {n.responsible ? (
+                      <Text style={n.pending.includes("responsavel") ? [styles.undecided, { fontWeight: 700 }] : {}}>
+                        {n.responsible}
+                      </Text>
+                    ) : null}
+                  </Text>
+                </View>
               ))}
             </View>
           ))}
@@ -347,6 +322,8 @@ export function ProgramReport({
   issuedOn,
   pages,
   months,
+  places,
+  holidays,
   sectionFills,
   sectionNames,
   legend,
@@ -358,6 +335,8 @@ export function ProgramReport({
   issuedOn: string;
   pages: ProgramPage[];
   months: PlanMonth[];
+  places: Record<string, SaturdayPlace>;
+  holidays: Holidays;
   /** Cor e nome por id de seção: mapas (não funções), para o PDF poder ser gerado na worker (lib/server/reports.ts). */
   sectionFills: Record<string, string>;
   sectionNames: Record<string, string>;
@@ -379,15 +358,18 @@ export function ProgramReport({
           <Page
             page={page}
             months={months}
+            places={places}
+            holidays={holidays}
             width={width}
             sectionFill={sectionFill}
             sectionName={sectionName}
             today={today}
           />
           <Text style={{ fontSize: 8, marginTop: 2 * MM, color: "#5F6170" }}>
-            Barra clara = preparação (quem prepara), com o evento no fim · o evento fica na semana do início (o fim vai
-            no nome) · curso com partes (EAD e presencial) = um bloco por parte · ! = fim das inscrições · sábado em
-            negrito com moldura = supersábado · vermelho tracejado = a definir · uma coluna por semana (sábado no topo)
+            Uma coluna por semana, com o sábado no topo · faixa clara = preparação e responsáveis, com o evento no fim ·
+            o evento fica na semana em que começa · curso com partes = um bloco por parte · 20* = supersábado · sábado
+            em cinza = feriado próximo · vermelho = a definir · ações do mês na cor do responsável, riscadas quando
+            feitas
           </Text>
         </View>
       ))}

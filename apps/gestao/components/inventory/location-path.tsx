@@ -1,26 +1,24 @@
 import { cn } from "@geas/ui/lib/utils";
 
 /**
- * Caminho de divisão numa linha ("Diretoria › Armário › Outros"): sem espaço, as reticências comem o começo do caminho e a
- * última divisão (a que diz onde está) só encolhe depois; o caminho inteiro fica no `title`.
+ * Caminho de divisão ("Diretoria › Armário › Outros"), com a última, a que diz onde está, em destaque. Sem espaço, quebra
+ * linha em vez de cortar: reticências no meio do caminho escondem divisões e abrem um vão antes do "›".
  */
 export function LocationPath({ path, className }: { path: string; className?: string }) {
-  const cut = path.lastIndexOf(" › ");
-  const head = cut >= 0 ? path.slice(0, cut + 3) : "";
-  const leaf = cut >= 0 ? path.slice(cut + 3) : path;
+  const cut = path.lastIndexOf(" › ") + 3;
   return (
-    <span className={cn("flex min-w-0 whitespace-nowrap", className)} title={path}>
-      {head && <span className="min-w-0 shrink-[999] truncate text-muted-foreground">{head}</span>}
-      <span className="min-w-0 truncate">{leaf}</span>
+    <span className={cn("min-w-0 [overflow-wrap:anywhere] whitespace-normal", className)}>
+      {cut > 2 && <span className="text-muted-foreground">{path.slice(0, cut)}</span>}
+      {path.slice(cut > 2 ? cut : 0)}
     </span>
   );
 }
 
-/** Data e hora de um registro: "18/12/2026 14:32", a hora mais discreta. */
-export function When({ date, time }: { date: string; time: string }) {
+/** Data e hora de um registro: "18/12/2026 14:32", a hora mais discreta; `stacked` a põe embaixo. */
+export function When({ date, time, stacked = false }: { date: string; time: string; stacked?: boolean }) {
   return (
     <span className="num whitespace-nowrap">
-      {date} <span className="text-muted-foreground">{time}</span>
+      {date} <span className={cn("text-muted-foreground", stacked && "block text-xs")}>{time}</span>
     </span>
   );
 }

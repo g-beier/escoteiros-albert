@@ -62,7 +62,7 @@ As instruções **Como remover** e o link **Abrir** de cada item são definidos 
 
 ## Excluir um cadastro
 
-A exclusão é para cadastro errado ou em duplicidade, não para quem saiu do grupo. Só o Editor exclui, e o motivo é obrigatório, com até 200 caracteres.
+A exclusão é para cadastro errado ou em duplicidade, não para quem saiu do grupo. Só exclui quem tem essa permissão, e o motivo é obrigatório, com até 200 caracteres.
 
 - O cadastro some das telas na hora e fica 60 dias em quarentena. Até lá, pode ser restaurado em [**Configurações › Excluídos**](/associados/configuracoes/excluidos).
 - Depois dos 60 dias, é apagado de vez, com funções, controle e Vida escoteira, e com os familiares que ficarem sem jovem.
@@ -70,16 +70,21 @@ A exclusão é para cadastro errado ou em duplicidade, não para quem saiu do gr
 
 ## Quem pode fazer o quê
 
-| Ação | Consulta | Colaborador | Editor e Administrador |
-| --- | --- | --- | --- |
-| Ver cadastros e histórico | Sim | Sim | Sim |
-| Cadastrar e editar | Não | Sim, fica **para revisar** | Sim |
-| Funções e familiares | Não | Sim | Sim |
-| Passagem e reingresso | Não | Sim | Sim |
-| Desligar uma pessoa | Não | Sim | Sim |
-| Desligar várias, alterar seção ou equipe em lote | Não | Não | Sim |
-| Marcar acessos como removidos | Não | Não | Sim |
-| Revisar cadastros | Não | Não | Sim |
-| Excluir e restaurar | Não | Não | Sim |
+Cada pessoa tem as próprias permissões, ajustadas em **Usuários**.
+
+| Ação | Permissão |
+| --- | --- |
+| Ver nome, ramo, seção, equipe e função | Ver a lista |
+| Ver a ficha: datas, familiares, observações e histórico | Ver as fichas |
+| Ver só os jovens das seções em que é escotista | Ver a própria seção |
+| Cadastrar, editar, funções e familiares | Cadastrar e mudar |
+| Passagem, desligamento e reingresso | Movimentar |
+| Inscrever jovem e efetivar o registro | Inscrever |
+| Revisar cadastros, alterar seção ou equipe em lote | Revisar cadastros |
+| Desligar várias pessoas de uma vez | Movimentar e Revisar cadastros |
+| Marcar acessos como removidos | Marcar o Controle de dados |
+| Excluir e restaurar | Excluir cadastros |
+
+O que grava quem não revisa cadastros já vale e fica **para revisar**.
 
 Os guias de tarefa: [cadastrar](como-cadastrar-um-associado.md), [corrigir a divisão](como-corrigir-ramo-secao-ou-equipe.md), [registrar uma passagem](como-registrar-uma-passagem.md), [desligar](como-desligar-um-associado.md), [remover os acessos](como-remover-os-acessos-de-quem-saiu.md) e [reingressar](como-reingressar-um-associado.md).

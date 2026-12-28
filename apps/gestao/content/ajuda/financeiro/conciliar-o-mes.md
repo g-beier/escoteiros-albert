@@ -2,10 +2,10 @@
 title: Importar e conciliar o extrato do mês
 summary: Trazer o extrato OFX do banco e ligar cada linha ao lançamento, até o mês fechar com o saldo do banco.
 module: financeiro
-owner: Tesouraria (Editor ou Administrador do Financeiro)
+owner: Tesouraria (quem concilia o extrato)
 execution: Uma vez por mês, por conta bancária, depois que o banco fecha o mês
 updated: 2026-12-18
-order: 3
+order: 4
 ---
 
 ## Objetivo
@@ -15,7 +15,7 @@ mesmo do extrato. Quando a tela diz **O período fecha com o extrato**, o mês d
 
 ## O que precisa
 
-- Acesso ao Financeiro como Editor ou Administrador.
+- Permissão de conciliar o extrato.
 - O extrato do mês em **OFX**. No site ou aplicativo do banco, procure “Exportar extrato” e escolha OFX (às vezes
   aparece como Money ou Quicken).
 - Na primeira vez de cada conta: o saldo da conta no dia anterior ao primeiro extrato, para cadastrar em
@@ -36,6 +36,8 @@ mesmo do extrato. Quando a tela diz **O período fecha com o extrato**, o mês d
    - Se o Gestão avisar que **o arquivo parece ser de outro banco**, confira se escolheu a conta certa.
 4. No rodapé, confira a frase “Entram N linhas em …” e clique em **Importar N linhas**.
 
+![Conferência de um extrato com duas linhas novas e duas já importadas.](imagens/extrato-conferencia.webp "Duas linhas entram e duas são puladas. O saldo encaixa com o da conta.")
+
 Depois de importar, a tela abre a conciliação no período do arquivo.
 
 ### 2. Conciliar
@@ -53,6 +55,8 @@ Depois de importar, a tela abre a conciliação no período do arquivo.
      repetida)? No **⋯** da linha, **Ignorar…**.
    - O lançamento não passa pelo banco (dinheiro, por exemplo)? No **⋯** dele, **Não passa pelo banco**.
 4. Lançamentos **Sem conta (A definir)** podem ser vinculados a qualquer conta: ao vincular, passam para ela.
+
+![Conciliação do mês, com a situação do período, as sugestões e o que sobrou em duas colunas.](imagens/extrato-conciliar.webp "1. Quanto falta para fechar. 2. Aceita os pares do mesmo dia. 3. Linha do extrato sem lançamento; use Criar lançamento.")
 
 ### 3. Fechar o mês
 

@@ -10,10 +10,6 @@
   --geas-font: var(--font-outfit, Outfit), "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-.geas-brand[data-theme="dark"] {
-  --geas-brand-line: color-mix(in srgb, var(--paper) 30%, var(--ink));
-}
-
 .geas-brand__logo {
   display: flex;
   align-items: center;
@@ -74,9 +70,6 @@ button.geas-brand__static:hover,
 }
 .geas-brand__apps[data-open] .geas-brand__static svg {
   transform: rotate(180deg);
-}
-.geas-brand[data-theme="dark"] .geas-brand__static {
-  color: var(--paper);
 }
 .geas-brand__menu {
   position: absolute;
@@ -143,180 +136,6 @@ button.geas-brand__static:hover,
     padding: 0 6px;
     font-size: 12px;
     letter-spacing: 0.12em;
-  }
-}
-
-/* Login: fundo claro com as formas da marca de um lado, painel no cinza dos textos do outro. */
-.geas-login {
-  display: grid;
-  min-height: 100vh;
-  grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
-  font-family: var(--geas-font);
-  background: var(--paper);
-  color: var(--ink);
-}
-.geas-login__story {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: 56px;
-}
-.geas-login__story::before {
-  content: "";
-  position: absolute;
-  top: 20%;
-  right: -44px;
-  width: 88px;
-  height: 88px;
-  background: var(--purple);
-}
-.geas-login__story::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 260px;
-  height: 260px;
-  border-radius: 100% 0 0 0;
-  background: var(--green);
-}
-.geas-login__copy {
-  position: relative;
-  z-index: 1;
-  max-width: 620px;
-}
-.geas-login__eyebrow,
-.geas-login__card-eyebrow {
-  color: var(--gray);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-.geas-login__copy h1 {
-  max-width: 650px;
-  margin: 9px 0 12px;
-  font-size: clamp(46px, 6vw, 76px);
-  font-weight: 750;
-  line-height: 0.98;
-  letter-spacing: -0.055em;
-}
-.geas-login__copy p {
-  max-width: 480px;
-  margin: 0;
-  color: var(--gray);
-  line-height: 1.6;
-}
-.geas-login__story small {
-  position: relative;
-  z-index: 1;
-  color: var(--gray);
-}
-.geas-login__panel {
-  display: grid;
-  place-items: center;
-  padding: 30px;
-  background: var(--ink);
-}
-.geas-login__mobile-brand {
-  display: none;
-}
-.geas-login__card {
-  width: min(430px, 100%);
-  padding: 34px;
-  border: 1.5px solid color-mix(in srgb, var(--paper) 22%, var(--ink));
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--paper) 5%, var(--ink));
-  color: var(--paper);
-  box-shadow: 7px 8px 0 var(--purple);
-}
-/* No cartão escuro, o rótulo usa o offwhite atenuado (o cinza principal fica em 2,3:1 sobre o cinza dos textos). */
-.geas-login__card-eyebrow {
-  color: color-mix(in srgb, var(--paper) 72%, var(--ink));
-}
-.geas-login__card h2 {
-  margin: 7px 0 8px;
-  font-size: 32px;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-.geas-login__card > p {
-  margin: 0;
-  color: color-mix(in srgb, var(--paper) 78%, var(--ink));
-  line-height: 1.5;
-}
-.geas-login__form {
-  display: grid;
-  gap: 17px;
-  margin-top: 26px;
-}
-.geas-login__button {
-  display: inline-grid;
-  min-height: 48px;
-  place-items: center;
-  padding: 11px 18px;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font: 700 16px/1 var(--geas-font);
-  text-decoration: none;
-  box-shadow: 2px 3px 0 var(--ink);
-  cursor: pointer;
-  transition:
-    background 140ms ease,
-    transform 100ms ease,
-    box-shadow 100ms ease;
-}
-/* Como o botão principal do site: roxo, e verde acessível ao passar o mouse. */
-.geas-login__button:hover {
-  background: var(--green-700);
-}
-.geas-login__button:active {
-  transform: translate(2px, 2px);
-  box-shadow: none;
-}
-.geas-login__message {
-  padding: 11px 13px;
-  border-radius: 8px;
-  background: var(--green-50);
-  color: var(--green-700);
-  font-size: 15px;
-}
-.geas-login__message--error {
-  background: var(--red-soft);
-  color: var(--red);
-}
-.geas-login__help {
-  margin: 0;
-  color: color-mix(in srgb, var(--paper) 78%, var(--ink));
-  text-align: center;
-  font-size: 13px;
-}
-@media (max-width: 760px) {
-  .geas-login {
-    display: block;
-    background: var(--ink);
-  }
-  .geas-login__story {
-    display: none;
-  }
-  .geas-login__panel {
-    display: flex;
-    min-height: 100vh;
-    flex-direction: column;
-    justify-content: center;
-    gap: 28px;
-    padding: 28px 22px 36px;
-  }
-  .geas-login__mobile-brand {
-    display: block;
-    width: min(430px, 100%);
-  }
-  .geas-login__card {
-    padding: 30px 24px;
   }
 }
 
@@ -455,10 +274,6 @@ button.geas-brand__static:hover,
   overflow: hidden;
   font-size: 13px;
   text-overflow: ellipsis;
-}
-.geas-user-menu__identity small {
-  color: var(--gray);
-  font-size: 12px;
 }
 .geas-user-menu__group {
   display: grid;

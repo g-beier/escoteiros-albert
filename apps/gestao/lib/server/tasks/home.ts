@@ -31,16 +31,14 @@ export type TasksHome = {
  * (a transição pode deixar dois ao mesmo tempo).
  */
 export async function overview(member: Member, wholeGroup: boolean): Promise<TasksHome | null> {
-  if (!member.tasks.canRead) return null;
+  if (!member.can("acoes:ver")) return null;
   const { db, groupId } = member;
   const today = todayInSaoPaulo();
   const saturday = nextSaturday(today);
-  const [plans, saved, organizers, bookings, spaces, sections] = await Promise.all([
+  const [plans, saved, organizers, sections] = await Promise.all([
     catalog.plans(db, groupId),
     catalog.alertPrefs(db, groupId, member.user.id),
     catalog.organizers(db, groupId),
-    events.bookings(db, groupId, { from: saturday, to: saturday }),
-    catalog.spaces(db, groupId),
     catalog.sections(db, groupId),
   ]);
   const personalScope = saved.scope === "minhas" ? "minhas" : "area";
@@ -68,7 +66,7 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
   const saturdayMonth = monthOf(saturday);
   const saturdayPlan = catalog.planForMonth(plans, saturdayMonth);
   const months = saturdayPlan ? await catalog.planMonths(db, saturdayPlan.id) : [];
-  // para revisar (Editor) e a confirmar (quem responde ou Editor), 050
+  // para revisar e a confirmar (quem responde ou quem revisa)
   const queue = reviewQueue({
     tasks: allTasks,
     events: allEvents,
@@ -76,7 +74,7 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
     today,
     commemorative,
     sectionName: () => "",
-    canReview: member.tasks.canReview,
+    canReview: member.can("acoes:revisar-acoes"),
   });
   const overviewWithin = (windowDays: number) =>
     tasksOverview({
@@ -97,8 +95,6 @@ export async function overview(member: Member, wholeGroup: boolean): Promise<Tas
     saturday: saturdayAgenda({
       date: saturday,
       events: shownEvents,
-      bookings,
-      spaces,
       sections,
       month: months.find((m) => m.month === saturdayMonth),
     }),

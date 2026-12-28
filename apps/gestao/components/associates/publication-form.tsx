@@ -9,17 +9,15 @@ import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
 import { useActionToast, type ActionResult } from "@geas/ui/lib/use-action-toast";
 import { saveAssociatesPublication } from "@/app/(associados)/associados/configuracoes/site/actions";
 
-/** Configurações › Site: contagem de associados na página Transparência (só o Administrador muda). */
+/** Configurações › Site: contagem de associados na página Transparência. */
 export function AssociatesPublicationForm({
   enabled,
   youth,
   adults,
-  canEdit,
 }: {
   enabled: boolean;
   youth: number;
   adults: number;
-  canEdit: boolean;
 }) {
   const [state, action, pending] = useActionState(saveAssociatesPublication, {} as ActionResult);
   useActionToast(state);
@@ -36,12 +34,7 @@ export function AssociatesPublicationForm({
       <ActionForm action={action} className="grid gap-3 p-3">
         <input type="hidden" name="enabled" value={checked ? "1" : ""} />
         <div className="flex items-center gap-2">
-          <Checkbox
-            id="associates-count"
-            checked={checked}
-            onCheckedChange={(next) => setChecked(next === true)}
-            disabled={!canEdit}
-          />
+          <Checkbox id="associates-count" checked={checked} onCheckedChange={(next) => setChecked(next === true)} />
           <Label htmlFor="associates-count">Mostrar a contagem de associados no site</Label>
         </div>
         <p className="m-0 text-sm">
@@ -51,15 +44,11 @@ export function AssociatesPublicationForm({
         <p className="m-0 text-xs text-muted-foreground">
           Entradas e saídas chegam ao site em cerca de 1 hora. Desligada, o site mostra a última contagem escrita nele.
         </p>
-        {canEdit ? (
-          <div>
-            <Button type="submit" disabled={pending || checked === enabled}>
-              {pending ? "Salvando…" : "Salvar"}
-            </Button>
-          </div>
-        ) : (
-          <p className="m-0 text-xs text-muted-foreground">Só o Administrador do Associados publica a contagem.</p>
-        )}
+        <div>
+          <Button type="submit" disabled={pending || checked === enabled}>
+            {pending ? "Salvando…" : "Salvar"}
+          </Button>
+        </div>
       </ActionForm>
     </SectionCard>
   );

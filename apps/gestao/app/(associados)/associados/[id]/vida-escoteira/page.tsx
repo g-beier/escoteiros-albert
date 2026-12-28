@@ -30,12 +30,13 @@ import { dateBR } from "@/lib/format";
 import * as associates from "@/lib/server/associates/associates";
 import * as functionsData from "@/lib/server/associates/functions";
 import * as life from "@/lib/server/associates/scout-life";
+import { hasRecord } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
 /**
  * Vida escoteira de um associado: resumo (barra, anos, estrelas por ramo), avisos (estrela a entregar, vigente diferente
  * do cadastro), a linha do tempo vertical com os eventos do cadastro e os lançados à mão, e a edição de períodos,
- * estrelas e anotações (Editor do Associados).
+ * estrelas e anotações (`associados:editar-vida-escoteira`).
  */
 export default async function LifePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -44,7 +45,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
   const { db, groupId } = member;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const associate = await associates.get(db, groupId, id);
-  if (!associate) notFound();
+  if (!associate || !hasRecord(associate)) notFound();
 
   const [{ moves, movements }, functions, data] = await Promise.all([
     associates.history(db, id),
@@ -52,7 +53,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
     life.ofAssociate(db, id),
   ]);
   const today = todayISO();
-  const canEdit = member.associates.canReview;
+  const canEdit = member.can("associados:editar-vida-escoteira");
   const summary = lifeSummary({
     periods: data.periods,
     promiseDate: associate.promise_date,
@@ -100,7 +101,9 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
           </dl>
         </AssociatePageHeader>
 
-        {!associate.promise_date && <MissingPromise associateId={id} canWrite={member.associates.canWrite} />}
+        {!associate.promise_date && (
+          <MissingPromise associateId={id} canWrite={member.can("associados:editar-cadastro")} />
+        )}
         {summary.pending && (
           <StarNotice
             associateId={id}
@@ -154,7 +157,11 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
             canEdit={canEdit}
             today={today}
             periods={data.periods}
-            initialEntryId={movements.filter(({ kind }) => kind === "entrada").at(-1)?.id}
+            initialEntryId={
+              !member.can("associados:revisar-cadastro")
+                ? undefined
+                : movements.filter(({ kind }) => kind === "entrada").at(-1)?.id
+            }
           />
         </SectionCard>
 

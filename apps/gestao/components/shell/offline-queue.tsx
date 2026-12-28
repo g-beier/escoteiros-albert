@@ -85,7 +85,7 @@ export function OfflineQueue({ userId }: { userId: string }) {
   }, [userId]);
 
   const flush = useCallback(async () => {
-    if (busy.current || !navigator.onLine) return;
+    if (busy.current) return;
     busy.current = true;
     try {
       const waiting = (await refresh()).filter((item) => !item.error);
@@ -142,7 +142,7 @@ export function OfflineQueue({ userId }: { userId: string }) {
     busy.current = true;
     setRetrying(item.key);
     try {
-      const outcome = navigator.onLine ? await send(item, Boolean(item.conflict)) : "offline";
+      const outcome = await send(item, Boolean(item.conflict));
       if (outcome === "sent") toast.success(`Enviado: ${item.label}.`);
       else if (outcome === "offline")
         toast.error("Ainda sem conexão. O registro continua na fila; tente quando o sinal voltar.");

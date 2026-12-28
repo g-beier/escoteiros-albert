@@ -15,7 +15,7 @@ import { pageSession } from "@/lib/server/session";
 export default async function QuickNewMaterial() {
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.inventory.canWrite) redirect("/rapido");
+  if (!member.can("inventario:editar-materiais")) redirect("/rapido");
   const [familyOptions, paths] = await Promise.all([
     families.listOptions(member.db, member.groupId),
     locations.listPaths(member.db, member.groupId),

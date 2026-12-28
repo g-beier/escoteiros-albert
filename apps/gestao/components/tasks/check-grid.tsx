@@ -135,7 +135,7 @@ export function CheckGrid({
 }: {
   card: MonthCard;
   canMark: boolean;
-  /** Editor das Ações: revisa a marca gravada por Colaborador ou pela fila (050). */
+  /** Quem revisa as Ações: revisa a marca gravada por quem não revisa ou pela fila (050). */
   canReview?: boolean;
   userId?: string;
   /** Depois de cada gravação com sinal (a janela do Calendário pede o cartão de novo). */
@@ -512,7 +512,6 @@ function CellEditor({
     data.set("note", nextNote);
     start(async () => {
       try {
-        if (userId && offlineQueueAvailable() && !navigator.onLine) throw new TypeError("offline");
         const result = await setCheck({}, data);
         if (result.error) toast.error(result.error);
         else {

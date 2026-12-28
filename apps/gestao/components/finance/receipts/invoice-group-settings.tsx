@@ -7,7 +7,7 @@ import { Label } from "@geas/ui/components/label";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { IconPlus } from "@tabler/icons-react";
-import { saveRevenueInvoiceGroup } from "@/app/(financeiro)/financeiro/recibos/actions";
+import { saveRevenueInvoiceGroup } from "@/app/(financeiro)/financeiro/comprovantes/actions";
 import { ActionDialog } from "@/components/shell/action-dialog";
 import type { InvoiceCategory, InvoiceGroup } from "@/lib/server/finance/revenue-invoices";
 

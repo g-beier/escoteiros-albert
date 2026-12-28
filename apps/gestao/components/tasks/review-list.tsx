@@ -23,7 +23,7 @@ const REVIEW_AREAS: Record<ReviewItem["kind"], ReviewArea> = {
   check: "taskCheck",
 };
 
-/** Para revisar (Editor): itens por tipo, com seleção e "Marcar revisados" em lote. */
+/** Para revisar: itens por tipo, com seleção e "Marcar revisados" em lote. */
 export function ReviewList({ items }: { items: ReviewItem[] }) {
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<Set<string>>(() => new Set());

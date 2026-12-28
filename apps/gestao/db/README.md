@@ -108,8 +108,9 @@ as configurações do app.
 - `setup` inicializa somente se o banco estiver vazio, garante os papéis do app e reagenda a exclusão diária; `status`
   verifica se o schema inicial está presente.
 - **Mudança de schema** (`db/changes`, vão no pacote): depois do deploy que a traz, pelo SSH com `DATABASE_ADMIN_URL`
-  colada na sessão, `node scripts/maintenance.mjs apply <arquivo>` para cada arquivo novo, na ordem dos nomes. Os
-  arquivos são idempotentes ou recusam a repetição sem alterar nada: na dúvida se um já rodou, rodar de novo.
+  colada na sessão, `node scripts/maintenance.mjs apply <arquivo>` para cada arquivo novo, na ordem dos nomes. Um
+  erro desfaz o arquivo inteiro: corrija e siga a partir dele. Nunca volte a um arquivo anterior ao último aplicado: ele
+  pode repor a versão antiga de uma função que um arquivo seguinte mudou.
 - **Backups:** os automáticos do Flexible Server (7 dias, restauração para qualquer momento, num servidor novo). Não há
   `pg_dump` no pacote.
 - **Trocar a senha do app:** novo `appDbPassword` no azd, `azd provision`, `setup` pelo SSH, reiniciar o app.

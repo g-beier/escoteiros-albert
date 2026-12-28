@@ -6,8 +6,7 @@ select plan(33);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.colab.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, associates_role)
-  values (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'contributor');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'viewer', 'viewer', 'contributor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.create_section(:'gid_a', 'lobinho', 'Alcateia Inscrição') as alcateia \gset

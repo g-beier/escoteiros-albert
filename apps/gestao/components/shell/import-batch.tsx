@@ -91,9 +91,7 @@ export function ImportBatch({
     const spec = fileSpec(item.file.kind);
     return modules[spec.module]
       ? []
-      : [
-          `${item.name}: só ${spec.module === "financeiro" ? "administradores" : "editores"} do ${MODULE_NAMES[spec.module]} importam ${spec.file}.`,
-        ];
+      : [`${item.name}: você não tem as permissões para importar ${spec.file} (${MODULE_NAMES[spec.module]}).`];
   });
   const plan = useMemo(
     () =>

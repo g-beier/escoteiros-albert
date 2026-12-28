@@ -1,1 +1,2 @@
 npx --no -- lint-staged
+(cd apps/gestao && node help-images/warn.mjs) || true

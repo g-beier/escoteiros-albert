@@ -163,7 +163,8 @@ export function cellState(record: FeeRecord | undefined, due: string, today: str
 export type FeeSplit = {
   splitId: string;
   associateId: string;
-  entryId: string;
+  /** Nulo para quem não abre lançamentos. */
+  entryId: string | null;
   entryDate: string;
   amountCents: number;
   description: string;
@@ -501,7 +502,7 @@ export type FeeRow = {
 };
 
 const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+  a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
 
 /**
  * Linhas da grade: associados ativos e os inativos com registro no ano, em ordem alfabética.

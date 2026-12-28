@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Button } from "@geas/ui/components/button";
+import { ColorSwatches } from "@geas/ui/components/color-swatches";
 import { Input } from "@geas/ui/components/input";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { Textarea } from "@geas/ui/components/textarea";
@@ -19,7 +20,7 @@ import {
   responsibleOptions,
 } from "@/components/tasks/fields";
 import { addMonths, monthName, monthOf } from "@/lib/tasks/dates";
-import { eventDatesLabel, eventThemeLabel, originsInput, shortTitle } from "@/lib/tasks/labels";
+import { eventDatesLabel, eventThemeLabel, originsInput, shortTitle, taskFill } from "@/lib/tasks/labels";
 import {
   DEFAULT_CADENCE,
   DEFAULT_LEAD_MONTHS,
@@ -54,7 +55,7 @@ export type TaskFormContext = {
   today: string;
   /** Supersábado de cada mês do plano ("2027-02-01" → "2027-02-20"). */
   superSaturdays?: Record<string, string>;
-  /** Editor das Ações: marca o supersábado do mês pelo diálogo do evento. */
+  /** Quem planeja: marca o supersábado do mês pelo diálogo do evento. */
   canManagePlan?: boolean;
 };
 
@@ -86,7 +87,18 @@ export function TaskFields({
 }) {
   const { plan, areas, adults, sections, events } = context;
   const rules = KIND_RULES[kind];
-  const [more, setMore] = useState(false);
+  // cor escolhida: "Mais opções" já abre aberto, para aparecer (como no evento)
+  const [more, setMore] = useState(kind === "mes" && Boolean(task?.color));
+  // cor no Calendário, só na ação do mês: vazia = a do primeiro responsável, que a amostra segue ao vivo
+  const [color, setColor] = useState<string>(task?.color ?? "");
+  const [owners, setOwners] = useState<string[]>(task?.responsibles.map(responsibleRef) ?? []);
+  const automaticFill = taskFill(
+    owners.map((ref) => {
+      const area = areas.find((a) => `r:${a.id}` === ref);
+      return { color: area?.color ?? null, sectionId: area?.sectionId ?? null };
+    }),
+    (sectionId) => sections.find((s) => s.id === sectionId)?.branch ?? null,
+  );
   // acompanhamento: só os que valem para o tipo; o escolhido antes de trocar de tipo volta ao padrão se não vale
   const [chosenCadence, setCadence] = useState<TaskCadence | "">(task?.cadence ?? "");
   const cadence = chosenCadence && rules.cadences.includes(chosenCadence) ? chosenCadence : DEFAULT_CADENCE[kind];
@@ -109,7 +121,7 @@ export function TaskFields({
       .filter(Boolean)
       .join(" · "),
   }));
-  // ação de outro tipo ligada a um evento (asterisco na linha do tempo): aparece logo se já existe, senão em "Mais
+  // ação de outro tipo ligada a um evento (referência no PDF do Calendário): aparece logo se já existe, senão em "Mais
   // opções"; sem o campo na tela, o vínculo atual segue no envio (editar não desliga o evento sem querer)
   const showLink = !isEvent && (more || Boolean(task?.eventId || initialEventId));
   const sameKind = task?.kind === kind;
@@ -122,6 +134,7 @@ export function TaskFields({
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="cadence" value={cadence} />
       <input type="hidden" name="unit" value={effectiveUnit} />
+      {kind === "mes" && <input type="hidden" name="color" value={color} />}
 
       <Field id={id("title")} name="title" label="Descrição da ação" className="sm:col-span-2">
         <Input
@@ -155,7 +168,8 @@ export function TaskFields({
           id={id("responsible")}
           name="responsible"
           options={responsibleOptions(areas, adults)}
-          defaultValue={task?.responsibles.map(responsibleRef) ?? []}
+          defaultValue={owners}
+          onChange={setOwners}
           placeholder="Buscar área ou pessoa…"
         />
       </Field>
@@ -166,7 +180,7 @@ export function TaskFields({
           id={id("dueMonth")}
           name="dueMonth"
           label="Mês"
-          hint="A ação vai para Datas, neste mês."
+          hint="A ação aparece neste mês no Acompanhamento e no Calendário."
           aside={
             <PendingToggle
               id={id("pending-date")}
@@ -334,7 +348,7 @@ export function TaskFields({
           id={id("eventLink")}
           name="eventId"
           label="Evento ligado (opcional)"
-          hint="Com um indicador na origem, o evento ganha um asterisco na linha do tempo que remete a esta ação."
+          hint="Com um indicador na origem, a ação aparece no PDF do Calendário com os dias do evento."
           className="sm:col-span-2"
         >
           <OptionSelect
@@ -349,6 +363,15 @@ export function TaskFields({
       {!isEvent && <input type="hidden" name="eventId" value={eventId} />}
       {more ? (
         <>
+          {kind === "mes" && (
+            <ColorSwatches
+              legend="Cor no Calendário"
+              className="sm:col-span-2"
+              value={color}
+              onChange={setColor}
+              automatic={{ label: "Do responsável", fill: automaticFill }}
+            />
+          )}
           <Field id={id("remind")} name="remindDays" label="Avisar no Início (dias antes)">
             <Input
               id={id("remind")}

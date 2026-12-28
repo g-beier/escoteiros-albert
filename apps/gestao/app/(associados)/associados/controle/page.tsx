@@ -1,3 +1,6 @@
+import { canStandardizeControls } from "@/lib/associates/access";
+import { permittedReports } from "@/lib/associates/reports";
+import { redirect } from "next/navigation";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { upperCaseName } from "@geas/ui/lib/text";
@@ -57,6 +60,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("controle:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const nameWidth = nameWidthOf((await cookies()).get(NAME_WIDTH_COOKIES.controle)?.value);
@@ -164,7 +168,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
     active: a === audience,
   }));
   const collapsedNames = groups.filter((g) => g.collapsed).map((g) => directorateSlug(g.directorate));
-  const canEdit = member.associates.canWrite;
+  const canEdit = member.can("controle:editar");
   // PDFs com as mesmas diretorias ocultas da tela (os dois públicos, sempre só os ativos)
   const pdfQuery = hidden.length ? `ocultar=${hiddenParam(hidden)}` : "";
 
@@ -213,6 +217,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           tabs={<SectionTabs label="Público" tabs={tabs} />}
           actions={
             <ReportsDialog
+              reports={permittedReports(member)}
               context={
                 hidden.length
                   ? Object.fromEntries(
@@ -228,7 +233,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           description={
             <>
               Acompanhamento dos registros individuais (Paxtu, fichas, canais):{" "}
-              {canEdit ? "clique numa célula para registrar a situação." : "seu acesso é de Consulta: só vê."} Clique na
+              {canEdit ? "clique numa célula para registrar a situação." : "você pode ver, mas não alterar."} Clique na
               faixa de uma diretoria para recolher ou abrir.
             </>
           }
@@ -273,9 +278,11 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             <EmptyState
               title={`Nenhum item ativo para ${audienceText}.`}
               action={
-                <Link href="/associados/configuracoes/itens" className={buttonVariants({ variant: "outline" })}>
-                  Ver os itens de controle
-                </Link>
+                member.can("controle:configurar") && (
+                  <Link href="/associados/configuracoes/itens" className={buttonVariants({ variant: "outline" })}>
+                    Ver os itens de controle
+                  </Link>
+                )
               }
             />
           ) : items.length === 0 ? (
@@ -312,7 +319,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                 groups.flatMap((group) => group.items.map((item) => item.id)),
               )}
               canEdit={canEdit}
-              canStandardize={member.associates.canReview}
+              canStandardize={canStandardizeControls(member)}
               today={today}
               caption={`Controle de dados: ${audienceLabels[audience]}`}
               nameWidth={nameWidth}

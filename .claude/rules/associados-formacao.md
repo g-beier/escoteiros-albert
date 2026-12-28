@@ -11,7 +11,7 @@ paths:
 
 # gestao › associados › plano de formação
 
-Doc 19, `/associados/formacao/*`. Rules: `apps/gestao/docs/associados/modelo.md` (Plano de formação) and Ajuda `plano-de-formacao`. Pure code `lib/associates/training.ts`; writes through `training_*` (Associados Editor), read by every Associados reader.
+Doc 19, `/associados/formacao/*`. Rules: `apps/gestao/docs/associados/modelo.md` (Plano de formação) and Ajuda `plano-de-formacao`. Pure code `lib/associates/training.ts`; writes through `training_*` (`formacao:editar`), read with `formacao:ver`, which also shows the adults' names.
 
 - The present picture has no year (`training_profiles`, `training_lines`, `training_needs`). **The forecast has no records of its own**: `planRows` derives the step from each need's `month` and candidate courses (2+ = choose, 1 = Inscrito/Realizado, 0 = conclude or pick).
 - `PlanRow.from` (when it first shows on the Ações month page, `followFrom`) is not `month` (the course month, which groups Previsão).

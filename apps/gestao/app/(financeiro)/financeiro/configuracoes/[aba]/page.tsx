@@ -1,3 +1,4 @@
+import { permittedSettings } from "@/lib/finance/access";
 import { notFound } from "next/navigation";
 import { pageMember } from "@/lib/server/session";
 import { AppHeader } from "@/components/finance/app-header";
@@ -33,7 +34,7 @@ const TABS = {
     "Como o extrato OFX de cada banco é lido: um perfil por banco, aplicado automaticamente na próxima importação da conta.",
   mensalidades: "Defina os vencimentos e valores das mensalidades e os dados sugeridos nos lançamentos de registro.",
   site: "O que a página Transparência do site mostra das contas do grupo.",
-  recibos: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
+  comprovantes: "Grupos de rubricas para notas fiscais e assinatura dos recibos de doação.",
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -44,8 +45,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
   const tab = aba as Tab;
   const membership = await pageMember();
   const { db, groupId } = membership;
-  const canEdit = membership.finance.canReview;
-  if (!canEdit) notFound();
+  if (!permittedSettings(membership).includes(tab)) notFound();
 
   const [
     { categories, paymentMethods: paymentMethodItems, accounts },
@@ -59,9 +59,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
     registry.settingsCatalogs(db, groupId),
     fetchFeeSettings(db, groupId),
     fetchFeePrices(db, groupId),
-    tab === "recibos" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
+    tab === "comprovantes" ? receipts.currentSignature(db, groupId) : Promise.resolve(null),
     tab === "mensalidades" ? fetchRegistrationSettings(db, groupId) : null,
-    tab === "recibos" ? invoiceGroupSettings(db, groupId) : null,
+    tab === "comprovantes" ? invoiceGroupSettings(db, groupId) : null,
     tab === "site" ? site.financePublication(db, groupId) : null,
   ]);
   const accountOptions = accounts.filter((a) => a.active).map((a) => ({ value: a.id, label: a.name }));
@@ -113,7 +113,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
         <PageHeader
           title="Configurações"
           crumbs={settingsCrumbs(tab)}
-          tabs={<SettingsTabs current={tab} />}
+          tabs={<SettingsTabs current={tab} member={membership} />}
           description={
             tab === "contas" || tab === "formas"
               ? `${TABS[tab]} Inativas saem dos novos lançamentos e continuam nos antigos; só se exclui o que nunca foi usado.`
@@ -122,11 +122,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
                 : TABS[tab]
           }
         />
-        {tab === "contas" && <AccountsManager accounts={accounts} canEdit={canEdit} />}
+        {tab === "contas" && <AccountsManager accounts={accounts} canEdit />}
         {tab === "perfis" && <ProfilesManager profiles={profileItems} />}
-        {tab === "formas" && (
-          <PaymentMethodsManager items={paymentMethodItems} canEdit={canEdit} accounts={accountOptions} />
-        )}
+        {tab === "formas" && <PaymentMethodsManager items={paymentMethodItems} canEdit accounts={accountOptions} />}
         {tab === "mensalidades" && registration && (
           <BillingSettingsForm
             settings={feeSettings}
@@ -136,16 +134,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ aba: 
             currentYear={currentYear()}
           />
         )}
-        {tab === "recibos" && invoiceGroups && (
+        {tab === "comprovantes" && invoiceGroups && (
           <div className="grid gap-4">
-            <InvoiceGroupSettings {...invoiceGroups} />
-            <ReceiptSettingsForm signature={signature} canEdit={membership.finance.canAdmin} />
+            {membership.can("recibos:emitir") && <InvoiceGroupSettings {...invoiceGroups} />}
+            <ReceiptSettingsForm signature={signature} canEdit={membership.can("recibos:configurar")} />
           </div>
         )}
-        {publication && <FinancePublicationForm {...publication} canEdit={membership.finance.canAdmin} />}
-        {tab === "rubricas" && (
-          <CategoriesManager key={categoriesVersion} categories={savedCategories} canEdit={canEdit} />
-        )}
+        {publication && <FinancePublicationForm {...publication} canEdit />}
+        {tab === "rubricas" && <CategoriesManager key={categoriesVersion} categories={savedCategories} canEdit />}
       </PageBody>
     </div>
   );

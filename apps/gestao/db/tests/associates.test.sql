@@ -1,33 +1,26 @@
 -- pgTAP: módulo Associados (db/init/schema.sql). Papel por módulo, cadastro, passagens,
 -- desligamento e reingresso, seções pela secretaria e isolamento entre grupos. Rode com `npm run test:db`.
 begin;
-select plan(77);
+select plan(69);
 \ir _fixture.psql
 
 -- Editor do Associados (…f0a6): no Financeiro é só consulta.
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a6', 'rls.secretaria.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid_a', '00000000-0000-0000-0000-00000000f0a6', 'viewer');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a6', 'viewer', 'viewer', 'viewer') \gset
 
 -- Papéis -------------------------------------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select is(public.associates_role_of(:'gid_a')::text, 'admin', 'quem criou o grupo administra o Associados');
-select ok(public.can_manage_associates(:'gid_a'), 'administrador gerencia associados');
-select lives_ok(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a6', 'associates', 'editor')$$, :'gid_a'), 'admin define editor');
-select is((select associates_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a6'), 'editor', 'papel gravado');
-select is((select finance_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a6'), 'viewer', 'papel no Financeiro não muda');
-select throws_like(format($$select public.admin_set_module_role(%L, gen_random_uuid(), 'associates', 'editor')$$, :'gid_a'), 'usuario_nao_encontrado_no_grupo', 'usuário fora do grupo');
+select ok(public.has_permission(:'gid_a', 'associados:revisar-cadastro'), 'administrador gerencia associados');
+select tests.level('00000000-0000-0000-0000-00000000f0a6', 'associates', 'editor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
-select is(public.associates_role_of(:'gid_a')::text, 'editor', 'tesouraria é editora no Associados');
-select ok(public.can_manage_associates(:'gid_a'), 'tesouraria gerencia associados');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'associates', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'tesouraria não altera papéis');
+select ok(public.has_permission(:'gid_a', 'associados:revisar-cadastro'), 'tesouraria gerencia associados');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
-select ok(not public.can_manage_associates(:'gid_a'), 'consulta não gerencia');
+select ok(not public.has_permission(:'gid_a', 'associados:revisar-cadastro'), 'consulta não gerencia');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a6') \gset
-select ok(public.can_manage_associates(:'gid_a'), 'editor gerencia');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'associates', 'editor')$$, :'gid_a'), 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'editor não altera papéis');
+select ok(public.has_permission(:'gid_a', 'associados:revisar-cadastro'), 'editor gerencia');
 
 -- Seções e equipes pela secretaria ------------------------------------------------------------
 select public.create_section(:'gid_a', 'lobinho', 'Alcateia Assoc') as alcateia \gset
@@ -135,8 +128,8 @@ select throws_like(format($$select public.associates_leave(%L, '2026-09-01', nul
 select tests.logout() \gset
 
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a'
-  and action in ('associate.created', 'associate.updated', 'associate.moved', 'associate.left', 'associate.rejoined', 'user.role_changed')), 14,
-  'cadastros, passagens, saídas e papéis auditados');
+  and action in ('associate.created', 'associate.updated', 'associate.moved', 'associate.left', 'associate.rejoined')), 13,
+  'cadastros, passagens e saídas auditados');
 
 select * from finish();
 rollback;

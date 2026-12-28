@@ -156,7 +156,7 @@ O disco de 32 GB sobra por muitos anos.
 - O crédito do [programa da Microsoft para organizações sem fins lucrativos](https://nonprofit.microsoft.com) foi ativado em 16/11/2026.
 - Ele vale por 12 meses e a **renovação é manual**. Se vencer, **a cobrança vai para o cartão cadastrado**.
 - O saldo não passa de um ano para o outro e não paga planos de suporte.
-- Há avisos de orçamento por e-mail quando o mês passa de US$ 75, 100, 125 e 140 (o primeiro já dispara com cerca de US$ 15 acima do normal) e haverá um lembrete 30 dias antes do vencimento (16/11/2027). O aviso não interrompe a cobrança.
+- Há avisos de orçamento por e-mail quando o mês passa de R$ 75, 100, 125, 140, 400, 600 e 800 (em reais, a moeda da cobrança; os quatro primeiros saem todo mês, com o gasto normal) e haverá um lembrete 30 dias antes do vencimento (16/11/2027). O aviso não interrompe a cobrança.
 - A franquia gratuita vence no mesmo dia do crédito e **não se renova**: a partir daí o banco custa cerca de US$ 33 por mês.
 
 ## O que precisamos dos voluntários

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { IconBuildingBank, IconClipboardCheck, IconFolderExclamation } from "@tabler/icons-react";
 import { AttentionLink } from "@geas/ui/components/attention-link";
@@ -52,10 +53,10 @@ export async function EntriesScreen({
   const { user, member: membership } = await pageSession();
   if (!membership) return <SetupNeeded email={user.email} />;
   const { db, groupId } = membership;
-  const canEdit = membership.finance.canReview;
-  const canWrite = membership.finance.canWrite;
-  // ações em lote: só o Administrador do Financeiro (015)
-  const canBulk = membership.finance.canAdmin;
+  if (!membership.can("financeiro:ver-lancamentos")) notFound();
+  const canEdit = membership.can("financeiro:revisar-lancamentos");
+  const canWrite = membership.can("financeiro:lancar");
+  const canBulk = membership.can("financeiro:editar-em-lote");
 
   const hiddenColumns = hiddenEntryColumns(view, (await cookies()).get(columnsCookie(view))?.value);
   const [
@@ -133,7 +134,12 @@ export async function EntriesScreen({
       <main id="conteudo" tabIndex={-1} className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-3 md:min-h-0">
         <FilterOptionsProvider dimensions={dimensions} associates={associates}>
           <EntryColumnsProvider view={view} hidden={hiddenColumns}>
-            <EntryListProvider canEdit={canEdit} canBulk={canBulk} returnHref={returnHref}>
+            <EntryListProvider
+              canEdit={canEdit}
+              canIssue={membership.can("recibos:emitir")}
+              canBulk={canBulk}
+              returnHref={returnHref}
+            >
               <PageHeader
                 title="Lançamentos"
                 crumbs={[
@@ -151,13 +157,15 @@ export async function EntriesScreen({
                 }
                 actions={
                   <>
-                    <ExportMenu
-                      view={view}
-                      from={filters.from}
-                      to={filters.to}
-                      years={years}
-                      accounts={toOptions(accounts)}
-                    />
+                    {membership.can("dados:exportar") && (
+                      <ExportMenu
+                        view={view}
+                        from={filters.from}
+                        to={filters.to}
+                        years={years}
+                        accounts={toOptions(accounts)}
+                      />
+                    )}
                     {canWrite && <NewEntryButton returnHref={returnHref} />}
                   </>
                 }

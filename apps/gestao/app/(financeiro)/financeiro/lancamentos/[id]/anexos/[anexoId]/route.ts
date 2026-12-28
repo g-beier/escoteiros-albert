@@ -3,20 +3,20 @@ import { z } from "zod";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { DataError } from "@/lib/server/db";
 import { downloadUrl } from "@/lib/server/finance/attachments";
-import { financeReaderOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 /**
  * GET /financeiro/lancamentos/<id>/anexos/<anexoId>[?baixar=1]
  * Redireciona para uma URL assinada (SAS) de curta duração do contêiner privado. Qualquer membro do grupo
  * (inclusive consulta) pode abrir; a RLS de `entry_attachments` e `can_read_attachment_object` conferem o grupo.
- * Com os comprovantes desligados (`lib/features.ts`), responde 404.
+ * Com os anexos desligados (`lib/features.ts`), responde 404.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string; anexoId: string }> }) {
   if (!ATTACHMENTS_ENABLED) return text("Anexo não encontrado.", 404);
   const { id, anexoId } = await params;
   if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(anexoId).success)
     return text("Anexo não encontrado.", 404);
-  const member = await financeReaderOrError();
+  const member = await permissionOrError("financeiro:ver-lancamentos", "Você não tem permissão para ver anexos.");
   if ("error" in member) return text(member.error, 401);
   let url: string | null;
   try {

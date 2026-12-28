@@ -1,5 +1,9 @@
+import { canImportInventory } from "@/lib/inventory/access";
+import { associatesListLabel, canListAssociates, canSeeRecords } from "@/lib/associates/access";
+import { canCreateDebts } from "@/lib/finance/access";
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
+import { pendingBookings } from "@/lib/server/tasks/bookings";
 import { myHomeAlertModules } from "@/lib/server/tasks/catalog";
 import { HOME_ALERT_MODULE_LABELS as MODULE_LABEL, type HomeAlertModule } from "@/lib/tasks/home-alert-modules";
 import { directorateLabels, hiddenParam } from "@/lib/associates/controls";
@@ -19,6 +23,7 @@ import {
   IconId,
   IconLock,
   IconListCheck,
+  IconMapPin,
   IconUsers,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
@@ -55,7 +60,7 @@ import { EXPIRY_WARNING_DAYS } from "@/lib/inventory/vocabulary";
 import { DATES_AFTER_DAYS, relativeDay, transitionUrgency, VALIDITY_WARNING_DAYS } from "@/lib/associates/alerts";
 import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
-import { overview as associatesOverview, sectionOverview } from "@/lib/server/associates/home";
+import { homeAssociates } from "@/lib/server/associates/home";
 import { alerts as trainingAlerts } from "@/lib/server/associates/training";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
@@ -117,7 +122,7 @@ export default async function Home({
   searchParams: Promise<{ avisos?: string; "sem-acesso"?: string }>;
 }) {
   const { avisos, "sem-acesso": deniedParam } = await searchParams;
-  // veio de um módulo que o papel não abre (requireModule): explica em vez de só trocar de tela
+  // veio de um módulo que a pessoa não pode abrir (requireModule): explica em vez de só trocar de tela
   const denied = deniedParam && deniedParam in STATUS_MODULES ? STATUS_MODULES[deniedParam as StatusModule] : null;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
@@ -128,12 +133,16 @@ export default async function Home({
   const wholeGroup = avisos === "grupo";
   const personalModules = !wholeGroup && member.associateId ? await myHomeAlertModules(db, groupId) : [];
   const includesModule = (module: HomeAlertModule) => wholeGroup || personalModules.includes(module);
-  const finance = member.finance.canRead && includesModule("financeiro");
-  const showInventory = member.inventory.canRead && includesModule("inventario");
-  const showTasks = member.tasks.canRead;
+  const finance = member.can("financeiro:ver-resumo") && includesModule("financeiro");
+  const seesEntries = finance && member.can("financeiro:ver-lancamentos");
+  const showInventory = member.can("inventario:ver") && includesModule("inventario");
+  const showTasks = member.can("acoes:ver");
   const showAssociateReview = includesModule("associados");
   const showEducationalAlerts = includesModule("educativos");
-  const associatesFull = member.associates.canRead;
+  // com as fichas, avisos do grupo; sem elas, só os da própria seção (funções do banco). O controle é à parte
+  const associatesFull = member.can("associados:ver-fichas");
+  const seesControls = member.can("controle:ver");
+  const seesRecords = canSeeRecords(member);
   const [
     months,
     pendingDocs,
@@ -149,41 +158,42 @@ export default async function Home({
     openDebts,
   ] = await Promise.all([
     finance ? financeHome.yearMonths(db, groupId, year) : Promise.resolve([]),
-    finance ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
+    seesEntries ? financeHome.pendingDocuments(db, groupId) : Promise.resolve(0),
     finance ? financeHome.accountBalances(db, groupId, today) : Promise.resolve([]),
     finance ? financeHome.overdueFees(db, groupId, year) : Promise.resolve([]),
-    finance && member.finance.canReview ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
-    showInventory ? inventoryOverview(db, groupId, today, member.inventory.canReview) : null,
-    associatesFull
-      ? associatesOverview(db, groupId, today, { associateId: member.associateId, wholeGroup })
-      : sectionOverview(db, groupId, today),
-    finance && member.finance.canReview ? entriesToReview(db, groupId) : Promise.resolve(0),
-    showAssociateReview && member.associates.canReview ? associatesToReview(db, groupId) : Promise.resolve(0),
+    finance && member.can("extrato:conciliar") ? financeHome.openStatementLines(db, groupId) : Promise.resolve(0),
+    showInventory ? inventoryOverview(db, groupId, today, member.can("inventario:revisar-movimentacoes")) : null,
+    homeAssociates(member, today, wholeGroup),
+    finance && member.can("financeiro:revisar-lancamentos") ? entriesToReview(db, groupId) : Promise.resolve(0),
+    showAssociateReview && member.can("associados:revisar-cadastro")
+      ? associatesToReview(db, groupId)
+      : Promise.resolve(0),
     showTasks ? tasksOverview(member, wholeGroup) : null,
     // ao fechar o mês, doação sem recibo vira pendência (o mês corrente só aparece na tela de recibos)
-    finance && member.finance.canReview
+    seesEntries && member.can("recibos:emitir")
       ? receiptsData.pendingBefore(db, groupId, monthStart(today))
       : Promise.resolve(0),
-    finance ? financeHome.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
+    finance && member.can("dividas:ver") ? financeHome.openDebtTotals(db, groupId) : { openCents: 0, debtors: 0 },
   ]);
   // Frequência: a DME (área "educativos" nos avisos) vê todas as seções, os adultos e dá OK nas faltas; o escotista,
   // só as próprias seções (com ou sem acesso ao Associados).
-  const attendanceDme = associatesFull && showEducationalAlerts;
-  const attendanceSections = associatesFull && !attendanceDme ? associates.sections.map((section) => section.id) : [];
+  const seesAttendance = member.can("frequencia:ver");
+  const attendanceDme = seesAttendance && showEducationalAlerts;
+  const attendanceSections = seesAttendance && !attendanceDme ? associates.sections.map((section) => section.id) : [];
   const attendance = attendanceDme
     ? await attendanceAlerts(db, groupId, today, { sectionIds: null, adults: true })
     : attendanceSections.length
       ? await attendanceAlerts(db, groupId, today, { sectionIds: new Set(attendanceSections), adults: false })
-      : !associatesFull && member.associateId
+      : !(associatesFull && seesAttendance) && member.associateId
         ? await sectionAttendanceAlerts(db, groupId, today)
         : NO_ATTENDANCE_ALERTS;
-  // Plano de formação: pendências da DME, para quem as resolve (Editor)
+  // Plano de formação: pendências da DME, para quem as resolve
   const training =
-    attendanceDme && member.associates.canReview
+    showEducationalAlerts && member.can("formacao:editar")
       ? await trainingAlerts(db, groupId, today)
       : { withoutAdvisor: 0, late: 0, toReview: 0 };
   // a grade (com o OK das faltas) é do Associados; o chefe sem acesso só vê a contagem
-  const youthAttendanceHref = associatesFull ? "/associados/frequencia/jovens" : undefined;
+  const youthAttendanceHref = seesAttendance ? "/associados/frequencia/jovens" : undefined;
   const income = months.reduce((sum, m) => sum + m.income, 0);
   const expense = months.reduce((sum, m) => sum + m.expense, 0);
   const inAccounts = accounts.reduce((sum, a) => sum + (a.balanceCents ?? 0), 0);
@@ -192,9 +202,9 @@ export default async function Home({
 
   const plural = (count: number, one: string, many: string) => `${count === 1 ? one : many}`;
   const hasPersonalControl = associates.controlDirectorates.length > 0;
-  const showControl = associatesFull && (wholeGroup || hasPersonalControl);
+  const showControl = seesControls && (wholeGroup || hasPersonalControl);
   const showRegistration =
-    associatesFull &&
+    seesControls &&
     (wholeGroup || associates.controlDirectorates.includes("administrativa") || associates.expiries.length > 0);
   const showDates = associatesFull || associates.dates.length > 0;
   // POP 01: inscrições e efetivações em andamento, com o que falta e o prazo mais perto
@@ -209,7 +219,7 @@ export default async function Home({
     : [...currentStars, ...lateStars].slice(0, associatesFull ? HOME_STARS_LIMIT : undefined);
   const hiddenStars = associates.stars.length - homeStars.length;
   const passageCatalog =
-    showEducationalAlerts && member.associates.canWrite && associates.transitions.length
+    showEducationalAlerts && member.can("associados:movimentar") && associates.transitions.length
       ? await associateCatalog(db, groupId)
       : null;
   const transitionRows = associates.transitions.map((transition) => {
@@ -220,13 +230,13 @@ export default async function Home({
         id={transition.associateId}
         name={upperCaseName(transition.name)}
         today={today}
-        canRead={associatesFull}
+        canRead={seesRecords}
         action={
           passageCatalog && next ? { kind: "passage", branch: transition.branch, next, catalog: passageCatalog } : null
         }
       >
         <PersonLink
-          href={associatesFull ? `/associados/${transition.associateId}` : undefined}
+          href={seesRecords ? `/associados/${transition.associateId}` : undefined}
           className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
         >
           <span className="min-w-40 flex-1">
@@ -270,13 +280,10 @@ export default async function Home({
       ? ` (${associates.sections.map((s) => s.name).join(", ")})`
       : "";
   const saturday = nextSaturday(today);
-  const { pending: forecasts, saturday: saturdayAttendance } = await homeForecasts(
-    db,
-    groupId,
-    member.associateId,
-    today,
-    saturday,
-  );
+  const [{ pending: forecasts, saturday: saturdayAttendance }, bookingRequests] = await Promise.all([
+    homeForecasts(db, groupId, member.associateId, today, saturday),
+    member.can("espacos:confirmar-reservas") ? pendingBookings(db, groupId, today) : { count: 0, day: null },
+  ]);
   // só o que é meu: a lista completa abre com o mesmo recorte
   const mineFilter = tasks && tasks.prefs.scope !== "todas" ? "&minhas=1" : "";
   const unmarkedSaturdays = attendance.sections.reduce((sum, pending) => sum + pending.days.length, 0);
@@ -305,14 +312,15 @@ export default async function Home({
           "doação de mês fechado sem recibo",
           "doações de meses fechados sem recibo",
         ),
-        href: "/financeiro/recibos#sem-recibo",
+        href: "/financeiro/comprovantes#sem-recibo",
       },
       {
         group: "Financeiro",
         tone: "urgent",
         count: overdue.length,
         label: plural(overdue.length, "associado com mensalidade atrasada", "associados com mensalidade atrasada"),
-        href: "/financeiro/mensalidades/controle?atrasados=1",
+        // sem ver quem paga, só a contagem do Resumo
+        href: member.can("mensalidades:ver") ? "/financeiro/mensalidades/controle?atrasados=1" : "/financeiro",
       },
       {
         group: "Financeiro",
@@ -426,6 +434,17 @@ export default async function Home({
           `lotes vencem nos próximos ${EXPIRY_WARNING_DAYS} dias`,
         ),
         href: "/inventario/materiais?validade=valido&ordem=validade",
+      },
+      {
+        group: "Ações",
+        tone: "todo",
+        count: bookingRequests.count,
+        label: plural(
+          bookingRequests.count,
+          "reserva de espaço aguardando confirmação",
+          "reservas de espaço aguardando confirmação",
+        ),
+        href: `/espacos?dia=${bookingRequests.day}`,
       },
       ...(tasks
         ? ([
@@ -545,7 +564,7 @@ export default async function Home({
       mark: "lembrete" as const,
       kind: `${date.kind === "aniversario" ? "Aniversário" : "Promessa"} · ${yearsLabel(date)}`,
       title: upperCaseName(date.name),
-      href: associatesFull ? `/associados/${date.associateId}` : undefined,
+      href: seesRecords ? `/associados/${date.associateId}` : undefined,
     })),
     ...(showRegistration ? associates.expiries : []).map((expiry) => ({
       date: expiry.validUntil,
@@ -565,34 +584,36 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Busca geral: cada lado só para quem vê o módulo.
-  const searchScope = { materials: member.inventory.canRead, associates: member.associates.canRead };
-  const searchLabel =
-    searchScope.materials && searchScope.associates
-      ? "Buscar material ou associado"
-      : searchScope.materials
-        ? "Buscar material"
-        : searchScope.associates
-          ? "Buscar associado"
-          : null;
-
   // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
   const destinations = [
-    member.tasks.canRead && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
-    member.associates.canRead && { href: "/associados", label: "Associados", icon: IconUsers },
-    member.associates.canRead && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
-    member.associates.canRead && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
-    member.finance.canRead && {
+    { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
+    member.can("acoes:ver") && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
+    canListAssociates(member) && { href: "/associados", label: associatesListLabel(member), icon: IconUsers },
+    seesControls && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
+    seesAttendance && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
+    member.can("financeiro:ver-lancamentos") && {
       href: "/financeiro/lancamentos/movimentacoes",
       label: "Lançamentos",
       icon: IconCoin,
     },
-    member.inventory.canRead && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
+    member.can("inventario:ver") && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
   ].filter((destination) => destination !== false);
   const createLinks = [
-    member.finance.canWrite && { href: "/financeiro/lancamentos/novo", label: "Novo lançamento", item: "Lançamento" },
-    member.associates.canWrite && { href: "/associados/novo", label: "Novo associado", item: "Associado" },
-    member.inventory.canWrite && { href: "/inventario/materiais/novo", label: "Novo material", item: "Material" },
+    member.can("financeiro:lancar") && {
+      href: "/financeiro/lancamentos/novo",
+      label: "Novo lançamento",
+      item: "Lançamento",
+    },
+    member.can("associados:editar-cadastro") && {
+      href: "/associados/novo",
+      label: "Novo associado",
+      item: "Associado",
+    },
+    member.can("inventario:editar-materiais") && {
+      href: "/inventario/materiais/novo",
+      label: "Novo material",
+      item: "Material",
+    },
   ].filter((link) => link !== false);
 
   // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
@@ -627,10 +648,10 @@ export default async function Home({
                 key={`${e.associateId}-${e.itemId}`}
                 expiry={e}
                 today={today}
-                canEditControl={member.associates.canWrite}
-                canLaunch={member.finance.canWrite}
-                canCreateDebt={member.finance.canReview}
-                canEffectuate={member.associates.canWrite}
+                canEditControl={member.can("controle:editar")}
+                canLaunch={member.can("financeiro:lancar")}
+                canCreateDebt={canCreateDebts(member)}
+                canEffectuate={member.can("associados:inscrever")}
               >
                 <span className="min-w-40 flex-1">
                   <span className="block truncate">{upperCaseName(e.name)}</span>
@@ -653,13 +674,13 @@ export default async function Home({
               className="py-6"
               title="Nenhum material cadastrado ainda."
               description={
-                member.inventory.canWrite
+                member.can("inventario:editar-materiais")
                   ? "Cadastre o primeiro material em Novo material, ou carregue a planilha do inventário."
                   : "Quando os materiais forem cadastrados, o resumo aparece aqui."
               }
               action={
-                member.inventory.canWrite &&
-                member.inventory.canReview && (
+                canImportInventory(member) &&
+                member.can("dados:importar") && (
                   <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
                     Importar planilha
                   </Link>
@@ -718,7 +739,7 @@ export default async function Home({
           title="Estrelas de atividade a entregar"
           titleId="stars-title"
           count={associates.stars.length}
-          href={associatesFull ? "/associados/vida-escoteira?ver=entregar" : undefined}
+          href={seesRecords ? "/associados/vida-escoteira?ver=entregar" : undefined}
           linkLabel="Vida escoteira"
         >
           <HomeList count={homeStars.length} expandable={hiddenStars === 0}>
@@ -728,11 +749,15 @@ export default async function Home({
                 id={s.associateId}
                 name={upperCaseName(s.name)}
                 today={today}
-                canRead={associatesFull}
-                action={member.associates.canReview && s.star.dueOn <= today ? { kind: "star", star: s.star } : null}
+                canRead={seesRecords}
+                action={
+                  member.can("associados:editar-vida-escoteira") && s.star.dueOn <= today
+                    ? { kind: "star", star: s.star }
+                    : null
+                }
               >
                 <PersonLink
-                  href={associatesFull ? `/associados/${s.associateId}/vida-escoteira` : undefined}
+                  href={seesRecords ? `/associados/${s.associateId}/vida-escoteira` : undefined}
                   className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
                 >
                   <IconAward className="size-4 shrink-0 text-primary" aria-hidden />
@@ -795,7 +820,7 @@ export default async function Home({
             <>
               {scopeTabs}
               <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
-                {searchLabel && <GlobalSearch label={searchLabel} className="min-w-0 flex-1 sm:max-w-xl" />}
+                <GlobalSearch className="min-w-0 flex-1 sm:max-w-xl" />
                 <CreateMenu links={createLinks} />
               </div>
             </>
@@ -827,8 +852,7 @@ export default async function Home({
             <IconLock aria-hidden />
             <AlertTitle>Você não tem acesso {denied.to}</AlertTitle>
             <AlertDescription>
-              Por isso voltou ao Início. Se precisa dele, peça a um administrador {denied.of} para liberar o seu e-mail
-              em Usuários.
+              Por isso voltou ao Início. Se precisa dele, peça a um administrador do Gestão para liberar.
             </AlertDescription>
           </Alert>
         )}
@@ -915,6 +939,7 @@ export default async function Home({
               description={`${shortDate(calendar[0].date)} a ${shortDate(calendar[calendar.length - 1].date)}`}
             >
               <HomeCalendar days={calendar} today={today} />
+              <FootLink href="/espacos">Reservar espaços</FootLink>
               <ForecastLink pending={forecasts} />
             </ListCard>
             {tasks && (
@@ -976,7 +1001,7 @@ export default async function Home({
                   {associates.dates.map((date) => (
                     <li key={`${date.associateId}-${date.kind}`} className="border-t first:border-t-0">
                       <PersonLink
-                        href={associatesFull ? `/associados/${date.associateId}` : undefined}
+                        href={seesRecords ? `/associados/${date.associateId}` : undefined}
                         className={cn(
                           "flex items-center gap-3 px-4 py-2 text-sm",
                           associatesFull && "hover:bg-muted",
@@ -1023,7 +1048,11 @@ export default async function Home({
               {finance && (
                 <ModuleCard module="financeiro" href="/financeiro" linkLabel="Resumo">
                   {financeEmpty ? (
-                    <FinanceFirstStep hasAccounts={accounts.length > 0} canWrite={member.finance.canWrite} />
+                    <FinanceFirstStep
+                      hasAccounts={accounts.length > 0}
+                      canWrite={member.can("financeiro:lancar")}
+                      canConfigure={member.can("financeiro:configurar")}
+                    />
                   ) : (
                     <div className="@container flex flex-1 flex-col px-4 pt-3 pb-4">
                       <div className="grid flex-1 grid-rows-[auto_1fr] gap-x-8 gap-y-5 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:grid-rows-1">
@@ -1111,18 +1140,20 @@ export default async function Home({
   );
 }
 
+/** Caminho no pé do calendário, em roxo. */
+const FootLink = ({ href, children }: { href: string; children: string }) => (
+  <Link
+    href={href}
+    className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11"
+  >
+    {children}
+    <IconArrowRight className="size-4 shrink-0" aria-hidden />
+  </Link>
+);
+
 /** Previsão de presença, no pé do calendário: faixa roxa com o que falta responder; em dia, só o caminho. */
 function ForecastLink({ pending }: { pending: PendingForecast[] }) {
-  if (pending.length === 0)
-    return (
-      <Link
-        href="/presenca"
-        className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11"
-      >
-        Previsão de presença
-        <IconArrowRight className="size-4 shrink-0" aria-hidden />
-      </Link>
-    );
+  if (pending.length === 0) return <FootLink href="/presenca">Previsão de presença</FootLink>;
   const shown = pending.slice(0, FORECASTS_SHOWN);
   return (
     <Link
@@ -1250,8 +1281,16 @@ function Figure({
 }
 
 /** Financeiro sem movimento: o que fazer primeiro (conta, depois lançamentos). */
-function FinanceFirstStep({ hasAccounts, canWrite }: { hasAccounts: boolean; canWrite: boolean }) {
-  if (!canWrite)
+function FinanceFirstStep({
+  hasAccounts,
+  canWrite,
+  canConfigure,
+}: {
+  hasAccounts: boolean;
+  canWrite: boolean;
+  canConfigure: boolean;
+}) {
+  if (hasAccounts ? !canWrite : !canConfigure)
     return (
       <EmptyState
         className="py-6"

@@ -25,6 +25,7 @@ import { TASK_KINDS, TASK_KIND_LABELS, taskPendingFields, type TaskKind, type Ta
 import { monthCard } from "@/lib/tasks/monthly";
 import { reviewQueue } from "@/lib/tasks/review";
 import { planEndMonth, indexChecks, taskDate, taskState, TASK_STATE_LABELS, type TaskState } from "@/lib/tasks/periods";
+import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 
 type View = "mes" | "tipo" | "responsavel";
 const VIEWS: { view: View; label: string }[] = [
@@ -116,7 +117,7 @@ export default async function TasksListPage({
         <AppHeader current="/acoes/lista" member={member} />
         <PageBody>
           {header()}
-          <NoPlan canManage={member.tasks.canReview} />
+          <NoPlan canManage={member.can("acoes:planejar")} />
         </PageBody>
       </div>
     );
@@ -171,7 +172,7 @@ export default async function TasksListPage({
     organizers: ctx.organizers,
     today: ctx.today,
     superSaturdays: ctx.superSaturdays,
-    canManagePlan: member.tasks.canReview,
+    canManagePlan: member.can("acoes:planejar"),
   };
 
   const pendingCount = list.filter(
@@ -185,7 +186,7 @@ export default async function TasksListPage({
     today: ctx.today,
     commemorative,
     sectionName: () => "",
-    canReview: member.tasks.canReview,
+    canReview: member.can("acoes:revisar-acoes"),
   });
   const hasReview = queue.toReview.length + queue.confirmEvents.length + queue.confirmChecks.length > 0;
   const reviewNotices = (
@@ -230,8 +231,8 @@ export default async function TasksListPage({
       service: ctx.service,
       serviceLabel: false,
     }),
-    canMark: member.tasks.canReview || (member.tasks.canWrite && task.mine),
-    canEdit: member.tasks.canReview || (member.tasks.canWrite && (task.mine || task.createdBy === member.user.id)),
+    canMark: canMarkTask(member, task),
+    canEdit: canEditTask(member, task),
   });
   // Acompanhamento: os mesmos grupos da tabela, um bloco de cartões por grupo
   const boardBlocks =
@@ -244,7 +245,10 @@ export default async function TasksListPage({
       <AppHeader current="/acoes/lista" member={member} />
       <RememberList scope="acoes" href={keep({})} />
       <PageBody>
-        {header(member.tasks.canWrite ? <NewTaskButton context={context} defaultKind={kind} /> : undefined, specials)}
+        {header(
+          member.can("acoes:criar") ? <NewTaskButton context={context} defaultKind={kind} /> : undefined,
+          specials,
+        )}
         {filtered.length === 0 ? (
           <div className="surface">
             {search.q?.trim() || mine || situation || toDefine || kind ? (
@@ -255,13 +259,13 @@ export default async function TasksListPage({
             ) : (
               <EmptyState
                 title="Nenhuma ação cadastrada neste plano."
-                description={member.tasks.canWrite ? "Use “Novo” no alto da página para cadastrar." : undefined}
+                description={member.can("acoes:criar") ? "Use “Novo” no alto da página para cadastrar." : undefined}
               />
             )}
           </div>
         ) : presentation === "acompanhamento" ? (
           <MonthBoard
-            canReview={member.tasks.canReview}
+            canReview={member.can("acoes:revisar-acoes")}
             userId={member.user.id}
             blocks={boardBlocks}
             context={context}

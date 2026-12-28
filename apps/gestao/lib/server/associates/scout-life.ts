@@ -11,7 +11,7 @@ import type { Db } from "@/lib/server/db";
 import { rows, rpc, run } from "@/lib/server/pg/db";
 
 // Vida escoteira (004): leituras de `associate_life_periods`, `associate_stars`, `associate_life_events` e
-// `associates.life_notes`; escritas pelas funções auditadas life_* (Editor do Associados).
+// `associates.life_notes`; escritas pelas funções auditadas life_* (`associados:editar-vida-escoteira`).
 
 const PERIOD_COLUMNS = "id, associate_id, branch, started_on, ended_on, place, source";
 

@@ -30,7 +30,16 @@ A grade de acompanhamento organiza os registros por mês ou etapa e, conforme a 
 
 - [**Acompanhamento**](/acoes/mes) é a página do mês e o ponto de partida do módulo. Reúne as ações que precisam de atenção no período e mantém visíveis os registros anteriores. As ações podem ser agrupadas por tipo ou responsável. O filtro **Só as minhas** ajuda a localizar as ações sob sua responsabilidade.
 - [**Ações**](/acoes/lista) reúne as ações do programa. A lista ajuda a localizar uma ação específica e consultar seu acompanhamento ao longo do ano.
-- [**Calendário**](/acoes/linha-do-tempo) mostra o ano por semanas e por órgão, com eventos do grupo e de outros níveis, períodos de preparação e ações do mês. Também indica a seção de serviço de cada mês e destaca o supersábado quando ele está definido. Os eventos e seus acompanhamentos podem ser abertos a partir do calendário.
+- [**Calendário**](/acoes/calendario) mostra o ano por semanas e por órgão, com eventos do grupo e de outros níveis, períodos de preparação e ações do mês. Também indica o local de cada sábado, a seção de serviço, os feriados próximos e o supersábado. Os eventos e seus acompanhamentos podem ser abertos a partir do calendário. Veja [como ler o Calendário](ler-o-calendario.md).
 - [**Eventos**](/acoes/eventos) apresenta os eventos em ordem de data. É a visão para consultar os detalhes, filtrar por órgão e conferir prazos de inscrição e ações ligadas a cada evento.
 
-O módulo também reúne as [reservas de espaços da sede](/acoes/espacos). Em **Relatórios**, no Acompanhamento, estão os PDFs do mês, do calendário e das ações contínuas. As **Configurações** reúnem o plano do ano, a escala de serviço, as áreas, os órgãos e os espaços.
+Em **Relatórios**, no Acompanhamento, estão os PDFs do mês, do calendário e das ações contínuas. As **Configurações** reúnem o plano do ano, a escala de serviço, as áreas e os órgãos.
+
+## Guias do dia a dia
+
+1. [Cadastre um evento](cadastrar-um-evento.md) para colocá-lo no Calendário e acompanhar a preparação ou as inscrições.
+2. [Cadastre uma ação](cadastrar-uma-acao.md) para os compromissos sem dia marcado.
+3. [Leia o Calendário](ler-o-calendario.md) para ver o ano, os prazos e o que falta fazer no mês.
+4. [Registre o acompanhamento do mês](registrar-o-acompanhamento.md) nas ações pelas quais você responde.
+5. [Revise e confirme](revisar-e-confirmar-acoes.md) o que passou da data ou foi gravado por quem não revisa.
+6. [Prepare o plano do ano](preparar-o-plano-do-ano.md) com a escala de serviço, as áreas e os órgãos.

@@ -12,6 +12,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { QUICK_DONE, isQuickDone, type QuickDone } from "@/lib/quick";
 import { searchAll } from "@/lib/server/search";
+import { canListAssociates } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -41,14 +42,17 @@ export default async function QuickHome({
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
   const can = {
-    financeiro: member.finance.canWrite,
-    inventario: member.inventory.canWrite,
-    associados: member.associates.canWrite,
-    acoes: member.tasks.canWrite,
+    financeiro: member.can("financeiro:lancar"),
+    inventario: member.can("inventario:movimentar"),
+    material: member.can("inventario:editar-materiais"),
+    associados: member.can("associados:editar-cadastro"),
+    acoes: member.can("acoes:marcar-minhas"),
+    frequencia: member.can("frequencia:lancar"),
   };
-  const canForecast = !!member.associateId || member.tasks.canAdmin || member.associates.canAdmin;
-  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !canForecast) redirect("/");
-  const find = { materiais: can.inventario, associados: member.associates.canRead };
+  const canForecast = !!member.associateId || member.can("presenca:responder-por-outros");
+  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !can.frequencia && !canForecast)
+    redirect("/");
+  const find = { materiais: can.inventario, associados: canListAssociates(member) };
   const found = await searchAll(member.db, member.groupId, q, {
     materials: find.materiais,
     associates: find.associados,
@@ -101,7 +105,7 @@ export default async function QuickHome({
               found={found}
               materialHref={(materialId) => `/rapido/inventario/${materialId}`}
               withdrawHref={(materialId) => `/rapido/inventario/${materialId}?acao=retirar`}
-              empty={find.materiais ? " ou cadastre um material novo abaixo" : undefined}
+              empty={can.material ? " ou cadastre um material novo abaixo" : undefined}
             />
           </section>
         )}
@@ -126,7 +130,7 @@ export default async function QuickHome({
             {canForecast && (
               <RegisterLink href="/rapido/presenca" title="Previsão de presença" text="Responda se vai à atividade." />
             )}
-            {member.associates.canReview && (
+            {can.frequencia && (
               <RegisterLink
                 href="/rapido/frequencia"
                 title="Frequência dos jovens"
@@ -146,7 +150,7 @@ export default async function QuickHome({
                 </label>
               </li>
             )}
-            {can.inventario && (
+            {can.material && (
               <RegisterLink
                 href="/rapido/inventario/novo"
                 title="Material novo"

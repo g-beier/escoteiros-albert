@@ -121,6 +121,9 @@
   --attention-strong: oklch(66.6% 0.179 58.318);
   --attention-soft: oklch(96.2% 0.059 95.617);
   --attention-soft-foreground: oklch(47.3% 0.137 46.201);
+  /* Sábado perto de feriado no Calendário: de sexta a segunda; terça ou quinta (ponte). */
+  --holiday: #c6c6cb;
+  --holiday-bridge: #e7e7ea;
   /* Texto sobre preenchimento de status (verde de sucesso, vermelho destrutivo). */
   --on-status: #ffffff;
   --shadow: 5px 6px 0 rgb(42 42 45 / 0.09);
@@ -208,6 +211,8 @@
   --color-warning-soft: var(--amber-soft);
   --color-info: var(--blue-dark);
   --color-info-soft: var(--blue-soft);
+  --color-holiday: var(--holiday);
+  --color-holiday-bridge: var(--holiday-bridge);
   --color-caution: var(--gold-dark);
   --color-caution-soft: var(--gold-soft);
   --color-caution-line: var(--gold-line);

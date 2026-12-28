@@ -1,3 +1,4 @@
+import { permittedReports } from "@/lib/associates/reports";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody, PageHeader } from "@geas/ui";
@@ -7,6 +8,7 @@ import { Badge } from "@geas/ui/components/badge";
 import { Link } from "@geas/ui/components/link";
 import { SectionCard, SectionCount, SectionHeader } from "@geas/ui/components/section-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@geas/ui/components/tooltip";
+import { redirect } from "next/navigation";
 import { cn } from "@geas/ui/lib/utils";
 import { AssociateFilters } from "@/components/associates/associate-filters";
 import { ReportsDialog } from "@/components/associates/reports-dialog";
@@ -29,6 +31,7 @@ import { dateBR } from "@/lib/format";
 import * as associatesData from "@/lib/server/associates/associates";
 import * as functionsData from "@/lib/server/associates/functions";
 import * as life from "@/lib/server/associates/scout-life";
+import { canSeeRecords, hasRecord } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
 type Search = { situacao?: string; q?: string; ver?: string };
@@ -76,13 +79,16 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!canSeeRecords(member)) redirect("/associados");
   const { db, groupId } = member;
-  const [all, functions, data] = await Promise.all([
+  const [everyone, functions, data] = await Promise.all([
     associatesData.list(db, groupId),
     functionsData.list(db, groupId),
     life.ofGroup(db, groupId),
   ]);
   const today = todayISO();
+  // com a lista do grupo e só a ficha da própria seção, as demais linhas vêm sem datas
+  const all = everyone.filter(hasRecord);
   const status = statusFilter(params.situacao);
   const view = VIEWS.find((v) => v.value === params.ver);
 
@@ -152,7 +158,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
           title="Vida escoteira"
           crumbs={[{ label: "Associados", href: "/associados" }, { label: "Vida escoteira" }]}
           description="Tempo de atividade desde a promessa: jovens e voluntários. Clique no nome para a linha do tempo."
-          actions={<ReportsDialog />}
+          actions={<ReportsDialog reports={permittedReports(member)} />}
         >
           <AssociateFilters specials={specials} />
         </PageHeader>
@@ -194,7 +200,7 @@ export default async function GroupLifePage({ searchParams }: { searchParams: Pr
                     id={associate.id}
                     name={associate.name}
                     today={today}
-                    deliverable={member.associates.canReview ? summary.pending : null}
+                    deliverable={member.can("associados:editar-vida-escoteira") ? summary.pending : null}
                     hasGaps={summary.hasGaps}
                     color={colorOf(associate)}
                   >

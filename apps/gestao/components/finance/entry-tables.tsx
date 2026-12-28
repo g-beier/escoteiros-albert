@@ -261,10 +261,10 @@ function CategoryTag({ code, name, kind }: { code: string | null; name: string; 
   );
 }
 
-/** Clipe com a quantidade de comprovantes anexados ao lançamento. */
+/** Clipe com a quantidade de anexos do lançamento. */
 function AttachmentClip({ count }: { count?: number }) {
   if (!count) return null;
-  const label = count === 1 ? "1 comprovante anexado" : `${count} comprovantes anexados`;
+  const label = count === 1 ? "1 anexo" : `${count} anexos`;
   return (
     <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground" title={label}>
       <IconPaperclip className="size-3.5" aria-hidden />
