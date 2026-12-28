@@ -71,7 +71,7 @@ test("quem reserva primeiro fica com o horário", async ({ browser }) => {
   const first = await pageAs(browser, lobo.email);
   const second = await pageAs(browser, tropa.email);
   await first.goto("/");
-  await first.getByRole("navigation", { name: "Ir para" }).getByRole("link", { name: "Reservar espaços" }).click();
+  await first.getByRole("link", { name: "Reservar espaços" }).click();
   await expect(first).toHaveURL(/\/espacos$/);
   await first.goto(`/espacos?dia=${saturday}`);
   await second.goto(`/espacos?dia=${saturday}`);

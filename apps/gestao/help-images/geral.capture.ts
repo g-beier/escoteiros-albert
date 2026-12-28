@@ -6,7 +6,7 @@ test("entrar-no-gestao: Início", async ({ signIn }) => {
   await page.goto("/");
   const attention = page.getByRole("region", { name: "Precisa de atenção" });
   await shoot(page, "geral/inicio", {
-    around: [page.getByRole("search"), page.getByRole("button", { name: "Novo" }), attention],
+    around: [page.getByRole("search"), attention],
     sources: ["app/(gestao)/page.tsx", "components/shell/home-list.tsx", "components/shell/global-search.tsx"],
   });
 });

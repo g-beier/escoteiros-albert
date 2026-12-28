@@ -1,5 +1,5 @@
 import { canImportInventory } from "@/lib/inventory/access";
-import { associatesListLabel, canListAssociates, canSeeRecords } from "@/lib/associates/access";
+import { canSeeRecords } from "@/lib/associates/access";
 import { canCreateDebts } from "@/lib/finance/access";
 import { ClearParams } from "@/components/shell/clear-params";
 import { homeForecasts, type PendingForecast } from "@/lib/server/associates/attendance-forecast";
@@ -22,9 +22,6 @@ import {
   IconExternalLink,
   IconId,
   IconLock,
-  IconListCheck,
-  IconMapPin,
-  IconUsers,
 } from "@tabler/icons-react";
 import { Alert, AlertDescription, AlertTitle } from "@geas/ui/components/alert";
 import { PageBody, PageHeader, SectionTabs } from "@geas/ui";
@@ -40,7 +37,6 @@ import {
   sectionAttendanceAlerts,
 } from "@/lib/server/associates/attendance-alerts";
 import { AlignBottoms } from "@/components/shell/align-bottoms";
-import { CreateMenu } from "@/components/shell/create-menu";
 import { DateTile } from "@/components/shell/date-tile";
 import { GestaoHeader } from "@/components/shell/gestao-header";
 import { HomeCalendar } from "@/components/shell/home-calendar";
@@ -585,38 +581,6 @@ export default async function Home({
     showTransitions,
   ].filter(Boolean).length;
 
-  // Telas do dia a dia, para consultar e acompanhar; os cadastros ficam recolhidos em "Novo" (e no Registro rápido)
-  const destinations = [
-    { href: "/espacos", label: "Reservar espaços", icon: IconMapPin },
-    member.can("acoes:ver") && { href: "/acoes/mes", label: "Ações do mês", icon: IconChecklist },
-    canListAssociates(member) && { href: "/associados", label: associatesListLabel(member), icon: IconUsers },
-    seesControls && { href: "/associados/controle", label: "Controle de dados", icon: IconListCheck },
-    seesAttendance && { href: "/associados/frequencia", label: "Frequência", icon: IconCalendarCheck },
-    member.can("financeiro:ver-lancamentos") && {
-      href: "/financeiro/lancamentos/movimentacoes",
-      label: "Lançamentos",
-      icon: IconCoin,
-    },
-    member.can("inventario:ver") && { href: "/inventario/materiais", label: "Materiais", icon: IconBox },
-  ].filter((destination) => destination !== false);
-  const createLinks = [
-    member.can("financeiro:lancar") && {
-      href: "/financeiro/lancamentos/novo",
-      label: "Novo lançamento",
-      item: "Lançamento",
-    },
-    member.can("associados:editar-cadastro") && {
-      href: "/associados/novo",
-      label: "Novo associado",
-      item: "Associado",
-    },
-    member.can("inventario:editar-materiais") && {
-      href: "/inventario/materiais/novo",
-      label: "Novo material",
-      item: "Material",
-    },
-  ].filter((link) => link !== false);
-
   // Pessoas a acompanhar (as transições de ramo sobem para junto dos avisos) e o Inventário, em colunas que empilham os cartões curtos: faixa inteira embaixo do painel ou,
   // sem o Financeiro, no lugar dele.
   const bandCards = followUps - (showTransitions ? 1 : 0) + (inventory ? 1 : 0);
@@ -808,8 +772,7 @@ export default async function Home({
     <div className="shell flex min-h-dvh flex-col overflow-clip">
       <GestaoHeader current="/" member={member} />
       <PageBody className="flex-1 lg:[&_:is(a,button)]:scroll-mb-16">
-        {/* Busca geral (materiais e associados, menu suspenso) à esquerda; atalhos de cadastro (`shortcuts`) à direita ou,
-          em tela menor, numa linha própria. */}
+        {/* As telas ficam no Menu, e os cadastros, na tela de cada um: aqui, só o dia, os avisos e a busca. */}
         <PageHeader
           title={
             <>
@@ -820,35 +783,13 @@ export default async function Home({
           tabs={
             <>
               {scopeTabs}
-              <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
-                <GlobalSearch
-                  className="min-w-0 flex-1 sm:max-w-xl"
-                  screens={menuScreens(moduleMenus(member, "/"), COMMON_SCREENS)}
-                />
-                <CreateMenu links={createLinks} />
-              </div>
+              <GlobalSearch
+                className="min-w-60 flex-1 max-sm:basis-full sm:max-w-xl"
+                screens={menuScreens(moduleMenus(member, "/"), COMMON_SCREENS)}
+              />
             </>
           }
-        >
-          {destinations.length > 0 && (
-            // no celular, três por linha, com o ícone em cima; depois, uma linha de botões
-            <nav aria-label="Ir para" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {destinations.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "lg" }),
-                    "max-sm:h-full max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1 max-sm:py-2.5 max-sm:text-center max-sm:leading-tight max-sm:whitespace-normal max-sm:pointer-coarse:h-full",
-                  )}
-                >
-                  <Icon data-icon="inline-start" className="size-5 text-primary sm:size-4" aria-hidden />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </PageHeader>
+        />
 
         {denied && (
           <Alert className="mb-5 px-3 py-2">
@@ -1306,7 +1247,12 @@ function FinanceFirstStep({
     <EmptyState
       className="py-6"
       title="Ainda não há lançamentos neste ano."
-      description="Registre a primeira receita ou despesa em Novo lançamento; o saldo e o resultado aparecem aqui."
+      description="Registre a primeira receita ou despesa; o saldo e o resultado aparecem aqui."
+      action={
+        <Link href="/financeiro/lancamentos/novo" className={buttonVariants()}>
+          Novo lançamento
+        </Link>
+      }
     />
   ) : (
     <EmptyState

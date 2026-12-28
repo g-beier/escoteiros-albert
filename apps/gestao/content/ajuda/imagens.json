@@ -334,8 +334,8 @@
   },
   "geral/inicio.webp": {
     "width": 992,
-    "height": 349,
-    "hash": "d78afb971d",
+    "height": 309,
+    "hash": "fa4076fa0f",
     "sources": [
       "app/(gestao)/page.tsx",
       "components/shell/home-list.tsx",
@@ -354,7 +354,7 @@
   "geral/rapido-fila.webp": {
     "width": 390,
     "height": 244,
-    "hash": "0e018e7755",
+    "hash": "49a4d31fa6",
     "sources": [
       "app/(gestao)/rapido/",
       "components/shell/offline-queue.tsx"
@@ -363,7 +363,7 @@
   "geral/rapido-menu.webp": {
     "width": 390,
     "height": 583,
-    "hash": "53febd8f24",
+    "hash": "ca82e890a5",
     "sources": [
       "app/(gestao)/rapido/",
       "components/shell/offline-queue.tsx"

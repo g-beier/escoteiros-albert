@@ -20,7 +20,7 @@ O Gestão abre no [**Início**](/). Você vê só os módulos a que tem acesso.
 2. Em **Precisa de atenção**, clique num aviso para abrir a lista do que falta. Vermelho é o que está atrasado, amarelo é o que há para fazer.
 3. Em **Próximas semanas**, veja os eventos, os prazos e os aniversários.
 
-![Alto do Início, com a busca, os atalhos e o cartão Precisa de atenção.](imagens/inicio.webp "No alto, os avisos, a busca e Novo. Abaixo, os atalhos e o que precisa de atenção.")
+![Alto do Início, com a busca e o cartão Precisa de atenção.](imagens/inicio.webp "No alto, os avisos e a busca. Abaixo, o que precisa de atenção.")
 
 Os cartões do Início mudam conforme o seu acesso e as seções em que você atua.
 
