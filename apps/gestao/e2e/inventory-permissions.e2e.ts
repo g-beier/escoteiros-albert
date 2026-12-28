@@ -117,12 +117,14 @@ test("só configurar: divisões e famílias, sem histórico nem movimentar", asy
   await expect(page.getByRole("button", { name: /Dar baixa|Adicionar lote/ })).toHaveCount(0);
 });
 
-test("revisar com histórico: a única aba é o Histórico; desfazer não aparece sem movimentar", async ({ browser }) => {
+test("revisar com histórico: a única aba é o Histórico; corrigir e recusar não aparecem sem movimentar", async ({
+  browser,
+}) => {
   const page = await pageAs(browser, review);
   await page.goto("/inventario/configuracoes");
   await expect(page).toHaveURL(/\/configuracoes\/historico$/);
   await expect(page.getByRole("navigation", { name: "Configurações" }).getByRole("link")).toHaveText(["Histórico"]);
   await page.goto("/inventario/movimentacoes");
   await expect(page.getByRole("heading", { name: "Movimentações" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Desfazer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Corrigir|Recusar)/ })).toHaveCount(0);
 });

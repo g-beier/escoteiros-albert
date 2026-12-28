@@ -3,7 +3,7 @@ import type { Permission } from "@/lib/permissions";
 import {
   canImportInventory,
   canOpenVariants,
-  canUndoMovement,
+  canAnswerMovement,
   permittedSettings,
   stockPermissions,
   type InventoryViewer,
@@ -30,9 +30,9 @@ describe("acesso ao Inventário", () => {
     expect(canOpenVariants(stockPermissions(viewer("lojinha:definir-precos")))).toBe(true);
   });
 
-  it("desfazer e importar pedem o conjunto inteiro", () => {
-    expect(canUndoMovement(viewer("inventario:revisar-movimentacoes"))).toBe(false);
-    expect(canUndoMovement(viewer("inventario:revisar-movimentacoes", "inventario:movimentar"))).toBe(true);
+  it("corrigir, recusar e importar pedem o conjunto inteiro", () => {
+    expect(canAnswerMovement(viewer("inventario:revisar-movimentacoes"))).toBe(false);
+    expect(canAnswerMovement(viewer("inventario:revisar-movimentacoes", "inventario:movimentar"))).toBe(true);
     const all: Permission[] = [
       "inventario:editar-materiais",
       "inventario:revisar-movimentacoes",

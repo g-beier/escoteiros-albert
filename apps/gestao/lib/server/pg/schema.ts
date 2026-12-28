@@ -1714,8 +1714,10 @@ export type Functions = {
   inventory_check_location: { Args: { p_group_id: string; p_location_id: string }; Returns: undefined };
   inventory_check_tag: { Args: { p_group_id: string; p_material_id: string; p_unit_id: string; p_tag: string }; Returns: string };
   inventory_clean: { Args: { p_text: string }; Returns: string };
+  inventory_close_review: { Args: { p_movement: Tables["inventory_movements"]; p_reason: string; p_outcome: string }; Returns: undefined };
   inventory_condition_rank: { Args: { c: Enums["inventory_condition"] }; Returns: number };
   inventory_convert_to_units: { Args: { p_material_id: string; p_expected: Json }; Returns: number };
+  inventory_correct_movement: { Args: { p_id: number; p_quantity: number; p_location_id: string; p_condition: Enums["inventory_condition"]; p_reason: string }; Returns: undefined };
   inventory_delete_family: { Args: { p_family_id: string }; Returns: undefined };
   inventory_delete_location: { Args: { p_location_id: string }; Returns: undefined };
   inventory_lock_lot: { Args: { p_lot_id: string }; Returns: Tables["inventory_lots"] };
@@ -1728,6 +1730,7 @@ export type Functions = {
   inventory_next_location_position: { Args: { p_group_id: string; p_parent_id: string }; Returns: number };
   inventory_next_tag: { Args: { p_family_id: string }; Returns: string };
   inventory_order_materials: { Args: { p_location_id: string; p_material_ids: string[] }; Returns: number };
+  inventory_pending_movement: { Args: { p_id: number; p_reason: string }; Returns: Tables["inventory_movements"] };
   inventory_place_location: { Args: { p_id: string; p_target: string; p_place: string }; Returns: undefined };
   inventory_quick: { Args: { p_action: string; p_args: Json }; Returns: Json };
   inventory_record_count: { Args: { p_material_id: string; p_location_id: string; p_year: number; p_quantity: number; p_notes: string }; Returns: string };

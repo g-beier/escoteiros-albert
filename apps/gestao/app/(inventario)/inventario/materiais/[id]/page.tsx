@@ -11,39 +11,24 @@ import { When } from "@/components/inventory/location-path";
 import { cn } from "@geas/ui/lib/utils";
 import { AppHeader } from "@/components/inventory/app-header";
 import { locationOptions } from "@/lib/inventory/locations";
-import { movementDetail, saleLink, signedQuantity } from "@/lib/inventory/movements";
+import { answerLabel, describeMovement, movementUnit, saleLink, signedQuantity } from "@/lib/inventory/movements";
 import type { Lot, MergeCandidate, Movement, Unit } from "@/lib/inventory/model";
-import { stockPermissions } from "@/lib/inventory/access";
+import { canAnswerMovement, stockPermissions } from "@/lib/inventory/access";
 import * as locationsData from "@/lib/server/inventory/locations";
 import * as materials from "@/lib/server/inventory/materials";
 import * as movementsData from "@/lib/server/inventory/movements";
 import { Expiry } from "@/components/inventory/materials/lots-table";
 import { ReviewNotice } from "@/components/inventory/materials/review-notice";
-import { ReviewButton } from "@/components/inventory/review";
+import { MovementReview } from "@/components/inventory/review";
+import { ReviewStatus } from "@/components/inventory/review-status";
+import { isRefused } from "@/lib/inventory/review";
 import { MergeMaterialButton } from "@/components/inventory/materials/merge-material";
-import { ReviewDetails } from "@/components/inventory/review-details";
-import { reviewMovements } from "../../movimentacoes/actions";
 import { MaterialStock } from "@/components/inventory/materials/material-stock";
 import { LastListLink } from "@/components/shell/last-list";
 import { SetupNeeded } from "@/components/shell/setup-needed";
-import {
-  CONDITION_LABELS,
-  MOVEMENT_LABELS,
-  REVIEW_LABELS,
-  TRACKING_LABELS,
-  WRITE_OFF_LABELS,
-  timeBR,
-  timestampBR,
-  type Condition,
-  type ReviewStatus,
-} from "@/lib/inventory/vocabulary";
+import { MOVEMENT_LABELS, TRACKING_LABELS, timeBR, timestampBR } from "@/lib/inventory/vocabulary";
 import { formatCents } from "@/lib/format";
 import { pageSession } from "@/lib/server/session";
-
-const REVIEW_TONES: Record<ReviewStatus, string> = {
-  para_revisar: "border-caution-line bg-caution-soft text-caution",
-  revisado: "text-muted-foreground",
-};
 
 export default async function MaterialDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -74,7 +59,6 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
       .sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
   const lots = withPath(lotData);
   const units = withPath(unitData);
-  const unitLabel = new Map(units.map((row) => [row.id, row.tag ?? row.legacy_code ?? "peça"]));
   const locations = locationOptions(paths);
   const pending = movements.filter((row) => row.review_status === "para_revisar").length;
   const saleLots = lots.filter((row) => row.for_sale);
@@ -170,68 +154,75 @@ export default async function MaterialDetail({ params }: { params: Promise<{ id:
           can={can}
         />
 
-        <SectionCard id="historico">
-          <SectionHeader title="Histórico">
-            <SectionCount>
-              {movements.length === 100
-                ? "últimas 100"
-                : `${movements.length} ${movements.length === 1 ? "movimentação" : "movimentações"}`}
-              {pending > 0 && ` · ${pending} para revisar`}
-            </SectionCount>
-          </SectionHeader>
-          {movements.length === 0 ? (
-            <EmptyState title="Nenhuma movimentação registrada." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[760px]">
-                <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className={cn("w-36")}>Data</TableHead>
-                    <TableHead className={cn("w-28")}>Tipo</TableHead>
-                    <TableHead className={cn("w-20 text-right")}>Qtd.</TableHead>
-                    <TableHead>Detalhe</TableHead>
-                    <TableHead className={cn("w-48")}>Revisão</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {movements.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <When date={timestampBR(row.created_at)} time={timeBR(row.created_at)} />
-                      </TableCell>
-                      <TableCell className={cn("font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
-                      <TableCell className={cn("text-right num")}>{signedQuantity(row) ?? "—"}</TableCell>
-                      <TableCell className={cn("whitespace-normal")}>
-                        {describe(row, pathOf, unitLabel)}
-                        <SaleEntryLink row={row} canRead={member.can("financeiro:ver-lancamentos")} />
-                        {row.notes && <span className="block text-muted-foreground">{row.notes}</span>}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="outline" className={REVIEW_TONES[row.review_status]}>
-                            {REVIEW_LABELS[row.review_status]}
-                          </Badge>
-                          <ReviewDetails
-                            status={row.review_status}
-                            channel={row.channel}
-                            byYou={row.created_by === user.id}
-                            reviewedByYou={row.reviewed_by === user.id}
-                            reviewedAt={row.reviewed_at}
-                            notes={row.review_notes}
-                          />
-                          {can.review && row.review_status === "para_revisar" && (
-                            <ReviewButton id={row.id} action={reviewMovements} />
-                          )}
-                        </div>
-                      </TableCell>
+        <MovementReview locations={locations}>
+          <SectionCard id="historico">
+            <SectionHeader title="Histórico">
+              <SectionCount>
+                {movements.length === 100
+                  ? "últimas 100"
+                  : `${movements.length} ${movements.length === 1 ? "movimentação" : "movimentações"}`}
+                {pending > 0 && ` · ${pending} para revisar`}
+              </SectionCount>
+            </SectionHeader>
+            {movements.length === 0 ? (
+              <EmptyState title="Nenhuma movimentação registrada." />
+            ) : (
+              <div className="overflow-x-auto">
+                <Table className="min-w-[760px]">
+                  <TableCaption className="sr-only">Histórico de movimentações do material</TableCaption>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className={cn("w-36")}>Data</TableHead>
+                      <TableHead className={cn("w-28")}>Tipo</TableHead>
+                      <TableHead className={cn("w-20 text-right")}>Qtd.</TableHead>
+                      <TableHead>Detalhe</TableHead>
+                      <TableHead className={can.review && pending > 0 ? "w-72" : "w-36"}>Revisão</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </SectionCard>
+                  </TableHeader>
+                  <TableBody>
+                    {movements.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell>
+                          <When date={timestampBR(row.created_at)} time={timeBR(row.created_at)} />
+                        </TableCell>
+                        <TableCell className={cn("font-semibold")}>{MOVEMENT_LABELS[row.kind]}</TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right num",
+                            isRefused(row.details) && "text-muted-foreground line-through",
+                          )}
+                        >
+                          {signedQuantity(row) ?? "—"}
+                        </TableCell>
+                        <TableCell className={cn("whitespace-normal")}>
+                          {movementUnit(row) && <span className="num text-muted-foreground">{movementUnit(row)} </span>}
+                          <span className="inline-block first-letter:uppercase">
+                            {describeMovement(row, pathOf, { units: false })}
+                          </span>
+                          <SaleEntryLink row={row} canRead={member.can("financeiro:ver-lancamentos")} />
+                          {(answerLabel(row.details) || row.notes) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {[answerLabel(row.details), row.notes].filter(Boolean).join(": ")}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <ReviewStatus
+                            row={row}
+                            pathOf={pathOf}
+                            userId={user.id}
+                            canReview={can.review}
+                            canAnswer={canAnswerMovement(member)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </SectionCard>
+        </MovementReview>
       </PageBody>
     </div>
   );
@@ -259,26 +250,4 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
       <dd className="m-0">{children}</dd>
     </div>
   );
-}
-
-/** Texto do movimento: de onde para onde, condição, motivo da baixa, contagem antes e depois. */
-function describe(row: Movement, pathOf: Map<string, string>, unitLabel: Map<string, string>) {
-  const where = (locationId: string | null) => (locationId ? (pathOf.get(locationId) ?? "divisão removida") : null);
-  const unit = row.unit_id ? unitLabel.get(row.unit_id) : null;
-  const prefix = unit ? `${unit}: ` : "";
-  const condition = (value: Condition | null) => (value ? CONDITION_LABELS[value].toLowerCase() : "sem condição");
-  switch (row.kind) {
-    case "entrada":
-      return `${prefix}em ${where(row.to_location_id)}${row.to_condition ? `, ${condition(row.to_condition)}` : ""}`;
-    case "transferencia":
-      return `${prefix}${where(row.from_location_id)} → ${where(row.to_location_id)}`;
-    case "condicao":
-      return `${prefix}${condition(row.from_condition)} → ${condition(row.to_condition)}`;
-    case "ajuste":
-      return `${prefix}Quantidade ${movementDetail(row) || "ajustada"}`;
-    case "baixa":
-      return `${prefix}${row.write_off_reason ? WRITE_OFF_LABELS[row.write_off_reason] : "Baixa"}${row.from_location_id ? ` em ${where(row.from_location_id)}` : ""}`;
-    case "edicao":
-      return `${prefix}${movementDetail(row)}`;
-  }
 }

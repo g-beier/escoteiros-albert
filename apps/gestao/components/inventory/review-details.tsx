@@ -3,19 +3,14 @@
 import { IconInfoCircle, IconMessageCircle } from "@tabler/icons-react";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@geas/ui/components/popover";
 import { cn } from "@geas/ui/lib/utils";
-import {
-  CHANNEL_LABELS,
-  REVIEW_LABELS,
-  timestampBR,
-  type MovementChannel,
-  type ReviewStatus,
-} from "@/lib/inventory/vocabulary";
+import { CHANNEL_LABELS, timestampBR, type MovementChannel, type ReviewStatus } from "@/lib/inventory/vocabulary";
 
 /**
  * Detalhes da revisão de um movimento, num popover ao lado do selo (abre no toque e no clique): origem, quem
  * registrou, quem revisou e quando, e a nota da revisão. O ícone de balão indica que há nota.
  */
 export function ReviewDetails({
+  title,
   status,
   channel,
   byYou,
@@ -23,6 +18,7 @@ export function ReviewDetails({
   reviewedAt,
   notes,
 }: {
+  title: string;
   status: ReviewStatus;
   channel: MovementChannel;
   byYou: boolean;
@@ -49,7 +45,7 @@ export function ReviewDetails({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72">
         <PopoverHeader>
-          <PopoverTitle>{REVIEW_LABELS[status]}</PopoverTitle>
+          <PopoverTitle>{title}</PopoverTitle>
         </PopoverHeader>
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
           <dt className="text-muted-foreground">Origem</dt>
