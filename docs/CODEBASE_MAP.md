@@ -113,9 +113,10 @@ graph TB
 
 | File | Purpose |
 |------|---------|
-| `src/shell.tsx` | `AppBrand` (module switcher, plain `<a>` to force full reload), `AppLogin`, `AppLoginForm` ("Entrar com Google"), `AppHeader` (nav menu below 1024px), `UserMenu`, `PageHeader` (prepends Início crumb), `PageBody`, `SectionTabs` |
+| `src/shell.tsx` | `AppBrand` (logo), `AppHeader` (bar with Menu, search, quick entry and account; second line with the module areas from 1024px), `UserMenu`, `PageHeader` (prepends Início crumb), `PageBody`, `SectionTabs` |
 | `src/theme.css` | layer order `theme, base, legacy, components, utilities`; tokens; `--app` accent per `html[data-app]` (purple; inventario = dark orange); `surface` and `num` utilities; legacy global `table {min-width:720px}` |
-| `src/shell.css` | `.geas-*` classes for brand, header, login, breadcrumbs |
+| `src/shell.css` | `.geas-*` classes for brand, header, Menu, breadcrumbs |
+| `components/app-menu.tsx`, `header-panel.tsx` | Menu with every module (columns; accordion below 1024px); full-width panel opened by a header button |
 | `components/option-controls.tsx` | `OptionSelect`, `OptionCombobox` — string value, `""` = unset, **no `name`**: forms add a hidden input |
 | `components/tree-drag.tsx` | `useTreeDrag({dropError, onDrop})`, `DragHandle`, `DROP_CLASS`; HTML5 DnD only (no touch) |
 | `components/section-card.tsx`, `stat-card.tsx` | `SectionCard/Header/Body/Count`, `StatCard`, `ListCard` |
@@ -165,7 +166,7 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 
 | Area | Key files |
 |------|-----------|
-| shell | `shell/root-layout.tsx` (`RootHtml`, `baseMetadata`), `shell/gestao-header.tsx`, `shell/finance/app-header.tsx`, `shell/inventory/app-header.tsx`, `shell/setup-needed.tsx` |
+| shell | `shell/root-layout.tsx` (`RootHtml`, `baseMetadata`), `shell/gestao-header.tsx` (every header; the modules' `app-header.tsx` only pass `module`), `shell/header-search.tsx`, menu data in `lib/navigation.ts`, `shell/setup-needed.tsx` |
 | finance nav | `finance/nav/page-header.tsx` (`PageHeader` + "Financeiro" crumb, `EntryViewTabs`, `ExtratoTabs`, `FeeTabs`, `SettingsTabs`, `settingsCrumbs`, `NARROW_CONTENT`), `nav/year-select.tsx` |
 | entries | `entries/entry-filters.tsx`, `filter-options.tsx` (`useListParams`), `multi-filter.tsx`, `infinite-entries.tsx`, `entry-editor.tsx` (`EntryListProvider`: optimistic overrides, selection keyed by `returnHref`), `entry-tables.tsx`, `entry-form.tsx`, `entry-attachments.tsx`, `bulk-account-bar.tsx`, `category-picker.tsx` |
 | reconciliation / import | `reconciliation/reconciliation-board.tsx` (batched bulk create), `import/statement-importer.tsx` (client-side OFX parse, preview, profiles) |

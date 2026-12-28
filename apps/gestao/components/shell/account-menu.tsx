@@ -1,4 +1,5 @@
 import { UserMenu, type AdminLink } from "@geas/ui";
+import { Link } from "@geas/ui/components/link";
 import { logout } from "@/app/(gestao)/login/actions";
 import { OfflineQueue } from "@/components/shell/offline-queue";
 import { HELP_PATH } from "@/lib/ajuda";
@@ -26,6 +27,23 @@ export function adminLinks(member: Member, current: string): AdminLink[] {
 /** Ajuda, para todo membro: os guias dos módulos e os procedimentos do Grupo. */
 export function helpLinks(current: string): AdminLink[] {
   return [{ href: HELP_PATH, label: "Central de ajuda", active: current.startsWith(HELP_PATH) }];
+}
+
+/** A conta dentro do Menu, no celular (ali o menu da conta não aparece): e-mail, Administração e Sair. */
+export function AccountLinks({ member, current }: { member: Member; current: string }) {
+  return (
+    <>
+      <p>{member.user.email}</p>
+      {adminLinks(member, current).map((link) => (
+        <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}>
+          {link.label}
+        </Link>
+      ))}
+      <form action={logout}>
+        <button type="submit">Sair</button>
+      </form>
+    </>
+  );
 }
 
 /**

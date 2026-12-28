@@ -6,6 +6,7 @@ import { IconChevronRight, IconLoader2, IconSearch } from "@tabler/icons-react";
 import { Input } from "@geas/ui/components/input";
 import { Link } from "@geas/ui/components/link";
 import { cn } from "@geas/ui/lib/utils";
+import { findScreens, type ScreenLink } from "@/lib/navigation";
 import type { SearchHit, SearchResponse } from "@/lib/search";
 
 /** Pausa depois da última tecla antes de buscar. */
@@ -15,15 +16,27 @@ const GROUPS: { kind: SearchHit["kind"]; title: string }[] = [
   { kind: "evento", title: "Eventos" },
   { kind: "acao", title: "Ações" },
   { kind: "material", title: "Materiais" },
+  { kind: "tela", title: "Telas" },
   { kind: "ajuda", title: "Central de Ajuda" },
 ];
 
 /**
- * Busca geral do Início: associados, eventos, ações, materiais e artigos da Ajuda num menu suspenso preso ao campo (altura máxima, rola por dentro),
+ * Busca geral: associados, eventos, ações, materiais, telas (`screens`, sem ir ao servidor) e artigos da Ajuda num menu suspenso preso ao campo (altura máxima, rola por dentro),
  * com resultados enquanto se digita (a partir de 2 letras). Teclado: ↑/↓ escolhem, Enter abre, Esc fecha. Cada
- * grupo que passou do limite termina num link que abre a lista do módulo já filtrada.
+ * grupo que passou do limite termina num link que abre a lista do módulo já filtrada. `inline` (painel do cabeçalho):
+ * começa em foco, os resultados ficam no fluxo e o Esc é do painel.
  */
-export function GlobalSearch({ className }: { className?: string }) {
+export function GlobalSearch({
+  className,
+  screens,
+  inline = false,
+  onNavigate,
+}: {
+  className?: string;
+  screens: ScreenLink[];
+  inline?: boolean;
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResponse | null>(null);
@@ -67,20 +80,37 @@ export function GlobalSearch({ className }: { className?: string }) {
   }, [open]);
 
   const shown = trimmed.length >= 2 && result?.query === trimmed ? result : null;
-  const hits = shown?.hits ?? [];
+  const found: SearchHit[] = shown
+    ? [
+        ...shown.hits,
+        ...findScreens(screens, trimmed).map(({ href, label, where }) => ({
+          kind: "tela" as const,
+          id: href,
+          href,
+          title: label,
+          detail: where,
+        })),
+      ]
+    : [];
+  // na ordem dos grupos: é a mesma da lista e das setas
+  const hits = GROUPS.flatMap(({ kind }) => found.filter((hit) => hit.kind === kind));
   const visible = open && trimmed.length >= 2;
   const optionId = (index: number) => `${listId}-${index}`;
 
   const go = (hit: SearchHit | undefined) => {
     if (!hit) return;
     setOpen(false);
+    onNavigate?.();
     router.push(hit.href);
   };
 
   return (
     <div ref={boxRef} className={cn("relative", className)} role="search">
       <IconSearch
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        className={cn(
+          "pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground",
+          inline && "top-5.5",
+        )}
         aria-hidden
       />
       <Input
@@ -91,7 +121,8 @@ export function GlobalSearch({ className }: { className?: string }) {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={visible && hits.length ? optionId(active) : undefined}
-        placeholder="Buscar…"
+        autoFocus={inline}
+        placeholder={inline ? "Pessoa, evento, material ou tela" : "Buscar…"}
         autoComplete="off"
         enterKeyHint="search"
         value={query}
@@ -104,6 +135,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             // Com o menu aberto, Esc só fecha (o campo de busca apagaria o texto); fechado, apaga como sempre.
+            if (inline) return;
             if (visible) event.preventDefault();
             setOpen(false);
             return;
@@ -118,17 +150,27 @@ export function GlobalSearch({ className }: { className?: string }) {
             go(hits[active]);
           }
         }}
-        className="h-8 pr-8 pl-9 md:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+        className={cn(
+          "h-8 pr-8 pl-9 md:text-sm [&::-webkit-search-cancel-button]:appearance-none",
+          inline && "h-11 text-base md:text-base",
+        )}
       />
       {loading && (
         <IconLoader2
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none"
+          className={cn(
+            "pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none",
+            inline && "top-3.5",
+          )}
           aria-hidden
         />
       )}
       {visible && (
         <div
-          className="absolute top-full right-0 left-0 z-50 mt-1.5 max-h-[min(26rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-[0_10px_28px_rgb(42_42_45/0.14)]"
+          className={cn(
+            "mt-1.5 text-popover-foreground",
+            !inline &&
+              "absolute top-full right-0 left-0 z-50 max-h-[min(26rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border bg-popover shadow-[0_10px_28px_rgb(42_42_45/0.14)]",
+          )}
           aria-live="polite"
         >
           {!shown ? (
@@ -179,7 +221,10 @@ export function GlobalSearch({ className }: { className?: string }) {
                           <Link
                             href={more.href}
                             className="text-xs font-semibold text-primary hover:underline"
-                            onClick={() => setOpen(false)}
+                            onClick={() => {
+                              setOpen(false);
+                              onNavigate?.();
+                            }}
                           >
                             {more.label}
                           </Link>

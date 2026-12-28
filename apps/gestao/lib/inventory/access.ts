@@ -30,6 +30,12 @@ export const canOpenVariants = ({ configure, sell }: StockPermissions) => config
 
 export type SettingsTab = "divisoes" | "familias" | "historico";
 
+export const SETTINGS_LABELS: Record<SettingsTab, string> = {
+  divisoes: "Divisões",
+  familias: "Famílias",
+  historico: "Histórico",
+};
+
 /** Abas das Configurações que a pessoa abre; vazio = sem a engrenagem. */
 export function permittedSettings({ can }: InventoryViewer): SettingsTab[] {
   return [

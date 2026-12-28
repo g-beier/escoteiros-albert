@@ -62,6 +62,7 @@ import { ageYearsMonthsLabel, nextBranch } from "@/lib/associates/model";
 import { lifeBranchShort } from "@/lib/associates/scout-life";
 import { homeAssociates } from "@/lib/server/associates/home";
 import { alerts as trainingAlerts } from "@/lib/server/associates/training";
+import { COMMON_SCREENS, menuScreens, moduleMenus } from "@/lib/navigation";
 import { REVIEW_HREF } from "@/lib/quick";
 import { USEFUL_LINKS } from "@/lib/useful-links";
 import { catalog as associateCatalog } from "@/lib/server/associates/sections";
@@ -820,7 +821,10 @@ export default async function Home({
             <>
               {scopeTabs}
               <div className="flex min-w-60 flex-1 items-center justify-between gap-2 max-sm:basis-full sm:gap-4">
-                <GlobalSearch className="min-w-0 flex-1 sm:max-w-xl" />
+                <GlobalSearch
+                  className="min-w-0 flex-1 sm:max-w-xl"
+                  screens={menuScreens(moduleMenus(member, "/"), COMMON_SCREENS)}
+                />
                 <CreateMenu links={createLinks} />
               </div>
             </>

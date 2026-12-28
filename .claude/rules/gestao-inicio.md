@@ -17,6 +17,9 @@ paths:
   - "apps/gestao/components/tasks/saturday-card.tsx"
   - "apps/gestao/components/associates/section-presence.tsx"
   - "apps/gestao/components/shell/gestao-header.tsx"
+  - "apps/gestao/components/shell/header-search.tsx"
+  - "apps/gestao/lib/navigation*.ts"
+  - "apps/gestao/app/*/menu/**"
   - "apps/gestao/components/shell/root-layout.tsx"
   - "apps/gestao/components/shell/status-page.tsx"
   - "apps/gestao/components/shell/brand-mosaic.tsx"
@@ -49,7 +52,8 @@ paths:
 - `YearChart`: the year totals beside it are its legend (`ChartSwatch`), so amounts stay in text color; each month links to its entries (on touch, the first tap shows the amounts, the second opens).
 - Lists use `HomeList`; empty ones collapse into one "Sem novidades" line. Data in `lib/server/{finance,associates,tasks}/home.ts` and `lib/server/inventory/overview.ts`; people alerts in `lib/associates/alerts.ts`.
 - An escotista sees by default only the youth of their sections (`scouterSections`; `?avisos=grupo` = everyone); control pendencies and registration expiries stay group-wide.
-- **Search** (`GET /busca`): associates, events, actions (all years, `lib/tasks/search.ts`: name matches first, then upcoming, then past), materials and help articles (title, code, section, summary; for everyone), in this order because a person's name also finds the actions they answer for; the action that tracks a found event is left out (same name). `searchAll` (`lib/server/search.ts`) is shared with `/rapido`, which does not search Ações; each result type respects the module's read permission.
+- **Menu** (`lib/navigation.ts`): space bookings and the attendance forecast are common screens (`COMMON_SCREENS`), never areas of Ações. The header search is hidden where the page has its own (Início, `/rapido`).
+- **Search** (`GET /busca`; screen names are matched in the browser, `findScreens`): associates, events, actions (all years, `lib/tasks/search.ts`: name matches first, then upcoming, then past), materials and help articles (title, code, section, summary; for everyone), in this order because a person's name also finds the actions they answer for; the action that tracks a found event is left out (same name). `searchAll` (`lib/server/search.ts`) is shared with `/rapido`, which does not search Ações; each result type respects the module's read permission.
 - **Status screens** share `StatusPage`; every module has `not-found.tsx` and `error.tsx`. `notFound()` also answers screens the role does not open, so the text covers both. `error.tsx` uses Next's `retry`, not `reset`, so the server is asked again.
 - `requireModule` redirects to `/?sem-acesso=<module>`; `SetupNeeded` = signed in without any module.
 - Pre-consolidation finance URLs redirect in `next.config.ts`.

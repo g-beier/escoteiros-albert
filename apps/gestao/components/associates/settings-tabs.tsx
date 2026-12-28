@@ -1,14 +1,5 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
-import { permittedSettings, type AssociatesViewer, type SettingsTab } from "@/lib/associates/access";
-
-export const SETTINGS_LABELS: Record<SettingsTab, string> = {
-  secoes: "Seções e equipes",
-  itens: "Itens de controle",
-  frequencia: "Frequência",
-  site: "Site",
-  excluidos: "Excluídos",
-  historico: "Histórico",
-};
+import { SETTINGS_LABELS, permittedSettings, type AssociatesViewer, type SettingsTab } from "@/lib/associates/access";
 
 /** Caminho das telas de Configurações: Início › Associados › Configurações › aba. */
 export function settingsCrumbs(current: SettingsTab): Crumb[] {

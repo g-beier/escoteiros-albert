@@ -45,6 +45,15 @@ export function associatesSections(viewer: AssociatesViewer) {
 
 export type SettingsTab = "secoes" | "itens" | "frequencia" | "site" | "excluidos" | "historico";
 
+export const SETTINGS_LABELS: Record<SettingsTab, string> = {
+  secoes: "Seções e equipes",
+  itens: "Itens de controle",
+  frequencia: "Frequência",
+  site: "Site",
+  excluidos: "Excluídos",
+  historico: "Histórico",
+};
+
 /** Abas das Configurações que a pessoa abre; vazio = sem a engrenagem. */
 export function permittedSettings({ can }: AssociatesViewer): SettingsTab[] {
   return [

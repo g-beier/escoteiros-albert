@@ -1,10 +1,12 @@
-import { AppHeader, type AppNavItem } from "@geas/ui";
-import { AccountMenu } from "@/components/shell/account-menu";
-import { Brand } from "@/components/shell/brand";
+import { AppHeader, type AppNavItem, type GeasApp } from "@geas/ui";
+import { AppMenu } from "@geas/ui/components/app-menu";
+import { AccountLinks, AccountMenu, helpLinks } from "@/components/shell/account-menu";
+import { HeaderSearch } from "@/components/shell/header-search";
+import { COMMON_SCREENS, menuScreens, moduleMenus } from "@/lib/navigation";
 import type { Member } from "@/lib/server/session";
 
 /** Registro rápido no cabeçalho de todas as telas, para quem registra em um módulo ou responde à previsão. */
-export function quickLink(member: Member, current: string): AppNavItem | undefined {
+function quickLink(member: Member, current: string): AppNavItem | undefined {
   const canQuick =
     !!member.associateId ||
     member.can("financeiro:lancar") ||
@@ -15,15 +17,40 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
   return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
 }
 
+/** O Início e o Registro rápido têm a própria busca na página: ali o cabeçalho não repete o botão. */
+const hasOwnSearch = (current: string) => current === "/" || current.startsWith("/rapido");
+
 /**
- * Cabeçalho das telas comuns (Início, Registro rápido, Importar, Usuários): sem áreas; os módulos ficam no seletor
- * ao lado do logo.
+ * Cabeçalho de todas as telas: Menu com os módulos da pessoa (`lib/navigation.ts`), busca, Registro rápido e conta.
+ * Com `module`, a segunda linha traz as áreas dele; nas telas comuns (Início, Usuários, Importar) ela não existe.
  */
-export function GestaoHeader({ current, member }: { current: string; member: Member }) {
+export function GestaoHeader({
+  current,
+  member,
+  module = "gestao",
+}: {
+  current: string;
+  member: Member;
+  module?: GeasApp;
+}) {
+  const menus = moduleMenus(member, current);
+  const here = menus.find((menu) => menu.app === module);
+  const common = [...COMMON_SCREENS, ...helpLinks(current).map(({ href, label }) => ({ href, label }))];
   return (
     <AppHeader
-      brand={<Brand module="gestao" />}
-      navigation={[]}
+      title={here?.label ?? "Gestão"}
+      menu={
+        <AppMenu
+          modules={menus}
+          current={here?.app}
+          common={common}
+          account={<AccountLinks member={member} current={current} />}
+          pendingUrl="/menu/pendencias"
+        />
+      }
+      search={hasOwnSearch(current) ? undefined : <HeaderSearch screens={menuScreens(menus, common)} />}
+      navigation={here?.areas}
+      settings={here?.settings}
       quick={quickLink(member, current)}
       account={<AccountMenu member={member} current={current} />}
     />

@@ -3,109 +3,48 @@ import logo from "./assets/logo.svg";
 import type { ReactNode } from "react";
 import { IconBolt, IconSettings } from "@tabler/icons-react";
 import { cn } from "./lib/utils";
-import { AppNavMenu } from "./components/app-nav-menu";
 import { SectionTabsMenu } from "./components/section-tabs-menu";
-import { ModuleSwitcher } from "./components/module-switcher";
 import { displayCase } from "@geas/ui/lib/text";
 
 /** Módulo atual; "gestao" = telas comuns (Início, Usuários), sem módulo. */
 export type GeasApp = "gestao" | "financeiro" | "inventario" | "associados" | "acoes";
-type GeasModule = Exclude<GeasApp, "gestao">;
 
-type AppBrandProps = {
-  current: GeasApp;
-  /** Início do módulo atual (o rótulo leva para lá). */
-  currentHref?: string;
-  /** Destino do logo: o Início geral. */
-  homeHref?: string;
-  /** Início de cada módulo; sem o link, o módulo não aparece no seletor (pessoa sem acesso a ele). */
-  financeiroHref?: string;
-  inventarioHref?: string;
-  associadosHref?: string;
-  acoesHref?: string;
-};
-
-const APPS: Record<GeasApp, { label: string }> = {
-  gestao: { label: "Gestão" },
-  financeiro: { label: "Financeiro" },
-  inventario: { label: "Inventário" },
-  associados: { label: "Associados" },
-  acoes: { label: "Ações" },
-};
-
-/** Ordem dos módulos no seletor (sempre a mesma, para a mão aprender onde fica cada um). */
-const MODULES: GeasModule[] = ["acoes", "associados", "financeiro", "inventario"];
-
-/**
- * Identidade comum e seletor de módulo: o logo leva ao Início; o nome do módulo é um botão com menu (Início e os
- * módulos que a pessoa vê, ModuleSwitcher). Sem módulos (login), o nome fica só como texto.
- */
-export function AppBrand({
-  current,
-  currentHref = "/",
-  homeHref = "/",
-  financeiroHref,
-  inventarioHref,
-  associadosHref,
-  acoesHref,
-}: AppBrandProps) {
-  const hrefs: Record<GeasModule, string | undefined> = {
-    financeiro: financeiroHref,
-    inventario: inventarioHref,
-    associados: associadosHref,
-    acoes: acoesHref,
-  };
-  const available = MODULES.filter((app) => hrefs[app] !== undefined);
-
+/** Logo do grupo, que leva ao Início. */
+export function AppBrand({ homeHref = "/" }: { homeHref?: string }) {
   return (
-    <div className="geas-brand">
-      <Link href={homeHref} className="geas-brand__logo" aria-label="Grupo Escoteiro Albert Schweitzer — Início">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo.src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
-      </Link>
-      {available.length > 0 ? (
-        <ModuleSwitcher
-          label={APPS[current].label}
-          options={[
-            { app: "gestao", label: "Início", href: homeHref, current: current === "gestao" },
-            ...available.map((app) => ({
-              app,
-              label: APPS[app].label,
-              href: hrefs[app] ?? currentHref,
-              current: app === current,
-            })),
-          ]}
-        />
-      ) : (
-        <div className="geas-brand__apps">
-          <span className="geas-brand__static">{APPS[current].label}</span>
-        </div>
-      )}
-    </div>
+    <Link href={homeHref} className="geas-brand__logo" aria-label="Grupo Escoteiro Albert Schweitzer — Início">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.src} alt="Grupo Escoteiro Albert Schweitzer" width="210" height="60" />
+    </Link>
   );
 }
 
 export type AppNavItem = { href: string; label: string; active: boolean };
 
 /**
- * Cabeçalho dos apps, na mesma ordem em todos: marca (logo + seletor de módulo), áreas do módulo com Configurações
- * (engrenagem) no fim, Registro rápido (botão com nome; só o ícone no celular) e conta.
- * Abaixo de 1024px, as áreas e Configurações vão para o botão de menu (AppNavMenu); o Registro rápido fica à vista.
+ * Cabeçalho dos apps, na mesma ordem em todos: logo, Menu (todos os módulos, AppMenu), busca, Registro rápido e conta.
+ * Dentro de um módulo, uma segunda linha traz as áreas dele, com Configurações no fim. Abaixo de 1024px a segunda
+ * linha e a conta ficam dentro do Menu, que vai para a ponta direita, e a barra mostra o nome do módulo (`title`).
  */
 export function AppHeader({
-  brand,
-  navigation,
+  title,
+  menu,
+  search,
+  navigation = [],
   settings,
   quick,
   account,
 }: {
-  brand: ReactNode;
-  navigation: AppNavItem[];
+  /** Nome do módulo, à vista só no celular. */
+  title?: string;
+  menu?: ReactNode;
+  search?: ReactNode;
+  navigation?: AppNavItem[];
   /** Configurações do módulo (para quem as mantém). */
   settings?: AppNavItem;
   /** Registro rápido (para quem registra em algum módulo). */
   quick?: AppNavItem;
-  account: ReactNode;
+  account?: ReactNode;
 }) {
   const hasNav = navigation.length > 0 || settings !== undefined;
   return (
@@ -113,7 +52,26 @@ export function AppHeader({
       <a href="#conteudo" className="geas-skip-link">
         Pular para o conteúdo
       </a>
-      {brand}
+      <div className="geas-header__bar">
+        <AppBrand />
+        {menu}
+        {title && <span className="geas-header__title">{title}</span>}
+        <div className="geas-header__end">
+          {search}
+          {quick && (
+            <Link
+              href={quick.href}
+              className="geas-header__quick"
+              aria-current={quick.active ? "page" : undefined}
+              title={quick.label}
+            >
+              <IconBolt size={16} aria-hidden />
+              <span>{quick.label}</span>
+            </Link>
+          )}
+          {account}
+        </div>
+      </div>
       {hasNav && (
         <nav className="geas-header__nav" aria-label="Navegação principal">
           {navigation.map((item) => (
@@ -124,36 +82,15 @@ export function AppHeader({
           {settings && (
             <Link
               href={settings.href}
-              className="geas-header__utility"
-              aria-label={settings.label}
-              title={settings.label}
+              className="geas-header__settings"
               aria-current={settings.active ? "page" : undefined}
             >
-              <IconSettings size={18} aria-hidden />
+              <IconSettings size={16} aria-hidden />
+              {settings.label}
             </Link>
           )}
         </nav>
       )}
-      <div className="geas-header__end">
-        {quick && (
-          <Link
-            href={quick.href}
-            className="geas-header__quick"
-            aria-current={quick.active ? "page" : undefined}
-            title={quick.label}
-          >
-            <IconBolt size={16} aria-hidden />
-            <span>{quick.label}</span>
-          </Link>
-        )}
-        {account}
-        {hasNav && (
-          <AppNavMenu
-            items={navigation}
-            utilities={settings ? [{ href: settings.href, label: settings.label, active: settings.active }] : []}
-          />
-        )}
-      </div>
     </header>
   );
 }

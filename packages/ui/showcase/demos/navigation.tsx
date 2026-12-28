@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AppBrand, AppHeader, PageHeader, SectionTabs, UserMenu } from "@geas/ui";
+import { AppHeader, PageHeader, SectionTabs, UserMenu } from "@geas/ui";
+import { AppMenu } from "@geas/ui/components/app-menu";
 import { Button } from "@geas/ui/components/button";
 import { StepTrack } from "@geas/ui/components/step-track";
 import { WizardFooter, WizardPanel, WizardSteps } from "@geas/ui/components/wizard";
@@ -11,18 +12,30 @@ const TABS = [
   { href: "/adultos", label: "Adultos", active: false },
 ];
 
+const MODULES = [
+  {
+    app: "associados",
+    label: "Associados",
+    areas: [
+      { href: "/associados", label: "Associados", active: true, subs: [] },
+      { href: "/associados/frequencia", label: "Frequência", active: false, subs: TABS },
+    ],
+    settings: { href: "/configuracoes", label: "Configurações", active: false },
+  },
+  {
+    app: "inventario",
+    label: "Inventário",
+    areas: [{ href: "/materiais", label: "Materiais", active: false, subs: [] }],
+  },
+];
+
 const Header = () => (
   // o "Pular para o conteúdo" fica escondido acima da página; aqui cairia sobre o título do exemplo
   <div className="grid grid-cols-[minmax(0,1fr)] gap-6 [&_.geas-skip-link]:hidden">
     <AppHeader
-      brand={
-        <AppBrand
-          current="associados"
-          associadosHref="/associados"
-          financeiroHref="/financeiro"
-          inventarioHref="/inventario"
-          acoesHref="/acoes"
-        />
+      title="Associados"
+      menu={
+        <AppMenu modules={MODULES} current="associados" common={[{ href: "/espacos", label: "Reserva de espaços" }]} />
       }
       navigation={[
         { href: "/associados", label: "Associados", active: true },
@@ -105,7 +118,7 @@ function Track() {
 export const NAVIGATION: Demo[] = [
   {
     title: "Cabeçalho do app e da página",
-    of: ["shell", "app-nav-menu", "module-switcher", "section-tabs-menu"],
+    of: ["shell", "app-menu", "header-panel", "section-tabs-menu"],
     wide: true,
     Example: Header,
   },

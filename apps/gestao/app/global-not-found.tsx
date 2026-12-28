@@ -1,4 +1,4 @@
-import { AppBrand, AppHeader } from "@geas/ui";
+import { AppHeader } from "@geas/ui";
 import type { Metadata } from "next";
 import { RootHtml } from "@/components/shell/root-layout";
 import { HomeLink, StatusPage } from "@/components/shell/status-page";
@@ -17,7 +17,7 @@ export default function GlobalNotFound() {
   return (
     <RootHtml module="gestao">
       <div className="shell">
-        <AppHeader brand={<AppBrand current="gestao" currentHref="/" homeHref="/" />} navigation={[]} account={null} />
+        <AppHeader />
         <StatusPage
           state="faltando"
           title="Página não encontrada"

@@ -1,11 +1,5 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
-import { permittedSettings, type InventoryViewer, type SettingsTab } from "@/lib/inventory/access";
-
-export const SETTINGS_LABELS: Record<SettingsTab, string> = {
-  divisoes: "Divisões",
-  familias: "Famílias",
-  historico: "Histórico",
-};
+import { SETTINGS_LABELS, permittedSettings, type InventoryViewer, type SettingsTab } from "@/lib/inventory/access";
 
 /** Caminho das telas de Configurações: Início › Inventário › Configurações › aba. */
 export function settingsCrumbs(current: SettingsTab): Crumb[] {

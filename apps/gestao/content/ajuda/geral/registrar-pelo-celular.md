@@ -26,6 +26,10 @@ Para retirar um material, busque-o no alto da tela e toque em **Retirar**.
 
 ![Tela do Registro rápido no celular, com a busca e a lista do que registrar.](imagens/rapido-menu.webp "1. Abre o Registro rápido de qualquer tela. 2. Busca de materiais e associados.")
 
+## Ir para outra tela
+
+Toque em **Menu**, no canto direito do alto da tela, e no nome do módulo para ver as áreas dele. **Usuários**, **Importar dados** e **Sair**, que no computador ficam no menu da conta, estão no fim do **Menu**.
+
 ## Antes de ir a um lugar sem sinal
 
 1. Ainda com internet, abra o Registro rápido.

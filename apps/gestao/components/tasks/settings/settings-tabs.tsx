@@ -1,13 +1,6 @@
 import { SectionTabs, type Crumb } from "@geas/ui";
 import type { Member } from "@/lib/server/session";
-import { permittedSettings, type SettingsTab } from "@/lib/tasks/access";
-
-export const SETTINGS_LABELS: Record<SettingsTab, string> = {
-  plano: "Plano do ano",
-  areas: "Áreas",
-  orgaos: "Órgãos",
-  historico: "Histórico",
-};
+import { SETTINGS_LABELS, permittedSettings, type SettingsTab } from "@/lib/tasks/access";
 
 /** Caminho das telas de Configurações: Início › Ações › Configurações › aba. */
 export function settingsCrumbs(current: SettingsTab): Crumb[] {
