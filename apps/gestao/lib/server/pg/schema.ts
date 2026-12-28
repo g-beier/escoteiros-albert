@@ -1526,8 +1526,11 @@ export type Functions = {
   attendance_youth_set: { Args: { p_group_id: string; p_cells: Json; p_mark: string }; Returns: number };
   audit_actor_label: { Args: { p_group_id: string; p_user_id: string }; Returns: string };
   audit_actors: { Args: { p_group_id: string; p_module: string }; Returns: { actor_id: string; actor_label: string }[] };
+  audit_details: { Args: { p_details: Json; p_visibility: string; p_action: string; p_permissions: string[] }; Returns: Json };
   audit_log: { Args: { p_group_id: string; p_module: string; p_entity_type?: string; p_entity_id?: string; p_actor?: string; p_from?: string; p_to?: string; p_before?: number; p_limit?: number }; Returns: { id: number; created_at: string; action: string; entity_type: string; entity_id: string; actor_id: string; actor_label: string; entity_label: string; entity_live: boolean; item_label: string; details: Json }[] };
   audit_module: { Args: { p_action: string }; Returns: string };
+  audit_permissions: { Args: { p_group_id: string }; Returns: string[] };
+  audit_visibility: { Args: { p_permissions: string[]; p_associates: string[]; p_action: string; p_entity_type: string; p_entity_id: string }; Returns: string };
   brl: { Args: { p_cents: number }; Returns: string };
   bulk_audit_entries: { Args: { p_group_id: string; p_before: Json }; Returns: number };
   bulk_ids: { Args: { p_ids: string[]; p_what: string }; Returns: string[] };

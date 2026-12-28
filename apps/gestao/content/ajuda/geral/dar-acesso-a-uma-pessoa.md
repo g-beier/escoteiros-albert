@@ -50,13 +50,13 @@ Algumas permissões podem ser dadas ou tiradas sem mudar o papel. Só quem tem *
 2. Marque ou desmarque o que ela pode fazer.
 3. Clique em **Salvar permissões**.
 
-| Permissão                      | O que pode                                                             |
-| ------------------------------ | ---------------------------------------------------------------------- |
+| Permissão                      | O que pode                                                               |
+| ------------------------------ | ------------------------------------------------------------------------ |
 | **Marcar o Controle de dados** | Registrar a situação dos itens. Exige pelo menos Consulta no Associados. |
-| **Exportar dados**             | Baixar planilhas do que já vê.                                         |
-| **Importar dados**             | Importar nos módulos em que puder mudar tudo. |
-| **Ver o histórico**            | Ver quem mudou o quê, nos módulos em que revisa ou configura. |
-| **Ajustar permissões**         | Usar esta tela para qualquer pessoa do grupo.                          |
+| **Exportar dados**             | Baixar planilhas do que já vê.                                           |
+| **Importar dados**             | Importar nos módulos em que puder mudar tudo.                            |
+| **Ver o histórico**            | Ver quem mudou o quê, só nos dados que já vê.                            |
+| **Ajustar permissões**         | Usar esta tela para qualquer pessoa do grupo.                            |
 
 O ajuste continua valendo quando o papel muda.
 

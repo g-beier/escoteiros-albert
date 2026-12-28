@@ -17,12 +17,9 @@ describe("acesso ao Inventário", () => {
     expect(permittedSettings(viewer("inventario:ver", "inventario:configurar"))).toEqual(["divisoes", "familias"]);
   });
 
-  it("o Histórico pede historico:ver e revisar ou configurar", () => {
-    expect(permittedSettings(viewer("inventario:ver", "historico:ver"))).toEqual([]);
+  it("o Histórico pede ver o Inventário e historico:ver", () => {
     expect(permittedSettings(viewer("inventario:ver", "inventario:revisar-movimentacoes"))).toEqual([]);
-    expect(permittedSettings(viewer("inventario:ver", "inventario:revisar-movimentacoes", "historico:ver"))).toEqual([
-      "historico",
-    ]);
+    expect(permittedSettings(viewer("inventario:ver", "historico:ver"))).toEqual(["historico"]);
   });
 
   it("a Lojinha abre para quem ordena as variações ou define preços", () => {

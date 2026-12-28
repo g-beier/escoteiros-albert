@@ -1755,9 +1755,20 @@ CREATE FUNCTION public.audit_actors(p_group_id uuid, p_module text) RETURNS TABL
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
+  with access as materialized (
+    select public.audit_permissions(p_group_id) as permissions, public.my_section_associate_ids()::text[] as associates
+  ),
+  -- a visibilidade depende do registro só para quem vê apenas a própria seção: agrupar antes evita avaliar cada evento
+  events as materialized (
+    select distinct e.actor_id, e.action, e.entity_type,
+      case when e.entity_type = 'associate' and cardinality(access.associates) > 0 then e.entity_id end as entity_id
+    from access cross join public.audit_events e
+    where (select public.can_read_audit(p_group_id, p_module)) and e.group_id = p_group_id and e.actor_id is not null
+  )
   select a.actor_id, public.audit_actor_label(p_group_id, a.actor_id)
-  from (select distinct e.actor_id from public.audit_events e
-        where public.can_read_audit(p_group_id, p_module) and e.group_id = p_group_id and public.audit_module(e.action) = p_module and e.actor_id is not null) a
+  from (select distinct e.actor_id from access cross join events e
+        where public.audit_module(e.action) = p_module
+          and public.audit_visibility(access.permissions, access.associates, e.action, e.entity_type, e.entity_id) is not null) a
   order by 2;
 $$;
 
@@ -1781,6 +1792,75 @@ $$;
 
 
 --
+-- Name: audit_permissions(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.audit_permissions(p_group_id uuid) RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  -- as permissões de quem consulta, lidas uma vez por consulta
+  select coalesce(array_agg(permission), '{}') from public.membership_permissions where group_id = p_group_id and user_id = auth.uid();
+$$;
+
+--
+-- Name: audit_visibility(text[], text[], text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.audit_visibility(p_permissions text[], p_associates text[], p_action text, p_entity_type text, p_entity_id text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+  -- nulo: o evento não aparece; 'sem_nome': sem dizer de quem é; 'parcial': sem os dados que pedem outra permissão;
+  -- 'inteiro'. `p_associates`: jovens das seções da pessoa (`my_section_associate_ids`).
+  select case
+    when split_part(p_action, '.', 1) = 'fee' then case
+      when p_entity_type = 'group' then case when p_permissions && array['mensalidades:ver', 'mensalidades:configurar'] then 'inteiro' end
+      when not 'mensalidades:ver' = any(p_permissions) then null
+      when 'dividas:ver-nomes' = any(p_permissions) then 'inteiro' else 'sem_nome' end
+    when split_part(p_action, '.', 1) in ('debt', 'debt_account') then case
+      when not 'dividas:ver' = any(p_permissions) then null
+      when 'dividas:ver-nomes' = any(p_permissions) then 'inteiro' else 'sem_nome' end
+    when public.audit_module(p_action) = 'financeiro' then case
+      when not 'financeiro:ver-lancamentos' = any(p_permissions) then null
+      -- o CPF do extrato e o nome de quem recebe o recibo
+      when p_permissions && array['extrato:conciliar', 'recibos:emitir'] and 'recibos:ver' = any(p_permissions) then 'inteiro' else 'parcial' end
+    when public.audit_module(p_action) = 'inventario' then case when 'inventario:ver' = any(p_permissions) then 'inteiro' end
+    when public.audit_module(p_action) = 'acoes' then case when 'acoes:ver' = any(p_permissions) then 'inteiro' end
+    when split_part(p_action, '.', 1) in ('control_status', 'control_item', 'control_items') then case when 'controle:ver' = any(p_permissions) then 'inteiro' end
+    when split_part(p_action, '.', 1) = 'attendance' then case when 'frequencia:ver' = any(p_permissions) then 'inteiro' end
+    when split_part(p_action, '.', 1) = 'training' then case when 'formacao:ver' = any(p_permissions) then 'inteiro' end
+    when split_part(p_action, '.', 1) in ('associate', 'associates', 'relative', 'enrollment') then case
+      when not ('associados:ver-fichas' = any(p_permissions) or (p_entity_type = 'associate' and coalesce(p_entity_id = any(p_associates), false))) then null
+      -- a inscrição anota quanto a família pagou e quanto ficou devendo
+      when split_part(p_action, '.', 1) = 'enrollment' and not 'dividas:ver-nomes' = any(p_permissions) then 'parcial' else 'inteiro' end
+    else 'inteiro'
+  end;
+$$;
+
+--
+-- Name: audit_details(jsonb, text, text, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.audit_details(p_details jsonb, p_visibility text, p_action text, p_permissions text[]) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select case
+    when p_visibility = 'inteiro' or p_details is null or jsonb_typeof(p_details) <> 'object' then case when p_visibility = 'inteiro' then p_details end
+    -- sem nome: só os campos desta lista; um campo novo fica de fora até entrar nela
+    when p_visibility = 'sem_nome' then (
+      select coalesce(jsonb_object_agg(d.key, case when d.key in ('before', 'after') and jsonb_typeof(d.value) = 'object'
+        then (select coalesce(jsonb_object_agg(i.key, i.value), '{}') from jsonb_each(d.value) i where i.key = any(safe.keys)) else d.value end), '{}')
+      from (select array['year', 'month', 'status', 'pays', 'amount_cents', 'monthly_cents', 'debt_date', 'description', 'origin', 'category_id'] as keys) safe
+      cross join jsonb_each(p_details) d where d.key = any(safe.keys) or d.key in ('before', 'after'))
+    when p_action like 'enrollment.%' then p_details - array['owed_cents', 'paid_cents', 'entry_id']
+      - case when p_details->>'key' = 'pagamento' then array['note'] else '{}'::text[] end
+    else public.mask_cpf((p_details - case when 'recibos:ver' = any(p_permissions) then '{}'::text[] else array['donor_name'] end)::text)::jsonb
+  end;
+$$;
+
+
+--
 -- Name: audit_log(uuid, text, text, text, uuid, date, date, bigint, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1788,12 +1868,17 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $_$
-  with page as (
-    select e.* from public.audit_events e
-    where public.can_read_audit(p_group_id, p_module)
+  with access as materialized (
+    select public.audit_permissions(p_group_id) as permissions, public.my_section_associate_ids()::text[] as associates
+  ),
+  page as (
+    select e.*, v.visibility, access.permissions from access cross join public.audit_events e
+    cross join lateral (select public.audit_visibility(access.permissions, access.associates, e.action, e.entity_type, e.entity_id) as visibility) v
+    where (select public.can_read_audit(p_group_id, p_module)) and v.visibility is not null
       and e.group_id = p_group_id and public.audit_module(e.action) = p_module
       and (p_entity_type is null or e.entity_type = p_entity_type)
-      and (p_entity_id is null or e.entity_id = p_entity_id)
+      -- o filtro por registro não alcança evento sem nome: diria de quem ele é
+      and (p_entity_id is null or (e.entity_id = p_entity_id and v.visibility <> 'sem_nome'))
       and (p_actor is null or e.actor_id = p_actor)
       and (p_from is null or e.created_at >= p_from::timestamptz)
       and (p_to is null or e.created_at < (p_to + 1)::timestamptz)
@@ -1807,15 +1892,16 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
   actors as materialized (
     select d.actor_id, public.audit_actor_label(p_group_id, d.actor_id) as label from (select distinct actor_id from page) d
   )
-  select e.id, e.created_at, e.action, e.entity_type, e.entity_id, e.actor_id, act.label,
-    coalesce(cur.label,
+  select e.id, e.created_at, e.action, e.entity_type, case when e.visibility <> 'sem_nome' then e.entity_id end, e.actor_id, act.label,
+    case when e.visibility = 'sem_nome' then 'Nome oculto' else coalesce(cur.label,
       -- apagado (ou sem tabela própria): o nome gravado no próprio registro
-      e.details->>'name', e.details->'after'->>'name', e.details->'before'->>'name',
-      e.details->>'title', e.details->'after'->>'title', e.details->'before'->>'title'),
-    cur.label is not null,
+      case when e.visibility = 'parcial' then public.mask_cpf(coalesce(e.details->>'name', e.details->'after'->>'name', e.details->'before'->>'name'))
+        else coalesce(e.details->>'name', e.details->'after'->>'name', e.details->'before'->>'name') end,
+      e.details->>'title', e.details->'after'->>'title', e.details->'before'->>'title') end,
+    cur.label is not null and e.visibility <> 'sem_nome',
     case when e.action like 'control_status.%' then (select x.name from public.control_items x
       where x.id::text = coalesce(e.details->'after'->>'item_id', e.details->'before'->>'item_id', e.details->>'item_id')) end,
-    e.details
+    public.audit_details(e.details, e.visibility, e.action, e.permissions)
   from page e
   left join actors act on act.actor_id is not distinct from e.actor_id
   left join lateral (select
@@ -1826,7 +1912,10 @@ CREATE FUNCTION public.audit_log(p_group_id uuid, p_module text, p_entity_type t
         when 'section' then (select x.name from public.sections x where x.id = e.entity_id::uuid)
         when 'attendance_session' then (select to_char(x.day, 'DD/MM/YYYY') || coalesce(' ' || x.label, '') from public.attendance_sessions x where x.id = e.entity_id::uuid)
         when 'patrol' then (select x.name from public.patrols x where x.id = e.entity_id::uuid)
-        when 'ledger_entry' then (select x.name from public.ledger_entries x where x.id = e.entity_id::uuid)
+        when 'debt' then (select a.name from public.associates a where a.deletion_due_on is null and a.id = coalesce(
+          (select x.associate_id from public.debts x where x.id = e.entity_id::uuid),
+          (coalesce(e.details->'before', e.details->'after')->>'associate_id')::uuid))
+        when 'ledger_entry' then (select case when e.visibility = 'parcial' then public.mask_cpf(x.name) else x.name end from public.ledger_entries x where x.id = e.entity_id::uuid)
         when 'category' then (select x.code || ' ' || x.name from public.categories x where x.id = e.entity_id::uuid)
         when 'account' then (select x.name from public.accounts x where x.id = e.entity_id::uuid)
         when 'payment_method' then (select x.name from public.payment_methods x where x.id = e.entity_id::uuid)
@@ -2082,18 +2171,15 @@ CREATE FUNCTION public.can_read_audit(p_group_id uuid, p_module text) RETURNS bo
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
+  -- abre o histórico do módulo; o que aparece de cada evento, `audit_visibility` diz
   select public.has_permission(p_group_id, 'historico:ver') and case p_module
-    when 'financeiro' then (public.has_permission(p_group_id, 'financeiro:revisar-lancamentos') or public.has_permission(p_group_id, 'financeiro:configurar'))
-      -- a auditoria do módulo traz lançamentos, mensalidades e dívidas com nome
-      and public.can_read_finance(p_group_id) and public.has_permission(p_group_id, 'mensalidades:ver')
-      and public.has_permission(p_group_id, 'dividas:ver-nomes')
+    when 'financeiro' then public.can_read_finance(p_group_id) or public.has_permission(p_group_id, 'mensalidades:ver')
+      or public.has_permission(p_group_id, 'dividas:ver')
     when 'inventario' then public.can_read_inventory(p_group_id)
-      and (public.has_permission(p_group_id, 'inventario:revisar-movimentacoes') or public.has_permission(p_group_id, 'inventario:configurar'))
-    when 'associados' then (public.has_permission(p_group_id, 'associados:revisar-cadastro') or public.has_permission(p_group_id, 'associados:configurar'))
-      -- a auditoria do módulo traz fichas, Controle de dados, frequência e formação com nome
-      and public.can_read_associates(p_group_id) and public.has_permission(p_group_id, 'controle:ver')
-      and public.has_permission(p_group_id, 'frequencia:ver') and public.has_permission(p_group_id, 'formacao:ver')
-    when 'acoes' then (public.has_permission(p_group_id, 'acoes:revisar-acoes') or public.has_permission(p_group_id, 'acoes:configurar'))
+    when 'associados' then public.has_permission(p_group_id, 'associados:ver-lista') or public.can_read_associates(p_group_id)
+      or public.has_permission(p_group_id, 'associados:ver-minha-secao') or public.has_permission(p_group_id, 'controle:ver')
+      or public.has_permission(p_group_id, 'frequencia:ver') or public.has_permission(p_group_id, 'formacao:ver')
+    when 'acoes' then public.can_read_tasks(p_group_id)
     else public.has_permission(p_group_id, 'usuarios:gerenciar')
   end;
 $$;
@@ -8406,7 +8492,7 @@ CREATE FUNCTION public.ledger_entry_history(p_entry_id uuid) RETURNS TABLE(id bi
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare entry_group uuid; sees_documents boolean;
+declare entry_group uuid; sees_documents boolean; sees_receipts boolean;
 begin
   select e.group_id into entry_group from public.ledger_entries e where e.id = p_entry_id;
   if entry_group is null then
@@ -8421,10 +8507,13 @@ begin
     return;
   end if;
   sees_documents := public.can_see_statement_documents(entry_group);
+  sees_receipts := public.has_permission(entry_group, 'recibos:ver');
   return query
   select ev.id, ev.created_at, ev.action, u.email::text,
-    case when sees_documents then ev.details else public.mask_cpf(ev.details::text)::jsonb end
+    case when sees_documents then d.details else public.mask_cpf(d.details::text)::jsonb end
   from public.audit_events ev
+  -- de quem é o recibo, só para quem vê os recibos
+  cross join lateral (select case when sees_receipts then ev.details else ev.details - 'donor_name' end as details) d
   left join auth.users u on u.id = ev.actor_id
   where ev.group_id = entry_group
     and (
@@ -21515,10 +21604,11 @@ CREATE POLICY "members read statement lines" ON public.statement_lines FOR SELEC
 ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: audit_events module editors read audit; Type: POLICY; Schema: public; Owner: -
+-- Name: audit_events readers of the whole event; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "module editors read audit" ON public.audit_events FOR SELECT TO authenticated USING (public.can_read_audit(group_id, public.audit_module(action)));
+CREATE POLICY "readers of the whole event" ON public.audit_events FOR SELECT TO authenticated USING (public.can_read_audit(group_id, public.audit_module(action))
+  AND public.audit_visibility(public.audit_permissions(group_id), (SELECT public.my_section_associate_ids())::text[], action, entity_type, entity_id) = 'inteiro');
 
 
 --
@@ -22333,6 +22423,29 @@ GRANT ALL ON FUNCTION public.audit_actor_label(p_group_id uuid, p_user_id uuid) 
 
 REVOKE ALL ON FUNCTION public.audit_actors(p_group_id uuid, p_module text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.audit_actors(p_group_id uuid, p_module text) TO authenticated;
+
+
+--
+-- Name: FUNCTION audit_permissions(p_group_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.audit_permissions(p_group_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.audit_permissions(p_group_id uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION audit_visibility(p_permissions text[], p_associates text[], p_action text, p_entity_type text, p_entity_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.audit_visibility(p_permissions text[], p_associates text[], p_action text, p_entity_type text, p_entity_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.audit_visibility(p_permissions text[], p_associates text[], p_action text, p_entity_type text, p_entity_id text) TO authenticated;
+
+
+--
+-- Name: FUNCTION audit_details(p_details jsonb, p_visibility text, p_action text, p_permissions text[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.audit_details(p_details jsonb, p_visibility text, p_action text, p_permissions text[]) FROM PUBLIC;
 
 
 --

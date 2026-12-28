@@ -133,7 +133,7 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
         label: "Ajustar permissões",
         help: "Usar esta tela para qualquer pessoa, inclusive para si.",
       },
-      "historico:ver": { label: "Ver o histórico", help: "Quem mudou o quê, onde a pessoa revisa ou configura." },
+      "historico:ver": { label: "Ver o histórico", help: "Quem mudou o quê, só nos dados que a pessoa já vê." },
       "dados:exportar": {
         label: "Exportar dados",
         help: "Baixar planilhas do que a pessoa já vê, inclusive com dados de menores.",

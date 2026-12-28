@@ -111,9 +111,9 @@ select throws_ok(format($$select public.import_batch(%L, '[{"kind":"inventario-f
 -- ================================================================ histórico
 select ok(not public.can_read_audit(:'gid_a', 'inventario'), 'histórico: revisar e configurar sem historico:ver não abrem');
 select pg_temp.only('historico:ver', 'inventario:ver') \gset
-select ok(not public.can_read_audit(:'gid_a', 'inventario'), 'histórico: só ver o módulo não basta');
+select ok(public.can_read_audit(:'gid_a', 'inventario'), 'histórico: ver o módulo e historico:ver bastam');
 select pg_temp.only('historico:ver', 'inventario:ver', 'inventario:configurar') \gset
-select ok(public.can_read_audit(:'gid_a', 'inventario') and exists(select 1 from public.audit_log(:'gid_a', 'inventario')), 'histórico: quem configura e tem historico:ver');
+select ok(public.can_read_audit(:'gid_a', 'inventario') and exists(select 1 from public.audit_log(:'gid_a', 'inventario')), 'histórico: traz os eventos do Inventário');
 select ok(not public.can_read_audit(:'gid_a', 'geral') and not public.can_read_audit(:'gid_a', 'acoes'), 'histórico: não abre os outros');
 select pg_temp.only('historico:ver', 'usuarios:gerenciar') \gset
 select ok(public.can_read_audit(:'gid_a', 'geral'), 'histórico: mudanças de acesso, para quem dá acesso');

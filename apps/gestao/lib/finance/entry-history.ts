@@ -256,7 +256,10 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
       return {
         title: `Recibo de ${payment ? "pagamento" : "doação"} nº ${numberOf(details)} emitido`,
         changes: [
-          { label: payment ? "Recebido por" : "Doador", after: upperCaseName(text(details.donor_name)) },
+          // sem ver os recibos, o banco não manda o nome
+          ...(details.donor_name
+            ? [{ label: payment ? "Recebido por" : "Doador", after: upperCaseName(text(details.donor_name)) }]
+            : []),
           ...(typeof details.amount_cents === "number" ? [{ label: "Valor", after: cents(details.amount_cents) }] : []),
           ...(typeof details.notes_line === "string"
             ? [{ label: "Observação", after: `+ ${details.notes_line}` }]
@@ -272,12 +275,12 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
     case "ledger_entry.receipt_waived":
       return {
         title: "Recibo de doação dispensado (doação de empresa)",
-        changes: [{ label: "Empresa", after: upperCaseName(text(details.donor_name)) }],
+        changes: details.donor_name ? [{ label: "Empresa", after: upperCaseName(text(details.donor_name)) }] : [],
       };
     case "ledger_entry.receipt_waiver_removed":
       return {
         title: "Dispensa de recibo desfeita",
-        changes: [{ label: "Empresa", before: upperCaseName(text(details.donor_name)) }],
+        changes: details.donor_name ? [{ label: "Empresa", before: upperCaseName(text(details.donor_name)) }] : [],
       };
     default:
       return { title: row.action, changes: [] };

@@ -183,7 +183,7 @@ select ok(not exists(select 1 from public.associate_rows where id = :'lobo') and
 
 -- ================================================================ histórico e previsão de presença
 select pg_temp.only('associados:ver-lista', 'associados:ver-fichas', 'associados:editar-cadastro', 'associados:revisar-cadastro') \gset
-select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: sem ver o controle, não abre');
+select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: revisar sem historico:ver, não abre');
 select pg_temp.without('historico:ver') \gset
 select ok(not public.can_read_audit(:'gid_a', 'associados'), 'histórico: sem historico:ver, não abre');
 select pg_temp.without('associados:excluir') \gset

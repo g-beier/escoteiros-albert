@@ -26,6 +26,13 @@ const row = (over: Partial<AuditLogRow>): AuditLogRow => ({
 });
 
 describe("histórico por módulo", () => {
+  it("dívida: o nome em maiúsculas, ou oculto como veio do banco", () => {
+    const debt = (entity_label: string) =>
+      describeAudit([row({ action: "debt.created", entity_type: "debt", entity_label })], "financeiro")[0].name;
+    expect(debt("Pessoa Fictícia")).toBe("PESSOA FICTÍCIA");
+    expect(debt("Nome oculto")).toBe("Nome oculto");
+  });
+
   it("antes/depois: só os campos que mudaram, com rótulos e valores legíveis", () => {
     const changes = auditChanges(
       row({
@@ -41,6 +48,29 @@ describe("histórico por módulo", () => {
       { label: "Ativo", before: "Sim", after: "Não" },
       { label: "Posição", before: "3", after: "1" },
     ]);
+  });
+
+  it("antes/depois de um valor só: o acordo; lista de ids na mesma quantidade não aparece", () => {
+    const agreement = row({ action: "debt_account.updated", details: { before: null, after: "3x de R$ 50,00" } });
+    expect(auditChanges(agreement, "financeiro")).toEqual([{ label: "Acordo", before: "—", after: "3x de R$ 50,00" }]);
+    const order = [crypto.randomUUID(), crypto.randomUUID()];
+    const ordered = row({
+      action: "inventory.materials_ordered",
+      details: { name: "Sala", before: order, after: [...order].reverse() },
+    });
+    expect(auditChanges(ordered, "inventario")).toEqual([{ label: "Nome", after: "Sala" }]);
+  });
+
+  it("dívida e mensalidade com valores legíveis", () => {
+    const debt = row({ action: "debt.created", details: { after: { origin: "venda", amount_cents: 2500 } } });
+    expect(auditChanges(debt, "financeiro").map((change) => [change.label, change.after?.replace(/\s/g, " ")])).toEqual(
+      [
+        ["Origem", "Venda"],
+        ["Valor", "R$ 25,00"],
+      ],
+    );
+    const fee = row({ action: "fee.recorded", details: { before: null, after: { status: "nao_pago" } } });
+    expect(auditChanges(fee, "financeiro")).toEqual([{ label: "Situação", before: "—", after: "Não pago" }]);
   });
 
   it("item arrastado para outra diretoria", () => {

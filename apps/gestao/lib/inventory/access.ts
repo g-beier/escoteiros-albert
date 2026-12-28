@@ -40,10 +40,7 @@ export function permittedSettings({ can }: InventoryViewer): SettingsTab[] {
 }
 
 /** Histórico do módulo (`can_read_audit`). */
-export const canReadInventoryHistory = ({ can }: InventoryViewer) =>
-  can("historico:ver") &&
-  can("inventario:ver") &&
-  (can("inventario:revisar-movimentacoes") || can("inventario:configurar"));
+export const canReadInventoryHistory = ({ can }: InventoryViewer) => can("historico:ver") && can("inventario:ver");
 
 /** Desfazer uma movimentação por revisar mexe no estoque (`inventory_undo_review`). */
 export const canUndoMovement = ({ can }: InventoryViewer) =>

@@ -57,14 +57,9 @@ export function permittedSettings({ can }: AssociatesViewer): SettingsTab[] {
   ].filter((tab): tab is SettingsTab => !!tab);
 }
 
-/** Histórico do módulo (`can_read_audit`): traz ficha, controle, frequência e formação com nome, então pede vê-los. */
-export const canReadAssociatesHistory = ({ can }: AssociatesViewer) =>
-  can("historico:ver") &&
-  (can("associados:revisar-cadastro") || can("associados:configurar")) &&
-  can("associados:ver-fichas") &&
-  can("controle:ver") &&
-  can("frequencia:ver") &&
-  can("formacao:ver");
+/** Histórico do módulo (`can_read_audit`). Só saem os eventos dos dados que a pessoa vê (ficha, controle, frequência…). */
+export const canReadAssociatesHistory = (viewer: AssociatesViewer) =>
+  viewer.can("historico:ver") && associatesSections(viewer).length > 0;
 
 /** Primeira tela do Associados para a pessoa (nula = não vê nada dele). */
 export function associatesHref(viewer: AssociatesViewer): string | null {

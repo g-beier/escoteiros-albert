@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Permission } from "@/lib/permissions";
-import { canEditEvent, canEditTask, canMarkTask, type TaskViewer } from "./access";
+import { canEditEvent, canEditTask, canMarkTask, permittedSettings, type TaskViewer } from "./access";
 
 const viewer = (...held: Permission[]): TaskViewer => ({ can: (code) => held.includes(code), user: { id: "eu" } });
 const item = (mine: boolean, createdBy = "outra", kind = "mes") => ({ mine, createdBy, kind });
 
 describe("quem mexe nas ações", () => {
+  it("o Histórico pede ver as Ações e historico:ver", () => {
+    expect(permittedSettings(viewer("acoes:ver", "acoes:revisar-acoes"))).toEqual([]);
+    expect(permittedSettings(viewer("acoes:ver", "historico:ver"))).toEqual(["historico"]);
+  });
+
   it("marca as suas, ou todas", () => {
     expect(canMarkTask(viewer("acoes:marcar-minhas"), item(true))).toBe(true);
     expect(canMarkTask(viewer("acoes:marcar-minhas"), item(false))).toBe(false);
