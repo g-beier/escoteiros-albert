@@ -758,7 +758,7 @@ dívida id;pessoa id;pessoa;nascimento;data;rubrica;valor;descrição;mensalidad
 ;;Ana Souza;14/05/2015;01/04/2026;1.1;50,00;Mensalidade abr./2026;04/2026;
 ```
 
-### `lancamentos.csv`: Financeiro: lançamentos (só administradores do Financeiro)
+### `lancamentos.csv`: Financeiro: lançamentos
 
 - **Uma linha por:** rateio: uma rubrica de um lançamento (o lançamento de um rateio só é uma linha).
 - **Identificação:** `id` do lançamento; sem ele, data + conta + histórico + valor total (lançamentos iguais no mesmo dia contam um a um).

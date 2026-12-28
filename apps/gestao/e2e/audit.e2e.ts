@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { deleteUsers, ensureUser, psql } from "./support/db";
+import { deleteUsers, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { uniqueName } from "./support/entries";
-import { pageAs } from "./support/members";
+import { SEES_FINANCE, joinGroup, pageAs } from "./support/members";
 
 // Histórico por módulo (067): Configurações › Histórico em cada módulo; o item de controle arrastado para outra
 // diretoria (066) aparece com a diretoria de origem e a de destino.
@@ -63,13 +63,8 @@ test("item de controle levado para outra diretoria aparece no histórico", async
 });
 
 test("Comissão Fiscal lê o histórico do Financeiro sem o nome de quem deve", async ({ browser, page }) => {
-  ensureUser(fiscal);
+  joinGroup(fiscal, [...SEES_FINANCE, "mensalidades:ver", "historico:ver"]);
   psql(`
-    insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-      select ${group}, id, 'none', 'none', 'none' from auth.users where email = ${literal(fiscal)};
-    insert into public.membership_permissions(group_id, user_id, permission)
-      select ${group}, u.id, p from auth.users u, unnest(array['financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'recibos:ver',
-        'mensalidades:ver', 'dividas:ver', 'historico:ver']) p where u.email = ${literal(fiscal)} on conflict do nothing;
     with a as (insert into public.associates(group_id, name, branch) values (${group}, ${literal(debtor)}, 'adulto') returning id)
     insert into public.audit_events(group_id, action, entity_type, entity_id, details)
       select ${group}, 'fee.recorded', 'associate', id::text,

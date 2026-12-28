@@ -66,15 +66,16 @@ const mask = (text: string) => (DETAILS ? text : text.replace(/"[^"]*"|“[^”]
 
 type Who = { groupId: string; userId: string; email: string };
 
-async function adminOfEveryModule(sql: Sql, groupName: string): Promise<Who> {
+async function personWithEverything(sql: Sql, groupName: string): Promise<Who> {
   const [group] = await sql<{ id: string }[]>`select id from public.groups where name = ${groupName}`;
   if (!group) throw new Error(`Grupo não encontrado: ${groupName} (use --grupo).`);
   const [user] = await sql<{ id: string; email: string }[]>`
     select u.id, u.email from public.memberships m join auth.users u on u.id = m.user_id
-    where m.group_id = ${group.id} and m.finance_role = 'admin' and m.inventory_role = 'admin'
-      and m.associates_role = 'admin' and m.tasks_role = 'admin'
+    where m.group_id = ${group.id} and not exists (select 1 from public.permissions p
+      where p.code <> 'associados:ver-minha-secao' and not exists (select 1 from public.membership_permissions mp
+        where mp.group_id = m.group_id and mp.user_id = m.user_id and mp.permission = p.code))
     order by u.email limit 1`;
-  if (!user) throw new Error("O grupo precisa de um usuário Administrador em todos os módulos.");
+  if (!user) throw new Error("O grupo precisa de alguém com todas as permissões.");
   return { groupId: group.id, userId: user.id, email: user.email };
 }
 
@@ -111,7 +112,7 @@ async function createTarget(email: string): Promise<Who> {
       await tx`insert into auth.users(email) values (${email}) on conflict (email) do nothing`;
       await tx`select public.admin_bootstrap_group(${email}, ${GROUP_NAME})`;
     });
-    return await adminOfEveryModule(sql, GROUP_NAME);
+    return await personWithEverything(sql, GROUP_NAME);
   } finally {
     await sql.end();
   }
@@ -429,7 +430,7 @@ async function main() {
   let refused = 0;
   let problems = 0;
   try {
-    const sourceWho = await adminOfEveryModule(sourceSql, GROUP_NAME);
+    const sourceWho = await personWithEverything(sourceSql, GROUP_NAME);
     console.log(`Exportando "${GROUP_NAME}"…`);
     const files = await exportAll(sourceWho);
     console.log(`${files.length} arquivos. Criando o banco vazio ${TARGET}…`);

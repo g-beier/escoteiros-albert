@@ -3,7 +3,7 @@ import { currentYear, today } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
 import { chooseOption, uniqueName } from "./support/entries";
-import { ensureInventoryMember, pageAs } from "./support/members";
+import { joinGroup, pageAs } from "./support/members";
 
 // Ações (Programa de Grupo, 031–036): o Editor cria o plano do ano, cadastra um evento já com a ação dele (acompanhada
 // mês a mês da preparação até o evento), marca o acompanhamento na página do mês (que leva a marca para o mês seguinte), vê a linha do tempo e o PDF; quem só
@@ -550,10 +550,7 @@ test("filtra eventos por texto, órgão e datas", async ({ page }) => {
 });
 
 test("quem só consulta as Ações não cadastra nem marca", async ({ browser }) => {
-  await ensureInventoryMember(VIEWER, "viewer");
-  psql(
-    `update public.memberships set tasks_role = 'viewer' where user_id = (select id from auth.users where email = ${literal(VIEWER)});`,
-  );
+  joinGroup(VIEWER, ["acoes:ver"]);
   const page = await pageAs(browser, VIEWER);
   await page.goto(`/acoes/mes/${month}`);
   const card = page.getByRole("article", { name: "E2E Acampamento de teste" });

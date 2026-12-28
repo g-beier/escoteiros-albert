@@ -3,7 +3,7 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { permittedSettings } from "@/lib/inventory/access";
-import { roleLabel, type Member } from "@/lib/server/session";
+import type { Member } from "@/lib/server/session";
 
 /**
  * Menu = 2º segmento da rota (/inventario/<menu>); a raiz /inventario abre Materiais; Divisões e Famílias ficam em Configurações (engrenagem, só com as abas permitidas).
@@ -36,7 +36,7 @@ export function AppHeader({ current, member }: { current: string; member: Member
         }
       }
       quick={quickLink(member, current)}
-      account={<AccountMenu member={member} role={roleLabel(member.inventory)} current={current} />}
+      account={<AccountMenu member={member} current={current} />}
     />
   );
 }

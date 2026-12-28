@@ -153,3 +153,19 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
 
 export const permissionLabel = (code: string) =>
   PERMISSION_GROUPS.map((group) => group.items[code as Permission]?.label).find(Boolean) ?? code;
+
+/** "Ver só a própria seção" não acrescenta nada a quem vê todos: não conta para "tudo". */
+const OPTIONAL: Permission = "associados:ver-minha-secao";
+
+/** O que a pessoa pode, por assunto: "tudo", "só vê" ou quantas das permissões. Assunto sem nenhuma não aparece. */
+export function summarizePermissions(codes: readonly string[]): { title: string; text: string }[] {
+  const held = new Set(codes);
+  return PERMISSION_GROUPS.flatMap(({ title, items }) => {
+    const all = Object.keys(items) as Permission[];
+    const mine = all.filter((code) => held.has(code));
+    if (mine.length === 0) return [];
+    if (all.every((code) => held.has(code) || code === OPTIONAL)) return [{ title, text: "tudo" }];
+    if (mine.every((code) => code.split(":")[1].startsWith("ver"))) return [{ title, text: "só vê" }];
+    return [{ title, text: `${mine.length} de ${all.length}` }];
+  });
+}

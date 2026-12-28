@@ -770,7 +770,7 @@ const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /**
  * Supersábado do mês na data do evento. O supersábado é do mês (Configurações › Plano do ano, um por mês); um evento do
- * grupo que começa nesse sábado é "do supersábado". Aqui o Editor liga ou troca o do mês pela data do evento; os outros
+ * grupo que começa nesse sábado é "do supersábado". Aqui quem planeja liga ou troca o do mês pela data do evento; os outros
  * só veem. Some quando a data não é um sábado.
  */
 function SuperSaturdayField({

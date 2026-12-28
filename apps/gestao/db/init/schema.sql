@@ -283,19 +283,6 @@ CREATE DOMAIN public.ledger_code AS text
 
 
 --
--- Name: module_role; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public.module_role AS ENUM (
-    'none',
-    'viewer',
-    'contributor',
-    'editor',
-    'admin'
-);
-
-
---
 -- Name: relative_kinship; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -487,43 +474,33 @@ $$;
 
 
 --
--- Name: admin_add_member(uuid, text, public.module_role, public.module_role, public.module_role, public.module_role); Type: FUNCTION; Schema: public; Owner: -
+-- Name: admin_add_member(uuid, text, text[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_finance_role public.module_role DEFAULT 'none'::public.module_role, p_inventory_role public.module_role DEFAULT 'none'::public.module_role, p_associates_role public.module_role DEFAULT 'none'::public.module_role, p_tasks_role public.module_role DEFAULT 'none'::public.module_role) RETURNS uuid
+CREATE FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_permissions text[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $_$
 declare
   clean_email text := lower(btrim(coalesce(p_email, '')));
+  codes text[];
   target uuid;
-  fin public.module_role := coalesce(p_finance_role, 'none');
-  inv public.module_role := coalesce(p_inventory_role, 'none');
-  ass public.module_role := coalesce(p_associates_role, 'none');
-  tsk public.module_role := coalesce(p_tasks_role, 'none');
 begin
-  if not public.is_any_module_admin(p_group_id) then raise exception 'apenas_administradores_podem_cadastrar_usuarios'; end if;
-  if (fin <> 'none' and public.finance_role_of(p_group_id) <> 'admin')
-    or (inv <> 'none' and public.inventory_role_of(p_group_id) <> 'admin')
-    or (ass <> 'none' and public.associates_role_of(p_group_id) <> 'admin')
-    or (tsk <> 'none' and public.tasks_role_of(p_group_id) <> 'admin') then
-    raise exception 'voce_so_pode_dar_acesso_aos_modulos_que_administra';
-  end if;
-  if fin = 'none' and inv = 'none' and ass = 'none' and tsk = 'none' then
-    raise exception 'de_acesso_a_pelo_menos_um_modulo';
-  end if;
+  perform 1 from public.groups where id = p_group_id for no key update;
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
+  codes := public.checked_permissions(p_permissions);
   if clean_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'e_mail_invalido'; end if;
   insert into auth.users(email) values (clean_email)
   on conflict (email) do update set banned_until = null
   returning id into target;
   if exists (select 1 from public.memberships where group_id = p_group_id and user_id = target) then
-    raise exception 'este_e_mail_ja_tem_acesso_ao_grupo_mude_o_papel_na_lista';
+    raise exception 'este_e_mail_ja_tem_acesso_ao_grupo';
   end if;
-  insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
-  values (p_group_id, target, fin, inv, ass, tsk);
+  insert into public.memberships(group_id, user_id) values (p_group_id, target);
+  insert into public.membership_permissions(group_id, user_id, permission) select p_group_id, target, unnest(codes);
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
-  values (p_group_id, auth.uid(), 'user.invited', 'user', target::text, jsonb_build_object('email', clean_email,
-    'finance_role', fin, 'inventory_role', inv, 'associates_role', ass, 'tasks_role', tsk));
+  values (p_group_id, auth.uid(), 'user.invited', 'user', target::text,
+    jsonb_build_object('email', clean_email, 'granted', codes));
   return target;
 end;
 $_$;
@@ -543,8 +520,11 @@ begin
   if admin_id is null then raise exception 'crie_e_confirme_o_usuario_administrativo_antes_de_iniciar_o'; end if;
   if exists (select 1 from public.memberships where user_id = admin_id) then raise exception 'usuario_ja_pertence_a_um_grupo'; end if;
   insert into public.groups(name) values (trim(p_group_name)) returning id into new_group_id;
-  insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
-  values (new_group_id, admin_id, 'admin', 'admin', 'admin', 'admin');
+  insert into public.memberships(group_id, user_id) values (new_group_id, admin_id);
+  -- quem vê todos não precisa de "Ver só a própria seção"
+  insert into public.membership_permissions(group_id, user_id, permission)
+  select new_group_id, admin_id, code from public.permissions where code <> 'associados:ver-minha-secao';
+  perform public.seed_permission_presets(new_group_id);
   perform public.seed_categories(new_group_id);
   perform public.seed_payment_methods(new_group_id);
   perform public.seed_accounts(new_group_id);
@@ -566,9 +546,7 @@ CREATE FUNCTION public.admin_link_member_associate(p_group_id uuid, p_user_id uu
     AS $$
 declare old_associate uuid; a record;
 begin
-  if public.associates_role_of(p_group_id) <> 'admin' then
-    raise exception 'apenas_o_administrador_do_associados_liga_o_acesso_ao';
-  end if;
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
   select m.associate_id into old_associate from public.memberships m where m.group_id = p_group_id and m.user_id = p_user_id for update;
   if not found then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
   if p_associate_id is not distinct from old_associate then return; end if;
@@ -592,67 +570,29 @@ $$;
 -- Name: admin_remove_member(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.admin_remove_member(p_group_id uuid, p_user_id uuid) RETURNS boolean
+CREATE FUNCTION public.admin_remove_member(p_group_id uuid, p_user_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
-    AS $_$
-declare m public.memberships%rowtype; module text;
+    AS $$
+declare revoked text[];
 begin
-  if not public.is_any_module_admin(p_group_id) then raise exception 'apenas_administradores_podem_remover_usuarios'; end if;
+  -- uma mudança por vez no grupo: duas pessoas não tiram o acesso uma da outra ao mesmo tempo
+  perform 1 from public.groups where id = p_group_id for no key update;
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
   if p_user_id = auth.uid() then raise exception 'voce_nao_pode_remover_seu_proprio_acesso'; end if;
-  select * into m from public.memberships where group_id = p_group_id and user_id = p_user_id;
+  select coalesce(array_agg(permission order by permission), '{}') into revoked
+  from public.membership_permissions where group_id = p_group_id and user_id = p_user_id;
+  delete from public.memberships where group_id = p_group_id and user_id = p_user_id;
   if not found then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
-  foreach module in array array['finance', 'inventory', 'associates', 'tasks'] loop
-    if public.module_role_of(p_group_id, module) = 'admin' then
-      -- sem a regra "último administrador" aqui: quem chama administra o módulo e continua nele
-      execute format('update public.memberships set %I = ''none'' where group_id = $1 and user_id = $2', module || '_role')
-        using p_group_id, p_user_id;
-    end if;
-  end loop;
-  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
-  values (p_group_id, auth.uid(), 'user.access_removed', 'user', p_user_id::text, jsonb_build_object(
-    'finance_role', m.finance_role, 'inventory_role', m.inventory_role, 'associates_role', m.associates_role,
-    'tasks_role', m.tasks_role));
-  return public.members_drop_if_empty(p_group_id, p_user_id);
-end;
-$_$;
-
-
---
--- Name: admin_set_module_role(uuid, uuid, text, public.module_role); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.admin_set_module_role(p_group_id uuid, p_user_id uuid, p_module text, p_role public.module_role) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $_$
-declare old_role public.module_role; col text; last_admin boolean;
-begin
-  col := case p_module when 'finance' then 'finance_role' when 'inventory' then 'inventory_role'
-    when 'associates' then 'associates_role' when 'tasks' then 'tasks_role' end;
-  if col is null then raise exception 'modulo_invalido'; end if;
-  if p_role is null then raise exception 'escolha_o_papel'; end if;
-  if public.module_role_of(p_group_id, p_module) <> 'admin' then
-    raise exception 'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele';
+  if not exists (select 1 from public.memberships where user_id = p_user_id) then
+    -- sem grupo: solta também a conta Google, para o recadastro aceitar outra (só aqui, nunca em admin_add_member)
+    update auth.users set banned_until = 'infinity', google_sub = null where id = p_user_id;
+    delete from auth.sessions where user_id = p_user_id;
   end if;
-  execute format('select %I from public.memberships where group_id = $1 and user_id = $2 for update', col)
-    into old_role using p_group_id, p_user_id;
-  if old_role is null then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
-  if old_role = p_role then return; end if;
-  if old_role = 'admin' then
-    if p_user_id = auth.uid() then raise exception 'voce_nao_pode_tirar_sua_propria_funcao_de_administrador'; end if;
-    execute format('select count(*) <= 1 from public.memberships where group_id = $1 and %I = ''admin''', col)
-      into last_admin using p_group_id;
-    if last_admin then raise exception 'o_modulo_precisa_manter_pelo_menos_um_administrador'; end if;
-  end if;
-  execute format('update public.memberships set %I = $3 where group_id = $1 and user_id = $2', col)
-    using p_group_id, p_user_id, p_role;
   insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
-  values (p_group_id, auth.uid(), 'user.role_changed', 'user', p_user_id::text,
-    jsonb_build_object('module', p_module, 'from', old_role, 'to', p_role));
-  perform public.members_drop_if_empty(p_group_id, p_user_id);
+  values (p_group_id, auth.uid(), 'user.removed', 'user', p_user_id::text, jsonb_build_object('revoked', revoked));
 end;
-$_$;
+$$;
 
 
 --
@@ -1488,18 +1428,6 @@ begin
   end loop;
   return total;
 end;
-$$;
-
-
---
--- Name: associates_role_of(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.associates_role_of(p_group_id uuid) RETURNS public.module_role
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select coalesce((select associates_role from public.memberships where group_id = p_group_id and user_id = auth.uid()), 'none');
 $$;
 
 
@@ -4758,18 +4686,6 @@ $$;
 
 
 --
--- Name: finance_role_of(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.finance_role_of(p_group_id uuid) RETURNS public.module_role
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select coalesce((select finance_role from public.memberships where group_id = p_group_id and user_id = auth.uid()), 'none');
-$$;
-
-
---
 -- Name: finance_sale_lots(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4843,17 +4759,16 @@ $$;
 -- Name: group_users(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.group_users(p_group_id uuid) RETURNS TABLE(user_id uuid, email text, last_sign_in_at timestamp with time zone, finance_role public.module_role, inventory_role public.module_role, associates_role public.module_role, tasks_role public.module_role, associate_id uuid)
+CREATE FUNCTION public.group_users(p_group_id uuid) RETURNS TABLE(user_id uuid, email text, last_sign_in_at timestamp with time zone, associate_id uuid, permissions text[])
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
 begin
-  if not (public.is_any_module_admin(p_group_id) or public.has_permission(p_group_id, 'usuarios:gerenciar')) then
-    raise exception 'apenas_administradores_gerenciam_usuarios';
-  end if;
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
   return query
-  select m.user_id, u.email, u.last_sign_in_at, m.finance_role, m.inventory_role, m.associates_role, m.tasks_role,
-    m.associate_id
+  select m.user_id, u.email, u.last_sign_in_at, m.associate_id,
+    array(select p.code from public.membership_permissions mp join public.permissions p on p.code = mp.permission
+      where mp.group_id = m.group_id and mp.user_id = m.user_id order by p.position)
   from public.memberships m join auth.users u on u.id = m.user_id
   where m.group_id = p_group_id
   order by m.created_at, u.email;
@@ -7884,18 +7799,6 @@ $$;
 
 
 --
--- Name: inventory_role_of(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.inventory_role_of(p_group_id uuid) RETURNS public.module_role
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select coalesce((select inventory_role from public.memberships where group_id = p_group_id and user_id = auth.uid()), 'none');
-$$;
-
-
---
 -- Name: inventory_save_family(uuid, uuid, text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -8427,19 +8330,6 @@ begin
   update public.inventory_units set written_off_at = now(), write_off_reason = p_reason, updated_at = now() where id = unit.id;
   perform public.inventory_log(unit.group_id, 'baixa', unit.material_id, null, unit.id, 1, unit.location_id, null, null, null, p_reason, p_notes, '{}'::jsonb);
 end;
-$$;
-
-
---
--- Name: is_any_module_admin(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.is_any_module_admin(p_group_id uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select exists (select 1 from public.memberships where group_id = p_group_id and user_id = auth.uid()
-    and 'admin' in (finance_role, inventory_role, associates_role, tasks_role));
 $$;
 
 
@@ -9286,31 +9176,6 @@ $$;
 
 
 --
--- Name: members_drop_if_empty(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.members_drop_if_empty(p_group_id uuid, p_user_id uuid) RETURNS boolean
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-begin
-  delete from public.memberships
-  where group_id = p_group_id and user_id = p_user_id
-    and finance_role = 'none' and inventory_role = 'none' and associates_role = 'none' and tasks_role = 'none';
-  if not found then return false; end if;
-  if not exists (select 1 from public.memberships where user_id = p_user_id) then
-    -- sem grupo: solta também a conta Google, para o recadastro aceitar outra (só aqui, nunca em admin_add_member)
-    update auth.users set banned_until = 'infinity', google_sub = null where id = p_user_id;
-    delete from auth.sessions where user_id = p_user_id;
-  end if;
-  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
-  values (p_group_id, auth.uid(), 'user.removed', 'user', p_user_id::text, '{}'::jsonb);
-  return true;
-end;
-$$;
-
-
---
 -- Name: merge_ledger_entries(uuid, uuid[], jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -9416,24 +9281,8 @@ CREATE FUNCTION public.my_group_ids(p_check text) RETURNS uuid[]
     when 'read_fees' then public.has_permission(m.group_id, 'mensalidades:ver') and public.has_permission(m.group_id, 'dividas:ver-nomes')
     when 'read_debtors' then public.has_permission(m.group_id, 'dividas:ver-nomes')
     when 'publish_finance' then public.has_permission(m.group_id, 'site:publicar-contas')
+    when 'manage_users' then public.has_permission(m.group_id, 'usuarios:gerenciar')
     when 'member' then true
-  end;
-$$;
-
-
---
--- Name: module_role_of(uuid, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.module_role_of(p_group_id uuid, p_module text) RETURNS public.module_role
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select case p_module
-    when 'finance' then public.finance_role_of(p_group_id)
-    when 'inventory' then public.inventory_role_of(p_group_id)
-    when 'associates' then public.associates_role_of(p_group_id)
-    when 'tasks' then public.tasks_role_of(p_group_id)
   end;
 $$;
 
@@ -13938,18 +13787,6 @@ $$;
 
 
 --
--- Name: tasks_role_of(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.tasks_role_of(p_group_id uuid) RETURNS public.module_role
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select coalesce((select tasks_role from public.memberships where group_id = p_group_id and user_id = auth.uid()), 'none');
-$$;
-
-
---
 -- Name: tasks_section_area(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15885,11 +15722,7 @@ CREATE TABLE public.memberships (
     group_id uuid NOT NULL,
     user_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    inventory_role public.module_role DEFAULT 'viewer'::public.module_role NOT NULL,
-    associates_role public.module_role DEFAULT 'viewer'::public.module_role NOT NULL,
-    associate_id uuid,
-    finance_role public.module_role DEFAULT 'viewer'::public.module_role NOT NULL,
-    tasks_role public.module_role DEFAULT 'none'::public.module_role NOT NULL
+    associate_id uuid
 );
 
 
@@ -22075,11 +21908,11 @@ GRANT ALL ON FUNCTION public.add_entry_attachment(p_entry_id uuid, p_storage_pat
 
 
 --
--- Name: FUNCTION admin_add_member(p_group_id uuid, p_email text, p_finance_role public.module_role, p_inventory_role public.module_role, p_associates_role public.module_role, p_tasks_role public.module_role); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION admin_add_member(p_group_id uuid, p_email text, p_permissions text[]); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_finance_role public.module_role, p_inventory_role public.module_role, p_associates_role public.module_role, p_tasks_role public.module_role) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_finance_role public.module_role, p_inventory_role public.module_role, p_associates_role public.module_role, p_tasks_role public.module_role) TO authenticated;
+REVOKE ALL ON FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_permissions text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_add_member(p_group_id uuid, p_email text, p_permissions text[]) TO authenticated;
 
 
 --
@@ -22103,14 +21936,6 @@ GRANT ALL ON FUNCTION public.admin_link_member_associate(p_group_id uuid, p_user
 
 REVOKE ALL ON FUNCTION public.admin_remove_member(p_group_id uuid, p_user_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_remove_member(p_group_id uuid, p_user_id uuid) TO authenticated;
-
-
---
--- Name: FUNCTION admin_set_module_role(p_group_id uuid, p_user_id uuid, p_module text, p_role public.module_role); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.admin_set_module_role(p_group_id uuid, p_user_id uuid, p_module text, p_role public.module_role) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_set_module_role(p_group_id uuid, p_user_id uuid, p_module text, p_role public.module_role) TO authenticated;
 
 
 --
@@ -22346,14 +22171,6 @@ GRANT ALL ON FUNCTION public.associates_request_deletion(p_associate_id uuid, p_
 
 REVOKE ALL ON FUNCTION public.associates_review(p_group_id uuid, p_associate_ids uuid[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.associates_review(p_group_id uuid, p_associate_ids uuid[]) TO authenticated;
-
-
---
--- Name: FUNCTION associates_role_of(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.associates_role_of(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.associates_role_of(p_group_id uuid) TO authenticated;
 
 
 --
@@ -23167,14 +22984,6 @@ REVOKE ALL ON FUNCTION public.fee_sibling_rank(p_associate_id uuid, p_year integ
 
 
 --
--- Name: FUNCTION finance_role_of(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.finance_role_of(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.finance_role_of(p_group_id uuid) TO authenticated;
-
-
---
 -- Name: FUNCTION finance_sale_lots(p_group_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -23762,14 +23571,6 @@ GRANT ALL ON FUNCTION public.inventory_review_movements(p_group_id uuid, p_ids b
 
 
 --
--- Name: FUNCTION inventory_role_of(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.inventory_role_of(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.inventory_role_of(p_group_id uuid) TO authenticated;
-
-
---
 -- Name: FUNCTION inventory_save_family(p_group_id uuid, p_id uuid, p_name text, p_code text, p_active boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -23896,14 +23697,6 @@ GRANT ALL ON FUNCTION public.inventory_write_off_lot(p_lot_id uuid, p_quantity i
 
 REVOKE ALL ON FUNCTION public.inventory_write_off_unit(p_unit_id uuid, p_reason public.inventory_write_off_reason, p_notes text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inventory_write_off_unit(p_unit_id uuid, p_reason public.inventory_write_off_reason, p_notes text) TO authenticated;
-
-
---
--- Name: FUNCTION is_any_module_admin(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.is_any_module_admin(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.is_any_module_admin(p_group_id uuid) TO authenticated;
 
 
 --
@@ -24110,26 +23903,11 @@ GRANT ALL ON FUNCTION public.link_reconciliation(p_statement_line_ids uuid[], p_
 
 
 --
--- Name: FUNCTION members_drop_if_empty(p_group_id uuid, p_user_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.members_drop_if_empty(p_group_id uuid, p_user_id uuid) FROM PUBLIC;
-
-
---
 -- Name: FUNCTION merge_ledger_entries(p_group_id uuid, p_split_ids uuid[], p_entry jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.merge_ledger_entries(p_group_id uuid, p_split_ids uuid[], p_entry jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.merge_ledger_entries(p_group_id uuid, p_split_ids uuid[], p_entry jsonb) TO authenticated;
-
-
---
--- Name: FUNCTION module_role_of(p_group_id uuid, p_module text); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.module_role_of(p_group_id uuid, p_module text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.module_role_of(p_group_id uuid, p_module text) TO authenticated;
 
 
 --
@@ -25177,14 +24955,6 @@ REVOKE ALL ON FUNCTION public.tasks_require(p_group_id uuid, p_permission text) 
 
 REVOKE ALL ON FUNCTION public.tasks_review(p_group_id uuid, p_task_ids uuid[], p_event_ids uuid[], p_check_ids uuid[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.tasks_review(p_group_id uuid, p_task_ids uuid[], p_event_ids uuid[], p_check_ids uuid[]) TO authenticated;
-
-
---
--- Name: FUNCTION tasks_role_of(p_group_id uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.tasks_role_of(p_group_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.tasks_role_of(p_group_id uuid) TO authenticated;
 
 
 --
@@ -28298,149 +28068,140 @@ $$;
 revoke all on function public.has_permission(uuid, text) from public;
 grant execute on function public.has_permission(uuid, text) to authenticated;
 
--- O que cada nível dos módulos dá, enquanto os níveis existirem. "Minha seção" não vem de nível nenhum.
-create function public.permissions_of_roles(p_finance public.module_role, p_inventory public.module_role,
-  p_associates public.module_role, p_tasks public.module_role) returns text[]
-language sql stable set search_path to ''
+-- Confere uma lista de permissões (modelo ou acesso novo): só as do catálogo, com as que cada uma exige. Sem repetidas.
+create function public.checked_permissions(p_codes text[]) returns text[]
+language plpgsql stable security definer set search_path to ''
 as $$
-  select coalesce(array_agg(distinct d.code), '{}') from (values
-    ('financeiro:ver-resumo', p_finance >= 'viewer'),
-    ('financeiro:ver-lancamentos', p_finance >= 'viewer'),
-    ('financeiro:lancar', p_finance >= 'contributor'),
-    ('financeiro:revisar-lancamentos', p_finance >= 'editor'),
-    ('financeiro:editar-em-lote', p_finance >= 'admin'),
-    ('financeiro:configurar', p_finance >= 'editor'),
-    ('extrato:conciliar', p_finance >= 'editor'),
-    ('recibos:ver', p_finance >= 'viewer'),
-    ('recibos:emitir', p_finance >= 'editor'),
-    ('recibos:configurar', p_finance >= 'admin'),
-    ('mensalidades:ver', p_finance >= 'contributor'),
-    ('mensalidades:editar', p_finance >= 'editor'),
-    ('mensalidades:configurar', p_finance >= 'editor'),
-    ('dividas:ver', p_finance >= 'viewer'),
-    ('dividas:ver-nomes', p_finance >= 'contributor'),
-    ('dividas:editar', p_finance >= 'editor'),
-    ('associados:ver-lista', p_associates >= 'viewer'),
-    ('associados:ver-fichas', p_associates >= 'viewer'),
-    ('associados:editar-cadastro', p_associates >= 'contributor'),
-    ('associados:movimentar', p_associates >= 'contributor'),
-    ('associados:inscrever', p_associates >= 'contributor'),
-    ('associados:revisar-cadastro', p_associates >= 'editor'),
-    ('associados:editar-vida-escoteira', p_associates >= 'editor'),
-    ('associados:excluir', p_associates >= 'editor'),
-    ('associados:configurar', p_associates >= 'editor'),
-    ('controle:ver', p_associates >= 'viewer'),
-    ('controle:editar', p_associates >= 'contributor'),
-    ('controle:configurar', p_associates >= 'editor'),
-    ('frequencia:ver', p_associates >= 'viewer'),
-    ('frequencia:lancar', p_associates >= 'editor'),
-    ('frequencia:configurar', p_associates >= 'editor'),
-    ('formacao:ver', p_associates >= 'viewer'),
-    ('formacao:editar', p_associates >= 'editor'),
-    ('presenca:responder-por-outros', p_associates >= 'admin'),
-    ('presenca:responder-por-outros', p_tasks >= 'admin'),
-    ('acoes:ver', p_tasks >= 'viewer'),
-    ('acoes:marcar-minhas', p_tasks >= 'contributor'),
-    ('acoes:marcar-todas', p_tasks >= 'editor'),
-    ('acoes:criar', p_tasks >= 'contributor'),
-    ('acoes:editar-acoes', p_tasks >= 'editor'),
-    ('acoes:editar-eventos', p_tasks >= 'editor'),
-    ('acoes:revisar-acoes', p_tasks >= 'editor'),
-    ('acoes:planejar', p_tasks >= 'editor'),
-    ('acoes:configurar', p_tasks >= 'editor'),
-    ('espacos:reservar-para-todos', p_tasks >= 'editor'),
-    ('espacos:confirmar-reservas', p_tasks >= 'editor'),
-    ('espacos:configurar', p_tasks >= 'editor'),
-    ('inventario:ver', p_inventory >= 'viewer'),
-    ('inventario:movimentar', p_inventory >= 'contributor'),
-    ('inventario:editar-materiais', p_inventory >= 'contributor'),
-    ('inventario:revisar-movimentacoes', p_inventory >= 'editor'),
-    ('inventario:configurar', p_inventory >= 'editor'),
-    ('lojinha:definir-precos', p_inventory >= 'editor'),
-    ('historico:ver', p_finance >= 'editor'),
-    ('historico:ver', p_inventory >= 'editor'),
-    ('historico:ver', p_associates >= 'editor'),
-    ('historico:ver', p_tasks >= 'editor'),
-    ('dados:exportar', p_finance >= 'editor'),
-    ('dados:exportar', p_inventory >= 'editor'),
-    ('dados:exportar', p_associates >= 'editor'),
-    ('dados:exportar', p_tasks >= 'editor'),
-    ('dados:importar', p_finance >= 'admin'),
-    ('dados:importar', p_inventory >= 'editor'),
-    ('dados:importar', p_associates >= 'editor'),
-    ('dados:importar', p_tasks >= 'editor'),
-    ('site:publicar-contas', p_finance >= 'admin'),
-    ('site:publicar-contagem', p_associates >= 'admin'),
-    ('usuarios:gerenciar', 'admin' = all (array[p_finance, p_inventory, p_associates, p_tasks]))
-  ) d(code, granted) where d.granted;
+declare codes text[];
+begin
+  select coalesce(array_agg(distinct code order by code), '{}') into codes from unnest(p_codes) code;
+  if exists (select 1 from unnest(codes) code where code is null or code <> all (array(select p.code from public.permissions p))) then
+    raise exception 'permissao_desconhecida';
+  end if;
+  if exists (select 1 from public.permissions p where p.code = any (codes) and not p.requires <@ codes) then
+    raise exception 'falta_a_permissao_que_esta_exige';
+  end if;
+  return codes;
+end;
 $$;
-revoke all on function public.permissions_of_roles(public.module_role, public.module_role, public.module_role, public.module_role) from public;
+revoke all on function public.checked_permissions(text[]) from public;
 
--- Mudou o nível: entra e sai só a diferença entre o nível antigo e o novo. O que foi ajustado na pessoa
--- (admin_set_permissions) fica, a não ser que falte a permissão que ele exige.
-create function public.membership_permissions_sync() returns trigger
+-- Modelos de permissões do grupo (/usuarios/modelos): só preenchem a lista de uma pessoa. Mudar ou excluir um modelo não
+-- muda ninguém.
+create table public.permission_presets (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  name text not null check (name = btrim(name) and length(name) between 1 and 60),
+  description text not null default '' check (length(description) <= 200),
+  permissions text[] not null check (cardinality(permissions) > 0),
+  created_at timestamp with time zone not null default now()
+);
+create unique index permission_presets_group_name on public.permission_presets(group_id, lower(name));
+alter table public.permission_presets enable row level security;
+create policy "access managers read permission presets" on public.permission_presets for select using (group_id = any ((select public.my_group_ids('manage_users'::text))::uuid[]));
+revoke all on table public.permission_presets from anon;
+revoke insert, update, delete on table public.permission_presets from authenticated;
+grant select on table public.permission_presets to authenticated;
+
+-- Os modelos com que um grupo começa; depois são dele, para mudar e excluir.
+create function public.seed_permission_presets(p_group_id uuid) returns void
+language sql security definer set search_path to ''
+as $$
+  insert into public.permission_presets(group_id, name, description, permissions)
+  select p_group_id, preset.name, preset.description,
+    array(select p.code from public.permissions p where p.code = any (preset.codes)
+      or (split_part(p.code, ':', 1) = any (preset.scopes) and p.code <> all (preset.except_codes)) order by p.code)
+  from (values
+    ('Tesouraria', 'Todo o Financeiro, com mensalidades e dívidas.', '{financeiro,extrato,recibos,mensalidades,dividas}'::text[], '{}'::text[],
+      '{associados:ver-lista,acoes:ver,acoes:marcar-minhas}'::text[]),
+    ('Apoio à tesouraria', 'Lança, e outra pessoa revisa.', '{}', '{}',
+      '{financeiro:ver-resumo,financeiro:ver-lancamentos,financeiro:lancar,mensalidades:ver}'),
+    ('Comissão Fiscal', 'Só consulta o Financeiro e o histórico, sem o nome de quem deve.', '{}', '{}',
+      '{financeiro:ver-resumo,financeiro:ver-lancamentos,recibos:ver,mensalidades:ver,dividas:ver,historico:ver}'),
+    ('Secretaria (DA)', 'Cuida dos cadastros e do Controle de dados.', '{associados,controle}', '{associados:excluir,associados:ver-minha-secao}',
+      '{dados:exportar,espacos:confirmar-reservas,acoes:ver,acoes:marcar-minhas,acoes:criar}'),
+    ('Métodos Educativos (DME)', 'Cuida da vida escoteira, da frequência, da formação e das Ações.', '{frequencia,formacao,acoes}', '{}',
+      '{associados:ver-lista,associados:ver-fichas,associados:editar-vida-escoteira}'),
+    ('Chefe de seção', 'Vê os jovens da própria seção e cuida das próprias ações.', '{}', '{}',
+      '{associados:ver-minha-secao,acoes:ver,acoes:marcar-minhas,acoes:criar,inventario:ver}'),
+    ('Almoxarifado', 'Todo o Inventário e os preços da Lojinha.', '{inventario,lojinha}', '{}', '{}'),
+    ('Presidência', 'Vê tudo e revisa e planeja as Ações.', '{}', '{}',
+      '{financeiro:ver-resumo,financeiro:ver-lancamentos,recibos:ver,mensalidades:ver,dividas:ver,dividas:ver-nomes,associados:ver-lista,associados:ver-fichas,controle:ver,frequencia:ver,formacao:ver,acoes:ver,acoes:revisar-acoes,acoes:planejar,inventario:ver,historico:ver}'),
+    ('Tudo', 'Todas as permissões, inclusive ajustar as dos outros.',
+      '{financeiro,extrato,recibos,mensalidades,dividas,associados,controle,frequencia,formacao,presenca,acoes,espacos,inventario,lojinha,usuarios,historico,dados,site}',
+      '{associados:ver-minha-secao}', '{}')
+  ) preset(name, description, scopes, except_codes, codes)
+  on conflict do nothing;
+$$;
+revoke all on function public.seed_permission_presets(uuid) from public;
+
+-- Cria (`p_preset_id` nulo) ou muda um modelo; devolve o id.
+create function public.admin_save_permission_preset(p_group_id uuid, p_preset_id uuid, p_name text, p_description text,
+  p_permissions text[]) returns uuid
 language plpgsql security definer set search_path to ''
 as $$
 declare
-  granted text[] := public.permissions_of_roles(new.finance_role, new.inventory_role, new.associates_role, new.tasks_role);
-  before_roles text[] := '{}';
+  clean_name text := btrim(coalesce(p_name, ''));
+  clean_description text := btrim(coalesce(p_description, ''));
+  codes text[]; old public.permission_presets%rowtype; saved uuid;
 begin
-  if tg_op = 'UPDATE' then
-    before_roles := public.permissions_of_roles(old.finance_role, old.inventory_role, old.associates_role, old.tasks_role);
+  perform 1 from public.groups where id = p_group_id for no key update;
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
+  if clean_name = '' then raise exception 'informe_o_nome_do_modelo'; end if;
+  if length(clean_name) > 60 or length(clean_description) > 200 then raise exception 'nome_ou_descricao_do_modelo_longos_demais'; end if;
+  codes := public.checked_permissions(p_permissions);
+  if codes = '{}' then raise exception 'escolha_ao_menos_uma_permissao'; end if;
+  if exists (select 1 from public.permission_presets where group_id = p_group_id and lower(name) = lower(clean_name)
+      and id is distinct from p_preset_id) then
+    raise exception 'ja_existe_um_modelo_com_este_nome';
   end if;
-  -- só pelo app: quem mexe direto no banco (manutenção) sabe o que faz
-  if auth.uid() is not null and 'usuarios:gerenciar' = any (before_roles) and 'usuarios:gerenciar' <> all (granted) then
-    perform 1 from public.groups where id = new.group_id for no key update;
-    if not exists (select 1 from public.membership_permissions where group_id = new.group_id and user_id <> new.user_id
-        and permission = 'usuarios:gerenciar') then
-      raise exception 'o_grupo_precisa_de_alguem_que_gerencie_os_acessos';
-    end if;
+  if p_preset_id is null then
+    insert into public.permission_presets(group_id, name, description, permissions)
+    values (p_group_id, clean_name, clean_description, codes) returning id into saved;
+  else
+    select * into old from public.permission_presets where id = p_preset_id and group_id = p_group_id for update;
+    if not found then raise exception 'modelo_de_permissoes_nao_encontrado'; end if;
+    update public.permission_presets set name = clean_name, description = clean_description, permissions = codes
+    where id = p_preset_id returning id into saved;
   end if;
-  delete from public.membership_permissions
-  where group_id = new.group_id and user_id = new.user_id
-    and permission = any (before_roles) and permission <> all (granted);
-  insert into public.membership_permissions(group_id, user_id, permission)
-  select new.group_id, new.user_id, code from unnest(granted) code where code <> all (before_roles)
-  on conflict do nothing;
-  -- sem a permissão exigida, a que depende dela sai junto (em cadeia)
-  loop
-    delete from public.membership_permissions mp using public.permissions p
-    where p.code = mp.permission and mp.group_id = new.group_id and mp.user_id = new.user_id
-      and exists (select 1 from unnest(p.requires) needed where not exists (select 1 from public.membership_permissions o
-        where o.group_id = mp.group_id and o.user_id = mp.user_id and o.permission = needed));
-    exit when not found;
-  end loop;
-  return new;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'permission_preset.saved', 'permission_preset', saved::text, jsonb_build_object('name', clean_name,
+    'granted', array(select unnest(codes) except select unnest(coalesce(old.permissions, '{}')) order by 1),
+    'revoked', array(select unnest(coalesce(old.permissions, '{}')) except select unnest(codes) order by 1)));
+  return saved;
 end;
 $$;
-revoke all on function public.membership_permissions_sync() from public;
-create trigger membership_permissions_sync
-  after insert or update of finance_role, inventory_role, associates_role, tasks_role on public.memberships
-  for each row execute function public.membership_permissions_sync();
+revoke all on function public.admin_save_permission_preset(uuid, uuid, text, text, text[]) from public;
+grant execute on function public.admin_save_permission_preset(uuid, uuid, text, text, text[]) to authenticated;
 
--- As que já valem por permissão e podem ser ajustadas por pessoa; as outras ainda vêm dos níveis (lib/permissions.ts,
--- ADJUSTABLE_PERMISSIONS; lib/permissions.test.ts confere).
-create function public.adjustable_permissions() returns text[]
-language sql immutable set search_path to ''
+create function public.admin_delete_permission_preset(p_group_id uuid, p_preset_id uuid) returns void
+language plpgsql security definer set search_path to ''
 as $$
-  select array[
-    'financeiro:ver-resumo', 'financeiro:ver-lancamentos', 'financeiro:lancar', 'financeiro:revisar-lancamentos',
-    'financeiro:editar-em-lote', 'financeiro:configurar', 'extrato:conciliar', 'recibos:ver', 'recibos:emitir', 'recibos:configurar',
-    'mensalidades:ver', 'mensalidades:editar', 'mensalidades:configurar', 'dividas:ver', 'dividas:ver-nomes', 'dividas:editar',
-    'site:publicar-contas',
-    'associados:ver-lista', 'associados:ver-fichas', 'associados:ver-minha-secao', 'associados:editar-cadastro', 'associados:movimentar',
-    'associados:inscrever', 'associados:revisar-cadastro', 'associados:editar-vida-escoteira', 'associados:excluir', 'associados:configurar',
-    'controle:ver', 'controle:editar', 'controle:configurar', 'frequencia:ver', 'frequencia:lancar', 'frequencia:configurar',
-    'formacao:ver', 'formacao:editar', 'site:publicar-contagem', 'presenca:responder-por-outros',
-    'acoes:ver', 'acoes:marcar-minhas', 'acoes:marcar-todas', 'acoes:criar', 'acoes:editar-acoes', 'acoes:editar-eventos',
-    'acoes:revisar-acoes', 'acoes:planejar', 'acoes:configurar',
-    'espacos:reservar-para-todos', 'espacos:confirmar-reservas', 'espacos:configurar',
-    'inventario:ver', 'inventario:movimentar', 'inventario:editar-materiais', 'inventario:revisar-movimentacoes', 'inventario:configurar',
-    'lojinha:definir-precos',
-    'usuarios:gerenciar', 'historico:ver', 'dados:exportar', 'dados:importar'
-  ];
+declare old public.permission_presets%rowtype;
+begin
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
+  delete from public.permission_presets where id = p_preset_id and group_id = p_group_id returning * into old;
+  if not found then raise exception 'modelo_de_permissoes_nao_encontrado'; end if;
+  insert into public.audit_events(group_id, actor_id, action, entity_type, entity_id, details)
+  values (p_group_id, auth.uid(), 'permission_preset.deleted', 'permission_preset', old.id::text,
+    jsonb_build_object('name', old.name, 'revoked', old.permissions));
+end;
 $$;
-revoke all on function public.adjustable_permissions() from public;
+revoke all on function public.admin_delete_permission_preset(uuid, uuid) from public;
+grant execute on function public.admin_delete_permission_preset(uuid, uuid) to authenticated;
+
+-- Adultos que podem ser ligados a um acesso: só o nome e se está ativo, para quem ajusta permissões e talvez não veja o cadastro.
+create function public.linkable_associates(p_group_id uuid) returns table(id uuid, name text, active boolean)
+language plpgsql stable security definer set search_path to ''
+as $$
+begin
+  if not public.has_permission(p_group_id, 'usuarios:gerenciar') then raise exception 'sem_permissao_para_ajustar_permissoes'; end if;
+  return query select a.id, a.name, a.active from public.associates a
+  where a.group_id = p_group_id and a.branch = 'adulto' and a.deletion_due_on is null order by a.active desc, a.name;
+end;
+$$;
+revoke all on function public.linkable_associates(uuid) from public;
+grant execute on function public.linkable_associates(uuid) to authenticated;
 
 -- Dá e tira permissões de uma pessoa; devolve se algo mudou.
 create function public.admin_set_permissions(p_group_id uuid, p_user_id uuid, p_grant text[], p_revoke text[]) returns boolean
@@ -28455,8 +28216,8 @@ begin
   perform 1 from public.memberships where group_id = p_group_id and user_id = p_user_id for update;
   if not found then raise exception 'usuario_nao_encontrado_no_grupo'; end if;
   if exists (select 1 from unnest(coalesce(p_grant, '{}') || coalesce(p_revoke, '{}')) code
-      where code is null or code <> all (public.adjustable_permissions())) then
-    raise exception 'esta_permissao_nao_pode_ser_ajustada';
+      where code is null or code <> all (array(select p.code from public.permissions p))) then
+    raise exception 'permissao_desconhecida';
   end if;
   if p_user_id = auth.uid() and 'usuarios:gerenciar' = any (coalesce(p_revoke, '{}')) then
     raise exception 'voce_nao_pode_tirar_de_si_a_permissao_de_ajustar';

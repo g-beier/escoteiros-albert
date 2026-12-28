@@ -11,7 +11,7 @@ const MODULE_HOME: Record<GeasApp, string> = {
 
 /**
  * Marca com o seletor de módulo do Gestão: o logo leva ao Início geral; o rótulo, ao resumo do módulo. Só lista os
- * módulos que a pessoa vê (papel "Sem acesso" tira o módulo).
+ * módulos que a pessoa vê.
  */
 export async function Brand({ module = "gestao", light = false }: { module?: GeasApp; light?: boolean }) {
   const access = moduleAccess((await getSession()).member);

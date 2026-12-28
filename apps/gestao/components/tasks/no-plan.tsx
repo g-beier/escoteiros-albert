@@ -2,7 +2,7 @@ import { EmptyState } from "@geas/ui/components/empty-state";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
 
-/** Ainda não há Programa de Grupo para o período: o Editor cria em Configurações › Plano. */
+/** Ainda não há Programa de Grupo para o período: quem planeja o ano cria em Configurações › Plano. */
 export function NoPlan({ canManage }: { canManage: boolean }) {
   return (
     <EmptyState

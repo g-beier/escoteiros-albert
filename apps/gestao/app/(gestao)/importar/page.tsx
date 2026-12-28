@@ -7,7 +7,7 @@ import { FILHOTES_ENABLED } from "@/lib/features";
 import * as imports from "@/lib/server/import";
 import { pageSession } from "@/lib/server/session";
 
-/** Importação por CSV (docs/importacao.md): editores do Associados, do Inventário ou das Ações e administradores do Financeiro (o Editor do Financeiro importa extratos na tela do Extrato). */
+/** Importação por CSV (docs/importacao.md): pede `dados:importar`. O extrato do banco entra pela tela do Extrato. */
 export default async function ImportPage() {
   const { member } = await pageSession();
   if (!member) notFound();

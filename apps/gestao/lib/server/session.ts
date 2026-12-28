@@ -2,64 +2,25 @@ import { canOpenAssociates } from "@/lib/associates/access";
 import { canOpenFinance } from "@/lib/finance/access";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { MODULE_ROLE_LABELS, isModuleRole, roleAtLeast, type ModuleRole, type RoleModule } from "@geas/ui/lib/roles";
 import { shortPersonName } from "@geas/ui/lib/text";
 import { currentUser, type SessionUser } from "@/lib/server/auth";
 import type { Permission } from "@/lib/permissions";
 import type { Db } from "@/lib/server/db";
 import { one, rows, userDb } from "@/lib/server/pg/db";
 
-/** O que o papel (`module_role`, migration 003) permite num módulo. Mesmas regras nas funções SQL `can_*`. */
-export type ModulePermissions = {
-  role: ModuleRole;
-  /** Consulta ou mais: vê o módulo ("Sem acesso" some do menu). */
-  canRead: boolean;
-  /** Colaborador ou mais: faz o dia a dia (lançamentos, associados, materiais e movimentos); o do Colaborador fica
-   * para revisar. */
-  canWrite: boolean;
-  /** Editor ou mais: revisa, mantém as configurações, importa, concilia e cuida das mensalidades. */
-  canReview: boolean;
-  /** Administrador: também gerencia os usuários do módulo. */
-  canAdmin: boolean;
-};
-
-export function permissionsOf(role: ModuleRole): ModulePermissions {
-  return {
-    role,
-    canRead: roleAtLeast(role, "viewer"),
-    canWrite: roleAtLeast(role, "contributor"),
-    canReview: roleAtLeast(role, "editor"),
-    canAdmin: role === "admin",
-  };
-}
-
-/** Rótulo do papel para o menu do usuário. */
-export const roleLabel = (permissions: ModulePermissions) => MODULE_ROLE_LABELS[permissions.role];
-
-/** Usuário logado que pertence a um grupo, com o papel em cada módulo do Gestão. */
+/** Usuário logado que pertence a um grupo, com as permissões que tem. */
 export type Member = {
   /** Banco como este usuário (RLS): passar para as funções de lib/server/<módulo>. */
   db: Db;
   user: SessionUser;
   groupId: string;
-  /** Associado adulto ligado ao acesso pelo administrador do Associados (avisos da seção do chefe). */
+  /** Associado adulto ligado ao acesso em Usuários (avisos da seção do chefe, as próprias ações). */
   associateId: string | null;
-  finance: ModulePermissions;
-  inventory: ModulePermissions;
-  associates: ModulePermissions;
-  /** Ações: só o papel, que dá o pacote de permissões; as telas conferem `can`. */
-  tasks: ModulePermissions;
   /** Tem a permissão (lib/permissions.ts); o banco confere a mesma com `has_permission`. */
   can: (permission: Permission) => boolean;
-  /** Administra algum módulo ou ajusta permissões: abre /usuarios. */
-  managesUsers: boolean;
 };
 
-export const moduleOf = (member: Member, module: RoleModule): ModulePermissions => member[module];
-
 type Session = { user: null; member: null } | { user: SessionUser; member: Member | null };
-
-const toRole = (value: string | null): ModuleRole => (isModuleRole(value) ? value : "none");
 
 /** Sessão e vínculo com o grupo, lidos uma vez por requisição. Único lugar que lê `memberships`. */
 export const getSession = cache(async (): Promise<Session> => {
@@ -68,25 +29,17 @@ export const getSession = cache(async (): Promise<Session> => {
   const db = userDb(user.id);
   const data = await one<{
     group_id: string;
-    finance_role: string;
-    inventory_role: string;
-    associates_role: string;
-    tasks_role: string;
     associate_id: string | null;
     permissions: string[];
   }>(
     db,
     (sql) => sql`
-    select group_id, finance_role, inventory_role, associates_role, tasks_role, associate_id,
+    select group_id, associate_id,
       array(select p.permission from public.membership_permissions p
         where p.group_id = m.group_id and p.user_id = m.user_id) as permissions
     from public.memberships m where user_id = ${user.id} order by created_at limit 1`,
   );
   if (!data) return { user, member: null };
-  const finance = permissionsOf(toRole(data.finance_role));
-  const inventory = permissionsOf(toRole(data.inventory_role));
-  const associates = permissionsOf(toRole(data.associates_role));
-  const tasks = permissionsOf(toRole(data.tasks_role));
   const permissions = new Set(data.permissions);
   return {
     user,
@@ -95,17 +48,7 @@ export const getSession = cache(async (): Promise<Session> => {
       user,
       groupId: data.group_id,
       associateId: data.associate_id,
-      finance,
-      inventory,
-      associates,
-      tasks,
       can: (permission) => permissions.has(permission),
-      managesUsers:
-        finance.canAdmin ||
-        inventory.canAdmin ||
-        associates.canAdmin ||
-        tasks.canAdmin ||
-        permissions.has("usuarios:gerenciar"),
     },
   };
 });
@@ -163,22 +106,9 @@ export const permissionOrError = (permission: Permission, denied = "Você não t
 export const inventoryReaderOrError = () => permissionOrError("inventario:ver", "Sem acesso ao Inventário.");
 /** Ações: quem vê o módulo (relatórios em PDF). */
 export const tasksReaderOrError = () => permissionOrError("acoes:ver", "Sem acesso às Ações.");
-/** Administrador de algum módulo (tela de Usuários; o banco confere módulo a módulo). */
-export const usersAdminOrError = (denied = "Apenas administradores gerenciam usuários.") =>
-  allowed((m) => m.managesUsers, denied);
-
-/** Dá e tira permissões por pessoa (`/usuarios/<id>`). */
+/** Cadastra e remove pessoas, dá e tira permissões e cuida dos modelos (`/usuarios`). */
 export const permissionsAdminOrError = (denied = "Você não tem permissão para ajustar permissões.") =>
   allowed((m) => m.can("usuarios:gerenciar"), denied);
-
-/** Variantes que lançam `Error` com a mensagem, para actions que já tratam exceções. */
-async function required(guard: Promise<Guard>): Promise<Member> {
-  const member = await guard;
-  if ("error" in member) throw new Error(member.error);
-  return member;
-}
-
-export const requireUsersAdmin = () => required(usersAdminOrError());
 
 /** Nomes (curtos) de quem tem a permissão, para dizer a quem pedir o passo que falta; só para quem vê a lista. */
 export async function permissionHolderNames(db: Db, groupId: string, permission: Permission): Promise<string[]> {

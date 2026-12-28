@@ -7,6 +7,7 @@
 \set ON_ERROR_STOP 1
 \echo 1..1
 begin;
+\ir _levels.psql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000c1', 'tes.lanc@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-0000000000c2', 'consulta.lanc@escoteirosalbert.com.br'),
@@ -14,8 +15,8 @@ insert into auth.users(id, email) values
 select public.admin_bootstrap_group('tes.lanc@escoteirosalbert.com.br', 'Grupo Teste Lançamentos') as gid \gset
 select public.admin_bootstrap_group('outro.lanc@escoteirosalbert.com.br', 'Outro Grupo Lançamentos') as gid2 \gset
 -- administrador: a troca de conta em lote (024) é dele desde a 015
-update public.memberships set finance_role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000c1';
-insert into public.memberships(group_id, user_id, finance_role) values (:'gid', '00000000-0000-0000-0000-0000000000c2', 'viewer');
+select tests.level('00000000-0000-0000-0000-0000000000c1', 'finance', 'admin') \gset
+select tests.join(:'gid', '00000000-0000-0000-0000-0000000000c2', 'viewer', 'viewer', 'viewer') \gset
 insert into public.accounts(group_id, name, kind) values (:'gid', 'Cora', 'corrente') returning id as acc \gset
 select id as undefined_acc from public.accounts where group_id = :'gid' and name = 'A definir' \gset
 select id as pix from public.payment_methods where group_id = :'gid' and name = 'PIX' \gset

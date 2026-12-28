@@ -61,10 +61,10 @@ select is(tests.affected(format($$update public.associates set name = 'Consulta'
   'consulta não altera associado direto');
 select ok(not public.can_write_attachment_object(:'gid_a' || '/' || :'entry_a' || '/' || gen_random_uuid() || '.pdf'), 'consulta não envia arquivo');
 select ok(not public.can_delete_attachment_object(:'path_a'), 'consulta não apaga arquivo');
-select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', 'viewer')$$, :'gid_a'),
-  'apenas_administradores_podem_cadastrar_usuarios', 'consulta não cadastra usuário');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'finance', 'admin')$$, :'gid_a'),
-  'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'consulta não se promove');
+select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', '{financeiro:ver-resumo}')$$, :'gid_a'),
+  'sem_permissao_para_ajustar_permissoes', 'consulta não cadastra usuário');
+select throws_like(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0a3', '{usuarios:gerenciar}', '{}')$$, :'gid_a'),
+  'sem_permissao_para_ajustar_permissoes', 'consulta não se promove');
 
 -- ================================================================ tesouraria (Editor no Financeiro)
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
@@ -85,28 +85,28 @@ select is(tests.affected(format($$update public.associates set name = name where
   'tesouraria não altera associado direto');
 select ok(exists(select 1 from public.associates where id = :'assoc_a'), 'tesouraria continua lendo associates');
 select lives_ok(format($$select public.set_fee_record(%L, 2026, 4, 'atencao', 'metade', '{}')$$, :'assoc_a'), 'tesouraria registra mensalidade');
-select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', 'viewer')$$, :'gid_a'),
-  'apenas_administradores_podem_cadastrar_usuarios', 'tesouraria não cadastra usuário');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a2', 'finance', 'admin')$$, :'gid_a'),
-  'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'tesouraria não se promove');
+select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', '{financeiro:ver-resumo}')$$, :'gid_a'),
+  'sem_permissao_para_ajustar_permissoes', 'tesouraria não cadastra usuário');
+select throws_like(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0a2', '{usuarios:gerenciar}', '{}')$$, :'gid_a'),
+  'sem_permissao_para_ajustar_permissoes', 'tesouraria não se promove');
 select throws_like(format($$select public.admin_remove_member(%L, '00000000-0000-0000-0000-00000000f0a3')$$, :'gid_a'),
-  'apenas_administradores_podem_remover_usuarios', 'tesouraria não remove membro');
+  'sem_permissao_para_ajustar_permissoes', 'tesouraria não remove membro');
 select lives_ok(format($$select public.rename_import_profile(%L, 'Perfil RLS A renomeado')$$, :'profile_a'), 'tesouraria renomeia perfil de importação');
 
 -- ================================================================ administração (Administrador nos três módulos)
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select ok((select count(*) from public.audit_events where group_id = :'gid_a') > 0, 'administração lê audit_events do grupo');
-select lives_ok(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', 'viewer')$$, :'gid_a'),
+select lives_ok(format($$select public.admin_add_member(%L, 'rls.novo.a@exemplo.org', '{financeiro:ver-resumo}')$$, :'gid_a'),
   'administração cadastra usuário');
-select lives_ok(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'finance', 'editor')$$, :'gid_a'),
-  'administração muda papel');
-select is((select finance_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a3'), 'editor', 'papel mudou');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a1', 'finance', 'viewer')$$, :'gid_a'),
-  'voce_nao_pode_tirar_sua_propria_funcao_de_administrador', 'administração não rebaixa a si mesma');
+select lives_ok(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0a3', '{financeiro:lancar}', '{}')$$, :'gid_a'),
+  'administração dá permissão');
+select ok(exists(select 1 from public.membership_permissions where user_id = '00000000-0000-0000-0000-00000000f0a3' and permission = 'financeiro:lancar'), 'permissão gravada');
+select throws_like(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0a1', '{}', '{usuarios:gerenciar}')$$, :'gid_a'),
+  'voce_nao_pode_tirar_de_si_a_permissao_de_ajustar', 'administração não rebaixa a si mesma');
 select throws_like(format($$select public.admin_remove_member(%L, '00000000-0000-0000-0000-00000000f0a1')$$, :'gid_a'),
   'voce_nao_pode_remover_seu_proprio_acesso', 'administração não remove a si mesma');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0b1', 'finance', 'viewer')$$, :'gid_a'),
-  'usuario_nao_encontrado_no_grupo', 'administração não muda papel de quem não é do grupo');
+select throws_like(format($$select public.admin_set_permissions(%L, '00000000-0000-0000-0000-00000000f0b1', '{financeiro:ver-resumo}', '{}')$$, :'gid_a'),
+  'usuario_nao_encontrado_no_grupo', 'administração não muda quem não é do grupo');
 select lives_ok(format($$select public.delete_import_profile(%L)$$, :'profile_a'), 'administração exclui perfil de importação');
 select lives_ok(format($$select public.admin_remove_member(%L, '00000000-0000-0000-0000-00000000f0a3')$$, :'gid_a'),
   'administração remove membro');
@@ -123,12 +123,12 @@ select throws_like(format($$select public.create_ledger_entry(%L, '2026-03-15', 
 select tests.logout() \gset
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a' and action = 'user.invited'
   and actor_id = '00000000-0000-0000-0000-00000000f0a1'), 1, 'convite auditado');
-select is((select details from public.audit_events where group_id = :'gid_a' and action = 'user.role_changed'),
-  '{"module": "finance", "from": "viewer", "to": "editor"}'::jsonb, 'mudança de papel auditada com módulo e de/para');
-select is((select details->>'finance_role' from public.audit_events where group_id = :'gid_a' and action = 'user.access_removed'),
-  'editor', 'remoção auditada com os papéis anteriores');
+select is((select details from public.audit_events where group_id = :'gid_a' and action = 'user.permissions_changed'),
+  '{"granted": ["financeiro:lancar"], "revoked": []}'::jsonb, 'mudança de permissão auditada');
+select ok((select details->'revoked' ? 'financeiro:lancar' from public.audit_events where group_id = :'gid_a' and action = 'user.removed'),
+  'remoção auditada com as permissões anteriores');
 select is((select count(*)::int from public.audit_events where group_id = :'gid_a' and action = 'user.removed'), 1,
-  'sem acesso a nenhum módulo, a pessoa sai do grupo');
+  'a pessoa sai do grupo');
 
 select * from finish();
 rollback;

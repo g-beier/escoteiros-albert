@@ -456,10 +456,6 @@ button.geas-brand__static:hover,
   font-size: 13px;
   text-overflow: ellipsis;
 }
-.geas-user-menu__identity small {
-  color: var(--gray);
-  font-size: 12px;
-}
 .geas-user-menu__group {
   display: grid;
   border-bottom: 1px solid var(--line);

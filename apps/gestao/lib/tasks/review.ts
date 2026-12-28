@@ -41,7 +41,7 @@ export type ReviewItem = {
   href: string;
 };
 
-/** O que espera Editor (para revisar) e o que espera confirmação, do ponto de vista de quem vê a tela. */
+/** O que espera revisão e o que espera confirmação, do ponto de vista de quem vê a tela. */
 export function reviewQueue(input: {
   tasks: TaskRow[];
   events: EventRow[];

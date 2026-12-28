@@ -84,7 +84,7 @@ describe("quem reserva", () => {
     const board = { ...data, areas: data.areas.map((a) => ({ ...a, mine: true })) };
     expect(bookingOwners(board).at(-1)).toMatchObject({ value: "r:d", label: "Diretoria" });
   });
-  it("mexe só nas suas, até o dia; o Editor, em todas", () => {
+  it("mexe só nas suas, até o dia; quem gerencia, em todas", () => {
     const editable = (manager: boolean, today: string) => bookingViews(data, manager, today).map((b) => b.canEdit);
     expect(editable(false, "2027-01-16")).toEqual([true, false, false]);
     expect(editable(false, "2027-01-17")).toEqual([false, false, false]);

@@ -72,87 +72,13 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS;
 
-/** As que já valem sozinhas e a tela de Usuários ajusta por pessoa; as outras ainda vêm do papel em cada módulo. Igual a
- * `public.adjustable_permissions()` (lib/permissions.test.ts compara). */
-export const ADJUSTABLE_PERMISSIONS = [
-  "financeiro:ver-resumo",
-  "financeiro:ver-lancamentos",
-  "financeiro:lancar",
-  "financeiro:revisar-lancamentos",
-  "financeiro:editar-em-lote",
-  "financeiro:configurar",
-  "extrato:conciliar",
-  "recibos:ver",
-  "recibos:emitir",
-  "recibos:configurar",
-  "mensalidades:ver",
-  "mensalidades:editar",
-  "mensalidades:configurar",
-  "dividas:ver",
-  "dividas:ver-nomes",
-  "dividas:editar",
-  "site:publicar-contas",
-  "associados:ver-lista",
-  "associados:ver-fichas",
-  "associados:ver-minha-secao",
-  "associados:editar-cadastro",
-  "associados:movimentar",
-  "associados:inscrever",
-  "associados:revisar-cadastro",
-  "associados:editar-vida-escoteira",
-  "associados:excluir",
-  "associados:configurar",
-  "controle:ver",
-  "controle:editar",
-  "controle:configurar",
-  "frequencia:ver",
-  "frequencia:lancar",
-  "frequencia:configurar",
-  "formacao:ver",
-  "formacao:editar",
-  "site:publicar-contagem",
-  "presenca:responder-por-outros",
-  "acoes:ver",
-  "acoes:marcar-minhas",
-  "acoes:marcar-todas",
-  "acoes:criar",
-  "acoes:editar-acoes",
-  "acoes:editar-eventos",
-  "acoes:revisar-acoes",
-  "acoes:planejar",
-  "acoes:configurar",
-  "espacos:reservar-para-todos",
-  "espacos:confirmar-reservas",
-  "espacos:configurar",
-  "inventario:ver",
-  "inventario:movimentar",
-  "inventario:editar-materiais",
-  "inventario:revisar-movimentacoes",
-  "inventario:configurar",
-  "lojinha:definir-precos",
-  "usuarios:gerenciar",
-  "historico:ver",
-  "dados:exportar",
-  "dados:importar",
-] as const satisfies readonly Permission[];
-export type AdjustablePermission = (typeof ADJUSTABLE_PERMISSIONS)[number];
+export const isPermission = (code: string): code is Permission => Object.hasOwn(PERMISSIONS, code);
 
-export const isAdjustable = (code: string): code is AdjustablePermission =>
-  (ADJUSTABLE_PERMISSIONS as readonly string[]).includes(code);
+/** Mostra dados de pessoas (nomes, documentos, fichas). */
+export const isPersonal = (code: string) => !!(PERMISSIONS as Record<string, PermissionDefinition>)[code]?.personal;
 
 const requiresOf = (code: string): readonly string[] =>
   (PERMISSIONS as Record<string, PermissionDefinition>)[code]?.requires ?? [];
-
-/** A permissão exigida que falta e esta tela não pode dar (vem do papel no módulo); nulo = pode marcar. */
-export function missingFromRole(held: ReadonlySet<string>, code: string): string | null {
-  for (const needed of requiresOf(code)) {
-    if (held.has(needed)) continue;
-    if (!isAdjustable(needed)) return needed;
-    const deeper = missingFromRole(held, needed);
-    if (deeper) return deeper;
-  }
-  return null;
-}
 
 /** Marca ou desmarca: marcar traz as que ela exige; desmarcar leva as que dependem dela. */
 export function togglePermission(held: ReadonlySet<string>, code: string, on: boolean): Set<string> {

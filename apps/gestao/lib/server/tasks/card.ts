@@ -6,6 +6,7 @@ import { todayInSaoPaulo } from "@/lib/finance/fees";
 import type { Member } from "@/lib/server/session";
 import * as catalog from "@/lib/server/tasks/catalog";
 import * as tasksData from "@/lib/server/tasks/tasks";
+import { canEditTask, canMarkTask } from "@/lib/tasks/access";
 import { serviceResolver } from "@/lib/tasks/labels";
 import { monthOf } from "@/lib/tasks/dates";
 import { monthCard, type MonthCard } from "@/lib/tasks/monthly";
@@ -50,11 +51,10 @@ export async function trackingCard(member: Member, taskId: string): Promise<Trac
     service: serviceResolver(serviceMonths, areas),
     serviceLabel: false,
   });
-  const { canReview, canWrite } = member.tasks;
   return {
     card,
-    canMark: canReview || (canWrite && task.mine),
-    canEdit: canReview || (canWrite && (task.mine || task.createdBy === member.user.id)),
-    canReview,
+    canMark: canMarkTask(member, task),
+    canEdit: canEditTask(member, task),
+    canReview: member.can("acoes:revisar-acoes"),
   };
 }

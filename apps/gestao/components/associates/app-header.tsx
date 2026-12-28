@@ -3,7 +3,7 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { quickLink } from "@/components/shell/gestao-header";
 import { Brand } from "@/components/shell/brand";
 import { associatesSections, permittedSettings, type AssociatesSection } from "@/lib/associates/access";
-import { roleLabel, type Member } from "@/lib/server/session";
+import type { Member } from "@/lib/server/session";
 
 const isSettingsPath = (path: string) => path.startsWith("/associados/configuracoes");
 /** Menu = 2º segmento da rota (/associados/<menu>); a lista é a raiz do módulo. */
@@ -37,7 +37,7 @@ export function AppHeader({ current, member }: { current: string; member: Member
         tab && { href: `/associados/configuracoes/${tab}`, label: "Configurações", active: isSettingsPath(current) }
       }
       quick={quickLink(member, current)}
-      account={<AccountMenu member={member} role={roleLabel(member.associates)} current={current} />}
+      account={<AccountMenu member={member} current={current} />}
     />
   );
 }

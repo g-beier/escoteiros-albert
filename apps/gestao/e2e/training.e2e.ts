@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { currentYear } from "./support/dates";
 import { literal, psql } from "./support/db";
 import { E2E_ADMIN_EMAIL } from "./support/env";
-import { ensureInventoryMember, pageAs } from "./support/members";
+import { SEES_ASSOCIATES, SEES_FINANCE, joinGroup, pageAs } from "./support/members";
 
 // Plano de formação (Doc 19), num plano das Ações antigo só deste teste: o curso nasce como evento do órgão Cursos nas
 // Ações, recebe duas pessoas, aparece na Formação, passa por inscrito e realizado (a situação formativa só muda à mão),
@@ -27,7 +27,7 @@ function clean() {
 }
 test.beforeAll(() => {
   clean();
-  ensureInventoryMember(VIEWER, "none");
+  joinGroup(VIEWER, [...SEES_FINANCE, ...SEES_ASSOCIATES]);
   psql(`
     insert into public.task_plans(group_id, year, title, starts_on) values (${group}, ${year}, 'E2E plano da formação', '${year}-01-01');
     insert into public.associates(group_id, name, branch) select ${group}, n, 'adulto' from unnest(array[${[ADVISOR, FIRST, SECOND].map(literal).join(", ")}]) n;

@@ -86,7 +86,7 @@ export async function ForecastScreen({
           <p className="mb-4 rounded-md border px-3 py-2 text-sm text-muted-foreground">
             {member.associateId
               ? "A previsão lista os adultos de uma seção ou área. Para responder, peça ao Associados para registrar sua função."
-              : "Para responder, peça a um administrador do Associados para vincular seu acesso ao seu cadastro."}
+              : "Para responder, peça a um administrador do Gestão para vincular seu acesso ao seu cadastro."}
           </p>
         )}
         {quick ? (

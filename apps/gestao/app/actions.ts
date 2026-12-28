@@ -12,7 +12,7 @@ import * as debts from "@/lib/server/finance/debts";
 import { memberOrError, type Member, permissionOrError } from "@/lib/server/session";
 
 // Lançamentos (formulário, lista e ações em lote). As regras de quem pode o quê ficam nas funções SQL:
-// aqui qualquer membro chama; o banco recusa quem não é Colaborador ou mais (Editor para conta e revisão).
+// aqui qualquer membro chama; o banco recusa quem não tem a permissão.
 
 type Result = { error?: string; field?: string; success?: boolean; id?: string };
 
@@ -162,7 +162,7 @@ export async function reviewEntries(entryIds: unknown): Promise<{ error?: string
 }
 
 /**
- * Devolve lançamentos à revisão com o motivo (065): um, quem lança (Colaborador ou mais); vários, o Administrador
+ * Devolve lançamentos à revisão com o motivo (065): um, quem lança; vários, quem edita em lote
  * (o banco recusa os outros).
  */
 export async function flagEntriesForReview(

@@ -9,9 +9,8 @@ insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-00000000f0a5', 'rls.tropa.a@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-00000000f0a6', 'rls.dirigente.a@escoteirosalbert.com.br'),
   ('00000000-0000-0000-0000-00000000f0a7', 'rls.apoio.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
-select :'gid_a', ('00000000-0000-0000-0000-00000000f0a' || n)::uuid, 'none', 'none', 'none',
-  case when n = 7 then 'contributor' else 'none' end::public.module_role from generate_series(4, 7) n;
+select count(tests.join(:'gid_a', ('00000000-0000-0000-0000-00000000f0a' || n)::uuid, 'none', 'none', 'none',
+  case when n = 7 then 'contributor' else 'none' end)) as joined from generate_series(4, 7) n \gset
 
 -- o sábado da semana que vem e o da passada
 select (current_date + 13 - extract(dow from current_date)::int)::text as sabado,

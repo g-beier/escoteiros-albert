@@ -11,7 +11,9 @@ import { SPACES_ADMIN_PATH } from "@/lib/tasks/bookings";
  */
 export function adminLinks(member: Member, current: string): AdminLink[] {
   return [
-    ...(member.managesUsers ? [{ href: "/usuarios", label: "Usuários", active: current.startsWith("/usuarios") }] : []),
+    ...(member.can("usuarios:gerenciar")
+      ? [{ href: "/usuarios", label: "Usuários", active: current.startsWith("/usuarios") }]
+      : []),
     ...(member.can("espacos:configurar")
       ? [{ href: SPACES_ADMIN_PATH, label: "Espaços da sede", active: current.startsWith(SPACES_ADMIN_PATH) }]
       : []),
@@ -27,16 +29,15 @@ export function helpLinks(current: string): AdminLink[] {
 }
 
 /**
- * Menu da conta de todos os cabeçalhos do Gestão: e-mail, papel, Ajuda, Administração e Sair. Antes dele, a fila do registro
+ * Menu da conta de todos os cabeçalhos do Gestão: e-mail, Ajuda, Administração e Sair. Antes dele, a fila do registro
  * rápido sem sinal ("N na fila"), que só aparece com algo guardado e envia sozinha quando a conexão volta.
  */
-export function AccountMenu({ member, role, current }: { member: Member; role: string; current: string }) {
+export function AccountMenu({ member, current }: { member: Member; current: string }) {
   return (
     <>
       <OfflineQueue userId={member.user.id} />
       <UserMenu
         email={member.user.email}
-        role={role}
         logoutAction={logout}
         adminLinks={adminLinks(member, current)}
         helpLinks={helpLinks(current)}

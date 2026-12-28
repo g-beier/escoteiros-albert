@@ -19,7 +19,7 @@ export function ReviewNotices({ year, toConfirm, toReview }: { year: number; toC
         <AttentionLink
           href={`/acoes/revisar?ano=${year}`}
           icon={<IconBolt aria-hidden />}
-          title="Gravados por Colaborador, registro rápido ou fila sem sinal"
+          title="Gravados por quem não revisa, pelo registro rápido ou fila sem sinal"
         >
           {toReview} para revisar
         </AttentionLink>

@@ -9,7 +9,8 @@ test.afterAll(() => cleanupE2eGroup());
 
 test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ page }) => {
   const member = `user_id = (select id from auth.users where email = ${literal(E2E_ADMIN_EMAIL)})`;
-  const previousRole = psql(`select tasks_role from public.memberships where ${member};`);
+  const own = `permission like 'acoes:%' and permission <> 'acoes:ver' and ${member}`;
+  const previous = psql(`select string_agg(permission, ',') from public.membership_permissions where ${own};`).trim();
   const plan = psql(`
     insert into public.task_plans (group_id, year, title, starts_on)
     select group_id, extract(year from current_date), 'E2E avisos das Ações', date_trunc('year', current_date)::date
@@ -17,7 +18,7 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
     on conflict (group_id, year) do nothing
     returning id;`);
   try {
-    psql(`update public.memberships set tasks_role = 'viewer' where ${member};`);
+    psql(`delete from public.membership_permissions where ${own};`);
     await page.goto("/?avisos=grupo");
     const header = page.getByRole("region", { name: "Ações: próximos prazos" }).locator("header");
     for (const width of [1440, 390]) {
@@ -30,7 +31,8 @@ test("Ações mantém o ajuste de avisos no cabeçalho do cartão", async ({ pag
       await expect(page.getByLabel("Dias à frente")).toBeHidden();
     }
   } finally {
-    psql(`update public.memberships set tasks_role = ${literal(previousRole)} where ${member};`);
+    psql(`insert into public.membership_permissions(group_id, user_id, permission)
+      select group_id, user_id, unnest(string_to_array(${literal(previous)}, ',')) from public.memberships where ${member} on conflict do nothing;`);
     if (plan) psql(`delete from public.task_plans where id = ${literal(plan)};`);
   }
 });

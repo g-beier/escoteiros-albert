@@ -1,16 +1,14 @@
--- pgTAP: acesso por módulo (002, 003). Os mesmos cinco níveis nos três módulos: "Sem acesso" tira a leitura do
--- módulo; o Colaborador faz o dia a dia e o que grava fica para revisar; o Editor revisa e configura; o Administrador
--- gerencia os usuários só do seu módulo. O chefe (só Inventário) vê no Início só os jovens das seções em que é
+-- pgTAP: o que cada pacote de permissões abre em cada módulo. Sem nenhuma do módulo, a pessoa não o lê; quem faz o dia a
+-- dia sem poder revisar grava "para revisar". O chefe (só Inventário) vê no Início só os jovens das seções em que é
 -- escotista, pelo associado ligado ao acesso, com as estrelas de atividade deles (026).
 -- Rode com `npm run test:db`.
 begin;
-select plan(67);
+select plan(58);
 \ir _fixture.psql
 
 -- Chefe: sem Financeiro, sem Associados, Colaborador no Inventário.
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.chefe.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-values (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'contributor', 'none');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'contributor') \gset
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.create_section(:'gid_a', 'escoteiro', 'Tropa Papéis') as tropa \gset
@@ -46,7 +44,7 @@ select is((select count(*)::int from public.associates_section_alert_rows(:'gid_
 
 -- ================================================================ ligação do acesso ao associado
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'chefe'),
-  'apenas_o_administrador_do_associados_liga_o_acesso_ao', 'o próprio chefe não se liga');
+  'sem_permissao_para_ajustar_permissoes', 'o próprio chefe não se liga');
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_like(format($$select public.admin_link_member_associate(%L, %L, %L)$$, :'gid_a', '00000000-0000-0000-0000-00000000f0a4', :'jovem_tropa'),
   'so_um_associado_adulto_pode_ser_ligado_a_um_acesso', 'só adulto se liga a um acesso');
@@ -113,7 +111,7 @@ select is((select count(*)::int from public.associates_section_star_rows(:'gid_a
 
 -- ================================================================ consulta sem Associados; administrador
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.admin_set_module_role(:'gid_a', '00000000-0000-0000-0000-00000000f0a3', 'associates', 'none');
+select tests.level('00000000-0000-0000-0000-00000000f0a3', 'associates', 'none') \gset
 select tests.login('00000000-0000-0000-0000-00000000f0a3') \gset
 select ok(exists(select 1 from public.ledger_entries where id = :'entry_a'), 'consulta sem Associados continua lendo o Financeiro');
 select ok(exists(select 1 from public.finance_associate_rows where id = :'chefe') and not exists(select 1 from public.associates),
@@ -125,7 +123,7 @@ select ok(exists(select 1 from public.ledger_entries where id = :'entry_a')
   and exists(select 1 from public.associates where id = :'chefe'), 'Editor no Financeiro e no Associados lê os dois módulos');
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
-select public.admin_set_module_role(:'gid_a', '00000000-0000-0000-0000-00000000f0a2', 'finance', 'none');
+select tests.level('00000000-0000-0000-0000-00000000f0a2', 'finance', 'none') \gset
 select tests.login('00000000-0000-0000-0000-00000000f0a2') \gset
 select is((select count(*)::int from public.ledger_entries), 0, 'sem acesso ao Financeiro, não lê lançamentos');
 
@@ -136,8 +134,7 @@ select ok(exists(select 1 from public.ledger_entries where id = :'entry_a')
 -- ================================================================ Colaborador: o dia a dia fica para revisar
 select tests.logout() \gset
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a7', 'rls.colaborador.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-values (:'gid_a', '00000000-0000-0000-0000-00000000f0a7', 'contributor', 'none', 'contributor');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a7', 'contributor', 'none', 'contributor') \gset
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select public.inventory_save_location(:'gid_a', null, null, 'Depósito Papéis', null) as deposito \gset
 select public.associates_create(:'gid_a', 'Adulto Revisado', 'adulto', null, null, null, null, null, null) as adulto \gset
@@ -165,29 +162,6 @@ select is((select review_status from public.associates where id = :'adulto'), 'p
 select throws_like(format($$select public.associates_review(%L, array[%L]::uuid[])$$, :'gid_a', :'adulto'), 'sem_permissao_para_revisar_associados_neste_grupo', 'colaborador não revisa associado');
 select throws_like(format($$select public.create_section(%L, 'senior', 'Tropa Colaborador')$$, :'gid_a'), 'sem_permissao_para_alterar_secoes_neste_grupo', 'colaborador não cria seção');
 select is((select count(*)::int from public.inventory_locations where id = :'deposito'), 0, 'sem acesso ao Inventário, não lê divisões');
-
--- ================================================================ administrador de um módulo só
-select tests.logout() \gset
-insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a8', 'rls.adm.inventario.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role)
-values (:'gid_a', '00000000-0000-0000-0000-00000000f0a8', 'none', 'admin', 'none');
-select tests.login('00000000-0000-0000-0000-00000000f0a8') \gset
-select ok((select count(*) from public.group_users(:'gid_a')) > 0, 'administrador do Inventário vê os usuários');
-select ok((select count(*) from public.audit_events where group_id = :'gid_a') > 0, 'e lê a auditoria');
-select throws_like(format($$select public.admin_add_member(%L, 'rls.novo.inv@exemplo.org', 'viewer', 'viewer', 'none')$$, :'gid_a'),
-  'voce_so_pode_dar_acesso_aos_modulos_que_administra', 'não dá acesso ao Financeiro');
-select lives_ok(format($$select public.admin_add_member(%L, 'rls.novo.inv@exemplo.org', 'none', 'contributor', 'none')$$, :'gid_a'),
-  'cadastra com acesso só ao Inventário');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a3', 'finance', 'editor')$$, :'gid_a'),
-  'apenas_o_administrador_do_modulo_pode_alterar_papeis_nele', 'não muda papel no Financeiro');
-select throws_like(format($$select public.admin_set_module_role(%L, '00000000-0000-0000-0000-00000000f0a8', 'inventory', 'editor')$$, :'gid_a'),
-  'voce_nao_pode_tirar_sua_propria_funcao_de_administrador', 'não tira o próprio papel de administrador');
-select is(public.admin_remove_member(:'gid_a', '00000000-0000-0000-0000-00000000f0a3'), false,
-  'remover tira só o Inventário: quem tem outros módulos continua no grupo');
-select is((select inventory_role::text || '/' || finance_role::text from public.memberships where user_id = '00000000-0000-0000-0000-00000000f0a3'),
-  'none/viewer', 'Financeiro de quem foi removido do Inventário não muda');
-select is(public.admin_remove_member(:'gid_a', (select g.user_id from public.group_users(:'gid_a') g where g.email = 'rls.novo.inv@exemplo.org')), true,
-  'sem acesso a nenhum módulo, sai do grupo');
 
 select * from finish();
 rollback;

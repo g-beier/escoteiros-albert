@@ -5,8 +5,7 @@ select plan(64);
 \ir _fixture.psql
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-00000000f0a4', 'rls.pessoa.a@escoteirosalbert.com.br');
-insert into public.memberships(group_id, user_id, finance_role, inventory_role, associates_role, tasks_role)
-values (:'gid_a', '00000000-0000-0000-0000-00000000f0a4', 'none', 'none', 'none', 'none');
+select tests.join(:'gid_a', '00000000-0000-0000-0000-00000000f0a4') \gset
 create function pg_temp.only(variadic p_codes text[]) returns void language plpgsql as $$
 begin
   perform tests.logout();
