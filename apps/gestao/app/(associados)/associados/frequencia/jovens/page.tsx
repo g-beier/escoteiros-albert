@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { EmptyState } from "@geas/ui/components/empty-state";
 import { PageBody } from "@geas/ui";
@@ -33,6 +34,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
   const search = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
+  if (!member.can("frequencia:ver")) redirect("/associados");
   const { db, groupId } = member;
   const today = todayISO();
   const year = attendanceYear(search, today);
@@ -73,7 +75,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
     <div className="shell">
       <AppHeader current="/associados/frequencia/jovens" member={member} />
       <PageBody>
-        <AttendanceHeader current="jovens" search={search} year={year} today={today} />
+        <AttendanceHeader current="jovens" member={member} search={search} year={year} today={today} />
         <SectionCard className="min-w-0">
           {groups.length === 0 ? (
             <EmptyState
@@ -90,7 +92,7 @@ export default async function YouthAttendancePage({ searchParams }: { searchPara
               kind="jovens"
               columns={columns}
               groups={groups}
-              canEdit={member.associates.canReview}
+              canEdit={member.can("frequencia:lancar")}
               caption={`Frequência dos jovens em ${year}`}
               nameWidth={nameWidth}
               collapsedInit={collapsed}

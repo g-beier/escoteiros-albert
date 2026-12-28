@@ -29,7 +29,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
     fetchFeeYear(member.db, member.groupId, year),
     fetchFeeYears(member.db, member.groupId),
     // só para a cor dos adultos: sem acesso ao Associados, eles ficam sem barra
-    member.associates.canRead ? functionsData.list(member.db, member.groupId) : [],
+    member.can("associados:ver-lista") ? functionsData.list(member.db, member.groupId) : [],
   ]);
 
   const colorOf = personColors(functions, todayISO());
@@ -111,7 +111,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           siblingPrices={data.siblingPrices}
           colors={colors}
           canEdit={member.can("mensalidades:editar")}
-          canSeeAssociates={member.associates.canRead}
+          canSeeAssociates={member.can("associados:ver-lista")}
           price={data.price}
           individualPrices={data.individualPrices}
           onlyOverdue={params.atrasados === "1"}

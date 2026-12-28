@@ -5,7 +5,7 @@ module: associados
 order: 14
 ---
 
-A [**Frequência**](/associados/frequencia) tem duas visões: **Jovens** e **Adultos**. Só o Editor e o Administrador de Associados lançam. Quem tem outro acesso consulta.
+A [**Frequência**](/associados/frequencia) tem duas visões: **Jovens** e **Adultos**. Lança quem tem a permissão de lançar a frequência; quem só pode ver consulta.
 
 A frequência diz quem **foi**. Para dizer quem **pretende ir**, os adultos usam a [previsão de presença](../geral/responder-previsao-de-presenca.md).
 

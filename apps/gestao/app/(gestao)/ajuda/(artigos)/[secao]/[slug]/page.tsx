@@ -81,7 +81,8 @@ export default async function HelpArticlePage({ params }: Props) {
 /** O botão depende da permissão no módulo de destino do assistente. */
 function wizardAllowed(pop: PopMeta, member: Awaited<ReturnType<typeof pageMember>>) {
   const destination = pop.wizard?.split("/")[1];
-  if (destination === "associados") return member.associates.canWrite;
+  if (destination === "associados")
+    return member.can(pop.wizard?.includes("/inscricao") ? "associados:inscrever" : "associados:movimentar");
   if (destination === "financeiro") return member.can("financeiro:lancar");
   if (destination === "inventario") return member.inventory.canWrite;
   if (destination === "acoes") return member.can("acoes:criar");

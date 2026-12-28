@@ -1488,6 +1488,7 @@ export type Functions = {
   associates_move: { Args: { p_associate_id: string; p_date: string; p_branch: Enums["scout_branch"]; p_section_id: string; p_patrol_id: string }; Returns: string };
   associates_my_control_directorates: { Args: { p_group_id: string }; Returns: Enums["directorate"][] };
   associates_next_branch: { Args: { p_branch: Enums["scout_branch"] }; Returns: Enums["scout_branch"] };
+  associates_publication_counts: { Args: { p_group_id: string }; Returns: { youth: number; adults: number }[] };
   associates_publication_set: { Args: { p_group_id: string; p_enabled: boolean }; Returns: undefined };
   associates_purge_due: { Args: Record<string, never>; Returns: number };
   associates_quarantine: { Args: { p_group_id: string }; Returns: { id: string; name: string; branch: Enums["scout_branch"]; active: boolean; deletion_due_on: string; deletion_requested_at: string; requested_by: string; deletion_reason: string }[] };
@@ -1502,6 +1503,7 @@ export type Functions = {
   associates_set_transition: { Args: { p_associate_id: string; p_date: string }; Returns: undefined };
   associates_update: { Args: { p_associate_id: string; p_name: string; p_birth_date: string; p_promise_date: string; p_joined_on: string; p_notes: string; p_registration: Enums["associate_registration"]; p_nickname: string; p_branch?: Enums["scout_branch"]; p_section_id?: string; p_patrol_id?: string }; Returns: undefined };
   associates_update_function: { Args: { p_function_id: string; p_kind: Enums["associate_function_kind"]; p_section_id: string; p_title: string; p_started_on: string; p_ended_on: string; p_elected?: boolean }; Returns: undefined };
+  associates_writes_for_review: { Args: { p_group_id: string }; Returns: boolean };
   attachment_path_entry: { Args: { p_name: string }; Returns: { group_id: string; entry_id: string } | null };
   attendance_absence_ack: { Args: { p_group_id: string; p_associate_id: string; p_through_day: string }; Returns: undefined };
   attendance_adult_areas: { Args: { p_group_id: string }; Returns: { area_id: string; name: string; short: string; position: number; color: string; associate_id: string; members_from: string; section_id: string; member_position: number; member_order: string[] }[] };
@@ -1534,9 +1536,9 @@ export type Functions = {
   can_create_debts: { Args: { p_group_id: string }; Returns: boolean };
   can_delete_attachment_object: { Args: { p_name: string }; Returns: boolean };
   can_edit_inventory: { Args: { p_group_id: string }; Returns: boolean };
+  can_import_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_import_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_import_tasks: { Args: { p_group_id: string }; Returns: boolean };
-  can_manage_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_manage_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_open_finance: { Args: { p_group_id: string }; Returns: boolean };
   can_read_associates: { Args: { p_group_id: string }; Returns: boolean };
@@ -1546,7 +1548,6 @@ export type Functions = {
   can_read_inventory: { Args: { p_group_id: string }; Returns: boolean };
   can_read_tasks: { Args: { p_group_id: string }; Returns: boolean };
   can_see_statement_documents: { Args: { p_group_id: string }; Returns: boolean };
-  can_write_associates: { Args: { p_group_id: string }; Returns: boolean };
   can_write_attachment_object: { Args: { p_name: string }; Returns: boolean };
   category_code_key: { Args: { p_code: string }; Returns: number[] };
   category_sells_items: { Args: { p_category_id: string }; Returns: boolean };

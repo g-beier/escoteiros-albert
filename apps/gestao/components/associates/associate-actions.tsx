@@ -32,19 +32,21 @@ type Dialog = "passagem" | "reingressar" | "excluir" | null;
 
 /**
  * Ações do detalhe: Passagem (só jovens, para o ramo seguinte) e Reingressar (desligado), cada uma num diálogo com
- * data; Desligar (ativo) abre o assistente de desligamento (/associados/desligamento). Corrigir ramo, seção ou equipe é na edição do cadastro, sem passagem no histórico. Excluir (só
- * Editor, `canDelete`): cadastro errado ou em duplicidade, com motivo; fica em quarentena antes de sumir de vez (018).
+ * data; Desligar (ativo) abre o assistente de desligamento (/associados/desligamento). Corrigir ramo, seção ou equipe é na edição do cadastro, sem passagem no histórico. Excluir (`canDelete`): cadastro errado ou em duplicidade, com motivo; fica em quarentena antes de sumir de vez (018).
  */
 export function AssociateActions({
   associate,
   catalog,
   today,
-  canDelete = false,
+  canMove,
+  canDelete,
 }: {
   associate: AssociateProfile;
   catalog: Catalog;
   today: string;
-  canDelete?: boolean;
+  /** Passagem, desligamento e reingresso (`associados:movimentar`). */
+  canMove: boolean;
+  canDelete: boolean;
 }) {
   const [open, setOpen] = useState<Dialog>(null);
   const list = useLastList("associados");
@@ -61,7 +63,7 @@ export function AssociateActions({
           Mais ações <IconChevronDown data-icon="inline-end" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {associate.active ? (
+          {!canMove ? null : associate.active ? (
             <>
               {next && (
                 <DropdownMenuItem onClick={() => setOpen("passagem")}>
@@ -79,7 +81,7 @@ export function AssociateActions({
           )}
           {canDelete && (
             <>
-              <DropdownMenuSeparator />
+              {canMove && <DropdownMenuSeparator />}
               <DropdownMenuItem variant="destructive" onClick={() => setOpen("excluir")}>
                 <IconTrash aria-hidden /> Excluir
               </DropdownMenuItem>

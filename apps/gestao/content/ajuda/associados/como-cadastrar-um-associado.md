@@ -28,8 +28,8 @@ Um adulto aparece no efetivo pelas funções que exerce. Na ficha do adulto, em 
 3. Se quiser, informe o **Cargo (opcional)**. Para um diretor, marque **Eleito (membro eleito da diretoria)** quando for o caso.
 4. Informe o **Início** e confirme.
 
-## Se você é Colaborador
+## Se você não revisa cadastros
 
-Um Colaborador também cadastra, inclusive pelo [Registro rápido](/rapido/associado) no celular. O cadastro entra na hora, com a marca **Revisar**, e um Editor o revisa em [**Associados**](/associados?revisao=para_revisar).
+Quem cadastra sem a permissão de revisar também usa o formulário, inclusive pelo [Registro rápido](/rapido/associado) no celular. O cadastro entra na hora, com a marca **Revisar**, e quem revisa confere em [**Associados**](/associados?revisao=para_revisar).
 
 A [referência do cadastro e da movimentação](referencia-do-cadastro-e-da-movimentacao.md) descreve cada campo e quem pode fazer o quê.

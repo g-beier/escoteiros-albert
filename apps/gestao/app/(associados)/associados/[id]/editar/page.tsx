@@ -14,7 +14,7 @@ export default async function EditAssociate({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canWrite) redirect(`/associados/${id}`);
+  if (!member.can("associados:editar-cadastro")) redirect(`/associados/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [associate, catalog] = await Promise.all([
     associates.get(member.db, member.groupId, id),

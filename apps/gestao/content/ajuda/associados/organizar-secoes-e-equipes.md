@@ -5,7 +5,7 @@ module: associados
 order: 16
 ---
 
-As seções ficam em [**Configurações › Seções e equipes**](/associados/configuracoes/secoes). Só o Editor e o Administrador de Associados alteram.
+As seções ficam em [**Configurações › Seções e equipes**](/associados/configuracoes/secoes). A tela aparece só para quem pode configurar o Associados.
 
 ## Criar uma seção
 

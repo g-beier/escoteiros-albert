@@ -17,7 +17,7 @@ order: 12
 
 ## Cadastro, períodos e histórico
 
-A consulta exige acesso ao módulo Associados. As ferramentas de edição da Vida escoteira ficam disponíveis para editores e administradores.
+A consulta exige ver a ficha da pessoa. As ferramentas de edição aparecem para quem pode mudar a vida escoteira.
 
 | Ferramenta | Registro e efeito |
 | --- | --- |

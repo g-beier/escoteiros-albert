@@ -148,9 +148,9 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/inventario/materiais` (+ `/novo`, `/[id]`, `/[id]/editar`) | `inv/materiais/*` | `pageSession`; non-editors **redirected** (not 404) | tabs per root division |
 | `/inventario/movimentacoes` | `inv/movimentacoes/page.tsx` | `pageSession` | `?revisao=`, `?tipo=` |
 | `/inventario/configuracoes/{divisoes,familias}` | `inv/configuracoes/*` | actions `inventoryManagerOrError` | drag-ordered tree |
-| `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `associatesEditorOrError` | list by branch; adults by function |
+| `/associados` (+ `/novo`, `/[id]`, `/[id]/editar`) | `asc/*` | `pageSession`; edits `permissionOrError` | list by branch; adults by function |
 | `/associados/controle` | `asc/controle/page.tsx` | `pageSession` | Doc 22 matrix; `?publico=`, `?ocultar=`; `/controle/[diretoria]` redirects |
-| `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | `pageSession`; edits `associatesEditorOrError` | sections, control items (drag), CSV import |
+| `/associados/configuracoes/{secoes,itens,importar}` | `asc/configuracoes/*` | own permission per tab | sections, control items (drag), CSV import |
 | `/espacos` | `app/(gestao)/espacos` | `pageSession` (any member); `task_bookings_data` / `task_booking_*` decide who books | Saturday space bookings: day grid and upcoming list |
 | `/espacos/configuracao` | `app/(gestao)/espacos/configuracao` | Ações Editor | Register the spaces (account menu › Administração) |
 | `/acoes/{mes/[aaaa-mm],lista,[id],calendario,eventos}` | `app/(acoes)/acoes/*` | `pageSession` + layout `requireModule("acoes")`; actions `tasks*OrError` (SQL checks "mine") | month page with carried tracking, Gantt |
@@ -211,7 +211,7 @@ Redirects: area roots → first tab; `/financeiro/configuracoes/associados` → 
 
 **Database initialization**: `db/init/roles.sql` (cluster roles) and `db/init/schema.sql` (current schema plus global planning-indicator reference data). The scripts run only when no schema exists; there is no migration ledger. Numbers in parentheses elsewhere in the docs (e.g. "(049)") are historical feature tags.
 
-**Views** (all `security_invoker`): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
+**Views** (`security_invoker`, except `associate_rows`/`associate_profile_rows`, which mask columns by permission): `ledger_entry_rows`, `entry_split_rows`, `reconciliation_link_rows`, `fee_split_candidates`, `associate_rows`, `inventory_location_paths` (`sort_key int[]`), `inventory_material_rows`, `inventory_stock_by_location`. `debt_rows(group)` is a definer **function** so it can hide debtor identity from viewers.
 
 **RLS**: reads `is_group_member`; no direct write policies except `associates`. Writes = security-definer RPCs that also insert `audit_events` (`{before, after}` snapshots). Inventory: `inventory_role_of` (admin → manager), `can_manage_inventory` (manager), `can_edit_inventory` (manager|chief); chief movements born `pendente`.
 

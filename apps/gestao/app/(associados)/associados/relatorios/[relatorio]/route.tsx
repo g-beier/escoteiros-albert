@@ -18,7 +18,7 @@ import { errorResponse } from "@/lib/finance/export/route-helpers";
 import type { Db } from "@/lib/server/db";
 import * as reports from "@/lib/server/associates/reports";
 import { pdfResponse, renderReport } from "@/lib/server/reports";
-import { associatesReaderOrError } from "@/lib/server/session";
+import { permissionOrError } from "@/lib/server/session";
 
 /** `search`: a query string (ex.: `ocultar=` do controle de dados, as diretorias escondidas na tela). */
 type Context = { db: Db; groupId: string; report: ReportInfo; issuedOn: string; search: URLSearchParams };
@@ -117,13 +117,13 @@ const BUILDERS: Record<string, Builder> = {
 
 /**
  * GET /associados/relatorios/<relatorio>[?baixar=1][&ocultar=<diretorias|seções>][&ano=<frequência|formação>]: o relatório em PDF (A4, layout comum de components/reports/).
- * Qualquer membro do grupo (é leitura, sob RLS). Abre no navegador; `baixar=1` baixa o arquivo.
+ * Cada um pede a permissão do assunto (`ReportInfo.permission`), além da RLS. Abre no navegador; `baixar=1` baixa o arquivo.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ relatorio: string }> }) {
   const report = reportBySlug((await params).relatorio);
   const build = report && BUILDERS[report.slug];
   if (!report || !build) return errorResponse("Relatório não encontrado.", 404);
-  const member = await associatesReaderOrError();
+  const member = await permissionOrError(report.permission, "Você não tem permissão para gerar este relatório.");
   if ("error" in member) return errorResponse(member.error, 403);
 
   const issuedOn = todayISO();

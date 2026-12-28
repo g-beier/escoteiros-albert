@@ -130,7 +130,7 @@ select throws_ok(pg_temp.adjust('f0a3', '{dados:exportar}'), 'sem_permissao_para
 
 select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select throws_ok(pg_temp.adjust('f0b1', '{dados:exportar}'), 'usuario_nao_encontrado_no_grupo', 'pessoa de outro grupo');
-select throws_ok(pg_temp.adjust('f0a3', '{associados:excluir}'), 'esta_permissao_nao_pode_ser_ajustada', 'a que ainda vem do nível não se ajusta');
+select throws_ok(pg_temp.adjust('f0a3', '{inventario:configurar}'), 'esta_permissao_nao_pode_ser_ajustada', 'a que ainda vem do nível não se ajusta');
 select throws_ok(pg_temp.adjust('f0a3', '{nao:existe}'), 'esta_permissao_nao_pode_ser_ajustada', 'permissão desconhecida');
 select throws_ok(pg_temp.adjust('f0a3', '{dados:importar}'), 'falta_a_permissao_que_esta_exige', 'lista incompleta é recusada');
 select throws_ok(pg_temp.adjust('f0a4', '{controle:editar}'), 'falta_a_permissao_que_esta_exige', 'sem o módulo não marca o controle');

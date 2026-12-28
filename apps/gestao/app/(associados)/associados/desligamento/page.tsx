@@ -8,9 +8,10 @@ import { LeaveWizard } from "@/components/associates/leave-wizard";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { LastListLink } from "@/components/shell/last-list";
 import { MAX_LEAVING } from "@/lib/associates/leaving";
+import { canOpenLeaving } from "@/lib/associates/access";
 import { todayISO } from "@/lib/associates/model";
 import { leaveContext, leavePendencies, pendingRemovalIds } from "@/lib/server/associates/leaving";
-import { moduleEditorNames, permissionHolderNames, pageSession } from "@/lib/server/session";
+import { pageSession, permissionHolderNames } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,7 +28,7 @@ export default async function LeavePage({
   const params = await searchParams;
   const { user, member } = await pageSession();
   if (!member) return <SetupNeeded email={user.email} />;
-  if (!member.associates.canWrite) redirect("/associados");
+  if (!canOpenLeaving(member)) redirect("/associados");
   const { db, groupId } = member;
   if (params.pendentes) {
     // fixa quem aparece: marcar um acesso não tira ninguém da tela enquanto o assistente está aberto
@@ -38,7 +39,14 @@ export default async function LeavePage({
   const requested = [params.id ?? []].flat().filter((id) => UUID.test(id));
   const ids = [...new Set(requested)].slice(0, MAX_LEAVING);
   const today = todayISO();
-  const { people, groups } = await leaveContext(db, groupId, ids);
+  let { people, groups } = await leaveContext(db, groupId, ids);
+  // sem `movimentar`, só a remoção dos acessos de quem já saiu
+  if (!member.can("associados:movimentar") && people.some((p) => p.active))
+    ({ people, groups } = await leaveContext(
+      db,
+      groupId,
+      people.filter((p) => !p.active).map((p) => p.id),
+    ));
   const active = people.filter((p) => p.active).map((p) => p.id);
   // só quem vê mensalidades e quem deve; os demais sabem a quem perguntar, sem saber se há dívida
   const seesPendencies = member.can("mensalidades:ver") && member.can("dividas:ver-nomes");
@@ -47,7 +55,7 @@ export default async function LeavePage({
       ? leavePendencies(db, groupId, active, Number(today.slice(0, 4)))
       : Promise.resolve([]),
     !seesPendencies && active.length ? permissionHolderNames(db, groupId, "dividas:ver-nomes") : Promise.resolve([]),
-    member.associates.canReview ? Promise.resolve([]) : moduleEditorNames(db, groupId, "associates"),
+    member.can("controle:editar") ? Promise.resolve([]) : permissionHolderNames(db, groupId, "controle:editar"),
   ]);
   const single = people.length === 1 ? people[0]! : null;
 
@@ -71,7 +79,8 @@ export default async function LeavePage({
             groups={groups}
             pendencies={pendencies}
             canReadFinance={seesPendencies}
-            canRemove={member.associates.canReview}
+            canRemove={member.can("controle:editar")}
+            canSeeControls={member.can("controle:ver")}
             financeContacts={financeContacts}
             removers={removers}
             today={today}

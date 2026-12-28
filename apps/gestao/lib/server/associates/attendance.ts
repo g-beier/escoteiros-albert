@@ -13,7 +13,7 @@ import type { Member } from "@/lib/server/session";
 import { one, rows, rpc, run } from "@/lib/server/pg/db";
 
 // Frequência (071): leituras de `attendance_*` (RLS: quem lê Associados); escritas só pelas funções auditadas
-// attendance_* (Editor do Associados).
+// attendance_* (`frequencia:lancar`).
 
 export type YouthCellRef = { associate_id: string; section_id: string; day: string };
 export type AdultCellRef = { session_id: string; associate_id: string };

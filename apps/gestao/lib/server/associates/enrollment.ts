@@ -14,7 +14,7 @@ import { attachFamily, type FamilyInput } from "./relatives";
 
 // Assistente do POP 01: andamento em `associate_enrollments` (leitura pela RLS do Associados; escrita só pelas funções
 // auditadas enrollment_*). A gravação do cadastro cria o associado (ou o reingresso), os familiares, as situações do
-// Controle de dados (só para o Editor, como na matriz) e a inscrição, numa transação.
+// Controle de dados (só com `controle:editar`, como na matriz) e a inscrição, numa transação.
 
 export type EnrollmentMark = CheckMark & { byLabel: string | null };
 
@@ -172,7 +172,7 @@ export type EnrollInput = {
   checks: string[];
   checkNotes: Record<string, string>;
   fields: Partial<Record<EnrollmentField | "note", string | null>>;
-  /** Só com permissão no Controle de dados (Editor). */
+  /** Só com permissão no Controle de dados. */
   controls: ControlWrite[];
 };
 
@@ -237,7 +237,7 @@ export async function startEffectuation(
   });
 }
 
-/** Assinala (ou desmarca) um item; com `controls`, grava também o Controle de dados (Editor), na mesma transação. */
+/** Assinala (ou desmarca) um item; com `controls`, grava também o Controle de dados, na mesma transação. */
 export async function check(
   db: Db,
   input: {

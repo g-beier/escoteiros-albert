@@ -7,7 +7,7 @@ order: 13
 
 O plano de formação acompanha, em visão geral, a formação dos adultos do grupo. Ele não substitui os Planos Pessoais de Formação (PPFs): ações individuais, atividades práticas e evidências de aprendizagem continuam no PPF e no acompanhamento entre cada adulto e o seu Assessor Pessoal de Formação (APF).
 
-O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Quem consulta o Associados vê tudo; quem é Editor altera.
+O plano fica em [**Associados › Formação**](/associados/formacao/adultos). Quem pode ver a formação vê tudo; quem pode mudá-la altera.
 
 ## Como o plano se organiza
 
@@ -53,7 +53,7 @@ O que passa do mês, ou do prazo das inscrições, sem marca continua na lista, 
 
 ## No Acompanhamento das Ações
 
-O **Plano de formação** é sempre a última linha das ações do DME na [página do mês](/acoes/mes). Mostra as mesmas linhas, os cursos já desde o acompanhamento das inscrições, com o que ficou em aberto de meses anteriores. Marcar em um lugar vale para o outro. Quem consulta as Ações vê o plano; só o Editor do Associados marca. Sem sinal, a marca fica na fila do aparelho e é enviada quando a conexão volta.
+O **Plano de formação** é sempre a última linha das ações do DME na [página do mês](/acoes/mes). Mostra as mesmas linhas, os cursos já desde o acompanhamento das inscrições, com o que ficou em aberto de meses anteriores. Marcar em um lugar vale para o outro. Quem consulta as Ações vê o plano; só quem pode mudar a formação marca. Sem sinal, a marca fica na fila do aparelho e é enviada quando a conexão volta.
 
 O acompanhamento das inscrições, feito na ação do evento, é outro registro: serve para informar e preparar as pessoas, e um OK ali não marca **Inscrito** aqui. Quando um curso escolhido não tem esse acompanhamento, ou a pessoa não está em **Quem vai se inscrever**, a linha avisa. Ajuste o evento em Ações ou use **Está certo assim** para tirar o aviso.
 

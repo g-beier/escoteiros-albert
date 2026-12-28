@@ -8,10 +8,13 @@ type View = "ficha" | "vida-escoteira" | "editar";
 export function AssociatePageHeader({
   associate,
   view,
+  lifeTab = true,
   ...props
 }: Omit<ComponentProps<typeof PageHeader>, "title" | "crumbs" | "tabs"> & {
   associate: { id: string; name: string };
   view: View;
+  /** Falso sem a ficha: a vida escoteira também não abre. */
+  lifeTab?: boolean;
 }) {
   const href = `/associados/${associate.id}`;
   const name = titleCasePt(associate.name);
@@ -29,7 +32,8 @@ export function AssociatePageHeader({
       crumbs={crumbs}
       description={view === "editar" ? upperCaseName(associate.name) : props.description}
       tabs={
-        view !== "editar" && (
+        view !== "editar" &&
+        lifeTab && (
           <SectionTabs
             label="Páginas do associado"
             tabs={[

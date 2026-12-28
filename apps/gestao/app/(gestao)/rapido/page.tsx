@@ -12,6 +12,7 @@ import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ATTACHMENTS_ENABLED } from "@/lib/features";
 import { QUICK_DONE, isQuickDone, type QuickDone } from "@/lib/quick";
 import { searchAll } from "@/lib/server/search";
+import { canListAssociates } from "@/lib/associates/access";
 import { pageSession } from "@/lib/server/session";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -43,12 +44,14 @@ export default async function QuickHome({
   const can = {
     financeiro: member.can("financeiro:lancar"),
     inventario: member.inventory.canWrite,
-    associados: member.associates.canWrite,
+    associados: member.can("associados:editar-cadastro"),
     acoes: member.can("acoes:marcar-minhas"),
+    frequencia: member.can("frequencia:lancar"),
   };
   const canForecast = !!member.associateId || member.can("presenca:responder-por-outros");
-  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !canForecast) redirect("/");
-  const find = { materiais: can.inventario, associados: member.associates.canRead };
+  if (!can.financeiro && !can.inventario && !can.associados && !can.acoes && !can.frequencia && !canForecast)
+    redirect("/");
+  const find = { materiais: can.inventario, associados: canListAssociates(member) };
   const found = await searchAll(member.db, member.groupId, q, {
     materials: find.materiais,
     associates: find.associados,
@@ -126,7 +129,7 @@ export default async function QuickHome({
             {canForecast && (
               <RegisterLink href="/rapido/presenca" title="Previsão de presença" text="Responda se vai à atividade." />
             )}
-            {member.associates.canReview && (
+            {can.frequencia && (
               <RegisterLink
                 href="/rapido/frequencia"
                 title="Frequência dos jovens"

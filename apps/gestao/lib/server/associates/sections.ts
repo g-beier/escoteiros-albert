@@ -4,7 +4,7 @@ import { todayISO, type PatrolItem, type ScoutBranch, type SectionItem } from "@
 import type { Db } from "@/lib/server/db";
 import { rpc, run } from "@/lib/server/pg/db";
 
-// Seções e equipes (028–030): gravadas pelas funções auditadas, que conferem `can_manage_associates` (040).
+// Seções e equipes (028–030): gravadas pelas funções auditadas, que conferem `associados:configurar`.
 
 export type Catalog = { sections: SectionItem[]; patrols: PatrolItem[] };
 
@@ -37,7 +37,7 @@ export type SectionCounts = {
 export async function activeCounts(db: Db, groupId: string): Promise<SectionCounts> {
   const { rows, functions } = await run(db, async (sql) => {
     const [rows, functions] = await Promise.all([
-      sql`select id, section_id, patrol_id from public.associates where group_id = ${groupId} and active limit 10000`,
+      sql`select id, section_id, patrol_id from public.associate_rows where group_id = ${groupId} and active limit 10000`,
       sql`select id, associate_id, kind, title, started_on, ended_on, section_id, section, elected from public.associate_function_rows
           where group_id = ${groupId} and kind = 'escotista' and section_id is not null limit 10000`,
     ]);
@@ -69,7 +69,7 @@ export async function updatePatrol(db: Db, id: string, name: string, active: boo
   await rpc(db, "update_patrol", { p_patrol_id: id, p_name: name, p_active: active });
 }
 
-/** Para o diálogo de exclusão (Editor): o que cada seção leva e as marcas descartadas por destino (049). */
+/** Para o diálogo de exclusão: o que cada seção leva e as marcas descartadas por destino (049). */
 export async function deletePreview(db: Db, groupId: string): Promise<SectionDeletePreview> {
   return (await rpc(db, "section_delete_preview", { p_group_id: groupId })) as unknown as SectionDeletePreview;
 }

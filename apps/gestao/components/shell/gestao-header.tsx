@@ -9,7 +9,8 @@ export function quickLink(member: Member, current: string): AppNavItem | undefin
     !!member.associateId ||
     member.can("financeiro:lancar") ||
     member.inventory.canWrite ||
-    member.associates.canWrite ||
+    member.can("associados:editar-cadastro") ||
+    member.can("frequencia:lancar") ||
     member.can("acoes:marcar-minhas");
   return canQuick ? { href: "/rapido", label: "Registro rápido", active: current.startsWith("/rapido") } : undefined;
 }

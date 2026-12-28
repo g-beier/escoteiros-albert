@@ -48,8 +48,8 @@ describe("permissões", () => {
   });
 
   it("aponta a exigida que só o papel no módulo dá", () => {
-    expect(missingFromRole(new Set(), "controle:editar")).toBe("controle:ver");
-    expect(missingFromRole(new Set(["controle:ver"]), "controle:editar")).toBeNull();
+    expect(missingFromRole(new Set(), "controle:editar")).toBeNull();
+    expect(missingFromRole(new Set(), "inventario:movimentar")).toBe("inventario:ver");
     expect(missingFromRole(new Set(), "dados:importar")).toBeNull();
   });
 

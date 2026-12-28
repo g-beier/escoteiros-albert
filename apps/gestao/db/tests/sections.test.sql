@@ -37,6 +37,7 @@ select throws_ok(format($$update public.associates set section_id = %L where id 
 select throws_ok(format($$update public.associates set patrol_id = %L where id = %L$$, :'pat_a', :'assoc_a'), '23503', null, 'patrulha de outra seção recusada');
 select throws_ok(format($$insert into public.associates(group_id, name, branch, patrol_id) values (%L, 'Sem Seção', 'escoteiro', %L)$$, :'gid_a', :'pat_a'), '23514', null, 'patrulha sem seção recusada');
 select lives_ok(format($$insert into public.associates(group_id, name, branch, section_id, patrol_id) values (%L, 'Escoteiro Teste', 'escoteiro', %L, %L)$$, :'gid_a', :'tropa_a', :'pat_a'), 'escoteiro na tropa e patrulha');
+select tests.login('00000000-0000-0000-0000-00000000f0a1') \gset
 select is((select section || ' › ' || patrol from public.associate_rows where name = 'Escoteiro Teste'), 'Tropa Teste › Patrulha Lobo', 'associate_rows traz os nomes');
 
 -- Consulta lê, mas não cadastra.

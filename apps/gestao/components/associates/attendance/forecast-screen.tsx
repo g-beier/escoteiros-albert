@@ -115,7 +115,7 @@ export async function ForecastScreen({
             <EmptyState
               title={`Nenhuma atividade em ${year}.`}
               description={
-                member.associates.canRead ? (
+                member.can("frequencia:ver") ? (
                   <Link href={`/associados/frequencia/adultos?ano=${year}`}>Abrir a Frequência dos adultos</Link>
                 ) : (
                   "As atividades são cadastradas na Frequência dos adultos."
