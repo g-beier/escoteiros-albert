@@ -51,6 +51,13 @@ Para apagar, clique em **Excluir** na linha do modelo.
 
 **Mudar ou excluir um modelo não muda ninguém.** Quem já foi preenchido com ele continua com as permissões que tem. Para levar a mudança a essas pessoas, abra as permissões de cada uma e preencha de novo.
 
+## Encerrar as sessões de quem perdeu o celular
+
+1. Na linha da pessoa, clique em **Permissões**.
+2. Clique em **Encerrar sessões** e confirme.
+
+A pessoa sai do Gestão em todos os aparelhos e entra de novo com o Google. As permissões continuam. Mesmo sem isso, cada sessão vence depois de 30 dias sem uso ou de 90 dias no total.
+
 ## Tirar o acesso
 
 1. Na linha da pessoa, clique em **Remover**.

@@ -718,6 +718,7 @@
   "sem_permissao_para_configurar_os_grupos_de_notas": "Sem permissão para configurar os grupos de notas.",
   "sem_permissao_para_documentar_rateios": "Sem permissão para documentar rateios.",
   "sem_permissao_para_esta_alteracao": "Sem permissão para esta alteração",
+  "sem_permissao_para_exportar_dados": "Você não tem permissão para exportar dados.",
   "sem_permissao_para_gerir_secoes": "Sem permissão para gerir seções",
   "sem_permissao_para_importar_dados": "Você não tem permissão para importar dados",
   "sem_permissao_para_importar_no_associados": "Sem permissão para importar no Associados",

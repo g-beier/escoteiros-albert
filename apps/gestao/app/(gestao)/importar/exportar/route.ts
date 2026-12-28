@@ -2,6 +2,7 @@ import { zipSync, strToU8 } from "fflate";
 import { todayISO } from "@/lib/associates/model";
 import { fileSpec } from "@/lib/import/contract";
 import { EXPORTABLE } from "@/lib/import/export";
+import { recordExport } from "@/lib/server/exports";
 import { ExportSource, canExport, exportCsv } from "@/lib/server/import";
 import { memberOrError } from "@/lib/server/session";
 
@@ -18,6 +19,7 @@ export async function GET() {
   const files: Record<string, Uint8Array> = {};
   for (const kind of kinds) files[fileSpec(kind).file] = strToU8(await exportCsv(source, kind));
   const zip = zipSync(files, { level: 6 });
+  await recordExport(member.db, member.groupId, Object.keys(files));
   return new Response(zip as Uint8Array<ArrayBuffer>, {
     headers: {
       "Content-Type": "application/zip",

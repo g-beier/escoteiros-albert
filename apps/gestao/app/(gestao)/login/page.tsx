@@ -8,6 +8,7 @@ import { cn } from "@geas/ui/lib/utils";
 import logo from "@geas/ui/assets/logo.svg";
 import googleLogo from "@/assets/google.svg";
 import { BrandFloor } from "@/components/shell/brand-floor";
+import { loginErrorText } from "@/lib/login-errors";
 import { currentUser, e2eLoginEnabled, safeNext } from "@/lib/server/auth";
 
 export const metadata: Metadata = { title: "Entrar · GEAS Gestão" };
@@ -17,6 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   if (await currentUser()) redirect(safeNext(params.next));
   const next = safeNext(params.next);
+  const error = loginErrorText(params.erro);
   return (
     <div className="flex min-h-svh flex-col bg-background">
       {/* a sobra de altura fica mais embaixo que em cima (2:3), longe das peças */}
@@ -31,9 +33,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="m-0 text-base text-balance text-muted-foreground">
             Use a conta Google do <span className="whitespace-nowrap">e-mail</span> cadastrado para você.
           </p>
-          {params.erro && (
+          {error && (
             <p role="alert" className="mt-6 mb-0 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
-              {params.erro}
+              {error}
             </p>
           )}
           <a
@@ -47,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Entrar com Google
           </a>
           {/* a recusa já diz a quem pedir */}
-          {!params.erro && (
+          {!error && (
             <p className="mt-5 mb-0 text-sm text-muted-foreground">Sem acesso? Peça a um administrador do Gestão.</p>
           )}
           <p className="mt-5 mb-0 text-xs">

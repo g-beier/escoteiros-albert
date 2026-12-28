@@ -23,7 +23,13 @@ export function connectionOptions() {
     onnotice: () => {},
     types: TYPES,
     // fuso do grupo em toda sessão (além do `alter database` do init): `current_date` no SQL = "hoje" do app
-    connection: { application_name: "gestao", TimeZone: "America/Sao_Paulo" },
+    // Com 5 conexões, uma consulta presa por vez já para o app: os tempos cortam a que travar (importar tudo leva segundos)
+    connection: {
+      application_name: "gestao",
+      TimeZone: "America/Sao_Paulo",
+      statement_timeout: 120_000,
+      idle_in_transaction_session_timeout: 60_000,
+    },
   };
 }
 

@@ -44,6 +44,16 @@ export async function removeUser(_previous: ActionResult, formData: FormData) {
   });
 }
 
+export async function endSessions(_previous: ActionResult, formData: FormData) {
+  return runAction(permissionsAdminOrError, async ({ db, groupId }) => {
+    const ended = await users.endSessions(db, groupId, text(formData, "userId"));
+    revalidatePath("/usuarios", "layout");
+    return ended
+      ? { success: `Sessões de ${text(formData, "email")} encerradas.` }
+      : { success: "Nenhuma sessão aberta.", tone: "neutral" };
+  });
+}
+
 export async function saveUserPermissions(_previous: ActionResult, formData: FormData) {
   return runAction(permissionsAdminOrError, async ({ db, groupId }) => {
     const changed = await users.savePermissions(db, groupId, {

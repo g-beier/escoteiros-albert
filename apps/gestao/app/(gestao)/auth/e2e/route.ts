@@ -8,9 +8,7 @@ export async function POST(request: Request) {
   if (!e2eLoginEnabled()) return new Response("Não encontrado.", { status: 404 });
   const form = await request.formData();
   const ok = await e2eSignIn(String(form.get("email") ?? ""));
-  const destination = ok
-    ? safeNext(String(form.get("next") ?? "/"))
-    : `/login?erro=${encodeURIComponent("Este e-mail não tem acesso ao Gestão.")}`;
+  const destination = ok ? safeNext(String(form.get("next") ?? "/")) : "/login?erro=sem-acesso-teste";
 
   // O caminho relativo mantém o host e a porta usados pelo navegador, inclusive via IP.
   const location = destination.replace(/[^!-~]/gu, (character) => encodeURIComponent(character));

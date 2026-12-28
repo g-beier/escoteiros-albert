@@ -32,6 +32,11 @@ Infrastructure, roles and Azure runbook: `apps/gestao/db/README.md`.
 - **Permissions per person** (`docs/permissoes.md`): catalog in `lib/permissions.ts`, mirrored in table `permissions` (a test compares; change both). Check with `member.can("escopo:acao")` in TS and `has_permission(group, 'escopo:acao')` in SQL; no roles or levels. Every list goes through `checked_permissions` (known codes, with the required ones) or the same check in `admin_set_permissions`. Nobody removes themselves nor drops their own `usuarios:gerenciar`, so a group always keeps someone who can adjust.
 - **Presets** (`permission_presets`, `/usuarios/modelos`) belong to the group: they only fill a list. Never link a person to a preset. `seed_permission_presets` runs once per group; a new permission does not enter existing presets by itself, so its change file decides who and which presets get it.
 - In SQL tests, people are assembled with `tests.join`/`tests.level` (`db/tests/_levels.psql`): the levels there are only shortcuts for lists. In e2e, `joinGroup(email, [permissions])`.
+- A session dies after `SESSION_DAYS` unused or `SESSION_MAX_DAYS` in total; "Encerrar sessões" (`/usuarios/[id]`) ends all of a person's.
+- Never log request headers, cookies or full URLs, nor turn on `AppServiceHTTPLogs`: it stores the whole session cookie.
+- `/login?erro=` carries a code of `lib/login-errors.ts`, never text.
+- `proxy.ts` rate-limits in production (`lib/rate-limit.ts`, in memory: valid while there is one instance). Limits per IP stay generous: everyone at the group's headquarters shares one. A new route that generates a file goes in `HEAVY`.
+- A route that hands out group data as CSV/XLSX/ZIP calls `recordExport` before answering (`data.exported` in `audit_events`).
 - Google OIDC only for e-mails registered in `/usuarios`. The cookie holds a random token and the database only its sha-256. `proxy.ts` only checks that the cookie exists and renews it: never queries. `/auth/e2e` works only with `E2E_LOGIN=1` on `next dev`.
 
 ## Error messages

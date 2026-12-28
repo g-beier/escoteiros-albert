@@ -60,6 +60,11 @@ export async function removeUser(db: Db, groupId: string, userId: string): Promi
   await rpc(db, "admin_remove_member", { p_group_id: groupId, p_user_id: userId });
 }
 
+/** Encerra as sessões da pessoa em todos os aparelhos (o acesso continua); devolve quantas estavam abertas. */
+export async function endSessions(db: Db, groupId: string, userId: string): Promise<number> {
+  return Number(await rpc(db, "admin_end_sessions", { p_group_id: groupId, p_user_id: userId }));
+}
+
 export type PermissionChange = { userId: string; grant: string[]; revoke: string[] };
 
 /** Dá e tira permissões da pessoa (auditado; o banco confere as exigidas); `false` = nada mudou. */

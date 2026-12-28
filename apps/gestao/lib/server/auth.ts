@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { SESSION_DAYS } from "@/lib/auth";
+import { SESSION_DAYS, SESSION_MAX_DAYS } from "@/lib/auth";
+import { LOGIN_ERRORS, type LoginErrorCode } from "@/lib/login-errors";
 import { DataError } from "@/lib/server/db";
 import { authDb, one, run } from "@/lib/server/pg/db";
 
@@ -85,8 +86,12 @@ export async function startGoogleLogin(next: string): Promise<string> {
   return url.toString();
 }
 
-/** Motivo de recusa do login, mostrado na tela (/login?erro=…). */
-export class LoginError extends Error {}
+/** Recusa do login; a tela mostra o texto do código (/login?erro=<código>, lib/login-errors.ts). */
+export class LoginError extends Error {
+  constructor(readonly code: LoginErrorCode) {
+    super(LOGIN_ERRORS[code]);
+  }
+}
 
 /** Volta do Google: confere state, troca o código, valida o id_token e abre a sessão. Devolve o caminho seguinte. */
 export async function finishGoogleLogin(params: URLSearchParams): Promise<string> {
@@ -94,9 +99,9 @@ export async function finishGoogleLogin(params: URLSearchParams): Promise<string
   const raw = store.get(flowCookieName())?.value;
   store.delete(flowCookieName());
   const flow = raw ? (JSON.parse(raw) as { state: string; verifier: string; nonce: string; next: string }) : null;
-  if (params.get("error")) throw new LoginError("Login cancelado.");
+  if (params.get("error")) throw new LoginError("cancelado");
   const code = params.get("code");
-  if (!flow || !code || params.get("state") !== flow.state) throw new LoginError("O login expirou. Tente de novo.");
+  if (!flow || !code || params.get("state") !== flow.state) throw new LoginError("expirado");
 
   const { clientId, clientSecret, redirectUri } = googleConfig();
   const response = await fetch(GOOGLE_TOKEN, {
@@ -113,18 +118,17 @@ export async function finishGoogleLogin(params: URLSearchParams): Promise<string
     cache: "no-store",
   });
   const tokens = (await response.json().catch(() => null)) as { id_token?: string } | null;
-  if (!response.ok || !tokens?.id_token) throw new LoginError("O Google não confirmou o login. Tente de novo.");
+  if (!response.ok || !tokens?.id_token) throw new LoginError("nao-confirmado");
 
   const { payload } = await jwtVerify(tokens.id_token, googleKeys, {
     issuer: GOOGLE_ISSUERS,
     audience: clientId,
   }).catch(() => {
-    throw new LoginError("O Google não confirmou o login. Tente de novo.");
+    throw new LoginError("nao-confirmado");
   });
   const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
-  if (payload.nonce !== flow.nonce || !payload.sub) throw new LoginError("O login expirou. Tente de novo.");
-  if (!email || payload.email_verified !== true)
-    throw new LoginError("A conta Google precisa ter o e-mail verificado.");
+  if (payload.nonce !== flow.nonce || !payload.sub) throw new LoginError("expirado");
+  if (!email || payload.email_verified !== true) throw new LoginError("email-nao-verificado");
 
   const userId = await signInUser(email, payload.sub);
   await openSession(userId);
@@ -141,12 +145,8 @@ async function signInUser(email: string, googleSub: string): Promise<string> {
     await sql`update auth.users set google_sub = ${googleSub}, last_sign_in_at = now() where id = ${found.id}`;
     return found.id as string;
   });
-  if (user === "other-account")
-    throw new LoginError(
-      "Este e-mail já entrou com outra conta Google. Peça ao administrador para refazer o cadastro.",
-    );
-  if (!user)
-    throw new LoginError("Este e-mail não tem acesso ao Gestão. Peça a um administrador do Gestão para cadastrá-lo.");
+  if (user === "other-account") throw new LoginError("outra-conta");
+  if (!user) throw new LoginError("sem-acesso");
   return user;
 }
 
@@ -172,13 +172,15 @@ export async function openSession(userId: string): Promise<void> {
 
 export async function currentUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(sessionCookieName())?.value;
-  if (!token || token.length > 100) return null;
+  // formato do token (32 bytes em base64url): cookie inventado nem chega ao banco
+  if (!token || !/^[\w-]{43}$/.test(token)) return null;
   const id = tokenId(token);
   const session = await one<{ user_id: string; email: string; last_seen_at: string }>(
     authDb(),
     (sql) => sql`
     select s.user_id, u.email, s.last_seen_at from auth.sessions s join auth.users u on u.id = s.user_id
-    where s.id = ${id} and s.expires_at > now() and (u.banned_until is null or u.banned_until <= now())`,
+    where s.id = ${id} and s.expires_at > now() and s.created_at > now() - make_interval(days => ${SESSION_MAX_DAYS})
+      and (u.banned_until is null or u.banned_until <= now())`,
   );
   if (!session) return null;
   if (Date.now() - Date.parse(session.last_seen_at) > RENEW_AFTER_MS) {
@@ -203,9 +205,11 @@ export async function signOut() {
 
 /** Apaga sessões vencidas (chamado de vez em quando no login). */
 export async function pruneSessions() {
-  await run(authDb(), (sql) => sql`delete from auth.sessions where expires_at < now() - interval '1 day'`).catch(
-    () => undefined,
-  );
+  await run(
+    authDb(),
+    (sql) => sql`
+    delete from auth.sessions where expires_at < now() - interval '1 day' or created_at < now() - make_interval(days => ${SESSION_MAX_DAYS})`,
+  ).catch(() => undefined);
 }
 
 // Testes E2E -----------------------------------------------------------------------------------------

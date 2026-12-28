@@ -54,6 +54,18 @@ test("criar um modelo, cadastrar com ele, ajustar e remover", async ({ page, bro
     await expect(row).toHaveCount(0);
   });
 
+  await test.step("encerrar as sessões da pessoa", async () => {
+    const { id } = findUser(invited)!;
+    psql(
+      `insert into auth.sessions(id, user_id, expires_at) values (md5(${literal(invited)}) || md5('e2e'), '${id}', now() + interval '1 day');`,
+    );
+    await page.goto(`/usuarios/${id}`);
+    await page.getByRole("button", { name: "Encerrar sessões" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Encerrar sessões" }).click();
+    await expect(page.getByText(`Sessões de ${invited} encerradas.`)).toBeVisible();
+    expect(psql(`select count(*) from auth.sessions where user_id = '${id}';`)).toBe("0");
+  });
+
   await test.step("ajustar: tirar exportar leva importar, e o banco obedece", async () => {
     await page.goto("/usuarios");
     await row.getByRole("link", { name: `Permissões de ${invited}` }).click();

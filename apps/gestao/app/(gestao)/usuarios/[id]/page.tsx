@@ -6,6 +6,7 @@ import { GestaoHeader } from "@/components/shell/gestao-header";
 import { listGroupUsers, listPresets } from "@/lib/server/users";
 import { pageSession } from "@/lib/server/session";
 import { saveUserPermissions } from "../actions";
+import { EndSessionsButton } from "./end-sessions";
 import { PermissionsForm } from "./permissions-form";
 
 /** Permissões de uma pessoa: a lista dela, uma a uma ou preenchida com um modelo (docs/permissoes.md). */
@@ -29,12 +30,15 @@ export default async function UserPermissionsPage({ params }: { params: Promise<
           crumbs={[{ label: "Administração" }, { label: "Usuários", href: "/usuarios" }, { label: person.email }]}
           description={`O que ${person.email} pode ver e fazer.`}
           actions={
-            <Link
-              href="/ajuda/geral/o-que-cada-permissao-permite"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              O que cada uma permite
-            </Link>
+            <>
+              <EndSessionsButton userId={person.userId} email={person.email} self={person.userId === user.id} />
+              <Link
+                href="/ajuda/geral/o-que-cada-permissao-permite"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                O que cada uma permite
+              </Link>
+            </>
           }
         />
         <PermissionsForm

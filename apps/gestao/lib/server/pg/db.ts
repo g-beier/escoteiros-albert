@@ -32,6 +32,8 @@ function toDataError(error: unknown): Error {
   // Pelos campos que o servidor manda (`severity`, `code`), nunca pela classe: no build de produção o nome dela é minificado, e
   // o pool (globalThis) pode ter sido criado por outro bundle, com outra cópia do driver, para a qual `instanceof` dá falso.
   const pg = error as { message?: string; code?: string; severity?: string };
+  // consulta cortada pelo tempo limite (client.ts)
+  if (pg?.code === "57014") return new DataError("A consulta demorou demais. Tente de novo em instantes.", pg.code);
   if (error instanceof postgres.PostgresError || (pg?.severity && pg.code))
     return new DataError(dbErrorText(pg.message || "Erro no banco de dados."), pg.code);
   if (pg?.code === "ECONNREFUSED" || pg?.code === "CONNECT_TIMEOUT")
