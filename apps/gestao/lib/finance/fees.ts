@@ -502,7 +502,7 @@ export type FeeRow = {
 };
 
 const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+  a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
 
 /**
  * Linhas da grade: associados ativos e os inativos com registro no ano, em ordem alfabética.

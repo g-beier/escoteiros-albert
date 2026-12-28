@@ -20,7 +20,7 @@ export const PERMISSIONS = {
   "recibos:emitir": { requires: ["recibos:ver", "financeiro:ver-lancamentos"], personal: true },
   "recibos:configurar": { requires: ["recibos:ver"] },
   "mensalidades:ver": { personal: true },
-  "mensalidades:editar": { requires: ["mensalidades:ver"], personal: true },
+  "mensalidades:editar": { requires: ["mensalidades:ver", "dividas:ver-nomes"], personal: true },
   "mensalidades:configurar": {},
   "dividas:ver": {},
   "dividas:ver-nomes": { requires: ["dividas:ver"], personal: true },

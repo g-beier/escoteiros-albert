@@ -2,7 +2,7 @@
 title: Como importar e exportar dados em planilha
 summary: Baixar os dados atuais, corrigir ou completar numa planilha e enviar de volta, conferindo antes o que muda.
 module: geral
-order: 6
+order: 7
 ---
 
 A tela fica em **menu da conta › Administração ›** [**Importar dados**](/importar). Só aparece para quem tem permissão de importar: quem pode mudar materiais, revisar, configurar e definir preços no Inventário, quem pode revisar, movimentar e configurar tudo no Associados, inclusive controle e frequência, quem pode mudar em lote e configurar tudo no Financeiro, inclusive mensalidades e dívidas, e quem pode mudar, revisar, planejar e configurar tudo nas Ações e nos espaços. Cada um importa só os arquivos dos seus módulos.

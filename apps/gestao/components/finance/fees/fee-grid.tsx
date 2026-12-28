@@ -89,6 +89,7 @@ export function FeeGrid({
   payers = {},
   siblingPrices = {},
   colors = {},
+  seesNames = true,
   canEdit,
   canSeeAssociates = false,
   price,
@@ -106,6 +107,8 @@ export function FeeGrid({
   siblingPrices?: Record<string, SiblingPrice>;
   /** Cor de cada associado (`personColors`): barra ao lado do nome. */
   colors?: Record<string, string>;
+  /** Sem ver quem deve, as linhas são "Associado 3": sem busca nem agrupamento por responsável. */
+  seesNames?: boolean;
   canEdit: boolean;
   /** Quem vê o Associados ganha "Ver associado" no menu da linha. */
   canSeeAssociates?: boolean;
@@ -387,7 +390,7 @@ export function FeeGrid({
                 emptyLabel="Nada"
                 options={[
                   { value: "secao", label: "Seção" },
-                  { value: "responsavel", label: "Responsável" },
+                  ...(seesNames ? [{ value: "responsavel", label: "Responsável" }] : []),
                 ]}
                 className="w-36"
                 onValueChange={(next) => {
@@ -404,12 +407,14 @@ export function FeeGrid({
           </>
         }
       >
-        <SearchField
-          label="Buscar associado"
-          placeholder="Buscar associado"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        {seesNames && (
+          <SearchField
+            label="Buscar associado"
+            placeholder="Buscar associado"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
         {sectionOptions.length > 0 && (
           <FilterOptionsProvider dimensions={{ secao: { label: "Seção", options: sectionOptions } }}>
             <MultiFilter filterKey="secao" />
@@ -437,8 +442,10 @@ export function FeeGrid({
 
       {visible.length === 0 ? (
         <div className="surface">
-          {rows.length ? (
+          {rows.length && query ? (
             <EmptyState title="Ninguém corresponde à busca." description="Tente outro nome ou apelido." />
+          ) : rows.length ? (
+            <EmptyState title="Ninguém para mostrar com estes filtros." />
           ) : (
             <EmptyState
               title="Nenhum associado ativo."
@@ -891,7 +898,7 @@ const FeeLine = memo(function FeeLine({
           {isScoutBranch(row.associate.branch) ? branchLabels[row.associate.branch] : row.associate.branch}
           {row.associate.section && ` · ${row.associate.section}`}
           {row.associate.patrol && ` › ${row.associate.patrol}`}
-          {exempt && ` · isento: ${row.exemption!.reason}`}
+          {exempt && ` · isento${row.exemption!.reason ? `: ${row.exemption!.reason}` : ""}`}
           {row.hidden === "fora" && " · fora do grupo no ano"}
           {row.hidden === "provisorio" && " · registro provisório: sem mensalidade até o definitivo"}
           {row.hidden === "definitivo" && " · registro definitivo no fim do ano: cobra a partir do próximo"}
@@ -899,7 +906,8 @@ const FeeLine = memo(function FeeLine({
           {individualPrice && (
             <span className="text-foreground">
               {" "}
-              · {money(individualPrice.monthlyCents / 100)}/mês ({individualPrice.reason})
+              · {money(individualPrice.monthlyCents / 100)}/mês
+              {individualPrice.reason && ` (${individualPrice.reason})`}
             </span>
           )}
           {!individualPrice && siblingPrice && (

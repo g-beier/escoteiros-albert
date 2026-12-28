@@ -129,7 +129,8 @@ const NO_FEES: FeeYearData = {
 
 /**
  * Tudo o que a grade de um ano precisa: configurações, associados, registros, isenções e rateios de mensalidade
- * (`fee_year_data`). Sem `mensalidades:ver`, o banco devolve os mesmos números sem dizer de quem: só serve para contar.
+ * (`fee_year_data`). Sem `dividas:ver-nomes`, o banco devolve os mesmos números sem dizer de quem ("Associado 3"); só com o
+ * Resumo, nem isso: serve para contar.
  */
 export async function fetchFeeYear(db: Db, groupId: string, year: number, today = todayInSaoPaulo()): Promise<FeeYear> {
   const [settings, prices, { data, error }] = await Promise.all([

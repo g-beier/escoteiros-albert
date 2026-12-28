@@ -55,6 +55,9 @@ export function permittedSettings({ can }: FinanceViewer): SettingsTab[] {
   ].filter((tab): tab is SettingsTab => !!tab);
 }
 
+/** Vê de quem é cada mensalidade; sem isto, a grade vem com "Associado 3" no lugar do nome (`fee_year_data`). */
+export const canSeeFeeNames = ({ can }: FinanceViewer) => can("mensalidades:ver") && can("dividas:ver-nomes");
+
 /** Histórico do módulo (`can_read_audit`). Cada evento sai conforme o que a pessoa vê: inteiro, sem nome ou não sai. */
 export const canReadFinanceHistory = ({ can }: FinanceViewer) =>
   can("historico:ver") && (can("financeiro:ver-lancamentos") || can("mensalidades:ver") || can("dividas:ver"));

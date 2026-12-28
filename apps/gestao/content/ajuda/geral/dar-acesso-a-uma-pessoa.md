@@ -44,19 +44,13 @@ Na linha da pessoa, escolha o novo papel e clique em **Salvar**.
 
 ## Ajustar permissões
 
-Algumas permissões podem ser dadas ou tiradas sem mudar o papel. Só quem tem **Ajustar permissões** vê esta parte.
+As permissões podem ser dadas ou tiradas uma a uma, sem mudar o papel. Só quem tem **Ajustar permissões** vê esta parte.
 
 1. Na lista, abaixo do e-mail da pessoa, clique em **Permissões**.
 2. Marque ou desmarque o que ela pode fazer.
 3. Clique em **Salvar permissões**.
 
-| Permissão                      | O que pode                                                               |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| **Marcar o Controle de dados** | Registrar a situação dos itens. Exige pelo menos Consulta no Associados. |
-| **Exportar dados**             | Baixar planilhas do que já vê.                                           |
-| **Importar dados**             | Importar nos módulos em que puder mudar tudo.                            |
-| **Ver o histórico**            | Ver quem mudou o quê, só nos dados que já vê.                            |
-| **Ajustar permissões**         | Usar esta tela para qualquer pessoa do grupo.                            |
+Marcar uma permissão marca também a que ela exige. Veja [o que cada permissão permite](o-que-cada-permissao-permite.md) antes de dar as que mostram dados de pessoas.
 
 O ajuste continua valendo quando o papel muda.
 

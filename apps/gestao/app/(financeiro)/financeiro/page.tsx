@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { financeHref } from "@/lib/finance/access";
+import { canSeeFeeNames, financeHref } from "@/lib/finance/access";
 import { upperCaseName } from "@geas/ui/lib/text";
 import type { ReactNode } from "react";
 import { Link } from "@geas/ui/components/link";
@@ -36,6 +36,7 @@ export default async function FinanceSummary() {
   const configures = member.can("financeiro:configurar");
   const seesEntries = member.can("financeiro:ver-lancamentos");
   const seesFees = member.can("mensalidades:ver");
+  const seesFeeNames = canSeeFeeNames(member);
   const seesDebts = member.can("dividas:ver");
   const seesInvoices = seesEntries && member.can("recibos:ver");
   const year = currentYear();
@@ -219,9 +220,9 @@ export default async function FinanceSummary() {
               }
               quiet={overdue.length === 0}
               href={seesFees ? "/financeiro/mensalidades/controle?atrasados=1" : undefined}
-              count={seesFees ? overdue.length : 0}
+              count={seesFeeNames ? overdue.length : 0}
             >
-              {(seesFees ? overdue : []).slice(0, PENDING_SHOWN).map(({ associate, overdue: count }) => (
+              {(seesFeeNames ? overdue : []).slice(0, PENDING_SHOWN).map(({ associate, overdue: count }) => (
                 <PendingRow
                   key={associate.id}
                   href={

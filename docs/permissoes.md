@@ -89,16 +89,18 @@ O CPF do extrato, na página do lançamento, aparece só para quem concilia ou e
 
 ### Mensalidades e dívidas
 
-| Permissão                   | Permite                                                       | Exige               | Hoje     |
-| --------------------------- | ------------------------------------------------------------- | ------------------- | -------- |
-| `mensalidades:ver` **P**    | Grade por associado, atrasados no Resumo e cartão na ficha    |                     | Consulta |
-| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual                   | `mensalidades:ver`  | Editor   |
-| `mensalidades:configurar`   | Valor do ano, vencimento e valores do registro                |                     | Editor   |
-| `dividas:ver`               | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome |                     | Consulta |
-| `dividas:ver-nomes` **P**   | Quem deve, em todas as telas, relatórios e exportações        | `dividas:ver`       | Editor   |
-| `dividas:editar` **P**      | Corrigir, excluir e registrar acordo                          | `dividas:ver-nomes` | Editor   |
+| Permissão                   | Permite                                                                             | Exige                                   | Hoje     |
+| --------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- | -------- |
+| `mensalidades:ver` **P**    | Grade do ano, com "Associado 3" no lugar do nome                                    |                                         | Consulta |
+| `mensalidades:editar` **P** | Situação do mês, isenção e valor individual                                         | `mensalidades:ver`, `dividas:ver-nomes` | Editor   |
+| `mensalidades:configurar`   | Valor do ano, vencimento e valores do registro                                      |                                         | Editor   |
+| `dividas:ver`               | Valores, rubricas e acordos, com "Devedor 3" no lugar do nome                       |                                         | Consulta |
+| `dividas:ver-nomes` **P**   | Quem deve e de quem é cada mensalidade, em todas as telas, relatórios e exportações | `dividas:ver`                           | Editor   |
+| `dividas:editar` **P**      | Corrigir, excluir e registrar acordo                                                | `dividas:ver-nomes`                     | Editor   |
 
-- Sem `mensalidades:ver`, o Resumo mostra só a quantidade de atrasados.
+- Sem `mensalidades:ver` e `dividas:ver-nomes`, o Resumo mostra só a quantidade de atrasados.
+- Sem `dividas:ver-nomes`, a grade de Mensalidades mostra situação, seção e valores, sem nome, busca, equipe nem datas de entrada e saída; a ficha não traz o cartão de mensalidades.
+- Limite: quem também vê os lançamentos lê neles quem pagou, e pode comparar datas e valores com a grade.
 - Quem lança um pagamento escolhe a dívida de uma pessoa. Por isso, dívidas no formulário de lançamento pedem `dividas:ver-nomes`; sem ela, o lançamento é feito sem ligar à dívida.
 - **Limite:** o nome digitado no título ou na descrição de um lançamento aparece para quem tem `financeiro:ver-lancamentos`. Quem não pode ver pessoas deve ter só `ver-resumo`.
 

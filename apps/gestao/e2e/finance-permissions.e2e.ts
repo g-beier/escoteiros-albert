@@ -7,6 +7,7 @@ import { pageAs } from "./support/members";
 // endereço digitado à mão não abre o resto. Nenhuma tem nível em módulo algum. Nomes fictícios; tudo é apagado no fim.
 const stamp = Date.now().toString(36);
 const summary = `e2e.fin.resumo.${stamp}@example.org`;
+const feeNames = `e2e.fin.mensalidades.nomes.${stamp}@example.org`;
 const fees = `e2e.fin.mensalidades.${stamp}@example.org`;
 const debts = `e2e.fin.dividas.${stamp}@example.org`;
 const settings = `e2e.fin.config.${stamp}@example.org`;
@@ -15,6 +16,7 @@ const debtor = `${E2E_PREFIX} Devedor ${stamp}`;
 const PEOPLE: Record<string, string[]> = {
   [summary]: ["financeiro:ver-resumo"],
   [fees]: ["mensalidades:ver"],
+  [feeNames]: ["mensalidades:ver", "dividas:ver", "dividas:ver-nomes"],
   [debts]: ["dividas:ver"],
   [settings]: ["mensalidades:configurar"],
 };
@@ -79,16 +81,27 @@ test("só o resumo: totais sem pessoas nem lançamentos", async ({ browser }) =>
     await refused(page, path);
 });
 
-test("só mensalidades: entra direto na grade", async ({ browser }) => {
+test("só mensalidades: entra direto na grade, sem os nomes", async ({ browser }) => {
   const page = await pageAs(browser, fees);
   await page.goto("/financeiro");
   await expect(page).toHaveURL(/\/financeiro\/mensalidades\/controle$/);
   await expect(sections(page)).toHaveText(["Mensalidades"]);
+  await expect(page.locator("main")).toContainText("mas não os nomes");
+  await expect(page.getByRole("rowheader", { name: /^ASSOCIADO \d+/ }).first()).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Buscar associado" })).toHaveCount(0);
+  // nem na tela nem nos dados que a página manda ao navegador
+  const response = await page.goto("/financeiro/mensalidades/controle");
+  expect((await response!.text()).toLowerCase()).not.toContain(debtor.toLowerCase());
+  await refused(page, "/financeiro/mensalidades/devedores");
+  await refused(page, "/financeiro/lancamentos/movimentacoes");
+});
+
+test("mensalidades e quem deve: a grade com os nomes", async ({ browser }) => {
+  const page = await pageAs(browser, feeNames);
+  await page.goto("/financeiro/mensalidades/controle");
   // a grade só desenha as linhas à vista: a busca traz a pessoa
   await page.getByRole("searchbox", { name: "Buscar associado" }).fill(debtor);
   await expect(page.locator("main")).toContainText(debtor, { ignoreCase: true });
-  await refused(page, "/financeiro/mensalidades/devedores");
-  await refused(page, "/financeiro/lancamentos/movimentacoes");
 });
 
 test("dívidas sem nomes: vê o valor, não quem deve", async ({ browser }) => {

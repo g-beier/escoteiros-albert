@@ -29,14 +29,20 @@ export const PERMISSION_GROUPS: { title: string; items: Partial<Record<Permissio
   {
     title: "Mensalidades e dívidas",
     items: {
-      "mensalidades:ver": { label: "Ver mensalidades", help: "Quem pagou e quem está atrasado, com nome." },
+      "mensalidades:ver": {
+        label: "Ver mensalidades",
+        help: "A situação de cada mês. O nome aparece para quem também vê quem deve.",
+      },
       "mensalidades:editar": { label: "Mudar mensalidades", help: "Situação do mês, isenção e valor individual." },
       "mensalidades:configurar": {
         label: "Configurar valores",
         help: "Valor do ano, vencimento e valores do registro.",
       },
       "dividas:ver": { label: "Ver dívidas sem nome", help: "Valores, rubricas e acordos." },
-      "dividas:ver-nomes": { label: "Ver quem deve", help: "O nome da pessoa em cada dívida." },
+      "dividas:ver-nomes": {
+        label: "Ver quem deve",
+        help: "O nome da pessoa em cada dívida e na grade de mensalidades.",
+      },
       "dividas:editar": { label: "Mudar dívidas", help: "Corrigir, excluir e registrar acordo." },
     },
   },
