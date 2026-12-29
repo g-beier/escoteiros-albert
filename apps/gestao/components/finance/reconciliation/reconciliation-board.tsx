@@ -355,9 +355,9 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
                   }
                   entryMenu={entryMenu}
                   pending={pending}
-                  onLink={(entryIds) =>
+                  onLink={(entryIds, names) =>
                     run(
-                      () => linkReconciliation(targetIds, entryIds),
+                      () => linkReconciliation(targetIds, entryIds, names),
                       () => advance(targetIds),
                       () => unlinkReconciliation(targetIds[0]),
                     )

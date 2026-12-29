@@ -16,6 +16,7 @@ test("conciliar pelo painel: aceitar, vincular, criar, ignorar, desfazer e celul
   const water = uniqueName("Conta de água");
   const pix = uniqueName("Pix atrasado");
   const cash = uniqueName("Lanche em dinheiro");
+  const renamed = uniqueName("Pix corrigido");
   const base = { direction: "saida", account: E2E_ACCOUNTS[1], category: "Telefone", description: "teste" } as const;
   await createEntry(page, { ...base, name: water, total: "89,90", date: "2026-10-10" });
   await createEntry(page, { ...base, name: pix, total: "250,00", date: "2026-10-06" });
@@ -50,10 +51,33 @@ test("conciliar pelo painel: aceitar, vincular, criar, ignorar, desfazer e celul
     await row(/250,00/).click();
     await expect(pane.getByRole("checkbox", { name: `Selecionar lançamento ${pix}` })).toBeChecked();
     await expect(pane).toContainText("As somas conferem");
+    // a data passa a ser a do banco; o nome, quem concilia escolhe
+    const outcome = pane.getByRole("list", { name: "Como fica o lançamento" });
+    await expect(outcome).toContainText("06/10/2026 passa a 05/10/2026, a do banco");
+    await expect(outcome.getByRole("radio", { name: /^No Gestão/ })).toBeChecked();
+    await outcome.getByRole("radio", { name: "Outro" }).click();
+    await pane.getByRole("button", { name: "Vincular", exact: true }).click();
+    await expect(outcome.getByRole("alert")).toContainText("Escreva o nome");
+    await outcome.getByLabel("Outro nome").fill(renamed);
     await pane.getByRole("button", { name: "Vincular", exact: true }).click();
     await expect(status).toContainText("4 linhas para resolver");
     await expect(row(/89,90/)).toHaveAttribute("aria-pressed", "true");
     await expect(pane.getByRole("heading", { level: 2 })).toBeFocused();
+  });
+
+  await test.step("a linha resolvida mostra o que era antes, e desfazer devolve", async () => {
+    await page.getByRole("button", { name: /^Resolvidas/ }).click();
+    await row(/250,00/).click();
+    const linked = page.getByRole("region", { name: "Linha do extrato" });
+    await expect(linked.getByRole("link", { name: renamed })).toBeVisible();
+    await expect(linked).toContainText(`Antes de conciliar: nome “${pix}”, data 06/10/2026. Desfazer devolve.`);
+    await linked.getByRole("button", { name: "Desfazer vínculo" }).click();
+    await page.getByRole("button", { name: /^Pendentes/ }).click();
+    await expect(row(/250,00/)).toContainText(`Sugestão: ${pix} (1 dia depois)`);
+    await row(/250,00/).click();
+    await pane.getByRole("button", { name: "Vincular", exact: true }).click();
+    await expect(status).toContainText("4 linhas para resolver");
+    await expect(row(/89,90/)).toHaveAttribute("aria-pressed", "true");
   });
 
   await test.step("soma diferente não vincula; recusar o par tira a sugestão", async () => {

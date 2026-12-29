@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chosenEntryName,
   closingCheck,
   entryCandidates,
   defaultPeriod,
@@ -21,6 +22,8 @@ import {
   safeReconciliationHref,
   selectionSummary,
   similarity,
+  statementDate,
+  statementUndo,
   suggestedEntryName,
   suggestMatches,
   type OpenEntry,
@@ -370,5 +373,45 @@ describe("faixa de meses e filtro", () => {
     expect(parseLineView("todas")).toBe("todas");
     expect(reconciliationHref({ de: "2027-01-01", mostrar: "pendentes" })).not.toContain("mostrar");
     expect(reconciliationHref({ de: "2027-01-01", mostrar: "resolvidas" })).toContain("mostrar=resolvidas");
+  });
+});
+
+describe("o extrato corrige o lançamento", () => {
+  const bank = {
+    id: "l",
+    date: "2026-05-20",
+    amountCents: -100,
+    description: "PIX",
+    kind: null,
+    counterparty: "Loja X",
+  };
+
+  it("várias linhas: a data da primeira", () => {
+    expect(statementDate([{ date: "2026-05-22" }, { date: "2026-05-20" }, { date: "2026-05-21" }])).toBe("2026-05-20");
+  });
+
+  it("nome: o do Gestão é o padrão; o do extrato ou outro só por escolha", () => {
+    const entry = { name: "Material" };
+    expect(chosenEntryName(entry, bank, undefined)).toEqual({ name: "Material" });
+    expect(chosenEntryName(entry, bank, { from: "extrato", text: "" })).toEqual({ name: "Loja X" });
+    expect(chosenEntryName(entry, bank, { from: "outro", text: "  Barbante " })).toEqual({ name: "Barbante" });
+    expect(chosenEntryName(entry, bank, { from: "outro", text: " a " }).error).toBeTruthy();
+    // o texto digitado não vale enquanto a escolha é outra
+    expect(chosenEntryName(entry, bank, { from: "gestao", text: "Barbante" })).toEqual({ name: "Material" });
+  });
+
+  it("desfazer promete só o que continua como a conciliação deixou", () => {
+    const correction = {
+      before: { entry_date: "2026-05-18", name: "Material", account_id: "a" },
+      after: { entry_date: "2026-05-20", name: "Loja X", account_id: "b" },
+    };
+    expect(statementUndo(correction, { date: "2026-05-20", name: "Loja X" })).toEqual({
+      date: "2026-05-18",
+      name: "Material",
+      account: true,
+    });
+    expect(statementUndo(correction, { date: "2026-05-21", name: "Mudei" })).toEqual({ account: true });
+    expect(statementUndo({ before: { name: "A1" }, after: { name: "B1" } }, { date: "x", name: "C1" })).toBeUndefined();
+    expect(statementUndo(null, { date: "x", name: "y" })).toBeUndefined();
   });
 });

@@ -9,6 +9,7 @@ import { Input } from "@geas/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@geas/ui/components/input-group";
 import { Label } from "@geas/ui/components/label";
 import { Link } from "@geas/ui/components/link";
+import { RadioGroup, RadioGroupItem } from "@geas/ui/components/radio-group";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { ToggleGroup, ToggleGroupItem } from "@geas/ui/components/toggle-group";
 import { CategoryPicker } from "@/components/finance/entries/category-picker";
@@ -16,6 +17,7 @@ import { RowActionsButton, type RowActionGroups } from "@/components/shell/row-a
 import type { CategoryItem } from "@/lib/finance/categories";
 import { ENTRY_NAME_LABEL } from "@/lib/finance/entry-name";
 import {
+  chosenEntryName,
   entryCandidates,
   guessPaymentMethod,
   IGNORE_REASONS,
@@ -25,9 +27,12 @@ import {
   OTHER_REASON,
   searchEntries,
   selectionSummary,
+  statementDate,
   suggestedEntryName,
+  type NameChoice,
   type OpenEntry,
   type OpenLine,
+  type StatementUndo,
   type Suggestions,
 } from "@/lib/finance/reconciliation";
 import { dateBR, shortOfxId, timeBR } from "@/lib/format";
@@ -68,6 +73,9 @@ const Footer = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">{children}</div>
 );
 
+const beforeText = ({ name, date, account }: StatementUndo) =>
+  [name && `nome “${name}”`, date && `data ${dateBR(date)}`, account && "sem conta"].filter(Boolean).join(", ");
+
 /** Linha já resolvida: com o que ficou ligada (ou por que foi ignorada) e como desfazer. */
 export function ResolvedPane({
   line,
@@ -99,6 +107,11 @@ export function ResolvedPane({
                     {entry.name}
                   </Link>
                   <span className="block num text-xs text-muted-foreground">{dateBR(entry.date)}</span>
+                  {entry.before && (
+                    <span className="block text-xs break-words text-muted-foreground">
+                      Antes de conciliar: {beforeText(entry.before)}. Desfazer devolve.
+                    </span>
+                  )}
                 </span>
                 <Amount cents={entry.totalCents} />
               </li>
@@ -153,7 +166,8 @@ export function ResolvePane({
   createHref: (line: OpenLine) => string;
   entryMenu: (entry: OpenEntry) => RowActionGroups;
   pending: boolean;
-  onLink: (entryIds: string[]) => void;
+  /** `names`: só os lançamentos que mudam de nome. */
+  onLink: (entryIds: string[], names: Record<string, string>) => void;
   onReject: (entryId: string) => void;
   onCreate: (entry: QuickEntry) => void;
   onCreateMany: () => void;
@@ -171,6 +185,9 @@ export function ResolvePane({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(suggestion.pair ? suggestion.entryIds : []));
 
+  const [names, setNames] = useState<Record<string, NameChoice>>({});
+  const [showNameErrors, setShowNameErrors] = useState(false);
+
   // só o que ainda está aberto: a lista muda depois de cada ação
   const chosen = entries.filter((e) => picked.has(e.id));
   const found = query.trim() ? searchEntries(entries, query) : candidates;
@@ -185,6 +202,20 @@ export function ResolvePane({
       if (!next.delete(entryId)) next.add(entryId);
       return next;
     });
+
+  const submitLink = () => {
+    const results = chosen.map((entry) => ({ entry, ...chosenEntryName(entry, lines[0], names[entry.id]) }));
+    const wrong = results.find((r) => r.error);
+    if (wrong) {
+      setShowNameErrors(true);
+      document.getElementById(`${id}-${wrong.entry.id}-text`)?.focus();
+      return;
+    }
+    onLink(
+      chosen.map((e) => e.id),
+      Object.fromEntries(results.filter((r) => r.name !== r.entry.name).map((r) => [r.entry.id, r.name])),
+    );
+  };
 
   return (
     <section aria-label="Resolver" className="grid content-start gap-4 p-4">
@@ -285,6 +316,24 @@ export function ResolvePane({
               Mostrando {SEARCH_VISIBLE} de {found.length.toLocaleString("pt-BR")}. Escreva mais do nome.
             </p>
           )}
+          {summary.canLink && (
+            <ul aria-label="Como fica o lançamento" className="m-0 list-none divide-y rounded-md border p-0">
+              {chosen.map((entry) => (
+                <LinkOutcome
+                  key={entry.id}
+                  idPrefix={`${id}-${entry.id}`}
+                  entry={entry}
+                  line={lines[0]}
+                  date={statementDate(lines)}
+                  accountName={accountName}
+                  titled={chosen.length > 1}
+                  choice={names[entry.id]}
+                  showError={showNameErrors}
+                  onChoice={(choice) => setNames((current) => ({ ...current, [entry.id]: choice }))}
+                />
+              ))}
+            </ul>
+          )}
           <Footer>
             <span role="status" className="mr-auto">
               {!chosen.length ? (
@@ -304,11 +353,7 @@ export function ResolvePane({
                 </>
               )}
             </span>
-            <Button
-              data-ctrl-enter
-              disabled={!summary.canLink || pending}
-              onClick={() => onLink(chosen.map((e) => e.id))}
-            >
+            <Button data-ctrl-enter disabled={!summary.canLink || pending} onClick={submitLink}>
               <IconLink data-icon="inline-start" aria-hidden /> Vincular
             </Button>
           </Footer>
@@ -336,6 +381,105 @@ export function ResolvePane({
         ))}
       {mode === "ignorar" && <IgnoreForm id={id} pending={pending} onIgnore={onIgnore} />}
     </section>
+  );
+}
+
+/** O que muda no lançamento ao vincular: a data e a conta são as do banco; o nome, quem concilia escolhe. */
+function LinkOutcome({
+  idPrefix,
+  entry,
+  line,
+  date,
+  accountName,
+  titled,
+  choice = { from: "gestao", text: "" },
+  showError,
+  onChoice,
+}: {
+  idPrefix: string;
+  entry: OpenEntry;
+  line: OpenLine;
+  date: string;
+  accountName: string;
+  titled: boolean;
+  choice?: NameChoice;
+  showError: boolean;
+  onChoice: (choice: NameChoice) => void;
+}) {
+  const fromStatement = suggestedEntryName(line);
+  const error = showError ? chosenEntryName(entry, line, choice).error : undefined;
+  const option = "flex min-h-9 cursor-pointer items-center gap-3";
+  const caption = "w-24 shrink-0 text-xs text-muted-foreground";
+  return (
+    <li className="grid gap-2 px-3 py-2.5">
+      {titled && <h3 className="m-0 text-sm font-semibold break-words">{entry.name}</h3>}
+      <p className="m-0">
+        Data:{" "}
+        {entry.date === date ? (
+          <>
+            <strong className="num">{dateBR(date)}</strong>, igual à do banco
+          </>
+        ) : (
+          <>
+            <s className="num text-muted-foreground">{dateBR(entry.date)}</s> passa a{" "}
+            <strong className="num">{dateBR(date)}</strong>, a do banco
+          </>
+        )}
+        {entry.unassigned && (
+          <>
+            . Conta: passa a <strong>{accountName}</strong>
+          </>
+        )}
+      </p>
+      <div>
+        <p id={`${idPrefix}-legend`} className="m-0 text-xs font-medium">
+          {ENTRY_NAME_LABEL}
+        </p>
+        <RadioGroup
+          value={choice.from}
+          onValueChange={(from) => {
+            onChoice({ ...choice, from: from as NameChoice["from"] });
+            if (from === "outro") document.getElementById(`${idPrefix}-text`)?.focus();
+          }}
+          aria-labelledby={`${idPrefix}-legend`}
+          className="gap-0"
+        >
+          <label className={option}>
+            <RadioGroupItem value="gestao" />
+            <span className={caption}>No Gestão</span>
+            <span className="min-w-0 break-words">{entry.name}</span>
+          </label>
+          {fromStatement !== entry.name && (
+            <label className={option}>
+              <RadioGroupItem value="extrato" />
+              <span className={caption}>No extrato</span>
+              <span className="min-w-0 break-words">{fromStatement}</span>
+            </label>
+          )}
+          <div className={option}>
+            <label className="flex cursor-pointer items-center gap-3">
+              <RadioGroupItem value="outro" />
+              <span className={caption}>Outro</span>
+            </label>
+            <Input
+              id={`${idPrefix}-text`}
+              aria-label="Outro nome"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${idPrefix}-error` : undefined}
+              className="min-w-0 flex-1"
+              value={choice.text}
+              maxLength={200}
+              onChange={(event) => onChoice({ from: "outro", text: event.target.value })}
+            />
+          </div>
+        </RadioGroup>
+        {error && (
+          <p id={`${idPrefix}-error`} role="alert" className="m-0 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    </li>
   );
 }
 

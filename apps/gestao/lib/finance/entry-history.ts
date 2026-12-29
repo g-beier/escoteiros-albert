@@ -151,7 +151,11 @@ export function describeEntryEvent(row: AuditRow, names: HistoryNames): { title:
             ? "Rateios desagrupados em lançamentos próprios"
             : details.reason === "em lote"
               ? "Lançamento alterado em lote"
-              : "Lançamento alterado";
+              : details.reason === "conciliação"
+                ? "Corrigido pelo extrato ao conciliar"
+                : details.reason === "conciliação desfeita"
+                  ? "Dados de antes da conciliação devolvidos"
+                  : "Lançamento alterado";
       return { title: changes.length ? title : "Lançamento salvo sem alterações", changes };
     }
     case "ledger_entry.document_filed":

@@ -918,6 +918,7 @@ export type Tables = {
     created_at: string | null;
     line_time: string | null;
     line_seq: number | null;
+    correction: Json | null;
   };
   reconciliation_links: {
     id: string;
@@ -927,6 +928,7 @@ export type Tables = {
     created_by: string | null;
     created_at: string;
     link_set_id: string;
+    correction: Json | null;
   };
   reconciliation_rejections: {
     statement_line_id: string;
@@ -1504,6 +1506,7 @@ export type Functions = {
     Returns: boolean;
   };
   append_entry_note: { Args: { p_existing: string; p_line: string; p_max: number }; Returns: string };
+  apply_statement_data: { Args: { p_entry_id: string; p_changes: Json; p_reason: string }; Returns: Json };
   associate_audience_of: { Args: { p_associate_id: string }; Returns: Enums["control_audience"] };
   associate_function_snapshot: { Args: { p_function_id: string }; Returns: Json };
   associate_provisional_due_on: { Args: { p_associate_id: string }; Returns: string };
@@ -2048,7 +2051,10 @@ export type Functions = {
   delete_ledger_entry: { Args: { p_entry_id: string }; Returns: undefined };
   delete_payment_method: { Args: { p_payment_method_id: string }; Returns: undefined };
   delete_statement_import: { Args: { p_import_id: string }; Returns: Json };
-  dissolve_reconciliation_sets: { Args: { p_set_ids: string[]; p_reason: string }; Returns: number };
+  dissolve_reconciliation_sets: {
+    Args: { p_set_ids: string[]; p_reason: string; p_restore?: boolean };
+    Returns: number;
+  };
   donation_receipt_cancel: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
   donation_receipt_issue: {
     Args: {
@@ -2532,7 +2538,10 @@ export type Functions = {
     Returns: undefined;
   };
   life_today: { Args: Record<string, never>; Returns: string };
-  link_reconciliation: { Args: { p_statement_line_ids: string[]; p_ledger_entry_ids: string[] }; Returns: string };
+  link_reconciliation: {
+    Args: { p_statement_line_ids: string[]; p_ledger_entry_ids: string[]; p_names?: Json };
+    Returns: string;
+  };
   linkable_associates: { Args: { p_group_id: string }; Returns: { id: string; name: string; active: boolean }[] };
   mask_cpf: { Args: { p_text: string }; Returns: string };
   merge_ledger_entries: { Args: { p_group_id: string; p_split_ids: string[]; p_entry: Json }; Returns: string };
@@ -3067,6 +3076,7 @@ export type Functions = {
   };
   training_year: { Args: { p_group_id: string; p_year: number }; Returns: Json };
   undo_fee_suggestions: { Args: { p_items: Json }; Returns: number };
+  undo_statement_data: { Args: { p_entry_id: string; p_correction: Json }; Returns: undefined };
   unlink_reconciliation: { Args: { p_statement_line_id: string }; Returns: undefined };
   update_account: {
     Args: {

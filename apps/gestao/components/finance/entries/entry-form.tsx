@@ -800,6 +800,8 @@ export function EntryForm({
               type="date"
               value={draft.date}
               onChange={(e) => update({ date: e.target.value })}
+              readOnly={locked}
+              title={locked ? "Data da linha do extrato" : undefined}
               required
             />
           </div>

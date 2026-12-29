@@ -31,13 +31,28 @@ function valid<T>(result: { success: true; data: T } | { success: false; error: 
   return result.data;
 }
 
-/** Vincula linhas do extrato e lançamentos cujas somas batem (1:1, 1:N ou N:1). */
-export async function linkReconciliation(lineIds: unknown, entryIds: unknown): Promise<ReconciliationResult> {
+const entryNames = z.record(
+  z.uuid(),
+  z
+    .string()
+    .trim()
+    .min(2, "Nome do lançamento: pelo menos 2 letras.")
+    .max(200, "Nome do lançamento: no máximo 200 caracteres."),
+);
+
+/** Vincula linhas do extrato e lançamentos cujas somas batem (1:1, 1:N ou N:1); `names` troca o nome de algum. */
+export async function linkReconciliation(
+  lineIds: unknown,
+  entryIds: unknown,
+  names: unknown = {},
+): Promise<ReconciliationResult> {
   const lines = ids.safeParse(lineIds);
   const entries = ids.safeParse(entryIds);
   if (!lines.success || !entries.success) return { error: "Selecione ao menos uma linha do extrato e um lançamento." };
+  const chosen = entryNames.safeParse(names);
+  if (!chosen.success) return zodFailure(chosen.error);
   return reconcile(async (db) => {
-    await reconciliation.link(db, lines.data, entries.data);
+    await reconciliation.link(db, lines.data, entries.data, chosen.data);
     return { success: lines.data.length + entries.data.length > 2 ? "Vínculo criado." : "Par conciliado." };
   });
 }

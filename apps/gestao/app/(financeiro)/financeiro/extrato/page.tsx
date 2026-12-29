@@ -21,6 +21,7 @@ import {
   monthWindow,
   parsePeriod,
   reconciliationHref,
+  statementUndo,
   suggestMatches,
   type OpenEntry,
 } from "@/lib/finance/reconciliation";
@@ -178,6 +179,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         date: link.entry_date,
         totalCents: Number(link.entry_total_cents),
         name: link.entry_name,
+        before: statementUndo(link.correction, { date: link.entry_date, name: link.entry_name }),
       });
     }
     linkSets.set(link.link_set_id, set);

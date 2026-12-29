@@ -23,7 +23,16 @@ export type OpenEntry = {
   paymentMethodName?: string;
   /** Digitado sem conta ("A definir"): candidato em qualquer conta; ao vincular, vai para a conta do extrato. */
   unassigned?: boolean;
+  /** Já conciliado: o que o extrato corrigiu e "Desfazer vínculo" devolve. */
+  before?: StatementUndo;
 };
+
+/** `reconciliation_links.correction`: só os campos que a conciliação mudou no lançamento. */
+export type StatementCorrection = Record<
+  "before" | "after",
+  { entry_date?: string; account_id?: string; name?: string }
+>;
+export type StatementUndo = { date?: string; name?: string; account?: boolean };
 
 export type Rejection = { lineId: string; entryId: string };
 
@@ -233,6 +242,36 @@ export function matchText(line: Pick<OpenLine, "date" | "amountCents">, entry: O
   const days = dayNumber(entry.date) - dayNumber(line.date);
   if (!days) return "mesmo valor, mesmo dia";
   return `mesmo valor, ${Math.abs(days)} ${Math.abs(days) === 1 ? "dia" : "dias"} ${days < 0 ? "antes" : "depois"}`;
+}
+
+/** Data que o lançamento passa a ter ao conciliar: a da linha do extrato, ou a da primeira quando são várias. */
+export const statementDate = (lines: Pick<OpenLine, "date">[]) =>
+  lines.reduce((first, l) => (l.date < first ? l.date : first), lines[0].date);
+
+export type NameChoice = { from: "gestao" | "extrato" | "outro"; text: string };
+
+/** Nome que o lançamento terá, ou o motivo de não poder ("Outro" vazio ou curto). */
+export function chosenEntryName(entry: Pick<OpenEntry, "name">, line: OpenLine, choice: NameChoice | undefined) {
+  if (choice?.from === "extrato") return { name: suggestedEntryName(line) };
+  if (choice?.from !== "outro") return { name: entry.name };
+  const name = choice.text.trim();
+  return name.length >= 2 ? { name } : { name, error: "Escreva o nome, com pelo menos 2 letras." };
+}
+
+/** O que "Desfazer vínculo" devolve: só o que continua como a conciliação deixou (mesma regra de `undo_statement_data`). */
+export function statementUndo(
+  correction: StatementCorrection | null,
+  current: { date: string; name: string },
+): StatementUndo | undefined {
+  if (!correction) return undefined;
+  const { before, after } = correction;
+  const undo: StatementUndo = {
+    ...(before.entry_date && after.entry_date === current.date && { date: before.entry_date }),
+    ...(before.name && after.name === current.name && { name: before.name }),
+    // outra conta desfaz o vínculo: enquanto ele existe, a conta é a do extrato
+    ...(before.account_id && { account: true }),
+  };
+  return Object.keys(undo).length ? undo : undefined;
 }
 
 /** Lançamentos sugeridos para uma linha, do mais ao menos provável; `pair` = há um só e já pode vir marcado. */
