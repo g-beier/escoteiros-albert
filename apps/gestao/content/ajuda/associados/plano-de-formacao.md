@@ -32,8 +32,8 @@ Para incluir uma necessidade, escolha o nível ou escreva o nome de um curso. Em
 
 [**Rede de APFs**](/associados/formacao/rede) desenha os adultos ligados aos seus APFs. Cada bolinha é um adulto, na cor da linha ou do ramo, e a branca é de quem não tem registro. A seta vai do APF para o assessorando, e a bolinha é maior para quem assessora mais. Quem se assessora em círculo (a triangulação) fica no centro, e quem está sem APF aparece solto. O **!** marca quem está sem APF ou tem algum aviso.
 
-- Clique numa pessoa para ver embaixo a situação, as necessidades, o APF e os assessorandos. **Editar plano** abre o mesmo diálogo do lápis.
-- Clique numa cor da legenda para destacar aquelas pessoas. A busca e os filtros da tela também destacam, em vez de esconder.
+- Clique numa pessoa para ver ao lado a situação, as necessidades, o APF e os assessorandos. **Editar plano** abre o mesmo diálogo do lápis.
+- Clique numa linha ou ramo (LOB, ESC, DIR…) para destacar quem tem formação ali, mesmo quem tem outras. O nível aparece sob o nome, e a lista ao lado vai do mais alto ao mais baixo. A busca e os filtros da tela também destacam, em vez de esconder.
 - Arraste uma bolinha ou o fundo para ver melhor. Isso não muda o APF de ninguém nem fica guardado. Para aproximar, use **+** e **−**, ou Ctrl (⌘ no Mac) com a rolagem.
 
 No celular, o grafo ocupa a tela inteira; o **X** volta a **Adultos**.

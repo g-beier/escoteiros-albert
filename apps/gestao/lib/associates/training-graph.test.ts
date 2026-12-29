@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrainingAdult } from "./training";
-import { advisorNetwork, arrangeNetwork, networkCores } from "./training-graph";
+import { advisorNetwork, arrangeNetwork, networkCores, peopleByLevel } from "./training-graph";
 
 const adult = (id: string, advisorId: string | null = null, over: Partial<TrainingAdult> = {}): TrainingAdult => ({
   id,
@@ -48,6 +48,22 @@ describe("rede de APFs", () => {
     const names = ["ANA PRADO", "ANA LIMA", "ANA MARIA LOPES", "BETO SÁ"];
     const { people } = advisorNetwork(names.map((name, i) => adult(String(i), null, { name })));
     expect(people.map((p) => p.label).sort()).toEqual(["Ana Lima", "Ana Maria Lopes", "Ana P.", "Beto"]);
+  });
+  it("uma linha reúne quem a tem, mesmo com outras, do nível mais alto ao mais baixo", () => {
+    const line = (completed: number, course = 0) => ({ line: "dirigente" as const, branch: null, completed, course });
+    const other = { line: "escotista" as const, branch: "lobinho" as const, completed: 3, course: 0 };
+    const { people } = advisorNetwork([
+      adult("a", null, { lines: [line(1)] }),
+      adult("b", null, { lines: [other, line(3)] }),
+      adult("c", null, { lines: [other] }),
+      adult("d", null, { lines: [line(1, 2)] }),
+      adult("e", null, { lines: [line(3)] }),
+    ]);
+    expect(peopleByLevel(people, "dirigente").map((g) => [g.situation, g.people.map((p) => p.id)])).toEqual([
+      ["nível AVA", ["b", "e"]],
+      ["nível PRE - curso INT", ["d"]],
+      ["nível PRE", ["a"]],
+    ]);
   });
   it("o centro é o círculo, na ordem das setas, ou quem está no topo; solto não é rede", () => {
     const cores = (all: TrainingAdult[]) => networkCores(advisorNetwork(all));

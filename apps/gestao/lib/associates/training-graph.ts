@@ -11,7 +11,15 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import { shortPersonName } from "@geas/ui/lib/text";
-import { ADVISEES_REFERENCE, advisorIssues, inPlan, type AdvisorIssue, type TrainingAdult } from "./training";
+import {
+  ADVISEES_REFERENCE,
+  advisorIssues,
+  inPlan,
+  lineKey,
+  situationLabel,
+  type AdvisorIssue,
+  type TrainingAdult,
+} from "./training";
 
 export type GraphPerson = {
   id: string;
@@ -77,6 +85,18 @@ export function advisorNetwork(all: TrainingAdult[]): AdvisorNetwork {
     advisorId && ids.has(advisorId) ? [{ source: advisorId, target: id }] : [],
   );
   return { people, links };
+}
+
+/** Quem tem a linha/ramo, junto por situação, da mais alta para a mais baixa. */
+export function peopleByLevel(people: GraphPerson[], key: string): { situation: string; people: GraphPerson[] }[] {
+  const ranked = people.flatMap((person) => {
+    const line = person.adult.lines.find((l) => lineKey(l) === key);
+    return line ? [{ person, situation: situationLabel(line), rank: line.completed * 10 + line.course }] : [];
+  });
+  ranked.sort((a, b) => b.rank - a.rank);
+  const groups = new Map<string, GraphPerson[]>();
+  for (const { person, situation } of ranked) groups.set(situation, [...(groups.get(situation) ?? []), person]);
+  return [...groups].map(([situation, list]) => ({ situation, people: list }));
 }
 
 /** O centro de cada rede: o círculo de quem se assessora, na ordem das setas, ou quem está no topo. */

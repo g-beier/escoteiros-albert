@@ -91,6 +91,11 @@ export function situationLabel({
 /** Sigla do ramo ou da linha: "LOB", "DIR"; "" em formador e programa, em que o nível já a diz. */
 export const refShort = (ref: LineRef) =>
   ref.branch ? BRANCH_SHORT[ref.branch] : ref.line === "dirigente" ? "DIR" : "";
+/** `refShort`, com o nome da linha em formador e programa. */
+export const refTag = (ref: LineRef) => refShort(ref) || LINE_LABELS[ref.line].split(" ")[0]!;
+/** Só o ponto mais alto da situação: "AVA", "curso PRE" ou "-----". */
+export const levelTag = ({ line, completed, course }: TrainingLine) =>
+  completed > 0 ? levelShort(line, completed) : course > 0 ? `curso ${levelShort(line, course)}` : "-----";
 /** No topo da linha, ou com qualquer nível de formador ou de programa: em negrito na lista, como na planilha. */
 export const isSenior = (line: TrainingLine) =>
   line.completed > 0 && (line.completed === 3 || line.line === "formador" || line.line === "programa");
