@@ -18,18 +18,23 @@ import { matchesQuery } from "@/lib/associates/list";
 import {
   inPlan,
   lacksAdvisor,
+  levelTag,
+  LINE_CHOICES,
   lineKey,
   lineLabel,
   needName,
+  refTag,
   situationLabel,
   type TrainingAdult,
   type TrainingCourse,
+  type TrainingLine,
 } from "@/lib/associates/training";
-import { LINE_COLOR_LEGEND, linesColor, needsColor, refColor } from "@/lib/associates/training-colors";
+import { LINE_COLOR_LEGEND, linesColor, MIXED_COLOR, needsColor, refColor } from "@/lib/associates/training-colors";
 import {
   advisorNetwork,
   arrangeNetwork,
   graphRadius,
+  peopleByLevel,
   type GraphNode,
   type GraphPerson,
 } from "@/lib/associates/training-graph";
@@ -101,7 +106,7 @@ export function AdvisorGraph({
   const people = useMemo(() => new Map(network.people.map((p) => [p.id, p])), [network]);
   const [selectedId, choose] = useSelected(narrow);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [color, setColor] = useState<string | null | undefined>(undefined);
+  const lineFilter = useSearchParams().get("linha");
   const [query, setQuery] = useState("");
   const [summary, setSummary] = useState(false);
   const [editing, setEditing] = useState<TrainingAdult | null>(null);
@@ -160,7 +165,7 @@ export function AdvisorGraph({
       const { width, height } = size();
       const [xs, ys] = [nodes.map((n) => n.x), nodes.map((n) => n.y)];
       const [left, right] = [Math.min(...xs) - 46, Math.max(...xs) + 46];
-      const [top, bottom] = [Math.min(...ys) - 34, Math.max(...ys) + 48];
+      const [top, bottom] = [Math.min(...ys) - 34, Math.max(...ys) + 62];
       const scale = Math.min(width / (right - left), height / (bottom - top), 1.7);
       return zoomIdentity
         .translate(width / 2, height / 2)
@@ -246,13 +251,19 @@ export function AdvisorGraph({
           .map((p) => p.id),
       );
     if (active) return new Set([active.id, active.advisor?.id, ...active.advisees.map((a) => a.id)]);
-    if (color !== undefined)
-      return new Set(network.people.filter((p) => linesColor(p.adult.lines) === color).map((p) => p.id));
     return matches && new Set(matches);
-  }, [searched, active, color, matches, network]);
+  }, [searched, active, matches, network]);
   const linked = searched ? null : active?.id;
 
-  const used = new Set(network.people.map((p) => linesColor(p.adult.lines)));
+  const used = new Set(network.people.flatMap((p) => p.adult.lines.map(lineKey)));
+  const line = LINE_CHOICES.find((ref) => lineKey(ref) === lineFilter);
+  const levels = line
+    ? peopleByLevel(
+        network.people.filter((p) => !matches || matches.includes(p.id)),
+        lineKey(line),
+      )
+    : [];
+  const levelCount = levels.reduce((sum, level) => sum + level.people.length, 0);
   const without = network.people.filter((p) => lacksAdvisor(p.issues));
   const warned = network.people.filter((p) => p.issues.length > 0 && !lacksAdvisor(p.issues));
   const pick = (id: string | null) => {
@@ -262,6 +273,15 @@ export function AdvisorGraph({
   };
   const toggle = (id: string) => pick(selectedId === id ? null : id);
   const closeSheet = () => (selected ? pick(null) : setSummary(false));
+  // pela formação, não pela cor: quem tem mais de uma linha aparece em cada uma
+  const chooseLine = (key: string | null) => {
+    const next = new URLSearchParams(window.location.search);
+    next.delete("adulto");
+    if (key) next.set("linha", key);
+    else next.delete("linha");
+    setSummary(false);
+    router.replace(`${window.location.pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+  };
   const toList = () => {
     const next = new URLSearchParams(window.location.search);
     next.delete("adulto");
@@ -289,29 +309,31 @@ export function AdvisorGraph({
       <div className="flex items-center gap-3 border-b px-3 py-2 max-md:contents">
         <div
           role="group"
-          aria-label="Destacar por cor do plano"
+          aria-label="Destacar por linha ou ramo"
           className="flex flex-1 flex-wrap gap-1 max-md:flex-none max-md:flex-nowrap max-md:overflow-x-auto max-md:border-b max-md:px-3 max-md:pb-2"
         >
-          {LINE_COLOR_LEGEND.filter((item) => used.has(item.color)).map((item) => (
+          {LINE_CHOICES.filter((ref) => used.has(lineKey(ref))).map((ref) => (
             <Toggle
-              key={item.label}
-              pressed={color === item.color}
-              onPressedChange={(on) => setColor(on ? item.color : undefined)}
+              key={lineKey(ref)}
+              pressed={ref === line}
+              onPressedChange={(on) => chooseLine(on ? lineKey(ref) : null)}
+              aria-label={lineLabel(ref)}
+              title={lineLabel(ref)}
               className="shrink-0 gap-1.5 max-md:h-10"
             >
-              <Dot color={item.color} /> {item.label}
+              <Dot color={refColor(ref)} /> {refTag(ref)}
             </Toggle>
           ))}
         </div>
         <div className="flex items-center gap-1 max-md:order-3 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          {without.length + warned.length > 0 && (
+          {(line || without.length + warned.length > 0) && (
             <Button
               variant="outline"
               className="mr-auto h-11 md:hidden"
               aria-expanded={summary}
               onClick={() => setSummary(true)}
             >
-              {without.length} sem APF, {warned.length} com aviso
+              {line ? `${levelCount} em ${refTag(line)}` : `${without.length} sem APF, ${warned.length} com aviso`}
             </Button>
           )}
           <span className="flex gap-1 max-md:ml-auto">
@@ -328,105 +350,127 @@ export function AdvisorGraph({
         </div>
       </div>
 
-      <svg
-        ref={svgRef}
-        role="group"
-        aria-label="Grafo dos APFs"
-        className="block h-[60vh] max-h-160 min-h-108 w-full cursor-grab touch-none bg-muted/40 active:cursor-grabbing max-md:order-2 max-md:h-auto max-md:max-h-none max-md:min-h-0 max-md:flex-1"
-        onClick={(event) => {
-          if (!(event.target as Element).closest("[data-id]")) pick(null);
-        }}
-      >
-        <defs>
-          <marker
-            id="advisor-arrow"
-            viewBox="0 0 8 8"
-            refX="4"
-            refY="4"
-            markerUnits="userSpaceOnUse"
-            markerWidth="9"
-            markerHeight="9"
-            orient="auto"
-          >
-            <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
-          </marker>
-        </defs>
-        <g data-view>
-          {network.links.map(({ source, target }) => {
-            const on = linked === source || linked === target;
-            return (
-              <path
-                key={target}
-                data-link
-                markerMid="url(#advisor-arrow)"
-                className={cn(
-                  "fill-none transition-opacity",
-                  on ? "stroke-foreground stroke-2" : "stroke-input",
-                  lit && !on && "opacity-15",
-                )}
+      <div className="max-md:order-2 max-md:flex max-md:min-h-0 max-md:flex-1 lg:grid lg:h-[max(30rem,calc(100dvh-19.5rem))] lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <svg
+          ref={svgRef}
+          role="group"
+          aria-label="Grafo dos APFs"
+          className="block h-[60vh] max-h-160 min-h-108 w-full cursor-grab touch-none bg-muted/40 active:cursor-grabbing max-md:h-auto max-md:max-h-none max-md:min-h-0 lg:h-full lg:max-h-none"
+          onClick={(event) => {
+            if (!(event.target as Element).closest("[data-id]")) pick(null);
+          }}
+        >
+          <defs>
+            <marker
+              id="advisor-arrow"
+              viewBox="0 0 8 8"
+              refX="4"
+              refY="4"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto"
+            >
+              <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
+            </marker>
+          </defs>
+          <g data-view>
+            {network.links.map(({ source, target }) => {
+              const on = linked === source || linked === target;
+              return (
+                <path
+                  key={target}
+                  data-link
+                  markerMid="url(#advisor-arrow)"
+                  className={cn(
+                    "fill-none transition-opacity",
+                    on ? "stroke-foreground stroke-2" : "stroke-input",
+                    lit && !on && "opacity-15",
+                  )}
+                />
+              );
+            })}
+            {network.people.map((person) => (
+              <Person
+                key={person.id}
+                person={person}
+                level={line && person.adult.lines.find((l) => lineKey(l) === lineKey(line))}
+                faded={lit !== null && !lit.has(person.id)}
+                selected={person.id === selectedId}
+                onToggle={() => toggle(person.id)}
+                onHover={setHovered}
               />
-            );
-          })}
-          {network.people.map((person) => (
-            <Person
-              key={person.id}
-              person={person}
-              faded={lit !== null && !lit.has(person.id)}
-              selected={person.id === selectedId}
-              onToggle={() => toggle(person.id)}
-              onHover={setHovered}
-            />
-          ))}
-        </g>
-      </svg>
+            ))}
+          </g>
+        </svg>
 
-      <div
-        ref={sheetRef}
-        aria-live="polite"
-        className={cn(
-          "border-t px-4 py-4 text-sm max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:max-h-[52%] max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-t-2xl max-md:bg-card max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:shadow-2xl",
-          !selected && !summary && "max-md:hidden",
-        )}
-      >
-        {selected ? (
-          <PersonPlan
-            key={selected.id}
-            person={selected}
-            people={people}
-            onPick={pick}
-            onEdit={canEdit && inPlan(selected.adult) ? () => setEditing(selected.adult) : undefined}
-            onClose={closeSheet}
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="flex items-start gap-3 md:col-span-2">
-              <p className="m-0 flex-1 text-muted-foreground">
-                Escolha uma pessoa para ver o plano dela. A seta vai do APF para o assessorando; bolinha maior, mais
-                assessorandos.
-              </p>
-              <Button variant="outline" className="h-11 md:hidden" onClick={closeSheet}>
-                Fechar
-              </Button>
-            </div>
-            <Block title={`Sem APF (${without.length})`}>
-              {without.length ? <Chips people={without} onPick={pick} /> : "Ninguém"}
-            </Block>
-            <Block title={`Com aviso (${warned.length})`}>
-              {warned.length ? (
-                <ul className="m-0 grid list-none gap-1.5 p-0">
-                  {warned.map((person) => (
-                    <li key={person.id} className="flex flex-wrap items-center gap-2">
-                      <Chip person={person} onPick={pick} />
-                      <IssueBadges issues={person.issues} />
-                    </li>
-                  ))}
-                </ul>
+        <div
+          ref={sheetRef}
+          aria-live="polite"
+          className={cn(
+            "border-t px-4 py-4 text-sm max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:max-h-[52%] max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-t-2xl max-md:bg-card max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:shadow-2xl lg:overflow-y-auto lg:border-t-0 lg:border-l",
+            !selected && !summary && "max-md:hidden",
+          )}
+        >
+          {selected ? (
+            <PersonPlan
+              key={selected.id}
+              person={selected}
+              people={people}
+              onPick={pick}
+              onEdit={canEdit && inPlan(selected.adult) ? () => setEditing(selected.adult) : undefined}
+              onClose={closeSheet}
+            />
+          ) : (
+            <div className="grid gap-4 md:max-lg:grid-cols-2">
+              <div className="flex items-start gap-2 md:max-lg:col-span-2">
+                <p className="m-0 flex-1 text-muted-foreground">
+                  {line
+                    ? `${levelCount} com formação em ${lineLabel(line)}.`
+                    : "Escolha uma pessoa para ver o plano dela. A seta vai do APF para o assessorando; bolinha maior, mais assessorandos."}
+                </p>
+                <CloseButton className="md:hidden" onClick={closeSheet} />
+              </div>
+              {line ? (
+                levels.map((level) => (
+                  <Block key={level.situation} title={`${level.situation} (${level.people.length})`}>
+                    <Chips people={level.people} onPick={pick} />
+                  </Block>
+                ))
               ) : (
-                "Ninguém"
+                <>
+                  <Block title={`Sem APF (${without.length})`}>
+                    {without.length ? <Chips people={without} onPick={pick} /> : "Ninguém"}
+                  </Block>
+                  <Block title={`Com aviso (${warned.length})`}>
+                    {warned.length ? (
+                      <ul className="m-0 grid list-none gap-1.5 p-0">
+                        {warned.map((person) => (
+                          <li key={person.id} className="flex flex-wrap items-center gap-2">
+                            <Chip person={person} onPick={pick} />
+                            <IssueBadges issues={person.issues} />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "Ninguém"
+                    )}
+                  </Block>
+                  <Block title="Cores">
+                    <ul className="m-0 grid list-none gap-1 p-0">
+                      <li>A do ramo ou da linha, como nos botões do grafo.</li>
+                      {LINE_COLOR_LEGEND.filter(({ color }) => !color || color === MIXED_COLOR).map((item) => (
+                        <li key={item.label} className="flex items-center gap-2">
+                          <Dot color={item.color} /> {item.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </Block>
+                </>
               )}
-            </Block>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
       {editing && (
@@ -460,15 +504,24 @@ function ControlButton({ label, onClick, children }: { label: string; onClick: (
   );
 }
 
+const CloseButton = ({ onClick, className }: { onClick: () => void; className?: string }) => (
+  <Button variant="ghost" size="icon" className={cn("touch-target", className)} aria-label="Fechar" onClick={onClick}>
+    <IconX />
+  </Button>
+);
+
 /** A posição e o tamanho do nome são da simulação e do zoom, fora do React. */
 function Person({
   person,
+  level,
   faded,
   selected,
   onToggle,
   onHover,
 }: {
   person: GraphPerson;
+  /** Situação na linha/ramo escolhido, sob o nome. */
+  level?: TrainingLine;
   faded: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -519,6 +572,11 @@ function Person({
         className="fill-foreground stroke-card font-medium"
       >
         {person.label}
+        {level && (
+          <tspan x="0" dy="1.15em" className="font-normal">
+            {levelTag(level)}
+          </tspan>
+        )}
       </text>
       {person.issues.length > 0 && (
         <g transform={`translate(${radius * 0.75 + 2} ${-radius * 0.75 - 2})`} aria-hidden>
@@ -576,25 +634,25 @@ function PersonPlan({
   const advisees = person.advisees.flatMap((a) => people.get(a.id) ?? []);
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="m-0 text-base font-semibold max-md:w-full">
+      <div className="mb-2 flex items-start gap-1.5">
+        <h2 className="m-0 min-w-0 flex-1 text-base font-semibold">
           <Link href={`/associados/${adult.id}`} className="hover:underline" data-copy draggable={false}>
             {upperCaseName(adult.name)}
           </Link>
         </h2>
-        <IssueBadges issues={issues} />
-        <span className="flex gap-2 max-md:w-full md:ml-auto">
-          {onEdit && (
-            <Button className="max-md:h-11 max-md:flex-1" onClick={onEdit}>
-              <IconPencil data-icon="inline-start" /> Editar plano
-            </Button>
-          )}
-          <Button variant="outline" className="max-md:h-11 max-md:flex-1" onClick={onClose}>
-            Fechar
+        {onEdit && (
+          <Button variant="outline" className="touch-target" aria-label="Editar plano" onClick={onEdit}>
+            <IconPencil data-icon="inline-start" /> Editar
           </Button>
-        </span>
+        )}
+        <CloseButton onClick={onClose} />
       </div>
-      <div className="grid gap-x-7 gap-y-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1.2fr_.8fr_1.4fr]">
+      {issues.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <IssueBadges issues={issues} />
+        </div>
+      )}
+      <div className="grid gap-x-7 gap-y-4 md:max-lg:grid-cols-2">
         <Block title="Situação formativa">
           {adult.lines.length ? (
             <ul className="m-0 list-none divide-y p-0">
@@ -642,7 +700,7 @@ function PersonPlan({
           {advisees.length ? <Chips people={advisees} onPick={onPick} /> : "Nenhum"}
         </Block>
         {adult.notes && (
-          <div className="sm:col-span-2 lg:col-span-4">
+          <div className="md:max-lg:col-span-2">
             <Block title="Observações">{adult.notes}</Block>
           </div>
         )}

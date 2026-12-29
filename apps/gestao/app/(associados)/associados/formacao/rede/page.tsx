@@ -35,7 +35,7 @@ export default async function TrainingNetworkPage({ searchParams }: { searchPara
           member={member}
           actions={canEdit && <AddAdultButton adults={all} courses={courses} today={today} />}
         >
-          <AdultFilters path="/associados/formacao/rede" search={search} result={result} />
+          <AdultFilters path="/associados/formacao/rede" search={search} byLine={false} result={result} />
         </TrainingHeader>
         <SectionCard aria-label="Rede de APFs">
           {result.total ? (

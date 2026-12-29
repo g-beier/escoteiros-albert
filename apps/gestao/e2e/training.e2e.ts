@@ -117,6 +117,16 @@ test("a rede de APFs mostra quem assessora quem, e no celular ocupa a tela", asy
   const node = (name: string) => graph.getByRole("button", { name: new RegExp(`^${upper(name)},`) });
   await expect(node(ADVISOR)).toHaveAccessibleName(/1 assessorando/);
 
+  // pela formação: quem não tem a linha apaga, e a lista diz o nível
+  await page.getByRole("button", { name: "Escotista · Lobinho" }).click();
+  await expect(page).toHaveURL(/linha=escotista/);
+  await expect(node(FIRST)).toContainText("PRE");
+  await expect(node(FIRST)).not.toHaveClass(/opacity-15/);
+  await expect(node(ADVISOR)).toHaveClass(/opacity-15/);
+  await expect(page.getByText(/^nível PRE \(\d+\)$/)).toBeVisible();
+  await page.getByRole("button", { name: "Escotista · Lobinho" }).click();
+  await expect(page).not.toHaveURL(/linha=/);
+
   await node(FIRST).click();
   await expect(page).toHaveURL(/adulto=/);
   await expect(page.getByRole("heading", { name: upper(FIRST) })).toBeVisible();

@@ -8,10 +8,13 @@ import { TrainingFilters } from "./training-filters";
 export function AdultFilters({
   path,
   search,
+  byLine = true,
   result: { count, total, without, toReview },
 }: {
   path: string;
   search: AdultSearch;
+  /** A Rede escolhe a linha/ramo no próprio grafo. */
+  byLine?: boolean;
   result: ReturnType<typeof filterAdults>;
 }) {
   const special = (value: string) => {
@@ -24,14 +27,18 @@ export function AdultFilters({
   return (
     <TrainingFilters
       clearable={["q", "linha", "apf"]}
-      selects={[
-        {
-          param: "linha",
-          label: "Linha/ramo",
-          emptyLabel: "Todas",
-          options: LINE_CHOICES.map((ref) => ({ value: lineKey(ref), label: lineLabel(ref) })),
-        },
-      ]}
+      selects={
+        byLine
+          ? [
+              {
+                param: "linha",
+                label: "Linha/ramo",
+                emptyLabel: "Todas",
+                options: LINE_CHOICES.map((ref) => ({ value: lineKey(ref), label: lineLabel(ref) })),
+              },
+            ]
+          : []
+      }
       specials={
         <>
           {(without > 0 || search.apf === "sem") && (

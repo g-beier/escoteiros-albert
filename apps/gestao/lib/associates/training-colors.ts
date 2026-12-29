@@ -27,6 +27,8 @@ export function linesColor(lines: TrainingLine[]): string | null {
 export const needsColor = (needs: TrainingNeed[]): string | null =>
   commonColor(needs.flatMap((n) => (n.line && !n.done ? [{ line: n.line, branch: n.branch }] : [])));
 
+/** Quem tem mais de uma linha ou ramo. */
+export const MIXED_COLOR: string = FILL_COLOR_HEX.lilas;
 /** Legenda das cores de pessoa (`linesColor`), na ordem dos ramos; `null` = sem registro no plano. */
 export const LINE_COLOR_LEGEND: { color: string | null; label: string }[] = [
   ...SCOUT_BRANCHES.filter((b) => b !== "adulto").map((branch) => ({
@@ -34,7 +36,7 @@ export const LINE_COLOR_LEGEND: { color: string | null; label: string }[] = [
     label: branchLabels[branch],
   })),
   { color: refColor({ line: "dirigente", branch: null }), label: LINE_LABELS.dirigente },
-  { color: FILL_COLOR_HEX.lilas, label: "Mais de uma linha ou ramo" },
+  { color: MIXED_COLOR, label: "Mais de uma linha ou ramo" },
   { color: refColor({ line: "formador", branch: null }), label: "Formador ou programa" },
   { color: null, label: "Sem registro" },
 ];
