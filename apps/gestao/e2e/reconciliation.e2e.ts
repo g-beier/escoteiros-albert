@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { today } from "./support/dates";
 import { cleanupE2eGroup } from "./support/db";
 import { E2E_ACCOUNTS } from "./support/env";
 import { chooseOption, createEntry, uniqueName } from "./support/entries";
@@ -24,7 +25,7 @@ test("conciliar pelo painel: aceitar, vincular, criar, ignorar, desfazer e celul
   await chooseOption(page, "Conta", E2E_ACCOUNTS[1]);
   await page.getByLabel("Arquivo do extrato").setInputFiles(OFX);
   await page.getByRole("button", { name: /^Importar \d+ linhas$/ }).click();
-  await expect(page).toHaveURL(/\/financeiro\/extrato\/conciliar\?/);
+  await expect(page).toHaveURL(/\/financeiro\/extrato\?/);
 
   const statement = page.getByRole("region", { name: "Extrato", exact: true });
   const row = (amount: RegExp) => statement.getByRole("button", { name: amount });
@@ -125,4 +126,30 @@ test("conciliar pelo painel: aceitar, vincular, criar, ignorar, desfazer e celul
     await page.getByRole("button", { name: "Voltar à lista" }).click();
     await expect(row(/1\.500,00/)).toBeVisible();
   });
+});
+
+test("o endereço antigo leva ao Extrato, e o período não oferece o futuro", async ({ page }) => {
+  await page.goto("/financeiro/extrato/conciliar?de=2026-10-01&ate=2026-10-31");
+  await expect(page).toHaveURL(/\/financeiro\/extrato\?de=2026-10-01&ate=2026-10-31$/);
+
+  const todayDate = today();
+  await page.goto(`/financeiro/extrato?de=${todayDate}&ate=${todayDate}`);
+  await page.getByRole("button", { name: /^Período da conciliação/ }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.getByRole("button", { name: "Próximo ano" })).toBeDisabled();
+  // os meses que faltam no ano ficam apagados; o atual abre
+  const month = Number(todayDate.slice(5, 7));
+  await expect(picker.getByRole("button", { name: /ainda não chegou$/ })).toHaveCount(12 - month);
+  await expect(picker.getByRole("link")).toHaveCount(month);
+
+  const next = new Date(`${todayDate}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  await expect(picker.getByLabel("Até")).toHaveAttribute("max", todayDate);
+  await picker.getByLabel("Até").fill(next.toISOString().slice(0, 10));
+  await expect(picker.getByRole("alert")).toContainText("Escolha datas até");
+  await expect(picker.getByRole("button", { name: "Ver este período" })).toBeDisabled();
+
+  // endereço com um mês que ainda não chegou: abre um período com extrato, não uma tela vazia
+  await page.goto("/financeiro/extrato?de=2099-05-01&ate=2099-05-31");
+  await expect(page.getByRole("navigation", { name: "Meses" })).not.toContainText("2099");
 });

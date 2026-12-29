@@ -121,11 +121,6 @@ function financeSubs({ can }: MenuViewer, section: FinanceSection): MenuLink[] {
       ["detalhamento", "Detalhamento"],
       ["realizado", "Realizado"],
     ]);
-  if (section === "extrato")
-    return list("extrato", [
-      ["conciliar", "Conciliar"],
-      ["importar", "Importar"],
-    ]);
   if (section === "mensalidades" && can("mensalidades:ver") && can("dividas:ver"))
     return list("mensalidades", [
       ["controle", "Controle"],

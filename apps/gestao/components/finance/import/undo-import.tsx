@@ -46,9 +46,10 @@ export function UndoImport({
           <DialogHeader>
             <DialogTitle>Desfazer esta importação?</DialogTitle>
             <DialogDescription>
-              As {lineCount} {lineCount === 1 ? "linha" : "linhas"} de “{fileName}” saem do extrato. Conciliações dessas
-              linhas são desfeitas; os lançamentos continuam, só voltam a ficar pendentes. Use quando o extrato foi
-              importado na conta errada ou para reimportar.
+              {lineCount === 1 ? "A linha" : `As ${lineCount} linhas`} de “{fileName}”{" "}
+              {lineCount === 1 ? "sai" : "saem"} do extrato. As conciliações feitas com ela{lineCount === 1 ? "" : "s"}{" "}
+              são desfeitas; os lançamentos continuam, só voltam a ficar pendentes. Use quando o extrato foi importado
+              na conta errada ou para reimportar.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

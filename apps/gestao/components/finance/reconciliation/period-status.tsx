@@ -62,39 +62,49 @@ function Balance({ label, children, strong }: { label: ReactNode; children: Reac
 export function PeriodStatus({
   accountName,
   hasImports,
+  lines,
   pending,
   closing,
   elsewhere,
 }: {
   accountName: string;
   hasImports: boolean;
+  /** Linhas do extrato no período. */
+  lines: number;
   /** Linhas do extrato ainda abertas no período. */
   pending: number;
   closing: Closing;
   /** Linhas abertas da conta fora do período mostrado: quantas e o link para o mês da mais antiga. */
   elsewhere: { count: number; label: string; href: string } | null;
 }) {
+  // sem linha nem saldo, o provável é que o extrato do período não tenha entrado: não é "nada pendente"
+  const missing = hasImports && !lines && !closing.ok;
   const closes = closing.ok && closing.differenceCents === 0;
   const [Icon, tone, headline] = !hasImports
     ? [IconUpload, "text-muted-foreground", `Nenhum extrato importado em ${accountName}.`]
     : pending
       ? [IconAlertTriangle, "text-warning", `${plural(pending, "linha", "linhas")} para resolver neste período`]
-      : closes
-        ? [IconCircleCheck, "text-success", "O período fecha com o extrato."]
-        : closing.ok
-          ? [IconAlertTriangle, "text-warning", "Nada pendente, mas o saldo não fecha com o do extrato."]
-          : [IconInfoCircle, "text-muted-foreground", "Nada pendente neste período."];
+      : missing
+        ? [IconInfoCircle, "text-muted-foreground", "Nenhuma linha do extrato neste período."]
+        : closes
+          ? [IconCircleCheck, "text-success", "O período fecha com o extrato."]
+          : closing.ok
+            ? [IconAlertTriangle, "text-warning", "Nada pendente, mas o saldo não fecha com o do extrato."]
+            : [IconInfoCircle, "text-muted-foreground", "Nada pendente neste período."];
   return (
     <section
       aria-label="Situação do período"
-      className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 surface px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 surface px-4 py-3"
     >
       <div className="grid min-w-0 gap-1">
         <p className="m-0 flex items-start gap-2 text-base font-semibold text-pretty">
-          <Icon className={cn("size-5 shrink-0", tone)} aria-hidden /> {headline}
+          <Icon className={cn("mt-0.5 size-5 shrink-0", tone)} aria-hidden /> {headline}
         </p>
-        <div className="grid justify-items-start gap-1.5 pl-7 text-sm text-pretty text-muted-foreground">
-          {hasImports && !closing.ok && <p className="m-0">Ainda não dá para conferir o saldo. {closing.reason}</p>}
+        <div className="grid justify-items-start gap-1.5 pl-7 text-sm text-pretty text-muted-foreground empty:hidden">
+          {missing && <p className="m-0">Se o banco já fechou estes dias, use Importar extrato, no alto da tela.</p>}
+          {hasImports && !missing && !closing.ok && (
+            <p className="m-0">Ainda não dá para conferir o saldo. {closing.reason}</p>
+          )}
           {!hasImports && <p className="m-0">Use Importar extrato, no alto da tela, para trazer o OFX da conta.</p>}
           {elsewhere && (
             <Link
@@ -105,7 +115,7 @@ export function PeriodStatus({
               <IconArrowRight className="size-3.5" aria-hidden />
             </Link>
           )}
-          {hasImports && !closing.ok && closing.missing === "inicial" && (
+          {hasImports && !missing && !closing.ok && closing.missing === "inicial" && (
             <Link href={ACCOUNTS_HREF} className={buttonVariants({ variant: "outline", size: "sm" })}>
               Cadastrar o saldo inicial da conta
             </Link>

@@ -205,7 +205,7 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
     const review = page.getByRole("region", { name: "2. Conferência" });
     await expect(review).toContainText(/\d+ novas/);
     await review.getByRole("button", { name: /^Importar \d+ linhas$/ }).click();
-    await expect(page).toHaveURL(/\/financeiro\/extrato\/conciliar\?/);
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?/);
     await expect(page).toHaveURL(/de=2026-10-01/);
   });
 
@@ -231,7 +231,7 @@ test("importar OFX, criar lançamento pela conciliação, filtrar Conciliado e d
     await split.getByLabel(/^Valor/).fill("1500,00");
     await page.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(page.getByText("Lançamento criado e conciliado.")).toBeVisible();
-    await expect(page).toHaveURL(/\/financeiro\/extrato\/conciliar\?/);
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?/);
     await page.getByRole("button", { name: /^Resolvidas/ }).click();
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   });

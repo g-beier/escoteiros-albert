@@ -101,8 +101,10 @@ export function LineList({
               onClick={() => onOpen(line.id)}
               className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pr-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-              <span className="w-18 shrink-0 num text-xs text-muted-foreground">
-                {dateBR(line.date)}
+              <span className="w-10 shrink-0 num text-xs text-muted-foreground md:w-18">
+                {dateBR(line.date).slice(0, 5)}
+                {/* no celular o ano, que já está no período, dá lugar ao nome */}
+                <span className="max-md:hidden">{dateBR(line.date).slice(5)}</span>
                 {line.time && <span className="block">{timeBR(line.time)}</span>}
               </span>
               <span className="min-w-0 flex-1">

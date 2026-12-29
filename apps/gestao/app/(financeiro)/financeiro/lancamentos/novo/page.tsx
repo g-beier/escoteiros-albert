@@ -105,7 +105,7 @@ export default async function NewEntryPage({
           crumbs={
             line
               ? [
-                  { label: "Extrato", href: "/financeiro/extrato/conciliar" },
+                  { label: "Extrato", href: "/financeiro/extrato" },
                   { label: "Conciliar", href: backHref },
                   { label: "Novo lançamento" },
                 ]

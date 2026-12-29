@@ -269,5 +269,5 @@ export function reconciliationHref(accountId: string, from?: string, to?: string
   const params = new URLSearchParams({ conta: accountId });
   if (from) params.set("de", from);
   if (to) params.set("ate", to);
-  return `/financeiro/extrato/conciliar?${params.toString()}`;
+  return `/financeiro/extrato?${params.toString()}`;
 }

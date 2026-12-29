@@ -87,7 +87,7 @@ test("conciliar-o-mes: conferência, sugestões e vínculo", async ({ signIn }) 
     sources: RECONCILE,
   });
   await page.setViewportSize({ width: 1200, height: 1200 });
-  await page.goto("/financeiro/extrato/conciliar");
+  await page.goto("/financeiro/extrato");
   await page.getByRole("checkbox", { name: "Selecionar linha do extrato TARIFA MENSAL" }).waitFor();
   await shoot(page, "financeiro/extrato-conciliar", {
     around: [

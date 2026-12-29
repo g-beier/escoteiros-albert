@@ -4,20 +4,34 @@ import { useRouter } from "next/navigation";
 import { OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { FilterBar, FilterField } from "@geas/ui/components/filter-bar";
 import { MonthPicker } from "@/components/shell/month-picker";
+import { useToday } from "@/components/shell/use-today";
 import { useLineView } from "./use-line-view";
 import { isWholeMonth, reconciliationHref, shiftMonth } from "@/lib/finance/reconciliation";
 
 /**
  * Período da conciliação no cabeçalho (`de`, `ate` na URL), o mesmo seletor de mês das outras telas: o ritual é
- * mensal, então escolhe-se um mês; "Outro período" (De/Até) fica embaixo, no mesmo popover.
+ * mensal, então escolhe-se um mês; "Outro período" (De/Até) fica embaixo, no mesmo popover. Não há extrato do futuro:
+ * o seletor vai até hoje.
  */
-export function ReconciliationPeriod({ accountId, from, to }: { accountId: string; from: string; to: string }) {
+export function ReconciliationPeriod({
+  accountId,
+  from,
+  to,
+  today: serverToday,
+}: {
+  accountId: string;
+  from: string;
+  to: string;
+  today: string;
+}) {
+  const today = useToday(serverToday);
   const router = useRouter();
   const [mostrar] = useLineView();
   const whole = isWholeMonth({ from, to });
   return (
     <MonthPicker
       month={whole ? from : null}
+      max={today}
       href={(month) => {
         const period = shiftMonth({ from: month }, 0);
         return reconciliationHref({ conta: accountId, de: period.from, ate: period.to, mostrar });

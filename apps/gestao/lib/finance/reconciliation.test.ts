@@ -10,6 +10,7 @@ import {
   monthLabel,
   monthOf,
   monthStrip,
+  monthWindow,
   nextOpenLine,
   parseLineView,
   reconciliationHref,
@@ -162,10 +163,10 @@ describe("safeReconciliationHref", () => {
   it("keeps only known, valid params", () => {
     const id = "123e4567-e89b-12d3-a456-426614174000";
     expect(safeReconciliationHref(`?conta=${id}&de=2026-05-01&ate=2026-05-31&x=1`)).toBe(
-      `/financeiro/extrato/conciliar?conta=${id}&de=2026-05-01&ate=2026-05-31`,
+      `/financeiro/extrato?conta=${id}&de=2026-05-01&ate=2026-05-31`,
     );
-    expect(safeReconciliationHref("conta=https://mal.com")).toBe("/financeiro/extrato/conciliar");
-    expect(safeReconciliationHref(undefined)).toBe("/financeiro/extrato/conciliar");
+    expect(safeReconciliationHref("conta=https://mal.com")).toBe("/financeiro/extrato");
+    expect(safeReconciliationHref(undefined)).toBe("/financeiro/extrato");
   });
 });
 
@@ -345,13 +346,24 @@ describe("painel da linha", () => {
 
 describe("faixa de meses e filtro", () => {
   it("mostra seis meses, atravessando o ano, com o que falta em cada um", () => {
-    const strip = monthStrip({ from: "2027-01-01", to: "2027-01-31" }, [{ month: "2026-12", lines: 9, open: 2 }]);
+    const strip = monthStrip(
+      { from: "2027-01-01", to: "2027-01-31" },
+      [{ month: "2026-12", lines: 9, open: 2 }],
+      "2027-02-01",
+    );
     expect(strip.map((m) => m.month)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
     expect(strip[3]).toMatchObject({ from: "2026-12-01", to: "2026-12-31", lines: 9, open: 2, current: false });
     expect(strip[4]).toMatchObject({ lines: 0, open: 0, current: true });
   });
+  it("não oferece mês que ainda não chegou: a faixa termina no mês atual", () => {
+    const january = { from: "2027-01-01", to: "2027-01-31" };
+    const strip = monthStrip(january, [], "2027-01-31");
+    expect(strip.map((m) => m.month)).toEqual(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"]);
+    expect(monthWindow(january, "2027-01-31")).toEqual({ from: "2026-08-01", to: "2027-01-31" });
+    expect(monthWindow(january, "2027-02-01")).toEqual({ from: "2026-09-01", to: "2027-02-28" });
+  });
   it("um período livre não marca mês nenhum", () => {
-    expect(monthStrip({ from: "2027-01-05", to: "2027-02-10" }, []).some((m) => m.current)).toBe(false);
+    expect(monthStrip({ from: "2027-01-05", to: "2027-02-10" }, [], "2027-03-01").some((m) => m.current)).toBe(false);
   });
   it("só leva para a URL o filtro diferente do padrão", () => {
     expect(parseLineView("outra")).toBe("pendentes");

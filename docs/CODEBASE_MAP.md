@@ -139,7 +139,7 @@ No `app/layout.tsx`. Three root layouts, each `RootHtml module=...` (`components
 | `/financeiro/lancamentos/realizado` | `…/realizado/page.tsx` | `pageSession` | category × month |
 | `/financeiro/lancamentos/novo`, `/[id]` | `…/context.ts` `loadEntryContext` | `pageMember`; `notFound()` for non-editors on novo | `?linha=` prefill from OFX line; `?voltar=` back link |
 | `/financeiro/lancamentos/[id]/anexos/[anexoId]` | route.ts | `memberOrError` | 303 to signed URL |
-| `/financeiro/extrato/{conciliar,importar}` | `fin/extrato/*` | `pageSession` | reconciliation board; OFX import |
+| `/financeiro/extrato`, `/financeiro/extrato/importar` | `fin/extrato/*` | `pageSession` | reconciliation board; OFX import |
 | `/financeiro/mensalidades/{controle,devedores}` | `fin/mensalidades/*` | `pageSession` | fee grid; debts |
 | `/financeiro/configuracoes/[aba]` | contas, rubricas, formas, perfis, mensalidades | `pageMember`, `notFound()` if not editor | |
 | `/financeiro/exportar/{fluxo,realizado,contabil}` | route.ts | `exportContext()` = any member | XLSX/CSV; contábil 422 without `ledger_code` |
@@ -277,7 +277,7 @@ Client → `prepareAttachmentUpload` (signed upload URL, path `<group>/<entry>/<
 
 ### OFX import → reconciliation
 
-Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `previewStatementImport` (`preview_statement_lines`: new / imported / suspect / orphan) → `importStatementLines` (`import_statement_lines`, dedup by fingerprint) → `/financeiro/extrato/conciliar` board (exact / near suggestions in `lib/finance/reconciliation.ts`) → `link_reconciliation` (1:1, 1:N, N:1; never N:M).
+Browser reads the file (`decodeBytes` → `readOfx` → `applyOfxProfile`) → `previewStatementImport` (`preview_statement_lines`: new / imported / suspect / orphan) → `importStatementLines` (`import_statement_lines`, dedup by fingerprint) → `/financeiro/extrato` board (exact / near suggestions in `lib/finance/reconciliation.ts`) → `link_reconciliation` (1:1, 1:N, N:1; never N:M).
 
 ### Transparency → public site
 

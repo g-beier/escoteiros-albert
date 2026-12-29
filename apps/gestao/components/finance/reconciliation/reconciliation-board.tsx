@@ -15,7 +15,7 @@ import {
   unlinkReconciliation,
   unlinkReconciliations,
   type ReconciliationResult,
-} from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
+} from "@/app/(financeiro)/financeiro/extrato/actions";
 import { Alert, AlertDescription } from "@geas/ui/components/alert";
 import { Button } from "@geas/ui/components/button";
 import { EmptyState } from "@geas/ui/components/empty-state";
@@ -239,6 +239,7 @@ export function ReconciliationBoard({ data }: { data: BoardData }) {
       <PeriodStatus
         accountName={data.accountName}
         hasImports={data.hasImports}
+        lines={data.lines.length}
         pending={open.length}
         closing={data.closing}
         elsewhere={data.elsewhere}

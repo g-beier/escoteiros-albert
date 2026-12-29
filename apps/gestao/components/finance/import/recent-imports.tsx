@@ -31,7 +31,7 @@ export function RecentImports({
     <SectionCard aria-labelledby="recent-imports-title">
       <SectionHeader title="Importações recentes" titleId="recent-imports-title" description={accountName} />
       {error && (
-        <p className="m-0 px-5 py-3 text-xs text-destructive">Não foi possível carregar as importações: {error}</p>
+        <p className="m-0 px-4 py-3 text-xs text-destructive">Não foi possível carregar as importações: {error}</p>
       )}
       {!error && rows.length === 0 && <EmptyState title="Nenhum extrato importado nesta conta." />}
       {rows.length > 0 && (
@@ -66,7 +66,7 @@ export function RecentImports({
                 <TableCell className="text-right num">{row.duplicate_count}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <Link
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="mr-3 text-primary underline-offset-4 hover:underline"
                     href={reconciliationHref(accountId, row.period_from, row.period_to)}
                   >
                     Conciliar

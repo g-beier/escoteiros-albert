@@ -9,12 +9,12 @@ import {
   saveImportProfile,
   type ImportProfile,
 } from "@/app/(financeiro)/financeiro/extrato/importar/actions";
-import { ignoreStatementLines } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
+import { ignoreStatementLines } from "@/app/(financeiro)/financeiro/extrato/actions";
 import type { ImportPreview } from "@/lib/finance/import-schema";
 import { dateBR, money } from "@/lib/format";
 import { ImportReview } from "@/components/finance/import/import-review";
 import { BalanceChecks } from "@/components/finance/import/opening-balance-check";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import { IconChevronRight, IconAlertTriangle } from "@tabler/icons-react";
 import { IgnoreList, KindPrefixes } from "@/components/finance/import/profile-options";
 import { OptionSelect } from "@geas/ui/components/option-controls";
 import { SectionCard, SectionHeader } from "@geas/ui/components/section-card";
@@ -273,7 +273,7 @@ export function StatementImporter({
           titleId="import-file-title"
           description="Escolha a conta do banco deste extrato. Nada é gravado até você confirmar."
         />
-        <div className="grid items-start gap-3 p-5 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+        <div className="grid items-start gap-3 p-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
           <div className="grid gap-1.5">
             <Label htmlFor="import-account">Conta</Label>
             <OptionSelect
@@ -332,7 +332,7 @@ export function StatementImporter({
             titleId="import-review-title"
             description="Confira o que vai entrar. As linhas entram abertas, para conciliar depois; as já importadas são puladas."
           />
-          <div className="grid gap-5 p-5">
+          <div className="grid gap-5 p-4">
             <div className="grid gap-1 text-sm">
               <p className="m-0 text-pretty">
                 <strong className="num">{statement.lines.length}</strong> {lineWord(statement.lines.length)}
@@ -398,14 +398,15 @@ export function StatementImporter({
                     : "linhas já importadas não vieram neste arquivo"}
                 </h3>
                 <p className="m-0 text-pretty text-muted-foreground">
-                  Estão no período do arquivo, mas o banco não as mandou desta vez (por exemplo, um movimento que estava
-                  pendente num extrato parcial). Continuam como estão, a não ser que você escolha ignorá-las.
+                  {checked.orphans.length === 1
+                    ? "Está no período do arquivo, mas o banco não a mandou desta vez (por exemplo, um movimento que estava pendente num extrato parcial). Continua como está, a não ser que você escolha ignorá-la."
+                    : "Estão no período do arquivo, mas o banco não as mandou desta vez (por exemplo, movimentos que estavam pendentes num extrato parcial). Continuam como estão, a não ser que você escolha ignorá-las."}
                 </p>
-                <ul className="m-0 grid gap-1 pl-4">
+                <ul className="m-0 grid list-none gap-1 p-0">
                   {checked.orphans.map((orphan) => (
                     <li key={orphan.id}>
                       <span className="num">{dateBR(orphan.date)}</span> {orphan.description}{" "}
-                      <span className="num">{money(orphan.amountCents / 100)}</span>
+                      <span className="num whitespace-nowrap">{money(orphan.amountCents / 100)}</span>
                       {orphan.status === "conciliada" && (
                         <strong className="text-warning"> (já conciliada com um lançamento: confira)</strong>
                       )}
@@ -424,11 +425,17 @@ export function StatementImporter({
             )}
 
             <details className="group text-xs">
-              <summary className="cursor-pointer font-semibold">
-                Ajustes de leitura
-                <span className="font-normal text-muted-foreground">
-                  {profile ? ` · perfil “${profile.name}”` : " · arquivo novo, ajustes sugeridos"}
-                  {profile && changed ? " (alterados)" : ""}
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold [&::-webkit-details-marker]:hidden">
+                <IconChevronRight
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                  aria-hidden
+                />
+                <span>
+                  Ajustes de leitura
+                  <span className="font-normal text-muted-foreground">
+                    {profile ? ` · perfil “${profile.name}”` : " · arquivo novo, ajustes sugeridos"}
+                    {profile && changed ? " (alterados)" : ""}
+                  </span>
                 </span>
               </summary>
               <div className="mt-3 grid gap-5 rounded-md bg-muted/40 p-3">
@@ -465,7 +472,7 @@ export function StatementImporter({
 
           <div
             data-sticky-footer
-            className="sticky bottom-0 z-20 grid gap-3 border-t bg-card px-5 py-3 sm:flex sm:items-center sm:justify-between"
+            className="sticky bottom-0 z-20 grid gap-3 border-t bg-card px-4 py-3 sm:flex sm:items-center sm:justify-between"
           >
             <div className="grid min-w-0 gap-1 text-xs">
               {account && checked ? (

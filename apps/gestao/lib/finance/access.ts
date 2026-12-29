@@ -24,7 +24,7 @@ export function financeSections({ can }: FinanceViewer): { section: FinanceSecti
         ? "/financeiro/lancamentos/movimentacoes"
         : can("financeiro:ver-resumo") && "/financeiro/lancamentos/realizado",
     },
-    { section: "extrato", label: "Extrato", href: can("extrato:conciliar") && "/financeiro/extrato/conciliar" },
+    { section: "extrato", label: "Extrato", href: can("extrato:conciliar") && "/financeiro/extrato" },
     {
       section: "mensalidades",
       label: can("mensalidades:ver") ? "Mensalidades" : "Devedores",

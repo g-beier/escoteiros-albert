@@ -356,13 +356,21 @@ export function shiftMonth(period: { from: string }, delta: number) {
 export type MonthCount = { month: string; lines: number; open: number };
 export type MonthStatus = MonthCount & { label: string; from: string; to: string; current: boolean };
 
-/** Faixa de meses da conciliação: os quatro anteriores ao período, ele e o seguinte. */
-export function monthWindow(period: { from: string }) {
-  return { from: shiftMonth(period, -4).from, to: shiftMonth(period, 1).to };
+/**
+ * Faixa de seis meses da conciliação, em distância do período: vai até o mês seguinte a ele, mas nunca oferece um mês
+ * que ainda não chegou (não há extrato do futuro).
+ */
+function stripDeltas(period: { from: string }, today: string) {
+  const last = shiftMonth(period, 1).from <= today ? 1 : 0;
+  return [-5, -4, -3, -2, -1, 0].map((delta) => delta + last);
 }
-export function monthStrip(period: { from: string; to: string }, counts: MonthCount[]): MonthStatus[] {
+export function monthWindow(period: { from: string }, today: string) {
+  const deltas = stripDeltas(period, today);
+  return { from: shiftMonth(period, deltas[0]).from, to: shiftMonth(period, deltas.at(-1)!).to };
+}
+export function monthStrip(period: { from: string; to: string }, counts: MonthCount[], today: string): MonthStatus[] {
   const byMonth = new Map(counts.map((c) => [c.month, c]));
-  return [-4, -3, -2, -1, 0, 1].map((delta) => {
+  return stripDeltas(period, today).map((delta) => {
     const month = shiftMonth(period, delta);
     const key = month.from.slice(0, 7);
     return {
@@ -403,7 +411,7 @@ export function reconciliationHref(params: { conta?: string; de?: string; ate?: 
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value && value !== "pendentes") query.set(key, value);
   const text = query.toString();
-  return text ? `/financeiro/extrato/conciliar?${text}` : "/financeiro/extrato/conciliar";
+  return text ? `/financeiro/extrato?${text}` : "/financeiro/extrato";
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

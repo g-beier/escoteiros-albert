@@ -1,6 +1,6 @@
 # Plano: contas bancárias, importação de extrato e conciliação
 
-Status: fases 1 a 3 implementadas (2026-11-11): contas (`011`), importação no banco (`012`) e conciliação (`013`, `/extrato/conciliar`). Vínculo N:M ainda é recusado.
+Status: fases 1 a 3 implementadas (2026-11-11): contas (`011`), importação no banco (`012`) e conciliação (`013`, `/extrato`). Vínculo N:M ainda é recusado.
 
 **Atualização (2026-11-11, `014`): a importação passou a ser só OFX.** Ver a seção [Importação OFX](#importação-ofx-desde-014) e o glossário em [`modelo.md`](modelo.md). As seções sobre perfis CSV abaixo descrevem o desenho original, que não será retomado.
 
@@ -159,7 +159,7 @@ Conteúdo do perfil (`settings`):
 
 O FITID não é único (o Itaú reaproveita `data + sequência`), nem combinado com a conta. Mesmo assim, é o que liga a movimentação do banco ao que foi discriminado: as visões `ledger_entry_rows` e `entry_split_rows` expõem `external_ids` (FITIDs das linhas vinculadas), e a lista de lançamentos mostra a coluna **ID OFX** nas duas visões. Clicar no ID filtra por `?ofx=<FITID>` e traz o lançamento, todos os seus rateios e, numa linha 1:N, os outros lançamentos pagos por ela. A busca também encontra o ID; os detalhes do lançamento mostram as linhas do extrato vinculadas; as exportações levam a coluna ID OFX.
 
-## Tela de conciliação (`/extrato/conciliar`)
+## Tela de conciliação (`/extrato`)
 
 Objetivo: cruzar o que **já foi lançado à mão** com o que **veio do banco**, para que o mesmo movimento não exista duas vezes. Ao confirmar uma importação, o usuário cai direto nesta tela, filtrada pela conta e pelo período do arquivo. Também é acessível pelo menu, por conta e mês.
 

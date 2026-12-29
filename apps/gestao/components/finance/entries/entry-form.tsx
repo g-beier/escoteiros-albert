@@ -9,7 +9,7 @@ import type { FieldIds } from "@geas/ui/lib/field-error";
 import { showActionError } from "@geas/ui/lib/use-action-toast";
 import { IconArrowDownLeft, IconArrowUpRight, IconCash, IconPlus, IconReceipt2, IconTrash } from "@tabler/icons-react";
 import { createDebtLines, createEntry, deleteEntry, updateEntry } from "@/app/actions";
-import { createEntryFromStatementLine } from "@/app/(financeiro)/financeiro/extrato/conciliar/actions";
+import { createEntryFromStatementLine } from "@/app/(financeiro)/financeiro/extrato/actions";
 import { readLastList, type ListScope } from "@/components/shell/last-list";
 import { OptionCombobox, OptionSelect, type Option } from "@geas/ui/components/option-controls";
 import { Button } from "@geas/ui/components/button";

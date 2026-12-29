@@ -223,7 +223,7 @@
   "financeiro/extrato-conciliar.webp": {
     "width": 1200,
     "height": 680,
-    "hash": "a3b53dad8c",
+    "hash": "ed7400e270",
     "sources": [
       "components/finance/reconciliation/",
       "components/finance/import/"
@@ -231,8 +231,8 @@
   },
   "financeiro/extrato-conferencia.webp": {
     "width": 992,
-    "height": 550,
-    "hash": "2f734b7605",
+    "height": 558,
+    "hash": "c45adca666",
     "sources": [
       "components/finance/reconciliation/",
       "components/finance/import/"

@@ -19,11 +19,13 @@ export type FreePeriod = { from: string; to: string; onApply: (from: string, to:
  * Seletor de mês do cabeçalho (o primeiro das ações, como o de ano): parece um select ("Mês [Março de 2027 ⇅]") e
  * abre o ano com ‹ › e os doze meses. `available` limita os meses que levam a algum lugar (os outros ficam apagados);
  * sem ele, todos valem e o ano anda livre. Com `period`, embaixo vem "Outro período" com De e Até; um período que não
- * é um mês inteiro chega como `month = null` e o botão mostra as datas.
+ * é um mês inteiro chega como `month = null` e o botão mostra as datas. `max` (`AAAA-MM-DD`, em geral hoje) apaga os
+ * meses e as datas depois dele.
  */
 export function MonthPicker({
   month,
   available,
+  max,
   href,
   period,
   subject = "Mês",
@@ -32,6 +34,8 @@ export function MonthPicker({
   /** `AAAA-MM-01`, ou null quando o período escolhido não é um mês inteiro. */
   month: string | null;
   available?: string[];
+  /** Último dia que se pode escolher. */
+  max?: string;
   href: (month: string) => string;
   period?: FreePeriod;
   /** O que o mês escolhe, para o leitor de tela ("Mês de acompanhamento"). */
@@ -48,9 +52,13 @@ export function MonthPicker({
   const enabled = available ? new Set([...available, ...(month ? [month] : [])]) : null;
   const years = enabled ? [...new Set(Array.from(enabled, (value) => value.slice(0, 4)))].sort() : null;
   const step = (delta: number) => {
-    if (!years) return String(Number(year) + delta);
+    if (!years) {
+      const target = String(Number(year) + delta);
+      return delta > 0 && max && target > max.slice(0, 4) ? undefined : target;
+    }
     return years[years.indexOf(year) + delta];
   };
+  const future = (value: string) => Boolean(max && value > max && value !== month);
   const previous = step(-1);
   const next = step(1);
   const text = month ? monthTitle(month) : period ? `${dateBR(period.from)} – ${dateBR(period.to)}` : "";
@@ -84,21 +92,27 @@ export function MonthPicker({
               size="icon"
               aria-label="Ano anterior"
               disabled={!previous}
-              onClick={() => setYear(previous)}
+              onClick={() => previous && setYear(previous)}
             >
               <IconChevronLeft aria-hidden />
             </Button>
             <span className="text-center num text-sm font-medium" aria-live="polite">
               {year}
             </span>
-            <Button variant="ghost" size="icon" aria-label="Próximo ano" disabled={!next} onClick={() => setYear(next)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Próximo ano"
+              disabled={!next}
+              onClick={() => next && setYear(next)}
+            >
               <IconChevronRight aria-hidden />
             </Button>
           </div>
           <div className="grid grid-cols-3 gap-1">
             {monthRange(`${year}-01-01`, `${year}-12-01`).map((value) => {
               const label = monthName(value).slice(0, 3);
-              return !enabled || enabled.has(value) ? (
+              return (!enabled || enabled.has(value)) && !future(value) ? (
                 <Link
                   key={value}
                   ref={value === month ? selectedMonth : undefined}
@@ -117,7 +131,7 @@ export function MonthPicker({
                   variant="ghost"
                   size="lg"
                   className="text-muted-foreground disabled:opacity-60"
-                  aria-label={`${monthTitle(value)}, ${emptyLabel}`}
+                  aria-label={`${monthTitle(value)}, ${future(value) ? "ainda não chegou" : emptyLabel}`}
                   disabled
                 >
                   {label}
@@ -125,7 +139,7 @@ export function MonthPicker({
               );
             })}
           </div>
-          {period && <FreePeriodForm period={period} onDone={() => setOpen(false)} />}
+          {period && <FreePeriodForm period={period} max={max} onDone={() => setOpen(false)} />}
         </PopoverContent>
       </Popover>
     </div>
@@ -135,17 +149,24 @@ export function MonthPicker({
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** "Outro período": De e Até, aplicados com o botão ou Enter. */
-function FreePeriodForm({ period, onDone }: { period: FreePeriod; onDone: () => void }) {
+function FreePeriodForm({ period, max, onDone }: { period: FreePeriod; max?: string; onDone: () => void }) {
   const [from, setFrom] = useState(period.from);
-  const [to, setTo] = useState(period.to);
+  const [to, setTo] = useState(max && period.to > max && period.from <= max ? max : period.to);
   const complete = DATE.test(from) && DATE.test(to);
-  const reversed = complete && from > to;
+  const problem = !complete
+    ? null
+    : from > to
+      ? "A data inicial é depois da final."
+      : max && to > max
+        ? `Escolha datas até ${dateBR(max)}.`
+        : null;
   return (
     <form
       className="grid gap-2 border-t pt-2.5"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!complete || reversed) return;
+        if (!complete || problem) return;
         period.onApply(from, to);
         onDone();
       }}
@@ -160,6 +181,7 @@ function FreePeriodForm({ period, onDone }: { period: FreePeriod; onDone: () => 
           type="date"
           className="num"
           value={from}
+          max={max}
           onChange={(event) => setFrom(event.target.value)}
           required
         />
@@ -171,16 +193,17 @@ function FreePeriodForm({ period, onDone }: { period: FreePeriod; onDone: () => 
           type="date"
           className="num"
           value={to}
+          max={max}
           onChange={(event) => setTo(event.target.value)}
           required
         />
       </div>
-      {reversed && (
+      {problem && (
         <p role="alert" className="m-0 text-xs text-destructive">
-          A data inicial é depois da final.
+          {problem}
         </p>
       )}
-      <Button type="submit" variant="outline" disabled={!complete || reversed}>
+      <Button type="submit" variant="outline" disabled={!complete || Boolean(problem)}>
         Ver este período
       </Button>
     </form>

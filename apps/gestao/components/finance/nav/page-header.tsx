@@ -3,6 +3,7 @@ import { IconHelpCircle, IconUpload } from "@tabler/icons-react";
 import { PageHeader as SharedPageHeader, SectionTabs, type Crumb, type Tab } from "@geas/ui";
 import { buttonVariants } from "@geas/ui/components/button";
 import { Link } from "@geas/ui/components/link";
+import { reconciliationHref } from "@/lib/finance/reconciliation";
 import { SETTINGS_LABELS, permittedSettings, type FinanceViewer, type SettingsTab } from "@/lib/finance/access";
 
 export { PageBody, SectionTabs } from "@geas/ui";
@@ -35,7 +36,7 @@ export function EntryViewTabs({ current, hrefs }: { current: EntryView; hrefs?: 
 /** "Como funciona?" do Extrato: o guia de importar e conciliar o mês (`content/ajuda/financeiro/conciliar-o-mes.md`). */
 export function HowItWorks() {
   return (
-    <Link href="/ajuda/financeiro/conciliar-o-mes" className={buttonVariants({ variant: "outline", size: "sm" })}>
+    <Link href="/ajuda/financeiro/conciliar-o-mes" className={buttonVariants({ variant: "outline" })}>
       <IconHelpCircle data-icon="inline-start" aria-hidden /> Como funciona?
     </Link>
   );
@@ -48,7 +49,7 @@ export const importHref = (accountId?: string) =>
 /** Importar é um passo da conciliação, não uma visão ao lado dela: botão no cabeçalho, sem aba. */
 export function ImportButton({ accountId }: { accountId: string }) {
   return (
-    <Link href={importHref(accountId)} className={buttonVariants({ size: "sm" })}>
+    <Link href={importHref(accountId)} className={buttonVariants()}>
       <IconUpload data-icon="inline-start" aria-hidden /> Importar extrato
     </Link>
   );
@@ -85,12 +86,11 @@ export function settingsCrumbs(current: SettingsTab): Crumb[] {
   return [{ label: "Configurações", href: "/financeiro/configuracoes" }, { label: SETTINGS_LABELS[current] }];
 }
 
-/** Caminho das telas do Extrato: Início › Extrato, e Importar dentro dele (volta para a mesma conta). */
-export function extratoCrumbs(current: "conciliar" | "importar", accountId?: string): Crumb[] {
-  if (current === "conciliar") return [{ label: "Extrato" }];
-  const query = accountId ? `?conta=${encodeURIComponent(accountId)}` : "";
-  return [{ label: "Extrato", href: `/financeiro/extrato/conciliar${query}` }, { label: "Importar" }];
-}
+/** Caminho da importação: Início › Extrato › Importar (volta para a mesma conta). */
+export const importCrumbs = (accountId?: string): Crumb[] => [
+  { label: "Extrato", href: reconciliationHref({ conta: accountId }) },
+  { label: "Importar" },
+];
 
 /** Configurações: só as abas que a pessoa pode mudar. Associados e seções são do módulo Associados. */
 export function SettingsTabs({ current, member }: { current: SettingsTab; member: FinanceViewer }) {

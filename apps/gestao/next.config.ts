@@ -51,6 +51,8 @@ const nextConfig: NextConfig = {
       { source: "/acoes/presenca", destination: "/presenca", permanent: true },
       { source: "/acoes/espacos", destination: "/espacos", permanent: true },
       { source: "/acoes/configuracoes/espacos", destination: "/espacos/configuracao", permanent: true },
+      // conciliar é a própria tela do Extrato; importar é um passo dela
+      { source: "/financeiro/extrato/conciliar", destination: "/financeiro/extrato", permanent: true },
       // a tela Comprovantes e a aba dela nas Configurações se chamavam "recibos" na URL
       { source: "/financeiro/recibos/:path*", destination: "/financeiro/comprovantes/:path*", permanent: true },
       {

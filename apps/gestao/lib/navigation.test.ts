@@ -46,8 +46,16 @@ describe("moduleMenus", () => {
     expect(subs("mensalidades:ver", "dividas:ver")).toBe(2);
   });
 
+  it("Extrato é uma tela só, sem abas no Menu", () => {
+    const area = moduleMenus(viewer("financeiro:ver-resumo", "extrato:conciliar"))[0].areas.find(
+      ({ label }) => label === "Extrato",
+    );
+    expect(area).toMatchObject({ href: "/financeiro/extrato", subs: [] });
+  });
+
   it.each([
     ["/financeiro", "Financeiro › Resumo"],
+    ["/financeiro/extrato/importar", "Financeiro › Extrato"],
     ["/financeiro/lancamentos/abc", "Financeiro › Lançamentos"],
     ["/financeiro/configuracoes/contas", "Financeiro › Configurações"],
     ["/associados", "Associados › Associados"],
