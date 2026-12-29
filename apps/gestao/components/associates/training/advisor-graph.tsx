@@ -14,6 +14,7 @@ import { Toggle } from "@geas/ui/components/toggle";
 import { NO_COLOR } from "@geas/ui/lib/fill-colors";
 import { upperCaseName } from "@geas/ui/lib/text";
 import { cn } from "@geas/ui/lib/utils";
+import { branchLabels } from "@/lib/associates/model";
 import { matchesQuery } from "@/lib/associates/list";
 import {
   inPlan,
@@ -21,6 +22,7 @@ import {
   lacksAdvisor,
   levelTag,
   LINE_CHOICES,
+  LINE_LABELS,
   lineKey,
   lineLabel,
   needName,
@@ -35,6 +37,7 @@ import {
   advisorNetwork,
   arrangeNetwork,
   graphRadius,
+  networkCores,
   peopleByLevel,
   type GraphNode,
   type GraphPerson,
@@ -50,6 +53,8 @@ const subscribeNarrow = (onChange: () => void) => {
   return () => media.removeEventListener("change", onChange);
 };
 const LABEL_SIZE = 13.5;
+/** Passar o mouse por cima não acende ninguém; parar, sim. */
+const HOVER_DELAY = 150;
 
 type Controls = {
   zoomBy: (factor: number) => void;
@@ -107,6 +112,13 @@ export function AdvisorGraph({
   const people = useMemo(() => new Map(network.people.map((p) => [p.id, p])), [network]);
   const [selectedId, choose] = useSelected(narrow);
   const [hovered, setHovered] = useState<string | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  // entrar e sair usam o mesmo atraso: ir de uma pessoa a outra troca o destaque sem apagar no caminho
+  const hover = (id: string | null) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHovered(id), HOVER_DELAY);
+  };
   const lineFilter = useSearchParams().get("linha");
   const [query, setQuery] = useState("");
   const [summary, setSummary] = useState(false);
@@ -266,9 +278,18 @@ export function AdvisorGraph({
     : [];
   const levelCount = levels.reduce((sum, level) => sum + level.people.length, 0);
   const without = network.people.filter((p) => lacksAdvisor(p.issues));
-  const warned = network.people.filter((p) => p.issues.length > 0 && !lacksAdvisor(p.issues));
+  const warned = network.people.filter((p) => p.issues.some((issue) => issue !== "sem_apf"));
+  const circle = useMemo(() => networkCores(network).some((core) => core.length > 1), [network]);
+  const status = searched
+    ? lit?.size
+      ? `${lit.size} ${lit.size === 1 ? "encontrado" : "encontrados"}`
+      : "Nenhum adulto encontrado"
+    : line
+      ? `${line.branch ? branchLabels[line.branch] : LINE_LABELS[line.line]}: ${levelCount}`
+      : `${without.length} sem APF, ${warned.length} com aviso`;
   const pick = (id: string | null) => {
     setSummary(false);
+    clearTimeout(hoverTimer.current);
     setHovered(null);
     choose(id);
   };
@@ -334,11 +355,7 @@ export function AdvisorGraph({
               aria-expanded={summary}
               onClick={() => setSummary(true)}
             >
-              {searched && lit?.size === 0
-                ? "Nenhum adulto encontrado"
-                : line
-                  ? `${levelCount} em ${refTag(line)}`
-                  : `${without.length} sem APF, ${warned.length} com aviso`}
+              {status}
             </Button>
           )}
           <span className="flex gap-1 max-md:ml-auto">
@@ -403,7 +420,7 @@ export function AdvisorGraph({
                 faded={lit !== null && !lit.has(person.id)}
                 selected={person.id === selectedId}
                 onToggle={() => toggle(person.id)}
-                onHover={setHovered}
+                onHover={hover}
               />
             ))}
           </g>
@@ -430,15 +447,19 @@ export function AdvisorGraph({
             <div className="grid gap-4 md:max-lg:grid-cols-2">
               <div className="flex items-start gap-2 md:max-lg:col-span-2">
                 <p className="m-0 flex-1 text-muted-foreground">
-                  {matches?.length === 0
-                    ? "Nenhum adulto com estes filtros. Mude ou limpe os filtros para ver os demais."
-                    : line
-                      ? `${lineLabel(line)}: ${levelCount === 1 ? "1 adulto" : `${levelCount} adultos`}`
-                      : "Escolha uma pessoa para ver o plano dela. As setas vão do APF para o assessorando. Quanto maior a bolinha, mais assessorandos."}
+                  {searched
+                    ? status
+                    : matches?.length === 0
+                      ? "Nenhum adulto com estes filtros. Mude ou limpe os filtros para ver os demais."
+                      : line
+                        ? `${lineLabel(line)}: ${levelCount === 1 ? "1 adulto" : `${levelCount} adultos`}`
+                        : "Escolha uma pessoa para ver o plano dela."}
                 </p>
                 <CloseButton className="md:hidden" onClick={closeSheet} />
               </div>
-              {line ? (
+              {searched ? (
+                <Chips people={network.people.filter((p) => lit?.has(p.id))} onPick={pick} />
+              ) : line ? (
                 levels.map((level) => (
                   <Block key={level.situation} title={`${level.situation} (${level.people.length})`}>
                     <Chips people={level.people} onPick={pick} />
@@ -455,7 +476,7 @@ export function AdvisorGraph({
                         {warned.map((person) => (
                           <li key={person.id} className="flex flex-wrap items-center gap-2">
                             <Chip person={person} onPick={pick} />
-                            <IssueBadges issues={person.issues} />
+                            <IssueBadges issues={person.issues.filter((issue) => issue !== "sem_apf")} />
                           </li>
                         ))}
                       </ul>
@@ -463,14 +484,23 @@ export function AdvisorGraph({
                       "Ninguém"
                     )}
                   </Block>
-                  <Block title="Cores">
+                  <Block title="Legenda">
                     <ul className="m-0 grid list-none gap-1 p-0">
-                      <li>Cada cor é um ramo ou uma linha, como nos botões acima do grafo.</li>
+                      <li>Seta: vai do APF para o assessorando.</li>
+                      <li>Tamanho: quanto maior a bolinha, mais assessorandos.</li>
+                      {circle && <li>Centro: quem se assessora em círculo (triangulação).</li>}
+                      <li>Cor: a do ramo ou da linha, como nos botões acima do grafo.</li>
                       {LINE_COLOR_LEGEND.filter(({ color }) => !color || color === MIXED_COLOR).map((item) => (
                         <li key={item.label} className="flex items-center gap-2">
                           <Dot color={item.color} /> {item.label}
                         </li>
                       ))}
+                      <li className="flex items-center gap-2">
+                        <svg aria-hidden viewBox="-8 -8 16 16" className="size-3.5 shrink-0">
+                          <WarningMark />
+                        </svg>
+                        Sem APF ou com aviso
+                      </li>
                     </ul>
                   </Block>
                 </>
@@ -515,6 +545,15 @@ const CloseButton = ({ onClick, className }: { onClick: () => void; className?: 
   <Button variant="ghost" size="icon" className={cn("touch-target", className)} aria-label="Fechar" onClick={onClick}>
     <IconX />
   </Button>
+);
+
+const WarningMark = () => (
+  <>
+    <circle r="7.5" className="fill-brand-yellow stroke-caution" />
+    <text y="4.3" fontSize="12" textAnchor="middle" className="fill-caution font-bold">
+      !
+    </text>
+  </>
 );
 
 /** A posição e o tamanho do nome são da simulação e do zoom, fora do React. */
@@ -587,10 +626,7 @@ function Person({
       </text>
       {person.issues.length > 0 && (
         <g transform={`translate(${radius * 0.75 + 2} ${-radius * 0.75 - 2})`} aria-hidden>
-          <circle r="7.5" className="fill-brand-yellow stroke-caution" />
-          <text y="4.3" fontSize="12" textAnchor="middle" className="fill-caution font-bold">
-            !
-          </text>
+          <WarningMark />
         </g>
       )}
     </g>
